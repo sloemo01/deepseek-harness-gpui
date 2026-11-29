@@ -1,0 +1,211 @@
+ 10760	            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+ 10761	            .when_some(breadcrumbs, |menu, breadcrumbs| menu.child(breadcrumbs))
+ 10762	            .child(list)
+ 10763	            .into_any_element()
+ 10764	    }
+ 10765	
+ 10766	    fn command_menu_overlay(
+ 10767	        &self,
+ 10768	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 10769	        commands: Vec<NativeCommandDescriptor>,
+ 10770	        loading: bool,
+ 10771	        shell: Entity<Self>,
+ 10772	        cx: &mut Context<Self>,
+ 10773	    ) -> AnyElement {
+ 10774	        let p = cx.theme().palette;
+ 10775	        let mut rows: Vec<(NativeCommandDescriptor, String, String, Option<String>)> = commands
+ 10776	            .into_iter()
+ 10777	            .filter(|command| {
+ 10778	                hit.position == dsh_client_ui_input_trigger::units::u141b::TriggerPosition::Leading
+ 10779	                    || command.input.is_none()
+ 10780	            })
+ 10781	            .map(|command| {
+ 10782	                let localized = matches!(
+ 10783	                    command.name.as_str(),
+ 10784	                    "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 10785	                );
+ 10786	                let label = if localized {
+ 10787	                    cx.t("command", &format!("label.{}", command.name))
+ 10788	                        .to_string()
+ 10789	                } else {
+ 10790	                    command.name.clone()
+ 10791	                };
+ 10792	                let description = if localized {
+ 10793	                    cx.t("command", &format!("description.{}", command.name))
+ 10794	                        .to_string()
+ 10795	                } else {
+ 10796	                    command.description.clone()
+ 10797	                };
+ 10798	                let section = if hit.query.is_empty() {
+ 10799	                    Some(
+ 10800	                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+ 10801	                            cx.t("command", "section.add").to_string()
+ 10802	                        } else {
+ 10803	                            cx.t("command", "section.commands").to_string()
+ 10804	                        },
+ 10805	                    )
+ 10806	                } else {
+ 10807	                    None
+ 10808	                };
+ 10809	                (command, label, description, section)
+ 10810	            })
+ 10811	            .collect();
+ 10812	        if !hit.query.is_empty() {
+ 10813	            let index = dsh_util_text_search::units::u078a::TextSearchIndex::new(
+ 10814	                rows,
+ 10815	                |(command, label, _, _)| dsh_util_text_search::units::u078a::SearchKeys {
+ 10816	                    fuzzy: vec![Some(command.name.clone()), Some(label.clone())],
+ 10817	                    substring: Vec::new(),
+ 10818	                },
+ 10819	            );
+ 10820	            rows = index.search(&hit.query).into_iter().cloned().collect();
+ 10821	        }
+ 10822	        rows.sort_by_key(|(command, _, _, _)| {
+ 10823	            if hit.query.is_empty() {
+ 10824	                match command.name.as_str() {
+ 10825	                    "file" => 0,
+ 10826	                    "goal" => 1,
+ 10827	                    "plan" => 2,
+ 10828	                    "feedback" => 3,
+ 10829	                    "compact" => 10,
+ 10830	                    "permission" => 11,
+ 10831	                    "model" => 12,
+ 10832	                    "export" => 13,
+ 10833	                    _ => 20,
+ 10834	                }
+ 10835	            } else {
+ 10836	                0
+ 10837	            }
+ 10838	        });
+ 10839	        *self.command_menu_candidates.borrow_mut() = rows
+ 10840	            .iter()
+ 10841	            .map(|(command, _, _, _)| (command.clone(), hit.clone()))
+ 10842	            .collect();
+ 10843	        if self.command_menu_highlight >= rows.len() {
+ 10844	            // Rendering is immutable here; the next key/render normalizes this
+ 10845	            // value. Keeping the stored index monotonic mirrors the oracle's
+ 10846	            // clamped active row without mutating during layout.
+ 10847	        }
+ 10848	        let mut list = div()
+ 10849	            .flex()
+ 10850	            .flex_col()
+ 10851	            .min_h_0()
+ 10852	            .overflow_hidden()
+ 10853	            .max_h(px(400.0));
+ 10854	        let mut last_section: Option<String> = None;
+ 10855	        if loading && rows.is_empty() {
+ 10856	            for width in [0.32_f32, 0.48] {
+ 10857	                list = list.child(
+ 10858	                    div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(
+ 10859	                        div()
+ 10860	                            .h(px(18.0))
+ 10861	                            .w(relative(width))
+ 10862	                            .rounded(px(radius::XS))
+ 10863	                            .bg(p.alias_bg_skeleton),
+ 10864	                    ),
+ 10865	                );
+ 10866	            }
+ 10867	        }
+ 10868	        let active_index = self.command_menu_highlight;
+ 10869	        for (row_index, (command, label, description, section)) in rows.into_iter().enumerate() {
+ 10870	            if section.is_some() && section != last_section {
+ 10871	                let first = last_section.is_none();
+ 10872	                last_section = section.clone();
+ 10873	                list = list.child(
+ 10874	                    div()
+ 10875	                        .flex_none()
+ 10876	                        .min_h(px(23.0))
+ 10877	                        .px(px(8.0))
+ 10878	                        .pt(px(5.0))
+ 10879	                        .pb(px(2.0))
+ 10880	                        .when(!first, |row| row.mt(px(3.0)))
+ 10881	                        .text_size(px(11.0))
+ 10882	                        .line_height(px(16.0))
+ 10883	                        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+ 10884	                        .text_color(p.alias_label_tertiary)
+ 10885	                        .child(section.unwrap_or_default()),
+ 10886	                );
+ 10887	            }
+ 10888	            let row_command = command.clone();
+ 10889	            let row_hit = hit.clone();
+ 10890	            let row_shell = shell.clone();
+ 10891	            let name = command.name.clone();
+ 10892	            let alias = (!label.eq_ignore_ascii_case(&name)).then_some(name);
+ 10893	            let glyph = match command.name.as_str() {
+ 10894	                "goal" => Some("goal-outline"),
+ 10895	                "plan" => Some("plan-outline"),
+ 10896	                "feedback" => Some("paper-plane-outline"),
+ 10897	                "compact" => Some("compact-outline"),
+ 10898	                "permission" => Some("shield-outline"),
+ 10899	                "export" => Some("download-outline"),
+ 10900	                _ => None,
+ 10901	            };
+ 10902	            list = list.child(
+ 10903	                div()
+ 10904	                    .id(SharedString::from(format!(
+ 10905	                        "slash-command-{}",
+ 10906	                        command.name
+ 10907	                    )))
+ 10908	                    .flex()
+ 10909	                    .items_center()
+ 10910	                    .gap(px(6.0))
+ 10911	                    .w_full()
+ 10912	                    .min_h(px(34.0))
+ 10913	                    .px(px(8.0))
+ 10914	                    .py(px(6.0))
+ 10915	                    .rounded(px(radius::MD))
+ 10916	                    .cursor_pointer()
+ 10917	                    .text_size(px(13.0))
+ 10918	                    .line_height(px(20.0))
+ 10919	                    .text_color(p.alias_label_primary)
+ 10920	                    .when(row_index == active_index, |row| {
+ 10921	                        row.bg(p.alias_interactive_bg_hover)
+ 10922	                    })
+ 10923	                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+ 10924	                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+ 10925	                        cx.stop_propagation();
+ 10926	                        let _ = row_shell.update(cx, |this, cx| {
+ 10927	                            this.pick_command_candidate(row_command.clone(), row_hit.clone(), cx);
+ 10928	                        });
+ 10929	                    })
+ 10930	                    .when_some(glyph, |row, glyph| {
+ 10931	                        row.child(
+ 10932	                            div()
+ 10933	                                .flex_none()
+ 10934	                                .size(px(14.0))
+ 10935	                                .text_color(p.alias_menu_icon)
+ 10936	                                .child(icon(glyph).size(14.0)),
+ 10937	                        )
+ 10938	                    })
+ 10939	                    .child(
+ 10940	                        div()
+ 10941	                            .flex_none()
+ 10942	                            .max_w(relative(0.4))
+ 10943	                            .truncate()
+ 10944	                            .whitespace_nowrap()
+ 10945	                            .child(label),
+ 10946	                    )
+ 10947	                    .when_some(alias, |row, alias| {
+ 10948	                        row.child(
+ 10949	                            div()
+ 10950	                                .flex_none()
+ 10951	                                .max_w(relative(0.2))
+ 10952	                                .truncate()
+ 10953	                                .text_size(px(12.0))
+ 10954	                                .line_height(px(18.0))
+ 10955	                                .text_color(p.alias_label_tertiary)
+ 10956	                                .child(alias),
+ 10957	                        )
+ 10958	                    })
+ 10959	                    .child(
+ 10960	                        div()
+ 10961	                            .flex_1()
+ 10962	                            .min_w_0()
+ 10963	                            .truncate()
+ 10964	                            .text_right()
+ 10965	                            .text_size(px(12.0))
+ 10966	                            .line_height(px(18.0))
+ 10967	                            .text_color(p.alias_label_tertiary)
+ 10968	                            .child(description),
+ 10969	                    ),
+ 10970	            );

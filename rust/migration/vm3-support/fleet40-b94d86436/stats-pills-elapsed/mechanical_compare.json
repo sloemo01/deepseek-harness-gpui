@@ -1,0 +1,258 @@
+{
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "checks": [
+    {
+      "name": "exact locale copy keys",
+      "status": "pass",
+      "oracle": "all compared keys equal",
+      "rust": [],
+      "notes": "0 mismatches across 25 keys x 8 locales",
+      "oracle_ref": "packages/client/ui-chat/src/client/locale.ts; packages/client/ui-conversation/src/client/locales.ts; packages/client/locale/src/locales/*.ts",
+      "rust_ref": "rust/crates/client/ui-core/src/locale/generated.rs"
+    },
+    {
+      "name": "compact duration 45230ms",
+      "status": "pass",
+      "oracle": "45.2s",
+      "rust": "45.2s",
+      "notes": "",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:278-300"
+    },
+    {
+      "name": "compact duration 162000ms",
+      "status": "pass",
+      "oracle": "2m42s",
+      "rust": "2m42s",
+      "notes": "",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:278-300"
+    },
+    {
+      "name": "compact duration 100000ms",
+      "status": "pass",
+      "oracle": "1m40s",
+      "rust": "1m40s",
+      "notes": "",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:278-300"
+    },
+    {
+      "name": "compact duration 62000ms",
+      "status": "pass",
+      "oracle": "1m2s",
+      "rust": "1m2s",
+      "notes": "",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:278-300"
+    },
+    {
+      "name": "compact duration 800ms",
+      "status": "pass",
+      "oracle": "0.8s",
+      "rust": "0.8s",
+      "notes": "",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:278-300"
+    },
+    {
+      "name": "cache-hit exact rounding matrix",
+      "status": "pass",
+      "oracle": [
+        "99",
+        "99",
+        "99",
+        "99.5",
+        "99.9",
+        "99.95",
+        "99.96",
+        "99.99",
+        "99.995",
+        "99.998",
+        "99.99999999999999",
+        "100"
+      ],
+      "rust": [
+        "99",
+        "99",
+        "99",
+        "99.5",
+        "99.9",
+        "99.95",
+        "99.96",
+        "99.99",
+        "99.995",
+        "99.998",
+        "99.99999999999999",
+        "100"
+      ],
+      "notes": "Python transcription of the shared integer algorithm compared against oracle acceptance rows",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:215-236; packages/client/ui-chat/src/client/chat/token-format.ts:67-98",
+      "rust_ref": "rust/crates/client/ui-core/src/chat/format.rs:36-104"
+    },
+    {
+      "name": "window fallback decode with missing step start",
+      "status": "fail",
+      "oracle": {
+        "turns": 1,
+        "steps": 1,
+        "llm_ms": 0,
+        "tool_ms": 3000,
+        "ttft_ms": 0,
+        "ttft_steps": 0,
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      },
+      "rust": {
+        "turns": 1,
+        "steps": 1,
+        "llm_ms": 0,
+        "tool_ms": 3500,
+        "ttft_ms": 0,
+        "ttft_steps": 0,
+        "decode_ms": 0,
+        "decode_tokens": 0
+      },
+      "notes": "Oracle decodeMs needs firstTokenTime only; the production Rust browser-row fallback nests decode under stepStartTime, and both Rust window fallbacks recursively add subcalls",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-83",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:128-183,196-239"
+    },
+    {
+      "name": "context occupancy normal cases",
+      "status": "pass",
+      "oracle": [
+        {
+          "input": {
+            "pressureTokens": 32000,
+            "projectedTokens": 6000,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 5,
+            "usedTokens": 6000,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 5,
+            "usedTokens": 6000,
+            "contextWindow": 128000
+          },
+          "equal": true
+        },
+        {
+          "input": {
+            "pressureTokens": 32000,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 25,
+            "usedTokens": 32000,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 25,
+            "usedTokens": 32000,
+            "contextWindow": 128000
+          },
+          "equal": true
+        },
+        {
+          "input": {
+            "pressureTokens": 300000,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 100,
+            "usedTokens": 300000,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 100,
+            "usedTokens": 300000,
+            "contextWindow": 128000
+          },
+          "equal": true
+        },
+        {
+          "input": {
+            "pressureTokens": 0,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 0,
+            "usedTokens": 0,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 0,
+            "usedTokens": 0,
+            "contextWindow": 128000
+          },
+          "equal": true
+        }
+      ],
+      "rust": "same inputs through Rust algorithm",
+      "notes": "projectedTokens preference, fallback, clamp, and zero-percent behavior match",
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:15-25; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:31-40,101-124",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:32-47"
+    },
+    {
+      "name": "context occupancy zero-capacity edge",
+      "status": "warning",
+      "oracle": {
+        "percent": NaN,
+        "usedTokens": 0,
+        "contextWindow": 0
+      },
+      "rust": {
+        "percent": 100,
+        "usedTokens": 0,
+        "contextWindow": 0
+      },
+      "notes": "Oracle propagates NaN for 0/0; Rust hard-codes 100% for zero capacity",
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:20-24",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:37-43"
+    },
+    {
+      "name": "popover trigger toggle event order",
+      "status": "fail",
+      "oracle": "own trigger is inside root, so pointerdown does not close; click toggles open=false",
+      "rust": "panel-only on_mouse_down_out fires in capture phase outside panel; it closes before the trigger click, then click toggles open=true",
+      "notes": "Own trigger cannot close an open stats/context popover; outside and sibling close paths still work",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324,479; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:703,786"
+    },
+    {
+      "name": "popover Escape listener scope",
+      "status": "fail",
+      "oracle": "document keydown listener closes regardless of focus while open",
+      "rust": "key handler is attached only to the trigger element",
+      "notes": "Escape after focus leaves the trigger does not meet oracle behavior",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46; packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:787-790; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:325-329"
+    },
+    {
+      "name": "static-to-interactive update state",
+      "status": "warning",
+      "oracle": "PlainPill and DialogPill are different component states; a later interactive pill starts closed",
+      "rust": "one shell-owned open boolean is reused; when a pinned static pill becomes interactive the full dialog opens without a new gesture",
+      "notes": "Open state is not reset when model.interactive changes within one session/mode; session switches and performance-mode changes are reset by the shell, so this is an edge residual rather than a counted primary defect",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:181-245,256-265",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:751-808"
+    },
+    {
+      "name": "sessionStats fractional output-token accounting",
+      "status": "warning",
+      "oracle": "TypeScript sums any finite non-negative number, including fractional outputTokens",
+      "rust": "Rust converts outputTokens with `as u64`/as_u64, truncating or rejecting non-integers",
+      "notes": "Unreachable for normal integer provider usage but not exact oracle parity",
+      "oracle_ref": "packages/session/session-stats/src/projection.ts:94-99,147-153",
+      "rust_ref": "rust/crates/session/session-stats/src/units/u028c/mod.rs:95-101; rust/crates/client/ui-core/src/chat/model.rs:1081-1084"
+    }
+  ],
+  "summary": {
+    "pass": 8,
+    "fail": 3,
+    "warning": 3
+  }
+}

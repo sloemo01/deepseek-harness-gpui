@@ -1,0 +1,1253 @@
+     1	//! Native GPUI composer bar corresponding to `InputBar.tsx`.
+     2	//!
+     3	//! Decision logic is kept platform-neutral in [`derive_input_bar`] and the
+     4	//! intake/image-label helpers. The GPUI entity below owns only focusable text
+     5	//! presentation, pointer/keyboard gestures, slot invocation, localized copy,
+     6	//! and exact InputBar/ConversationRoot geometry.
+     7	
+     8	use std::cell::Cell;
+     9	use std::rc::Rc;
+    10	use std::time::Duration;
+    11	
+    12	use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+    13	use dsh_ui_prelude::gpui::{
+    14	    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, Focusable, KeyDownEvent,
+    15	    Render, SharedString, Stateful, Subscription, Transformation, Window, div, prelude::*, px,
+    16	    radians, svg,
+    17	};
+    18	use dsh_ui_prelude::icons::icon_asset_path;
+    19	use dsh_ui_prelude::metrics::{composer as composer_metrics, radius};
+    20	use dsh_ui_prelude::{ActiveTheme, IconWeight, icon};
+    21	
+    22	use super::super::u117a::input_machine::{
+    23	    CommandClaim, InputPhase, InputSubmitMode, SubmissionSource,
+    24	};
+    25	use super::super::u117a::l10n;
+    26	use super::layout::{ConversationPresentation, conversation_width_axis};
+    27	use crate::units::u117c::PopoverViewport;
+    28	use crate::units::u117c::context_meter::{
+    29	    ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
+    30	};
+    31	
+    32	/// Composer bar presentation variant.
+    33	pub type InputBarVariant = ConversationPresentation;
+    34	
+    35	/// Reactive facts projected by the owner. They intentionally mirror the
+    36	/// useInput/useSession/useProjection reads in `InputBar.tsx`; all branching is
+    37	/// pure and testable through [`derive_input_bar`].
+    38	#[derive(Clone, Debug, Default)]
+    39	pub struct InputBarFacts {
+    40	    pub live_input: bool,
+    41	    pub live_keyboard: bool,
+    42	    pub live_actions: bool,
+    43	    pub draft: String,
+    44	    pub draft_rev: u64,
+    45	    pub attachment_count: usize,
+    46	    pub queue_len: usize,
+    47	    pub phase: InputPhase,
+    48	    pub claim: Option<CommandClaim>,
+    49	    pub inert: bool,
+    50	    pub blocked: bool,
+    51	    pub removed: bool,
+    52	    pub running: bool,
+    53	    pub retryable_failure: bool,
+    54	    /// Whether the owner can execute the retry continuation. The oracle tests
+    55	    /// `retry !== undefined`; retryable failure alone does not offer Continue.
+    56	    pub retry_available: bool,
+    57	    pub pending_human_input: bool,
+    58	    pub history_open: bool,
+    59	    pub submission_pending: bool,
+    60	    pub subagent: bool,
+    61	    pub continuable_subagent: bool,
+    62	    pub plan_active: bool,
+    63	    pub has_goal: bool,
+    64	    pub command_menu_open: bool,
+    65	    /// Live result of the trigger/menu arbitration for Enter. The owner computes
+    66	    /// highlight-sensitive arbitration; the native input consumes Enter when set.
+    67	    pub enter_claimed: bool,
+    68	    pub busy_enter: InputSubmitMode,
+    69	    pub workspace_trigger_available: bool,
+    70	    pub workspace_picker_open: bool,
+    71	    pub prompt_denied: bool,
+    72	    pub cancel_denied: bool,
+    73	    pub upload_denied: bool,
+    74	    /// Whether the owner has an add-files operation. The oracle includes
+    75	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    76	    /// not enough to accept files.
+    77	    pub file_intake_available: bool,
+    78	    pub uploads_pending: bool,
+    79	    /// Exact localized explanation shown when Enter is held by pending uploads.
+    80	    pub uploads_held_text: SharedString,
+    81	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+    82	    pub toast: Option<(SharedString, u64)>,
+    83	    pub owner_placeholder: Option<SharedString>,
+    84	    pub session_present: bool,
+    85	    pub column_width: f32,
+    86	    pub user_width: Option<f32>,
+    87	    pub activity_expanded: bool,
+    88	    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    89	    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    90	    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    91	    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
+    92	}
+    93	
+    94	/// Notice level of the input machine.
+    95	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    96	pub enum NoticeKind {
+    97	    Info,
+    98	    Error,
+    99	}
+   100	
+   101	/// Pure branch result of `InputBar.tsx`.
+   102	#[derive(Clone, Debug, PartialEq)]
+   103	pub struct InputBarDecision {
+   104	    pub live: bool,
+   105	    pub empty: bool,
+   106	    pub disabled: bool,
+   107	    pub locked: bool,
+   108	    pub model_seat_locked: bool,
+   109	    pub machine_busy: bool,
+   110	    pub sending: bool,
+   111	    pub workspace_trigger: bool,
+   112	    pub editor_disabled: bool,
+   113	    pub editable: bool,
+   114	    pub steering_available: bool,
+   115	    pub can_steer_queue: bool,
+   116	    pub primary_stops: bool,
+   117	    pub primary_retries: bool,
+   118	    pub primary_disabled: bool,
+   119	    pub interruptible: bool,
+   120	    pub primary_submit_mode: InputSubmitMode,
+   121	    pub plain_message_draft: bool,
+   122	    pub primary_label_key: &'static str,
+   123	    pub show_primary: bool,
+   124	    pub can_accept_drop: bool,
+   125	}
+   126	
+   127	impl Default for InputBarDecision {
+   128	    fn default() -> Self {
+   129	        derive_input_bar(&InputBarFacts::default())
+   130	    }
+   131	}
+   132	
+   133	/// Submission-policy function from `input/submission-policy.ts`.
+   134	pub fn resolve_submit_mode(
+   135	    preferred: InputSubmitMode,
+   136	    running: bool,
+   137	    accelerated: bool,
+   138	    steering_available: bool,
+   139	) -> InputSubmitMode {
+   140	    if !running || !steering_available {
+   141	        return InputSubmitMode::Queue;
+   142	    }
+   143	    if !accelerated {
+   144	        return preferred;
+   145	    }
+   146	    match preferred {
+   147	        InputSubmitMode::Queue => InputSubmitMode::Steer,
+   148	        InputSubmitMode::Steer => InputSubmitMode::Queue,
+   149	    }
+   150	}
+   151	
+   152	/// Derive every boolean branch and primary-button mode exactly as the TSX does.
+   153	pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+   154	    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+   155	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+   156	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+   157	    let locked = disabled;
+   158	    let model_seat_locked = facts.removed || facts.inert || !live;
+   159	    let machine_busy = matches!(
+   160	        facts.phase,
+   161	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+   162	    );
+   163	    let sending = facts.phase == InputPhase::Sending;
+   164	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+   165	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   166	    let editable = live && !locked && !machine_busy;
+   167	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   168	    let can_steer_queue = !locked
+   169	        && !machine_busy
+   170	        && !facts.command_menu_open
+   171	        && empty
+   172	        && facts.running
+   173	        && steering_available
+   174	        && facts.queue_len > 0;
+   175	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+   176	    let primary_retries = !facts.running
+   177	        && !facts.subagent
+   178	        && empty
+   179	        && facts.retryable_failure
+   180	        && facts.retry_available
+   181	        && !facts.pending_human_input
+   182	        && facts.history_open
+   183	        && !facts.submission_pending
+   184	        && !disabled
+   185	        && facts.queue_len == 0
+   186	        && facts.phase == InputPhase::Plain;
+   187	    let primary_disabled = if primary_stops {
+   188	        facts.cancel_denied
+   189	    } else {
+   190	        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+   191	    };
+   192	    let interruptible =
+   193	        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+   194	    let primary_submit_mode =
+   195	        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+   196	    let plain_message_draft =
+   197	        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+   198	    let primary_label_key = if primary_stops {
+   199	        "input.stop"
+   200	    } else if sending {
+   201	        "input.sending"
+   202	    } else if primary_retries {
+   203	        "input.continue"
+   204	    } else if facts.running
+   205	        && steering_available
+   206	        && !disabled
+   207	        && !facts.uploads_pending
+   208	        && plain_message_draft
+   209	    {
+   210	        match primary_submit_mode {
+   211	            InputSubmitMode::Steer => "input.send.steer",
+   212	            InputSubmitMode::Queue => "input.send.queue",
+   213	        }
+   214	    } else {
+   215	        "input.send"
+   216	    };
+   217	    InputBarDecision {
+   218	        live,
+   219	        empty,
+   220	        disabled,
+   221	        locked,
+   222	        model_seat_locked,
+   223	        machine_busy,
+   224	        sending,
+   225	        workspace_trigger,
+   226	        editor_disabled,
+   227	        editable,
+   228	        steering_available,
+   229	        can_steer_queue,
+   230	        primary_stops,
+   231	        primary_retries,
+   232	        primary_disabled,
+   233	        interruptible,
+   234	        primary_submit_mode,
+   235	        plain_message_draft,
+   236	        primary_label_key,
+   237	        show_primary: !(if primary_stops {
+   238	            facts.cancel_denied
+   239	        } else {
+   240	            facts.prompt_denied
+   241	        }),
+   242	        can_accept_drop: !facts.upload_denied
+   243	            && facts.file_intake_available
+   244	            && (!facts.subagent || facts.continuable_subagent)
+   245	            && !locked
+   246	            && !machine_busy,
+   247	    }
+   248	}
+   249	
+   250	/// Placeholder priority: owner value, unavailable, steer queue, plan, default.
+   251	pub fn input_placeholder(
+   252	    language: &str,
+   253	    facts: &InputBarFacts,
+   254	    decision: &InputBarDecision,
+   255	) -> String {
+   256	    if let Some(owner) = &facts.owner_placeholder {
+   257	        return owner.to_string();
+   258	    }
+   259	    let key = if decision.disabled {
+   260	        "placeholder.unavailable"
+   261	    } else if decision.can_steer_queue {
+   262	        "placeholder.steerQueue"
+   263	    } else if facts.plan_active {
+   264	        "placeholder.plan"
+   265	    } else {
+   266	        "placeholder.default"
+   267	    };
+   268	    l10n::t(language, key, &[])
+   269	}
+   270	
+   271	/// Claim ghost hint: localized `hint.<command>` wins over the machine's own hint.
+   272	pub fn claim_hint(language: &str, facts: &InputBarFacts) -> Option<String> {
+   273	    let claim = facts.claim.as_ref()?;
+   274	    let Some(suffix) = facts.draft.strip_prefix(&claim.token) else {
+   275	        return None;
+   276	    };
+   277	    if !matches!(facts.phase, InputPhase::Claimed | InputPhase::Submitting) || suffix.trim() != "" {
+   278	        return None;
+   279	    }
+   280	    let raw = claim.hint.as_deref()?;
+   281	    let name = if claim.name == "goal" && facts.has_goal {
+   282	        "goal.active"
+   283	    } else {
+   284	        claim.name.as_str()
+   285	    };
+   286	    let key = format!("hint.{name}");
+   287	    let translated = l10n::t(language, &key, &[]);
+   288	    if translated == format!("conversation:{key}") {
+   289	        Some(raw.to_owned())
+   290	    } else {
+   291	        Some(translated)
+   292	    }
+   293	}
+   294	
+   295	/// Host-advertised image limits used by intake pre-check and error copy.
+   296	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   297	pub struct ImageAttachmentLimits {
+   298	    pub media_types: &'static [&'static str],
+   299	    pub max_images_per_message: usize,
+   300	    pub max_image_bytes: u64,
+   301	    pub max_message_image_bytes: u64,
+   302	    pub max_image_dimension: u32,
+   303	}
+   304	
+   305	/// File metadata available before native intake.
+   306	#[derive(Clone, Debug, PartialEq, Eq)]
+   307	pub struct IntakeFile {
+   308	    pub media_type: String,
+   309	    pub bytes: u64,
+   310	    pub directory: bool,
+   311	}
+   312	
+   313	pub fn is_image_media_type(value: &str) -> bool {
+   314	    matches!(
+   315	        value,
+   316	        "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+   317	    )
+   318	}
+   319	
+   320	/// `imageSizeText`: integral MiB has no decimal; fractional MiB keeps one.
+   321	pub fn image_size_text(bytes: u64) -> String {
+   322	    let mb = bytes as f64 / (1024.0 * 1024.0);
+   323	    if mb.fract() == 0.0 {
+   324	        format!("{}MB", mb as u64)
+   325	    } else {
+   326	        format!("{mb:.1}MB")
+   327	    }
+   328	}
+   329	
+   330	/// Refuse a would-be image-limit-breaking batch as a whole and return its copy key/args.
+   331	pub fn intake_rejection(
+   332	    language: &str,
+   333	    files: &[IntakeFile],
+   334	    existing_image_count: usize,
+   335	    existing_image_bytes: u64,
+   336	    continuable_child: bool,
+   337	    limits: Option<ImageAttachmentLimits>,
+   338	) -> Option<String> {
+   339	    if continuable_child
+   340	        && files
+   341	            .iter()
+   342	            .any(|file| file.directory || !is_image_media_type(&file.media_type))
+   343	    {
+   344	        return Some(l10n::t(language, "image.unsupportedType", &[]));
+   345	    }
+   346	    let limits = limits?;
+   347	    let images = files
+   348	        .iter()
+   349	        .filter(|file| limits.media_types.contains(&file.media_type.as_str()))
+   350	        .collect::<Vec<_>>();
+   351	    if existing_image_count + images.len() > limits.max_images_per_message {
+   352	        return Some(l10n::t(
+   353	            language,
+   354	            "image.tooMany",
+   355	            &[("count", &limits.max_images_per_message.to_string())],
+   356	        ));
+   357	    }
+   358	    if images
+   359	        .iter()
+   360	        .any(|file| file.bytes > limits.max_image_bytes)
+   361	    {
+   362	        return Some(l10n::t(
+   363	            language,
+   364	            "image.fileTooLarge",
+   365	            &[("size", &image_size_text(limits.max_image_bytes))],
+   366	        ));
+   367	    }
+   368	    let total = existing_image_bytes + images.iter().map(|file| file.bytes).sum::<u64>();
+   369	    if total > limits.max_message_image_bytes {
+   370	        return Some(l10n::t(
+   371	            language,
+   372	            "image.totalTooLarge",
+   373	            &[("size", &image_size_text(limits.max_message_image_bytes))],
+   374	        ));
+   375	    }
+   376	    None
+   377	}
+   378	
+   379	/// Localized host attachment rejection copy (`attachmentErrorText`).
+   380	pub fn attachment_error_text(
+   381	    language: &str,
+   382	    reason: &str,
+   383	    limits: Option<ImageAttachmentLimits>,
+   384	) -> String {
+   385	    match reason {
+   386	        "MODEL_DOES_NOT_SUPPORT_IMAGES" => l10n::t(language, "image.modelUnsupported", &[]),
+   387	        "FILE_NOT_STAGED" => l10n::t(language, "file.notStaged", &[]),
+   388	        "IMAGE_TOO_MANY_PIXELS" => l10n::t(language, "image.tooManyPixels", &[]),
+   389	        "IMAGE_DIMENSION_TOO_LARGE" if limits.is_some() => l10n::t(
+   390	            language,
+   391	            "image.dimensionTooLarge",
+   392	            &[("size", &limits.unwrap().max_image_dimension.to_string())],
+   393	        ),
+   394	        "INVALID_IMAGE" | "IMAGE_TYPE_MISMATCH" => l10n::t(language, "image.unsupportedType", &[]),
+   395	        "TOO_MANY_IMAGES" if limits.is_some() => l10n::t(
+   396	            language,
+   397	            "image.tooMany",
+   398	            &[("count", &limits.unwrap().max_images_per_message.to_string())],
+   399	        ),
+   400	        "IMAGE_TOO_LARGE" if limits.is_some() => l10n::t(
+   401	            language,
+   402	            "image.fileTooLarge",
+   403	            &[("size", &image_size_text(limits.unwrap().max_image_bytes))],
+   404	        ),
+   405	        "IMAGES_TOO_LARGE" if limits.is_some() => l10n::t(
+   406	            language,
+   407	            "image.totalTooLarge",
+   408	            &[(
+   409	                "size",
+   410	                &image_size_text(limits.unwrap().max_message_image_bytes),
+   411	            )],
+   412	        ),
+   413	        _ => l10n::t(language, "image.sendFailed", &[("reason", reason)]),
+   414	    }
+   415	}
+   416	
+   417	/// Result of one Enter gesture after busy-queue, upload, and busy-Enter arbitration.
+   418	/// Menu/IME claiming happens earlier inside the editor and therefore is not a
+   419	/// variant here.
+   420	#[derive(Clone, Debug, PartialEq)]
+   421	pub enum EnterSubmissionEffect {
+   422	    Ignore,
+   423	    SteerQueue,
+   424	    UploadsHeld,
+   425	    Submit { mode: InputSubmitMode },
+   426	}
+   427	
+   428	/// Mirror `installDraftKeymap`'s submit callback ordering exactly: editable
+   429	/// gate, empty-draft accelerated queue steering, pending-upload explanation,
+   430	/// then queue/steer delivery resolution. Empty ordinary drafts are submitted to
+   431	/// the input machine, whose frozen-slot rules reject them; the view must not
+   432	/// pre-decide that machine concern.
+   433	pub fn enter_submission_effect(
+   434	    facts: &InputBarFacts,
+   435	    decision: &InputBarDecision,
+   436	    accelerated: bool,
+   437	) -> EnterSubmissionEffect {
+   438	    if !decision.editable {
+   439	        return EnterSubmissionEffect::Ignore;
+   440	    }
+   441	    if accelerated && decision.can_steer_queue {
+   442	        return EnterSubmissionEffect::SteerQueue;
+   443	    }
+   444	    if facts.uploads_pending {
+   445	        return EnterSubmissionEffect::UploadsHeld;
+   446	    }
+   447	    EnterSubmissionEffect::Submit {
+   448	        mode: resolve_submit_mode(
+   449	            facts.busy_enter,
+   450	            facts.running,
+   451	            accelerated,
+   452	            decision.steering_available,
+   453	        ),
+   454	    }
+   455	}
+   456	
+   457	/// Slot positions declared by the composer contract.
+   458	#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+   459	pub enum InputBarSlot {
+   460	    Overlay,
+   461	    Attachments,
+   462	    Permission,
+   463	    Plan,
+   464	    Left,
+   465	    Right,
+   466	    Model,
+   467	    Activity,
+   468	    Dock,
+   469	}
+   470	
+   471	/// Renderer bridge supplied by the slot integration layer. It is called during
+   472	/// render with the slot and whether that seat is locked.
+   473	pub type InputBarSlotRenderer =
+   474	    Box<dyn Fn(InputBarSlot, bool, PopoverViewport, &App) -> Option<AnyElement>>;
+   475	
+   476	/// User-visible events emitted by the native composer.
+   477	#[derive(Clone, Debug, PartialEq)]
+   478	pub enum InputBarEvent {
+   479	    DraftChanged(String),
+   480	    Submit {
+   481	        draft: String,
+   482	        mode: InputSubmitMode,
+   483	        source: SubmissionSource,
+   484	    },
+   485	    /// Empty-draft accelerated Enter asks the owner to steer every pending queue row.
+   486	    SteerQueue,
+   487	    /// Enter is held by unfinished/failed uploads; payload is the exact localized explanation.
+   488	    UploadsHeld(SharedString),
+   489	    Stop,
+   490	    RetryContinuation,
+   491	    ToggleCommandMenu,
+   492	    /// Keyboard navigation while a trigger menu owns the composer.
+   493	    CommandMenuKey(String),
+   494	    RequestWorkspace,
+   495	}
+   496	
+   497	/// Complete construction/update inputs for the composer bar.
+   498	pub struct InputBarProps {
+   499	    pub facts: InputBarFacts,
+   500	    pub variant: InputBarVariant,
+   501	    pub language: SharedString,
+   502	    pub render_slot: Option<InputBarSlotRenderer>,
+   503	}
+   504	
+   505	/// Native InputBar entity. The owner updates [`InputBarProps::facts`] and
+   506	/// consumes [`InputBarEvent`]; slot bodies remain host-provided native elements.
+   507	pub struct InputBar {
+   508	    props: InputBarProps,
+   509	    editor: EntityInput,
+   510	    subscription: Subscription,
+   511	    applied_draft_rev: u64,
+   512	    context_meter: ContextMeterState,
+   513	    can_submit: Rc<Cell<bool>>,
+   514	    enter_claimed: Rc<Cell<bool>>,
+   515	}
+   516	
+   517	type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
+   518	
+   519	impl EventEmitter<InputBarEvent> for InputBar {}
+   520	
+   521	impl InputBar {
+   522	    pub fn new(props: InputBarProps, window: &mut Window, cx: &mut Context<Self>) -> Self {
+   523	        let language = props.language.to_string();
+   524	        let decision = derive_input_bar(&props.facts);
+   525	        let placeholder = input_placeholder(&language, &props.facts, &decision);
+   526	        let can_submit = Rc::new(Cell::new(decision.editable));
+   527	        let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+   528	        let editor = cx.new(|cx| {
+   529	            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), placeholder, cx);
+   530	            let submit_gate = Rc::clone(&can_submit);
+   531	            input.set_can_submit(move |_| submit_gate.get());
+   532	            let enter_gate = Rc::clone(&enter_claimed);
+   533	            input.set_enter_arbitration(move |_| enter_gate.get());
+   534	            input
+   535	        });
+   536	        let subscription =
+   537	            cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+   538	                ComposerInputEvent::DraftChanged => {
+   539	                    let text = editor.read(cx).draft().text().to_owned();
+   540	                    this.props.facts.draft = text.clone();
+   541	                    cx.emit(InputBarEvent::DraftChanged(text));
+   542	                    cx.notify();
+   543	                }
+   544	                ComposerInputEvent::Submit { modified } => {
+   545	                    let decision = derive_input_bar(&this.props.facts);
+   546	                    match enter_submission_effect(&this.props.facts, &decision, *modified) {
+   547	                        EnterSubmissionEffect::Ignore => {}
+   548	                        EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+   549	                        EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+   550	                            this.props.facts.uploads_held_text.clone(),
+   551	                        )),
+   552	                        EnterSubmissionEffect::Submit { mode } => {
+   553	                            let draft = editor.read(cx).draft().text().to_owned();
+   554	                            cx.emit(InputBarEvent::Submit {
+   555	                                draft,
+   556	                                mode,
+   557	                                source: SubmissionSource::Enter,
+   558	                            });
+   559	                        }
+   560	                    }
+   561	                }
+   562	            });
+   563	        let applied_draft_rev = props.facts.draft_rev;
+   564	        let mut context_meter = ContextMeterState::default();
+   565	        context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
+   566	        Self {
+   567	            props,
+   568	            editor,
+   569	            subscription,
+   570	            applied_draft_rev,
+   571	            context_meter,
+   572	            can_submit,
+   573	            enter_claimed,
+   574	        }
+   575	    }
+   576	
+   577	    pub fn editor(&self) -> EntityInput {
+   578	        self.editor.clone()
+   579	    }
+   580	
+   581	    /// Publish fresh owner facts. External draft revisions replace the native
+   582	    /// document without resetting undo history on every echo of the same text.
+   583	    pub fn update(&mut self, props: InputBarProps, cx: &mut Context<Self>) {
+   584	        let replace_draft = props.facts.draft_rev != self.applied_draft_rev
+   585	            && props.facts.draft != self.editor.read(cx).draft().text();
+   586	        let language = props.language.to_string();
+   587	        let decision = derive_input_bar(&props.facts);
+   588	        self.can_submit.set(decision.editable);
+   589	        self.enter_claimed.set(props.facts.enter_claimed);
+   590	        let placeholder = input_placeholder(&language, &props.facts, &decision);
+   591	        self.editor.update(cx, |editor, cx| {
+   592	            editor.set_placeholder(placeholder, cx);
+   593	            if replace_draft {
+   594	                editor.set_draft(Draft::new(&props.facts.draft), cx);
+   595	            }
+   596	        });
+   597	        self.applied_draft_rev = props.facts.draft_rev;
+   598	        self.context_meter
+   599	            .update(props.facts.context_pressure, props.facts.context_breakdown);
+   600	        self.props = props;
+   601	        cx.notify();
+   602	    }
+   603	
+   604	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+   605	        let decision = derive_input_bar(&self.props.facts);
+   606	        if decision.primary_disabled {
+   607	            return;
+   608	        }
+   609	        if decision.primary_stops {
+   610	            cx.emit(InputBarEvent::Stop);
+   611	        } else if decision.primary_retries {
+   612	            cx.emit(InputBarEvent::RetryContinuation);
+   613	        } else {
+   614	            let draft = self.editor.read(cx).draft().text().to_owned();
+   615	            cx.emit(InputBarEvent::Submit {
+   616	                draft,
+   617	                mode: decision.primary_submit_mode,
+   618	                source: SubmissionSource::Click,
+   619	            });
+   620	        }
+   621	    }
+   622	
+   623	    fn circular_button(
+   624	        id: &'static str,
+   625	        label: String,
+   626	        disabled: bool,
+   627	        primary: bool,
+   628	        cx: &mut Context<Self>,
+   629	    ) -> Stateful<Div> {
+   630	        let palette = cx.theme().palette;
+   631	        div()
+   632	            .id(id)
+   633	            .flex()
+   634	            .flex_none()
+   635	            .w(px(composer_metrics::ROUND_BUTTON))
+   636	            .h(px(composer_metrics::ROUND_BUTTON))
+   637	            .items_center()
+   638	            .justify_center()
+   639	            .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
+   640	            .bg(if primary {
+   641	                if disabled {
+   642	                    palette.alias_button_primary_dimmed
+   643	                } else {
+   644	                    palette.alias_button_primary_fill
+   645	                }
+   646	            } else {
+   647	                palette.specific_selector
+   648	            })
+   649	            .text_color(if primary {
+   650	                palette.alias_label_on_color
+   651	            } else {
+   652	                palette.alias_label_primary
+   653	            })
+   654	            .when(disabled, |button| button.opacity(0.55))
+   655	            .when(!disabled, |button| {
+   656	                button.cursor_pointer().hover(move |style| {
+   657	                    style.bg(if primary {
+   658	                        palette.alias_button_primary_hover
+   659	                    } else {
+   660	                        palette.alias_interactive_bg_hover_solid
+   661	                    })
+   662	                })
+   663	            })
+   664	            .child(div().hidden().child(label))
+   665	    }
+   666	
+   667	    fn render_slot(
+   668	        &self,
+   669	        slot: InputBarSlot,
+   670	        locked: bool,
+   671	        viewport: PopoverViewport,
+   672	        cx: &App,
+   673	    ) -> Option<AnyElement> {
+   674	        self.props
+   675	            .render_slot
+   676	            .as_ref()
+   677	            .and_then(|render| render(slot, locked, viewport, cx))
+   678	    }
+   679	}
+   680	
+   681	impl Render for InputBar {
+   682	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   683	        let facts = &self.props.facts;
+   684	        let decision = derive_input_bar(facts);
+   685	        let language = self.props.language.to_string();
+   686	        let palette = cx.theme().palette;
+   687	        let axis = conversation_width_axis(
+   688	            facts.column_width.max(1.0),
+   689	            facts.user_width,
+   690	            self.props.variant == ConversationPresentation::Embedded,
+   691	        );
+   692	        let hero = self.props.variant == ConversationPresentation::Hero;
+   693	        let popover_viewport = PopoverViewport::new(
+   694	            f32::from(window.viewport_size().width),
+   695	            f32::from(window.viewport_size().height),
+   696	        );
+   697	        let placeholder = input_placeholder(&language, facts, &decision);
+   698	        let hint = claim_hint(&language, facts);
+   699	        let primary_label = l10n::t(&language, decision.primary_label_key, &[]);
+   700	        let stop_label = l10n::t(&language, "input.stop", &[]);
+   701	        let command_label = l10n::t(&language, "input.commands", &[]);
+   702	
+   703	        let mut root = div()
+   704	            .flex()
+   705	            .flex_col()
+   706	            .w_full()
+   707	            .pb(px(if hero { 0.0 } else { 4.0 }))
+   708	            .px(px(axis.side_clearance))
+   709	            .text_size(px(14.0))
+   710	            .line_height(px(24.0))
+   711	            .text_color(palette.alias_label_primary)
+   712	            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+   713	                if !this.props.facts.command_menu_open {
+   714	                    return;
+   715	                }
+   716	                let key = event.keystroke.key.as_str();
+   717	                if matches!(
+   718	                    key,
+   719	                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+   720	                ) {
+   721	                    cx.stop_propagation();
+   722	                    cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+   723	                }
+   724	            }));
+   725	
+   726	        if let Some((kind, text, seq)) = &facts.notice
+   727	            && *kind == NoticeKind::Info
+   728	        {
+   729	            root = root.child(
+   730	                div()
+   731	                    .id(SharedString::from(format!("input-notice-{seq}")))
+   732	                    .mb(px(6.0))
+   733	                    .px(px(10.0))
+   734	                    .py(px(4.0))
+   735	                    .rounded(px(radius::MD))
+   736	                    .bg(palette.alias_bg_layer_2)
+   737	                    .text_size(px(12.0))
+   738	                    .line_height(px(18.0))
+   739	                    .text_color(palette.alias_label_secondary)
+   740	                    .child(text.clone()),
+   741	            );
+   742	        }
+   743	
+   744	        if let Some((text, seq)) = &facts.toast {
+   745	            root = root.child(
+   746	                div()
+   747	                    .id(SharedString::from(format!("input-toast-{seq}")))
+   748	                    .mb(px(6.0))
+   749	                    .flex()
+   750	                    .items_center()
+   751	                    .gap(px(6.0))
+   752	                    .px(px(10.0))
+   753	                    .py(px(5.0))
+   754	                    .rounded(px(radius::MD))
+   755	                    .bg(palette.alias_state_error_secondary)
+   756	                    .text_size(px(12.0))
+   757	                    .line_height(px(18.0))
+   758	                    .text_color(palette.alias_state_error_primary)
+   759	                    .child(icon("warning-outline").size(14.0))
+   760	                    .child(text.clone()),
+   761	            );
+   762	        }
+   763	
+   764	        let overlay =
+   765	            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx);
+   766	        let accessory: Option<AnyElement> = None;
+   767	        let attachments = self.render_slot(
+   768	            InputBarSlot::Attachments,
+   769	            decision.locked,
+   770	            popover_viewport,
+   771	            cx,
+   772	        );
+   773	
+   774	        let mut input_surface = div()
+   775	            .id("composer-input-surface")
+   776	            .debug_selector(|| "composer-input-surface".into())
+   777	            .w_full()
+   778	            .min_h(px(if hero {
+   779	                composer_metrics::INPUT_MIN_HERO
+   780	            } else {
+   781	                composer_metrics::INPUT_MIN_DOCKED
+   782	            }))
+   783	            .pt(px(4.0))
+   784	            .pr(px(8.0))
+   785	            .pl(px(14.0));
+   786	        if decision.workspace_trigger {
+   787	            input_surface = input_surface
+   788	                .cursor_pointer()
+   789	                .child(placeholder)
+   790	                .text_color(palette.alias_label_tertiary);
+   791	        } else {
+   792	            input_surface = input_surface.child(
+   793	                div()
+   794	                    .id("composer-text-scroll")
+   795	                    .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+   796	                    .overflow_y_scroll()
+   797	                    .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+   798	                    .child(self.editor.clone()),
+   799	            );
+   800	        }
+   801	        if let Some(hint) = hint {
+   802	            input_surface =
+   803	                input_surface.child(div().text_color(palette.alias_label_tertiary).child(hint));
+   804	        }
+   805	
+   806	        let mut card = div()
+   807	            .id("composer-card")
+   808	            .w_full()
+   809	            .max_w(px(axis.composer_card_max_width))
+   810	            .mx_auto()
+   811	            .flex()
+   812	            .flex_col()
+   813	            .gap(px(composer_metrics::CARD_GAP))
+   814	            .pt(px(composer_metrics::CARD_PADDING_TOP))
+   815	            .rounded(px(composer_metrics::CARD_RADIUS))
+   816	            .border(px(0.5))
+   817	            .border_color(palette.alias_border_l2)
+   818	            .bg(palette.specific_input_major)
+   819	            .shadow(cx.theme().elevation_panel(palette.alias_border_l2))
+   820	            .when(decision.workspace_trigger, |card| card.cursor_pointer())
+   821	            .when(!decision.workspace_trigger, |card| {
+   822	                card.on_mouse_down(
+   823	                    dsh_ui_prelude::gpui::MouseButton::Left,
+   824	                    cx.listener(|this, _, window, _cx| {
+   825	                        if derive_input_bar(&this.props.facts).editable {
+   826	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+   827	                        }
+   828	                    }),
+   829	                )
+   830	            })
+   831	            .when(decision.workspace_trigger, |card| {
+   832	                card.on_click(cx.listener(|_, _, _, cx| {
+   833	                    cx.emit(InputBarEvent::RequestWorkspace);
+   834	                }))
+   835	            });
+   836	        if let Some(overlay) = overlay {
+   837	            card = card.child(div().absolute().inset_0().child(overlay));
+   838	        }
+   839	        if let Some(accessory) = accessory {
+   840	            card = card.child(accessory);
+   841	        }
+   842	        if let Some(attachments) = attachments {
+   843	            card = card.child(attachments);
+   844	        }
+   845	        card = card.child(input_surface);
+   846	
+   847	        let permission = self.render_slot(
+   848	            InputBarSlot::Permission,
+   849	            decision.locked,
+   850	            popover_viewport,
+   851	            cx,
+   852	        );
+   853	        let plan = self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx);
+   854	        let left = self.render_slot(InputBarSlot::Left, decision.locked, popover_viewport, cx);
+   855	        let right = self.render_slot(InputBarSlot::Right, decision.locked, popover_viewport, cx);
+   856	        let model = self.render_slot(
+   857	            InputBarSlot::Model,
+   858	            decision.model_seat_locked,
+   859	            popover_viewport,
+   860	            cx,
+   861	        );
+   862	        let activity = self.render_slot(
+   863	            InputBarSlot::Activity,
+   864	            decision.locked,
+   865	            popover_viewport,
+   866	            cx,
+   867	        );
+   868	
+   869	        let mut add =
+   870	            Self::circular_button("composer-add", command_label, decision.locked, false, cx)
+   871	                .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
+   872	        if !decision.locked {
+   873	            add = add.on_click(cx.listener(|_, _, _, cx| {
+   874	                cx.emit(InputBarEvent::ToggleCommandMenu);
+   875	            }));
+   876	        }
+   877	
+   878	        let mut tools = div()
+   879	            .flex()
+   880	            .flex_1()
+   881	            .min_w_0()
+   882	            .items_center()
+   883	            .gap(px(12.0))
+   884	            .child(add);
+   885	        if let Some(permission) = permission {
+   886	            tools = tools.child(permission);
+   887	        }
+   888	        if let Some(plan) = plan {
+   889	            tools = tools.child(plan);
+   890	        }
+   891	        if let Some(left) = left {
+   892	            tools = tools.child(left);
+   893	        }
+   894	
+   895	        let mut trailing = div()
+   896	            .flex()
+   897	            .flex_none()
+   898	            .ml_auto()
+   899	            .items_center()
+   900	            .gap(px(12.0));
+   901	        if let Some(right) = right {
+   902	            trailing = trailing.child(right);
+   903	        }
+   904	        if let Some(model) = model {
+   905	            trailing = trailing.child(model);
+   906	        }
+   907	        if let Some(activity) = activity {
+   908	            trailing = trailing.child(activity);
+   909	        }
+   910	
+   911	        if decision.interruptible && !facts.cancel_denied {
+   912	            let mut stop = Self::circular_button(
+   913	                "composer-independent-stop",
+   914	                stop_label.clone(),
+   915	                false,
+   916	                true,
+   917	                cx,
+   918	            )
+   919	            .child(icon("stop-fill").size(16.0));
+   920	            stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+   921	            trailing = trailing.child(stop);
+   922	        }
+   923	
+   924	        if decision.show_primary {
+   925	            let icon_element: AnyElement = if decision.primary_stops {
+   926	                icon("stop-fill").size(16.0).into_any_element()
+   927	            } else if decision.sending {
+   928	                svg()
+   929	                    .path(icon_asset_path(
+   930	                        "composer-sending-exact",
+   931	                        IconWeight::Regular,
+   932	                    ))
+   933	                    .size(px(16.0))
+   934	                    .with_animation(
+   935	                        "composer-send-spin",
+   936	                        Animation::new(Duration::from_millis(900)).repeat(),
+   937	                        |element, progress| {
+   938	                            element.with_transformation(Transformation::rotate(radians(
+   939	                                progress * std::f32::consts::TAU,
+   940	                            )))
+   941	                        },
+   942	                    )
+   943	                    .into_any_element()
+   944	            } else if decision.primary_retries {
+   945	                icon("triangle-right-fill").size(16.0).into_any_element()
+   946	            } else {
+   947	                icon("composer-send-exact").size(16.0).into_any_element()
+   948	            };
+   949	            let mut primary = Self::circular_button(
+   950	                "composer-primary",
+   951	                primary_label,
+   952	                decision.primary_disabled,
+   953	                true,
+   954	                cx,
+   955	            )
+   956	            .child(icon_element);
+   957	            if !decision.primary_disabled {
+   958	                primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+   959	            }
+   960	            trailing = trailing.child(primary);
+   961	        }
+   962	
+   963	        card = card.child(
+   964	            div()
+   965	                .flex()
+   966	                .items_center()
+   967	                .gap(px(composer_metrics::ROW_GAP))
+   968	                .pt(px(4.0))
+   969	                .px(px(8.0))
+   970	                .pb(px(8.0))
+   971	                .child(tools)
+   972	                .child(trailing),
+   973	        );
+   974	        root = root.child(card);
+   975	
+   976	        let dock = if self.props.variant == ConversationPresentation::Docked {
+   977	            self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
+   978	        } else {
+   979	            None
+   980	        };
+   981	        let mut dock_row = div()
+   982	            .w_full()
+   983	            .max_w(px(axis.content_width))
+   984	            .mx_auto()
+   985	            .pt(px(4.0))
+   986	            .flex()
+   987	            .items_center()
+   988	            .justify_center()
+   989	            .gap(px(12.0))
+   990	            .min_h(px(22.0));
+   991	        if let Some(dock) = dock {
+   992	            dock_row = dock_row.child(dock);
+   993	        }
+   994	        if !facts.activity_expanded {
+   995	            let entity = cx.entity();
+   996	            let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+   997	                let _ = entity.update(cx, |this, cx| {
+   998	                    match gesture {
+   999	                        ContextMeterGesture::Toggle => this.context_meter.toggle(),
+  1000	                        ContextMeterGesture::Close => this.context_meter.close(),
+  1001	                    }
+  1002	                    cx.notify();
+  1003	                });
+  1004	            });
+  1005	            if let Some(meter) = render_context_meter(
+  1006	                &self.context_meter,
+  1007	                &language,
+  1008	                &dispatch,
+  1009	                popover_viewport,
+  1010	                cx,
+  1011	            ) {
+  1012	                dock_row = dock_row.child(meter);
+  1013	            }
+  1014	        }
+  1015	        root.child(dock_row)
+  1016	    }
+  1017	}
+  1018	
+  1019	#[cfg(test)]
+  1020	mod tests {
+  1021	    use super::*;
+  1022	
+  1023	    fn facts() -> InputBarFacts {
+  1024	        InputBarFacts {
+  1025	            live_input: true,
+  1026	            live_keyboard: true,
+  1027	            live_actions: true,
+  1028	            session_present: true,
+  1029	            column_width: 1_000.0,
+  1030	            ..InputBarFacts::default()
+  1031	        }
+  1032	    }
+  1033	
+  1034	    #[test]
+  1035	    fn derivation_matches_ts_primary_branches() {
+  1036	        let mut f = facts();
+  1037	        assert!(derive_input_bar(&f).primary_disabled);
+  1038	        f.draft = "hello".into();
+  1039	        let d = derive_input_bar(&f);
+  1040	        assert!(!d.primary_disabled);
+  1041	        assert_eq!(d.primary_label_key, "input.send");
+  1042	        f.running = true;
+  1043	        f.busy_enter = InputSubmitMode::Steer;
+  1044	        let d = derive_input_bar(&f);
+  1045	        assert_eq!(d.primary_label_key, "input.send.steer");
+  1046	        assert_eq!(d.primary_submit_mode, InputSubmitMode::Steer);
+  1047	    }
+  1048	
+  1049	    #[test]
+  1050	    fn steer_queue_hint_requires_empty_actionable_state() {
+  1051	        let mut f = facts();
+  1052	        f.running = true;
+  1053	        f.queue_len = 2;
+  1054	        assert!(derive_input_bar(&f).can_steer_queue);
+  1055	        f.draft = "x".into();
+  1056	        assert!(!derive_input_bar(&f).can_steer_queue);
+  1057	    }
+  1058	
+  1059	    #[test]
+  1060	    fn submit_policy_complements_accelerated_busy_enter() {
+  1061	        assert_eq!(
+  1062	            resolve_submit_mode(InputSubmitMode::Queue, true, true, true),
+  1063	            InputSubmitMode::Steer
+  1064	        );
+  1065	        assert_eq!(
+  1066	            resolve_submit_mode(InputSubmitMode::Steer, true, false, true),
+  1067	            InputSubmitMode::Steer
+  1068	        );
+  1069	        assert_eq!(
+  1070	            resolve_submit_mode(InputSubmitMode::Steer, false, true, true),
+  1071	            InputSubmitMode::Queue
+  1072	        );
+  1073	    }
+  1074	
+  1075	    #[test]
+  1076	    fn image_size_format_matches_ts() {
+  1077	        assert_eq!(image_size_text(10 * 1024 * 1024), "10MB");
+  1078	        assert_eq!(image_size_text(10 * 1024 * 1024 + 512 * 1024), "10.5MB");
+  1079	    }
+  1080	
+  1081	    #[test]
+  1082	    fn enter_effect_orders_steering_uploads_and_submission_like_oracle() {
+  1083	        let mut f = facts();
+  1084	        f.draft = "hello".into();
+  1085	        f.running = true;
+  1086	        f.busy_enter = InputSubmitMode::Queue;
+  1087	        let d = derive_input_bar(&f);
+  1088	        assert_eq!(
+  1089	            enter_submission_effect(&f, &d, false),
+  1090	            EnterSubmissionEffect::Submit {
+  1091	                mode: InputSubmitMode::Queue
+  1092	            }
+  1093	        );
+  1094	        f.uploads_pending = true;
+  1095	        assert_eq!(
+  1096	            enter_submission_effect(&f, &d, false),
+  1097	            EnterSubmissionEffect::UploadsHeld
+  1098	        );
+  1099	        f.uploads_pending = false;
+  1100	        f.draft.clear();
+  1101	        f.queue_len = 2;
+  1102	        let d = derive_input_bar(&f);
+  1103	        assert_eq!(
+  1104	            enter_submission_effect(&f, &d, true),
+  1105	            EnterSubmissionEffect::SteerQueue
+  1106	        );
+  1107	    }
+  1108	
+  1109	    #[test]
+  1110	    fn enter_busy_queue_menu_upload_and_lock_matrix_matches_oracle() {
+  1111	        let effect = |f: &InputBarFacts, accelerated: bool| {
+  1112	            let decision = derive_input_bar(f);
+  1113	            enter_submission_effect(f, &decision, accelerated)
+  1114	        };
+  1115	        let mut f = facts();
+  1116	        f.draft = "hello".into();
+  1117	
+  1118	        // Idle and non-continuable sessions degrade every gesture to queue.
+  1119	        f.busy_enter = InputSubmitMode::Steer;
+  1120	        assert_eq!(
+  1121	            effect(&f, false),
+  1122	            EnterSubmissionEffect::Submit {
+  1123	                mode: InputSubmitMode::Queue
+  1124	            }
+  1125	        );
+  1126	        f.running = true;
+  1127	        f.subagent = true;
+  1128	        f.continuable_subagent = false;
+  1129	        assert_eq!(
+  1130	            effect(&f, true),
+  1131	            EnterSubmissionEffect::Submit {
+  1132	                mode: InputSubmitMode::Queue
+  1133	            }
+  1134	        );
+  1135	
+  1136	        // Running steer-capable plain Enter follows the preference; accelerated
+  1137	        // Enter chooses the opposite. This applies equally to continuable children.
+  1138	        for subagent in [false, true] {
+  1139	            f.subagent = subagent;
+  1140	            f.continuable_subagent = subagent;
+  1141	            f.busy_enter = InputSubmitMode::Steer;
+  1142	            assert_eq!(
+  1143	                effect(&f, false),
+  1144	                EnterSubmissionEffect::Submit {
+  1145	                    mode: InputSubmitMode::Steer
+  1146	                }
+  1147	            );
+  1148	            assert_eq!(
+  1149	                effect(&f, true),
+  1150	                EnterSubmissionEffect::Submit {
+  1151	                    mode: InputSubmitMode::Queue
+  1152	                }
+  1153	            );
+  1154	            f.busy_enter = InputSubmitMode::Queue;
+  1155	            assert_eq!(
+  1156	                effect(&f, false),
+  1157	                EnterSubmissionEffect::Submit {
+  1158	                    mode: InputSubmitMode::Queue
+  1159	                }
+  1160	            );
+  1161	            assert_eq!(
+  1162	                effect(&f, true),
+  1163	                EnterSubmissionEffect::Submit {
+  1164	                    mode: InputSubmitMode::Steer
+  1165	                }
+  1166	            );
+  1167	        }
+  1168	
+  1169	        // Frozen machine phases and blocked/removed composers refuse Enter. A
+  1170	        // blocked running ordinary composer still keeps Stop as primary even
+  1171	        // with a retained draft.
+  1172	        f.subagent = false;
+  1173	        f.continuable_subagent = false;
+  1174	        f.phase = InputPhase::Sending;
+  1175	        assert!(derive_input_bar(&f).interruptible);
+  1176	        assert_eq!(effect(&f, false), EnterSubmissionEffect::Ignore);
+  1177	        f.phase = InputPhase::Plain;
+  1178	        assert!(!derive_input_bar(&f).interruptible);
+  1179	        f.subagent = true;
+  1180	        f.continuable_subagent = true;
+  1181	        assert!(derive_input_bar(&f).interruptible);
+  1182	        f.subagent = false;
+  1183	        f.continuable_subagent = false;
+  1184	        f.blocked = true;
+  1185	        let decision = derive_input_bar(&f);
+  1186	        assert!(decision.primary_stops);
+  1187	        assert_eq!(effect(&f, false), EnterSubmissionEffect::Ignore);
+  1188	        f.blocked = false;
+  1189	
+  1190	        // Pending or failed uploads explain the hold before any delivery-mode
+  1191	        // resolution; menu-open state removes only the whole-queue chord.
+  1192	        f.uploads_pending = true;
+  1193	        assert_eq!(effect(&f, false), EnterSubmissionEffect::UploadsHeld);
+  1194	        f.uploads_pending = false;
+  1195	        f.draft.clear();
+  1196	        f.queue_len = 2;
+  1197	        assert_eq!(effect(&f, true), EnterSubmissionEffect::SteerQueue);
+  1198	        f.command_menu_open = true;
+  1199	        assert_eq!(
+  1200	            effect(&f, true),
+  1201	            EnterSubmissionEffect::Submit {
+  1202	                mode: InputSubmitMode::Steer
+  1203	            }
+  1204	        );
+  1205	    }
+  1206	
+  1207	    #[test]
+  1208	    fn whitespace_and_attachments_drive_stop_send_and_machine_semantics() {
+  1209	        let mut f = facts();
+  1210	        f.running = true;
+  1211	        f.draft = "   ".into();
+  1212	        let decision = derive_input_bar(&f);
+  1213	        assert!(decision.empty);
+  1214	        assert!(decision.primary_stops);
+  1215	        f.attachment_count = 1;
+  1216	        let decision = derive_input_bar(&f);
+  1217	        assert!(!decision.empty);
+  1218	        assert!(!decision.primary_stops);
+  1219	        assert_eq!(decision.primary_label_key, "input.send.queue");
+  1220	    }
+  1221	
+  1222	    #[test]
+  1223	    fn retry_and_drop_require_their_owner_capabilities() {
+  1224	        let mut f = facts();
+  1225	        f.retryable_failure = true;
+  1226	        f.history_open = true;
+  1227	        assert!(!derive_input_bar(&f).primary_retries);
+  1228	        f.retry_available = true;
+  1229	        assert!(derive_input_bar(&f).primary_retries);
+  1230	
+  1231	        assert!(!derive_input_bar(&f).can_accept_drop);
+  1232	        f.file_intake_available = true;
+  1233	        assert!(derive_input_bar(&f).can_accept_drop);
+  1234	    }
+  1235	
+  1236	    #[test]
+  1237	    fn intake_rejects_whole_limit_breaking_batch() {
+  1238	        let limits = ImageAttachmentLimits {
+  1239	            media_types: &["image/png"],
+  1240	            max_images_per_message: 1,
+  1241	            max_image_bytes: 100,
+  1242	            max_message_image_bytes: 150,
+  1243	            max_image_dimension: 8192,
+  1244	        };
+  1245	        let files = vec![IntakeFile {
+  1246	            media_type: "image/png".into(),
+  1247	            bytes: 20,
+  1248	            directory: false,
+  1249	        }];
+  1250	        assert!(intake_rejection("en", &files, 1, 0, false, Some(limits)).is_some());
+  1251	        assert!(intake_rejection("en", &files, 0, 140, false, Some(limits)).is_some());
+  1252	    }
+  1253	}

@@ -1,0 +1,19 @@
+# Exact commands run (all read-only; no source edits, no commits, no builds)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/file-rwe-tools
+cat /Users/devin/dsh-fleet40-runtime/build-manifest.json            # absent at every poll: 03:28Z, 03:36Z, 03:43Z, 03:45Z, 03:47Z
+ls /Users/devin/dsh-fleet40-runtime/                                # directory itself absent until builder lane creates it
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI'   # 57a22bc1c9747bb065bf72aa8a7435697f503641 2026-11-27T19:55:45-08:00 (NOT the central commit; no branch switch performed)
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H'            # oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t b94d86436aaa20a324f00ddacd43788c1bc2ffb0   # commit
+git diff HEAD b94d86436aaa20a324f00ddacd43788c1bc2ffb0 --stat -- rust/crates/fs rust/crates/client/ui-chat  # 154 files differ; analyzed files verified identical except u107a/mod.rs (schema plumbing only)
+git grep -l "dsh-fs-tool-fs" b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- '**/Cargo.toml'   # only tool-fs itself + tool-fs-search: no runtime wiring
+git grep -rn "legacy" b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui rust/apps/desktop rust/apps/desktop-host rust/apps/cli rust/apps/dsh   # no production legacy-tool wiring
+git grep -rn "not shell commands like cat|prefer edit for targeted|before editing it unless" b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/   # zero matches: system-prompt guidance absent
+git show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/web/src/backend.rs         # lines 1439-2152 inspected: only bash registered in production
+git show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/fs/tool-fs/src/units/u107b/provider.rs   # patch-provider facade, not r/w/e wiring
+# Oracle files read in full: packages/fs/tool-fs/src/{read,write,edit,read-render,read-target,error,diff}.ts,
+#   packages/fs/fs-local/src/{fsio,index}.ts, packages/fs/fs-observation-policy/src/index.ts,
+#   packages/util/code-language/src/index.ts
+# Rust files read in full: rust/crates/fs/tool-fs/src/units/u107a/{mod,window,text,executor,diff}.rs,
+#   rust/crates/fs/fs-local/src/local.rs, rust/crates/fs/fs/src/operations.rs,
+#   rust/crates/fs/fs-observation-policy/src/units/u112a/mod.rs

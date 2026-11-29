@@ -1,0 +1,120 @@
+--- oracle bash refs
+54:  promoteOnTimeout?: boolean
+60:  promoteOnTimeout: z.boolean().default(true),
+79:  /** `run_in_background`; advertised unless `enableRunInBackground: false`. */
+99:    throw new ToolArgsError(['run_in_background is disabled for this deployment (enableRunInBackground: false)'])
+177:function resolveWorkdir(modelWorkdir: string | undefined, sessionCwd: string | undefined): string | undefined {
+250:  const promoteOnTimeout = (config.promoteOnTimeout ?? true) && backgroundEnabled
+305:    const promote = background && promoteOnTimeout
+387:        const read = registry.read(attached.id, owner)
+434:          run_in_background: { type: 'boolean' as const, description: 'Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.' },
+517:            ? `started background job ${value.jobId}`
+522:        presentationMeta: (_args, value) => ({ cwd: value.cwd }),
+534:        const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+535:        const workdir = resolveWorkdir(args.workdir, cwd)
+578:      presentCall: presentBashCall,
+579:      presentResult: presentBashResult,
+--- oracle render refs
+14:  return `${output.text}\n[output truncated; full output: ${output.spillPath ?? '(unavailable)'}]`
+81:  return `${body}[still running after ${promoted.timeoutMs}ms; moved to background job ${promoted.jobId}]`
+106:    notices.push(`[some output was dropped from memory; full output: ${spillPaths.length > 0 ? spillPaths.join(', ') : '(unavailable)'}]`)
+--- oracle jobs refs
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:2: * Model-facing `job_output`, `job_list`, and `job_kill` tools over
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:8: * output and result when it fits `inlineOutputBytes`, and `job_output`
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:43:/** Configures bounded `job_output` waits and completion-notice delivery. */
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:45:  /** Wait duration applied when `job_output` sets `wait` without `timeout_ms` (default 30s). */
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:63:   * over the producer's `outputLimitBytes`, leaves them for `job_output`. 0
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:164:  const action = '\nDone; job_output.'
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:165:  const complete = `${prefix}${detail}. Read its output with job_output.`
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:180:  const recovery = 'background job ended; use job_list for id.'
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:182:  return retainHead('job_list', maxBytes)
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:201:/** The producer's cap for the job a `job_output` or `job_kill` call names, when it is visible to the caller. */
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:203:  if (exec.name !== 'job_output' && exec.name !== 'job_kill') return undefined
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:226:  /** Whether the notice carries `held`; otherwise `job_output` returns it. */
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:265:  // rejected or cancelled leaves the read for `job_output`. Otherwise
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:266:  // `job_output` returns the held read. `job_output` also withdraws a notice
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:281:      // A logged notice keeps only a read it did not carry, for `job_output`.
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:296:    if (exec.name === 'job_output' && !result.isError) {
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:314:  ctx.jobs.attachController('tool-jobs')
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:320:    text: 'Track every background job id you start. You are notified in-session when a job finishes — do not busy-poll or sleep on one; keep working on independent steps and do not duplicate a running job\'s work. Before giving a final answer, collect every still-relevant job with job_output (set wait: true only when you are genuinely blocked on it), and job_kill jobs that stopped mattering.',
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:324:  // Live jobs whose kill the model itself requested through `job_kill`: that
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:381:    // `job_output`, whose result the tool pipeline bounds and spills.
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:383:      ? readBody(ctx.jobs.read(event.job.id, event.job.owner)).text
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:435:    name: 'job_output',
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:508:            await jobs.wait(id, Math.min(args.timeout_ms ?? waitDefault, waitCap), agent?.id, AbortSignal.any([exec.signal, input.signal]))
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:526:        const body = readBody(jobs.read(id, exec.agent?.id))
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:550:    name: 'job_list',
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:554:    isConcurrencySafe: () => true,
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:572:    name: 'job_kill',
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/tool-jobs-index.ts:602:      const result = jobs.kill(id, exec.agent?.id, args.reason)
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:13:import { randomUUID } from 'node:crypto'
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:111:  waitResolvers: Set<() => void>
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:203:    ctx.effect(() => () => this.disposeAll(), 'jobs teardown')
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:236:        `background job limit reached for this owner (limit: ${this.maxConcurrentJobsPerOwner}); use job_kill to stop an unneeded job, wait for it to finish, then retry`,
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:245:      id = brandString<JobId>(`${spec.kind}-${randomUUID().replaceAll('-', '').slice(0, 16)}`)
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:281:      waitResolvers: new Set(),
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:361:  attachController(name: string): () => void {
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:367:      { label: 'jobs.attachController()' },
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:473:      if (settlement === undefined) session.append('job/registered', data)
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:474:      else session.append('job/settled', { ...data, ...settlement })
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:523:          job.waitResolvers.delete(onSettled)
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:528:          job.waitResolvers.delete(onSettled)
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:539:        job.waitResolvers.add(onSettled)
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:646:    const waitResolvers = [...job.waitResolvers]
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:647:    job.waitResolvers.clear()
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:648:    for (const resolveWait of waitResolvers) resolveWait()
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:650:    this.emit({ type: 'settled', job: this.view(job), cause, awaited: waitResolvers.length > 0 }, job.owner)
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:666:      await this.disposeOwned(owner)
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:672:  private async disposeOwned(owner: Agent): Promise<void> {
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-oracle/jobs-local-index.ts:691:  private async disposeAll(): Promise<void> {
+--- rust bash refs
+775:            "run_in_background": {
+923:            stdout_spill: None,
+926:            stderr_spill: None,
+1045:                "[running in background job {}]",
+1318:fn resolve_tool_workdir(args: &Value, fallback: &Path) -> Result<PathBuf, HarnessError> {
+1335:    enable_run_in_background: bool,
+1342:            enable_run_in_background: true,
+1351:    enable_run_in_background: Option<bool>,
+1360:    let enable = row.enable_run_in_background.unwrap_or(true);
+1362:        enable_run_in_background: enable,
+1843:    let run_in_background = args
+1844:        .get("run_in_background")
+1847:    if run_in_background && !tool_config.enable_run_in_background {
+1849:            "invalid run_in_background: background execution is disabled by tool configuration",
+1852:    if kind == ShellToolKind::Bash && run_in_background && jobs.is_none() {
+1931:        .and_then(|agent| agent.header().cwd.clone())
+1934:    let cwd = resolve_tool_workdir(&args, &session_cwd)?;
+1957:            if run_in_background {
+2161:        present_call: None,
+2162:        present_result: None,
+--- rust jobs refs
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/app-boot/jobs_factories.rs:146:                        tokio::spawn(async move { registry.dispose_owner(&owner).await });
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/app-boot/jobs_factories.rs:435:            service.registry.dispose_all().await;
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/app-boot/jobs_factories.rs:483:            .attach_controller(routing_scope, tj::CONTROLLER_NAME);
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/app-boot/jobs_factories.rs:569:                .register(Arc::new(job_output_tool(
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/app-boot/jobs_factories.rs:635:fn job_output_tool(
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/app-boot/jobs_factories.rs:656:        is_concurrency_safe: Some(Arc::new(|_| true)),
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/app-boot/jobs_factories.rs:668:                    let wait = tj::run_job_output_wait(
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/app-boot/jobs_factories.rs:741:        is_concurrency_safe: Some(Arc::new(|_| true)),
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/app-boot/jobs_factories.rs:781:        is_concurrency_safe: Some(Arc::new(|_| false)),
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/app-boot/jobs_factories.rs:849:    let message_id = Uuid::new_v4().to_string();
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/app-boot/jobs_factories.rs:946:        let registration = service.registry.attach_controller(None, "tool-jobs");
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:21:    ScopeGraph, ScopeKey, WarnSink, attach_controller,
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:123:            instance: Uuid::new_v4(),
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:493:    pub fn attach_controller(
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:498:        attach_controller(&self.layers, scope, name)
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:861:        lock_shared(&tracked.shared).waiter_ids.remove(&waiter_id);
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:885:    pub async fn dispose_owner(&self, owner: &JobOwner) {
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:903:    pub async fn dispose_all(&self) {
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:982:            let raw = Uuid::new_v4().simple().to_string();
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:1066:            "job/settled"
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:1068:            "job/registered"
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:1336:        registry.attach_controller(None, "test-controller");
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:1551:        registry.attach_controller(Some(generation_one), "preset-one");
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:1566:        registry.attach_controller(Some(generation_two), "preset-two");
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:1656:            tokio::spawn(async move { disposal_registry.dispose_owner(&disposal_owner).await });
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:1692:        registry.attach_controller(None, "test-controller");
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:1696:        registry.dispose_all().await;
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:1776:        assert_eq!(records[0].0, "job/registered");
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs/source-rust-b94d/jobs-local/registry.rs:1777:        assert_eq!(records[1].0, "job/settled");

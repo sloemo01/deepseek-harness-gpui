@@ -1,0 +1,50 @@
+# Exact principal commands executed by lane composer-icons-geometry
+# All timestamps UTC unless noted. No command modified product source.
+
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/composer-icons-geometry"
+printf '%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/composer-icons-geometry/lane-started.txt"
+
+# Commit identity and freshness:
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse origin/gpui-rust-rewrite
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --short
+git -C /Users/devin/repos/deepseek-harness-gpui status --short
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%cI %H' b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness show -s --format='%cI %H' HEAD
+
+# Exact oracle/source extraction (outputs stored in this directory):
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx | nl -ba > oracle-InputBar.tsx.txt
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-conversation/src/client/skeleton/InputBar.module.css | nl -ba > oracle-InputBar.module.css.txt
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css | nl -ba > oracle-ConversationRoot.module.css.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba > rust-input_bar.rs.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-core/src/layout/metrics.rs | nl -ba > rust-metrics.rs.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-core/src/theme/palette.rs | nl -ba > rust-palette.rs.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/ui-prelude/src/composer_view.rs | nl -ba > rust-composer_view.rs.txt
+
+# Mechanical comparison and rendering:
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/composer-icons-geometry/static_compare.py"
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/composer-icons-geometry/render_evidence.py"
+
+# Manifest polling, once per minute for five timed polls plus one final manual freshness check (all missing):
+for i in 1 2 3 4 5; do
+  printf '%s ' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  if [ -f /Users/devin/dsh-fleet40-runtime/build-manifest.json ]; then
+    echo PRESENT
+    cat /Users/devin/dsh-fleet40-runtime/build-manifest.json > build-manifest.json
+    break
+  else
+    echo MISSING
+  fi
+  [ "$i" = 5 ] || sleep 60
+done
+if [ -f /Users/devin/dsh-fleet40-runtime/build-manifest.json ]; then echo PRESENT; cat /Users/devin/dsh-fleet40-runtime/build-manifest.json; else echo "MISSING final-manual $(date -u +%Y-%m-%dT%H:%M:%SZ)"; fi
+
+# Oracle visual reference copy/hash/dimensions (source capture visibly reports build 0.2.3-alpha.2+4b399c9):
+cp "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/hero-session-list-geometry/oracle-S-O-01-workspace-row-hover.png" "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/composer-icons-geometry/oracle-hero-composer-4b399c39.png"
+shasum -a 256 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/composer-icons-geometry/oracle-hero-composer-4b399c39.png"
+sips -g pixelWidth -g pixelHeight "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/composer-icons-geometry/oracle-hero-composer-4b399c39.png"
+
+# Observed but not used as evidence because the fleet manifest was absent:
+ls /Users/devin/dsh-fleet40-runtime/build-manifest.json
+ps aux | grep -E '[d]sh-gpui|[c]argo build'

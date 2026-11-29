@@ -1,0 +1,6 @@
+verified_utc=2026-11-29T03:48:05Z
+88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0  /Users/devin/dsh-fleet40-runtime/bin/dsh
+c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a  /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui
+mtime=2026-11-28T19:47:08Z size=58088320 path=/Users/devin/dsh-fleet40-runtime/bin/dsh
+mtime=2026-11-28T19:47:29Z size=52269216 path=/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui
+manifest_copied=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/composer-submit-draft/build-manifest-copy.json

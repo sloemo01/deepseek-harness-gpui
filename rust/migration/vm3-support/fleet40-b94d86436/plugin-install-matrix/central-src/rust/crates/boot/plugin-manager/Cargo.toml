@@ -1,0 +1,30 @@
+[package]
+name = "dsh-boot-plugin-manager"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+regex = "1"
+semver = "1"
+url = "2"
+tokio = { workspace = true }
+dsh-boot-app-boot = { path = "../app-boot" }
+dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
+dsh-core-tools = { path = "../../core/tools" }
+dsh-boot-hmr = { path = "../hmr" }
+dsh-util-official-bundles = { path = "../../util/official-bundles" }
+dsh-typert-protocol = { path = "../../typert/protocol" }
+dsh-vendor-loader = { path = "../../vendor/loader" }
+dsh-util-atomic-write = { path = "../../util/atomic-write" }
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

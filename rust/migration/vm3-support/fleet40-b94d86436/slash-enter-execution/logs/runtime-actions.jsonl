@@ -1,0 +1,60 @@
+{"action": "launch", "binary": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui", "pid": 94210, "utc": "2026-11-29T03:48:32.936109Z"}
+{"action": "backend_ready", "exit": -15, "ready": false, "utc": "2026-11-29T03:48:42.917562Z"}
+{"action": "screenshot", "bytes": 1420977, "file": "screenshots/00-launch-ready.png", "sha256": "2b3121ad2027d7d9c3340ac5562e6b31f6302f675a8a4bb68fefeec812764f3e", "utc": "2026-11-29T03:48:45.182736Z"}
+retry_launch=2026-11-29T03:49:28Z
+cleaned_retry_state=2026-11-29T03:50:02Z
+retry2_launch=2026-11-29T03:50:12Z
+{"action": "launch", "binary": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui", "pid": 97209, "utc": "2026-11-29T03:50:12.665901Z"}
+{"action": "backend_ready", "exit": null, "ready": false, "utc": "2026-11-29T03:51:00.904218Z"}
+{"action": "screenshot", "bytes": 1407296, "file": "screenshots/00-launch-ready.png", "sha256": "ee5689edec5ce238858a82b775c614ba4db40b8d9a64863714bb5799f38382c7", "utc": "2026-11-29T03:51:03.348300Z"}
+moved_runtime_state_to_tmp=2026-11-29T03:52:34Z
+relaunch_cached=2026-11-29T03:54:07Z
+{"action": "launch", "binary": "/tmp/dsh40-slash-enter-runtime/bin/dsh-gpui", "cached_relaunch": true, "pid": 4226, "utc": "2026-11-29T03:54:07.609069Z"}
+{"action": "backend_ready", "cached_relaunch": true, "exit": null, "ready": false, "utc": "2026-11-29T03:54:45.197164Z"}
+{"action": "screenshot", "bytes": 1329997, "file": "screenshots/00-cached-launch-ready.png", "sha256": "2e4e3b9a2a26d3baf27db3698660d827d643b60ff224e7076103d8a8d93c9a4d", "utc": "2026-11-29T03:54:46.485889Z"}
+relaunch_stdin_keepalive=2026-11-29T03:56:02Z
+{"action": "launch", "binary": "/tmp/dsh40-slash-enter-runtime/bin/dsh-gpui", "cached_relaunch": true, "pid": 7336, "utc": "2026-11-29T03:56:02.982027Z"}
+{"action": "backend_ready", "cached_relaunch": true, "exit": null, "ready": true, "utc": "2026-11-29T03:56:06.222576Z"}
+{"action": "screenshot", "bytes": 1303007, "file": "screenshots/00-cached-launch-ready.png", "sha256": "34690ee75ee70b409038789a3bf58c15e1e766d7a0d2bfc98ca50ef2b98cfa48", "utc": "2026-11-29T03:56:07.413784Z"}
+actions_start=2026-11-29T03:56:17Z
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.5, "utc": "2026-11-29T03:56:17.878639Z", "x": 762, "y": 600}
+{"action": "type", "chars": 1, "text": "/", "utc": "2026-11-29T03:56:18.163353Z"}
+{"action": "screenshot", "bytes": 1305708, "file": "screenshots/01-slash-menu-catalog.png", "sha256": "7c0cfe2e31cf337e07267b0799194dcbc65a40f817c6ad78241cad4091aeb51e", "utc": "2026-11-29T03:56:19.656593Z"}
+{"action": "key", "code": 53, "mods": [], "utc": "2026-11-29T03:56:19.656875Z"}
+{"action": "key", "code": 51, "mods": [], "utc": "2026-11-29T03:56:20.181088Z"}
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.5, "utc": "2026-11-29T03:56:21.892349Z", "x": 762, "y": 600}
+{"action": "type", "chars": 26, "text": "/goal typed positive probe", "utc": "2026-11-29T03:56:22.191292Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T03:56:22.693583Z"}
+{"action": "screenshot", "bytes": 1340384, "file": "screenshots/02-after-typed-goal-enter.png", "sha256": "a904c64a8b3d7a8de3f65c25d2ed034457cae3babfb7ec11cd00ad66919f208a", "utc": "2026-11-29T03:56:24.079113Z"}
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.5, "utc": "2026-11-29T03:56:24.593725Z", "x": 762, "y": 600}
+{"action": "type", "chars": 3, "text": "/go", "utc": "2026-11-29T03:56:24.899792Z"}
+{"action": "screenshot", "bytes": 1343335, "file": "screenshots/03-menu-go-before-enter.png", "sha256": "59974a64efa399a7e7ce961d8b3832eda59b83ae6a9951ba25bc668735a7803c", "utc": "2026-11-29T03:56:25.726247Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T03:56:25.726721Z"}
+{"action": "screenshot", "bytes": 1343335, "file": "screenshots/04-after-menu-enter-claim.png", "sha256": "59974a64efa399a7e7ce961d8b3832eda59b83ae6a9951ba25bc668735a7803c", "utc": "2026-11-29T03:56:26.630695Z"}
+{"action": "type", "chars": 9, "text": "use /plan", "utc": "2026-11-29T03:56:26.631010Z"}
+{"action": "screenshot", "bytes": 1343099, "file": "screenshots/05-claimed-args-slash-menu.png", "sha256": "a9488d0412f177d47030de2f95965c7c6ba14b2ca73ddc8a1c2e100d5993f1b8", "utc": "2026-11-29T03:56:28.033816Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T03:56:28.035398Z"}
+{"action": "screenshot", "bytes": 1343335, "file": "screenshots/06-after-claimed-arg-enter.png", "sha256": "59974a64efa399a7e7ce961d8b3832eda59b83ae6a9951ba25bc668735a7803c", "utc": "2026-11-29T03:56:28.991848Z"}
+{"action": "key", "code": 53, "mods": [], "utc": "2026-11-29T03:56:28.992114Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T03:56:29.402212Z"}
+{"action": "screenshot", "bytes": 1343335, "file": "screenshots/07-after-escape-enter-goal-dispatch.png", "sha256": "59974a64efa399a7e7ce961d8b3832eda59b83ae6a9951ba25bc668735a7803c", "utc": "2026-11-29T03:56:31.025255Z"}
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.5, "utc": "2026-11-29T03:56:31.464269Z", "x": 762, "y": 600}
+{"action": "type", "chars": 8, "text": "/compact", "utc": "2026-11-29T03:56:31.771771Z"}
+{"action": "screenshot", "bytes": 1412517, "file": "screenshots/08-menu-compact-before-enter.png", "sha256": "95b2d33f48e7030e85cae0ecef13e0aae16f6d5669188e2b7a5c80a66116b0e9", "utc": "2026-11-29T03:56:34.987229Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T03:56:34.991774Z"}
+{"action": "screenshot", "bytes": 1412517, "file": "screenshots/09-after-compact-menu-enter.png", "sha256": "95b2d33f48e7030e85cae0ecef13e0aae16f6d5669188e2b7a5c80a66116b0e9", "utc": "2026-11-29T03:56:38.577732Z"}
+actions_exit=0 2026-11-29T03:56:38Z
+choose_workspace_click=2026-11-29T03:56:54Z
+stale-lock-removed
+picker_click=2026-11-29T03:57:35Z
+picker_click_real=2026-11-29T03:57:44Z
+picker_retry=2026-11-29T03:58:05Z
+cleanup_start=2026-11-29T03:58:39Z
+lane_processes_before_cleanup
+  PID  PPID ELAPSED COMMAND
+ 7336  7321   02:37 /tmp/dsh40-slash-enter-runtime/bin/dsh-gpui
+ 7337  7336   02:36 /tmp/dsh40-slash-enter-runtime/bin/dsh desktop-host /Users/devin/dsh40-central-build /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-enter-execution/runtime-state/isolated-home/profiles/desktop
+cleanup_processes_done=2026-11-29T03:58:40Z
+lock_released=2026-11-29T03:58:50Z
+cleanup_runtime_done=2026-11-29T03:58:50Z
+removed_driver_binary=2026-11-29T03:59:53Z

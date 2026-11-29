@@ -1,0 +1,26 @@
+  1310	            if let Err(err) = dispose_bridge.dispose_plugin(&activation_id).await {
+  1311	                tracing::error!(%err, "failed to dispose JS plugin activation");
+  1312	            }
+  1313	        })?;
+  1314	
+  1315	        // 7. Mirror captured native-service registrations. In the oracle the
+  1316	        //    registration commits inside `apply` itself, so a mirror failure
+  1317	        //    must fail the activation and roll the JS side back through the
+  1318	        //    effect installed above. When no mirror is mounted the captures
+  1319	        //    stay inside the worker and tools remain unreachable natively;
+  1320	        //    that composition gap is loud in boot diagnostics rather than here.
+  1321	        if !activation.tool_captures.is_empty()
+  1322	            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+  1323	        {
+  1324	            for capture in &activation.tool_captures {
+  1325	                mirror
+  1326	                    .0
+  1327	                    .mirror_tool(capture, facade.bridge().clone())
+  1328	                    .map_err(anyhow::Error::msg)?;
+  1329	            }
+  1330	        }
+  1331	        if let Some(mirror) =
+  1332	            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+  1333	        {
+  1334	            // Dynamic oracle registrations do not all occur inside activation:
+  1335	            // deferred inject callbacks and later service-binding events can

@@ -1,0 +1,101 @@
+   750	                    .items_center()
+   751	                    .gap(px(6.0))
+   752	                    .px(px(10.0))
+   753	                    .py(px(5.0))
+   754	                    .rounded(px(radius::MD))
+   755	                    .bg(palette.alias_state_error_secondary)
+   756	                    .text_size(px(12.0))
+   757	                    .line_height(px(18.0))
+   758	                    .text_color(palette.alias_state_error_primary)
+   759	                    .child(icon("warning-outline").size(14.0))
+   760	                    .child(text.clone()),
+   761	            );
+   762	        }
+   763	
+   764	        let overlay =
+   765	            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx);
+   766	        let accessory: Option<AnyElement> = None;
+   767	        let attachments = self.render_slot(
+   768	            InputBarSlot::Attachments,
+   769	            decision.locked,
+   770	            popover_viewport,
+   771	            cx,
+   772	        );
+   773	
+   774	        let mut input_surface = div()
+   775	            .id("composer-input-surface")
+   776	            .debug_selector(|| "composer-input-surface".into())
+   777	            .w_full()
+   778	            .min_h(px(if hero {
+   779	                composer_metrics::INPUT_MIN_HERO
+   780	            } else {
+   781	                composer_metrics::INPUT_MIN_DOCKED
+   782	            }))
+   783	            .pt(px(4.0))
+   784	            .pr(px(8.0))
+   785	            .pl(px(14.0));
+   786	        if decision.workspace_trigger {
+   787	            input_surface = input_surface
+   788	                .cursor_pointer()
+   789	                .child(placeholder)
+   790	                .text_color(palette.alias_label_tertiary);
+   791	        } else {
+   792	            input_surface = input_surface.child(
+   793	                div()
+   794	                    .id("composer-text-scroll")
+   795	                    .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+   796	                    .overflow_y_scroll()
+   797	                    .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+   798	                    .child(self.editor.clone()),
+   799	            );
+   800	        }
+   801	        if let Some(hint) = hint {
+   802	            input_surface =
+   803	                input_surface.child(div().text_color(palette.alias_label_tertiary).child(hint));
+   804	        }
+   805	
+   806	        let mut card = div()
+   807	            .id("composer-card")
+   808	            .w_full()
+   809	            .max_w(px(axis.composer_card_max_width))
+   810	            .mx_auto()
+   811	            .flex()
+   812	            .flex_col()
+   813	            .gap(px(composer_metrics::CARD_GAP))
+   814	            .pt(px(composer_metrics::CARD_PADDING_TOP))
+   815	            .rounded(px(composer_metrics::CARD_RADIUS))
+   816	            .border(px(0.5))
+   817	            .border_color(palette.alias_border_l2)
+   818	            .bg(palette.specific_input_major)
+   819	            .shadow(cx.theme().elevation_panel(palette.alias_border_l2))
+   820	            .when(decision.workspace_trigger, |card| card.cursor_pointer())
+   821	            .when(!decision.workspace_trigger, |card| {
+   822	                card.on_mouse_down(
+   823	                    dsh_ui_prelude::gpui::MouseButton::Left,
+   824	                    cx.listener(|this, _, window, _cx| {
+   825	                        if derive_input_bar(&this.props.facts).editable {
+   826	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+   827	                        }
+   828	                    }),
+   829	                )
+   830	            })
+   831	            .when(decision.workspace_trigger, |card| {
+   832	                card.on_click(cx.listener(|_, _, _, cx| {
+   833	                    cx.emit(InputBarEvent::RequestWorkspace);
+   834	                }))
+   835	            });
+   836	        if let Some(overlay) = overlay {
+   837	            card = card.child(div().absolute().inset_0().child(overlay));
+   838	        }
+   839	        if let Some(accessory) = accessory {
+   840	            card = card.child(accessory);
+   841	        }
+   842	        if let Some(attachments) = attachments {
+   843	            card = card.child(attachments);
+   844	        }
+   845	        card = card.child(input_surface);
+   846	
+   847	        let permission = self.render_slot(
+   848	            InputBarSlot::Permission,
+   849	            decision.locked,
+   850	            popover_viewport,

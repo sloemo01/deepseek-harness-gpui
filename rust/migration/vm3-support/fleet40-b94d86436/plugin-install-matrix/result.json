@@ -1,0 +1,339 @@
+{
+  "lane": "plugin-install-matrix",
+  "status": "fail",
+  "summary": "Static exact-commit oracle comparison found 10 confirmed defects across Discover integration, install progress/cancellation/target resolution, registry error classification, removal guards, version listing, update prechecks/recovery, and Git spec-host handling. Runtime validation was not performed because the fresh build manifest/binary was absent; no stale binary evidence was used.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/plugin-install-matrix",
+  "defect_count": 10,
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T03:44:58Z",
+  "binary": {
+    "build_manifest": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_present": false,
+    "manifest_checks_utc": [
+      "2026-11-29T03:37:00Z",
+      "2026-11-29T03:41:54Z",
+      "2026-11-29T03:45:27Z"
+    ],
+    "binary_built_at": "",
+    "binary_sha256": "",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "note": "No runtime binary was used. The runtime directory/manifest was absent. Static central-commit evidence is already decisive; no old binary was treated as evidence."
+  },
+  "validation_scope": "Static mechanical comparison of exact central Rust commit against TypeScript oracle for plugin discover/inspect/install/update/remove/error states. No cargo builds, tests, dependency installs, product edits, commits, pushes, branch switches, or UI lock use.",
+  "defects": [
+    {
+      "id": "PIM-001",
+      "severity": "critical",
+      "surface": "discover",
+      "status": "confirmed-static",
+      "title": "GPUI has no integrated plugin-market Discover surface",
+      "evidence": [
+        "central-src/rust/apps/dsh-gpui/Cargo.toml:12-44 lists dsh-client-ui-plugin-manager but no dsh-client-ui-plugin-market",
+        "central-src/rust/apps/dsh-gpui/src/plugin_manager.rs:13-32 imports only plugin-manager crates; mechanical grep found no ui-plugin-market/DiscoverController/pluginMarket reference in rust/apps/dsh-gpui",
+        "oracle packages/client/ui-plugin-market/src/client/index.ts:35-57 contributes a `discover` tab into `plugins.tab`"
+      ],
+      "oracle": "packages/client/ui-plugin-market/src/client/index.ts:35-57",
+      "rust": "rust/apps/dsh-gpui/Cargo.toml:12-44; rust/apps/dsh-gpui/src/plugin_manager.rs:13-32",
+      "reproduction": "Open the GPUI Plugins page in a fresh build and enumerate tabs. Discover cannot appear: the application neither depends on nor composes the native market crate. Static repro: grep -RInE \"ui_plugin_market|ui-plugin-market|DiscoverController|pluginMarket\" rust/apps/dsh-gpui returns no matches at the central commit.",
+      "impact": "Market discovery, market install/update entry points, source editing, market error states, and central-index browsing are absent in GPUI."
+    },
+    {
+      "id": "PIM-002",
+      "severity": "high",
+      "surface": "install events",
+      "status": "confirmed-static",
+      "title": "Install log stream is never emitted and install-state events are not oracle-shaped",
+      "evidence": [
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1040-1043 emits one bare installing event before the registry loop",
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1082-1123 runs registry attempts without emitting attempt metadata",
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1781-1785 declares PLUGIN_MANAGER_INSTALL_LOG_EVENT, but grep shows the constant has no use other than its declaration",
+        "oracle packages/boot/plugin-manager/src/index.ts:1039-1046 announces every registry attempt with registry/index/total",
+        "oracle packages/boot/plugin-manager/src/index.ts:1223-1258 streams every pnpm output chunk and final exit as plugin-manager/install-log"
+      ],
+      "oracle": "packages/boot/plugin-manager/src/index.ts:1039-1046,1223-1258",
+      "rust": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1040-1043,1082-1123,1781-1785",
+      "reproduction": "Start any install with a requestId and subscribe to plugin-manager/install-state and plugin-manager/install-log. The Rust manager cannot produce the oracle log stream and does not emit per-registry attempt objects.",
+      "impact": "Install progress/log UI cannot represent central-registry attempts, failures, or completion faithfully."
+    },
+    {
+      "id": "PIM-003",
+      "severity": "high",
+      "surface": "install cancellation",
+      "status": "confirmed-static",
+      "title": "Cancellation state machine cannot report too-late and confirms cancellation before settlement/restoration",
+      "evidence": [
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1047-1050 initializes applying=false",
+        "grep over the file finds no assignment that ever sets applying=true",
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1268-1287 returns Cancelled immediately after setting a flag",
+        "oracle packages/boot/plugin-manager/src/index.ts:1104-1105 enters and announces applying",
+        "oracle packages/boot/plugin-manager/src/index.ts:1133-1148 returns too-late during applying and awaits control.result before confirming cancelled"
+      ],
+      "oracle": "packages/boot/plugin-manager/src/index.ts:1104-1105,1133-1148",
+      "rust": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1047-1050,1268-1287",
+      "reproduction": "Use an HMR facade whose reconcile step is slow, start an install with requestId, and cancel while activation is applying. Expected `too-late`; Rust reads applying=false forever. During pnpm, cancel returns `cancelled` immediately rather than only after process exit and file restoration.",
+      "impact": "Clients can believe files are restored while mutation is still active, and cancellation correctness in the install matrix fails."
+    },
+    {
+      "id": "PIM-004",
+      "severity": "critical",
+      "surface": "install git/tarball",
+      "status": "confirmed-static",
+      "title": "Git/tarball installs select the alphabetically last dependency instead of the dependency that changed",
+      "evidence": [
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1127-1152 derives no name for Git/tarball and falls back to dependencies.keys().last()",
+        "oracle packages/boot/plugin-manager/src/index.ts:1081-1090 diffs before/after dependencies and fails ambiguous-install unless exactly one target changed"
+      ],
+      "oracle": "packages/boot/plugin-manager/src/index.ts:1081-1090",
+      "rust": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1127-1152",
+      "reproduction": "In a profile whose last alphabetical dependency is `zzz-existing`, install a Git or tarball package named `aaa-plugin`. After pnpm succeeds, the Rust manager chooses `zzz-existing` as the installed bundle and attempts to enable/report it.",
+      "impact": "Git/tarball installation can enable/report the wrong bundle or fail unrelated rows; matrix git/tarball states fail."
+    },
+    {
+      "id": "PIM-005",
+      "severity": "high",
+      "surface": "inspect/error states",
+      "status": "confirmed-static",
+      "title": "Registry inspection collapses network/unknown/not-found outcomes and continues indiscriminately",
+      "evidence": [
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:799-863 silently continues transport errors and eventually returns NotFound for every failure",
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:764-769 treats any present `/dsh/bundle` JSON value as a bundle; oracle packages/boot/plugin-manager/src/index.ts:147-155 requires `dsh.bundle` to be a non-null object",
+        "oracle packages/boot/plugin-manager/src/index.ts:663-674 delegates to askRegistries",
+        "oracle packages/boot/plugin-manager/src/index.ts:897-925 classifies not-found/network/unknown, records every attempt with reason, and only continues when failure attribution is registry"
+      ],
+      "oracle": "packages/boot/plugin-manager/src/index.ts:147-155,663-674,897-925",
+      "rust": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:799-863",
+      "reproduction": "Configure an unreachable primary registry and inspect a package. With one registry the oracle reports network with the registry attempt/reason; Rust reports not-found (`no registry names <spec>`). Transport-level errors are also omitted from the attempts list.",
+      "impact": "Discover/install preflight error states are wrong for central-registry outages, timeouts, malformed output, and mirror sync misses."
+    },
+    {
+      "id": "PIM-006",
+      "severity": "critical",
+      "surface": "remove",
+      "status": "confirmed-static",
+      "title": "Removal omits stop-profile and bundle-in-use safety guards and skips the post-remove reload",
+      "evidence": [
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1300-1360 disables then directly runs pnpm remove; no stop-profile or bundle-in-use branch exists",
+        "oracle packages/boot/plugin-manager/src/index.ts:1156-1187 refuses stop-profile without HMR when the bundle/rows are running, refuses bundle-in-use, and publishes/reloads after successful removal"
+      ],
+      "oracle": "packages/boot/plugin-manager/src/index.ts:1156-1187",
+      "rust": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1300-1360",
+      "reproduction": "Without an HMR service, start a profile containing a removable bundle and call removeBundle for it. Oracle returns error code stop-profile; Rust proceeds to disable and delete the dependency. With rows still fiber-active under HMR, oracle returns bundle-in-use; Rust has no equivalent check.",
+      "impact": "Removal can delete code underneath running plugins and leave lifecycle state inconsistent."
+    },
+    {
+      "id": "PIM-007",
+      "severity": "high",
+      "surface": "update version listing",
+      "status": "confirmed-static",
+      "title": "listVersions ignores the original install registry, misclassifies registry failures, and can return partial version metadata as success",
+      "evidence": [
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1400-1407 builds the plan only from caller/configured registries; installed_from is never consulted",
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1427-1434 silently drops transport errors and labels every nonzero exit NotFound",
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1480-1483 breaks out of detail lookups but still returns Listed at 1509-1515",
+        "oracle packages/boot/plugin-manager/src/index.ts:692-724 uses registryFor and refuses the whole list when any selected version detail read fails",
+        "oracle packages/boot/plugin-manager/src/index.ts:883-925 defines registryFor plus classified fallback semantics"
+      ],
+      "oracle": "packages/boot/plugin-manager/src/index.ts:692-724,883-925",
+      "rust": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1400-1515",
+      "reproduction": "Install a package from a custom registry, restart neither process nor memory, then call listVersions without an explicit registry. Oracle first asks the same custom registry; Rust asks only configured defaults. Also make one version detail read fail: oracle refuses; Rust returns a truncated successful list.",
+      "impact": "Update discovery can miss central/custom-registry versions or present incomplete/errorful data as authoritative."
+    },
+    {
+      "id": "PIM-008",
+      "severity": "critical",
+      "surface": "update check",
+      "status": "confirmed-static",
+      "title": "Registry update target is not checked before mutation",
+      "evidence": [
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1563-1648 validates only semver shape/order and constructs name@version; no registry existence, bundle declaration, or compatibility check occurs before install/remove",
+        "oracle packages/boot/plugin-manager/src/index.ts:763-766 calls checkRegistryUpdate before mutation",
+        "oracle packages/boot/plugin-manager/src/index.ts:853-875 requires the target to exist, declare a bundle, and accept the running DSH version before anything changes"
+      ],
+      "oracle": "packages/boot/plugin-manager/src/index.ts:763-766,853-875",
+      "rust": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1563-1648",
+      "reproduction": "With HMR enabled, update an installed bundle to a synthetically newer version that does not exist or whose manifest has no dsh.bundle. Oracle fails at step=check before removal. Rust first removes the installed bundle, then attempts installation and recovery.",
+      "impact": "Invalid central-registry update targets cause unnecessary destructive remove/restore cycles and can compound failure."
+    },
+    {
+      "id": "PIM-009",
+      "severity": "critical",
+      "surface": "update recovery/progress",
+      "status": "confirmed-static",
+      "title": "Update recovery/progress diverges: no update-state events, no Git unreachable precheck, no enable-failure cleanup, wrong restore registry",
+      "evidence": [
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1527-1735 contains no emission of PLUGIN_MANAGER_UPDATE_STATE_EVENT (grep finds only the constant declaration)",
+        "central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1665-1723 removes before install without a Git host reachability precheck, never removes a target that reached enable then failed, and restores with options.registry rather than installed_from",
+        "oracle packages/boot/plugin-manager/src/index.ts:746-807 announces checking/removing/installing/restoring, checks unreachable Git hosts before removal, removes enable-failed targets, and restores using previousRegistry"
+      ],
+      "oracle": "packages/boot/plugin-manager/src/index.ts:746-807",
+      "rust": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1527-1735",
+      "reproduction": "In an HMR host, update a Git bundle while its host is unreachable: oracle refuses before removal; Rust removes first. For a registry target that installs but fails enablement, oracle removes the target before restoring the prior version; Rust immediately installs the previous version over it. Subscribe for update-state: Rust emits none.",
+      "impact": "Update failure recovery can leave the wrong package installed or restore through the wrong registry, and users see no step progress."
+    },
+    {
+      "id": "PIM-010",
+      "severity": "high",
+      "surface": "install git/spec-host errors",
+      "status": "confirmed-static",
+      "title": "Oracle Git connection/transport preflight is absent from the Rust install path",
+      "evidence": [
+        "mechanical grep of u094b/u094c found no checkGithubConnection/check_git/chooseGitTransport/choose_git_transport integration",
+        "oracle packages/boot/plugin-manager/src/index.ts:1009-1035 performs bounded GitHub connection checks, classifies spec-host failures, and streams the check as install-log",
+        "oracle packages/boot/plugin-manager/src/index.ts:1036-1046 chooses Git transport before pnpm add"
+      ],
+      "oracle": "packages/boot/plugin-manager/src/index.ts:1009-1046",
+      "rust": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1057-1123",
+      "reproduction": "Install a GitHub spec while outbound access to github.com is blocked. Oracle stops before pnpm with failedAt=spec-host and a streamed diagnostic; Rust proceeds directly to pnpm and attributes only the eventual pnpm failure.",
+      "impact": "Spec-host error states and self-hosted Git transport behavior do not match the oracle matrix."
+    }
+  ],
+  "matrix": [
+    {
+      "case": "discover.market_tab_presence",
+      "result": "fail-static",
+      "defects": [
+        "PIM-001"
+      ],
+      "oracle_reference": "packages/client/ui-plugin-market/src/client/index.ts:35-57"
+    },
+    {
+      "case": "discover.index_search_sources_details_errors",
+      "result": "blocked-runtime",
+      "defects": [
+        "PIM-001"
+      ],
+      "notes": "Native store/backend units exist, but no GPUI composition and no fresh binary/manifest; runtime central-index behavior unvalidated."
+    },
+    {
+      "case": "inspect.invalid_path_already_installed_not_a_bundle",
+      "result": "fail-static",
+      "defects": [
+        "PIM-005"
+      ],
+      "notes": "simple branches exist, but exact oracle error semantics are not preserved; bundle detection also treats any present dsh.bundle value as valid rather than requiring an object"
+    },
+    {
+      "case": "inspect.registry_success_and_registry_error_classification",
+      "result": "fail-static",
+      "defects": [
+        "PIM-005"
+      ]
+    },
+    {
+      "case": "install.registry_happy_path_and_fallback",
+      "result": "fail-static",
+      "defects": [
+        "PIM-002",
+        "PIM-003"
+      ],
+      "notes": "pnpm fallback loop exists, but oracle progress/log/cancellation evidence cannot be produced correctly"
+    },
+    {
+      "case": "install.path_happy_path",
+      "result": "blocked-runtime",
+      "defects": [
+        "PIM-002",
+        "PIM-003"
+      ],
+      "notes": "core pnpm path exists; no fresh binary for end-to-end validation"
+    },
+    {
+      "case": "install.git_or_tarball_happy_path",
+      "result": "fail-static",
+      "defects": [
+        "PIM-004",
+        "PIM-010"
+      ]
+    },
+    {
+      "case": "install.cancel_running_and_too_late",
+      "result": "fail-static",
+      "defects": [
+        "PIM-003"
+      ]
+    },
+    {
+      "case": "install.error_network_notfound_spechost_notbundle_incompatible",
+      "result": "fail-static",
+      "defects": [
+        "PIM-002",
+        "PIM-005",
+        "PIM-010"
+      ]
+    },
+    {
+      "case": "remove.not_removable",
+      "result": "pass-static",
+      "defects": [],
+      "notes": "both implementations reject missing/non-removable rows with not-removable; no runtime validation claimed"
+    },
+    {
+      "case": "remove.enabled_or_running_bundle",
+      "result": "fail-static",
+      "defects": [
+        "PIM-006"
+      ]
+    },
+    {
+      "case": "remove.pnpm_failure",
+      "result": "blocked-runtime",
+      "defects": [
+        "PIM-006"
+      ],
+      "notes": "failure branch exists but lifecycle guards/reload diverge; no fresh runtime proof"
+    },
+    {
+      "case": "update.list_versions_success",
+      "result": "fail-static",
+      "defects": [
+        "PIM-007"
+      ]
+    },
+    {
+      "case": "update.list_versions_network_notfound_unknown",
+      "result": "fail-static",
+      "defects": [
+        "PIM-007"
+      ]
+    },
+    {
+      "case": "update.check_nonexistent_notbundle_incompatible",
+      "result": "fail-static",
+      "defects": [
+        "PIM-008"
+      ]
+    },
+    {
+      "case": "update.no_hmr_overinstall",
+      "result": "fail-static",
+      "defects": [
+        "PIM-008",
+        "PIM-009"
+      ]
+    },
+    {
+      "case": "update.hmr_remove_install_restore",
+      "result": "fail-static",
+      "defects": [
+        "PIM-009"
+      ]
+    },
+    {
+      "case": "update.progress_events",
+      "result": "fail-static",
+      "defects": [
+        "PIM-009"
+      ]
+    }
+  ],
+  "commands_file": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/plugin-install-matrix/commands.log",
+  "static_evidence_file": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/plugin-install-matrix/static-evidence.txt",
+  "central_source_cache": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/plugin-install-matrix/central-src",
+  "staleness": {
+    "gpui_checkout_head": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+    "note": "The parent checkout HEAD differs from the central commit, so all Rust evidence was extracted with git archive directly from b94d86436aaa20a324f00ddacd43788c1bc2ffb0. Oracle checkout HEAD is recorded above and used read-only."
+  }
+}

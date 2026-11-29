@@ -1,0 +1,61 @@
+   258	  setTheme(id: string): void {
+   259	    if (id !== 'system' && !this.themes.some(t => t.id === id)) {
+   260	      throw new Error(`theme "${id}" is not registered`)
+   261	    }
+   262	    if (this.preference === id) return
+   263	    this.preference = id as ThemePreference
+   264	    if (isThemePreference(id)) this.write(() => this.host.set(THEME_PREFERENCE_FIELD, id))
+   265	    this.publish()
+   266	  }
+   267	
+   268	  /**
+   269	   * Change one role's font size. Accepted
+   270	   * values are written through the settings scope and emit `theme/change`.
+   271	   * @param role - font role.
+   272	   * @param px - integer px within the role's `FONT_SIZE_SPECS` range; out-of-range or fractional values throw.
+   273	   */
+   274	  setFontSize(role: FontRole, px: number): void {
+   275	    const spec = FONT_SIZE_SPECS[role]
+   276	    if (!isFontSize(role, px)) throw new Error(`${role} font size ${px} is outside ${spec.min}..${spec.max}`)
+   277	    if (this.fontSizes[role] === px) return
+   278	    this.fontSizes = Object.freeze({ ...this.fontSizes, [role]: px })
+   279	    this.write(() => this.host.set(spec.field, px))
+   280	    this.publish()
+   281	  }
+   282	
+   283	  /**
+   284	   * Step all font sizes within their own ranges and save changed fields in one mutation.
+   285	   * Emits one `theme/change`; no write or event occurs when every role is at its limit.
+   286	   * @param delta - one pixel to add or remove from each role's current size.
+   287	   */
+   288	  private adjustFontSizes(delta: 1 | -1): void {
+   289	    const fontSizes = { ...this.fontSizes }
+   290	    const fields: Record<string, number> = {}
+   291	    for (const role of FONT_ROLES) {
+   292	      const { field, min, max } = FONT_SIZE_SPECS[role]
+   293	      const px = Math.max(min, Math.min(max, fontSizes[role] + delta))
+   294	      if (px === fontSizes[role]) continue
+   295	      fontSizes[role] = px
+   296	      fields[field] = px
+   297	    }
+   298	    const ops = Object.entries(fields).map(([field, value]) => ({ op: 'set' as const, path: [field], value }))
+   299	    if (ops.length === 0) return
+   300	    this.fontSizes = Object.freeze(fontSizes)
+   301	    this.write(() => this.host.mutate(ops))
+   302	    this.publish()
+   303	  }
+   304	
+   305	  /**
+   306	   * Change one role's font list — the only font-family write entry. The value
+   307	   * is normalized, written through the settings scope, and emits `theme/change`
+   308	   * when the normalized list differs.
+   309	   * @param role - font role.
+   310	   * @param value - comma-separated family names; a value without names restores the built-in stack.
+   311	   */
+   312	  setFontFamily(role: FontRole, value: string): void {
+   313	    const list = normalizeFontFamily(value)
+   314	    if (this.fontFamilies[role] === list) return
+   315	    this.fontFamilies = Object.freeze({ ...this.fontFamilies, [role]: list })
+   316	    this.write(() => this.host.set(FONT_FAMILY_FIELDS[role], list))
+   317	    this.publish()
+   318	  }

@@ -1,0 +1,72 @@
+   121	impl RpcRouter {
+   122	    pub fn admission(&self) -> Option<&Arc<dyn Admission>> {
+   123	        self.admission.as_ref()
+   124	    }
+   125	
+   126	    pub fn new(admission: Arc<dyn Admission>) -> Self {
+   127	        Self {
+   128	            admission: Some(admission),
+   129	            ..Self::default()
+   130	        }
+   131	    }
+   132	
+   133	    /// Attach the canonical Typert gateway owner used by `/api/remote.mux`.
+   134	    /// Unary endpoints remain explicit registrations; this attachment owns only
+   135	    /// the WebSocket stream carrier.
+   136	    pub fn with_gateway(mut self, gateway: Arc<TypertGatewayRuntime>) -> Self {
+   137	        self.gateway = Some(gateway);
+   138	        self
+   139	    }
+   140	
+   141	    pub fn gateway(&self) -> Option<&Arc<TypertGatewayRuntime>> {
+   142	        self.gateway.as_ref()
+   143	    }
+   144	
+   145	    pub fn register(
+   146	        &mut self,
+   147	        endpoint: impl Into<String>,
+   148	        handler: Arc<dyn RemoteEndpoint>,
+   149	    ) -> Result<(), RpcRegistrationError> {
+   150	        use std::collections::hash_map::Entry;
+   151	        let endpoint = endpoint.into();
+   152	        if !valid_endpoint(&endpoint) || endpoint == "remote.mux" {
+   153	            return Err(RpcRegistrationError::Invalid(endpoint));
+   154	        }
+   155	        match self.endpoints.entry(endpoint) {
+   156	            Entry::Occupied(entry) => Err(RpcRegistrationError::Duplicate(entry.key().clone())),
+   157	            Entry::Vacant(entry) => {
+   158	                entry.insert(handler);
+   159	                Ok(())
+   160	            }
+   161	        }
+   162	    }
+   163	}
+   164	
+   165	fn valid_endpoint(endpoint: &str) -> bool {
+   166	    endpoint.split('/').all(|segment| {
+   167	        !matches!(segment, "" | "." | "..")
+   168	            && segment
+   169	                .bytes()
+   170	                .all(|byte| byte.is_ascii_alphanumeric() || b"_$.-".contains(&byte))
+   171	    })
+   172	}
+   173	
+   174	pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request) -> Response {
+   175	    // Oracle `/api` is one webserver prefix route whose exact Fetch routes and
+   176	    // longer plugin prefixes win inside the webserver table. The Rust host keeps
+   177	    // a native unary adapter for endpoints that have no webserver owner, but it
+   178	    // must not shadow an explicitly registered plugin route such as
+   179	    // `/api/bili-duty` or `/api/dsh-free-search-settings/describe`.
+   180	    if state
+   181	        .webserver()
+   182	        .is_some_and(|webserver| webserver.has_named_route(request.uri().path()))
+   183	    {
+   184	        return crate::serve_webserver_route(state, request).await;
+   185	    }
+   186	    let (parts, body) = request.into_parts();
+   187	    let uri = parts.uri.clone();
+   188	    let content_type = parts
+   189	        .headers
+   190	        .get(header::CONTENT_TYPE)
+   191	        .and_then(|value| value.to_str().ok());
+   192	    let endpoint = match check_unary_http(API_PATH, parts.method.as_str(), uri.path(), content_type)

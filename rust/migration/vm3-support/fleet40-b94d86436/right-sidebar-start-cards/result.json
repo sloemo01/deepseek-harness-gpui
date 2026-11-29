@@ -1,0 +1,166 @@
+{
+  "lane": "right-sidebar-start-cards",
+  "status": "fail",
+  "generated_at": "2026-11-29T04:05:00Z",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "central_committer_date": "2026-11-28T19:33:28-08:00",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_committer_date": "2026-11-22T16:50:28+08:00",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/right-sidebar-start-cards",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "runtime": {
+    "manifest": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_present_poll_at": "2026-11-29T03:48:15Z",
+    "binary_verification": "runtime/binary-verification.json",
+    "launch_at": "2026-11-29T03:59:34Z",
+    "start_guide_screenshot_at": "2026-11-29T03:59:59Z",
+    "ui_lock": {
+      "acquired_at": "2026-11-29T03:59:34Z",
+      "released_at": "2026-11-29T04:00:05Z",
+      "wait_seconds": 148
+    },
+    "window_metrics_points": {
+      "x": 160,
+      "y": 190,
+      "width": 1280,
+      "height": 820
+    },
+    "screenshots": [
+      {
+        "path": "runtime/01-after-launch.png",
+        "bytes": 1379516,
+        "sha256": "8d6e1a8dec58476f7b894a1363242b6b94436afdc83a2dadfa15554b5f6b6ede"
+      },
+      {
+        "path": "runtime/02-start-guide.png",
+        "bytes": 1264081,
+        "sha256": "bcbaa2731715f46d4ff44e4f7cc5abbd13450cae184c26e8464b397381bdace2"
+      },
+      {
+        "path": "runtime/02-start-guide-right-crop.png",
+        "bytes": 40354,
+        "sha256": "a99f95baec2936405ad4ee21a696ab9a2d5278a84162b99c920bfdd11b7d4116"
+      }
+    ],
+    "limitation": "First-run Preview Notice overlay was visible; it confirms the surface behind it but made the More-tools click inert. More-menu interaction is not runtime-confirmed and is not counted as a defect."
+  },
+  "matrices": {
+    "static": "static-matrix.json",
+    "runtime": "runtime-matrix.json",
+    "static_pass_count": 9,
+    "static_fail_rows": 5,
+    "note": "static fail rows geometry.order and defect.browser-card-missing are two views of the same root defect; distinct defect_count is 4"
+  },
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "D1-browser-card-missing",
+      "severity": "high",
+      "status": "confirmed_static_and_runtime",
+      "summary": "The native Start guide omits the desktop oracle Browser card. Rust renders Workspace files, New terminal, then More tools; oracle desktop composes Workspace files (order 10), New terminal (20), Browser (30), then More tools.",
+      "oracle_references": [
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+        "packages/bundle/web-app/cordis.patch.yml:337-340",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-173"
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:14006-14221",
+        "rust/apps/dsh-gpui/src/main.rs:1242",
+        "rust/apps/dsh-gpui/src/main.rs:11571-11573"
+      ],
+      "geometry_impact": "The missing described Browser card removes 80px of content height (66px card + following 14px gap) and collapses terminal-to-More spacing by 80px. Because the guide is centered, in a non-overflowing pane existing top cards are 40px too low and More tools is 40px too high relative to the oracle.",
+      "runtime_evidence": "runtime/02-start-guide-right-crop.png shows Workspace files, New terminal, More tools and no Browser card.",
+      "reproduction": [
+        "Launch fresh native GPUI desktop.",
+        "Create/select a session.",
+        "Open the right dock with command-J.",
+        "Inspect Start: Browser is absent; More tools directly follows New terminal."
+      ]
+    },
+    {
+      "id": "D2-shortcut-chip-hardcoded-web-binding",
+      "severity": "medium",
+      "status": "confirmed_static_and_runtime",
+      "summary": "Workspace files shortcut chip is hardcoded to web-style Alt+primary+P instead of reading the live shortcut catalog; native desktop oracle default is primary+P (\u2318P on macOS), and Rust native ToggleFiles is actually secondary-shift-F.",
+      "oracle_references": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:133,156",
+        "packages/client/ui-sidebar-files/src/client/index.ts:133-139",
+        "packages/client/ui-sidebar-terminal/src/client/TerminalGuide.tsx:35,81"
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:13996-14005",
+        "rust/apps/dsh-gpui/src/main.rs:18094-18099",
+        "rust/apps/dsh-gpui/src/main.rs:18152-18155"
+      ],
+      "runtime_evidence": "runtime/02-start-guide-right-crop.png visibly shows \u2325\u2318P on Workspace files.",
+      "reproduction": [
+        "Launch native GPUI on macOS.",
+        "Open the Start guide.",
+        "Observe Workspace files chip: \u2325\u2318P rather than desktop oracle default \u2318P.",
+        "Rebinding cannot update the hardcoded Rust label."
+      ]
+    },
+    {
+      "id": "D3-unsafe-overflow-centering",
+      "severity": "medium",
+      "status": "confirmed_static_not_runtime_exercised",
+      "summary": "Rust uses plain GPUI justify_center for the scrollable guide; oracle uses CSS justify-content: safe center so overflowing content falls back to start alignment and remains reachable.",
+      "oracle_references": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-20"
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:13790-13800"
+      ],
+      "reproduction": [
+        "Open Start guide in native GPUI.",
+        "Shrink the window vertically until hero+cards overflow the pane.",
+        "Try to scroll to the hero/top card. Rust has no safe-center fallback, so unsafe centered overflow can clip content above the scrollport origin."
+      ]
+    },
+    {
+      "id": "D4-existing-files-page-leaves-guide-open",
+      "severity": "medium",
+      "status": "confirmed_static_not_runtime_exercised",
+      "summary": "Workspace files card mishandles the existing-page path: Rust selects an existing Files dock tab and returns before closing the source guide, while the oracle always reveals the page and then closes the guide.",
+      "oracle_references": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142"
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:11532-11545",
+        "rust/apps/dsh-gpui/src/main.rs:11546-11562"
+      ],
+      "reproduction": [
+        "Open Start and click Workspace files; Files opens and the first guide closes.",
+        "Open another Start guide while the Files tab still exists.",
+        "Click Workspace files again.",
+        "Oracle reveals Files and closes the second guide; Rust selects Files but leaves the second guide open."
+      ]
+    }
+  ],
+  "passes_summary": [
+    "Exact English copy matches for Start, Workspace files, New terminal, More tools and descriptions.",
+    "Existing Workspace/New terminal/More card width, min height, padding, radius, border, icon box, typography, truncation, hero literals, and trailing lift match oracle source.",
+    "Terminal shell chooser and More tools basic menu structure/geometry exist in source.",
+    "Fresh binary hash/mtime exactly matched the central manifest before runtime evidence was captured."
+  ],
+  "residuals": [
+    "More-tools menu open interaction not runtime-confirmed because the expected first-run Preview Notice overlay made the guide inert during the acquired GUI-lock window; use static-matrix.json behavior.more-card plus a follow-up clean GUI pass if desired.",
+    "Unsafe overflow centering was not resized at runtime; it is nevertheless an exact source-level behavioral mismatch.",
+    "D4 is source/control-flow conclusive but was not exercised in the GUI because the single runtime capture was consumed by first-run onboarding and lock contention."
+  ],
+  "key_artifact_files": [
+    "evidence.md",
+    "result.json",
+    "static-matrix.json",
+    "runtime-matrix.json",
+    "manifest-poll.log",
+    "commands.txt",
+    "sources/",
+    "logs/",
+    "runtime/actions.jsonl",
+    "runtime/binary-verification.json",
+    "runtime/manifest.snapshot.json",
+    "runtime/02-start-guide.png",
+    "runtime/02-start-guide-right-crop.png"
+  ]
+}

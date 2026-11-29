@@ -1,0 +1,14 @@
+    14	/** Build the Browser type with locale-live copy. */
+    15	export function browserDefinition(t: TranslateNS<'sidebarBrowser'>): SidebarRightTabDefinition {
+    16	  return {
+    17	    id: BROWSER_ID,
+    18	    kind: BROWSER_KIND,
+    19	    multiple: true,
+    20	    priority: 'builtin',
+    21	    title: () => t('type.label'),
+    22	    guide: [{
+    23	      id: 'new', commandId: 'browser.new' as ShortcutCommandId, order: 30, title: () => t('guide.title'),
+    24	      description: () => t('guide.description'), icon: GuideArtworkBrowser,
+    25	    }],
+    26	  }
+    27	}

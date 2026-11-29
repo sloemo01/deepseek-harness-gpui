@@ -1,0 +1,20 @@
+central_commit=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+origin_ref=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+committer_date=2026-11-28T19:33:28-08:00
+worktree=/Users/devin/dsh40-central-build
+build_command=CARGO_TARGET_DIR=/tmp/dsh40-target cargo build --manifest-path /Users/devin/dsh40-central-build/rust/Cargo.toml --locked --release -p dsh -p dsh-gpui -j 4
+worktree_status_before_build:
+disk_before_build:
+Filesystem   1G-blocks Used Available Capacity iused     ifree %iused  Mounted on
+/dev/disk4s5       122   92         9    91% 3350270 103677120    3%   /System/Volumes/Data
+/dev/disk4s5       122   92         9    91% 3350270 103677120    3%   /System/Volumes/Data
+rustc: rustc 1.99.0 (b940084d7 2026-09-28)
+cargo: cargo 1.99.0 (5f94df478 2026-08-27)
+build_started_at: 2026-11-29T03:38:30Z
+target_deleted_at=2026-11-29T03:48:06Z
+smoke_temp_cleaned_at=2026-11-29T03:51:33Z
+worktree_head_after_build=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+worktree_status_after_build_lines=0
+runtime_manifest_sha256=6f42b35459ad7413c237d07d90ecd63b0f21ee9d2e96d7d599404e5f0e867428
+validation_completed_at=2026-11-29T03:55:10Z
+

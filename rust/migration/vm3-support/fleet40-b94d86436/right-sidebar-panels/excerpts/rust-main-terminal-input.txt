@@ -1,0 +1,56 @@
+ 11680	    fn write_terminal_input(&mut self, data: &str, typed: bool, cx: &mut Context<Self>) {
+ 11681	        let Some((_, view)) = self.active_terminal() else {
+ 11682	            return;
+ 11683	        };
+ 11684	        view.write(data, typed);
+ 11685	        cx.notify();
+ 11686	    }
+ 11687	
+ 11688	    fn terminal_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+ 11689	        let ks = &event.keystroke;
+ 11690	        let paste =
+ 11691	            (ks.modifiers.platform || ks.modifiers.control) && ks.key.eq_ignore_ascii_case("v");
+ 11692	        if paste {
+ 11693	            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+ 11694	                self.write_terminal_input(&text, true, cx);
+ 11695	            }
+ 11696	            cx.stop_propagation();
+ 11697	            return;
+ 11698	        }
+ 11699	        if ks.modifiers.platform || ks.modifiers.alt {
+ 11700	            return;
+ 11701	        }
+ 11702	        let data = if ks.modifiers.control && ks.key.len() == 1 {
+ 11703	            let byte = ks.key.as_bytes()[0].to_ascii_lowercase();
+ 11704	            match byte {
+ 11705	                b'a'..=b'z' => Some(char::from(byte - b'a' + 1).to_string()),
+ 11706	                b'[' => Some("\x1b".into()),
+ 11707	                b'\\' => Some("\x1c".into()),
+ 11708	                b']' => Some("\x1d".into()),
+ 11709	                _ => None,
+ 11710	            }
+ 11711	        } else {
+ 11712	            match ks.key.as_str() {
+ 11713	                "enter" => Some("\r".into()),
+ 11714	                "backspace" => Some("\x7f".into()),
+ 11715	                "tab" => Some("\t".into()),
+ 11716	                "escape" => Some("\x1b".into()),
+ 11717	                "up" => Some("\x1b[A".into()),
+ 11718	                "down" => Some("\x1b[B".into()),
+ 11719	                "right" => Some("\x1b[C".into()),
+ 11720	                "left" => Some("\x1b[D".into()),
+ 11721	                "home" => Some("\x1b[H".into()),
+ 11722	                "end" => Some("\x1b[F".into()),
+ 11723	                "pageup" => Some("\x1b[5~".into()),
+ 11724	                "pagedown" => Some("\x1b[6~".into()),
+ 11725	                "delete" => Some("\x1b[3~".into()),
+ 11726	                _ => ks.key_char.clone(),
+ 11727	            }
+ 11728	        };
+ 11729	        let Some(data) = data else {
+ 11730	            return;
+ 11731	        };
+ 11732	        let typed = dsh_client_ui_sidebar_terminal::units::u168c::is_typed_input(&data, 0);
+ 11733	        self.write_terminal_input(&data, typed, cx);
+ 11734	        cx.stop_propagation();
+ 11735	    }

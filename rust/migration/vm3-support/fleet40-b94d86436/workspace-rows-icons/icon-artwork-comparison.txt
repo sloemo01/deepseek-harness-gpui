@@ -1,0 +1,12 @@
+central_commit=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+oracle=/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/icons/artwork.ts
+rust=git-show-central:rust/crates/ui-prelude/src/generated/icons.rs
+folder-close: oracle_size=16 rust_size=16 regular_svg_exact_match=True
+folder-open: oracle_size=16 rust_size=16 regular_svg_exact_match=True
+triangle-right-fill: oracle_size=14 rust_size=14 regular_svg_exact_match=True
+ellipsis-outline: oracle_size=16 rust_size=16 regular_svg_exact_match=True
+new-chat-outline: oracle_size=16 rust_size=16 regular_svg_exact_match=True
+pin-fill: oracle_size=16 rust_size=16 regular_svg_exact_match=True
+pin-outline: oracle_size=16 rust_size=16 regular_svg_exact_match=True
+archive-outline: oracle_size=20 rust_size=20 regular_svg_exact_match=True
+unarchive-outline: oracle_size=20 rust_size=20 regular_svg_exact_match=True

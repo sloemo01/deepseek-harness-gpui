@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-general-copy/runtime/runtime_validate.py", line 118, in <module>
+    if __name__=='__main__': main()
+                             ^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-general-copy/runtime/runtime_validate.py", line 93, in main
+    gui('scroll',cx,cy,-600)
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-general-copy/runtime/runtime_validate.py", line 15, in gui
+    if r.returncode: raise RuntimeError(r.stderr)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError

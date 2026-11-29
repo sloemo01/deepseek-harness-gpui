@@ -1,0 +1,29 @@
+# consumer scan at exact central commit
+command: git grep -n -E "AttachmentView|AttachmentEvent" CENTRAL -- rust/crates rust/apps
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/README.md:5:Mount `AttachmentView` as a composer rail or a message gallery. Supply thumbnail and original images from the authorized loader, and route `AttachmentEvent` retry and removal requests back to the conversation owner. The window owner forwards native drag events and uses the returned `Intake` to dispatch accepted uploads.
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:16:    Attachment, AttachmentEvent, AttachmentView, MessageImageGallery, Presentation, Upload,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:130:pub enum AttachmentEvent {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:135:pub struct AttachmentView {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:152:impl EventEmitter<AttachmentEvent> for AttachmentView {}
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:154:impl AttachmentView {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:653:                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:716:                    cx.emit(AttachmentEvent::Remove(remove_id.clone()))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:770:/// geometry/preview presentation to [`AttachmentView`].
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:774:    view: Entity<AttachmentView>,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:786:            AttachmentView::new(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:795:        let subscription = cx.subscribe(&view, |this, _, event: &AttachmentEvent, cx| {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:796:            if let AttachmentEvent::Retry(id) = event {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1002:impl Render for AttachmentView {
+
+command: git grep -n -E "bind_file_picker|create_drafts|retry_file_upload\\(|release_draft_attachment\\(" CENTRAL -- rust/apps/dsh-gpui/src rust/crates/client
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u119a/service.rs:511:    pub fn create_drafts(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u119a/service.rs:547:    pub fn retry_file_upload(&self, session_id: &str, id: &str) {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u119a/service.rs:629:    pub fn release_draft_attachment(&self, id: &str) {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u119a/service.rs:645:            self.release_draft_attachment(attachment.id());
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1519:    pub fn bind_file_picker(&self, picker: Arc<dyn FilePickerFace>) -> impl FnOnce() {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:260:    fn release_draft_attachment(&self, id: &DraftAttachmentId);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:557:                conversation.release_draft_attachment(&id);
+
+Interpretation: AttachmentView and the upload/picker methods appear only at their definitions or intra-library references. There is no application mount/call in rust/apps/dsh-gpui/src.
+manifest_recheck_utc=2026-11-29T03:45:28Z
+ls: /Users/devin/dsh-fleet40-runtime/build-manifest.json: No such file or directory

@@ -1,0 +1,5 @@
+$ git grep -n "ConversationController\\|create_drafts\\|retry_file_upload\\|file_uploads" b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src
+(no output means no integration references)
+$ git grep -n "InputBarSlot::Attachments" b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs
+(no output means the product slot renderer never handles attachments)
+$ git grep -n "session/prompt\\|session/cancel\\|fileUploads/upload" b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs

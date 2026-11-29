@@ -1,0 +1,127 @@
+{
+ "lane": "memory-base-light",
+ "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+ "binary_built_at": "2026-11-29T03:47:29Z",
+ "binary_verification": {
+  "dsh-gpui": {
+   "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+   "matches_manifest": true,
+   "mtime_utc": "2026-11-29T03:47:29Z"
+  },
+  "dsh": {
+   "sha256": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0",
+   "matches_manifest": true,
+   "mtime_utc": "2026-11-29T03:47:08Z"
+  },
+  "build_profile": "release",
+  "manifest_written_at": "2026-11-29T03:47:59Z",
+  "measurement_launch_at": "2026-11-29T04:21:45Z",
+  "staleness": "none \u2014 binary built 34 min before launch; central commit exact match"
+ },
+ "measurement": {
+  "method": "python replication of rust/migration/validation/memory-rss-harness (ps-based process-tree RSS, isolated HOME+instance dir, DSH_DESKTOP_HOST supervised host)",
+  "launch_time_utc": "2026-11-29T04:21:45Z",
+  "backend_ready": true,
+  "shell_pid": 30155,
+  "startup_peak_total_mib": 952.5,
+  "startup_peak_at_ms": 13892,
+  "startup_peak_processes": [
+   {
+    "pid": 30155,
+    "rss_mib": 80.9,
+    "comm": "dsh-gpui"
+   },
+   {
+    "pid": 30157,
+    "rss_mib": 14.8,
+    "comm": "dsh"
+   },
+   {
+    "pid": 30164,
+    "rss_mib": 207.1,
+    "comm": "node"
+   },
+   {
+    "pid": 30209,
+    "rss_mib": 649.6,
+    "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+   }
+  ],
+  "quiescent_first_total_mib": 335.9,
+  "quiescent_last_total_mib": 336.5,
+  "quiescent_growth_mib_over_60s": 0.6,
+  "quiescent_steady_breakdown_mib": {
+   "dsh-gpui": 87.7,
+   "dsh": 51.2,
+   "node": 197.6
+  },
+  "light_use_peak_total_mib": 336.7,
+  "light_use_final_total_mib": 290.0,
+  "light_use_final_breakdown_mib": {
+   "dsh-gpui": 87.9,
+   "dsh": 51.2,
+   "node": 150.9
+  },
+  "light_use_description": "hover-grid sweeps, window-center click, composer typing 'hello memory validation light use probe', sidebar/right-area clicks; window frontmost-verified via System Events (geometry 160,190,1280,820)",
+  "cleanup_remaining_processes": 0,
+  "process_count_steady": 3
+ },
+ "pass_fail_matrix": [
+  {
+   "check": "binaries_exist_and_match_manifest",
+   "pass": true,
+   "detail": "sha256 exact match for both binaries; release profile"
+  },
+  {
+   "check": "backend_ready",
+   "pass": true,
+   "detail": "desktop Host reported Ready within 30s startup window"
+  },
+  {
+   "check": "whole_app_rss_base_under_150mib",
+   "pass": false,
+   "detail": "quiescent steady total ~336.5 MiB vs 150 MiB budget; breakdown shell(dsh-gpui) ~88, host(dsh) ~51, node bridge worker ~150-198"
+  },
+  {
+   "check": "whole_app_rss_light_use_under_150mib",
+   "pass": false,
+   "detail": "light-use peak 336.7 MiB (equals quiescent level; no growth from light use) vs 150 MiB budget"
+  },
+  {
+   "check": "quiescent_growth_under_16mib",
+   "pass": true,
+   "detail": "0.6 MiB growth across 60s quiescent window (samples every 2s); node worker memory actually declined during light use (197.6 -> 150.9 MiB) \u2014 no hidden growth"
+  },
+  {
+   "check": "boot_transient_peak",
+   "pass": false,
+   "detail": "boot-time transient peak 952.5 MiB at 13892ms: first-run dependency installation inside the app process tree \u2014 'npm install typescript@6.0.3' (~155 MiB) and sherpa-onnx-node/addon-serialize install (~650 MiB) children; also wrote ~1.0 GiB node_modules into the fresh profile dir"
+  },
+  {
+   "check": "process_tree_cleanup",
+   "pass": true,
+   "detail": "zero remaining processes after SIGTERM teardown"
+  }
+ ],
+ "defects": [
+  {
+   "id": "MEM-BASE-1",
+   "severity": "P1",
+   "title": "Fresh-boot steady-state RSS 336 MiB exceeds the 150 MiB base/light-use product budget by 2.24x",
+   "evidence": "measure-raw.json quiescent samples; steady breakdown shell 87.7 + host 51.2 + node 197.6 MiB",
+   "reproduction": "launch release dsh-gpui with DSH_DESKTOP_INSTANCE_DIR fresh + DSH_DESKTOP_HOST=dsh in isolated HOME; sample process tree after backend Ready",
+   "note": "node JS-bridge worker alone (~150-198 MiB) already exceeds the whole-app budget; wave-14 memory-boot-explosion measured 242 MiB steady when fewer plugins activated \u2014 regression or composition growth since"
+  },
+  {
+   "id": "MEM-BASE-2",
+   "severity": "P1",
+   "title": "First-boot dependency installation explodes transient memory to ~952 MiB and writes ~1 GiB node_modules into profile",
+   "evidence": "measure-raw.json startup peak sample at 13892ms: children 'npm install typescript@6.0.3' (155.5 MiB RSS) and 'addon-serialize@0.14.0 sherpa-onnx-node@1.13.8' install (649.6 MiB RSS) inside the app process tree; profile dir measured 1.0 GiB after run",
+   "reproduction": "same launch as MEM-BASE-1 with a fresh/empty profile; watch process tree during first 30s",
+   "note": "transient, but on memory- or disk-constrained machines this is a boot failure mode; also a correctness question whether app boot should synchronously depend on network npm installs"
+  }
+ ],
+ "oracle_comparison": "no TypeScript-oracle fresh-boot RSS oracle exists (oracle is Node/Electron-class with structurally higher floor); retained-heap oracle baselines documented in evidence.md. Verdict measured mechanically against the documented 150 MiB product target (fusion oom-and-operational-issue-research.md:7).",
+ "interference_notes": "first measurement attempt at 04:20:34Z was killed mid-startup because the lane scripts were being finalized (self-inflicted); restart at 04:21:45Z is the sole measurement reported. UI lock released 04:25Z. Concurrent fleet lanes ran other dsh-gpui instances during parts of the window but per-process-tree RSS attribution is unaffected.",
+ "status": "fail"
+}

@@ -1,0 +1,4 @@
+{"type":"agent/inbox/spliced","seq":0,"time":1795924903911,"data":{"target":"next-turn","start":0,"inserted":[{"id":"737eacf1-f04d-4e5b-ab50-22592996a838","role":"user","content":[{"type":"text","text":"STOP_PROBE stream many lines now"}],"source":{"kind":"user","rpcId":"30e0285a-1b51-4ae4-8c90-53ada7ee0eca","clientTimeZone":"UTC"}}]}}
+{"type":"turn/start","seq":1,"time":1795924903912,"data":{"turn":1}}
+{"type":"agent/inbox/spliced","seq":2,"time":1795924903912,"data":{"target":"next-turn","start":0,"removedCount":1,"inserted":[]}}
+{"type":"turn/end","seq":9,"time":1795924903916,"data":{"turn":1,"reason":{"kind":"error","error":{"code":"AUTH","message":"missing, invalid or rejected provider credential"}}}}

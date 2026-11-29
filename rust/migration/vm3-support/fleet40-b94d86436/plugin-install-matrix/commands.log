@@ -1,0 +1,13 @@
+# Exact commands run by validation lane plugin-install-matrix (read-only/static; no cargo build, no tests, no dependency install)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/plugin-install-matrix
+ls -l /Users/devin/dsh-fleet40-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness-gpui archive b94d86436aaa20a324f00ddacd43788c1bc2ffb0 rust/crates/boot/plugin-manager rust/crates/client/ui-plugin-manager rust/crates/client/ui-plugin-market | tar -x -C <artifact>/central-src
+git -C /Users/devin/repos/deepseek-harness-gpui archive b94d86436aaa20a324f00ddacd43788c1bc2ffb0 rust/apps/dsh rust/apps/dsh-gpui | tar -x -C <artifact>/central-src
+git -C /Users/devin/repos/deepseek-harness-gpui archive b94d86436aaa20a324f00ddacd43788c1bc2ffb0 rust/crates/boot/plugin-market | tar -x -C <artifact>/central-src
+grep -RInE 'ui_plugin_market|ui-plugin-market|DiscoverController|pluginMarket' <artifact>/central-src/rust/apps/dsh-gpui
+grep -RIn 'PLUGIN_MANAGER_INSTALL_LOG_EVENT' <artifact>/central-src/rust/crates/boot/plugin-manager/src/units/u094b <artifact>/central-src/rust/crates/boot/plugin-manager/src/units/u094c
+grep -RIn 'PLUGIN_MANAGER_UPDATE_STATE_EVENT' <artifact>/central-src/rust/crates/boot/plugin-manager/src/units/u094b <artifact>/central-src/rust/crates/boot/plugin-manager/src/units/u094c
+grep -RInE 'checkGithubConnection|check_github|chooseGitTransport|choose_git_transport|gitHostUnreachable|git_host_unreachable' <artifact>/central-src/rust/crates/boot/plugin-manager/src/units/u094b <artifact>/central-src/rust/crates/boot/plugin-manager/src/units/u094c
+nl -ba <oracle and central files> | sed -n <evidence ranges recorded in evidence.md>

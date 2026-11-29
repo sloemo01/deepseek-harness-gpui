@@ -1,0 +1,32 @@
+    39	        args: Value,
+    40	    ) -> Result<Value, String>;
+    41	}
+    42	use std::{borrow::Cow, collections::BTreeMap, path::PathBuf, sync::Arc};
+    43	
+    44	/// Current protocol version of the JS compatibility bridge facade.
+    45	pub const JS_BRIDGE_PROTOCOL_VERSION: u32 = 1;
+    46	
+    47	/// Canonical Cordis service key under which a [`JsBridge`] handle is registered.
+    48	pub const JS_BRIDGE_SERVICE_KEY: &str = "cordis.jsBridge";
+    49	
+    50	/// Canonical Cordis service key under which a [`JsToolMirror`] implementation
+    51	/// is mounted by the owning native tools composition. When present,
+    52	/// [`JsBridgePlugin`] mirrors captured tool registrations into it during
+    53	/// activation, exactly where the oracle's `ctx.tools.register` commits.
+    54	pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
+    55	
+    56	/// Native mirror sink for captured JS tool registrations.
+    57	///
+    58	/// Implemented by the canonical tool-registry owner (see
+    59	/// `dsh-core-tools::units::u022a::js_mirror`); the cordis crate deliberately
+    60	/// depends on none of the tool wire types, so the registry side implements
+    61	/// this object-safe seam.
+    62	pub trait JsToolMirror: Send + Sync {
+    63	    /// Mirror one captured registration into the native registry. The
+    64	    /// implementation retains the registration ownership for exactly the
+    65	    /// native runtime lifetime and dispatches execution back through `bridge`.
+    66	    fn mirror_tool(&self, capture: &JsToolCapture, bridge: Arc<dyn JsBridge>)
+    67	    -> Result<(), String>;
+    68	}
+    69	
+    70	/// One approval question projected back out of the isolated JavaScript worker.

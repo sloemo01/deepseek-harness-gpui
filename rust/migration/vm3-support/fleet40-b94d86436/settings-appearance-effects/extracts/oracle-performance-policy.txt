@@ -1,0 +1,10 @@
+    25	  /**
+    26	   * Publish a choice immediately and queue its Host write.
+    27	   * @param mode - Statistics detail selected by the user.
+    28	   */
+    29	  setMode(mode: PerformanceUsageMode): void {
+    30	    if (mode === this.mode.getSnapshot()) return
+    31	    this.mode.set(mode)
+    32	    void this.host.set('performanceUsage', mode)
+    33	  }
+    34	}

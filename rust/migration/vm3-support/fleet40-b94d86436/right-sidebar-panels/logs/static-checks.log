@@ -1,0 +1,44 @@
+# static checks
+2026-11-29T03:42:23Z
+## central commit
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2026-11-28T19:33:28-08:00 docs: update README progress — tool execution, plugin registry matrix, right-sidebar contents, validation results
+## oracle commit
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96 2026-11-22T16:50:28+08:00 Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2
+## carrier integration search in GPUI app/view (no matches expected for a real carrier consumer)
+NO_MATCHES
+## TerminalBodyView usage in GPUI app
+NO_MATCHES
+## missing terminal handling in GPUI app
+NO_MATCHES
+## browser shortcut/open actions in GPUI app
+11571: 11571	    fn open_browser_page(&mut self) -> String {
+14165: 14165	                                        this.open_browser_page();
+## browser controller mount/start/handle integration search (central commit)
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/launch.rs:100:                let _ = backend.start(async { Ok(()) }).await;
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:11260:            .mount(&view);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:11378:            .mount(&view);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:11948:                            presentation.mount(view);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:13065:                presentation.mount(&view);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/terminal.rs:257:            self.detach = Some(view.mount());
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:171:    pub fn handle_loaded(&mut self, revision: u64) {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:172:        self.frame.handle_loaded(revision);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:177:    pub fn handle_load_failed(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:183:        self.frame.handle_load_failed(revision, code, description);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:264:        controller.mount();
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:265:        controller.start(initial_url);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:304:        first.start(Some("example.com"));
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:67:/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:77:    pending_requests: Vec<BrowserRenderRequest>,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:88:            pending_requests: Vec::new(),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121:    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:122:        &self.pending_requests
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:177:    pub fn handle_loaded(&mut self, revision: u64) {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:185:    pub fn handle_load_failed(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:207:        self.pending_requests.clear();
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:217:        self.pending_requests.push(BrowserRenderRequest {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:238:        assert_eq!(frame.pending_requests().len(), 1);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:240:        assert_eq!(frame.pending_requests().len(), 2);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:241:        assert!(!frame.pending_requests()[1].sandboxed);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:249:        let revision = frame.pending_requests()[0].revision;
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:250:        frame.handle_load_failed(revision + 1, Some(1), None);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:252:        frame.handle_load_failed(revision, Some(-3), Some("failed".into()));

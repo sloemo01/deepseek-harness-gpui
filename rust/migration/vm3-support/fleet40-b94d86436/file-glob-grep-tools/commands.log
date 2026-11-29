@@ -1,0 +1,14 @@
+2026-11-29T03:37Z inspected central commit and oracle hashes with git show/rev-parse/shasum -a 256
+2026-11-29T03:38Z extracted exact oracle and central Rust source files into this artifact directory
+2026-11-29T03:39Z ran oracle probe: cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/file-glob-grep-tools/probe-oracle.ts
+2026-11-29T03:40Z ran Rust static transcription: python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/file-glob-grep-tools/probe-rust-static-model.py
+2026-11-29T03:40-03:45Z inspected central commit using git show/grep for js bridge, native registration, pipeline, and GPUI renderer
+2026-11-29T03:41:53Z checked /Users/devin/dsh-fleet40-runtime/build-manifest.json: absent
+2026-11-29T03:43:28Z checked /Users/devin/dsh-fleet40-runtime/build-manifest.json: absent
+2026-11-29T03:44:37Z checked /Users/devin/dsh-fleet40-runtime/build-manifest.json: absent
+2026-11-29T03:45:07Z checked /Users/devin/dsh-fleet40-runtime/build-manifest.json: absent
+2026-11-29T03:47:12Z checked /Users/devin/dsh-fleet40-runtime/build-manifest.json: absent
+2026-11-29T03:49:06Z manifest appeared for exact central commit; build_finished_at=2026-11-29T03:47:29Z
+2026-11-29T03:50Z verified dsh/dsh-gpui sha256 and mtimes against manifest
+2026-11-29T03:52:31Z launched: cd /tmp/dsh40-fgg-work-20261129T035231Z && DSH_HOME=/tmp/dsh40-fgg-home-20261129T035231Z DEEPSEEK_BASE_URL=http://127.0.0.1:49993 DEEPSEEK_API_KEY=runtime-probe /Users/devin/dsh-fleet40-runtime/bin/dsh --profile headless --json --approval-policy never "runtime probe for glob and grep"
+2026-11-29T03:53:36Z runtime exited 1 before session/tool execution because first-run legacy payload materialization spawned npm install; process was stopped and the lane-owned isolated home/workspace were deleted to obey fleet no-dependency-install/disk constraints

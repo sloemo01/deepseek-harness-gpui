@@ -1,0 +1,6 @@
+stale lock owner pid 14656 and runtime driver pid 17068 both dead at 2026-11-29T04:05Z; removing stale lock before acquisition
+2026-11-29T03:56-04:05Z waited for /tmp/dsh40-ui-lock; owners observed included settings-permission-popovers, stop-click-cancel, thinking-rows-oracle, streaming-autoscroll, stats-pills-elapsed, boot-paint-regression, settings-general-copy.
+2026-11-29T04:05Z streaming-autoscroll lock owner pid 14656 and runtime driver pid 17068 were both dead; stale lock removed only after verifying neither pid was active. A live lock was never stolen.
+2026-11-29T04:05-04:10Z subsequent acquisition attempts lost races/continued waiting while streaming-autoscroll actively held the lock.
+2026-11-29T04:11Z streaming-autoscroll owner pid 18767 and runtime driver pid 21745 both dead; removing second stale lock after verification
+2026-11-29T04:14Z memory-base-light owner pid 18885 dead immediately after acquisition; removing stale lock

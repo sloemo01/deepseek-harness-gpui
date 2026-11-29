@@ -1,0 +1,10 @@
+b4a8684ea1d9d6cceb8439d5808b1b6b710af843b8a60184196416d095ec04be  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop/result.json
+bc81a1e231663d93ea6c2bfde690ab4b533258da5cc9b1addb6dabfb5789553c  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop/dsh-gpui-Cargo.excerpt.txt
+f147a4ff694b5e39de1b0fc19684f6c3541757cb8f2e99849e834d16ac7647c7  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop/static-capture-timestamp.txt
+dadee4edcdea165aed8179e799a49405a6aefc3d872eb0cc0b265f958a33167b  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop/evidence.md
+366db49c1f497437d5ef8bd88c4879af8c7b50ca587bf64669b81129e1ea0ee4  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop/manifest-poll.log
+588d2de3e93adc64fc2ff3b6c02de8fd998d4843e1fbdcdbf8fb58deb718b659  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop/extract-evidence.sh
+0a7205c04922141267a72bae77b4a4f906942b85d525a38684e25e174a466800  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop/commands.txt
+c8cbc9dea7d7039dbec0042bd88173acc0e6dab065b167d281e5ac780a2dc8c7  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop/integration-grep.txt
+dcdb6cec17bcad1e0a377c5ed45e9ec0adacc2dc7851e73573cbe568edf569ce  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop/oracle-excerpts.txt
+a6b11aa4cdc546b2621a64a26d178f41c9e37065a7b7590fad01abf661859ce1  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop/rust-excerpts.txt

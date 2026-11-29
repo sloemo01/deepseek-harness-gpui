@@ -1,0 +1,9 @@
+   142	                                .on_click(cx.listener(move |this, _, _, cx| {
+   143	                                    if !this.writable {
+   144	                                        return;
+   145	                                    }
+   146	                                    if let Err(error) = this.runtime.set_theme(preference.as_str()) {
+   147	                                        dsh_ui_prelude::tracing::error!(%error, "theme preference write failed");
+   148	                                    }
+   149	                                    cx.notify();
+   150	                                }))

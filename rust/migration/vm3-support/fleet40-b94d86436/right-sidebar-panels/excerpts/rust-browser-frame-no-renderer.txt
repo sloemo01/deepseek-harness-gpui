@@ -1,0 +1,47 @@
+    60	    pub revision: u64,
+    61	    pub sandboxed: bool,
+    62	}
+    63	
+    64	/// In-memory implementation of the iframe provider semantics.
+    65	///
+    66	/// It deliberately does not render web content. Native carrier integrations
+    67	/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+    68	/// with the generation they actually committed. All history, retry, sandbox
+    69	/// and unknown-address behavior is implemented here and testable without a DOM.
+    70	#[derive(Clone, Debug)]
+    71	pub struct MemoryBrowserFrame {
+    72	    navigation: BrowserNavigation,
+    73	    sandboxed: bool,
+    74	    error: Option<BrowserLoadError>,
+    75	    disposed: bool,
+    76	    started: bool,
+    77	    pending_requests: Vec<BrowserRenderRequest>,
+    78	}
+    79	
+    80	impl MemoryBrowserFrame {
+    81	    pub fn new(initial: Option<BrowserTabState>) -> Self {
+    82	        Self {
+    83	            navigation: BrowserNavigation::new(initial.unwrap_or_default()),
+    84	            sandboxed: true,
+    85	            error: None,
+    86	            disposed: false,
+    87	            started: false,
+    88	            pending_requests: Vec::new(),
+    89	        }
+    90	    }
+   210	    pub fn disposed(&self) -> bool {
+   211	        self.disposed
+   212	    }
+   213	
+   214	    fn load(&mut self, request: BrowserLoadRequest) {
+   215	        self.error = None;
+   216	        self.started = true;
+   217	        self.pending_requests.push(BrowserRenderRequest {
+   218	            target: request.target,
+   219	            revision: request.revision,
+   220	            sandboxed: self.sandboxed,
+   221	        });
+   222	    }
+   223	}
+   224	
+   225	#[cfg(test)]

@@ -1,0 +1,31 @@
+    75	#[derive(Clone, Debug, PartialEq)]
+    76	pub enum Row {
+    77	    User {
+    78	        seq: u64,
+    79	        text: String,
+    80	        attachments: Vec<String>,
+    81	    },
+    82	    Assistant {
+    83	        seq: u64,
+    84	        text: String,
+    85	        streaming: bool,
+    86	    },
+    87	    Reasoning {
+    88	        seq: u64,
+    89	        text: String,
+    90	        language: String,
+    91	    },
+    92	    Process {
+    93	        seq: u64,
+    94	        title: String,
+    95	        running: Option<String>,
+    96	        calls: usize,
+    97	        activity: ProcessActivity,
+    98	    },
+    99	    Tool {
+   100	        seq: u64,
+   101	        call_id: String,
+   102	        name: String,
+   103	        phase: String,
+   104	        depth: usize,
+   105	        args_raw: String,

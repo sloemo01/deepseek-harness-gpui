@@ -1,0 +1,39 @@
+ 17132	                .collect();
+ 17133	            let chat_row_count = transcript_rows.len();
+ 17134	            let workflow_row_count = workflow_rows.len();
+ 17135	            // The session-level running indicator is already the final
+ 17136	            // transcript row above, so it participates in tail retention and
+ 17137	            // memory budgeting. Do not add a second copy outside that window.
+ 17138	            let row_count = chat_row_count + workflow_row_count;
+ 17139	            if self.transcript_list.item_count() != row_count {
+ 17140	                self.transcript_list.reset(row_count);
+ 17141	            }
+ 17142	            let detailed_usage = self
+ 17143	                .setting("ui-chat", "performanceUsage")
+ 17144	                .and_then(Value::as_str)
+ 17145	                .and_then(PerformanceUsageMode::parse)
+ 17146	                .unwrap_or_default()
+ 17147	                == PerformanceUsageMode::Detailed;
+ 17148	            let usage_open_turns = self.usage_open_turns.clone();
+ 17149	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 17150	            let shell_entity = cx.entity();
+ 17151	            let transcript_session_key = compaction_session
+ 17152	                .as_ref()
+ 17153	                .map(|session| session.as_str().to_owned())
+ 17154	                .unwrap_or_else(|| "offline".to_owned());
+ 17155	            let now_ms = chrono::Utc::now().timestamp_millis();
+ 17156	            let latest_tail_turn = transcript_rows
+ 17157	                .iter()
+ 17158	                .filter_map(|row| match row {
+ 17159	                    Row::TurnTail { data, .. } => Some(data.turn),
+ 17160	                    _ => None,
+ 17161	                })
+ 17162	                .max();
+ 17163	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+ 17164	                let turn_tail_interaction;
+ 17165	                let system_prompt_interaction;
+ 17166	                let process_interaction;
+ 17167	                let row = if index < chat_row_count {
+ 17168	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+ 17169	                        let key = format!("{transcript_session_key}:{seq}");
+ 17170	                        let open = shell_entity

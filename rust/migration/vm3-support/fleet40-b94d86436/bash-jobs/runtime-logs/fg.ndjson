@@ -1,0 +1,3 @@
+{"type":"session","sessionId":"session-1a122fad-86fd-4031-a799-646239b92298","cwd":"/private/tmp/dsh40-bash-jobs-runtime/work"}
+{"type":"status","phase":"turn_start","turn":1}
+{"type":"error","message":"session effect prepare step input failed: SYSTEM_PROMPT_ASSEMBLY_FAILED: unknown prompt variable \"{{model}}\" in section \"deployment:persona-prefix\"; registered variables: (none)"}

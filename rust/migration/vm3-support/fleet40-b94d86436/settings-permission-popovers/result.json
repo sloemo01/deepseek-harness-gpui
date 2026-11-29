@@ -1,0 +1,243 @@
+{
+  "lane": "settings-permission-popovers",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "central_commit_date": "2026-11-28T19:33:28-08:00",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-permission-popovers",
+  "generated_at": "2026-11-29T04:07:30.383234Z",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_checkout_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "authority": "Exact central-commit files extracted with git show into central-src; oracle files copied into oracle-src for line-referenced mechanical comparison.",
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_written_at": "2026-11-29T03:47:59.272607Z",
+    "manifest_central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+    "binary_built_at": "2026-11-29T03:47:29Z",
+    "binary_verification": "binary-verification.json",
+    "dsh_gpui_sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+    "dsh_sha256": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0",
+    "sha256_verified": true,
+    "launch_timestamps": [
+      "2026-11-29T03:52:51Z initial (backend failed because isolated runtime package.json absent)",
+      "2026-11-29T03:54:30Z retry with minimal isolated runtime package.json; backend Ready",
+      "2026-11-29T03:56:58Z seeded onboarding relaunch; backend Ready",
+      "2026-11-29T04:02:34Z confirmation-flow relaunch; backend Ready"
+    ],
+    "launch_log": "logs/dsh-gpui-launch-seeded.log and logs/dsh-gpui-launch-confirmation.log",
+    "ui_lock": "logs/ui-lock.log; acquired at 2026-11-29T03:52:45Z after the prior owner pid was gone, released after app stop at about 2026-11-29T04:05Z; another lane owned the lock when checked afterward and was not disturbed",
+    "isolation": "DSH_DESKTOP_INSTANCE_DIR/DSH_DESKTOP_RUNTIME_DIR/DSH_DESKTOP_PROJECT_DIR/DSH_HOME/HOME all under /tmp/dsh40-settings-permission-popovers; directory removed after copying small logs/settings evidence",
+    "screenshots": [
+      {
+        "path": "screenshots/settings-open-frontmost.png",
+        "timestamp": "2026-11-29T03:58:46Z",
+        "subject": "Rust Settings > General permission row"
+      },
+      {
+        "path": "screenshots/settings-open-cg.png",
+        "timestamp": "2026-11-29T04:00:16Z",
+        "subject": "Rust settings permission menu open"
+      },
+      {
+        "path": "screenshots/settings-menu-after-outside-click.png",
+        "timestamp": "2026-11-29T04:00:29Z",
+        "subject": "same menu still open after outside pointer"
+      },
+      {
+        "path": "screenshots/confirmation-menu-open-frontverified.png",
+        "timestamp": "2026-11-29T04:03:41Z",
+        "subject": "repeat crisp open-menu capture"
+      }
+    ],
+    "limitations": "Oracle runtime screenshots were not captured because the oracle checkout lacked built web artifacts and dependency installs/builds are forbidden in this fleet. Runtime full-access confirmation/persistence completion was inconclusive due synthetic click/focus activation; no pass/fail is claimed from those attempts. Permission persistence wire shape is static evidence. An unrelated Light theme click proved settings writes generally reached disk but is not counted as permission persistence proof."
+  },
+  "defect_count": 8,
+  "pass_count": 8,
+  "defects": [
+    {
+      "id": "SPP-D1",
+      "severity": "high",
+      "status": "confirmed-static",
+      "title": "/permission popupSelect decoration is not integrated in the GPUI composer",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/index.ts:186-201 registers command.decorate name permission with ui.kind popupSelect, asynchronous options, and onSelect submission",
+        "packages/client/ui-permission-presets/src/client/index.ts:88-96 includes per-option detail in that popup"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:10243-10263 treats an input-bearing slash command as a text claim or direct command execution",
+        "rust/apps/dsh-gpui/Cargo.toml has no dsh-client-ui-commands production dependency; grep evidence in logs/static-grep.log"
+      ],
+      "impact": "Picking /permission cannot open the oracle preset popover, searchable/current-marked option list, loading/error/retry states, or risk confirmation path.",
+      "reproduction": "Open a session composer, type / and choose permission. Oracle opens a popup selector; Rust inserts/executed the raw command-token path instead."
+    },
+    {
+      "id": "SPP-D2",
+      "severity": "high",
+      "status": "confirmed-runtime-and-static",
+      "title": "Permission menus do not dismiss on an outside pointer",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/Menu.tsx:369-382 closes on pointer down outside anchor/list",
+        "packages/client/ui-permission-presets/tests/permission-select.client.spec.tsx:114-120 expects menuitems to disappear after pointerDown(document.body)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs has no outside-pointer/blur/mouse-down dismissal listener (logs/static-grep.log)",
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396-477 renders only an inline absolute panel"
+      ],
+      "impact": "Menus remain open after clicks elsewhere, unlike every oracle Menu.",
+      "reproduction": "Open Settings > Permission menu, click outside the menu inside the settings surface. In the Rust capture the same three rows remained open at 2026-11-29T04:00:29Z (screenshots/settings-menu-after-outside-click.png). Note: the synthetic outside point also hit the Light appearance control; that still is outside the permission menu and oracle Menu closes on pointerdown before/alongside that click."
+    },
+    {
+      "id": "SPP-D3",
+      "severity": "high",
+      "status": "confirmed-static",
+      "title": "Risk confirmation is an anchored inline panel, not the oracle modal",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:105-126 and PermissionSelect.tsx:196-218 use RiskConfirmation",
+        "packages/client/ui-primitives/src/RiskConfirmation.tsx:34-78 renders Modal with warning tone and footer buttons",
+        "packages/client/ui-primitives/src/Modal.tsx:59-90 body-portals a centered aria-modal dialog with mask and close button"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:479-561 uses absolute bottom_full left_0 inline panel, width 350, no mask, portal, warning icon, close button, modal role/focus trap, or centered card"
+      ],
+      "impact": "The most safety-critical permission interaction has different visual hierarchy, placement, modality, dismissal/focus behavior, and controls. On settings it is also anchored upward even though the menu opens downward.",
+      "reproduction": "Choose Full access in either permission picker. Oracle shows a centered modal warning dialog over a mask; Rust constructs only a local absolutely positioned panel."
+    },
+    {
+      "id": "SPP-D4",
+      "severity": "medium",
+      "status": "confirmed-static",
+      "title": "Composer permission trigger/menu use a generic shield instead of per-preset permission glyphs",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx:30-39 maps read-only, workspace-write, full-access, and auto-review to distinct medium trigger icons and regular menu icons",
+        "PermissionSelect.tsx:107-122 puts those icons in menu items"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:335-353 renders shield-outline for every builtin trigger",
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:421-468 menu rows contain no leading permission icon"
+      ],
+      "impact": "Users cannot visually distinguish permission modes in the composer the way the oracle permits; row geometry also differs because the icon column is absent.",
+      "reproduction": "Open the session composer permission picker and switch among Read Only, Workspace Write, Full access, and Auto review; the Rust trigger glyph remains the same shield."
+    },
+    {
+      "id": "SPP-D5",
+      "severity": "medium",
+      "status": "confirmed-static",
+      "title": "Composer menu content and width do not match the oracle Menu",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx:107-122 menu items contain label/icon/badge, not long descriptions",
+        "packages/client/ui-primitives/src/Menu.module.css sizes the shared menu as max-content within min/max widths (copied oracle-src/Menu.module.css)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396-477 fixes width at 260px",
+        "view.rs:414-420 and 459-464 add a second long-description line for every session preset"
+      ],
+      "impact": "Session menu rows are taller/noisier than oracle rows and the popover width/text truncation differ; long descriptions belong to the oracle slash popupSelect rows, not PermissionSelect Menu rows.",
+      "reproduction": "Open the composer permission chip menu and compare row height/content with the oracle PermissionSelect menu."
+    },
+    {
+      "id": "SPP-D6",
+      "severity": "medium",
+      "status": "confirmed-static",
+      "title": "Narrow-composer compact permission mode is never enabled",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/PermissionSelect.module.css:87-97 hides the trigger label in a container narrower than 460px, leaving the icon"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5181-5185 constructs PermissionSurface::Session with compact: false",
+        "rust/apps/dsh-gpui/src/main.rs:4453 also initializes compact: false; the input-bar viewport callback does not feed a measured composer width into the picker"
+      ],
+      "impact": "At narrow widths the label remains and composer crowding/overflow diverges from the oracle responsive behavior.",
+      "reproduction": "Narrow the composer below 460px with a builtin permission selected. Oracle hides the label; Rust has no path that sets compact true."
+    },
+    {
+      "id": "SPP-D7",
+      "severity": "medium",
+      "status": "confirmed-static",
+      "title": "Settings default selection is shown optimistically before the revisioned write is accepted",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/settings-store.ts:105-145 sets status saving but does not change currentValue until the mutate response is folded into the mirror",
+        "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:58-66 labels the selector from state.currentValue"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:292-295 uses pending.preset as the selected label before settlement",
+        "rust/apps/dsh-gpui/src/main.rs:5234-5290 settles the mutation only after the async settings/update response"
+      ],
+      "impact": "During slow or failed writes the Rust settings selector can display a value that was never accepted, while oracle keeps the last committed value plus saving state.",
+      "reproduction": "Throttle or fail settings/update, choose a different default permission, and observe the selector label before the response."
+    },
+    {
+      "id": "SPP-D8",
+      "severity": "low",
+      "status": "confirmed-static",
+      "title": "Settings permission errors are appended below the row instead of replacing the row description",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:58-66 uses state.error ?? description as the row description",
+        "PermissionRow.tsx:91-101 exposes that error in the row description slot with role alert"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:15450-15489 renders the normal row and then appends settings_error as a separate row beneath it"
+      ],
+      "impact": "Error-state vertical rhythm and copy duplication differ: Rust can show normal description plus a separate error, while oracle swaps the description to the error.",
+      "reproduction": "Force a permission catalog/settings failure and open Settings > General."
+    }
+  ],
+  "passes": [
+    {
+      "id": "SPP-P1",
+      "status": "pass",
+      "surface": "localized copy",
+      "evidence": "compare-locales.cjs / locale-comparison.json: 232 comparisons, 232 pass, 0 fail across settings/access locale keys."
+    },
+    {
+      "id": "SPP-P2",
+      "status": "pass",
+      "surface": "settings mutation wire shape",
+      "evidence": "Rust permission_mutation_args sends ns permission, op set path [defaultPreset], value preset, expectedRevision; oracle settings-store.ts:119-127 sends the same mutation with view.revision."
+    },
+    {
+      "id": "SPP-P3",
+      "status": "pass",
+      "surface": "settings menu membership",
+      "evidence": "Runtime screenshots/settings-open-cg.png and confirmation-menu-open-frontverified.png show exactly Read Only, Workspace Write, Full access; Auto is correctly excluded from settings. Static Choices logic also gates Auto only for session."
+    },
+    {
+      "id": "SPP-P4",
+      "status": "pass",
+      "surface": "settings row static layout",
+      "evidence": "Central view.rs:247-333 has the corrected row padding/border and 36px rounded settings selector; runtime settings-open-frontmost.png matches this broad layout."
+    },
+    {
+      "id": "SPP-P5",
+      "status": "pass",
+      "surface": "unchanged selection",
+      "evidence": "permission-mod.rs:243-249 returns Choice::Unchanged when current==value, matching oracle PermissionRow.tsx:80."
+    },
+    {
+      "id": "SPP-P6",
+      "status": "pass",
+      "surface": "session command path",
+      "evidence": "dsh-gpui-main.rs:5192-5227 submits /permission <preset>; oracle index.ts submit uses live.command(`/permission ${preset}`)."
+    },
+    {
+      "id": "SPP-P7",
+      "status": "pass",
+      "surface": "catalog generation/epoch fencing",
+      "evidence": "permission-mod.rs Directory implements generation/epoch and invalidations; main.rs:5075-5118 refreshes after invalidation/pending catalog changes."
+    },
+    {
+      "id": "SPP-P8",
+      "status": "pass",
+      "surface": "binary freshness",
+      "evidence": "binary-verification.json verified both manifest sha256/size values at 2026-11-29T03:49:06Z; dsh-gpui sha256 c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a."
+    }
+  ],
+  "files": {
+    "matrix": "pass-fail-matrix.json",
+    "locale_comparison": "locale-comparison.json",
+    "evidence": "evidence.md",
+    "commands": "commands.log",
+    "static_grep": "logs/static-grep.log",
+    "runtime_actions": "logs/runtime-actions.log",
+    "final_settings": "logs/final-settings.json"
+  }
+}

@@ -1,0 +1,31 @@
+  1435	}
+  1436	
+  1437	/// Explicit backend-composition choices that the oracle exposes as Workspace
+  1438	/// controller and directory-picker configuration.
+  1439	pub struct BrowserBackendOptions {
+  1440	    pub documents_directory: Option<String>,
+  1441	    pub documents_lookup_timeout: Duration,
+  1442	    pub directory_picker: DirectoryPickerBackendKind,
+  1443	    pub legacy_tools: Option<LegacyToolingConfig>,
+  1444	}
+  1445	
+  1446	impl Default for BrowserBackendOptions {
+  1447	    fn default() -> Self {
+  1448	        Self {
+  1449	            documents_directory: None,
+  1450	            documents_lookup_timeout: Duration::from_secs(10),
+  1451	            directory_picker: DirectoryPickerBackendKind::Browse,
+  1452	            legacy_tools: None,
+  1453	        }
+  1454	    }
+  1455	}
+  1456	
+  1457	/// Oracle legacy-tooling composition for the command plane.
+  1458	///
+  1459	/// In the TypeScript oracle the builtin tools activate as Cordis plugins
+  1460	/// against the live runtime. In the hybrid composition they execute inside
+  1461	/// the isolated Node compatibility worker; `entries` activate in order
+  1462	/// (service providers before consumers, exactly like the oracle tree) and
+  1463	/// their `ctx.tools.register` calls mirror into the command plane's native
+  1464	/// registry. `payload_root` is a materialized legacy payload directory
+  1465	/// containing `node_modules` (see `apps/dsh/src/assets/

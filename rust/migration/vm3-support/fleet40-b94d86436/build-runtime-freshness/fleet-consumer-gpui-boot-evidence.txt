@@ -1,0 +1,7 @@
+fleet_consumer_gpui_boot_evidence_captured_at=2026-11-29T03:54:44Z
+source_log=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-enter-execution/logs/dsh-gpui.stderr.log
+initial_processes_observed_at=2026-11-29T03:52:25Z: dsh-gpui pid 97209 started 2026-11-29T03:50:12Z; desktop-host pid 97236 started 2026-11-29T03:50:13Z
+first_backend_state_lines:
+dsh-gpui: backend Starting
+dsh-gpui: backend Ready
+interpretation=exact fresh runtime binary reached BackendState::Ready; later lane-specific lifecycle/errors are owned by consuming lanes

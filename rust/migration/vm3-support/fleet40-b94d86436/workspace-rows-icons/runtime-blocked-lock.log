@@ -1,0 +1,8 @@
+2026-11-29T03:49:38Z initial observation: /tmp/dsh40-ui-lock present, owner "slash-enter-execution 93919 2026-11-29T03:48:27Z"; lane did not steal it.
+2026-11-29T03:52:42Z lock directory briefly had no readable owner during lane handoff/cleanup; lane did not delete it because other fleet dsh-gpui processes were active.
+2026-11-29T03:52:52Z lock present, owner "settings-permission-popovers 2070 2026-11-29T03:52:45Z".
+2026-11-29T03:53:03Z lock present, owner "settings-permission-popovers 2070 2026-11-29T03:52:45Z".
+2026-11-29T03:53:13Z lock present, owner "settings-permission-popovers 2070 2026-11-29T03:52:45Z".
+2026-11-29T03:53:24Z lock present, owner "settings-permission-popovers 2070 2026-11-29T03:52:45Z".
+2026-11-29T03:53:34Z lock present, owner "settings-permission-popovers 2070 2026-11-29T03:52:45Z".
+Conclusion: runtime GUI driving was serialized away from this lane; no isolated runtime process was launched and no fresh runtime screenshot was captured by this lane.

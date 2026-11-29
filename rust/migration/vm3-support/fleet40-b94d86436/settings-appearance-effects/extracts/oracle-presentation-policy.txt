@@ -1,0 +1,85 @@
+    25	const POLICIES: Readonly<Record<TranscriptViewMode, Omit<ChatPresentationPolicy, 'collapseTiming' | 'foldedReplies'>>> = {
+    26	  compact: {
+    27	    mode: 'compact',
+    28	    foldCompletedTurns: true,
+    29	    stepGrouping: 'collapsed',
+    30	    liveProcessDetail: false,
+    31	    settledReasoningPreview: false,
+    32	  },
+    33	  standard: {
+    34	    mode: 'standard',
+    35	    foldCompletedTurns: true,
+    36	    stepGrouping: 'collapsed',
+    37	    liveProcessDetail: true,
+    38	    settledReasoningPreview: true,
+    39	  },
+    40	  detailed: {
+    41	    mode: 'detailed',
+    42	    foldCompletedTurns: true,
+    43	    stepGrouping: 'history',
+    44	    liveProcessDetail: true,
+    45	    settledReasoningPreview: true,
+    46	  },
+    47	  verbose: {
+    48	    mode: 'verbose',
+    49	    foldCompletedTurns: false,
+    50	    stepGrouping: 'none',
+    51	    liveProcessDetail: false,
+    52	    settledReasoningPreview: true,
+    53	  },
+    54	}
+    55	
+    56	function withTiming(
+    57	  collapseTiming: CollapseTiming,
+    58	  foldedReplies: FoldedReplies,
+    59	): Readonly<Record<TranscriptViewMode, ChatPresentationPolicy>> {
+    60	  return {
+    61	    compact: { ...POLICIES.compact, collapseTiming, foldedReplies },
+    62	    standard: { ...POLICIES.standard, collapseTiming, foldedReplies },
+    63	    detailed: { ...POLICIES.detailed, collapseTiming, foldedReplies },
+    64	    verbose: { ...POLICIES.verbose, collapseTiming, foldedReplies },
+    65	  }
+    66	}
+    67	
+    68	const TIMING_POLICIES = {
+    69	  completion: { all: withTiming('completion', 'all'), final: withTiming('completion', 'final') },
+    70	  'next-input': { all: withTiming('next-input', 'all'), final: withTiming('next-input', 'final') },
+    71	}
+    72	
+    73	/**
+    74	 * Resolve a stable policy for one detail mode, collapse timing, and folded-reply choice.
+    75	 * @param mode - persisted work-details mode.
+    76	 * @param collapseTiming - persisted timing; defaults to immediate completion folding.
+    77	 * @param foldedReplies - persisted folded-reply choice; defaults to keeping every reply visible.
+    78	 * @returns the same policy object for the same choices.
+    79	 */
+    80	export function presentationPolicyFor(
+    81	  mode: TranscriptViewMode,
+    82	  collapseTiming: CollapseTiming = 'completion',
+    83	  foldedReplies: FoldedReplies = DEFAULT_FOLDED_REPLIES,
+    84	): ChatPresentationPolicy {
+    85	  return TIMING_POLICIES[collapseTiming][foldedReplies][mode]
+    86	}
+    87	
+    88	/**
+    89	 * Combine Host-backed detail, persisted timing, and folded replies without owning subscriptions.
+    90	 * @param mode - live work-details mode.
+    91	 * @param collapseTiming - live Host-backed collapse timing.
+    92	 * @param foldedReplies - live Host-backed folded-reply choice.
+    93	 * @returns observable policy whose subscriptions follow all three preferences.
+    94	 */
+    95	export function derivePresentationPolicy(
+    96	  mode: ObservableSnapshot<TranscriptViewMode>,
+    97	  collapseTiming: ObservableSnapshot<CollapseTiming>,
+    98	  foldedReplies: ObservableSnapshot<FoldedReplies>,
+    99	): ObservableSnapshot<ChatPresentationPolicy> {
+   100	  return {
+   101	    getSnapshot: () => presentationPolicyFor(mode.getSnapshot(), collapseTiming.getSnapshot(), foldedReplies.getSnapshot()),
+   102	    subscribe: (listener) => {
+   103	      const unsubscribeMode = mode.subscribe(listener)
+   104	      const unsubscribeTiming = collapseTiming.subscribe(listener)
+   105	      const unsubscribeReplies = foldedReplies.subscribe(listener)
+   106	      return () => { unsubscribeMode(); unsubscribeTiming(); unsubscribeReplies() }
+   107	    },
+   108	  }
+   109	}

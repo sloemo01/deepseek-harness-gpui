@@ -1,0 +1,18 @@
+fleet_consumer_web_boot_evidence_captured_at=2026-11-29T03:54:39Z
+source_log=/tmp/sync-session-multiclient-runtime/server.log (small excerpts copied; source is another fleet lane temporary log)
+process:
+  PID STARTED                      ELAPSED COMMAND
+ 2001 Sat Nov 28 19:52:42 2026       01:57 /Users/devin/dsh-fleet40-runtime/bin/dsh web --host 127.0.0.1 --port 39177
+
+log excerpts:
+1:2026-11-29T03:52:42.260728Z  INFO dsh::runtime_boot: profile boot: composing entries profile=web
+2:2026-11-29T03:52:42.263552Z  INFO dsh::runtime_boot: profile boot: composition settled profile=web entries=215
+3:2026-11-29T03:52:42.263880Z  INFO dsh::runtime_boot: profile boot: materializing legacy payload legacy_entries=172
+4:2026-11-29T03:52:45.979448Z  INFO dsh::runtime_boot: profile boot: legacy payload settled packages=614
+8:2026-11-29T03:52:46.249193Z  INFO dsh::runtime_boot: profile boot: activation started required_entries=10
+21:2026-11-29T03:53:35.957791Z  INFO dsh::runtime_boot: profile boot: activation settled active=168 warnings=17
+163:2026-11-29T03:53:36.228219Z  INFO dsh_host::server: dsh host ready bind=127.0.0.1:39177 protocol="http:"
+
+mechanical health probe:
+probe_at=2026-11-29T03:54:39Z
+{"ok":true,"booted":true}

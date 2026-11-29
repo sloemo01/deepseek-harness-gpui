@@ -1,0 +1,107 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/composer-submit-draft",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "constraints_observed": [
+    "no product source edits",
+    "no commits/pushes/PRs/branch switches",
+    "no cargo builds/dependency installs/worktrees",
+    "no large runtime state copied into artifact"
+  ],
+  "defect_count": 2,
+  "defects": [
+    {
+      "id": "composer-submit-draft-D1",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:6-9",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:162-172",
+        "packages/client/ui-conversation/src/client/input/editor/ComposerContentEditable.tsx:35-42"
+      ],
+      "reproduction": "Start a text submission that remains awaiting Host admission. While Send is in the sending state, type, paste, delete, cut, undo, or use IME in the composer. Rust applies the mutation; the oracle is contentEditable=false and rejects it.",
+      "rust_evidence": [
+        "rust/crates/ui-prelude/src/composer_view.rs:108-110",
+        "rust/crates/ui-prelude/src/composer_view.rs:171-188",
+        "rust/crates/ui-prelude/src/composer_view.rs:191-207",
+        "rust/crates/ui-prelude/src/composer_view.rs:312-332",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:792-799"
+      ],
+      "severity": "high",
+      "title": "In-flight composer draft remains editable instead of immutable/read-only"
+    },
+    {
+      "id": "composer-submit-draft-D2",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:205-216",
+        "packages/client/ui-conversation/src/client/input/facade.ts:801-814"
+      ],
+      "reproduction": "Submit `hello`; before Host acceptance append ` world` (possible because of D1). When the Host accepts, Rust leaves `hello world` in the composer because current text no longer equals the original draft text. The oracle commits/clears the accepted submission.",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:11152",
+        "rust/apps/dsh-gpui/src/main.rs:11152-11158"
+      ],
+      "severity": "high",
+      "title": "Accepted submission fails to clear the committed draft after any in-flight drift"
+    }
+  ],
+  "freshness": {
+    "central_commit_match": true,
+    "manifest": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "runtime_status": "blocked_by_active_shared_ui_lock_before_gui_launch",
+    "sha256_verified": true
+  },
+  "lane": "composer-submit-draft",
+  "oracle": {
+    "focused_test": "oracle-input-matrix-test.log",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "tests_passed": "16/16"
+  },
+  "pass_fail_matrix": [
+    {
+      "check": "local echo before host prompt roundtrip",
+      "runtime_status": "not-completed-shared-ui-lock-active",
+      "status": "static-pass"
+    },
+    {
+      "check": "single frozen ordinary submission/Enter lock",
+      "runtime_status": "not-completed-shared-ui-lock-active",
+      "status": "static-pass"
+    },
+    {
+      "check": "draft immutable/read-only while sending",
+      "defect": "composer-submit-draft-D1",
+      "runtime_status": "not-completed-shared-ui-lock-active",
+      "status": "fail"
+    },
+    {
+      "check": "accepted submission clears committed draft",
+      "defect": "composer-submit-draft-D2",
+      "runtime_status": "not-completed-shared-ui-lock-active",
+      "status": "fail"
+    },
+    {
+      "check": "failed/refused submission preserves draft",
+      "runtime_status": "not-completed-shared-ui-lock-active",
+      "status": "static-pass-with-d1-caveat"
+    },
+    {
+      "check": "successful clear cuts undo history",
+      "runtime_status": "not-completed-shared-ui-lock-active",
+      "status": "static-pass"
+    },
+    {
+      "check": "failure visibly surfaced",
+      "runtime_status": "not-completed-shared-ui-lock-active",
+      "status": "static-partial"
+    }
+  ],
+  "recorded_utc": "2026-11-29T03:56:44.943424Z",
+  "runtime": {
+    "evidence": "runtime-lock.log",
+    "gui_process_launched": false,
+    "reason": "/tmp/dsh40-ui-lock continuously active for other fleet lanes (settings-permission-popovers, then stop-click-cancel); policy forbids stealing active lock",
+    "stale_binary_used": false,
+    "status": "not_completed"
+  },
+  "status": "fail",
+  "summary": "Mechanical oracle comparison and focused 16/16 oracle tests establish the contract. Rust static comparison found two high-severity parity defects: the integrated composer is not truly immutable during sending, and successful clearing depends on byte-identical in-flight draft text. Runtime GUI validation was not completed because the shared UI lock remained active for other lanes and could not be stolen; no stale binary evidence was used."
+}

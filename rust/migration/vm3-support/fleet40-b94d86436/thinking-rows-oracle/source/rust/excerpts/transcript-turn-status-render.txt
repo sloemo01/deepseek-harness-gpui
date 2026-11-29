@@ -1,0 +1,86 @@
+  1858	        Row::RunningStatus {
+  1859	            start_time_ms,
+  1860	            now_ms,
+  1861	            holding,
+  1862	        } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
+  1863	        Row::TurnStatus {
+  1864	            label,
+  1865	            duration,
+  1866	            message_count,
+  1867	            tool_call_count,
+  1868	            subagent_count,
+  1869	            ..
+  1870	        } => {
+  1871	            let delta = cx.theme().typography.delta();
+  1872	            let mut duration_font =
+  1873	                dsh_ui_prelude::gpui::font(cx.theme().typography.code_family.clone());
+  1874	            duration_font.features =
+  1875	                dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
+  1876	            let mut content = div()
+  1877	                .flex()
+  1878	                .flex_row()
+  1879	                .items_center()
+  1880	                .min_w_0()
+  1881	                .overflow_hidden()
+  1882	                .whitespace_nowrap()
+  1883	                .text_ellipsis()
+  1884	                .child(label.clone());
+  1885	            for part in duration {
+  1886	                let fragment = div().child(part.text.clone());
+  1887	                content = content.child(if part.numeric {
+  1888	                    fragment.font(duration_font.clone()).into_any_element()
+  1889	                } else {
+  1890	                    fragment.into_any_element()
+  1891	                });
+  1892	            }
+  1893	            if let Some(state) = process {
+  1894	                let chevron = dsh_ui_prelude::gpui::svg()
+  1895	                    .path(dsh_ui_prelude::icons::icon_asset_path(
+  1896	                        "chevron-down-outline",
+  1897	                        dsh_ui_prelude::icons::IconWeight::Regular,
+  1898	                    ))
+  1899	                    .size(px(14.0))
+  1900	                    .text_color(c.alias_label_tertiary)
+  1901	                    .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+  1902	                        dsh_ui_prelude::gpui::radians(if state.open {
+  1903	                            std::f32::consts::PI
+  1904	                        } else {
+  1905	                            0.0
+  1906	                        }),
+  1907	                    ));
+  1908	                content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
+  1909	            }
+  1910	            let mut root = div()
+  1911	                .id("turn-process-row")
+  1912	                .w_full()
+  1913	                .h(px(33. + delta))
+  1914	                .pb(px(8.))
+  1915	                .border_b(px(0.5))
+  1916	                .border_color(c.alias_border_l2)
+  1917	                .text_size(px(cx.theme().typography.content_font_size))
+  1918	                .line_height(px(24. + delta))
+  1919	                .text_color(c.alias_label_tertiary)
+  1920	                .child(content);
+  1921	            if let (Some(messages), Some(tool_calls), Some(subagents)) =
+  1922	                (*message_count, *tool_call_count, *subagent_count)
+  1923	            {
+  1924	                root = root.debug_selector(move || {
+  1925	                    format!(
+  1926	                        "turn-process messages={messages} tool-calls={tool_calls} subagents={subagents}"
+  1927	                    )
+  1928	                    .into()
+  1929	                });
+  1930	            }
+  1931	            if let Some(state) = process {
+  1932	                let toggle = state.toggle.clone();
+  1933	                root = root
+  1934	                    .cursor_pointer()
+  1935	                    .focusable()
+  1936	                    .tab_index(0)
+  1937	                    .focus_ring(cx)
+  1938	                    .hover(|style| style.text_color(c.alias_label_secondary))
+  1939	                    .on_click(move |_, window, cx| toggle(window, cx))
+  1940	                    .on_key_down(process_toggle_key(state.toggle.clone()));
+  1941	            }
+  1942	            root.into_any_element()
+  1943	        }

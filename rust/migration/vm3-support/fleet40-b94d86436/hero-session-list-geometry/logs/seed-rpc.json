@@ -1,0 +1,91 @@
+{
+  "events": [
+    {
+      "runId": "8e0dc68f-381c-4a6f-b8d9-4136b997a1cb",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:52221"
+    }
+  ],
+  "rpc": {
+    "session/create-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "session-69c5ca99-1d35-4245-80b4-8fa8bbcbc1f7"
+        }
+      },
+      "rpcId": "seed-session-1",
+      "type": "server-response"
+    },
+    "session/create-2": {
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "hslg-blank-session"
+        }
+      },
+      "rpcId": "seed-session-2",
+      "type": "server-response"
+    },
+    "session/prompt-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "accepted": true
+        }
+      },
+      "rpcId": "seed-prompt-1",
+      "type": "server-response"
+    },
+    "session/rename-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "seq": 0,
+          "title": "Geometry validation row"
+        }
+      },
+      "rpcId": "seed-rename-1",
+      "type": "server-response"
+    },
+    "workspace/create": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T03:54:04.050Z",
+            "path": "/private/tmp/dsh40-hslg-seed/workspace-target",
+            "sessionIds": [],
+            "title": "workspace-target",
+            "updatedAt": "2026-11-29T03:54:04.050Z",
+            "workspaceId": "e0568a70-c83a-4103-b8fe-a1f73237996f"
+          }
+        }
+      },
+      "rpcId": "seed-workspace",
+      "type": "server-response"
+    },
+    "workspace/pinSession-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "pinnedSessionIds": [
+            "session-69c5ca99-1d35-4245-80b4-8fa8bbcbc1f7"
+          ]
+        }
+      },
+      "rpcId": "seed-pin-1",
+      "type": "server-response"
+    }
+  },
+  "sessionIds": [
+    "session-69c5ca99-1d35-4245-80b4-8fa8bbcbc1f7",
+    "hslg-blank-session"
+  ],
+  "url": "http://127.0.0.1:52221",
+  "workspaceId": "e0568a70-c83a-4103-b8fe-a1f73237996f"
+}

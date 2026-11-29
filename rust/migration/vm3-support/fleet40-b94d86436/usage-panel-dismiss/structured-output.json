@@ -1,0 +1,9 @@
+{
+  "lane": "usage-panel-dismiss",
+  "status": "fail",
+  "summary": "TurnUsagePanel content/click/derivation parity passes mechanical oracle comparison at b94d86436, but dismissal parity fails: 4 defects proven in source — no outside-pointer dismissal, no Escape dismissal, multiple panels can stack without sibling exclusion, and panel placement lacks viewport clamping/flip/scroll. Runtime GUI smoke not performed (UI lock continuously held by other lanes 03:48-04:02Z); verdict is runtime-independent since defects are proven absences of handlers. Binary sha256 verified against build manifest (built 03:47:29Z, exact commit).",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/usage-panel-dismiss",
+  "defect_count": 4,
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z"
+}

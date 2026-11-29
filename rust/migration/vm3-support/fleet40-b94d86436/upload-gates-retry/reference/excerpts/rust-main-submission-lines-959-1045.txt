@@ -1,0 +1,87 @@
+   959	    fn begin_text_submission(
+   960	        &mut self,
+   961	        text: String,
+   962	        mode: PromptMode,
+   963	        on_accept: Option<api::session::AcceptCallback>,
+   964	    ) -> Option<ComposerPromptSubmission> {
+   965	        let Some(session) = self.session.clone() else {
+   966	            self.error = Some("Host session is not connected".into());
+   967	            return None;
+   968	        };
+   969	        let submission = session.begin_submission(BeginSubmissionInput {
+   970	            mode,
+   971	            text: text.clone(),
+   972	            attachments: Vec::new(),
+   973	            on_accept,
+   974	            on_retire: None,
+   975	        });
+   976	        Some(ComposerPromptSubmission {
+   977	            session,
+   978	            request_id: submission.request_id,
+   979	            generation: self.session_generation,
+   980	            mode,
+   981	            text,
+   982	        })
+   983	    }
+   984	}
+   985	
+   986	/// Identity and content for one composer prompt whose local echo has been
+   987	/// registered but whose Host admission round-trip has not completed yet.
+   988	struct ComposerPromptSubmission {
+   989	    session: Arc<api::Session>,
+   990	    request_id: api::SessionRequestId,
+   991	    generation: u64,
+   992	    mode: PromptMode,
+   993	    text: String,
+   994	}
+   995	
+   996	/// Admit one registered composer echo through the same Session object operation
+   997	/// as the browser oracle: local echo first, Host prompt round-trip second.
+   998	async fn submit_composer_prompt(
+   999	    submission: &ComposerPromptSubmission,
+  1000	) -> api::RemoteResult<api::SessionPromptValue> {
+  1001	    submission
+  1002	        .session
+  1003	        .prompt(
+  1004	            vec![api::PromptContentPart::Text {
+  1005	                text: submission.text.clone(),
+  1006	            }],
+  1007	            submission.mode,
+  1008	            None,
+  1009	            Some(submission.request_id.clone()),
+  1010	        )
+  1011	        .await
+  1012	}
+  1013	
+  1014	fn retain_recent_session_view(
+  1015	    sessions: &Arc<ClientSessions>,
+  1016	    workspaces: Option<&Arc<ClientWorkspaceModel>>,
+  1017	    session_id: &api::SessionId,
+  1018	) -> Option<RetainedRecentSession> {
+  1019	    let listed_nonblank = sessions
+  1020	        .list_snapshot()
+  1021	        .by_id
+  1022	        .get(session_id)
+  1023	        .is_some_and(|summary| !summary.blank);
+  1024	    let archived = workspaces.is_some_and(|workspaces| {
+  1025	        workspaces
+  1026	            .snapshot()
+  1027	            .archived_session_ids
+  1028	            .iter()
+  1029	            .any(|archived| archived == session_id.as_str())
+  1030	    });
+  1031	    if !listed_nonblank || archived {
+  1032	        return None;
+  1033	    }
+  1034	    let target = sessions
+  1035	        .subagent_address(session_id)
+  1036	        .map(SessionTarget::Subagent)
+  1037	        .unwrap_or_else(|| SessionTarget::Session(session_id.clone()));
+  1038	    sessions
+  1039	        .retain(target, "recentViews", vec![], None, None)
+  1040	        .ok()
+  1041	        .map(RetainedRecentSession)
+  1042	}
+  1043	
+  1044	fn install_session_runtime(
+  1045	    runtime_entity: Entity<ChatRuntime>,

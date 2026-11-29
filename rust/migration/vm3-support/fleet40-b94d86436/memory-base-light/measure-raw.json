@@ -1,0 +1,2742 @@
+{
+ "samples": [
+  {
+   "elapsed_ms": 53,
+   "shell_mib": 7.6,
+   "descendants_mib": 0.0,
+   "total_mib": 7.6,
+   "process_count": 1,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 7.6,
+     "comm": "dsh-gpui"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 1128,
+   "shell_mib": 80.8,
+   "descendants_mib": 228.0,
+   "total_mib": 308.8,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.8,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 57.6,
+     "comm": "node"
+    },
+    {
+     "pid": 30175,
+     "rss_mib": 155.5,
+     "comm": "npm install typescript@6.0.3"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 2200,
+   "shell_mib": 80.9,
+   "descendants_mib": 164.4,
+   "total_mib": 245.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 149.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 3252,
+   "shell_mib": 81.0,
+   "descendants_mib": 333.8,
+   "total_mib": 414.8,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 81.0,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.0,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 112.0,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 4316,
+   "shell_mib": 81.0,
+   "descendants_mib": 346.8,
+   "total_mib": 427.8,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 81.0,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.0,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 125.0,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 5382,
+   "shell_mib": 81.0,
+   "descendants_mib": 352.7,
+   "total_mib": 433.6,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 81.0,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.0,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 130.8,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 6443,
+   "shell_mib": 81.0,
+   "descendants_mib": 426.1,
+   "total_mib": 507.0,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 81.0,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.0,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 204.3,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 7500,
+   "shell_mib": 81.0,
+   "descendants_mib": 488.7,
+   "total_mib": 569.6,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 81.0,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.0,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 266.9,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 8611,
+   "shell_mib": 80.9,
+   "descendants_mib": 697.2,
+   "total_mib": 778.1,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.1,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 475.3,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 9671,
+   "shell_mib": 80.9,
+   "descendants_mib": 781.2,
+   "total_mib": 862.1,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.1,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 559.3,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 10720,
+   "shell_mib": 80.9,
+   "descendants_mib": 819.8,
+   "total_mib": 900.7,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.1,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 597.9,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 11792,
+   "shell_mib": 80.9,
+   "descendants_mib": 845.4,
+   "total_mib": 926.3,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.1,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 623.5,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 12840,
+   "shell_mib": 80.9,
+   "descendants_mib": 848.8,
+   "total_mib": 929.7,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.1,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 626.9,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 13892,
+   "shell_mib": 80.9,
+   "descendants_mib": 871.5,
+   "total_mib": 952.5,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.1,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 649.6,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 14969,
+   "shell_mib": 80.9,
+   "descendants_mib": 808.1,
+   "total_mib": 889.1,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 207.1,
+     "comm": "node"
+    },
+    {
+     "pid": 30209,
+     "rss_mib": 586.2,
+     "comm": "addon-serialize@0.14.0 sherpa-onnx-node@1.13.8"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 16032,
+   "shell_mib": 80.9,
+   "descendants_mib": 294.1,
+   "total_mib": 375.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 279.2,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 17083,
+   "shell_mib": 80.9,
+   "descendants_mib": 474.8,
+   "total_mib": 555.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 459.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 18150,
+   "shell_mib": 80.9,
+   "descendants_mib": 476.8,
+   "total_mib": 557.8,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 462.0,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 19199,
+   "shell_mib": 80.9,
+   "descendants_mib": 477.6,
+   "total_mib": 558.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 462.8,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 20243,
+   "shell_mib": 80.9,
+   "descendants_mib": 476.8,
+   "total_mib": 557.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 461.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 21285,
+   "shell_mib": 80.9,
+   "descendants_mib": 493.2,
+   "total_mib": 574.2,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 478.4,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 22343,
+   "shell_mib": 80.9,
+   "descendants_mib": 493.3,
+   "total_mib": 574.3,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 478.5,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 23395,
+   "shell_mib": 80.9,
+   "descendants_mib": 493.5,
+   "total_mib": 574.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 14.8,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30164,
+     "rss_mib": 478.7,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 24446,
+   "shell_mib": 80.9,
+   "descendants_mib": 161.7,
+   "total_mib": 242.6,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 80.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 24.7,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 137.0,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 25571,
+   "shell_mib": 86.8,
+   "descendants_mib": 248.6,
+   "total_mib": 335.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 86.8,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.1,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 26624,
+   "shell_mib": 87.0,
+   "descendants_mib": 248.6,
+   "total_mib": 335.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.0,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.1,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 27691,
+   "shell_mib": 87.0,
+   "descendants_mib": 248.6,
+   "total_mib": 335.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.0,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.1,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 28748,
+   "shell_mib": 87.1,
+   "descendants_mib": 248.6,
+   "total_mib": 335.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.1,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.1,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 29796,
+   "shell_mib": 87.1,
+   "descendants_mib": 248.6,
+   "total_mib": 335.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.1,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.1,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "elapsed_ms": 35873,
+   "shell_mib": 87.1,
+   "descendants_mib": 248.8,
+   "total_mib": 335.9,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.1,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 37989,
+   "shell_mib": 87.2,
+   "descendants_mib": 248.8,
+   "total_mib": 335.9,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.2,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 40042,
+   "shell_mib": 87.2,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.2,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 42101,
+   "shell_mib": 87.2,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.2,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 44154,
+   "shell_mib": 87.2,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.2,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 46207,
+   "shell_mib": 87.2,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.2,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 48257,
+   "shell_mib": 87.2,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.2,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 50309,
+   "shell_mib": 87.2,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.2,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 52365,
+   "shell_mib": 87.2,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.2,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 54483,
+   "shell_mib": 87.2,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.2,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 56630,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 58696,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 60748,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 62800,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 64849,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 66917,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 68973,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 71034,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 73089,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 75180,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 77231,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 79280,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 81334,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 83383,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 85441,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 87506,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 89559,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 91650,
+   "shell_mib": 87.3,
+   "descendants_mib": 248.8,
+   "total_mib": 336.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.3,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 93719,
+   "shell_mib": 87.5,
+   "descendants_mib": 248.8,
+   "total_mib": 336.3,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.5,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "elapsed_ms": 95772,
+   "shell_mib": 87.7,
+   "descendants_mib": 248.8,
+   "total_mib": 336.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.7,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "quiescent"
+  }
+ ],
+ "light_use_samples": [
+  {
+   "elapsed_ms": 97825,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 99525,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 101092,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 102655,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 104231,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 105791,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 107368,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 108943,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 110497,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 112071,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 113627,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 115192,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 116754,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 118310,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 119865,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 121414,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 123011,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 124562,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 126113,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 127676,
+   "shell_mib": 87.9,
+   "descendants_mib": 248.8,
+   "total_mib": 336.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 197.6,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 129253,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 130806,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 132532,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 134098,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 135677,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 137237,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 138946,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 140509,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 142146,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 143707,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 145269,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 146847,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 148414,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 149977,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 151540,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 153100,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 154648,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 156209,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 157763,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 159319,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 160893,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 162502,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 164107,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 165670,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 167219,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 168773,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 170348,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "elapsed_ms": 171909,
+   "shell_mib": 87.9,
+   "descendants_mib": 202.1,
+   "total_mib": 290.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 30155,
+     "rss_mib": 87.9,
+     "comm": "dsh-gpui"
+    },
+    {
+     "pid": 30157,
+     "rss_mib": 51.2,
+     "comm": "dsh"
+    },
+    {
+     "pid": 30373,
+     "rss_mib": 150.9,
+     "comm": "node"
+    }
+   ],
+   "phase": "light_use"
+  }
+ ],
+ "checks": [],
+ "backend_ready": true,
+ "shell_pid": 30155,
+ "launch_time_utc": "2026-11-29T04:21:45Z",
+ "cleanup_remaining": [],
+ "log_tail": "dsh-gpui: backend Starting\ndsh-gpui: backend Ready\n"
+}

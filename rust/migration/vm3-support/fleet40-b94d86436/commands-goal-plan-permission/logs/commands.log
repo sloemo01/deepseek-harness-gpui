@@ -1,0 +1,18 @@
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/commands-goal-plan-permission
+ls /Users/devin/dsh-fleet40-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format=%H%n%cI%n%s b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness-gpui ls-tree -r --name-only b94d86436aaa20a324f00ddacd43788c1bc2ffb0 rust/crates/goal rust/crates/plan rust/crates/interaction
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:<rust path> > <artifact>/rust-src/<snapshot>
+cp /Users/devin/repos/deepseek-harness/packages/<oracle path> <artifact>/oracle-src/<snapshot>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'handle_plan_command|execute_goal_command|handle_permission_command' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/crates rust/apps
+git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'register\(router,\s*"(commands/(list|execute)|permissionPresets/set)"|"commands/(list|execute)"' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh/src rust/apps/web/src rust/crates/api
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh/src/desktop_remote.rs | nl -ba | sed -n '596,650p;684,758p'
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/remote.rs | nl -ba | sed -n '315,384p'
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '10055,10170p'
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/host/src/rpc.rs | nl -ba | sed -n '121,192p'
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/boot/app-boot/src/units/u093a/inventory.rs | nl -ba | sed -n '342,356p;472,488p'
+node -e 'const x="edit\uFEFFobjective"; console.log(JSON.stringify({js_feff_trim_length:"\uFEFF".trim().length,oracle_edit_regex:/^edit(?=\s)/iu.test(x)}))'
+test -f /Users/devin/dsh-fleet40-runtime/build-manifest.json
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/commands-goal-plan-permission/result.json

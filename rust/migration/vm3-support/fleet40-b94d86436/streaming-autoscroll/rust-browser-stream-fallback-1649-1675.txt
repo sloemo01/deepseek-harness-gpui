@@ -1,0 +1,27 @@
+  1649	        rows.extend(self.exact_assistant_rows());
+  1650	        rows.extend(self.exact_tool_rows());
+  1651	        rows.extend(self.exact_turn_rows());
+  1652	
+  1653	        let exact_running_assistant = rows.iter().any(
+  1654	            |row| matches!(row, BrowserTranscriptRow::Assistant(row) if row.status == "running"),
+  1655	        );
+  1656	        if !exact_running_assistant && let Some(streaming) = self.base.snapshot().streaming {
+  1657	            rows.push(BrowserTranscriptRow::Assistant(BrowserAssistantRow {
+  1658	                key: format!("assistant-streaming:{}:{}", streaming.turn, streaming.step),
+  1659	                anchor_seq: f64::INFINITY,
+  1660	                time: self.last_event_time,
+  1661	                turn: streaming.turn as u32,
+  1662	                step: streaming.step as u32,
+  1663	                status: "running".into(),
+  1664	                blocks: streaming
+  1665	                    .blocks
+  1666	                    .iter()
+  1667	                    .map(surface_assistant_block)
+  1668	                    .collect(),
+  1669	                usage: None,
+  1670	                provider_metadata: None,
+  1671	                request_config: self.latest_request_config(f64::INFINITY),
+  1672	                timing: None,
+  1673	                interrupted: false,
+  1674	            }));
+  1675	        }

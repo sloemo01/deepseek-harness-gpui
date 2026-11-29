@@ -1,0 +1,32 @@
+{"action": "runtime_start", "utc": "2026-11-29T04:02:49.123397Z"}
+{"action": "launched", "pid": 16493, "utc": "2026-11-29T04:02:49.135798Z"}
+{"action": "backend_ready_wait", "ready": true, "utc": "2026-11-29T04:02:55.779689Z"}
+{"action": "runtime_start", "utc": "2026-11-29T04:03:33.782363Z"}
+{"action": "reuse_launched", "pid": 16493, "utc": "2026-11-29T04:03:33.812187Z"}
+{"action": "backend_ready_wait", "ready": true, "utc": "2026-11-29T04:03:33.816596Z"}
+{"action": "screenshot", "bytes": 82145, "file": "01-initial.png", "sha256": "4a3b58a0896490af21f7f5cfe3c407d4b3d5cc7b348465af073b01085091824d", "utc": "2026-11-29T04:03:37.855476Z", "window": [160, 190, 1280, 820]}
+{"action": "type", "label": "first", "text": "STREAMING_AUTOSCROLL_FIRST produce the numbered fixture response. Do not use tools.", "utc": "2026-11-29T04:03:37.855644Z"}
+{"action": "submit_enter", "label": "first", "utc": "2026-11-29T04:03:38.903686Z"}
+{"action": "screenshot", "bytes": 138965, "file": "02-first-early-reasoning.png", "sha256": "2cf2538d8b6bb590be193f069d613c4bd634a30420d8d56821db96fe8ec8a4e0", "utc": "2026-11-29T04:03:42.568290Z", "window": [160, 190, 1280, 820]}
+{"action": "wheel", "count": 8, "delta": 120, "label": "scroll-away-during-reasoning", "utc": "2026-11-29T04:03:43.394454Z", "x": 902, "y": 584}
+{"action": "runtime_start", "utc": "2026-11-29T04:08:43.943369Z"}
+{"action": "launched", "pid": 20916, "utc": "2026-11-29T04:08:43.957802Z"}
+{"action": "backend_ready_wait", "ready": true, "utc": "2026-11-29T04:08:48.177607Z"}
+{"action": "screenshot", "bytes": 69243, "file": "01-initial.png", "sha256": "da7f81dfe2f86740c8277e33d9a57438824477b7908465d92ce630bffa84abcc", "utc": "2026-11-29T04:08:51.743050Z", "window": [160, 190, 1280, 820], "window_id": "1285"}
+{"action": "dismiss_preview_tab_enter", "utc": "2026-11-29T04:08:52.469841Z"}
+{"action": "screenshot", "bytes": 69566, "file": "01b-after-preview-dismiss.png", "sha256": "037e33455a04e549bc05e4a9c24601d334f9651fba7d3345d7fa75f8b1bf6952", "utc": "2026-11-29T04:08:54.519429Z", "window": [160, 190, 1280, 820], "window_id": "1285"}
+{"action": "click", "label": "composer-focus", "utc": "2026-11-29T04:08:55.200700Z", "x": 864, "y": 534}
+{"action": "continue_seeded_start", "pid": 20916, "utc": "2026-11-29T04:09:57.554368Z"}
+{"action": "screenshot", "bytes": 69237, "file": "02-seeded-initial.png", "sha256": "ae67c6bea24c1dacadad649dc40e826de0a79fe609854ce72d1ab4179fd15313", "utc": "2026-11-29T04:09:59.022408Z", "window": [160, 190, 1280, 820], "window_id": "1285"}
+{"action": "click", "label": "composer-first", "utc": "2026-11-29T04:10:00.286675Z", "x": 864, "y": 534}
+{"action": "type", "label": "first", "text": "STREAMING_AUTOSCROLL_FIRST produce the numbered fixture response. Do not use tools.", "utc": "2026-11-29T04:10:01.010942Z"}
+{"action": "submit_enter", "label": "first", "utc": "2026-11-29T04:10:01.818098Z"}
+{"action": "screenshot", "bytes": 69566, "file": "03-first-early-reasoning.png", "sha256": "037e33455a04e549bc05e4a9c24601d334f9651fba7d3345d7fa75f8b1bf6952", "utc": "2026-11-29T04:10:06.974655Z", "window": [160, 190, 1280, 820], "window_id": "1285"}
+{"action": "wheel", "count": 8, "delta": 120, "label": "scroll-away-during-reasoning", "utc": "2026-11-29T04:10:07.185369Z", "x": 902, "y": 584}
+{"action": "screenshot", "bytes": 69566, "file": "04-after-scroll-away.png", "sha256": "037e33455a04e549bc05e4a9c24601d334f9651fba7d3345d7fa75f8b1bf6952", "utc": "2026-11-29T04:10:09.926633Z", "window": [160, 190, 1280, 820], "window_id": "1285"}
+{"action": "screenshot", "bytes": 69566, "file": "05-after-reasoning-text-transition.png", "sha256": "037e33455a04e549bc05e4a9c24601d334f9651fba7d3345d7fa75f8b1bf6952", "utc": "2026-11-29T04:10:18.350513Z", "window": [160, 190, 1280, 820], "window_id": "1285"}
+{"action": "screenshot", "bytes": 69566, "file": "06-continued-stream-after-release.png", "sha256": "037e33455a04e549bc05e4a9c24601d334f9651fba7d3345d7fa75f8b1bf6952", "utc": "2026-11-29T04:10:26.321541Z", "window": [160, 190, 1280, 820], "window_id": "1285"}
+{"action": "wheel", "count": 14, "delta": -160, "label": "manual-return-down", "utc": "2026-11-29T04:10:27.097230Z", "x": 902, "y": 584}
+{"utc":"2026-11-29T04:13:29Z","action":"submit_first_swift_cgevent"}
+{"utc":"2026-11-29T04:17:00Z","action":"cleanup_start"}
+{"utc":"2026-11-29T04:17:10Z","action":"cleanup_done","temp_root_removed":true}

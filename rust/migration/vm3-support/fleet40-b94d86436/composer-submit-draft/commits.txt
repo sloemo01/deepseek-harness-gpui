@@ -1,0 +1,12 @@
+utc=2026-11-29T03:42:01Z
+central_commit=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+rust_repo=/Users/devin/repos/deepseek-harness-gpui
+rust_parent_head=57a22bc1c9747bb065bf72aa8a7435697f503641
+rust_central_exists=commit
+oracle_repo=/Users/devin/repos/deepseek-harness
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle_branch=master
+oracle_dirty=0
+central_commit_date=2026-11-28T19:33:28-08:00
+central_author_date=2026-11-28T19:33:28-08:00
+central_subject=docs: update README progress — tool execution, plugin registry matrix, right-sidebar contents, validation results

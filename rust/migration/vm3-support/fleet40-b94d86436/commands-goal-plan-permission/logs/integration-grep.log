@@ -1,0 +1,19 @@
+$ git grep commands endpoint registration at central commit
+
+$ git grep production use of native handlers
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/goal/command-goal/src/units/u035b/mod.rs:418:pub fn execute_goal_command(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/goal/command-goal/src/units/u035b/mod.rs:620:            execute_goal_command(domain, &CommandInvocation::new(suffix), &mut |message| {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/goal/command-goal/src/units/u035b/mod.rs:870:            execute_goal_command(domain, &invocation, &mut |message| followups.push(message));
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/interaction/permission-presets/src/units/u006b/mod.rs:27://! [`service::PermissionPresetService::handle_permission_command`] under the
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633:    pub fn handle_permission_command(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:795:        .handle_permission_command(session.as_ref(), "", |_| {})
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:813:        .handle_permission_command(session.as_ref(), " yolo", |_| {})
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:835:        .handle_permission_command(session.as_ref(), "danger-full-access", |policy| {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:531:    pub fn handle_plan_command(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:382:        .handle_plan_command(&mut session, " sketch it", vec![json!({"type":"image"})])
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:395:        .handle_plan_command(&mut session, "off", vec![json!({"type":"image"})])
+
+$ Cargo dependency references
+--- rust/apps/dsh/Cargo.toml
+dsh-interaction-permission-presets = { path = "../../crates/interaction/permission-presets" }
+--- rust/apps/dsh-gpui/Cargo.toml

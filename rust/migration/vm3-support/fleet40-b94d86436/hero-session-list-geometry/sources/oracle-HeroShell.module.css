@@ -1,0 +1,237 @@
+     1	/* NEW SESSION hero (figma Input_Bottom 75:8208): fish + title, workspace chip
+     2	   above the shared InputBar card. The input itself is InputBar — only stack
+     3	   geometry and the chip live here. */
+     4	
+     5	.root {
+     6	  display: flex;
+     7	  align-items: center;
+     8	  justify-content: center;
+     9	  height: 100%;
+    10	  min-width: 0;
+    11	  padding: 0 24px;
+    12	}
+    13	
+    14	/* Cap matches the InputBar card. Glow may paint past the sides. */
+    15	.stack {
+    16	  display: flex;
+    17	  flex-direction: column;
+    18	  align-items: stretch;
+    19	  /* figma 75:8208: 12 between title block / workspace / card. */
+    20	  gap: 12px;
+    21	  width: 100%;
+    22	  max-width: var(--dsh-composer-card-max-width);
+    23	  overflow: visible;
+    24	}
+    25	
+    26	/* figma 34:10411: fish + title, gap 10, centered; 26/32 wt500. The preview
+    27	   badge is a product addition outside that source: a mono superscript pill
+    28	   riding the title's top-right. */
+    29	.headline {
+    30	  display: flex;
+    31	  /* Overflow-driven: the fish and the title group are two wrap units sharing
+    32	     one centered line while they fit; squeezed, the fish takes its own line
+    33	     above the group. No breakpoint. */
+    34	  flex-wrap: wrap;
+    35	  column-gap: 10px;
+    36	  /* Wrapped, the fish sits on its own line; more air than the 10px side gap
+    37	     keeps it reading as a mark above the title, not a squeezed inline glyph. */
+    38	  row-gap: 12px;
+    39	  align-items: center;
+    40	  justify-content: center;
+    41	  font-size: 26px;
+    42	  line-height: 32px;
+    43	  font-weight: 500;
+    44	  color: var(--dsw-alias-label-primary);
+    45	}
+    46	
+    47	/* Title text + badge as one wrap unit so the title never breaks mid-text with
+    48	   the badge stranded beside a fragment. When the badge no longer fits beside
+    49	   the title it wraps to its own centered line below; while both fit, the group
+    50	   is content-sized and centering is a no-op, keeping the superscript snug. */
+    51	.titleGroup {
+    52	  display: flex;
+    53	  flex-wrap: wrap;
+    54	  justify-content: center;
+    55	  align-items: center;
+    56	  /* Superscript sits 7 from the title. */
+    57	  column-gap: 7px;
+    58	  row-gap: 4px;
+    59	  min-width: 0;
+    60	}
+    61	
+    62	.previewBadge {
+    63	  align-self: flex-start;
+    64	  margin-top: 2px;
+    65	  padding: 1px 7px 0;
+    66	  border: 0.5px solid var(--dsw-alias-interactive-bg-hover);
+    67	  border-radius: 999px;
+    68	  corner-shape: round;
+    69	  background: var(--dsw-alias-state-business-tertiary);
+    70	  color: var(--dsw-alias-label-primary-bluish);
+    71	  font-family: var(--ds-font-family-code);
+    72	  font-size: 12px;
+    73	  line-height: 18px;
+    74	  font-weight: 500;
+    75	  white-space: nowrap;
+    76	}
+    77	
+    78	/* Keep hover detection on a stationary box while the mark moves within it;
+    79	   hover rules target the hitbox so a slot-occupant mark swims too. */
+    80	.fishHitbox {
+    81	  display: inline-flex;
+    82	  flex: none;
+    83	  align-items: center;
+    84	  justify-content: center;
+    85	}
+    86	
+    87	/* The swim morph's curves poke slightly past the viewBox edges, so clipping
+    88	   would slice the tail mid-wag. The hero mark stays in the same primary ink
+    89	   as its headline. */
+    90	.fish {
+    91	  display: block;
+    92	  overflow: visible;
+    93	  transform-origin: 50% 60%;
+    94	  color: var(--dsw-alias-label-primary);
+    95	}
+    96	
+    97	/* Hover swim: a slow continuous sway about the body center — the head
+    98	   (left) lifts as the whale rises, then settles back with a small
+    99	   counter-tilt, like treading water. Negative rotation = head up (the head
+   100	   is the left half; origin 50% 60%). */
+   101	@keyframes hero-fish-swim {
+   102	  0%,
+   103	  100% {
+   104	    transform: none;
+   105	  }
+   106	
+   107	  35% {
+   108	    transform: rotate(-4deg) translate(-0.4px, -0.9px);
+   109	  }
+   110	
+   111	  70% {
+   112	    transform: rotate(1.6deg) translate(0.3px, 0.2px);
+   113	  }
+   114	}
+   115	
+   116	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+   117	  .fishHitbox:hover .fish {
+   118	    animation: hero-fish-swim 1.6s ease-in-out infinite;
+   119	  }
+   120	}
+   121	
+   122	/* Workspace row sits 12px above the input card (figma y80 → y112). */
+   123	.body {
+   124	  position: relative;
+   125	  display: flex;
+   126	  flex-direction: column;
+   127	  gap: 12px;
+   128	  min-width: 0;
+   129	  overflow: visible;
+   130	}
+   131	
+   132	.body > * {
+   133	  position: relative;
+   134	  z-index: 1;
+   135	}
+   136	
+   137	/* Must beat `.body > :not(.glow)` specificity so the open Menu (and its
+   138	   right-hand submenu) paints above the InputBar card. */
+   139	.body > .workspaceRow {
+   140	  z-index: 10;
+   141	  display: flex;
+   142	  align-items: center;
+   143	  min-width: 0;
+   144	  /* figma 75:8208 workspace row: px 8 above the card. */
+   145	  padding-left: 8px;
+   146	}
+   147	
+   148	/* Folder + label + chevron — transparent at rest; fill only on hover / open.
+   149	   Overflow-driven degradation, no breakpoint: the label shrinks with an
+   150	   ellipsis down to nothing, so folder and chevron always sit snug against
+   151	   whatever text remains — full text, ellipsized text, or none. */
+   152	.workspace {
+   153	  display: inline-flex;
+   154	  align-items: center;
+   155	  gap: 4px;
+   156	  max-width: min(100%, 360px);
+   157	  min-height: 28px;
+   158	  padding: 0 8px;
+   159	  border: none;
+   160	  border-radius: var(--dsw-radius-sm);
+   161	  background: transparent;
+   162	  color: var(--dsw-alias-label-primary);
+   163	  font-size: 13px;
+   164	  line-height: 20px;
+   165	  font-weight: 500;
+   166	  cursor: pointer;
+   167	}
+   168	
+   169	.workspace[aria-expanded='true'] {
+   170	  background: var(--dsw-alias-interactive-bg-hover);
+   171	}
+   172	
+   173	@media (hover: hover) {
+   174	  .workspace:not(:disabled):hover {
+   175	    background: var(--dsw-alias-interactive-bg-hover);
+   176	  }
+   177	}
+   178	
+   179	/* Locked form (bound guidance state): a static echo — no hover feedback, no
+   180	   pointer affordance; label keeps full contrast. */
+   181	.workspace:disabled {
+   182	  cursor: default;
+   183	}
+   184	
+   185	.folder {
+   186	  flex: none;
+   187	  color: var(--dsw-alias-label-primary);
+   188	}
+   189	
+   190	.workspaceLabel {
+   191	  min-width: 0;
+   192	  overflow: hidden;
+   193	  text-overflow: ellipsis;
+   194	  white-space: nowrap;
+   195	}
+   196	
+   197	.chevron {
+   198	  flex: none;
+   199	  color: var(--dsw-alias-label-caption);
+   200	}
+   201	
+   202	/* Dialog field: 44 tall on the modal's 332 content column, hairline
+   203	   border, pad 14/7, 14/22 wt400 primary text, caption placeholder. Focus
+   204	   keeps the resting border (design shows no focus ring). */
+   205	.modalInput {
+   206	  box-sizing: border-box;
+   207	  width: 100%;
+   208	  height: 44px;
+   209	  padding: 7px 14px;
+   210	  border: 0.5px solid var(--dsw-alias-border-l4);
+   211	  border-radius: var(--dsw-radius-lg);
+   212	  outline: none;
+   213	  background: transparent;
+   214	  font-size: 14px;
+   215	  font-weight: 400;
+   216	  line-height: 22px;
+   217	  color: var(--dsw-alias-label-primary);
+   218	}
+   219	
+   220	.modalInput::placeholder {
+   221	  color: var(--dsw-alias-label-caption);
+   222	}
+   223	
+   224	.modalInput:disabled {
+   225	  color: var(--dsw-alias-label-dimmed);
+   226	}
+   227	
+   228	.modalAction {
+   229	  min-width: 72px;
+   230	}
+   231	
+   232	.modalError {
+   233	  margin-top: 8px;
+   234	  font-size: 12px;
+   235	  line-height: 18px;
+   236	  color: var(--dsw-alias-state-error-primary);
+   237	}

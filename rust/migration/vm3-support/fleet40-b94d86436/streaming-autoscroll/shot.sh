@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll
+name=$1
+tmp="$ART/.shot-tmp.png"
+ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+# Default centered 1280x820 window on the 1600x1200 VM display.
+screencapture -x -R160,190,1280,820 "$tmp" 2>/dev/null || screencapture -x "$tmp"
+sips -s format jpeg -s formatOptions 72 "$tmp" --out "$ART/$name.jpg" >/dev/null 2>&1 || mv "$tmp" "$ART/$name.png"
+rm -f "$tmp"
+echo "$ts screenshot $name.jpg" >> "$ART/runtime-timestamps.log"

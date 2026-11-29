@@ -1,0 +1,6 @@
+ 17142	            let detailed_usage = self
+ 17143	                .setting("ui-chat", "performanceUsage")
+ 17144	                .and_then(Value::as_str)
+ 17145	                .and_then(PerformanceUsageMode::parse)
+ 17146	                .unwrap_or_default()
+ 17147	                == PerformanceUsageMode::Detailed;

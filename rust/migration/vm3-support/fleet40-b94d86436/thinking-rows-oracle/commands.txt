@@ -1,0 +1,20 @@
+# Exact commands used by this lane (validation/evidence only). Paths omitted only where shell variables are expanded inline.
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %cI %s' b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --short
+python3 mechanical_compare.py
+# Rust source at the exact central commit was extracted without switching branches:
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u126a/running.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-primitives/src/units/u131b/controls.rs
+# Small line-numbered excerpts of those exact outputs and oracle files are under source/ for audit; whole files and large runtime state were deliberately not retained.
+# Negative integration greps:
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'text_shimmer' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/crates/client/ui-chat rust/apps/dsh-gpui || true
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'transcript_mode|folded_replies|collapse_timing' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs
+# Freshness polling:
+test -f /Users/devin/dsh-fleet40-runtime/build-manifest.json && cat /Users/devin/dsh-fleet40-runtime/build-manifest.json || echo NO_MANIFEST

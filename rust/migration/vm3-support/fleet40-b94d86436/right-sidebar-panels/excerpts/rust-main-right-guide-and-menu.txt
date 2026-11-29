@@ -1,0 +1,176 @@
+ 14000	            };
+ 14001	            let files_shortcut_keys: Vec<&str> = if platform == Platform::MacOs {
+ 14002	                vec!["⌥", "⌘", "P"]
+ 14003	            } else {
+ 14004	                vec!["Ctrl", "Alt", "P"]
+ 14005	            };
+ 14006	            if !self
+ 14007	                .right_unpinned_guide_entries
+ 14008	                .contains("files:workspace")
+ 14009	            {
+ 14010	                guide = guide.child(
+ 14011	                    div()
+ 14012	                        .id("guide-entry-files-workspace")
+ 14013	                        .flex()
+ 14014	                        .items_center()
+ 14015	                        .gap(px(14.0))
+ 14016	                        .w(px(380.0))
+ 14017	                        .max_w_full()
+ 14018	                        .min_h(px(56.0))
+ 14019	                        .px(px(20.0))
+ 14020	                        .py(px(14.0))
+ 14021	                        .overflow_hidden()
+ 14022	                        .rounded(px(radius::XL))
+ 14023	                        .border(px(0.5))
+ 14024	                        .border_color(p.alias_border_l3)
+ 14025	                        .bg(p.alias_bg_layer_1)
+ 14026	                        .cursor_pointer()
+ 14027	                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 14028	                        .on_click(cx.listener(|this, _, _, cx| {
+ 14029	                            this.open_files_page();
+ 14030	                            cx.notify();
+ 14031	                        }))
+ 14032	                        .child(
+ 14033	                            div()
+ 14034	                                .flex_none()
+ 14035	                                .w(px(26.0))
+ 14036	                                .h(px(26.0))
+ 14037	                                .items_center()
+ 14038	                                .justify_center()
+ 14039	                                .child(inline_svg(GUIDE_FILES_ARTWORK_SVG, 26.0)),
+ 14040	                        )
+ 14041	                        .child(
+ 14042	                            div()
+ 14043	                                .flex()
+ 14044	                                .flex_col()
+ 14045	                                .flex_1()
+ 14046	                                .min_w_0()
+ 14047	                                .gap(px(3.0))
+ 14048	                                .child(
+ 14049	                                    div()
+ 14050	                                        .text_size(px(14.0))
+ 14051	                                        .line_height(px(19.6))
+ 14052	                                        .text_color(p.alias_label_primary)
+ 14053	                                        .truncate()
+ 14054	                                        .child(files_copy(cx, "guide.title", &[])),
+ 14055	                                )
+ 14056	                                .child(
+ 14057	                                    div()
+ 14058	                                        .text_size(px(11.0))
+ 14059	                                        .line_height(px(15.4))
+ 14060	                                        .text_color(p.alias_label_tertiary)
+ 14061	                                        .truncate()
+ 14062	                                        .child(files_copy(cx, "guide.description", &[])),
+ 14063	                                ),
+ 14064	                        )
+ 14065	                        .child(render_shortcut_keys(&files_shortcut_keys, false, cx)),
+ 14066	                );
+ 14067	            }
+ 14068	            guide = guide.child(
+ 14069	                div()
+ 14070	                    .id("terminal-guide-entry")
+ 14071	                    .flex()
+ 14072	                    .items_center()
+ 14073	                    .gap(px(14.0))
+ 14074	                    .w(px(380.0))
+ 14075	                    .max_w_full()
+ 14076	                    .min_h(px(56.0))
+ 14077	                    .px(px(20.0))
+ 14078	                    .py(px(14.0))
+ 14079	                    .overflow_hidden()
+ 14080	                    .rounded(px(radius::XL))
+ 14081	                    .border(px(0.5))
+ 14082	                    .border_color(p.alias_border_l3)
+ 14083	                    .bg(p.alias_bg_layer_1)
+ 14084	                    .cursor_pointer()
+ 14085	                    .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 14086	                    .on_click(cx.listener(|this, _, window, cx| {
+ 14087	                        this.open_terminal(None, window, cx);
+ 14088	                    }))
+ 14089	                    .child(
+ 14090	                        div()
+ 14091	                            .flex_none()
+ 14092	                            .w(px(26.0))
+ 14093	                            .h(px(26.0))
+ 14094	                            .items_center()
+ 14095	                            .justify_center()
+ 14096	                            .child(inline_svg(TERMINAL_ARTWORK_SVG, 26.0)),
+ 14097	                    )
+ 14098	                    .child(card_text)
+ 14099	                    .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
+ 14100	            );
+ 14101	            let mut more_card = div()
+ 14102	                .id("guide-entry-more-tools")
+ 14103	                .relative()
+ 14104	                .flex()
+ 14105	                .items_center()
+ 14106	                .gap(px(14.0))
+ 14107	                .w(px(380.0))
+ 14108	                .max_w_full()
+ 14109	                .min_h(px(56.0))
+ 14110	                .px(px(20.0))
+ 14111	                .py(px(14.0))
+ 14112	                .overflow_hidden()
+ 14113	                .rounded(px(radius::XL))
+ 14114	                .border(px(0.5))
+ 14115	                .border_color(p.alias_border_l3)
+ 14116	                .bg(if self.right_more_menu_open {
+ 14117	                    p.alias_interactive_bg_hover
+ 14118	                } else {
+ 14119	                    p.alias_bg_layer_1
+ 14120	                })
+ 14121	                .cursor_pointer()
+ 14122	                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 14123	                .on_click(cx.listener(|this, _, _, cx| {
+ 14124	                    cx.stop_propagation();
+ 14125	                    this.right_more_menu_open = !this.right_more_menu_open;
+ 14126	                    cx.notify();
+ 14127	                }))
+ 14128	                .child(
+ 14129	                    div()
+ 14130	                        .flex_none()
+ 14131	                        .w(px(26.0))
+ 14132	                        .h(px(26.0))
+ 14133	                        .items_center()
+ 14134	                        .justify_center()
+ 14135	                        .child(inline_svg(GUIDE_MORE_ARTWORK_SVG, 22.0)),
+ 14136	                )
+ 14137	                .child(
+ 14138	                    div()
+ 14139	                        .flex()
+ 14140	                        .flex_col()
+ 14141	                        .flex_1()
+ 14142	                        .min_w_0()
+ 14143	                        .gap(px(3.0))
+ 14144	                        .child(
+ 14145	                            div()
+ 14146	                                .text_size(px(14.0))
+ 14147	                                .line_height(px(19.6))
+ 14148	                                .text_color(p.alias_label_primary)
+ 14149	                                .truncate()
+ 14150	                                .child(sidebar_copy(cx, "tab.guide.more", &[])),
+ 14151	                        ),
+ 14152	                );
+ 14153	            if self.right_more_menu_open {
+ 14154	                let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+ 14155	                let shell = cx.entity();
+ 14156	                let menu_action: entry_customization::MenuAction =
+ 14157	                    Rc::new(move |_, action, window, cx| {
+ 14158	                        let _ = shell.update(cx, |this, cx| {
+ 14159	                            this.right_more_menu_open = false;
+ 14160	                            match action {
+ 14161	                                entry_customization::Action::Open(id) => {
+ 14162	                                    if id.starts_with("terminal:") {
+ 14163	                                        this.open_terminal(None, window, cx);
+ 14164	                                    } else if id.starts_with("browser:") {
+ 14165	                                        this.open_browser_page();
+ 14166	                                    }
+ 14167	                                }
+ 14168	                                entry_customization::Action::Pin(id) => {
+ 14169	                                    this.right_unpinned_guide_entries.remove(id);
+ 14170	                                }
+ 14171	                                entry_customization::Action::Browse => {
+ 14172	                                    this.sidebar_state
+ 14173	                                        .select_panel(sidebar_shell::FIXED_PANEL_ID);
+ 14174	                                }
+ 14175	                                entry_customization::Action::Create => {

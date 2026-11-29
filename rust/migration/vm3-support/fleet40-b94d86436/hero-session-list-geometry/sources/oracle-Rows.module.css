@@ -1,0 +1,482 @@
+     1	.projectRow,
+     2	.sessionRow {
+     3	  display: flex;
+     4	  align-items: center;
+     5	  gap: var(--dsh-sidebar-label-gap);
+     6	  border-radius: var(--dsw-radius-md);
+     7	  border-inline: var(--dsh-sidebar-paint-inset) solid transparent;
+     8	  background-clip: padding-box;
+     9	  box-sizing: border-box;
+    10	  padding: 0 8px;
+    11	  padding-inline-start: calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset) + var(--dsh-workspace-indent, 0px));
+    12	  cursor: pointer;
+    13	  -webkit-user-select: none;
+    14	  user-select: none;
+    15	  color: var(--dsw-alias-label-primary);
+    16	}
+    17	
+    18	@media (hover: hover) {
+    19	  .projectRow:hover {
+    20	    background-color: var(--dsw-alias-interactive-bg-hover);
+    21	  }
+    22	}
+    23	
+    24	.sessionRow.selected {
+    25	  background-color: var(--dsw-alias-interactive-bg-hover);
+    26	}
+    27	
+    28	.dragPreview {
+    29	  background: var(--dsw-specific-sidebar-fill);
+    30	}
+    31	
+    32	.searchResultRow {
+    33	  display: flex;
+    34	  flex-direction: column;
+    35	  align-items: stretch;
+    36	  width: 100%;
+    37	  min-height: 48px;
+    38	  box-sizing: border-box;
+    39	  border: none;
+    40	  border-radius: var(--dsw-radius-lg);
+    41	  padding: 4px calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset));
+    42	  border-inline: var(--dsh-sidebar-paint-inset) solid transparent;
+    43	  background: transparent;
+    44	  background-clip: padding-box;
+    45	  cursor: pointer;
+    46	  text-align: left;
+    47	  color: var(--dsw-alias-label-primary);
+    48	}
+    49	
+    50	@media (hover: hover) {
+    51	  .searchResultRow:hover {
+    52	    background-color: var(--dsw-alias-interactive-bg-hover);
+    53	  }
+    54	}
+    55	
+    56	.searchResultRow.selected {
+    57	  background-color: var(--dsw-alias-interactive-bg-hover);
+    58	}
+    59	
+    60	.searchResultHeading {
+    61	  display: flex;
+    62	  align-items: center;
+    63	  min-width: 0;
+    64	}
+    65	
+    66	.searchResultTitle {
+    67	  flex: 0 1 auto;
+    68	  min-width: 0;
+    69	  margin: 0 var(--dsh-sidebar-label-gap);
+    70	  overflow: hidden;
+    71	  text-overflow: ellipsis;
+    72	  white-space: nowrap;
+    73	  font-size: 14px;
+    74	  line-height: 20px;
+    75	}
+    76	
+    77	.searchResultMeta {
+    78	  display: flex;
+    79	  align-items: center;
+    80	  gap: 6px;
+    81	  min-width: 0;
+    82	  margin-left: calc(16px + var(--dsh-sidebar-label-gap));
+    83	}
+    84	
+    85	.searchResultWorkspace,
+    86	.searchResultSnippet {
+    87	  overflow: hidden;
+    88	  text-overflow: ellipsis;
+    89	  white-space: nowrap;
+    90	  font-size: 12px;
+    91	  line-height: 17px;
+    92	}
+    93	
+    94	.searchResultWorkspace {
+    95	  flex: none;
+    96	  max-width: 40%;
+    97	  color: var(--dsw-alias-label-tertiary);
+    98	}
+    99	
+   100	/* The 40% share only protects a snippet; a snippetless match keeps the row. */
+   101	.searchResultWorkspace:only-child {
+   102	  max-width: 100%;
+   103	}
+   104	
+   105	.searchResultSnippet {
+   106	  flex: 1;
+   107	  min-width: 0;
+   108	  color: var(--dsw-alias-label-secondary);
+   109	}
+   110	
+   111	/* Compact one-line Workspace row after removing the session-count subtitle. */
+   112	.projectRow {
+   113	  height: 32px;
+   114	  align-items: center;
+   115	  box-sizing: border-box;
+   116	}
+   117	
+   118	.projectRow .rowActions {
+   119	  height: 20px;
+   120	}
+   121	
+   122	/* Session titles share the workspace icon slot and compact label gap. */
+   123	.sessionRow {
+   124	  height: 32px;
+   125	  gap: 0;
+   126	}
+   127	
+   128	.sessionRow .title {
+   129	  margin: 0 12px 0 var(--dsh-sidebar-label-gap);
+   130	}
+   131	
+   132	.slot {
+   133	  flex: none;
+   134	  width: 16px;
+   135	  height: 20px;
+   136	  display: inline-flex;
+   137	  align-items: center;
+   138	  justify-content: center;
+   139	  color: var(--dsw-alias-label-tertiary);
+   140	}
+   141	
+   142	.visuallyHidden {
+   143	  position: absolute;
+   144	  width: 1px;
+   145	  height: 1px;
+   146	  overflow: hidden;
+   147	  clip: rect(0 0 0 0);
+   148	  white-space: nowrap;
+   149	}
+   150	
+   151	.folderActive {
+   152	  color: var(--dsw-alias-state-business-primary);
+   153	}
+   154	
+   155	
+   156	/* Project leading slot: folder by default, expand arrow on row hover. */
+   157	.projectRow .chevron { display: none; }
+   158	@media (hover: hover) {
+   159	  .projectRow:hover .chevron { display: inline-flex; }
+   160	
+   161	  .projectRow:hover .folder { display: none; }
+   162	}
+   163	
+   164	/* Expand arrow (filled triangle): points right closed, rotates to point down open. */
+   165	.arrow {
+   166	  transition: transform 150ms var(--ds-ease-in-out);
+   167	}
+   168	
+   169	.arrowOpen {
+   170	  transform: rotate(90deg);
+   171	}
+   172	
+   173	.projectText {
+   174	  flex: 1;
+   175	  min-width: 0;
+   176	  display: flex;
+   177	  flex-direction: column;
+   178	  gap: 2px;
+   179	}
+   180	
+   181	.title {
+   182	  min-width: 0;
+   183	  overflow: hidden;
+   184	  text-overflow: ellipsis;
+   185	  white-space: nowrap;
+   186	  font-size: 14px;
+   187	  line-height: 20px;
+   188	}
+   189	
+   190	.renameInput {
+   191	  min-width: 0;
+   192	  font-size: 14px;
+   193	  line-height: 20px;
+   194	  padding: 0 2px;
+   195	  border: 0.5px solid var(--dsw-alias-border-l4);
+   196	  border-radius: var(--dsw-radius-sm);
+   197	  background: var(--dsw-alias-button-elevated-fill);
+   198	  color: inherit;
+   199	  outline: none;
+   200	}
+   201	
+   202	/* Hovering a session row marquees a title wider than its cell: the shared
+   203	   hover marquee carries it at a constant speed to its far edge while the
+   204	   pointer rests on the row, holds it there, fades the edges that still hide
+   205	   text, and returns it to the start in one step when the pointer leaves. */
+   206	.sessionRow .title {
+   207	  flex: 1;
+   208	}
+   209	
+   210	.meta {
+   211	  overflow: hidden;
+   212	  text-overflow: ellipsis;
+   213	  white-space: nowrap;
+   214	  font-size: 12px;
+   215	  line-height: 20px;
+   216	  color: var(--dsw-alias-label-tertiary);
+   217	}
+   218	
+   219	.time {
+   220	  flex: none;
+   221	  font-size: 10px;
+   222	  line-height: 16px;
+   223	  color: var(--dsw-alias-label-tertiary);
+   224	  margin-inline-end: -1px;
+   225	}
+   226	
+   227	.pinIndicator {
+   228	  display: inline-flex;
+   229	  flex: none;
+   230	  width: 16px;
+   231	  height: 20px;
+   232	  align-items: center;
+   233	  justify-content: center;
+   234	  margin-left: 6px;
+   235	  color: var(--dsw-alias-label-caption);
+   236	}
+   237	
+   238	/* Archived rows stay in place but read as inactive: titles drop to
+   239	   the caption label step (one step above dimmed, which reads as too faint
+   240	   over the sidebar fill). Archived search rows drop their meta line to the
+   241	   same step so both lines read as one unit. */
+   242	.sessionRow.archived .title,
+   243	.searchResultRow.archived .searchResultTitle,
+   244	.searchResultRow.archived .searchResultWorkspace,
+   245	.searchResultRow.archived .searchResultSnippet {
+   246	  color: var(--dsw-alias-label-caption);
+   247	}
+   248	
+   249	.dot {
+   250	  flex: none;
+   251	}
+   252	
+   253	/* The trailing strip keeps a shared gap between its fixed-size control boxes. */
+   254	.rowActions {
+   255	  flex: none;
+   256	  display: none;
+   257	  align-items: center;
+   258	  gap: 12px;
+   259	}
+   260	
+   261	/* Keep 14px between the Session title and the first glyph, including its slot inset. */
+   262	.sessionRow .rowActions {
+   263	  margin-left: 1px;
+   264	}
+   265	
+   266	@media (hover: hover) {
+   267	  .projectRow:hover .rowActions,
+   268	  .searchResultRow:hover .rowActions {
+   269	    display: inline-flex;
+   270	  }
+   271	}
+   272	
+   273	.projectRow.menuOpen .rowActions {
+   274	  display: inline-flex;
+   275	}
+   276	
+   277	.rowQuickActions {
+   278	  display: contents;
+   279	}
+   280	
+   281	/* The search heading has no trailing time cell, so the unarchive action
+   282	   right-aligns itself. */
+   283	.searchResultHeading .rowActions {
+   284	  margin-left: auto;
+   285	}
+   286	
+   287	.rowResting {
+   288	  flex: none;
+   289	  display: inline-flex;
+   290	  align-items: center;
+   291	  gap: 6px;
+   292	  color: var(--dsw-alias-label-tertiary);
+   293	}
+   294	
+   295	.rowResting .pinIndicator {
+   296	  margin-left: 0;
+   297	}
+   298	
+   299	/* The unclipped hover state drops the ellipsis, which would otherwise cover
+   300	   the characters the marquee reached. Guarded because a touch tap
+   301	   latches `:hover` on the row after the title has already returned: an
+   302	   unguarded rule would strand that row without its ellipsis. */
+   303	@media (hover: hover) {
+   304	  .sessionRow:hover {
+   305	    background-color: var(--dsw-alias-interactive-bg-hover);
+   306	  }
+   307	
+   308	  .sessionRow:hover .rowActions,
+   309	  .sessionRow.menuOpen .rowActions,
+   310	  :global(html[data-input-modality='keyboard']) .sessionRow:focus-within .rowActions {
+   311	    display: inline-flex;
+   312	  }
+   313	
+   314	  .sessionRow:hover .rowResting,
+   315	  .sessionRow.menuOpen .rowResting,
+   316	  :global(html[data-input-modality='keyboard']) .sessionRow:focus-within .rowResting {
+   317	    display: none;
+   318	  }
+   319	
+   320	  .sessionRow:hover .title,
+   321	  .sessionRow.menuOpen .title {
+   322	    text-overflow: clip;
+   323	  }
+   324	}
+   325	
+   326	@media (hover: none) {
+   327	  .projectRow .rowActions,
+   328	  .searchResultRow .rowActions,
+   329	  .sessionRow .rowActions {
+   330	    display: inline-flex;
+   331	  }
+   332	
+   333	  /* Only update timestamps disappear; pending-interaction labels remain visible. */
+   334	  .sessionRow .timestamp,
+   335	  .sessionRow:has(.pinnedAction) .pinIndicator,
+   336	  .sessionRow .rowQuickActions > :global([data-slot]) > :not(.pinnedAction),
+   337	  .projectRow[aria-expanded='false'] .rowActions {
+   338	    display: none;
+   339	  }
+   340	
+   341	  .sessionRow .pinnedAction {
+   342	    /* Keep More aligned across rows. Tab order remains More, then Unpin. */
+   343	    order: -1;
+   344	  }
+   345	}
+   346	
+   347	/* An open row menu pins the hover affordances (figma: the row keeps its
+   348	   hover fill while its dropdown is up). */
+   349	.projectRow.menuOpen,
+   350	.sessionRow.menuOpen {
+   351	  background-color: var(--dsw-alias-interactive-bg-hover);
+   352	}
+   353	
+   354	/* Session drag insert marker: a leading chevron and 2px rule between rows,
+   355	   absolutely positioned so it neither resembles a row border nor changes layout. */
+   356	.sessionRow.dropBefore,
+   357	.sessionRow.dropAfter {
+   358	  position: relative;
+   359	}
+   360	
+   361	.sessionRow.dropBefore::before,
+   362	.sessionRow.dropAfter::after {
+   363	  content: '';
+   364	  position: absolute;
+   365	  z-index: 1;
+   366	  left: calc(-1 * var(--dsh-sidebar-paint-inset));
+   367	  right: calc(4px - var(--dsh-sidebar-paint-inset));
+   368	  height: 12px;
+   369	  background:
+   370	    linear-gradient(
+   371	      55deg,
+   372	      transparent calc(50% - 1px),
+   373	      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),
+   374	      transparent calc(50% + 1px)
+   375	    ) 0 0 / 5px 7px no-repeat,
+   376	    linear-gradient(
+   377	      125deg,
+   378	      transparent calc(50% - 1px),
+   379	      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),
+   380	      transparent calc(50% + 1px)
+   381	    ) 0 5px / 5px 7px no-repeat,
+   382	    linear-gradient(
+   383	      var(--dsw-alias-state-business-primary) 0 0
+   384	    ) 4px 5px / calc(100% - 4px) 2px no-repeat;
+   385	  pointer-events: none;
+   386	}
+   387	
+   388	.sessionRow.dropBefore::before {
+   389	  top: -7px;
+   390	}
+   391	
+   392	.sessionRow.dropAfter::after {
+   393	  bottom: -7px;
+   394	}
+   395	
+   396	/* Hover-card body (figma 169:16903): dark surface in both themes. */
+   397	.hoverContent {
+   398	  display: flex;
+   399	  flex-direction: column;
+   400	  gap: 8px;
+   401	}
+   402	
+   403	.hoverTitle {
+   404	  font-size: 14px;
+   405	  line-height: 20px;
+   406	  color: var(--dsw-alias-hovercard-label-primary);
+   407	  overflow-wrap: break-word;
+   408	}
+   409	
+   410	.hoverPath {
+   411	  font-size: 12px;
+   412	  line-height: 16px;
+   413	  color: var(--dsw-alias-hovercard-label-secondary);
+   414	  word-break: break-all;
+   415	}
+   416	
+   417	.hoverTime {
+   418	  font-size: 12px;
+   419	  line-height: 16px;
+   420	  color: var(--dsw-alias-hovercard-label-secondary);
+   421	}
+   422	
+   423	.hoverStatus {
+   424	  display: flex;
+   425	  align-items: center;
+   426	  gap: 8px;
+   427	  font-size: 12px;
+   428	  line-height: 20px;
+   429	  color: var(--dsw-alias-hovercard-label-tertiary);
+   430	}
+   431	
+   432	/* Archive glyph rides the status row's text color; slight inset aligns it with the 6px status dots. */
+   433	.hoverArchived svg {
+   434	  flex-shrink: 0;
+   435	  margin: 0 -4px;
+   436	}
+   437	
+   438	/* Compensated margins keep the 24px target on the compact icon's center. */
+   439	.iconButton {
+   440	  flex: none;
+   441	  display: inline-flex;
+   442	  align-items: center;
+   443	  justify-content: center;
+   444	  width: 24px;
+   445	  height: 24px;
+   446	  margin: -4px;
+   447	  border: none;
+   448	  border-radius: var(--dsw-radius-xs);
+   449	  padding: 0;
+   450	  background: transparent;
+   451	  cursor: pointer;
+   452	  color: var(--dsw-alias-label-tertiary);
+   453	}
+   454	
+   455	.iconButton > svg {
+   456	  width: 14px;
+   457	  height: 14px;
+   458	}
+   459	
+   460	/* Keep the focus ring on its original compact outline. */
+   461	.iconButton:focus-visible {
+   462	  outline-offset: -2px;
+   463	}
+   464	
+   465	@media (hover: hover) {
+   466	  .iconButton:hover {
+   467	    color: var(--dsw-alias-label-primary);
+   468	  }
+   469	}
+   470	
+   471	/* Chevrons ride the caption grey (#ADB2B8); the folder glyph stays one step
+   472	   darker (tertiary, #81858C) per the cell spec. */
+   473	.chevron {
+   474	  color: var(--dsw-alias-label-caption);
+   475	}
+   476	
+   477	@media (prefers-reduced-motion: reduce) {
+   478	  .arrow {
+   479	    animation: none;
+   480	    transition: none;
+   481	  }
+   482	}

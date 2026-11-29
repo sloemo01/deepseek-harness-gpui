@@ -1,0 +1,91 @@
+   500	        }
+   501	
+   502	        let padding = self.last_padding.unwrap_or_default();
+   503	        let scroll_max =
+   504	            (self.items.summary().height + padding.top + padding.bottom - height).max(px(0.));
+   505	        let new_scroll_top = (self.scroll_top(scroll_top) - delta.y)
+   506	            .max(px(0.))
+   507	            .min(scroll_max);
+   508	
+   509	        if self.alignment == ListAlignment::Bottom && new_scroll_top == scroll_max {
+   510	            self.logical_scroll_top = None;
+   511	        } else {
+   512	            let (start, ..) =
+   513	                self.items
+   514	                    .find::<ListItemSummary, _>((), &Height(new_scroll_top), Bias::Right);
+   515	            let item_ix = start.count;
+   516	            let offset_in_item = new_scroll_top - start.height;
+   517	            self.logical_scroll_top = Some(ListOffset {
+   518	                item_ix,
+   519	                offset_in_item,
+   520	            });
+   521	        }
+   522	
+   523	        if self.scroll_handler.is_some() {
+   524	            let visible_range = self.visible_range(height, scroll_top);
+   525	            self.scroll_handler.as_mut().unwrap()(
+   526	                &ListScrollEvent {
+   527	                    visible_range,
+   528	                    count: self.items.summary().count,
+   529	                    is_scrolled: self.logical_scroll_top.is_some(),
+   530	                },
+   531	                window,
+   532	                cx,
+   533	            );
+   534	        }
+   535	
+   536	        cx.notify(current_view);
+   537	    }
+   538	
+   539	    fn logical_scroll_top(&self) -> ListOffset {
+   540	        self.logical_scroll_top
+   541	            .unwrap_or_else(|| match self.alignment {
+   542	                ListAlignment::Top => ListOffset {
+   543	                    item_ix: 0,
+   544	                    offset_in_item: px(0.),
+   545	                },
+   546	                ListAlignment::Bottom => ListOffset {
+   547	                    item_ix: self.items.summary().count,
+   548	                    offset_in_item: px(0.),
+   549	                },
+   550	            })
+   551	    }
+   552	
+   553	    fn scroll_top(&self, logical_scroll_top: &ListOffset) -> Pixels {
+   554	        let (start, ..) = self.items.find::<ListItemSummary, _>(
+   555	            (),
+   556	            &Count(logical_scroll_top.item_ix),
+   557	            Bias::Right,
+   558	        );
+   559	        start.height + logical_scroll_top.offset_in_item
+   560	    }
+   561	
+   562	    fn layout_all_items(
+   563	        &mut self,
+   564	        available_width: Pixels,
+   565	        render_item: &mut RenderItemFn,
+   566	        window: &mut Window,
+   567	        cx: &mut App,
+   568	    ) {
+   569	        match &mut self.measuring_behavior {
+   570	            ListMeasuringBehavior::Visible => {
+   571	                return;
+   572	            }
+   573	            ListMeasuringBehavior::Measure(has_measured) => {
+   574	                if *has_measured {
+   575	                    return;
+   576	                }
+   577	                *has_measured = true;
+   578	            }
+   579	        }
+   580	
+   581	        let mut cursor = self.items.cursor::<Count>(());
+   582	        let available_item_space = size(
+   583	            AvailableSpace::Definite(available_width),
+   584	            AvailableSpace::MinContent,
+   585	        );
+   586	
+   587	        let mut measured_items = Vec::default();
+   588	
+   589	        for (ix, item) in cursor.enumerate() {
+   590	            let size = item.size().unwrap_or_else(|| {

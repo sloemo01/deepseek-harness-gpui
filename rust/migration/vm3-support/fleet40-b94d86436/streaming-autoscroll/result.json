@@ -1,0 +1,33 @@
+{
+  "lane": "streaming-autoscroll",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll",
+  "defect_count": 4,
+  "summary": "Static oracle comparison proves four streaming/autoscroll parity defects: reasoning running state dropped, assistant streaming state ignored, transcript ListState reset re-pins after reader release, and no Back-to-bottom/following-tail affordance. Fresh correct binaries launched, but runtime streaming was blocked before the model by commands/list 404 in a disk-constrained incomplete payload setup; no streaming runtime evidence is claimed.",
+  "binary": {
+    "dsh_gpui_sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+    "dsh_gpui_mtime_utc": "2026-11-29T03:47:29.457166Z",
+    "manifest_seen_at": "2026-11-29T03:52:26Z"
+  },
+  "runtime": {
+    "lock_acquired_at": [
+      "2026-11-29T04:01:52Z",
+      "2026-11-29T04:07:36Z"
+    ],
+    "launch_at": "2026-11-29T04:08:43.957802Z",
+    "backend_ready_at": "2026-11-29T04:08:48.177607Z",
+    "first_screenshot_at": "2026-11-29T04:08:51.743050Z",
+    "typed_prompt": "STREAMING_AUTOSCROLL_FIRST produce the numbered fixture response. Do not use tools.",
+    "submission_observed_at": "2026-11-29T04:13:29Z",
+    "mock_completion_requests": 0,
+    "runtime_result": "blocked-before-model-stream"
+  },
+  "defects": [
+    "SA-1",
+    "SA-2",
+    "SA-3",
+    "SA-4"
+  ]
+}

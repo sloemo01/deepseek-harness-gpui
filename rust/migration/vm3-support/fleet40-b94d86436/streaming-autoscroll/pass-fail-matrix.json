@@ -1,0 +1,158 @@
+{
+  "lane": "streaming-autoscroll",
+  "phase": "complete-static-fail-runtime-blocked-before-model",
+  "created_at": "2026-11-29T03:45:45Z",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "matrix": [
+    {
+      "surface": "live streaming text chunks reach transcript projection",
+      "oracle": "assistant live chunks/frames update the streaming assistant row; settled row replaces stream without duplication",
+      "rust": "BrowserEvent keeps fractional transient seqs and BrowserTranscriptAssembler folds assistant/live-chunk through exact per-turn/step AssistantState",
+      "static_result": "pass-static",
+      "runtime_result": "blocked-before-model-stream",
+      "refs": [
+        "rust/crates/client/ui-chat/src/browser.rs:53-69",
+        "rust/crates/client/ui-chat/src/browser.rs:946-990",
+        "rust/crates/client/ui-chat/src/browser.rs:1161-1198"
+      ]
+    },
+    {
+      "surface": "streaming reasoning row behavior",
+      "oracle": "ReasoningRow receives running=streaming&&last block; running preview uses latest completed paragraph first line and carries data-streaming/running chrome",
+      "rust": "flat browser projection Row::Reasoning has no running field and adapter hard-codes reasoning_row_model(text,false,...)",
+      "static_result": "fail",
+      "runtime_result": "blocked-before-model-stream",
+      "refs": [
+        "oracle packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:106",
+        "oracle packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-72",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:91-96",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:528-532",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1499"
+      ]
+    },
+    {
+      "surface": "streaming assistant markdown state",
+      "oracle": "AssistantMarkdown root carries data-streaming and uses streaming for block/fence presentation",
+      "rust": "Row::Assistant stores streaming but render arm ignores it and calls markdown_document(text,None,cx)",
+      "static_result": "fail",
+      "runtime_result": "blocked-before-model-stream",
+      "refs": [
+        "oracle packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:149",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:83-87",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1758-1766"
+      ]
+    },
+    {
+      "surface": "bottom pin while streaming",
+      "oracle": "when followingTail true, content growth calls reading.followTail; native animation/reader sampling do not count as reader movement",
+      "rust": "implicit GPUI ListAlignment::Bottom pinning exists when logical_scroll_top is None, but shell does not wire ChatReading/ScrollFollow policy",
+      "static_result": "partial-static",
+      "runtime_result": "blocked-before-model-stream",
+      "refs": [
+        "oracle packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:100-108",
+        "oracle packages/client/ui-chat/src/client/chat/use-chat-reading.ts:155-197",
+        "rust/apps/dsh-gpui/src/main.rs:4715",
+        "gpui 0.2.2 elements/list.rs:538-558"
+      ]
+    },
+    {
+      "surface": "release after reader scrolls away",
+      "oracle": "reader movement samples position, followingTail false, Back to bottom appears; growth preserves anchor",
+      "rust": "GPUI user scroll can set logical_scroll_top Some, but every item-count change calls transcript_list.reset(row_count), and reset clears logical_scroll_top to None, forcibly re-pinning on the next row creation",
+      "static_result": "fail",
+      "runtime_result": "blocked-before-model-stream",
+      "refs": [
+        "oracle packages/client/ui-chat/src/client/chat/use-chat-reading.ts:159-190",
+        "rust/apps/dsh-gpui/src/main.rs:17139-17140",
+        "gpui 0.2.2 elements/list.rs:245-253",
+        "gpui 0.2.2 elements/list.rs:538-558"
+      ]
+    },
+    {
+      "surface": "back-to-bottom affordance and explicit repin",
+      "oracle": "when !scroll.followingTail a Back to bottom button calls returnToBottom/followTail",
+      "rust": "no Back to bottom/chat.toBottom/return_to_bottom implementation in dsh-gpui; only implicit exact-floor scrolling can restore ListAlignment::Bottom None state",
+      "static_result": "fail",
+      "runtime_result": "blocked-before-model-stream",
+      "refs": [
+        "oracle packages/client/ui-chat/src/client/chat/ChatView.tsx:307-313",
+        "oracle packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:193-207",
+        "rust/apps/dsh-gpui/src/main.rs negative grep recorded in evidence.md"
+      ]
+    },
+    {
+      "surface": "second response behavior",
+      "oracle": "own input lands tail; second response is another turn/step stream and follows when tail-owned, without replacing first response",
+      "rust": "exact assistant contexts are keyed by match id (turn/step), browser rows retain fractional stream ordering; runtime must confirm no row collapse/duplication",
+      "static_result": "pass-static-risk",
+      "runtime_result": "blocked-before-model-stream",
+      "refs": [
+        "rust/crates/client/ui-chat/src/browser.rs:946-990",
+        "rust/crates/client/ui-chat/src/browser.rs:1649-1675",
+        "oracle packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:87-95"
+      ]
+    }
+  ],
+  "defects": [
+    {
+      "id": "SA-1",
+      "severity": "major",
+      "title": "Streaming reasoning loses running state and uses settled-row rendering",
+      "reproduction": "Project any running assistant row containing reasoning through browser_rows_tail_within/render_row_with_interactions. Row::Reasoning cannot represent running and transcript.rs line 1499 passes false, so the preview is first-line/settled instead of latest-completed-paragraph streaming chrome.",
+      "evidence": [
+        "rust-browser-projection-517-535.txt",
+        "rust-reasoning-adapter-1489-1510.txt",
+        "oracle-reasoning-row-13-89.txt",
+        "oracle-assistant-markdown-96-152.txt"
+      ]
+    },
+    {
+      "id": "SA-2",
+      "severity": "major",
+      "title": "Assistant streaming flag is ignored by the native markdown row renderer",
+      "reproduction": "While assistant/live-chunk text is still running, Row::Assistant.streaming is true in projection, but the render arm destructures only text and invokes markdown_document without streaming state; oracle streaming chrome/fence semantics cannot occur.",
+      "evidence": [
+        "rust-browser-projection-517-535.txt",
+        "rust-assistant-render-1754-1778.txt",
+        "oracle-assistant-markdown-96-152.txt"
+      ]
+    },
+    {
+      "id": "SA-3",
+      "severity": "critical",
+      "title": "Row-count changes reset the transcript ListState and destroy reader release/autoscroll ownership",
+      "reproduction": "Start a multi-row streaming response, scroll upward away from bottom, then allow a new reasoning/tool/status row to be appended. main.rs calls transcript_list.reset(row_count); gpui ListState::reset sets logical_scroll_top=None, which is bottom-pinned for ListAlignment::Bottom, so release is lost despite the reader gesture.",
+      "evidence": [
+        "rust-main-reset-list-17132-17170.txt",
+        "rust-main-liststate-4708-4722.txt",
+        "gpui-liststate-222-320.txt",
+        "gpui-list-scroll-bottom-500-590.txt",
+        "oracle-use-chat-reading-73-197.txt"
+      ]
+    },
+    {
+      "id": "SA-4",
+      "severity": "major",
+      "title": "No Back to bottom control or explicit following-tail state in the GPUI shell",
+      "reproduction": "Scroll away from the tail. The oracle exposes a Back to bottom button whenever followingTail is false; dsh-gpui has no chat.toBottom/return_to_bottom/Back to bottom implementation, so the reader must hit the exact floor manually and receives no affordance.",
+      "evidence": [
+        "oracle-chatview-tail-control-240-318.txt",
+        "oracle-use-chat-scroll-111-207.txt",
+        "commands.txt negative-grep entry"
+      ]
+    }
+  ],
+  "completed_at": "2026-11-29T04:16:30Z",
+  "runtime_blocker": {
+    "summary": "Runtime reached a fresh backend and submitted STREAMING_AUTOSCROLL_FIRST, but no model request occurred. The prompt row failed with gateway/internal: Host unary commands/list failed with HTTP 404 Not Found before streaming. The mock SSE log contains zero chat/completion requests, so streaming/autoscroll runtime behavior was not exercised.",
+    "not_counted_as_product_defect": "The runtime profile was deliberately not allowed to materialize another ~720 MiB legacy payload cache because of the fleet disk constraint; the attempted cache-sharing shortcut proved unreliable when the donor cache was deleted. Therefore this blocker is recorded as an environmental/runtime residual, not as a confirmed product defect at the central commit.",
+    "evidence": [
+      "runtime-01-submitted.png",
+      "probe-typed.png",
+      "mock-server.log",
+      "runtime-actions.jsonl",
+      "gpui-stderr.log"
+    ]
+  }
+}

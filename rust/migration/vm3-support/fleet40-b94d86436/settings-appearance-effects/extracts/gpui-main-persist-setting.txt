@@ -1,0 +1,14 @@
+  5897	    fn persist_settings_ops(&mut self, ns: &'static str, ops: Vec<Value>) {
+  5898	        if ops.is_empty() {
+  5899	            return;
+  5900	        }
+  5901	        let revision = self
+  5902	            .settings_values
+  5903	            .get(ns)
+  5904	            .and_then(|namespace| namespace.get("revision"))
+  5905	            .and_then(Value::as_u64);
+  5906	        let args = settings_mutate_args(ns, Value::Array(ops), revision);
+  5907	        self.host_bridge
+  5908	            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
+  5909	    }
+  5910	

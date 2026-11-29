@@ -1,0 +1,8 @@
+artifact_created_at=2026-11-29T03:38:08Z
+central_commit=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+rust_checkout_head=57a22bc1c9747bb065bf72aa8a7435697f503641
+oracle_checkout_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+central_commit_exists=commit
+central_commit_date=2026-11-28T19:33:28-08:00
+manifest_path=/Users/devin/dsh-fleet40-runtime/build-manifest.json
+manifest_present=false

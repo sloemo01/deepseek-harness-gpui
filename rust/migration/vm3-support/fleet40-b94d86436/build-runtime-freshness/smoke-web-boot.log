@@ -1,0 +1,9 @@
+web_boot_launch_at=2026-11-29T03:48:46Z
+port=62696
+command=env DSH_HOME=/tmp/dsh40-smoke-home DSH_INSTALL_DIR=/Users/devin/dsh40-central-build /Users/devin/dsh-fleet40-runtime/bin/dsh web --host 127.0.0.1 --port 62696
+pid=94710
+health_probe_at=2026-11-29T03:49:57Z
+health_response=
+web_boot_success=0
+process_exit_after_stop=143
+web_boot_stopped_at=2026-11-29T03:49:58Z

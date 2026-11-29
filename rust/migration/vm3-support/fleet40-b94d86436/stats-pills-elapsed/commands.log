@@ -1,0 +1,10 @@
+# Representative exact commands (all read-only against product repos; runtime state only under /tmp)
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %cI %s' b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 mechanical_compare.py
+python3 driver/seed_runtime.py
+python3 driver/runtime_driver.py launch
+python3 driver/runtime_driver.py clickrel .05 .46 select-seeded-untitled
+python3 driver/runtime_driver.py shot 01-seeded-session.png
+python3 driver/runtime_driver.py finish

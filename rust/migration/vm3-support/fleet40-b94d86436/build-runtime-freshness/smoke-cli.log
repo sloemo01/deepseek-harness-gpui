@@ -1,0 +1,8 @@
+smoke_cli_started_at=2026-11-29T03:48:15Z
+
+$ /Users/devin/dsh-fleet40-runtime/bin/dsh --help
+dsh_help_exit=0
+
+$ /Users/devin/dsh-fleet40-runtime/bin/dsh --version
+dsh_version_exit=1
+smoke_cli_finished_at=2026-11-29T03:48:15Z

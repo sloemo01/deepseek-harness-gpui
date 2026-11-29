@@ -1,0 +1,30 @@
+2026-11-29T03:49:02Z manifest verified, validation start
+2026-11-29T04:06:00Z lock acquired
+2026-11-29T04:06:00Z launch start
+2026-11-29T04:06:00Z screenshot paint-early-1.png
+2026-11-29T04:06:01Z screenshot paint-early-2.png
+2026-11-29T04:06:03Z screenshot paint-early-3.png
+2026-11-29T04:06:04Z screenshot paint-early-4.png
+2026-11-29T04:06:04Z screenshot paint-early-5.png
+2026-11-29T04:06:08Z screenshot first-paint-settled.png
+2026-11-29T04:06:09Z hover soak start
+2026-11-29T04:06:15Z screenshot after-hover-soak.png
+2026-11-29T04:06:18Z screenshot after-toggle-click.png
+2026-11-29T04:06:19Z screenshot after-second-click.png
+2026-11-29T04:06:24Z screenshot after-typing.png
+2026-11-29T04:06:24Z soak end
+2026-11-29T04:06:26Z lock released
+2026-11-29T04:06:35Z lock manually released after rmdir-failure fix
+2026-11-29T04:18:31Z round2 launch start
+2026-11-29T04:18:31Z screenshot r2-paint-early-1.png
+2026-11-29T04:18:32Z screenshot r2-paint-early-2.png
+2026-11-29T04:18:34Z screenshot r2-paint-early-3.png
+2026-11-29T04:18:38Z screenshot r2-settled.png
+2026-11-29T04:18:39Z round2 hover soak start region 180,210-1420,990
+2026-11-29T04:18:44Z screenshot r2-after-hover.png
+2026-11-29T04:18:46Z screenshot r2-after-typing.png (click at 800,665)
+2026-11-29T04:18:48Z screenshot r2-after-toggle.png (click at 422,214)
+2026-11-29T04:18:49Z screenshot r2-after-toggle-back.png
+2026-11-29T04:18:50Z screenshot r2-after-newsession.png (click at 310,308)
+2026-11-29T04:18:50Z round2 soak end
+2026-11-29T04:18:51Z round2 lock released

@@ -1,0 +1,9 @@
+2026-11-29T03:42:02Z poll=1 absent
+2026-11-29T03:43:02Z poll=2 absent
+
+2026-11-29T03:43:25Z polling stopped early: static parity defects are decisive; no runtime evidence used.
+2026-11-29T03:44:02Z poll=3 absent
+2026-11-29T03:45:02Z poll=4 absent
+2026-11-29T03:46:02Z poll=5 absent
+2026-11-29T03:47:02Z poll=6 absent
+2026-11-29T03:48:03Z poll=7 present

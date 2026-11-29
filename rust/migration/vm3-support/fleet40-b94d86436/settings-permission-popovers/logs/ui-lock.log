@@ -1,0 +1,5 @@
+lock_check_at=2026-11-29T03:52:45Z
+owner_before=
+owner_ps=
+acquired_at=2026-11-29T03:52:45Z pid=2070
+release_attempted_at=2026-11-29T04:05Z; subsequent owner observed: stats-pills-elapsed 13532 2026-11-29T04:05:16.629299Z — not touched

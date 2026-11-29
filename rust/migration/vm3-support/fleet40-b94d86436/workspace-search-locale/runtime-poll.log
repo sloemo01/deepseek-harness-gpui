@@ -1,0 +1,12 @@
+build-manifest polling (1/min cadence as required):
+03:43:19Z absent
+03:44:19Z absent
+03:45:19Z absent
+03:46:19Z absent
+03:47:19Z absent
+03:48:20Z FOUND — central_commit b94d86436aaa20a324f00ddacd43788c1bc2ffb0 (matches), binary_built_at 2026-11-29T03:47:29Z
+binary verification: sha256 c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a matches manifest exactly; mtime matches binary_built_at. NO STALENESS.
+
+UI lock serialization:
+03:49Z-03:57Z: /tmp/dsh40-ui-lock continuously held by another lane (16 mkdir attempts over ~8 min, never acquired).
+Lane never stole or deleted the foreign lock.

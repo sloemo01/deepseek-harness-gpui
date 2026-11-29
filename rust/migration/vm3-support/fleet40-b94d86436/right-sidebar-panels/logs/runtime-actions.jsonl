@@ -1,0 +1,18 @@
+{"action": "launch", "binary": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui", "binary_built_at": "2026-11-29T03:47:29Z", "pid": 24674, "utc": "2026-11-29T04:14:51.103967Z"}
+{"action": "activate", "pid": 24674, "utc": "2026-11-29T04:14:52.976124Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T04:14:52.976412Z"}
+{"action": "screenshot", "bytes": 71822, "file": "screenshots/00-backend-ready-or-timeout.png", "sha256": "f73367d128d1903e26b1c95b0d1a20586669ad86de7c22760b4a21ec748d614c", "utc": "2026-11-29T04:14:55.021800Z", "window_id": "1358"}
+{"action": "key", "code": 45, "mods": ["command down"], "utc": "2026-11-29T04:14:56.048073Z"}
+{"action": "key", "code": 38, "mods": ["command down"], "utc": "2026-11-29T04:14:58.858530Z"}
+{"action": "screenshot", "bytes": 94378, "file": "screenshots/01-start-guide.png", "sha256": "bdbe16bd072465916f8b23c39b9140e0330f22141693abe1be477715c0578c7e", "utc": "2026-11-29T04:15:00.650667Z", "window_id": "1358"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T04:15:01.297143Z", "w": 1280, "x": 160, "y": 190}
+{"action": "click", "name": "terminal-shell-chevron", "utc": "2026-11-29T04:15:01.297342Z", "x": 1255, "y": 653.3}
+{"action": "screenshot", "bytes": 80810, "file": "screenshots/02-shell-menu.png", "sha256": "e171f0acca747bf520682931482fd5b347a6b6aa637de95215b5c47df8634eb6", "utc": "2026-11-29T04:15:03.853639Z", "window_id": "1358"}
+{"action": "click", "name": "first-shell-row", "utc": "2026-11-29T04:15:03.853939Z", "x": 1255, "y": 695.3}
+{"action": "screenshot", "bytes": 80810, "file": "screenshots/03-terminal-open.png", "sha256": "e171f0acca747bf520682931482fd5b347a6b6aa637de95215b5c47df8634eb6", "utc": "2026-11-29T04:15:06.841106Z", "window_id": "1358"}
+{"action": "key", "code": 50, "mods": ["control down"], "utc": "2026-11-29T04:15:06.841250Z"}
+{"action": "screenshot", "bytes": 76204, "file": "screenshots/03b-terminal-shortcut.png", "sha256": "ed6aad3d4e7f91295e9c7059823a890125459f31a478ff747f2f961601272878", "utc": "2026-11-29T04:15:08.656792Z", "window_id": "1358"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T04:15:08.947341Z"}
+{"action": "screenshot", "bytes": 80280, "file": "screenshots/04-shell-prompt-echo.png", "sha256": "419c80cbe19ba6e45ed414082cb335bfd29309129a3d515f9fa77ee195c42f5b", "utc": "2026-11-29T04:15:10.766520Z", "window_id": "1358"}
+{"action": "finish_begin", "pid": 24674, "utc": "2026-11-29T04:15:10.766687Z"}
+{"action": "finish", "exit": 0, "runtime_state_removed": true, "utc": "2026-11-29T04:15:13.109792Z"}

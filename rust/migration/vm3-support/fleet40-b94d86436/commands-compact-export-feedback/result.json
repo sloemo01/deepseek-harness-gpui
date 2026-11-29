@@ -1,0 +1,286 @@
+{
+  "lane": "commands-compact-export-feedback",
+  "status": "fail",
+  "summary": "Static exact-central validation found four defects: desktop Host omits commands/execute so /compact, /export, and /feedback cannot execute; GPUI drops unmatched command admission; /export success has no native download action; inactive Rust export archive is incomplete versus oracle. Legacy fallback itself is explicit/loud in host diagnostics. Runtime was not used because the builder manifest was absent during polling.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/commands-compact-export-feedback",
+  "defect_count": 4,
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_exists": true,
+    "manifest_checks": [
+      {
+        "at": "2026-11-29T03:43:40Z",
+        "exists": false
+      },
+      {
+        "at": "2026-11-29T03:44:41Z",
+        "exists": false
+      },
+      {
+        "at": "2026-11-29T03:45:41Z",
+        "exists": false
+      },
+      {
+        "at": "2026-11-29T03:46:41Z",
+        "exists": false
+      },
+      {
+        "at": "2026-11-29T03:47:41Z",
+        "exists": false
+      }
+    ],
+    "poll_note": "poll loop started 2026-11-29T03:43:40Z once/minute and was stopped after poll 4 because endpoint absence is decisive static control-flow evidence; no old binary was treated as central evidence",
+    "binary_sha256_verified": false,
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "staleness": "no binary/runtime evidence; all Rust evidence is exact central-commit git-show extraction"
+  },
+  "pass_fail_matrix": [
+    {
+      "surface": "/compact pure command semantics",
+      "expected": "oracle exact usage/no-history/success/error strings and sourceEventSeq",
+      "actual": "Rust u037a port matches closely",
+      "status": "pass-static-inactive"
+    },
+    {
+      "surface": "/feedback pure command semantics",
+      "expected": "trim text, append feedback/record, exact acknowledgement, recordInput false",
+      "actual": "Rust u004c pure port matches trim/payload/text but is not integrated as service/factory",
+      "status": "pass-static-inactive"
+    },
+    {
+      "surface": "desktop host commands/execute",
+      "expected": "registered endpoint reaching command service",
+      "actual": "endpoint absent from complete rust-desktop-remote-b94.rs ENDPOINTS lines 707-749",
+      "status": "fail"
+    },
+    {
+      "surface": "unknown/malformed command admission",
+      "expected": "visible oracle error/notice unknown or malformed command",
+      "actual": "GPUI maps optional host result to bool then ignores Ok(false)",
+      "status": "fail"
+    },
+    {
+      "surface": "/export success post-action",
+      "expected": "command/executed listener starts export download controller/modal",
+      "actual": "no GPUI listener/controller/download path",
+      "status": "fail"
+    },
+    {
+      "surface": "native export archive implementation",
+      "expected": "v4 logs, descendants, attachments, missing report, streamed compressed ZIP",
+      "actual": "inactive Rust implementation hard-codes v2, buffers, stores uncompressed, emits only logs",
+      "status": "fail"
+    },
+    {
+      "surface": "legacy fallback loudness",
+      "expected": "unsupported/native-missing residual is explicit",
+      "actual": "explicit admissions and stderr diagnostics/hard failure exist in host boot",
+      "status": "pass-static-process-diagnostic"
+    },
+    {
+      "surface": "runtime behavior fresh central binary",
+      "expected": "fresh binary manifest at exact central commit, then GUI/runtime validation",
+      "actual": "manifest absent during polling; runtime not run",
+      "status": "not-run-blocked-by-builder"
+    }
+  ],
+  "defects": [
+    {
+      "id": "D0-commands-execute-endpoint-absent",
+      "severity": "blocking",
+      "title": "Desktop Host endpoint allowlist omits commands/execute, so compact/export/feedback cannot execute",
+      "evidence": [
+        "rust-desktop-remote-b94.rs:707-749 complete ENDPOINTS array has no commands/* row",
+        "rust-remote-b94.rs:339-381 GPUI remote posts /api/commands/execute",
+        "oracle-ui-commands-service.ts:425-428 expects remote commands.execute to return optional command result"
+      ],
+      "reproduction": [
+        "Inspect central rust/apps/dsh/src/desktop_remote.rs ENDPOINTS array.",
+        "Once a fresh host exists, POST the exact envelope used by rust/apps/dsh-gpui/src/remote.rs:340-363 to /api/commands/execute.",
+        "Static control-flow result: router has no registration, so request cannot reach compact/feedback/export plugins; expected oracle result is a matched command outcome or undefined for a malformed/unknown command."
+      ]
+    },
+    {
+      "id": "D1-unmatched-command-admission-dropped",
+      "severity": "major-latent-after-D0",
+      "title": "GPUI discards unmatched command admission instead of surfacing it",
+      "evidence": [
+        "rust-main-b94.rs:10150-10170 handles only Err from session.command",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:651-656 reduces optional result to bool",
+        "oracle-ui-commands-service.ts:425-428 turns undefined into visible unknown or malformed command error"
+      ],
+      "reproduction": [
+        "After D0 is fixed, type an unknown but syntactically valid slash command such as /zzzz in the composer and press Enter.",
+        "Oracle behavior: visible error outcome/notice `unknown or malformed command: /zzzz`.",
+        "Central GPUI static behavior: session.command resolves Ok(false), which execute_command_line ignores; draft may already be cleared."
+      ]
+    },
+    {
+      "id": "D2-export-success-has-no-download-action",
+      "severity": "major",
+      "title": "Successful /export cannot trigger the oracle-required ZIP download/modal in native GPUI",
+      "evidence": [
+        "oracle-session-log-export-client-index.ts:82-84 listens to local command/executed",
+        "oracle-session-log-export-controller.ts:113-126 HEADs route then saves ZIP",
+        "central git grep found no GPUI command/executed or SessionLogExportController integration; only icon mapping rust-main-b94.rs:10899"
+      ],
+      "reproduction": [
+        "After D0 is fixed, execute /export in a valid Session.",
+        "Oracle browser behavior: command success starts download flow and modal.",
+        "Central GPUI static behavior: no listener exists, so no ZIP download action can start even if command/done is success."
+      ]
+    },
+    {
+      "id": "D3-native-export-archive-incomplete",
+      "severity": "major-integration-blocker",
+      "title": "Inactive Rust-native session-log-export archive is not oracle-equivalent",
+      "evidence": [
+        "rust-session-log-export-archive.rs:5-8 hard-codes v2/session.v2.jsonl while oracle/core and Rust core are v4",
+        "rust-session-log-export-archive.rs:10-15 buffers complete Vec<u8> entries",
+        "rust-session-log-export-archive.rs writer stores uncompressed entries despite compression constant",
+        "rust-session-log-export-archive.rs:308-324 emits only root/descendant logs, no attachments or attachments-missing.txt"
+      ],
+      "reproduction": [
+        "Compare rust/crates/session-query/session-log-export/src/units/u030b/archive.rs with oracle packages/session-query/session-log-export/src/archive.ts.",
+        "Construct a Session log referencing an attachment; oracle ZIP includes files/images object entries and missing report behavior, Rust entry builder has no attachment-store input at all."
+      ]
+    }
+  ],
+  "residuals": [
+    {
+      "id": "R1-legacy-command-plugins",
+      "status": "explicit compatibility admission",
+      "evidence": [
+        "rust-app-boot-inventory-b94.rs:343-349 and 519-520",
+        "rust-runtime-boot-b94.rs:129-140,1178-1195"
+      ],
+      "note": "compact/feedback/export run through legacy TypeScript admissions when composition can reach them; host boot emits stderr diagnostics and hard-fails unadmitted first-party legacy rows"
+    }
+  ],
+  "artifact_hashes": {
+    "central-commit.txt": {
+      "bytes": 183,
+      "sha256": "25f4babd5a38c8ea518720c6d0df293252faa20990bcbd803b9a7a9a579eca47"
+    },
+    "commands.log": {
+      "bytes": 2511,
+      "sha256": "1894b4333ef1764ae6db857b8c4449f60b2d5c7287299d047c69d3aa52aabd79"
+    },
+    "critical-line-excerpts.txt": {
+      "bytes": 10156,
+      "sha256": "087766266ee9700da460ce6a57879a8e7c6b32549ac745af416afcac739cf93c"
+    },
+    "evidence.md": {
+      "bytes": 9081,
+      "sha256": "6154145a720f49aac3bb4716471238a45fe5d00229da906be89dc15580bd45ff"
+    },
+    "finalized-at.txt": {
+      "bytes": 21,
+      "sha256": "cff60f235a412fb6a9bd4fb8af5891e9645b2f3da604dff35fa5f6631307c092"
+    },
+    "manifest-poll.log": {
+      "bytes": 220,
+      "sha256": "005c240633e9f773775730d43dcc1331982d0cd4e5efe5c4031ff508c04733f9"
+    },
+    "oracle-command-compact-index.ts": {
+      "bytes": 4308,
+      "sha256": "62a90a84b6bb2499307426ebc0d54cb53c8792f99ea56bb027c0f3c5d55fd8bd"
+    },
+    "oracle-command-feedback-index.ts": {
+      "bytes": 4607,
+      "sha256": "aa4342eaafcd7ba6cbbc93de1654855d615ea53883a8e30d8776de2aa376ff40"
+    },
+    "oracle-commands-index.ts": {
+      "bytes": 22670,
+      "sha256": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381"
+    },
+    "oracle-commit.txt": {
+      "bytes": 41,
+      "sha256": "38cd21cff6cbd5061cb25c75abc0f6ed3cfaec9f9c988524d01f119e255cbb5f"
+    },
+    "oracle-session-log-export-client-index.ts": {
+      "bytes": 5452,
+      "sha256": "667da5ec691f587b2ccc1b5f838d5f7a0809b33427269936312d6c2bead13240"
+    },
+    "oracle-session-log-export-controller.ts": {
+      "bytes": 5674,
+      "sha256": "d1b8937ca1fbdd91cb426f8734a629f45149b24171f406915576fdfbf6659e16"
+    },
+    "oracle-session-log-export-index.ts": {
+      "bytes": 8968,
+      "sha256": "a5123ad9800e903902e5e6057562ab25f44fe8adbba418efc610bf549588c674"
+    },
+    "oracle-ui-commands-service.ts": {
+      "bytes": 24208,
+      "sha256": "9ac016bff14781252421071054356e16c01a44fcadd09a6a6f45a01beaf6e2ac"
+    },
+    "rust-app-boot-inventory-b94.rs": {
+      "bytes": 41291,
+      "sha256": "e5516a873bcd633c18f75d1bba08edbee29f7425c789a95b332ac3112135c3df"
+    },
+    "rust-command-compact-u037a.rs": {
+      "bytes": 30486,
+      "sha256": "a7d651bb4400e78fb6bbe8e9d756beab2d91be5484498a9d930e119e837be081"
+    },
+    "rust-command-feedback-u004c.rs": {
+      "bytes": 3441,
+      "sha256": "a30c6f5f1d39b185fcab8906b963ab3975aae3b732cf72527b33d6a7786e9327"
+    },
+    "rust-desktop-remote-b94.rs": {
+      "bytes": 72621,
+      "sha256": "f65d20167dd7f639d47cccef6078e2fd590b84cff1f3437ecc16365d97295d23"
+    },
+    "rust-gpui-launch-b94.rs": {
+      "bytes": 8287,
+      "sha256": "f46df6772d3a439af64487c2419013df242c31568eed8d8c65480f8ce5c47feb"
+    },
+    "rust-main-b94.rs": {
+      "bytes": 810520,
+      "sha256": "c61c795bbcc91e57aebfde29c796a22564aeac74962ab6a7f5d7e3bce9f896bb"
+    },
+    "rust-remote-b94.rs": {
+      "bytes": 66773,
+      "sha256": "22131fa3e0532111e67d3cb2ab23ac594b0a10c0be38695a7868b965ca7acb5d"
+    },
+    "rust-runtime-boot-b94.rs": {
+      "bytes": 70543,
+      "sha256": "271a4ed0e4a2140e8696177ac2c4e6421790fd08efa6984c9f687d149c90f8cc"
+    },
+    "rust-session-log-export-archive.rs": {
+      "bytes": 10990,
+      "sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f"
+    },
+    "rust-session-log-export-client.rs": {
+      "bytes": 3576,
+      "sha256": "3df43e114b40877e054839bb4d8325acc213546f2fcc6ee92657db0495eed5cf"
+    },
+    "rust-session-log-export-markdown.rs": {
+      "bytes": 19257,
+      "sha256": "4d394cab849b66fb280d41dbeb55a37d7e8dedcc17f95d5aa389a12e4d70abbd"
+    },
+    "rust-session-log-export-routes.rs": {
+      "bytes": 2222,
+      "sha256": "5775d523476f6f9e6d2adbb46f94381ca7559d5b3b2a28eee5882e63a20bae66"
+    },
+    "rust-session-log-export-u030b.rs": {
+      "bytes": 280,
+      "sha256": "c9316c35a439f1596af1e726ab87f54960b0394fa7fb2de86aad4b036d838105"
+    },
+    "rust-ui-command.rs": {
+      "bytes": 15560,
+      "sha256": "a8a5b49fbb677767860f15c52f74797e50b76a7406b58a3e5492f8efc502d268"
+    },
+    "static-analysis-timestamp.txt": {
+      "bytes": 21,
+      "sha256": "3319eedb80762afe0ce2998c664b4686f3213b2dfee67e3028cf3dd56c18c93d"
+    },
+    "rust-host-rpc-b94.rs": {
+      "bytes": 17562,
+      "sha256": "33567a437364413a8b322208b21ab1aa8a7d68a9244dab133f04dfd34f7d6887"
+    }
+  }
+}

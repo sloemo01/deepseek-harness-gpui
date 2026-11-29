@@ -1,0 +1,46 @@
+{
+  "lane": "right-sidebar-panels",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "generated_at": "2026-11-29T04:17:30Z",
+  "matrix": [
+    {
+      "check": "Browser guide card visible and Browser reachable through guide/menu/shortcut",
+      "status": "fail",
+      "defect": "RSP-001",
+      "note": "Runtime screenshot screenshots/01-start-guide.png visually confirms only Workspace files/New terminal/More tools in the Rust Start guide; oracle registers a Browser guide entry and browser.new shortcut."
+    },
+    {
+      "check": "Browser panel mounts a real web carrier, loads URLs, completes loading, renders content",
+      "status": "fail",
+      "defect": "RSP-002"
+    },
+    {
+      "check": "Browser restore/invalid-address chrome static copy exists",
+      "status": "static-partial",
+      "defect": null,
+      "note": "Toolbar/state chrome exists, but it is unreachable in a fresh UI and load completion is impossible because RSP-002."
+    },
+    {
+      "check": "Terminal missing-terminal recovery state",
+      "status": "fail",
+      "defect": "RSP-003"
+    },
+    {
+      "check": "Unknown tab kind fallback and empty pane copy",
+      "status": "fail",
+      "defect": "RSP-004"
+    },
+    {
+      "check": "Shell chooser loading/retry/empty/selection rows",
+      "status": "static-pass-runtime-unverified",
+      "defect": null,
+      "note": "Rust main.rs:13841-13948 mechanically mirrors oracle TerminalGuide.tsx:50-76. Runtime chevron click opened the terminal card before a menu capture (see runtime-actions.jsonl), so chooser rows remain interaction-unverified rather than failed."
+    },
+    {
+      "check": "Interactive shell prompt input, resizing, scrollback",
+      "status": "pass-runtime-input",
+      "defect": null,
+      "note": "Fresh binary opened bash terminals and screenshots/04-shell-prompt-echo.png shows echoed output RSP_SHELL_OK followed by a new bash-5.3 prompt. Resize/scrollback were not separately soaked."
+    }
+  ]
+}

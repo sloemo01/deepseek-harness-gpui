@@ -1,0 +1,115 @@
+     1	use std::path::PathBuf;
+     2	
+     3	pub const USAGE: &str = "Usage: dsh [--profile] <name> [--patch <file>] [app-args...]\n       dsh plugin --profile <name> <pnpm-args...>\n       dsh desktop-host [<runtime-dir> <project-dir>]";
+     4	
+     5	#[derive(Debug)]
+     6	pub enum Command {
+     7	    Help,
+     8	    Serve {
+     9	        profile: String,
+    10	        args: Vec<String>,
+    11	        overlays: Vec<PathBuf>,
+    12	    },
+    13	    /// Host child of the native desktop shell. Packaged launches pass the
+    14	    /// immutable runtime directory and the mutable project profile directory.
+    15	    DesktopHost {
+    16	        runtime_dir: Option<PathBuf>,
+    17	        project_dir: Option<PathBuf>,
+    18	    },
+    19	    Plugin {
+    20	        profile: String,
+    21	        args: Vec<String>,
+    22	    },
+    23	}
+    24	
+    25	/// Parse only launcher-owned flags. The first token the launcher does not own
+    26	/// starts the booted application's arguments, which are forwarded verbatim.
+    27	/// Oracle: `apps/cli/src/args.ts`.
+    28	pub fn parse(args: impl IntoIterator<Item = String>) -> anyhow::Result<Command> {
+    29	    let args: Vec<String> = args.into_iter().collect();
+    30	    if args.first().map(String::as_str) == Some("plugin") {
+    31	        let mut profile = None;
+    32	        let mut index = 1;
+    33	        while index < args.len() {
+    34	            match args[index].as_str() {
+    35	                "--profile" => {
+    36	                    index += 1;
+    37	                    let name = args
+    38	                        .get(index)
+    39	                        .ok_or_else(|| anyhow::anyhow!("dsh plugin --profile needs a name"))?;
+    40	                    anyhow::ensure!(!name.is_empty(), "dsh plugin --profile needs a name");
+    41	                    profile = Some(name.clone());
+    42	                }
+    43	                _ => break,
+    44	            }
+    45	            index += 1;
+    46	        }
+    47	        let profile = profile
+    48	            .ok_or_else(|| anyhow::anyhow!("Usage: dsh plugin --profile <name> <pnpm-args...>"))?;
+    49	        anyhow::ensure!(
+    50	            index < args.len(),
+    51	            "Usage: dsh plugin --profile <name> <pnpm-args...>"
+    52	        );
+    53	        return Ok(Command::Plugin {
+    54	            profile,
+    55	            args: args[index..].to_vec(),
+    56	        });
+    57	    }
+    58	
+    59	    if args.first().map(String::as_str) == Some("desktop-host") {
+    60	        let positional = &args[1..];
+    61	        anyhow::ensure!(
+    62	            positional.len() == 0 || positional.len() == 2,
+    63	            "desktop-host takes either no arguments or <runtime-dir> <project-dir>"
+    64	        );
+    65	        return Ok(Command::DesktopHost {
+    66	            runtime_dir: positional.first().map(PathBuf::from),
+    67	            project_dir: positional.get(1).map(PathBuf::from),
+    68	        });
+    69	    }
+    70	
+    71	    let mut profile = None;
+    72	    let mut overlays = Vec::new();
+    73	    let mut index = 0;
+    74	    while index < args.len() {
+    75	        match args[index].as_str() {
+    76	            "--profile" if profile.is_none() => {
+    77	                index += 1;
+    78	                let name = args
+    79	                    .get(index)
+    80	                    .ok_or_else(|| anyhow::anyhow!("--profile needs a name"))?;
+    81	                anyhow::ensure!(!name.is_empty(), "--profile needs a name");
+    82	                profile = Some(name.clone());
+    83	            }
+    84	            "--patch" => {
+    85	                index += 1;
+    86	                let path = args
+    87	                    .get(index)
+    88	                    .ok_or_else(|| anyhow::anyhow!("--patch needs a path"))?;
+    89	                anyhow::ensure!(!path.is_empty(), "--patch needs a path");
+    90	                overlays.push(PathBuf::from(path));
+    91	            }
+    92	            "-h" | "--help" if profile.is_none() && args.len() == 1 => {
+    93	                return Ok(Command::Help);
+    94	            }
+    95	            token if profile.is_none() && !token.starts_with('-') => {
+    96	                profile = Some(token.to_owned());
+    97	            }
+    98	            _ => break,
+    99	        }
+   100	        index += 1;
+   101	    }
+   102	    let profile =
+   103	        profile.ok_or_else(|| anyhow::anyhow!("--profile <name> is required\n{USAGE}"))?;
+   104	    anyhow::ensure!(
+   105	        !profile.eq_ignore_ascii_case("desktop"),
+   106	        "profile \"desktop\" is managed exclusively by the native desktop application"
+   107	    );
+   108	    anyhow::ensure!(
+   109	        matches!(profile.as_str(), "web" | "headless"),
+   110	        "profile {profile:?} is not supported by the Rust Host yet"
+   111	    );
+   112	    Ok(Command::Serve {
+   113	        profile,
+   114	        args: args[index..].to_vec(),
+   115	        overlays,

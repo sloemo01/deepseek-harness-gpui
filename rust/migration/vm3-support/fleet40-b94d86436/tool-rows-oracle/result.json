@@ -1,0 +1,138 @@
+{
+  "lane": "tool-rows-oracle",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "central_commit_timestamp": "2026-11-28T19:33:28-08:00",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/tool-rows-oracle",
+  "validated_at_utc": "2026-11-29T03:47:08Z",
+  "binary_built_at": "",
+  "runtime": {
+    "status": "not_run",
+    "reason": "build manifest absent during static validation window",
+    "manifest_path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_polls_utc": [
+      "2026-11-29T03:36Z",
+      "2026-11-29T03:41Z",
+      "2026-11-29T03:45Z"
+    ],
+    "binary_sha256_verified": false,
+    "launch_timestamp": "",
+    "screenshot_timestamps": []
+  },
+  "defect_count": 9,
+  "defects": [
+    {
+      "id": "TOOLROWS-001",
+      "severity": "critical",
+      "surface": "trajectory/activity ledger integration",
+      "summary": "GPUI executable does not integrate the Trajectory conversation view at all.",
+      "oracle_reference": "packages/client/ui-trajectory/src/client/index.ts:80-114",
+      "rust_reference": "rust/apps/dsh-gpui/Cargo.toml:12-44; no trajectory match in rust/apps/dsh-gpui at central commit",
+      "reproduction": "Inspect dependency/integration statically; at runtime open a conversation and look for the oracle Trajectory tab."
+    },
+    {
+      "id": "TOOLROWS-002",
+      "severity": "major",
+      "surface": "chat nested tool rows",
+      "summary": "Nested subcalls are flattened and lose the oracle nested bordered container geometry.",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-100; ToolCallTree.module.css:1-11",
+      "rust_reference": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:453-467 and 1658-1662",
+      "reproduction": "Create a PTC/run_code call with nested dispatch calls and compare expanded parent/child layout."
+    },
+    {
+      "id": "TOOLROWS-003",
+      "severity": "major",
+      "surface": "chat nested tool identity",
+      "summary": "Reconstructed exact tool blocks hard-code parent_call_id to None and sub_calls to empty, corrupting nested-call semantics.",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-100; packages/client/ui-tool/src/client/tool/models/tool-call-model.ts:396-405",
+      "rust_reference": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1439-1455 and 1464-1469",
+      "reproduction": "Use a nested relative-file read/write under a dispatch parent and compare link/open and hierarchy behavior."
+    },
+    {
+      "id": "TOOLROWS-004",
+      "severity": "major",
+      "surface": "generic tool row disclosure affordance",
+      "summary": "Collapsed rows lack the oracle hover/focus down-chevron preview and hover color transition.",
+      "oracle_reference": "packages/client/ui-primitives/src/DisclosureRow.tsx:74-83; DisclosureRow.module.css:42-50 and 103-119; packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:459-477",
+      "rust_reference": "rust/crates/client/ui-tool/src/units/u127a/render.rs:1203-1228 and 1209-1430",
+      "reproduction": "Hover/focus a collapsed expandable tool row in oracle and Rust."
+    },
+    {
+      "id": "TOOLROWS-005",
+      "severity": "major",
+      "surface": "tool row error/stopped state color",
+      "summary": "Rust applies error/warning color to the whole row icon/title; oracle colors only the summary segment.",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:310-318; ToolRow.module.css:165-173",
+      "rust_reference": "rust/crates/client/ui-tool/src/units/u127a/render.rs:1203-1228",
+      "reproduction": "Render one isError=true result and one interrupted result; compare icon/title colors."
+    },
+    {
+      "id": "TOOLROWS-006",
+      "severity": "major",
+      "surface": "single-file tool expansion body",
+      "summary": "Rust exposes raw input JSON for single-file rows that the oracle suppresses.",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx:71-75",
+      "rust_reference": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:75-98",
+      "reproduction": "Run a successful single-file read/write/edit with no output/card and compare expandability plus expanded IN content."
+    },
+    {
+      "id": "TOOLROWS-007",
+      "severity": "major",
+      "surface": "terminal-backed tool state",
+      "summary": "Nonzero/failed terminal completion is not promoted to row error state in Rust assembly.",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx:50-58",
+      "rust_reference": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:85-98",
+      "reproduction": "Run a foreground bash command that exits nonzero while the tool call itself returns structured output."
+    },
+    {
+      "id": "TOOLROWS-008",
+      "severity": "major",
+      "surface": "tool row expansion persistence",
+      "summary": "Expansion keys include row seq, which changes when a running call receives its result, so manual expansion is lost.",
+      "oracle_reference": "packages/client/ui-chat/src/client/chat/use-disclosure.ts:11-22; packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:86-99",
+      "rust_reference": "rust/apps/dsh-gpui/src/main.rs:17197-17218; rust/crates/client/ui-chat/src/units/u115a/transcript.rs:453-458",
+      "reproduction": "Expand a running tool row, allow settlement, and observe whether it remains expanded."
+    },
+    {
+      "id": "TOOLROWS-009",
+      "severity": "major",
+      "surface": "whole-turn process disclosure",
+      "summary": "Rust renders process chevrons/interaction for every TurnStatus row without the oracle hasContent/canCollapse gate.",
+      "oracle_reference": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx:20-48",
+      "rust_reference": "rust/apps/dsh-gpui/src/main.rs:17197-17218; rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1893-1909",
+      "reproduction": "Complete a simple no-tool response and compare the turn footer disclosure affordance."
+    }
+  ],
+  "passes_static_only": [
+    {
+      "surface": "trajectory fold/state model",
+      "summary": "The standalone Rust u136b fold and state derivation closely mirrors the oracle collapse/state algorithm.",
+      "oracle_reference": "packages/client/ui-trajectory/src/client/TrajectoryTable.tsx:703-760",
+      "rust_reference": "rust/crates/client/ui-trajectory/src/units/u136b/model.rs:754-849"
+    },
+    {
+      "surface": "whole-turn elapsed duration basics",
+      "summary": "Minimum one-second display and suppression for stopped/error turns are mirrored statically.",
+      "oracle_reference": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx:20-31",
+      "rust_reference": "rust/apps/dsh-gpui/src/main.rs:723-744"
+    },
+    {
+      "surface": "terminal failure predicate semantics",
+      "summary": "Settled nonzero-exit or signaled terminal executions are classified as failures in both implementations inside the expanded terminal card.",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/models/terminal-card-model.ts:91-99",
+      "rust_reference": "rust/crates/client/ui-tool/src/units/u127a/render.rs:570-576"
+    }
+  ],
+  "evidence_files": [
+    "evidence.md",
+    "rust-src/",
+    "oracle-src/",
+    "logs/extract-errors.log"
+  ],
+  "notes": [
+    "No product source edited; no commit/push/PR; no cargo build or broad tests; no UI lock acquired.",
+    "All pass entries are static-only because no fresh manifest-backed binary was available.",
+    "The lane initially included chat tool/activity rows; the trajectory ledger interpretation was also checked and exposed the critical missing GPUI integration."
+  ]
+}

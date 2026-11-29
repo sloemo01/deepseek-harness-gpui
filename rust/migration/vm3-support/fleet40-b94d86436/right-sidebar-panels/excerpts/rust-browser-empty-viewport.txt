@@ -1,0 +1,31 @@
+   275	                        cx.notify();
+   276	                    })),
+   277	            );
+   278	        }
+   279	
+   280	        let mut content = div()
+   281	            .relative()
+   282	            .flex_1()
+   283	            .min_h_0()
+   284	            .bg(p.alias_bg_base)
+   285	            .child(
+   286	                div()
+   287	                    .id("browser-native-viewport")
+   288	                    .size_full()
+   289	                    .bg(p.alias_bg_layer_1)
+   290	                    .child(
+   291	                        div()
+   292	                            .flex()
+   293	                            .size_full()
+   294	                            .items_center()
+   295	                            .justify_center()
+   296	                            .text_color(p.alias_label_secondary)
+   297	                            .child(if frame.loading {
+   298	                                text(cx, "loading")
+   299	                            } else {
+   300	                                "".into()
+   301	                            }),
+   302	                    ),
+   303	            );
+   304	        if let Some(restore) = state.restore_target.clone() {
+   305	            content = content.child(

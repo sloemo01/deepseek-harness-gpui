@@ -1,0 +1,7 @@
+2026-11-29T03:36Z mkdir -p artifact directory; initial manifest probe: absent
+2026-11-29T03:37Z git -C /Users/devin/repos/deepseek-harness rev-parse HEAD -> 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 (oracle checkout used for static oracle line references)
+2026-11-29T03:37Z git -C /Users/devin/repos/deepseek-harness-gpui rev-parse origin/gpui-rust-rewrite -> b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+2026-11-29T03:37Z git grep/git ls-tree against exact commit b94d86436aaa20a324f00ddacd43788c1bc2ffb0; no branch switching, no source edits
+2026-11-29T03:39Z extracted exact-commit Rust reference copies into artifact reference/rust/**
+2026-11-29T03:41Z started manifest poll loop: one probe per minute, maximum 26 probes (0..25), log at manifest-poll.log
+2026-11-29T03:43Z extracted oracle and Rust focused line excerpts into reference/excerpts/**

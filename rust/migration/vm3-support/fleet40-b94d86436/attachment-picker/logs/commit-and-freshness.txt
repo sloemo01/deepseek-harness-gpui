@@ -1,0 +1,9 @@
+timestamp_utc=2026-11-29T03:42:02Z
+central_commit=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+commit
+commit=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+committer_date=2026-11-28T19:33:28-08:00
+subject=docs: update README progress — tool execution, plugin registry matrix, right-sidebar contents, validation results
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+gpui_checkout_head=57a22bc1c9747bb065bf72aa8a7435697f503641 (worktree stale; all Rust evidence read through git show at central commit)
+manifest_absent_check=ls: /Users/devin/dsh-fleet40-runtime/build-manifest.json: No such file or directory

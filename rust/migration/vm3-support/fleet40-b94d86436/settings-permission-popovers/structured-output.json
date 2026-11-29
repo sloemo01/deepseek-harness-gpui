@@ -1,0 +1,9 @@
+{
+  "lane": "settings-permission-popovers",
+  "status": "fail",
+  "summary": "Validated exact central commit with verified fresh release binary plus static oracle comparison. 232/232 localized copy comparisons pass and settings mutation/session command wire shapes are aligned, but 8 defects remain: missing /permission popupSelect integration, no outside-pointer menu dismissal (runtime-confirmed), non-modal risk confirmation, generic/missing composer permission glyphs, composer menu content/width mismatch, compact mode never enabled, optimistic settings label, and settings error placement mismatch. Evidence, screenshots, logs, matrix, and repro details are in the artifact directory.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-permission-popovers",
+  "defect_count": 8,
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z"
+}

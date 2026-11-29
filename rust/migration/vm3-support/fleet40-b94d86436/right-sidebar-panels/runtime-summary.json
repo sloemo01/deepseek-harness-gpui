@@ -1,0 +1,57 @@
+{
+  "backend_ready": true,
+  "backend_wait_ended_at": "2026-11-29T04:14:52.976338Z",
+  "binary": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "binary_verification": {
+    "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+    "size_bytes": 52269216,
+    "verified": true
+  },
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "finished_at": "2026-11-29T04:15:13.109392Z",
+  "launched_at": "2026-11-29T04:14:51.102369Z",
+  "pid": 24674,
+  "process_exit": 0,
+  "runtime_probe": "minimal-native-runtime",
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "bytes": 71822,
+      "file": "screenshots/00-backend-ready-or-timeout.png",
+      "sha256": "f73367d128d1903e26b1c95b0d1a20586669ad86de7c22760b4a21ec748d614c",
+      "window_id": "1358"
+    },
+    {
+      "bytes": 94378,
+      "file": "screenshots/01-start-guide.png",
+      "sha256": "bdbe16bd072465916f8b23c39b9140e0330f22141693abe1be477715c0578c7e",
+      "window_id": "1358"
+    },
+    {
+      "bytes": 80810,
+      "file": "screenshots/02-shell-menu.png",
+      "sha256": "e171f0acca747bf520682931482fd5b347a6b6aa637de95215b5c47df8634eb6",
+      "window_id": "1358"
+    },
+    {
+      "bytes": 80810,
+      "file": "screenshots/03-terminal-open.png",
+      "sha256": "e171f0acca747bf520682931482fd5b347a6b6aa637de95215b5c47df8634eb6",
+      "window_id": "1358"
+    },
+    {
+      "bytes": 76204,
+      "file": "screenshots/03b-terminal-shortcut.png",
+      "sha256": "ed6aad3d4e7f91295e9c7059823a890125459f31a478ff747f2f961601272878",
+      "window_id": "1358"
+    },
+    {
+      "bytes": 80280,
+      "file": "screenshots/04-shell-prompt-echo.png",
+      "sha256": "419c80cbe19ba6e45ed414082cb335bfd29309129a3d515f9fa77ee195c42f5b",
+      "window_id": "1358"
+    }
+  ],
+  "shared_legacy_payload_cache": false
+}

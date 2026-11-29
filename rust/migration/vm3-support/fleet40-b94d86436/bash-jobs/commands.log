@@ -1,0 +1,20 @@
+# Commands actually used for static evidence (abbreviated path placeholders only in comments)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/bash-jobs
+# Exact central-commit extraction, without checkout mutation:
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs > source-rust-b94d/app-boot/sandbox_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs > source-rust-b94d/app-boot/jobs_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/jobs/jobs-local/src/units/u039c/registry.rs > source-rust-b94d/jobs-local/registry.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs > source-rust-b94d/tool-jobs/execute.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/subprocess/subprocess-local/src/local.rs > source-rust-b94d/subprocess-local.rs
+# Oracle copies:
+cp /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/index.ts source-oracle/tool-bash-index.ts
+cp /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/render.ts source-oracle/tool-bash-render.ts
+cp /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/background.ts source-oracle/tool-bash-background.ts
+cp /Users/devin/repos/deepseek-harness/packages/jobs/jobs-local/src/index.ts source-oracle/jobs-local-index.ts
+cp /Users/devin/repos/deepseek-harness/packages/jobs/tool-jobs/src/index.ts source-oracle/tool-jobs-index.ts
+cp /Users/devin/repos/deepseek-harness/packages/subprocess/subprocess-local/src/spawn.ts source-oracle/subprocess-local-spawn.ts
+cp /Users/devin/repos/deepseek-harness/packages/subprocess/subprocess/src/types.ts source-oracle/subprocess-types.ts
+# Mechanical comparison:
+grep -n -E 'run_in_background|timeoutMs|exitCode|workingDirectory|ExecutionFacts|spill_path|is_concurrency_safe|waiter_ids|Signal::KILL' source-rust-b94d/* source-oracle/* > key-refs.txt
+python3 write-evidence.py
+# Runtime gate polling, max once/minute x25, exact command represented by manifest-poll.log.

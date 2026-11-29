@@ -1,0 +1,40 @@
+# mechanical presence/absence checks at b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+$ git grep -F commands/execute b94d... -- rust
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/remote.rs:339:        let endpoint = "commands/execute";
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/remote.rs:379:                "commands/execute returned an invalid result",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/web/src/browser_app.rs:3572:/// Execute one Host command through the same `commands/execute` admission
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/web/src/browser_app.rs:3581:        "commands/execute",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:108:        "commands/execute" => ViewerEndpointClass::OwnerOnly,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:385:    ("commands/execute", ViewerEndpointClass::OwnerOnly),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/D12-workspace-ownership-file-context/rust/apps/dsh-gpui/src/remote.rs.integration-base:321:        let endpoint = "commands/execute";
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/D12-workspace-ownership-file-context/rust/apps/dsh-gpui/src/remote.rs.integration-base:359:                "commands/execute returned an invalid result",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/D12-workspace-ownership-file-context/rust/apps/dsh-gpui/src/remote.rs.lane:320:        let endpoint = "commands/execute";
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/D12-workspace-ownership-file-context/rust/apps/dsh-gpui/src/remote.rs.lane:358:                "commands/execute returned an invalid result",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/D14-terminal-controller-integration/rust/apps/dsh-gpui/src/remote.rs.integration-base:320:        let endpoint = "commands/execute";
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/D14-terminal-controller-integration/rust/apps/dsh-gpui/src/remote.rs.integration-base:358:                "commands/execute returned an invalid result",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/D14-terminal-controller-integration/rust/apps/dsh-gpui/src/remote.rs.lane:318:        let endpoint = "commands/execute";
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/D14-terminal-controller-integration/rust/apps/dsh-gpui/src/remote.rs.lane:356:                "commands/execute returned an invalid result",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/W02-web-boot-routing-assets/rust/crates/client/web/src/webclient/app.rs.integration-base:733:                "commands/execute",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/W07-web-files-terminal-openinapp/rust/apps/dsh-gpui/src/remote.rs.integration-base:318:        let endpoint = "commands/execute";
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/W07-web-files-terminal-openinapp/rust/apps/dsh-gpui/src/remote.rs.integration-base:356:                "commands/execute returned an invalid result",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/W07-web-files-terminal-openinapp/rust/apps/dsh-gpui/src/remote.rs.lane:328:        let endpoint = "commands/execute";
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/W07-web-files-terminal-openinapp/rust/apps/dsh-gpui/src/remote.rs.lane:366:                "commands/execute returned an invalid result",
+$ git grep -F commands/list b94d... -- rust
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:10071:                    "commands/list",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/web/src/browser_app.rs:898:/// Host-published slash command row (`commands/list`), the dynamic half of
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/web/src/browser_app.rs:1285:    /// `(session id, rows)` of the host command catalog once `commands/list`
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/web/src/browser_app.rs:8173:/// Parse the host `commands/list` answer into descriptor rows, bounded like
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/web/src/browser_app.rs:8295:    let result = unary_call("commands/list", json!({"agentId": session_id.clone()})).await;
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:61:        "commands/list" => ViewerEndpointClass::ReaderSessionRead,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:305:    ("commands/list", ViewerEndpointClass::ReaderSessionRead),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:124:            "commands/list",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:152:            "commands/list",
+$ git grep PluginManagerAuthorization b94d... -- rust
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382:pub trait PluginManagerAuthorization: Send + Sync {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:391:pub struct PluginManagerAuthorizationService(pub std::sync::Arc<dyn PluginManagerAuthorization>);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:393:pub const PLUGIN_MANAGER_AUTHORIZATION_SERVICE: &str = "pluginManagerAuthorization";
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:407:    authorization: Option<std::sync::Arc<dyn PluginManagerAuthorization>>,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:514:            .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)
+$ git grep JsToolMirrorService b94d... -- rust/apps/dsh rust/crates/boot
+$ git grep commands capture in js bridge
+$ git grep CommandRuntime composition outside owning crate

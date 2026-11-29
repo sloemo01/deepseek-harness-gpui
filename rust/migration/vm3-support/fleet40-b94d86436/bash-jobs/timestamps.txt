@@ -1,0 +1,7 @@
+artifact_created_or_updated_utc=2026-11-29T03:44:21Z
+central_commit=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+central_commit_timestamp=2026-11-28T19:33:28-08:00
+oracle_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle_commit_timestamp=2026-11-22T16:50:28+08:00
+rust_parent_checkout_head=57a22bc1c9747bb065bf72aa8a7435697f503641 (stale; not edited or switched; all Rust evidence extracted with git show at central commit)
+static_extraction_utc=2026-11-29T03:44:22Z

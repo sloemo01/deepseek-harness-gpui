@@ -1,0 +1,71 @@
+        if self.settings_error.is_some() {
+            col = col.child(
+                div()
+                    .py(px(8.0))
+                    .text_size(px(13.0))
+                    .text_color(p.alias_state_error_primary)
+                    .child(cx.t(ns::COMMON, "load.failed")),
+            );
+        }
+
+        let permission_unavailable =
+            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+        if !permission_unavailable {
+            col = col.child(self.permission_picker.clone());
+            let mut permission_error = self
+                .permission_descriptor_error
+                .clone()
+                .or_else(|| self.permission_directory.failure().cloned())
+                .or_else(|| self.permission_error.clone());
+            if permission_error.is_none()
+                && let Some(catalog) = self.permission_directory.value()
+            {
+                let configured = self
+                    .setting("permission", "defaultPreset")
+                    .and_then(Value::as_str);
+                let revision = self
+                    .settings_values
+                    .get("permission")
+                    .and_then(|namespace| namespace.get("revision"))
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                if catalog
+                    .default_choices(configured, revision, self.settings_writable)
+                    .is_err()
+                {
+                    permission_error =
+                        Some("permission catalog does not advertise its current default".into());
+                }
+            }
+            if let Some(error) = permission_error {
+                col = col.child(
+                    div()
+                        .py(px(6.0))
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(Self::bounded_text(&error, 240)),
+                );
+            }
+        }
+
+        let menu_open = self.language_menu_open;
+        let mut language_control = div().relative().flex_none().child(
+            div()
+                .id("settings-language-selector")
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .h(px(36.0))
+                .px(px(14.0))
+                .rounded(px(radius::MD))
+                .bg(p.alias_bg_module_platform)
+                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                .cursor_pointer()
+                .text_size(px(14.0))
+                .line_height(px(22.0))
+                .text_color(p.alias_label_primary)
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| {
+                        this.language_menu_open = !this.language_menu_open;

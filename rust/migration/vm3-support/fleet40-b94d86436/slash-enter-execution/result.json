@@ -1,0 +1,54 @@
+{
+  "lane": "slash-enter-execution",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-enter-execution",
+  "completed_at": "2026-11-29T03:59:44.299083Z",
+  "defect_count": 4,
+  "runtime_residual_count": 1,
+  "summary": "Static exact-commit comparison against the TypeScript oracle found four slash Enter/claim/dispatch parity defects: cold-catalog typed slash lines can fall through as literal prompts; catalog failure is cached as empty and later leaks; claimed arguments do not suppress slash trigger detection; menu-open Enter can be swallowed with no highlighted row; typed command dispatch preclears drafts and ignores admission misses. Runtime binaries were fresh and hash-verified, but live slash validation is inconclusive because desktop-host startup was unstable and foreign lanes interfered with the shared GUI lock/focus. No runtime pass is claimed.",
+  "defects": [
+    {
+      "id": "D1",
+      "summary": "typed slash fallback does not strong-wait command catalog and can leak literal text as a prompt"
+    },
+    {
+      "id": "D2",
+      "summary": "claimed command mode does not suppress slash trigger detection in arguments"
+    },
+    {
+      "id": "D3",
+      "summary": "menu-open Enter is swallowed when there is no highlighted/ready row"
+    },
+    {
+      "id": "D4",
+      "summary": "typed command dispatch clears draft before settlement and ignores admission misses"
+    }
+  ],
+  "runtime_residuals": [
+    {
+      "id": "R1",
+      "summary": "desktop-host lifecycle is stdin/startup fragile: launches without a held-open stdin stopped after backend startup; diagnostic stdin-keepalive reached backend Ready. Not counted as slash parity defect."
+    }
+  ],
+  "key_artifacts": {
+    "evidence": "evidence.md",
+    "matrix": "pass-fail-matrix.json",
+    "manifest": "logs/build-manifest.json",
+    "binary_verification": "logs/binary-verification.json",
+    "runtime_actions": "logs/runtime-actions.jsonl",
+    "session_inspection": "logs/session-inspection-initial.json"
+  },
+  "cleanup": {
+    "lane_processes_killed": [
+      "7336",
+      "7337"
+    ],
+    "tmp_runtime_deleted": "/tmp/dsh40-slash-enter-runtime",
+    "artifact_runtime_symlink_removed": true,
+    "large_payloads_in_artifact": false,
+    "ui_lock_note": "At cleanup the lock was actively owned by foreign lane hero-session-list-geometry; not deleted by this lane."
+  }
+}

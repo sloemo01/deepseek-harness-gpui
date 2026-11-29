@@ -1,0 +1,2 @@
+{"action": "binary_verify", "binary": "dsh-gpui", "match": true, "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a", "utc": "2026-11-29T04:20:35Z"}
+{"action": "binary_verify", "binary": "dsh", "match": true, "sha256": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0", "utc": "2026-11-29T04:20:35Z"}

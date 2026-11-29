@@ -1,0 +1,50 @@
+ 11224	    fn open_terminal(
+ 11225	        &mut self,
+ 11226	        shell_path: Option<String>,
+ 11227	        window: &mut Window,
+ 11228	        cx: &mut Context<Self>,
+ 11229	    ) {
+ 11230	        self.sync_terminal_session();
+ 11231	        let Some(service) = self.ensure_terminal_service(cx) else {
+ 11232	            self.terminal_error = Some("Host terminal controller is not connected".into());
+ 11233	            self.terminal_sidebar.layout.expanded = true;
+ 11234	            self.terminal_sidebar.hidden = false;
+ 11235	            cx.notify();
+ 11236	            return;
+ 11237	        };
+ 11238	        let guide_key = self
+ 11239	            .active_right_tab()
+ 11240	            .filter(|tab| tab.guide)
+ 11241	            .map(|tab| occurrence_key(&tab));
+ 11242	        let shell = shell_path.or_else(|| self.terminal_selected_shell.clone());
+ 11243	        if let Some(shell) = shell.as_deref() {
+ 11244	            service.select_shell(shell);
+ 11245	        }
+ 11246	        let content_id = uuid::Uuid::new_v4().to_string();
+ 11247	        let key = self.terminal_sidebar.open_content(
+ 11248	            "terminal",
+ 11249	            Some(format!("sidebar://terminal/{content_id}")),
+ 11250	            Some(content_id.clone()),
+ 11251	            None,
+ 11252	        );
+ 11253	        let session = self.terminal_sidebar.session_id.clone();
+ 11254	        let view = service.view(&session, &key, &content_id, None, shell);
+ 11255	        self.terminal_views
+ 11256	            .insert((session.clone(), key.clone()), Arc::clone(&view));
+ 11257	        self.terminal_presentations
+ 11258	            .entry((session, key.clone()))
+ 11259	            .or_default()
+ 11260	            .mount(&view);
+ 11261	        self.terminal_error = None;
+ 11262	        self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 11263	        if let Some(guide_key) = guide_key {
+ 11264	            self.terminal_sidebar.close(&guide_key);
+ 11265	            self.terminal_sidebar.layout.expanded = true;
+ 11266	            self.terminal_sidebar.hidden = false;
+ 11267	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 11268	        }
+ 11269	        self.sync_terminal_retention();
+ 11270	        self.ensure_terminal_watch();
+ 11271	        window.focus(&self.terminal_focus);
+ 11272	        cx.notify();
+ 11273	    }

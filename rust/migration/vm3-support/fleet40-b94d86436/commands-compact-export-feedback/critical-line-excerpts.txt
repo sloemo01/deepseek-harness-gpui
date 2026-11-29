@@ -1,0 +1,224 @@
+--- rust main execution
+ 10150	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+ 10151	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 10152	            return;
+ 10153	        };
+ 10154	        if clear_draft {
+ 10155	            self.composer.update(cx, |bar, cx| {
+ 10156	                bar.editor().update(cx, |input, cx| {
+ 10157	                    input.set_draft(Draft::new(""), cx);
+ 10158	                });
+ 10159	            });
+ 10160	        }
+ 10161	        let runtime_entity = self.runtime.clone();
+ 10162	        cx.spawn(async move |_, cx| {
+ 10163	            if let Err(error) = session.command(line).await {
+ 10164	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 10165	                    runtime.error = Some(error.to_string());
+ 10166	                    cx.notify();
+ 10167	                });
+ 10168	            }
+ 10169	        })
+ 10170	        .detach();
+--- rust api bool
+   649	
+   650	    /// Execute one slash-command line against this session's agent.
+   651	    pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+   652	        self.remote
+   653	            .commands
+   654	            .execute(self.session_id.clone(), line.into(), Vec::new())
+   655	            .await
+   656	            .map(|value| value.is_some())
+   657	    }
+   658	
+--- oracle unmatched
+   420	  private async execute(
+   421	    session: ClientSessionContext,
+   422	    line: string,
+   423	    attachments: readonly SubmitAttachment[] = [],
+   424	  ): Promise<SubmitOutcome> {
+   425	    const result = await this.ctx.remote.commands.execute(session.sessionId, line, attachments)
+   426	    if (!result.ok) throw new Error(`command.execute failed: ${result.error.code}: ${result.error.message}`)
+   427	    if (result.value === undefined) return { kind: 'error', text: `unknown or malformed command: ${line}` }
+   428	    this.notifyExecuted(session.sessionId, submittedCommandName(line), result.value.result)
+   429	    // A submission consumes its attachments only after handler success; an
+   430	    // error outcome keeps the draft and attachments in the composer.
+   431	    if (attachments.length > 0 && result.value.result.kind === 'error') {
+   432	      return { kind: 'error', text: result.value.result.text }
+   433	    }
+   434	    return { kind: 'success' }
+   435	  }
+--- oracle export trigger
+    80	    }] : [],
+    81	  }), 'session-log-download: Header feedback')
+    82	  ctx.on('command/executed', (sessionId, commandName, result) => {
+    83	    if (commandName === 'export' && result.kind === 'success') void controller.download(sessionId)
+    84	  })
+    85	  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    86	    name: 'shell.overlay',
+   113	  private async run(sessionId: SessionId, signal: AbortSignal, order: number): Promise<void> {
+   114	    this.publish(sessionId, { order, open: true, status: 'downloading', error: null })
+   115	    try {
+   116	      const query = new URLSearchParams({ sessionId, includeDescendants: 'true' })
+   117	      const route = `${SESSION_LOG_EXPORT_ROUTE}?${query.toString()}`
+   118	      const response = await this.fetcher(route, { method: 'HEAD', signal })
+   119	      if (!response.ok) {
+   120	        const detail = await response.text().catch(() => '')
+   121	        throw new Error(`Export failed: HTTP ${response.status}${detail === '' ? '' : ` ${detail}`}`)
+   122	      }
+   123	      if (signal.aborted) return
+   124	      this.save(route, sessionLogZipFilename(sessionId))
+   125	      const open = this.store.getSnapshot().bySession[String(sessionId)]?.open ?? true
+   126	      this.publish(sessionId, { order, open, status: 'success', error: null })
+--- rust export archive
+     1	//! Host-side Session-log export entries and deterministic ZIP serialization.
+     2	
+     3	use serde_json::{Value, json};
+     4	
+     5	pub const DEFAULT_SESSION_LOG_COMPRESSION_LEVEL: u8 = 6;
+     6	pub const SESSION_FORMAT_VERSION: u64 = 2;
+     7	pub const SESSION_LOG_FILENAME: &str = "session.v2.jsonl";
+     8	pub const MISSING_ATTACHMENTS_FILENAME: &str = "attachments-missing.txt";
+     9	
+    10	/// One exported file: a serialized log or a referenced attachment object.
+    11	#[derive(Clone, Debug, PartialEq, Eq)]
+    12	pub struct SessionLogZipEntry {
+    13	    pub path: String,
+    14	    pub data: Vec<u8>,
+    15	}
+    16	
+    17	/// Serialize one logical log as canonical JSONL: header then events, ending in newline.
+    18	pub fn serialize_session_log(header: &Value, events: &[Value]) -> String {
+    19	    let line = json!({
+    20	        "type": "session",
+   222	}
+   223	
+   224	fn crc32(data: &[u8]) -> u32 {
+   225	    let mut crc = 0xffff_ffffu32;
+   226	    for byte in data {
+   227	        crc ^= u32::from(*byte);
+   228	        for _ in 0..8 {
+   229	            crc = if crc & 1 != 0 {
+   230	                (crc >> 1) ^ 0xedb8_8320
+   231	            } else {
+   232	                crc >> 1
+   233	            };
+   234	        }
+   235	    }
+   236	    !crc
+   237	}
+   238	
+   239	fn le16(out: &mut Vec<u8>, value: u16) {
+   240	    out.extend(value.to_le_bytes());
+   241	}
+   242	fn le32(out: &mut Vec<u8>, value: u32) {
+   243	    out.extend(value.to_le_bytes());
+   244	}
+   291	        le32(&mut central, offset);
+   292	        central.extend(name);
+   293	    }
+   294	    let central_offset = out.len() as u32;
+   295	    let central_size = central.len() as u32;
+   296	    out.extend(central);
+   297	    le32(&mut out, 0x06054b50);
+   298	    le16(&mut out, 0);
+   299	    le16(&mut out, 0);
+   300	    le16(&mut out, entries.len() as u16);
+   301	    le16(&mut out, entries.len() as u16);
+   302	    le32(&mut out, central_size);
+   303	    le32(&mut out, central_offset);
+   304	    le16(&mut out, 0);
+   305	    Ok(out)
+   306	}
+   307	
+   308	/// Build entries in zip order for a root log plus optional already-read descendant logs.
+   309	pub fn session_log_zip_entries(
+   310	    root_content: String,
+   311	    descendants: Vec<(String, String)>,
+   312	) -> Vec<SessionLogZipEntry> {
+   313	    let mut out = vec![SessionLogZipEntry {
+   314	        path: SESSION_LOG_FILENAME.into(),
+   315	        data: root_content.into_bytes(),
+   316	    }];
+   317	    for (id, content) in descendants {
+   318	        out.push(SessionLogZipEntry {
+   319	            path: descendant_log_path(&id),
+   320	            data: content.into_bytes(),
+   321	        });
+   322	    }
+   323	    out
+   324	}
+--- inventory
+   338	    LegacyAdmission {
+   339	        name: "@deepseek-ai/dsh-client-ui-workspace",
+   340	        reason: "web client module compatibility admission pending native frontend composition",
+   341	    },
+   342	    LegacyAdmission {
+   343	        name: "@deepseek-ai/dsh-command-compact",
+   344	        reason: "first-party product compatibility admission pending native factory implementation",
+   345	    },
+   346	    LegacyAdmission {
+   347	        name: "@deepseek-ai/dsh-command-feedback",
+   348	        reason: "first-party product compatibility admission pending native factory implementation",
+   349	    },
+   350	    LegacyAdmission {
+   351	        name: "@deepseek-ai/dsh-command-goal",
+   352	        reason: "first-party product compatibility admission pending native factory implementation",
+   514	    LegacyAdmission {
+   515	        name: "@deepseek-ai/dsh-session-log-deepseek",
+   516	        reason: "first-party product compatibility admission pending native factory implementation",
+   517	    },
+   518	    LegacyAdmission {
+   519	        name: "@deepseek-ai/dsh-session-log-export",
+   520	        reason: "first-party product compatibility admission pending native factory implementation",
+   521	    },
+   522	    LegacyAdmission {
+   523	        name: "@deepseek-ai/dsh-session-projection-cache",
+--- boot loud
+   129	fn legacy_escape_reports(activations: &[app_boot::ActivationRecord]) -> Vec<String> {
+   130	    activations
+   131	        .iter()
+   132	        .filter_map(|activation| {
+   133	            if let app_boot::ActivationKind::Legacy { specifier } = &activation.kind {
+   134	                Some(format!(
+   135	                    "dsh: plugin {} ({}) has no native implementation; running legacy module {}",
+   136	                    activation.id, activation.name, specifier
+   137	                ))
+   138	            } else {
+   139	                None
+   140	            }
+  1176	    };
+  1177	    // Composition-stage diagnostics go to stderr like the skipped-bundle report.
+  1178	    for report in legacy_escape_reports(&booted.activations) {
+  1179	        eprintln!("{report}");
+  1180	    }
+  1181	    let unadmitted_legacy = booted
+  1182	        .activations
+  1183	        .iter()
+  1184	        .filter(|activation| {
+  1185	            matches!(activation.kind, app_boot::ActivationKind::Legacy { .. })
+  1186	                && activation.name.starts_with("@deepseek-ai/")
+  1187	                && app_boot::legacy_admission(&activation.name).is_none()
+  1188	        })
+  1189	        .map(|activation| format!("{} ({})", activation.id, activation.name))
+  1190	        .collect::<Vec<_>>();
+  1191	    ensure!(
+  1192	        unadmitted_legacy.is_empty(),
+  1193	        "first-party production rows resolved through Node without an explicit compatibility admission: {}",
+  1194	        unadmitted_legacy.join(", ")
+  1195	    );
+  1196	    if let (Some(approval), Some(agents)) = (
+   210	        Err(Rejection::Unavailable) => {
+   211	            return (StatusCode::SERVICE_UNAVAILABLE, "service unavailable").into_response();
+   212	        }
+   213	    };
+   214	    let Some(handler) = state
+   215	        .remote
+   216	        .endpoints
+   217	        .get(endpoint)
+   218	        .filter(|_| parts.method == Method::POST)
+   219	    else {
+   220	        return (StatusCode::NOT_FOUND, "not found").into_response();
+   221	    };
+   222	    let mut request = Request::from_parts(parts, body);
+   223	    DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES).apply(&mut request);

@@ -1,0 +1,394 @@
+# TypeScript oracle references (checkout /Users/devin/repos/deepseek-harness HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+## interaction commands service
+   263	export class CommandRuntime extends TypertRemoteService {
+   264	  private readonly layers = new ScopedLayers(
+   265	    scope => new CommandLayer(scope),
+   266	    () => { this.notifyChange() },
+   267	  )
+   268	
+   269	  /** Monotonic per-instance counter behind {@link mintCommandId}. */
+   270	  private commandSeq = 0
+   271	  /** Instance token keeping minted ids unique across process restarts over one resumed log. */
+   272	  private readonly instanceToken = randomUUID().slice(0, 8)
+   273	  /** Optional provider installed by the Session upload owner. */
+   274	  private readonly fileReceipts: { resolver: CommandFileReceiptResolver | undefined } = { resolver: undefined }
+   275	
+   276	  constructor(ctx: Context) {
+   277	    super(ctx, 'commands')
+   278	  }
+   279	
+   280	  /**
+   281	   * Register a global or calling-agent-scoped command.
+   282	   * @param definition - discovery metadata and direct UI handler.
+   283	   * @returns the exact effect disposer that unregisters this definition.
+   284	   */
+   285	  register(definition: CommandDefinition): () => void {
+   286	    const registered = normalizeDefinition(definition)
+   287	    return this.layers.effect(
+   288	      this.ctx,
+   289	      layer => layer.commands.insert(registered.definition.name, registered),
+   290	      { label: 'commands.register()' },
+   291	    )
+   292	  }
+   293	
+   294	  /**
+   295	   * Register the sole authority that resolves staged file receipts for command submissions.
+   296	   * @param resolver - Session-aware receipt resolver.
+   297	   * @returns disposer that removes this exact resolver.
+   298	   */
+   299	  registerFileReceiptResolver(resolver: CommandFileReceiptResolver): () => void {
+   300	    if (this.fileReceipts.resolver !== undefined) {
+   301	      throw new Error('commands: a file receipt resolver is already registered')
+   302	    }
+   303	    this.fileReceipts.resolver = resolver
+   304	    return () => {
+   305	      if (this.fileReceipts.resolver === resolver) this.fileReceipts.resolver = undefined
+   306	    }
+   307	  }
+   308	
+   309	  /**
+   310	   * List the effective immutable command descriptors for one agent.
+   311	   * @param agent - exact receiving agent and scoped-layer key.
+   312	   * @returns name-sorted descriptors after scoped shadowing.
+   313	   */
+   314	  @Remote
+   315	  list(agent: Agent): readonly CommandDescriptor[] {
+   316	    return Object.freeze([...this.view(agent).values()]
+   317	      .map(command => command.descriptor)
+   318	      // Names are unique in the effective view, so equality is impossible.
+   319	      .sort((left, right) => left.name < right.name ? -1 : 1))
+   320	  }
+   332	  /**
+   333	   * Parse and execute a known command without sending it to the model.
+   334	   *
+   335	   * A resolved command's lifecycle is logged: `command/run` is appended
+   336	   * before the handler is invoked and `command/done` after settlement (a
+   337	   * thrown or aborted handler settles as `kind: 'error'`). Both are direct
+   338	   * log-only appends — no turn wraps them, and persistence drains them at
+   339	   * ordinary checkpoints. Admission misses (syntax or unknown name) log
+   340	   * nothing — they never entered a handler. A `command/run` append failure
+   341	   * fails the execution loud; a `command/done` append failure on the
+   342	   * handler-failure path is contained so the handler's own error stays the
+   343	   * reported failure.
+   344	   *
+   345	   * Attachment admission is enforced here, not in the composer: attachments sent to a
+   346	   * command that does not declare `input.attachments`, an absent attachment store,
+   347	   * and an exceeded image limit each settle as an error result before
+   348	   * the handler runs. Validation rejection starts no attachment writes;
+   349	   * a storage failure can leave only unreachable content-addressed objects
+   350	   * for deferred collection.
+   351	   *
+   352	   * @param agent - exact receiving agent.
+   353	   * @param line - complete slash-command line.
+   354	   * @param submittedAttachments - encoded images and staged file receipts accompanying the line,
+   355	   *   in submission order; empty for a plain invocation.
+   356	   * @param signal - cancellation signal owned by the UI request.
+   357	   * @returns the settled execution (result + lifecycle pairing id), or
+   358	   *   `undefined` when syntax or name does not resolve.
+   359	   */
+   360	  @Remote
+   361	  async execute(
+   362	    agent: Agent,
+   363	    line: string,
+   364	    submittedAttachments: readonly CommandSubmitAttachment[],
+   365	    signal: AbortSignal,
+   366	  ): Promise<CommandExecution | undefined> {
+   367	    const parsed = parseCommand(line)
+   368	    if (parsed === undefined) return undefined
+   369	    const command = this.view(agent).get(parsed.name)
+   370	    if (command === undefined) return undefined
+   371	    if (signal.aborted) throw abortError(signal)
+   372	    const commandId = this.mintCommandId()
+   373	    this.appendLifecycle(agent.session, 'command/run', {
+   374	      commandId,
+   375	      name: parsed.name,
+   376	      ...command.definition.recordInput === false ? {} : { args: parsed.rawInput },
+   377	      source: { kind: 'user' },
+   378	    })
+   379	    const settle = (result: CommandResult): CommandExecution => {
+   380	      this.appendLifecycle(agent.session, 'command/done', {
+   381	        commandId, kind: result.kind,
+   382	        ...result.text === undefined ? {} : { text: result.text },
+   383	        ...result.kind === 'success' && result.sourceEventSeq !== undefined
+   384	          ? { sourceEventSeq: result.sourceEventSeq }
+   385	          : {},
+   386	      })
+   387	      return Object.freeze({ commandId, result: Object.freeze(result) })
+   388	    }
+   389	    let attachments: readonly (ImageBlock | FileBlock)[] = NO_ATTACHMENTS
+   390	    if (submittedAttachments.length > 0) {
+   391	      if (command.definition.input?.attachments !== true) {
+   392	        return settle({ kind: 'error', text: `/${parsed.name} does not accept attachments` })
+   393	      }
+   394	      const store = this.ctx.get('attachments')
+   395	      if (store === undefined) {
+   396	        return settle({ kind: 'error', text: `/${parsed.name}: attachments are unavailable because no attachment store is composed` })
+   397	      }
+   398	      try {
+   399	        attachments = await admitCommandAttachments(
+   400	          store,
+   401	          submittedAttachments,
+   402	          receiptId => this.fileReceipts.resolver?.(agent, receiptId),
+   403	        )
+   404	      } catch (error: unknown) {
+   405	        if (error instanceof AttachmentError) {
+   406	          return settle({ kind: 'error', text: error.message })
+   407	        }
+   408	        this.settleThrown(agent.session, parsed.name, commandId, error)
+   409	        throw error
+   410	      }
+   411	      // Cancellation must be honored BEFORE the handler runs: admission may
+   412	      // await slow storage, and a handler entered after the caller cancelled
+   413	      // would mutate state the retrying caller then duplicates. (The committed
+   414	      // image objects stay unreferenced and are deferred-GC territory.)
+   415	      const cancelledDuringAdmission = cancellationOf(signal)
+   416	      if (cancelledDuringAdmission !== undefined) {
+   417	        this.settleThrown(agent.session, parsed.name, commandId, cancelledDuringAdmission)
+   418	        throw cancelledDuringAdmission
+   419	      }
+   420	    }
+   421	    const invocation = Object.freeze({ commandId, agent, rawInput: parsed.rawInput, attachments, signal })
+   422	    let result: CommandResult
+   423	    try {
+   424	      const output = command.definition.handler(invocation)
+   425	      result = normalizeResult(parsed.name, await withAbort(Promise.resolve(output), signal))
+   426	    } catch (error: unknown) {
+   427	      this.settleThrown(agent.session, parsed.name, commandId, error)
+   428	      throw error
+   429	    }
+   430	    return settle(result)
+   431	  }
+## client command behavior summary
+    24	
+    25	<a id="use-this-package"></a>
+    26	## Use this package
+    27	
+    28	Mount this plugin alongside `ui-input-trigger` and `ui-conversation`; the `/` source then appears in the trigger menu, and business packages register their command surfaces through `ctx.commandUi`. Typing `/model` opens the registered popup; a host command with an argument claim opens its input or executes directly. The popup automatically focuses its search input on desktop. Phones and tablets require tapping the search input, following the shared [text-input focus policy](../ui-primitives/README.md#use-this-package). With search focused, typing filters the loaded rows locally, `↑`/`↓` walk them, Enter and `Tab` accept the highlighted row, and Escape and `Shift+Tab` return to the composer. The highlight opens on the row the options mark as the session's current value, so accepting on a freshly opened panel confirms it. The composer's `+` button and a typed `/` open the same menu: an Add section (File, Goal, Plan, Feedback) and a Commands section (Compact, Permission, Model, Export) in usage order, each row with a glyph, a localized title and description, and the command name as an alias where the localized title differs from it.
+    29	
+    30	### Kinds and decorations
+    31	
+    32	A contribution is a client-owned command; a host-name collision fails loudly. Its UI is a popupSelect spec or an action: a callback a bare invocation runs after the trigger token is consumed, without submitting a message. Business packages own their actions and availability; the composer registers File through this same API. A decoration adds a bare-invocation popup or action to an existing host command while preserving its catalog row, argument claim, and lifecycle logging; it never fires without a matching host row. Menu queries fuzzy-match ordered, case-insensitive subsequences of command names and titles, with prefixes first and no section headings.
+    33	
+    34	A popupSelect spec may supply `searchLabels()` to resolve its placeholder, empty-catalog text, and no-match text for each opening. Omitted labels retain the shell's generic copy; labels from one popup never carry into the next.
+    35	
+    36	Options may carry `group: { name, label }`: `name` identifies the group and `label` supplies its localized sticky heading. Equal names share one group; groups retain first-occurrence order in the loaded options, including when a query hides earlier rows. Ungrouped options form one headingless block at their first occurrence. Groups without matching rows are hidden.
+    37	
+    38	Popup search uses the shared [text search](../../util/text-search/README.md): labels match fuzzily, details match as substrings, and rows rank by match within each group. A blank query keeps every row in group order. Rendering, keyboard navigation, and selection use the same filtered order.
+    39	
+    40	### Built-in row faces
+    41	
+    42	First-party command definitions carry stable `definitionId` values. The client selects their localized titles, descriptions, icons, and input spellings by identity; changing a Host description cannot change that selection. Same-name overrides without the matching identity keep their own copy and receive no first-party aliases. Chinese and English spellings resolve through the same effective Session catalog in every locale, preserving the typed spelling in the draft and submitting the registered Host name. Contributions supply their own `label`, `description`, and `icon`, read on every candidate pass. Empty-query section order follows names, with unlisted rows closing Commands.
+    43	
+    44	### Attachment-carrying submissions
+    45	
+    46	When the composer submits with images or generic files, only a host command declaring `input.attachments` proceeds. Every other command route throws the localized `attachmentsUnsupported` refusal, rendered as a transient toast while the draft and attachment cards stay in place. Handler errors preserve the same draft state for retry.
+    47	
+    48	-----
+## generic command chat card
+    17	export const GenericCommandCard = memo(function GenericCommandCard({ node, t, runningSummary }: GenericCommandCardProps) {
+    18	  const text = node.outcome?.text
+    19	  const summary = node.outcome === null
+    20	    ? runningSummary ?? t('command.running')
+    21	    : text ?? (node.outcome.kind === 'error' ? t('command.failed') : t('command.done'))
+    22	  // The summary already carries the settlement text, so the title is the bare
+    23	  // command name.
+    24	  const title = node.name ?? t('command.title')
+    25	  const state = node.outcome === null ? 'running' : node.outcome.kind === 'error' ? 'error' : 'ok'
+    26	  const body = text !== undefined && text.includes('\n') ? text : null
+    27	  return <CommandStatusRow title={title} state={state} summary={summary} body={body} t={t} />
+    28	})
+## plugin manager tool
+    80	/** Required services for the management tool. */
+    81	export const inject = ['tools', 'pluginManager', 'sandboxPolicy']
+    82	
+    83	/** Register one management tool for discovery and the four persistent actions.
+    84	 * @param ctx Agent-scoped tool registration context.
+    85	 */
+    86	export function apply(ctx: Context): void {
+    87	  ctx.tools.register(defineTool({
+    88	    name: 'plugin_manager',
+    89	    description: 'List plugins or bundles in the current profile, enable or disable them, install a bundle, or remove an installed bundle. Every action requires danger-full-access permission or approval for this call. Approval does not change the session permission mode. Changes affect every session in this profile. List first to obtain exact identifiers. Package installation can execute allowed build scripts. The application field of a change result is authoritative: applied means the change is in effect and needs no restart; any other value carries nextStep, which says what to do or tell the user. Unmet DSH version requirements (engines.dsh, else DSH peer dependencies) block installation and activation. Version exemptions risk crashes and data loss: warn the user and obtain explicit permission for the exact plugin and runtime versions before granting one.',
+    90	    parameters: {
+    91	      action: { type: 'string', required: true, enum: ['list_plugins', 'list_bundles', 'set_plugin', 'set_bundle', 'install_bundle', 'remove_bundle', 'list_version_exemptions', 'set_version_exemption'], description: 'Management operation.' },
+    92	      target: { type: 'string', description: 'Plugin entry id, bundle package name, or installation spec, according to action. For an Official catalog entry, pass list_bundles installTarget.spec to install_bundle.' },
+    93	      enabled: { type: 'boolean', description: 'Required for set operations; defaults to true for installation. For set_version_exemption, true grants and false revokes.' },
+    94	      runtimeVersion: { type: 'string', description: 'For set_version_exemption: exact DSH version from list_version_exemptions. Target must be the manifest package-name@version, not an alias or version range.' },
+    95	      acceptRisk: { type: 'boolean', description: 'For granting an exemption: true only after warning the user about possible crashes and data loss and receiving explicit permission for this exact plugin/runtime pair. General installation permission is not enough.' },
+    96	      approvedBuilds: { type: 'array', items: { type: 'string' }, description: 'For install_bundle: pass names from pendingBuilds only after the user explicitly approves running their install scripts in the conversation. This grants persistent permission for this profile.' },
+    97	      registry: { type: 'string', description: 'For install_bundle: the npm registry URL asked first, when the user names one; otherwise the configured registry is asked, and its configured fallbacks while a registry is unreachable.' },
+    98	      offset: { type: 'number', description: 'Zero-based list offset; defaults to 0.' },
+    99	      limit: { type: 'number', description: 'List page size, from 1 to 100; defaults to 25.' },
+   100	    },
+   101	    output: {
+   102	      schema: { type: 'string' },
+   103	      render: (_args, value) => [{ type: 'text', text: value }],
+   104	    },
+   105	    async execute(args, exec) {
+   106	      const policy = ctx.sandboxPolicy.resolve(exec.agent === undefined ? {} : { session: exec.agent.session })
+   107	      await approveEscalation({
+   108	        requestedMode: 'danger-full-access', effectiveMode: policy.mode, subject: 'plugin management operation',
+   109	        justification: `plugin_manager ${JSON.stringify(args)}. Profile changes persist across sessions; installed Host code runs outside the workspace sandbox.`,
+   110	      }, { approver: ctx.get('approval'), agent: exec.agent, callId: exec.callId,
+   111	        toolName: 'plugin_manager', signal: exec.signal })
+   112	      exec.signal.throwIfAborted()
+   113	      const manager = ctx.pluginManager
+   114	      switch (args.action) {
+   115	        case 'list_version_exemptions':
+   116	          return JSON.stringify({ runtimeVersion: getDshRuntimeVersion(), ...manager.listVersionExemptions() })
+   117	        case 'set_version_exemption':
+   118	          if (args.target === undefined || args.runtimeVersion === undefined || args.enabled === undefined) {
+   119	            throw new ToolArgsError(['target package-name@version, runtimeVersion, and enabled are required'])
+   120	          }
+   121	          return JSON.stringify(withNextStep(
+   122	            await manager.setVersionExemption(args.target, args.runtimeVersion, args.enabled, args.acceptRisk)))
+   123	        case 'list_plugins':
+   124	        case 'list_bundles': {
+   125	          const offset = args.offset ?? 0
+   126	          const limit = args.limit ?? 25
+   127	          if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+   128	            throw new ToolArgsError(['offset must be a non-negative integer and limit must be an integer from 1 to 100'])
+   129	          }
+   130	          const rows = args.action === 'list_plugins' ? await manager.listPlugins() : await manager.listBundles()
+   131	          const entries = rows.slice(offset, offset + limit).map(({ meta: _meta, ...row }) =>
+   132	            'rows' in row
+   133	              // GUI listing and update eligibility do not change the tool's management operations.
+   134	              ? (({ update: _update, listedByDefault: _listedByDefault, ...bundle }) => ({
+   135	                ...bundle, rows: bundle.rows.map(({ meta: _rowMeta, ...declared }) => declared),
+   136	              }))(row)
+   137	              : row)
+   138	          return JSON.stringify({ entries, total: rows.length,
+   139	            nextOffset: offset + entries.length < rows.length ? offset + entries.length : null })
+   140	        }
+   141	        case 'set_plugin':
+   142	        case 'set_bundle': {
+   143	          if (args.target === undefined || args.enabled === undefined) throw new ToolArgsError(['target and enabled are required'])
+   144	          return JSON.stringify(withNextStep(await (args.action === 'set_plugin'
+   145	            ? manager.setPluginEnabled(args.target as PluginEntryId, args.enabled)
+   146	            : manager.setBundleEnabled(args.target, args.enabled))))
+   147	        }
+   148	        case 'install_bundle':
+   149	          if (args.target === undefined) throw new ToolArgsError(['target package spec is required'])
+   150	          return JSON.stringify(withNextStep(await manager.installBundle(args.target, {
+   151	            ...args.enabled === undefined ? {} : { enabled: args.enabled },
+   152	            ...args.approvedBuilds === undefined ? {} : { approvedBuilds: args.approvedBuilds },
+   153	            ...args.registry === undefined ? {} : { registry: args.registry },
+   154	          })))
+   155	        case 'remove_bundle':
+   156	          if (args.target === undefined) throw new ToolArgsError(['target bundle name is required'])
+   157	          return JSON.stringify(withNextStep(await manager.removeBundle(args.target)))
+   158	        /* v8 ignore next -- tool JSON validation rejects actions outside the declared enum */
+   159	        default: return assertNever(args.action)
+   160	      }
+   161	    },
+   162	    presentCall: args => ({ card: 'generic', title: 'Manage profile plugins', kind: args.action.startsWith('list_') ? 'read' : 'other', rawInput: args }),
+   163	  }))
+   164	}
+## base command/plugin rows
+   265	    - id: approval
+   266	      name: '@deepseek-ai/dsh-user-approval'
+   267	      config:
+   268	        policy: !!js "(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'"
+   269	
+   270	    - id: permission
+   271	      name: '@deepseek-ai/dsh-permission-presets'
+   272	      config:
+   273	        presets:
+   274	          read-only:
+   275	            sandbox: read-only
+   276	            approval: ask
+   277	          workspace-write:
+   278	            sandbox: workspace-write
+   279	            approval: ask
+   280	          danger-full-access:
+   281	            sandbox: danger-full-access
+   282	            approval: never
+   283	
+   284	    - id: shell-env
+   285	      name: '@deepseek-ai/dsh-shell-env'
+   286	
+   287	    - id: tool-bash
+   288	      name: '@deepseek-ai/dsh-tool-bash'
+   289	      disabled: !!js process.platform === 'win32'
+   290	
+   291	    - id: tool-pwsh
+   292	      name: '@deepseek-ai/dsh-tool-pwsh'
+   293	      disabled: !!js process.platform !== 'win32'
+   294	
+   295	    - id: tool-jobs
+   296	      name: '@deepseek-ai/dsh-tool-jobs'
+   297	
+   298	    - id: fs-observation-policy
+   299	      name: '@deepseek-ai/dsh-fs-observation-policy'
+   300	      disabled: true
+   301	
+   302	    - id: tool-fs
+   303	      name: '@deepseek-ai/dsh-tool-fs'
+   304	      config:
+   305	        # Set false to drop the apply_patch tool beside edit.
+   306	        applyPatch: false
+   307	
+   308	    - id: tool-fs-search
+   309	      name: '@deepseek-ai/dsh-tool-fs-search'
+   310	      config:
+   311	        sampleOverCapGlobResults: false
+   312	
+   313	    - id: agent-instructions
+   314	      name: '@deepseek-ai/dsh-agent-instructions'
+   315	      config:
+   316	        maxBytes: 65536
+   317	
+   318	    - id: skill
+   319	      name: '@deepseek-ai/dsh-skill'
+   320	
+   321	    - id: skill-filesystem
+   322	      name: '@deepseek-ai/dsh-skill-filesystem'
+   323	
+   324	    - id: tool-skill
+   325	      name: '@deepseek-ai/dsh-tool-skill'
+   326	
+   327	    # CLI app plugins register their entry skill and its pinned upstream files
+   328	    # with this Service, which downloads nothing until one registers.
+   329	    - id: upstream-skills
+   330	      name: '@deepseek-ai/dsh-upstream-skills'
+   331	
+   332	    - id: commands
+   333	      name: '@deepseek-ai/dsh-commands'
+   334	
+   335	    - id: command-feedback
+   336	      name: '@deepseek-ai/dsh-command-feedback'
+   337	
+   338	    - id: goal
+   339	      name: '@deepseek-ai/dsh-goal'
+   340	
+   341	    - id: goal-round-driver
+   342	      name: '@deepseek-ai/dsh-goal-round-driver'
+   343	
+   344	    - id: command-goal
+   345	      name: '@deepseek-ai/dsh-command-goal'
+   346	
+   347	    - id: plan-mode
+   348	      name: '@deepseek-ai/dsh-plan-mode'
+   349	      config:
+   350	        section: |
+   351	              You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+   352	
+   353	              Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+   354	
+   355	              The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+   356	
+   357	              Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+   358	
+   359	              Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+   360	
+   361	              When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+   362	
+   363	    - id: token-meter
+   364	      name: '@deepseek-ai/dsh-token-meter'
+   365	
+   366	    - id: compaction-basic
+   367	      name: '@deepseek-ai/dsh-compaction-basic'
+   368	
+   369	    # Human `/compact`: one useful reduction below the automatic threshold. Backend
+   370	    # independent, so it follows whichever compaction service this leaf mounts.
+   371	    - id: command-compact
+   372	      name: '@deepseek-ai/dsh-command-compact'

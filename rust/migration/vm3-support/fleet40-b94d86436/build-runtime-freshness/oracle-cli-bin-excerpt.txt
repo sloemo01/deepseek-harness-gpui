@@ -1,0 +1,60 @@
+     1	#!/usr/bin/env node
+     2	/**
+     3	 * Command-line entry for dsh.
+     4	 * @module @deepseek-ai/dsh/bin
+     5	 */
+     6	
+     7	/* v8 ignore file -- built-bin acceptance exercises this self-executing dispatch. */
+     8	
+     9	import { getDshRuntimeVersion, loadLayeredEnv, StartupError } from '@deepseek-ai/dsh-app-boot'
+    10	import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+    11	import { parseDshArgs } from './args.ts'
+    12	import { reportStartupFailure } from './startup-diagnostics.ts'
+    13	import type { RunProfileOptions } from './profile-boot.ts'
+    14	
+    15	/** Installation-owned dependencies supplied by a packaged CLI launcher. */
+    16	export type RunCliOptions = Pick<RunProfileOptions, 'packageManager'> & {
+    17	  /** Permit plugin commands for Desktop's existing profile; reserved for its installed carrier. */
+    18	  manageDesktopProfile?: boolean
+    19	}
+    20	
+    21	/**
+    22	 * Run the public dsh command-line interface.
+    23	 * @param options - Package runtime and Desktop profile access supplied by the installation.
+    24	 * @returns a promise that settles when the selected command mode finishes.
+    25	 */
+    26	export async function runCli(options: RunCliOptions = {}): Promise<void> {
+    27	  const version = getDshRuntimeVersion()
+    28	  const { manageDesktopProfile, ...profileOptions } = options
+    29	  const invocation = parseDshArgs(process.argv.slice(2), version, manageDesktopProfile)
+    30	
+    31	  switch (invocation.mode) {
+    32	    case 'profile': {
+    33	      const { runProfile } = await import('./profile-boot.ts')
+    34	      try {
+    35	        await runProfile({
+    36	          environment: loadLayeredEnv('dsh'),
+    37	          profile: invocation.profile,
+    38	          fromDefaultProfile: invocation.fromDefaultProfile,
+    39	          patchFiles: invocation.patches,
+    40	          args: invocation.args,
+    41	          ...profileOptions,
+    42	        })
+    43	      } catch (error) {
+    44	        if (!(error instanceof StartupError)) throw error
+    45	        await reportStartupFailure(error, { home: resolveDshHome(), version, profile: invocation.profile })
+    46	        process.exit(1)
+    47	      }
+    48	      break
+    49	    }
+    50	    case 'plugin': {
+    51	      const { runPlugin } = await import('./plugin.ts')
+    52	      process.exit(await runPlugin(invocation.profile, invocation.args, options.packageManager))
+    53	      break
+    54	    }
+    55	    case 'dump-config': {
+    56	      const { runDumpConfig } = await import('./dump-config.ts')
+    57	      runDumpConfig(
+    58	        invocation.profile,
+    59	        invocation.defaultOnly,
+    60	        invocation.patches,

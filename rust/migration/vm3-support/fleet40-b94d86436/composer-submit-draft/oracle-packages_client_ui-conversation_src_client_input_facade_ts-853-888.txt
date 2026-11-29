@@ -1,0 +1,36 @@
+   853	  /**
+   854	   * Settle the message being sent. Once the Host accepts it, its attachments
+   855	   * leave the draft before the editor clears; ConversationController releases
+   856	   * them when the message's echo retires. Any other outcome keeps the draft
+   857	   * and its attachments for correction.
+   858	   */
+   859	  private settleSink(
+   860	    attempt: SubmitAttempt,
+   861	    pending: Promise<SubmitOutcome>,
+   862	  ): void {
+   863	    pending.then(
+   864	      (outcome) => { if (!this.dead(attempt)) this.applySinkOutcome(attempt, outcome) },
+   865	      (error: unknown) => { this.failSink(attempt, error) },
+   866	    )
+   867	  }
+   868	
+   869	  /** Settle the message being sent as accepted when the sink learns the Host's acceptance before its outcome. */
+   870	  private acceptSink(attempt: SubmitAttempt): void {
+   871	    if (this.dead(attempt) || this.core.sendingAttempt !== attempt) return
+   872	    this.applySinkOutcome(attempt, { kind: 'success' })
+   873	  }
+   874	
+   875	  private applySinkOutcome(attempt: SubmitAttempt, outcome: SubmitOutcome): void {
+   876	    const accepted = outcome.kind === 'success'
+   877	    if (accepted && attempt.attachmentIds.length > 0) {
+   878	      const sent = new Set(attempt.attachmentIds)
+   879	      this.attachmentIds = this.attachmentIds.filter(id => !sent.has(id))
+   880	    }
+   881	    this.dispatchRun(({ type: 'sink-settled', attempt, ok: accepted, outcome }))
+   882	  }
+   883	
+   884	  /** Settle a send that ended without a Host outcome; the draft stays for correction. */
+   885	  private failSink(attempt: SubmitAttempt, error: unknown): void {
+   886	    if (this.dead(attempt)) return
+   887	    this.dispatchRun(({ type: 'sink-settled', attempt, ok: false, message: errorText(error) }))
+   888	  }

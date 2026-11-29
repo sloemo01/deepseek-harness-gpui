@@ -1,0 +1,3084 @@
+{
+  "workflow": "wfr-9522eb2d382f46a6910133fbd67fae1c",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "validation_scope": "40 shared/free validation lanes against central b94d86436; results are central-baseline evidence and must be rechecked against validation head 93fbcdf13 before implementation because wave26 lanes landed concurrently",
+  "completed_at": "2026-11-29T04:28:32Z",
+  "status_counts": {
+    "fail": 38,
+    "pass": 1,
+    "completed_static_mechanical; runtime_popover_blocked_by_ui_lock_contention": 1
+  },
+  "lane_count": 40,
+  "reported_defect_count_sum": 224,
+  "embedded_defect_count": 217,
+  "severity_counts": {
+    "blocker": 12,
+    "major-latent": 2,
+    "major": 44,
+    "critical": 33,
+    "high": 36,
+    "medium": 22,
+    "parity-defect": 1,
+    "blocking": 3,
+    "major-latent-after-D0": 1,
+    "major-integration-blocker": 1,
+    "fail": 26,
+    "minor": 8,
+    "low": 4,
+    "P1": 2,
+    "unclassified": 14,
+    "user-visible": 1,
+    "lifecycle-correctness": 1,
+    "process-leak": 1,
+    "frame-stream-parity": 2,
+    "ordering-parity": 1,
+    "moderate": 2
+  },
+  "runtime_lane_count": 22,
+  "lanes": [
+    {
+      "lane": "attachment-paste-drop",
+      "status": "fail",
+      "defect_count": 7,
+      "summary": "",
+      "artifact_dir": "attachment-paste-drop",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "attachment-picker",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "Static exact-commit validation proves the GPUI composer cannot pick files or render attachment chips: no picker binding exists, file intake/upload state is hard-disabled, the attachment slot is never supplied, and the ui-attachment crate/upload controller are orphaned. Runtime not launched because the fleet build manifest was absent.",
+      "artifact_dir": "attachment-picker",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "bash-jobs",
+      "status": "fail",
+      "defect_count": 9,
+      "summary": "Static mechanical oracle comparison at the exact central commit found 9 actionable parity defects. Core registry lifecycle is substantially implemented, but bash cwd/environment/spill/background text/schema and job concurrency/wait/error/process-kill behavior diverge. A fresh exact-commit binary was hash-verified and launched, but runtime validation only reached a model turn and did not produce a real bash tool call; runtime evidence remains partial.",
+      "artifact_dir": "bash-jobs",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "boot-paint-regression",
+      "status": "fail",
+      "defect_count": 2,
+      "summary": "",
+      "artifact_dir": "boot-paint-regression",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "build-runtime-freshness",
+      "status": "fail",
+      "defect_count": 1,
+      "summary": "Exact commit b94d86436aaa20a324f00ddacd43788c1bc2ffb0 built once in release mode; fresh dsh/dsh-gpui binaries and manifest installed under /Users/devin/dsh-fleet40-runtime; target directory deleted; web and GPUI boot smokes passed on the fresh binaries. Validation fails because dsh --version violates the TypeScript oracle (exit 1 instead of printing 0.2.3-alpha.2).",
+      "artifact_dir": "build-runtime-freshness",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "commands-catalog",
+      "status": "fail",
+      "defect_count": 1,
+      "summary": "",
+      "artifact_dir": "commands-catalog",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "commands-compact-export-feedback",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "Static exact-central validation found four defects: desktop Host omits commands/execute so /compact, /export, and /feedback cannot execute; GPUI drops unmatched command admission; /export success has no native download action; inactive Rust export archive is incomplete versus oracle. Legacy fallback itself is explicit/loud in host diagnostics. Runtime was not used because the builder manifest was absent during polling.",
+      "artifact_dir": "commands-compact-export-feedback",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "commands-goal-plan-permission",
+      "status": "fail",
+      "defect_count": 3,
+      "summary": "Static oracle comparison at the exact central commit found 3 defects: production command endpoints/native handlers are unwired, goal activation commit semantics are incomplete, and JS whitespace semantics are not preserved in goal/permission parsing. Runtime validation was not performed because the fresh build manifest was absent.",
+      "artifact_dir": "commands-goal-plan-permission",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "status": "fail",
+      "defect_count": 13,
+      "summary": "",
+      "artifact_dir": "composer-icons-geometry",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "composer-submit-draft",
+      "status": "fail",
+      "defect_count": 2,
+      "summary": "Mechanical oracle comparison and focused 16/16 oracle tests establish the contract. Rust static comparison found two high-severity parity defects: the integrated composer is not truly immutable during sending, and successful clearing depends on byte-identical in-flight draft text. Runtime GUI validation was not completed because the shared UI lock remained active for other lanes and could not be stolen; no stale binary evidence was used.",
+      "artifact_dir": "composer-submit-draft",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "double-escape-cancel",
+      "status": "fail",
+      "defect_count": 3,
+      "summary": "Static exact-commit oracle comparison proves failure: GPUI plain Escape is wired only to drawer close, no production double-Escape cancellation path exists; timing/config and fixed stop registration are absent; cancel failures use a transcript error row rather than the oracle composer toast. Fleet build manifest was absent, so no runtime binary evidence was used.",
+      "artifact_dir": "double-escape-cancel",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "file-glob-grep-tools",
+      "status": "fail",
+      "defect_count": 8,
+      "summary": "Fail: mechanical oracle comparison confirms 8 parity defects. Critical findings: mirrored legacy glob/grep tools drop presentationMeta/presenters; worker-local tools/post-execute listeners are disconnected from the native waterfall, preventing over-cap spill/recovery; the native implementation is unregistered; GPUI search cards lack oracle interactions and miscompute grep shown count. Additional confirmed edge mismatches cover glob sampling order, timeout/cancellation/process capture, Unicode argv, and malformed ripgrep JSON. Fresh binaries were verified, but a headless launch could not reach tool execution without forbidden first-run npm dependency materialization, so runtime events/screenshots remain blocked and are not claimed.",
+      "artifact_dir": "file-glob-grep-tools",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "file-rwe-tools",
+      "status": "fail",
+      "defect_count": 8,
+      "summary": "Static parity validation of read/write/edit against the TypeScript oracle at the central commit: 8 confirmed defects, dominated by D1 \u2014 the tools are entirely absent from the shipped runtime (production backend registers only native bash; the oracle-JS legacy mirror is a test-only opt-in; the native tool-fs crate is wired into nothing). Further confirmed divergences in the unwired native port: wholesale wrong persisted lang hints, envelope <path> using display spelling instead of canonical key, schema-violating truncatedByBytes field, large-file read cap, divergent duplicate read implementations, missing system-prompt guidance; plus a self-documented session-cwd resolution gap in the legacy mirror. Error strings, remediation, CRLF round-trip, edit literal semantics, observation policy, envelope/footer formats verified byte-exact. Runtime/UI validation blocked: build-manifest.json never appeared (release build started 03:38:30Z, still compiling at 03:47Z); no UI lock taken.",
+      "artifact_dir": "file-rwe-tools",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "hero-session-list-geometry",
+      "status": "fail",
+      "defect_count": 6,
+      "summary": "FAIL: 6 mechanical parity defects. Criticals: agent preset seat is outside the horizontal hero workspace row; session rows lack oracle resting/hover trailing composition and visibly show persistent duplicate action/pin glyphs. Majors: running/unread status precedence and spinner geometry mismatch; session-row radius/inset alignment mismatch. Minors: workspace triangle 16px vs 14px; first flat row gains incorrect 2px margin. Fresh central runtime was launched and screenshotted; exact oracle/Rust source references, timestamps, hashes, commands, matrix, and reproduction steps are in evidence.md.",
+      "artifact_dir": "hero-session-list-geometry",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "memory-attribution",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "Validated b94d86436 with fresh fleet binary (sha256-verified, built 03:47:29Z, launched 04:15:22Z, UI-lock serialized). Native dsh-gpui shell showed NO leak across typing/send/hover/cooldown soak: flat at 101.2MB through all interaction phases, cooldown memory decreased. However the process tree fails memory expectations: the Rust host spawns a legacy Node.js plugin worker (steady 154-207MB, boot peak 490MB) and a transient npm payload materializer peaking at 1.24GB RSS (tree peak 1.55GB) while writing a 720MB legacy-plugin-payload (~160 oracle TS plugins) into DSH_HOME at first launch; node+npm dominate >60% of steady-state tree RSS (~350MB), eroding the native memory advantage. Static oracle comparison: assembler leaner than oracle with hard byte/count budgets, gpui::list virtualization, bounded terminal scrollback \u2014 pass; minor divergence: no settleAssistant transient-retire equivalent. 4 defects with repro in evidence.md. Incident: manual lock cleanup at 04:18:30Z inadvertently removed memory-base-light lane's lock acquired at 04:18:17Z. Payload/isolated-home deleted; artifact dir ~5MB evidence only.",
+      "artifact_dir": "memory-attribution",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "memory-base-light",
+      "status": "fail",
+      "defect_count": 0,
+      "summary": "",
+      "artifact_dir": "memory-base-light",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "plugin-activate-matrix",
+      "status": "fail",
+      "defect_count": 6,
+      "summary": "",
+      "artifact_dir": "plugin-activate-matrix",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "plugin-install-matrix",
+      "status": "fail",
+      "defect_count": 10,
+      "summary": "Static exact-commit oracle comparison found 10 confirmed defects across Discover integration, install progress/cancellation/target resolution, registry error classification, removal guards, version listing, update prechecks/recovery, and Git spec-host handling. Runtime validation was not performed because the fresh build manifest/binary was absent; no stale binary evidence was used.",
+      "artifact_dir": "plugin-install-matrix",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "plugin-invoke-matrix",
+      "status": "fail",
+      "defect_count": 5,
+      "summary": "Static-only validation found five blocking/major defects: slash-command endpoints/registry are absent, JS plugin command registrations are not mirrored, installed/legacy plugin tools cannot reach the desktop model registry, and plugin_manager always lacks its authorization adapter. Plugin manager Remote method names and command lifecycle projection pass static comparison.",
+      "artifact_dir": "plugin-invoke-matrix",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "right-sidebar-panels",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "",
+      "artifact_dir": "right-sidebar-panels",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "right-sidebar-start-cards",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "",
+      "artifact_dir": "right-sidebar-start-cards",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "settings-appearance-effects",
+      "status": "fail",
+      "defect_count": 8,
+      "summary": "",
+      "artifact_dir": "settings-appearance-effects",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "settings-general-copy",
+      "status": "pass",
+      "defect_count": 0,
+      "summary": "Settings General copy/order/title verified mechanically against the TypeScript oracle at exact commit b94d86436: zero diffs across all 8 locales for every contributing namespace (settings 65 keys, chat settings.* 22, settings.theme 25, shortcuts 56, action-cards 5, sessionLog 4, permission 12, enter 4, language titles/endonyms). General-section row order in rust/apps/dsh-gpui general_settings_body exactly matches oracle slot orders; nav rail sections also match. Runtime-verified with the fresh sha256-verified fleet binary: screenshot shows settings modal title/header, nav order, and rows Permission through Replies After Collapse exact. 0 defects. Blocked residual: rows below the fold obscured by first-run preview notice; visually unverified but statically exact.",
+      "artifact_dir": "settings-general-copy",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "settings-permission-popovers",
+      "status": "fail",
+      "defect_count": 8,
+      "summary": "",
+      "artifact_dir": "settings-permission-popovers",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "slash-catalog",
+      "status": "fail",
+      "defect_count": 11,
+      "summary": "Static exact-commit oracle validation failed the slash catalog with 11 defects: missing client contributions (/file,/model), no popupSelect integration, stale/failure-poisoned catalogs, wrong skill grouping, divergent fuzzy ranking, wrong icons, missing blocked/frozen handling, draft-mutating launcher, incomplete loading semantics, and popup filtering residuals. Runtime validation was not run because no fresh build manifest/binary existed; no screenshots or binary evidence used.",
+      "artifact_dir": "slash-catalog",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "slash-enter-execution",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "Static exact-commit comparison against the TypeScript oracle found four slash Enter/claim/dispatch parity defects: cold-catalog typed slash lines can fall through as literal prompts; catalog failure is cached as empty and later leaks; claimed arguments do not suppress slash trigger detection; menu-open Enter can be swallowed with no highlighted row; typed command dispatch preclears drafts and ignores admission misses. Runtime binaries were fresh and hash-verified, but live slash validation is inconclusive because desktop-host startup was unstable and foreign lanes interfered with the shared GUI lock/focus. No runtime pass is claimed.",
+      "artifact_dir": "slash-enter-execution",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "stats-pills-elapsed",
+      "status": "completed_static_mechanical; runtime_popover_blocked_by_ui_lock_contention",
+      "defect_count": 4,
+      "summary": "Static/mechanical oracle comparison completed: exact labels/duration/cache-hit formatting and normal context accounting pass; 4 counted defects in fallback decode/tool accounting and popover trigger/Escape dismissal. Fresh binary hash matched manifest and launched; interactive popover screenshots are not claimed because the shared UI lock remained contended. Runtime payload and temp tree cleaned.",
+      "artifact_dir": "stats-pills-elapsed",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "stop-click-cancel",
+      "status": "fail",
+      "defect_count": 1,
+      "summary": "Static mechanical parity holds for the stop-click chain (button derivation, event wiring, cancel routing, queue preservation, object-layer promptError). One major defect: the composer promptError surface is completely unwired in the GPUI shell (toast hardcoded None; the ported prompt_error_text is dead code) and cancel failures are misrouted into permanent transcript error rows \u2014 runtime-confirmed rendering pattern. Live streaming stop-click could not be verified because no fleet lane had a working model route at this commit and the shared UI lock/foreign input disrupted GUI driving.",
+      "artifact_dir": "stop-click-cancel",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "stop-render-oracle",
+      "status": "fail",
+      "defect_count": 6,
+      "summary": "Fail: pure primary-stop formulas and localized stop copy match, but exact SVG rendering, stop tooltip/shortcut keys, accessibility semantics, double-Escape wiring, Escape reset/generation semantics, and runtime primary-state projection diverge from the InputBar oracle. Static-only behavioral verdict; fresh binary manifest verified but runtime UI not used.",
+      "artifact_dir": "stop-render-oracle",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "streaming-autoscroll",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "Static oracle comparison proves four streaming/autoscroll parity defects: reasoning running state dropped, assistant streaming state ignored, transcript ListState reset re-pins after reader release, and no Back-to-bottom/following-tail affordance. Fresh correct binaries launched, but runtime streaming was blocked before the model by commands/list 404 in a disk-constrained incomplete payload setup; no streaming runtime evidence is claimed.",
+      "artifact_dir": "streaming-autoscroll",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "sync-session-multiclient",
+      "status": "fail",
+      "defect_count": 6,
+      "summary": "FAIL: runtime confirmed cross-client duplicate session/title delivery, projection frames for a prompt in session A mislabeled as session B on two control clients, and desktop session/events history paging 404. Static evidence additionally shows native follow restart/reconnect is broken, control reconnect can deadlock, and $events loss is not repaired. Prompt request-id concurrent dedupe and multi-stream control baselines passed runtime probes.",
+      "artifact_dir": "sync-session-multiclient",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "sync-terminal-settings",
+      "status": "fail",
+      "defect_count": 7,
+      "summary": "Static oracle comparison at the exact central commit found 7 decisive synchronization/stale-client defects: dead session-stream reconnect/restart and journal validation, unanswered duplicate owner $events waterfall streams, terminal close/create race, non-quiescent dispose, and missing controller-state broadcast on attachment drop. Core terminal roster/input-control and settings revision/mirror logic match statically. Runtime validation was not run because the fresh build manifest was absent; no binary evidence is claimed.",
+      "artifact_dir": "sync-terminal-settings",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "terminal-basic",
+      "status": "fail",
+      "defect_count": 6,
+      "summary": "End-to-end terminal lifecycle validated at runtime against the exact central-commit binary (headless wire-level drive of dsh desktop-host: discovery, create, attach, input/output, resize, gap rejection, rename, close all PASS). 6 parity defects found: D1 shell discovery ordering inverted (CONFIRMED at runtime: bash before default zsh), D2 close() races in-flight create leaving live terminals, D3 post-spawn cancellation process leak / dead allocations map, D4 extra state frame on attach, D5 attachment drop skips control-release broadcast, D6 nondeterministic roster ordering.",
+      "artifact_dir": "terminal-basic",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "terminal-lifecycle",
+      "status": "fail",
+      "defect_count": 9,
+      "summary": "",
+      "artifact_dir": "terminal-lifecycle",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "thinking-rows-oracle",
+      "status": "fail",
+      "defect_count": 9,
+      "summary": "Fresh b94d86436 binaries were verified and launched. Pure reasoning/paragraph/duration helpers match the TS oracle mechanically over 5,911 paragraph cases with zero mismatches, but production integration fails parity in 9 independent defects: running state is dropped before rendering, collapsed running previews do not shimmer, whale animation is effectively static/one-frame through GPUI PNG decoding, running rows lack paused/connectivity semantics and conditional chrome, disclosure/turn-process generation and always-open state transitions are absent, and flat-shell footer state drops terminal reasons/collapse policy. Runtime screenshots reached only the launch/Preview Notice surface, so they are freshness evidence rather than lane-surface parity evidence.",
+      "artifact_dir": "thinking-rows-oracle",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "tool-rows-oracle",
+      "status": "fail",
+      "defect_count": 9,
+      "summary": "",
+      "artifact_dir": "tool-rows-oracle",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "upload-gates-retry",
+      "status": "fail",
+      "defect_count": 6,
+      "summary": "Exact-commit static validation proves upload parity failure: the integrated GPUI composer hard-codes attachment state absent/denied, never mounts the attachment slot or upload controller, and submits text-only prompts; owner/access facts are constants. Additional service-level defects affect image failure submission, stale retry progress, acceptance/retirement ownership, and disposal quiescence. Fresh binary was verified when the manifest appeared, but GUI runtime capture was not performed because the shared UI lock remained occupied by other lanes; no stale binary evidence was used.",
+      "artifact_dir": "upload-gates-retry",
+      "binary_built_at": "",
+      "runtime_used": false,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "usage-panel-dismiss",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "",
+      "artifact_dir": "usage-panel-dismiss",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "workspace-rows-icons",
+      "status": "fail",
+      "defect_count": 9,
+      "summary": "Exact central-commit static/mechanical comparison found 9 parity defects in workspace/project/session rows, chevrons, folders, hover action geometry, indentation, resting/action strips, search rows, and drag marker. Icon artwork itself passes byte-identically. Fresh binary was verified but runtime GUI driving was blocked by the shared UI lock being continuously held by other lanes; no stale binary was used as evidence.",
+      "artifact_dir": "workspace-rows-icons",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    },
+    {
+      "lane": "workspace-search-locale",
+      "status": "fail",
+      "defect_count": 9,
+      "summary": "Static oracle parity validation at exact central commit b94d86436. PASS: all 8 sidebarFiles locale dictionaries (53 keys each) byte-verbatim identical to TypeScript oracle; no raw locale key reachable. FAIL: 9 defects \u2014 D1 high: search input rejects all non-ASCII/IME input (byte-length check u162a/view.rs L224, CJK file search impossible); D5 high: hardcoded unlocalized English copy in main.rs L8547/16103/16173/16204/16206; D2: search.emptyHint family never rendered; D3: search.incomplete folded into truncated; D4: no localized search.failed/search.retry, raw error rendered; D6: emptyHidden + per-directory notes absent; D7: noWorkspace absent; D8: result count semantics diverge; D9: fallback-chain/interpolation residuals. Runtime GUI not driven: binary verified fresh (sha256+mtime match manifest) but /tmp/dsh40-ui-lock was held by other lanes for the entire post-manifest window; lane never stole the lock.",
+      "artifact_dir": "workspace-search-locale",
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "runtime_used": true,
+      "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0"
+    }
+  ],
+  "defects": [
+    {
+      "lane": "attachment-paste-drop",
+      "id": "D1",
+      "severity": "blocker",
+      "surface": "",
+      "title": "GPUI composer integration for attachments is absent",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust/apps/dsh-gpui/src/main.rs:16431', 'rust/apps/dsh-gpui/src/main.rs:16461-16462', 'rust/apps/dsh-gpui/src/main.rs:16533-16555', 'rust/apps/dsh-gpui/Cargo.toml:12-75']"
+    },
+    {
+      "lane": "attachment-paste-drop",
+      "id": "D2",
+      "severity": "blocker",
+      "surface": "",
+      "title": "Paste path discards clipboard files and reads only text",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust/crates/ui-prelude/src/composer_view.rs:203-206', 'oracle packages/client/ui-conversation/src/client/input/file-intake.ts:21-34', 'oracle packages/client/ui-conversation/src/client/input/editor/keymap.ts:123-139']"
+    },
+    {
+      "lane": "attachment-paste-drop",
+      "id": "D3",
+      "severity": "blocker",
+      "surface": "",
+      "title": "No composer drag/drop adapter reaches attachment intake",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust/apps/dsh-gpui/src/main.rs:16152-16156', 'rust/crates/client/ui-attachment/src/units/u146a/view.rs:227-269', 'integration-grep.txt']"
+    },
+    {
+      "lane": "attachment-paste-drop",
+      "id": "D4",
+      "severity": "blocker",
+      "surface": "",
+      "title": "Prompt submission/admission is hard-coded text-only",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust/apps/dsh-gpui/src/main.rs:963-982', 'rust/apps/dsh-gpui/src/main.rs:1000-1016', 'oracle packages/client/ui-conversation/src/client/service.ts:233-318']"
+    },
+    {
+      "lane": "attachment-paste-drop",
+      "id": "D5",
+      "severity": "major-latent",
+      "surface": "",
+      "title": "Indeterminate upload progress is a static 35% bar",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust/crates/client/ui-attachment/src/units/u146a/view.rs:635-638', 'oracle packages/client/ui-attachment/src/client/ComposerAttachments.module.css:44-66']"
+    },
+    {
+      "lane": "attachment-paste-drop",
+      "id": "D6",
+      "severity": "major-latent",
+      "surface": "",
+      "title": "Host-refusal explanation cannot be click/tap pinned",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust/crates/client/ui-attachment/src/units/u146a/view.rs:654-667', 'oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:97-109']"
+    },
+    {
+      "lane": "attachment-paste-drop",
+      "id": "D7",
+      "severity": "major",
+      "surface": "",
+      "title": "Generic-file dedup storage misses alias/integrity/durability parity",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:95-145', 'rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:370-520', 'oracle packages/attachment/attachment-local/src/file-store.ts:88-133', 'oracle packages/attachment/attachment-local/src/store.ts:349-381']"
+    },
+    {
+      "lane": "attachment-picker",
+      "id": "D1",
+      "severity": "blocker",
+      "surface": "",
+      "title": "File picker action absent/misrouted",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "attachment-picker",
+      "id": "D2",
+      "severity": "blocker",
+      "surface": "",
+      "title": "Attachment intake/state hard-disabled",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "attachment-picker",
+      "id": "D3",
+      "severity": "blocker",
+      "surface": "",
+      "title": "Attachment rail/chips/preview/removal UI never mounted",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "attachment-picker",
+      "id": "D4",
+      "severity": "blocker",
+      "surface": "",
+      "title": "Upload outcomes unreachable",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "bash-jobs",
+      "id": "BASH-SCHEMA-BACKGROUND",
+      "severity": "major",
+      "surface": "",
+      "title": "bash background schema is not oracle-composition-aware and exact text differs",
+      "impact": "",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:426-435",
+        "packages/shell/tool-bash/src/index.ts:91-100"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:767-778",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1843-1850"
+      ],
+      "evidence": "['key-refs.txt', 'source-oracle/tool-bash-index.ts', 'source-rust-b94d/app-boot/sandbox_factories.rs']"
+    },
+    {
+      "lane": "bash-jobs",
+      "id": "BASH-BG-ACK-TEXT",
+      "severity": "major",
+      "surface": "",
+      "title": "background start acknowledgement text is wrong",
+      "impact": "",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:514-520"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1041-1050"
+      ],
+      "evidence": "['source-oracle/tool-bash-index.ts', 'source-rust-b94d/app-boot/sandbox_factories.rs']"
+    },
+    {
+      "lane": "bash-jobs",
+      "id": "BASH-CWD-PROJECTION",
+      "severity": "critical",
+      "surface": "",
+      "title": "bash ignores workingDirectory.ensure/current working-directory projection and workspace-root changes",
+      "impact": "",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:534-535",
+        "packages/session/working-directory/src/index.ts:155-189,233-252"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1928-1934"
+      ],
+      "evidence": "['source-oracle/tool-bash-index.ts', 'source-rust-b94d/app-boot/sandbox_factories.rs']"
+    },
+    {
+      "lane": "bash-jobs",
+      "id": "BASH-ENV-BUILTINS",
+      "severity": "major",
+      "surface": "",
+      "title": "bash managed environment omits profile/install/node facts",
+      "impact": "",
+      "oracle_refs": [
+        "packages/shell/shell-env/src/index.ts:174-205"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1935-1942"
+      ],
+      "evidence": "['source-rust-b94d/app-boot/sandbox_factories.rs']"
+    },
+    {
+      "lane": "bash-jobs",
+      "id": "BASH-SPILL-LOSS",
+      "severity": "critical",
+      "surface": "",
+      "title": "sandboxed bash loses complete-output spill paths for truncated foreground and job output",
+      "impact": "",
+      "oracle_refs": [
+        "packages/shell/bash-local/src/index.ts:100-106",
+        "packages/shell/bash-local/src/index.ts:157-166",
+        "packages/shell/tool-bash/src/render.ts:11-15",
+        "packages/shell/tool-bash/src/background.ts:67-86"
+      ],
+      "rust_refs": [
+        "rust/crates/subprocess/subprocess/src/execution.rs:52-59",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:913-940",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1394-1414"
+      ],
+      "evidence": "['source-oracle/tool-bash-render.ts', 'source-rust-b94d/subprocess-local.rs', 'source-rust-b94d/app-boot/sandbox_factories.rs']"
+    },
+    {
+      "lane": "bash-jobs",
+      "id": "JOBS-OUTPUT-CONCURRENCY",
+      "severity": "major",
+      "surface": "",
+      "title": "job_output is incorrectly marked concurrency-safe",
+      "impact": "",
+      "oracle_refs": [
+        "packages/jobs/tool-jobs/src/index.ts:434-547",
+        "packages/jobs/tool-jobs/src/index.ts:549-555"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:656"
+      ],
+      "evidence": "['source-oracle/tool-jobs-index.ts', 'source-rust-b94d/app-boot/jobs_factories.rs']"
+    },
+    {
+      "lane": "bash-jobs",
+      "id": "JOBS-WAITER-LEAK",
+      "severity": "critical",
+      "surface": "",
+      "title": "user-steered job_output wait leaks its waiter registration and can suppress completion notices",
+      "impact": "",
+      "oracle_refs": [
+        "packages/jobs/tool-jobs/src/index.ts:476-525",
+        "packages/jobs/jobs-local/src/index.ts:512-544",
+        "packages/jobs/jobs-local/src/index.ts:619-650"
+      ],
+      "rust_refs": [
+        "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs:194-224",
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:668-686",
+        "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:837-865"
+      ],
+      "evidence": "['source-rust-b94d/tool-jobs/execute.rs', 'source-rust-b94d/jobs-local/registry.rs', 'source-rust-b94d/app-boot/jobs_factories.rs']"
+    },
+    {
+      "lane": "bash-jobs",
+      "id": "JOBS-ERROR-IDENTITY",
+      "severity": "major",
+      "surface": "",
+      "title": "job tool boundary erases coded job errors and swallow kill failures",
+      "impact": "",
+      "oracle_refs": [
+        "packages/jobs/jobs-local/src/index.ts:412-429",
+        "packages/jobs/tool-jobs/src/index.ts:599-612"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:350-400",
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:688-691",
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:795-798"
+      ],
+      "evidence": "['source-rust-b94d/app-boot/jobs_factories.rs']"
+    },
+    {
+      "lane": "bash-jobs",
+      "id": "PROC-KILL-ESCALATION",
+      "severity": "critical",
+      "surface": "",
+      "title": "process kill path immediately SIGKILLs instead of SIGTERM then SIGKILL after grace",
+      "impact": "",
+      "oracle_refs": [
+        "packages/subprocess/subprocess/src/types.ts:91-97",
+        "packages/subprocess/subprocess-local/src/spawn.ts:360-376"
+      ],
+      "rust_refs": [
+        "rust/crates/subprocess/subprocess-local/src/local.rs:174-189"
+      ],
+      "evidence": "['source-oracle/subprocess-local-spawn.ts', 'source-oracle/subprocess-types.ts', 'source-rust-b94d/subprocess-local.rs']"
+    },
+    {
+      "lane": "boot-paint-regression",
+      "id": "D1",
+      "severity": "high",
+      "surface": "",
+      "title": "Preview notice modal clips second paragraph and Continue button; no visible acknowledge path",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:56-77; locales.ts:169-170",
+      "rust_refs": "rust/crates/client/ui-settings-models/src/units/u155b/onboarding.rs:707-763",
+      "evidence": "crop-r2-modal-full.png, r2-after-hover.png"
+    },
+    {
+      "lane": "boot-paint-regression",
+      "id": "D2",
+      "severity": "medium",
+      "surface": "",
+      "title": "Preview notice first paint composites at partial alpha overlapping crisp hero/composer text (oracle renders modal atomically, no animation)",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-settings-models/src/client/OnboardingModal.tsx, WelcomeNotice.module.css (no transition/animation)",
+      "rust_refs": "",
+      "evidence": "r2-settled.png, crop-settled-modal.png"
+    },
+    {
+      "lane": "build-runtime-freshness",
+      "id": "BRF-001",
+      "severity": "parity-defect",
+      "surface": "",
+      "title": "Rust dsh does not implement oracle -V/--version launcher behavior",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['dsh-version.stdout', 'dsh-version.stderr', 'smoke-cli.log', 'oracle-cli-args-excerpt.txt', 'oracle-cli-bin-excerpt.txt', 'oracle-runtime-version-excerpt.txt', 'oracle-app-boot-version.txt', 'rust-config-excerpt.txt']"
+    },
+    {
+      "lane": "commands-catalog",
+      "id": "commands-list-unregistered-desktop-host",
+      "severity": "blocking",
+      "surface": "",
+      "title": "commands/list is not registered in the central Rust desktop host, so the GPUI catalog request necessarily receives HTTP 404",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust/apps/dsh/src/desktop_remote.rs:707-756 \u2014 central ENDPOINTS contains 41 rows and zero commands/* rows', 'rust/crates/host/src/rpc.rs:214-221 \u2014 missing endpoint returns StatusCode::NOT_FOUND with body not found', 'rust/apps/dsh-gpui/src/main.rs:10069-10082 \u2014 shell invokes commands/list and inserts Vec::new() on error', 'rust/apps/dsh-gpui/src/remote.rs:115-132 \u2014 shell posts /api/commands/list and treats non-success HTTP as failure']"
+    },
+    {
+      "lane": "commands-compact-export-feedback",
+      "id": "D0-commands-execute-endpoint-absent",
+      "severity": "blocking",
+      "surface": "",
+      "title": "Desktop Host endpoint allowlist omits commands/execute, so compact/export/feedback cannot execute",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust-desktop-remote-b94.rs:707-749 complete ENDPOINTS array has no commands/* row', 'rust-remote-b94.rs:339-381 GPUI remote posts /api/commands/execute', 'oracle-ui-commands-service.ts:425-428 expects remote commands.execute to return optional command result']"
+    },
+    {
+      "lane": "commands-compact-export-feedback",
+      "id": "D1-unmatched-command-admission-dropped",
+      "severity": "major-latent-after-D0",
+      "surface": "",
+      "title": "GPUI discards unmatched command admission instead of surfacing it",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust-main-b94.rs:10150-10170 handles only Err from session.command', 'rust/crates/api/session-controller/src/units/u003/session.rs:651-656 reduces optional result to bool', 'oracle-ui-commands-service.ts:425-428 turns undefined into visible unknown or malformed command error']"
+    },
+    {
+      "lane": "commands-compact-export-feedback",
+      "id": "D2-export-success-has-no-download-action",
+      "severity": "major",
+      "surface": "",
+      "title": "Successful /export cannot trigger the oracle-required ZIP download/modal in native GPUI",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['oracle-session-log-export-client-index.ts:82-84 listens to local command/executed', 'oracle-session-log-export-controller.ts:113-126 HEADs route then saves ZIP', 'central git grep found no GPUI command/executed or SessionLogExportController integration; only icon mapping rust-main-b94.rs:10899']"
+    },
+    {
+      "lane": "commands-compact-export-feedback",
+      "id": "D3-native-export-archive-incomplete",
+      "severity": "major-integration-blocker",
+      "surface": "",
+      "title": "Inactive Rust-native session-log-export archive is not oracle-equivalent",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust-session-log-export-archive.rs:5-8 hard-codes v2/session.v2.jsonl while oracle/core and Rust core are v4', 'rust-session-log-export-archive.rs:10-15 buffers complete Vec<u8> entries', 'rust-session-log-export-archive.rs writer stores uncompressed entries despite compression constant', 'rust-session-log-export-archive.rs:308-324 emits only root/descendant logs, no attachments or attachments-missing.txt']"
+    },
+    {
+      "lane": "commands-goal-plan-permission",
+      "id": "GPP-001-production-command-endpoints-and-native-handlers-unwired",
+      "severity": "critical",
+      "surface": "",
+      "title": "The GPUI desktop client calls commands/list and commands/execute, but the desktop unary router registers neither endpoint; it also does not register permissionPresets/set. Independently, the native goal/plan/permission command handlers have no production caller, and the profile inventory still admits the TypeScript command/goal/plan/permission plugins as legacy modules pending native factories.",
+      "impact": "",
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:314-320",
+        "packages/interaction/commands/src/index.ts:360-431",
+        "packages/interaction/permission-presets/src/index.ts:259-283"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:10055-10170",
+        "rust/apps/dsh-gpui/src/remote.rs:315-384",
+        "rust/apps/dsh/src/desktop_remote.rs:690-755",
+        "rust/crates/host/src/rpc.rs:132-190",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:350-356",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:478-485"
+      ],
+      "evidence": "['logs/integration-excerpts.log', 'logs/integration-grep.log', 'logs/rpc-router-excerpt.log']"
+    },
+    {
+      "lane": "commands-goal-plan-permission",
+      "id": "GPP-002-goal-activation-commit-boundary-not-ported",
+      "severity": "high",
+      "surface": "",
+      "title": "The Rust goal service omits the oracle pendingActivation/session-event boundary and models goal-change append as infallible. Activation is set unconditionally after append rather than being correlated with the appended event seq and disarmed for externally observed goal/change events.",
+      "impact": "",
+      "oracle_refs": [
+        "packages/goal/goal/src/index.ts:180-186",
+        "packages/goal/goal/src/index.ts:256-270",
+        "packages/goal/goal/src/index.ts:608-626"
+      ],
+      "rust_refs": [
+        "rust/crates/goal/goal/src/units/u039b/service.rs:16-22",
+        "rust/crates/goal/goal/src/units/u039b/service.rs:271-295"
+      ],
+      "evidence": "['oracle-src/goal-index.ts', 'rust-src/goal-u039b-service.rs']"
+    },
+    {
+      "lane": "commands-goal-plan-permission",
+      "id": "GPP-003-javascript-whitespace-semantics-not-preserved-in-goal-and-permission-parsing",
+      "severity": "medium",
+      "surface": "",
+      "title": "Goal and permission use Rust Unicode White_Space trim/is_whitespace, while the oracle uses JavaScript String.trim/regex \\s semantics that include U+FEFF. Plan mode has an explicit JS-compatible helper, making the asymmetry visible.",
+      "impact": "",
+      "oracle_refs": [
+        "packages/goal/command-goal/src/index.ts:35-46",
+        "packages/interaction/permission-presets/src/index.ts:271-280",
+        "packages/plan/plan-mode/src/index.ts:104-117"
+      ],
+      "rust_refs": [
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:263-315",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633-656",
+        "rust/crates/plan/plan-mode/src/units/u032b/controller.rs:1023-1030"
+      ],
+      "evidence": "['logs/js-whitespace-check.log', 'rust-src/command-goal-u035b.rs', 'rust-src/permission-presets-u006b-service.rs', 'rust-src/plan-mode-u032b-controller.rs']"
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-primary-fill-token",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-primary-fill-token', 'status': 'fail', 'oracle_ref': 'InputBar.module.css:392-408,415-419; packages/client/ui-theme/src/styles/design-platform.cs",
+      "impact": "Send/stop circular buttons render the wrong fill color in both themes.",
+      "oracle_refs": "InputBar.module.css:392-408,415-419; packages/client/ui-theme/src/styles/design-platform.css:212,364",
+      "rust_refs": "input_bar.rs:640-645,656-661; palette.rs:70-73,311-315",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-disabled-and-sending-opacity",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-disabled-and-sending-opacity', 'status': 'fail', 'oracle_ref': 'InputBar.module.css:353-356,421-431', 'rust_ref': 'input_bar.rs:654 and absence o",
+      "impact": "Disabled and sending button brightness/state diverge; sending can look inactive instead of full-strength busy.",
+      "oracle_refs": "InputBar.module.css:353-356,421-431",
+      "rust_refs": "input_bar.rs:654 and absence of a sending opacity/cursor special case",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-continue-icon-scale",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-continue-icon-scale', 'status': 'fail', 'oracle_ref': 'InputBar.tsx:585-587; InputBar.module.css:410-413', 'rust_ref': 'input_bar.rs:944-946', 'o",
+      "impact": "Continue-generation primary icon is visibly too small.",
+      "oracle_refs": "InputBar.tsx:585-587; InputBar.module.css:410-413",
+      "rust_refs": "input_bar.rs:944-946",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-spinner-motion",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-spinner-motion', 'status': 'fail', 'oracle_ref': 'InputBar.module.css:433-445', 'rust_ref': 'input_bar.rs:934-942', 'oracle_expected': 'sending s",
+      "impact": "Busy send animation speed and accessibility behavior diverge.",
+      "oracle_refs": "InputBar.module.css:433-445",
+      "rust_refs": "input_bar.rs:934-942",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-toolbar-layout-algorithm",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-toolbar-layout-algorithm', 'status': 'fail', 'oracle_ref': 'InputBar.module.css:273-286,312-321,458-463; InputBar.tsx:538-544', 'rust_ref': 'inpu",
+      "impact": "Narrow or crowded composers overflow/align differently instead of wrapping and re-anchoring like the oracle.",
+      "oracle_refs": "InputBar.module.css:273-286,312-321,458-463; InputBar.tsx:538-544",
+      "rust_refs": "input_bar.rs:878-900,963-972",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-compact-row-gap",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-compact-row-gap', 'status': 'fail', 'oracle_ref': 'InputBar.module.css:323-330', 'rust_ref': 'input_bar.rs:883,900,967', 'oracle_expected': 'with",
+      "impact": "Narrow cards lose 4px per inter-control gap and overflow earlier.",
+      "oracle_refs": "InputBar.module.css:323-330",
+      "rust_refs": "input_bar.rs:883,900,967",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-input-scrollport-cap",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-input-scrollport-cap', 'status': 'fail', 'oracle_ref': 'InputBar.module.css:142-151,182-202', 'rust_ref': 'input_bar.rs:774-800; metrics.rs:130-1",
+      "impact": "Long drafts can make the total text surface 340px high rather than the oracle's 336px cap, changing card geometry and scroll extent.",
+      "oracle_refs": "InputBar.module.css:142-151,182-202",
+      "rust_refs": "input_bar.rs:774-800; metrics.rs:130-134",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-accessory-row-missing",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-accessory-row-missing', 'status': 'fail', 'oracle_ref': 'InputBar.tsx:470; InputBar.module.css:127-132', 'rust_ref': 'input_bar.rs:498-503,764-76",
+      "impact": "Hero/workspace accessory content cannot appear, deleting its row spacing and shifting the editor/button row upward.",
+      "oracle_refs": "InputBar.tsx:470; InputBar.module.css:127-132",
+      "rust_refs": "input_bar.rs:498-503,764-767",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-activity-expanded-layout",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-activity-expanded-layout', 'status': 'fail', 'oracle_ref': 'InputBar.tsx:506-547; InputBar.module.css:458-463', 'rust_ref': 'input_bar.rs:878-910",
+      "impact": "Expanded activity controls are compressed/misaligned rather than owning the composer row.",
+      "oracle_refs": "InputBar.tsx:506-547; InputBar.module.css:458-463",
+      "rust_refs": "input_bar.rs:878-910,994-1014",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-notice-width-alignment",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-notice-width-alignment', 'status': 'fail', 'oracle_ref': 'InputBar.module.css:2-11,42-52', 'rust_ref': 'input_bar.rs:703-742', 'oracle_expected':",
+      "impact": "Info notices extend to the full padded composer width rather than aligning to the card width and oracle inset.",
+      "oracle_refs": "InputBar.module.css:2-11,42-52",
+      "rust_refs": "input_bar.rs:703-742",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-empty-hero-dock-height",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-empty-hero-dock-height', 'status': 'fail', 'oracle_ref': 'InputBar.module.css:13-33; InputBar.tsx:598-603', 'rust_ref': 'input_bar.rs:976-1015', ",
+      "impact": "Empty hero composers retain an extra 22px+ strip below the card and vertical centering shifts.",
+      "oracle_refs": "InputBar.module.css:13-33; InputBar.tsx:598-603",
+      "rust_refs": "input_bar.rs:976-1015",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-placeholder-clamp-and-color",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-placeholder-clamp-and-color', 'status': 'fail', 'oracle_ref': 'InputBar.module.css:231-244,255-269', 'rust_ref': 'rust/crates/ui-prelude/src/comp",
+      "impact": "Long placeholders can grow/wrap the input surface and use the wrong muted color rather than staying within oracle geometry.",
+      "oracle_refs": "InputBar.module.css:231-244,255-269",
+      "rust_refs": "rust/crates/ui-prelude/src/composer_view.rs:475-536,562-579",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-icons-geometry",
+      "id": "defect-claim-hint-placement",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'defect-claim-hint-placement', 'status': 'fail', 'oracle_ref': 'InputBar.tsx:409-426; InputBar.module.css:210-220', 'rust_ref': 'input_bar.rs:801-805', '",
+      "impact": "Command ghost hints align as a separate block/line rather than inline after the command token, changing draft height and caret alignment.",
+      "oracle_refs": "InputBar.tsx:409-426; InputBar.module.css:210-220",
+      "rust_refs": "input_bar.rs:801-805",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-submit-draft",
+      "id": "composer-submit-draft-D1",
+      "severity": "high",
+      "surface": "",
+      "title": "In-flight composer draft remains editable instead of immutable/read-only",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "composer-submit-draft",
+      "id": "composer-submit-draft-D2",
+      "severity": "high",
+      "surface": "",
+      "title": "Accepted submission fails to clear the committed draft after any in-flight drift",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "double-escape-cancel",
+      "id": "D1",
+      "severity": "blocking",
+      "surface": "",
+      "title": "GPUI has no production double-Escape cancellation path",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "double-escape-cancel",
+      "id": "D2",
+      "severity": "major",
+      "surface": "",
+      "title": "Stop-sequence interval is not deployment-configurable in GPUI and the dead adapter loses binding-generation identity",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "double-escape-cancel",
+      "id": "D3",
+      "severity": "major",
+      "surface": "",
+      "title": "Cancellation failure is not surfaced in the oracle composer error slot",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "file-glob-grep-tools",
+      "id": "D1",
+      "severity": "critical",
+      "surface": "",
+      "title": "JS tool mirror drops presentationMeta/presenters/concurrency, so glob/grep tool/result events cannot carry oracle search metadata",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "file-glob-grep-tools",
+      "id": "D2",
+      "severity": "critical",
+      "surface": "",
+      "title": "Legacy-worker tools/post-execute listeners are isolated from the native waterfall, preventing over-cap spill files and recovery locators",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "file-glob-grep-tools",
+      "id": "D3",
+      "severity": "critical",
+      "surface": "",
+      "title": "Native Rust tool-fs-search implementation is not registered or invoked; runtime is explicitly legacy-admitted",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "file-glob-grep-tools",
+      "id": "D4",
+      "severity": "major",
+      "surface": "",
+      "title": "Rust over-cap glob sampling interleaves round-robin selections instead of keeping the oracle grouped-by-entry page",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "file-glob-grep-tools",
+      "id": "D5",
+      "severity": "critical",
+      "surface": "",
+      "title": "Native run_ripgrep has no exec signal, timeout, grace, subprocess capture budget, or packaged-binary resolution; it blocks in Command::output()",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "file-glob-grep-tools",
+      "id": "D6",
+      "severity": "minor",
+      "surface": "",
+      "title": "Unicode literal directory prefixes produce different rg argv because Rust char::is_alphanumeric is broader than oracle ASCII \\w",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "file-glob-grep-tools",
+      "id": "D7",
+      "severity": "minor",
+      "surface": "",
+      "title": "Malformed rg --json scalar records and non-u64 line numbers do not match oracle edge behavior",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "file-glob-grep-tools",
+      "id": "D8",
+      "severity": "critical",
+      "surface": "",
+      "title": "GPUI search card lacks oracle summary/copy/collapse/expand/head-tail behavior and uses file count as grep shown count",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "file-rwe-tools",
+      "id": "D1",
+      "severity": "critical",
+      "surface": "",
+      "title": "read/write/edit absent from shipped runtime: production backend registers only native bash; legacy oracle mirror is test-only opt-in; native tool-fs crate is not a dependency of any runtime crate",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "rust/apps/web/src/backend.rs:1443-1452,1625,2090-2093,2152 at b94d86436"
+    },
+    {
+      "lane": "file-rwe-tools",
+      "id": "D2",
+      "severity": "high",
+      "surface": "",
+      "title": "legacy mirror resolves relative file paths against process cwd, not session cwd (self-documented interop gap) \u2014 wrong-file mutation hazard",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "backend.rs:5105-5114, 1771-1776"
+    },
+    {
+      "lane": "file-rwe-tools",
+      "id": "D3",
+      "severity": "high",
+      "surface": "",
+      "title": "persisted read-card lang hints diverge wholesale (python/rust/markdown/bash/ruby/ts/js vs oracle py/rs/md/sh/rb/tsx/jsx; most suffixes missing; dotfiles unhandled)",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "executor.rs:67-93 vs packages/util/code-language/src/index.ts:30-235"
+    },
+    {
+      "lane": "file-rwe-tools",
+      "id": "D4",
+      "severity": "high",
+      "surface": "",
+      "title": "model-facing envelope <path> uses display spelling instead of canonical target key in read/write/edit \u2014 diverges on symlinked ancestors (macOS /tmp)",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "executor.rs:133-157,188,217 vs read.ts:114,155-160 + fs-local/index.ts:155-157"
+    },
+    {
+      "lane": "file-rwe-tools",
+      "id": "D5",
+      "severity": "medium",
+      "surface": "",
+      "title": "read structured output carries extra truncatedByBytes field violating oracle output schema (additionalProperties:false) and the port's own schema",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "executor.rs:52-53 vs read.ts:87-107,155-160"
+    },
+    {
+      "lane": "file-rwe-tools",
+      "id": "D6",
+      "severity": "medium",
+      "surface": "",
+      "title": "large-file reads fail FS_TOO_LARGE in mod.rs path (oracle streams any size); executor.rs instead reads whole file unbounded \u2014 implementations disagree with oracle in opposite directions",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "u107a/mod.rs:154, executor.rs:121 vs read.ts:144-148"
+    },
+    {
+      "lane": "file-rwe-tools",
+      "id": "D7",
+      "severity": "low",
+      "surface": "",
+      "title": "two divergent native read implementations; astral-pair truncation produces U+FFFD (window.rs) or whole scalar (text.rs) vs oracle lone surrogate",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "window.rs:53-63, text.rs:42-76 vs read-render.ts:69-71"
+    },
+    {
+      "lane": "file-rwe-tools",
+      "id": "D8",
+      "severity": "medium",
+      "surface": "",
+      "title": "system-prompt guidance for read/write/edit entirely absent in native tree (three oracle sections)",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "git grep at central commit; oracle read.ts:69-76, write.ts:63-72, edit.ts:77-84"
+    },
+    {
+      "lane": "hero-session-list-geometry",
+      "id": "HSLG-001",
+      "severity": "critical",
+      "surface": "",
+      "title": "Agent preset seat is outside the horizontal hero workspace row in Rust",
+      "impact": "",
+      "oracle_refs": [
+        "sources/oracle-ConversationContent.tsx:123-147",
+        "sources/oracle-ConversationRoot.module.css:690-700",
+        "sources/oracle-AgentPresetSeat.module.css:1-2"
+      ],
+      "rust_refs": [
+        "sources/rust-main-b94d.rs:16884-16902",
+        "sources/rust-agent-preset-views-b94d.rs:332-431"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "hero-session-list-geometry",
+      "id": "HSLG-002",
+      "severity": "critical",
+      "surface": "",
+      "title": "Session row always renders action buttons, omits timestamp/More context trigger, and duplicates pin glyph on pinned rows",
+      "impact": "",
+      "oracle_refs": [
+        "sources/oracle-Rows.tsx:650-678",
+        "sources/oracle-Rows.module.css:253-324"
+      ],
+      "rust_refs": [
+        "sources/rust-u165c-view-b94d.rs:1135-1214"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "hero-session-list-geometry",
+      "id": "HSLG-003",
+      "severity": "major",
+      "surface": "",
+      "title": "Rust activity precedence puts completed/failed ahead of running and uses a 10px generic loading icon instead of the 14px StateDot spinner",
+      "impact": "",
+      "oracle_refs": [
+        "sources/oracle-Rows.tsx:340-351",
+        "sources/oracle-StateDot.tsx:39-66",
+        "sources/oracle-StateDot.module.css:34-66"
+      ],
+      "rust_refs": [
+        "sources/rust-u165c-view-b94d.rs:2516-2574"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "hero-session-list-geometry",
+      "id": "HSLG-004",
+      "severity": "minor",
+      "surface": "",
+      "title": "Workspace expand triangle is 16px instead of the oracle artwork default 14px",
+      "impact": "",
+      "oracle_refs": [
+        "sources/oracle-Rows.tsx:228-233",
+        "packages/client/ui-primitives/src/icons/artwork.ts:42"
+      ],
+      "rust_refs": [
+        "sources/rust-u165c-view-b94d.rs:1662-1668"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "hero-session-list-geometry",
+      "id": "HSLG-005",
+      "severity": "major",
+      "surface": "",
+      "title": "Session rows use 8px radius and a 2px focus-ring compensation instead of oracle 12px radius plus 3px transparent paint inset/border geometry",
+      "impact": "",
+      "oracle_refs": [
+        "sources/oracle-Rows.module.css:1-16",
+        "sources/oracle-Rows.module.css:123-140"
+      ],
+      "rust_refs": [
+        "sources/rust-u165c-view-b94d.rs:1097-1107",
+        "sources/rust-u165c-view-b94d.rs:2644-2648",
+        "sources/rust-ui-core-metrics-b94d.rs:4-7"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "hero-session-list-geometry",
+      "id": "HSLG-006",
+      "severity": "minor",
+      "surface": "",
+      "title": "First flat-list session row incorrectly gets 2px top margin",
+      "impact": "",
+      "oracle_refs": [
+        "sources/oracle-WorkspaceBrowser.module.css:396-400"
+      ],
+      "rust_refs": [
+        "sources/rust-u165c-view-b94d.rs:1100",
+        "sources/rust-u165c-view-b94d.rs:2277-2301"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "memory-attribution",
+      "id": "D1",
+      "severity": "high",
+      "surface": "",
+      "title": "first-launch legacy-payload materialization peaks ~1.55GB tree RSS (npm 1.24GB) and writes 720MB to DSH_HOME",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "rss-samples.tsv 04:15:22-04:15:40Z; legacy-payload-evidence.txt"
+    },
+    {
+      "lane": "memory-attribution",
+      "id": "D2",
+      "severity": "medium",
+      "surface": "",
+      "title": "steady-state node legacy worker 154-207MB (peak 490MB) dominates tree memory; worker replaced once during boot",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "rss-samples.tsv; analysis.json"
+    },
+    {
+      "lane": "memory-attribution",
+      "id": "D3",
+      "severity": "low",
+      "surface": "",
+      "title": "Preview Notice modal shows no visible dismiss control and did not dismiss on Escape (unverified by-design)",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "screenshot-typing-041618.png; screenshot-after-esc.png"
+    },
+    {
+      "lane": "memory-attribution",
+      "id": "D4",
+      "severity": "low",
+      "surface": "",
+      "title": "no settlement-time retire of transient assistant matches (divergence from oracle assembler.ts:305-345, bounded by MAX_MATCHES_PER_CONTEXT=128)",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "central-src browser.rs"
+    },
+    {
+      "lane": "memory-base-light",
+      "id": "MEM-BASE-1",
+      "severity": "P1",
+      "surface": "",
+      "title": "Fresh-boot steady-state RSS 336 MiB exceeds the 150 MiB base/light-use product budget by 2.24x",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "measure-raw.json quiescent samples; steady breakdown shell 87.7 + host 51.2 + node 197.6 MiB"
+    },
+    {
+      "lane": "memory-base-light",
+      "id": "MEM-BASE-2",
+      "severity": "P1",
+      "surface": "",
+      "title": "First-boot dependency installation explodes transient memory to ~952 MiB and writes ~1 GiB node_modules into profile",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "measure-raw.json startup peak sample at 13892ms: children 'npm install typescript@6.0.3' (155.5 MiB RSS) and 'addon-serialize@0.14.0 sherpa-onnx-node@1.13.8' install (649.6 MiB RSS) inside the app process tree; profile dir measured 1.0 GiB after run"
+    },
+    {
+      "lane": "plugin-activate-matrix",
+      "id": "PAM-D1",
+      "severity": "high",
+      "surface": "",
+      "title": "Production HMR cannot be consumed by the Rust plugin manager, so activation changes are not live-applied",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "plugin-activate-matrix",
+      "id": "PAM-D2",
+      "severity": "high",
+      "surface": "",
+      "title": "setPluginEnabled never reports overridden",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "plugin-activate-matrix",
+      "id": "PAM-D3",
+      "severity": "high",
+      "surface": "",
+      "title": "Protected management bundles can be disabled through the mutation API",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "plugin-activate-matrix",
+      "id": "PAM-D4",
+      "severity": "high",
+      "surface": "",
+      "title": "Enable-time platform/compatibility/bundle-patch validation is missing",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "plugin-activate-matrix",
+      "id": "PAM-D5",
+      "severity": "high",
+      "surface": "",
+      "title": "Plugin-contributed settings/configuration visibility is not wired in GPUI",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "plugin-activate-matrix",
+      "id": "PAM-D6",
+      "severity": "medium",
+      "surface": "",
+      "title": "Startup-only/no-HMR package-resolution publication is missing",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "plugin-install-matrix",
+      "id": "PIM-001",
+      "severity": "critical",
+      "surface": "discover",
+      "title": "GPUI has no integrated plugin-market Discover surface",
+      "impact": "Market discovery, market install/update entry points, source editing, market error states, and central-index browsing are absent in GPUI.",
+      "oracle_refs": "packages/client/ui-plugin-market/src/client/index.ts:35-57",
+      "rust_refs": "rust/apps/dsh-gpui/Cargo.toml:12-44; rust/apps/dsh-gpui/src/plugin_manager.rs:13-32",
+      "evidence": "['central-src/rust/apps/dsh-gpui/Cargo.toml:12-44 lists dsh-client-ui-plugin-manager but no dsh-client-ui-plugin-market', 'central-src/rust/apps/dsh-gpui/src/plugin_manager.rs:13-32 imports only plugin-manager crates; mechanical grep found no ui-plugin-market/DiscoverController/pluginMarket reference in rust/apps/dsh-gpui', 'oracle packages/client/ui-plugin-market/src/client/index.ts:35-57 contributes a `discover` tab into `plugins.tab`']"
+    },
+    {
+      "lane": "plugin-install-matrix",
+      "id": "PIM-002",
+      "severity": "high",
+      "surface": "install events",
+      "title": "Install log stream is never emitted and install-state events are not oracle-shaped",
+      "impact": "Install progress/log UI cannot represent central-registry attempts, failures, or completion faithfully.",
+      "oracle_refs": "packages/boot/plugin-manager/src/index.ts:1039-1046,1223-1258",
+      "rust_refs": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1040-1043,1082-1123,1781-1785",
+      "evidence": "['central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1040-1043 emits one bare installing event before the registry loop', 'central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1082-1123 runs registry attempts without emitting attempt metadata', 'central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1781-1785 declares PLUGIN_MANAGER_INSTALL_LOG_EVENT, but grep shows the constant has no use other than its declaration', 'oracle packages/boot/pl"
+    },
+    {
+      "lane": "plugin-install-matrix",
+      "id": "PIM-003",
+      "severity": "high",
+      "surface": "install cancellation",
+      "title": "Cancellation state machine cannot report too-late and confirms cancellation before settlement/restoration",
+      "impact": "Clients can believe files are restored while mutation is still active, and cancellation correctness in the install matrix fails.",
+      "oracle_refs": "packages/boot/plugin-manager/src/index.ts:1104-1105,1133-1148",
+      "rust_refs": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1047-1050,1268-1287",
+      "evidence": "['central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1047-1050 initializes applying=false', 'grep over the file finds no assignment that ever sets applying=true', 'central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1268-1287 returns Cancelled immediately after setting a flag', 'oracle packages/boot/plugin-manager/src/index.ts:1104-1105 enters and announces applying', 'oracle packages/boot/plugin-manager/src/index.ts:1133-1148 returns too-late during applyi"
+    },
+    {
+      "lane": "plugin-install-matrix",
+      "id": "PIM-004",
+      "severity": "critical",
+      "surface": "install git/tarball",
+      "title": "Git/tarball installs select the alphabetically last dependency instead of the dependency that changed",
+      "impact": "Git/tarball installation can enable/report the wrong bundle or fail unrelated rows; matrix git/tarball states fail.",
+      "oracle_refs": "packages/boot/plugin-manager/src/index.ts:1081-1090",
+      "rust_refs": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1127-1152",
+      "evidence": "['central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1127-1152 derives no name for Git/tarball and falls back to dependencies.keys().last()', 'oracle packages/boot/plugin-manager/src/index.ts:1081-1090 diffs before/after dependencies and fails ambiguous-install unless exactly one target changed']"
+    },
+    {
+      "lane": "plugin-install-matrix",
+      "id": "PIM-005",
+      "severity": "high",
+      "surface": "inspect/error states",
+      "title": "Registry inspection collapses network/unknown/not-found outcomes and continues indiscriminately",
+      "impact": "Discover/install preflight error states are wrong for central-registry outages, timeouts, malformed output, and mirror sync misses.",
+      "oracle_refs": "packages/boot/plugin-manager/src/index.ts:147-155,663-674,897-925",
+      "rust_refs": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:799-863",
+      "evidence": "['central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:799-863 silently continues transport errors and eventually returns NotFound for every failure', 'central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:764-769 treats any present `/dsh/bundle` JSON value as a bundle; oracle packages/boot/plugin-manager/src/index.ts:147-155 requires `dsh.bundle` to be a non-null object', 'oracle packages/boot/plugin-manager/src/index.ts:663-674 delegates to askRegistries', 'o"
+    },
+    {
+      "lane": "plugin-install-matrix",
+      "id": "PIM-006",
+      "severity": "critical",
+      "surface": "remove",
+      "title": "Removal omits stop-profile and bundle-in-use safety guards and skips the post-remove reload",
+      "impact": "Removal can delete code underneath running plugins and leave lifecycle state inconsistent.",
+      "oracle_refs": "packages/boot/plugin-manager/src/index.ts:1156-1187",
+      "rust_refs": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1300-1360",
+      "evidence": "['central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1300-1360 disables then directly runs pnpm remove; no stop-profile or bundle-in-use branch exists', 'oracle packages/boot/plugin-manager/src/index.ts:1156-1187 refuses stop-profile without HMR when the bundle/rows are running, refuses bundle-in-use, and publishes/reloads after successful removal']"
+    },
+    {
+      "lane": "plugin-install-matrix",
+      "id": "PIM-007",
+      "severity": "high",
+      "surface": "update version listing",
+      "title": "listVersions ignores the original install registry, misclassifies registry failures, and can return partial version metadata as success",
+      "impact": "Update discovery can miss central/custom-registry versions or present incomplete/errorful data as authoritative.",
+      "oracle_refs": "packages/boot/plugin-manager/src/index.ts:692-724,883-925",
+      "rust_refs": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1400-1515",
+      "evidence": "['central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1400-1407 builds the plan only from caller/configured registries; installed_from is never consulted', 'central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1427-1434 silently drops transport errors and labels every nonzero exit NotFound', 'central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1480-1483 breaks out of detail lookups but still returns Listed at 1509-1515', 'oracle packages/bo"
+    },
+    {
+      "lane": "plugin-install-matrix",
+      "id": "PIM-008",
+      "severity": "critical",
+      "surface": "update check",
+      "title": "Registry update target is not checked before mutation",
+      "impact": "Invalid central-registry update targets cause unnecessary destructive remove/restore cycles and can compound failure.",
+      "oracle_refs": "packages/boot/plugin-manager/src/index.ts:763-766,853-875",
+      "rust_refs": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1563-1648",
+      "evidence": "['central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1563-1648 validates only semver shape/order and constructs name@version; no registry existence, bundle declaration, or compatibility check occurs before install/remove', 'oracle packages/boot/plugin-manager/src/index.ts:763-766 calls checkRegistryUpdate before mutation', 'oracle packages/boot/plugin-manager/src/index.ts:853-875 requires the target to exist, declare a bundle, and accept the running DSH version before anythin"
+    },
+    {
+      "lane": "plugin-install-matrix",
+      "id": "PIM-009",
+      "severity": "critical",
+      "surface": "update recovery/progress",
+      "title": "Update recovery/progress diverges: no update-state events, no Git unreachable precheck, no enable-failure cleanup, wrong restore registry",
+      "impact": "Update failure recovery can leave the wrong package installed or restore through the wrong registry, and users see no step progress.",
+      "oracle_refs": "packages/boot/plugin-manager/src/index.ts:746-807",
+      "rust_refs": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1527-1735",
+      "evidence": "['central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1527-1735 contains no emission of PLUGIN_MANAGER_UPDATE_STATE_EVENT (grep finds only the constant declaration)', 'central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1665-1723 removes before install without a Git host reachability precheck, never removes a target that reached enable then failed, and restores with options.registry rather than installed_from', 'oracle packages/boot/plugin-manager/src/index."
+    },
+    {
+      "lane": "plugin-install-matrix",
+      "id": "PIM-010",
+      "severity": "high",
+      "surface": "install git/spec-host errors",
+      "title": "Oracle Git connection/transport preflight is absent from the Rust install path",
+      "impact": "Spec-host error states and self-hosted Git transport behavior do not match the oracle matrix.",
+      "oracle_refs": "packages/boot/plugin-manager/src/index.ts:1009-1046",
+      "rust_refs": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1057-1123",
+      "evidence": "['mechanical grep of u094b/u094c found no checkGithubConnection/check_git/chooseGitTransport/choose_git_transport integration', 'oracle packages/boot/plugin-manager/src/index.ts:1009-1035 performs bounded GitHub connection checks, classifies spec-host failures, and streams the check as install-log', 'oracle packages/boot/plugin-manager/src/index.ts:1036-1046 chooses Git transport before pnpm add']"
+    },
+    {
+      "lane": "plugin-invoke-matrix",
+      "id": "D1",
+      "severity": "blocker",
+      "surface": "",
+      "title": "Slash-command unary endpoints are not served by the Rust desktop host",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "matrix rows 1-2; excerpts/rust_apps_dsh_src_desktop_remote.rs.650-735.txt and .735-770.txt; mechanical-grep.txt"
+    },
+    {
+      "lane": "plugin-invoke-matrix",
+      "id": "D2",
+      "severity": "blocker",
+      "surface": "",
+      "title": "The ported CommandRuntime is not composed into the product runtime or desktop command plane",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "mechanical-grep.txt shows no CommandRuntime::new/dsh_interaction_commands composition outside the owning crate; oracle-references.txt lines for ctx.commands service"
+    },
+    {
+      "lane": "plugin-invoke-matrix",
+      "id": "D3",
+      "severity": "major",
+      "surface": "",
+      "title": "JS plugin command registrations are not captured or mirrored",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "mechanical-grep.txt: no commands.register/JsCommand capture in rust/crates/cordis/src/js_bridge; js_bridge mod excerpts list only tool/prompt/web capture surfaces"
+    },
+    {
+      "lane": "plugin-invoke-matrix",
+      "id": "D4",
+      "severity": "blocker",
+      "surface": "",
+      "title": "Installed/legacy plugin tools cannot reach the production desktop model tool registry",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "rust/apps/dsh/src/desktop_remote.rs:678 opens BrowserBackend::open; rust/apps/web/src/backend.rs:1452 default legacy_tools=None; runtime_boot excerpt contains no JsToolMirrorService installation; mechanical-grep.txt"
+    },
+    {
+      "lane": "plugin-invoke-matrix",
+      "id": "D5",
+      "severity": "blocker",
+      "surface": "",
+      "title": "The native plugin_manager tool always fails for lack of its authorization adapter",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "excerpts/rust_crates_boot_plugin-manager_src_units_u094c_tools.rs.377-523.txt lines 445-447; mechanical grep shows PluginManagerAuthorization only in its defining crate"
+    },
+    {
+      "lane": "right-sidebar-panels",
+      "id": "RSP-001",
+      "severity": "critical",
+      "surface": "right sidebar Browser access / More tools",
+      "title": "right sidebar Browser access / More tools",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-sidebar-browser/src/client/definition.tsx:15-26 registers kind `browser`, `multiple: true`, and guide card `new`; packages/client/ui-sidebar-browser/src/client/index.ts:46-65 registers `browser.new` primary+T; packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-160 displays visible registered guide entries.",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:14007-14100 renders only Files and Terminal guide cards; line 14154 constructs `let menu_entries: [SidebarMenuEntry<'_>; 0] = []`; lines 14161-14166 contain unreachable browser open dispatch; keybindings at 18096-18098/18152-18154 bind secondary-t to NewTerminal and include no browser.new binding.",
+      "evidence": "excerpts/rust-main-right-guide-and-menu.txt; excerpts/rust-main-keybindings.txt; excerpts/oracle-browser-definition.txt; excerpts/oracle-browser-shortcut.txt; logs/static-checks.log"
+    },
+    {
+      "lane": "right-sidebar-panels",
+      "id": "RSP-002",
+      "severity": "critical",
+      "surface": "right sidebar Browser page panel/loading and missing content states",
+      "title": "right sidebar Browser page panel/loading and missing content states",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:62-70 mounts a real page carrier into the viewport and lines 116-128 place that viewport plus start/loading placeholders; IframeImpl.ts:84-89 sends every navigation request to the presentation; ElectronWebViewImpl.ts:52-85 creates/loads a real webview guest.",
+      "rust_refs": "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:64-69 explicitly says MemoryBrowserFrame does not render web content; lines 214-221 only push generation-tagged pending requests. rust/apps/dsh-gpui/src/main.rs and u169b/view.rs contain no consumer of `pending_requests` and no calls to `handle_loaded`/`handle_load_failed` (logs/static-checks.log); view.rs:280-303 renders an empty native viewport that can only show the loading string.",
+      "evidence": "excerpts/rust-browser-frame-no-renderer.txt; excerpts/rust-browser-empty-viewport.txt; excerpts/oracle-browser-body.txt; logs/static-checks.log"
+    },
+    {
+      "lane": "right-sidebar-panels",
+      "id": "RSP-003",
+      "severity": "major",
+      "surface": "right sidebar terminal missing-terminal state",
+      "title": "right sidebar terminal missing-terminal state",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45 returns a dedicated centered missingTerminal state with terminal artwork, role=alert message, and primary New terminal button.",
+      "rust_refs": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:263-303 implements that state in TerminalBodyView, but `TerminalBodyView` is never referenced by rust/apps/dsh-gpui/src/main.rs (logs/static-checks.log). The integrated path has no `missingTerminal`/`MissingTerminal` match and instead renders generic terminal rows/status at main.rs:13407-13645 plus an error footer at 13646-13659.",
+      "evidence": "excerpts/rust-main-terminal-render.txt; excerpts/rust-terminal-standalone-missing-state.txt; excerpts/oracle-terminal-missing-and-fit.txt; logs/static-checks.log"
+    },
+    {
+      "lane": "right-sidebar-panels",
+      "id": "RSP-004",
+      "severity": "major",
+      "surface": "right sidebar unknown content and empty-pane states",
+      "title": "right sidebar unknown content and empty-pane states",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx:231-248 documents and renders `tab.unavailable` for a kind with no registrant; lines 359-369 delegate empty panes to DockLayout with labels, while locales.ts:78 and :93 define `Empty pane` and `Nothing here can view this kind of content yet.`",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:13775-13786 handles only files/browser specially; the final `else` at 13787-14225 renders the Start guide for every other condition, including an unknown plugin tab kind and `active_tab_kind == None` when a pane has no active tab.",
+      "evidence": "excerpts/rust-main-sidebar-fallthrough-and-shell-menu.txt; excerpts/oracle-sidebar-unavailable.txt; excerpts/oracle-sidebar-locales.txt"
+    },
+    {
+      "lane": "right-sidebar-start-cards",
+      "id": "D1-browser-card-missing",
+      "severity": "high",
+      "surface": "",
+      "title": "The native Start guide omits the desktop oracle Browser card. Rust renders Workspace files, New terminal, then More tools; oracle desktop composes Workspace files (order 10), New terminal (20), Browser (30), then More tools.",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "runtime/02-start-guide-right-crop.png shows Workspace files, New terminal, More tools and no Browser card."
+    },
+    {
+      "lane": "right-sidebar-start-cards",
+      "id": "D2-shortcut-chip-hardcoded-web-binding",
+      "severity": "medium",
+      "surface": "",
+      "title": "Workspace files shortcut chip is hardcoded to web-style Alt+primary+P instead of reading the live shortcut catalog; native desktop oracle default is primary+P (\u2318P on macOS), and Rust native ToggleFiles is actually secondary-shift-F.",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "runtime/02-start-guide-right-crop.png visibly shows \u2325\u2318P on Workspace files."
+    },
+    {
+      "lane": "right-sidebar-start-cards",
+      "id": "D3-unsafe-overflow-centering",
+      "severity": "medium",
+      "surface": "",
+      "title": "Rust uses plain GPUI justify_center for the scrollable guide; oracle uses CSS justify-content: safe center so overflowing content falls back to start alignment and remains reachable.",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "right-sidebar-start-cards",
+      "id": "D4-existing-files-page-leaves-guide-open",
+      "severity": "medium",
+      "surface": "",
+      "title": "Workspace files card mishandles the existing-page path: Rust selects an existing Files dock tab and returns before closing the source guide, while the oracle always reveals the page and then closes the guide.",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "settings-appearance-effects",
+      "id": "D1",
+      "severity": "high",
+      "surface": "",
+      "title": "transcriptView has no production chat effect",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/presentation-policy.ts:25-54",
+        "packages/client/ui-chat/src/client/transcript-view.ts:42-65"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:4372-4393",
+        "rust/apps/dsh-gpui/src/main.rs:5752-5773",
+        "rust/apps/dsh-gpui/src/main.rs:16940-16970"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-appearance-effects",
+      "id": "D2",
+      "severity": "high",
+      "surface": "",
+      "title": "collapseTiming has no production chat effect",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/chat-settings.ts:11-21",
+        "packages/client/ui-chat/src/client/presentation-policy.ts:56-77"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5757-5761",
+        "rust/apps/dsh-gpui/src/main.rs:16940-16970"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-appearance-effects",
+      "id": "D3",
+      "severity": "high",
+      "surface": "",
+      "title": "foldedReplies has no production chat effect",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/chat-settings.ts:23-33",
+        "packages/client/ui-chat/src/client/presentation-policy.ts:56-77"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5762-5766",
+        "rust/apps/dsh-gpui/src/main.rs:16940-16970"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-appearance-effects",
+      "id": "D4",
+      "severity": "high",
+      "surface": "",
+      "title": "content font size does not resize primary chat content",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-theme/src/theme-settings.ts:14-30",
+        "packages/client/ui-layout/src/client/theme-presenter.ts:81-91"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:6062-6079",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1744-1745",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1764-1766",
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:261-262"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-appearance-effects",
+      "id": "D5",
+      "severity": "high",
+      "surface": "",
+      "title": "code font size and family do not affect Markdown code",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-theme/src/theme-settings.ts:14-30",
+        "packages/client/ui-theme/src/theme-settings.ts:71-107",
+        "packages/client/ui-layout/src/client/theme-presenter.ts:81-96"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:251-253",
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:355-357"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-appearance-effects",
+      "id": "D6",
+      "severity": "medium",
+      "surface": "",
+      "title": "font-family fallback lists are collapsed to their first family",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-layout/src/client/theme-presenter.ts:92-96"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:6047-6059",
+        "rust/apps/dsh-gpui/src/main.rs:6062-6074"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-appearance-effects",
+      "id": "D7",
+      "severity": "high",
+      "surface": "",
+      "title": "linkOpening has no transcript link-routing effect",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/apply.ts:300-305"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:15656-15689",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1764-1766",
+        "rust/crates/client/ui-chat/src/units/u120a/mod.rs:456-471"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-appearance-effects",
+      "id": "D8",
+      "severity": "medium",
+      "surface": "",
+      "title": "non-theme chat settings are not optimistic/immediate at click time",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/transcript-view.ts:42-65",
+        "packages/client/ui-chat/src/client/performance-usage.ts:29-33"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:4372-4393",
+        "rust/apps/dsh-gpui/src/main.rs:5897-5908",
+        "rust/apps/dsh-gpui/src/main.rs:15714-15723"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-permission-popovers",
+      "id": "SPP-D1",
+      "severity": "high",
+      "surface": "",
+      "title": "/permission popupSelect decoration is not integrated in the GPUI composer",
+      "impact": "Picking /permission cannot open the oracle preset popover, searchable/current-marked option list, loading/error/retry states, or risk confirmation path.",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/index.ts:186-201 registers command.decorate name permission with ui.kind popupSelect, asynchronous options, and onSelect submission",
+        "packages/client/ui-permission-presets/src/client/index.ts:88-96 includes per-option detail in that popup"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:10243-10263 treats an input-bearing slash command as a text claim or direct command execution",
+        "rust/apps/dsh-gpui/Cargo.toml has no dsh-client-ui-commands production dependency; grep evidence in logs/static-grep.log"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-permission-popovers",
+      "id": "SPP-D2",
+      "severity": "high",
+      "surface": "",
+      "title": "Permission menus do not dismiss on an outside pointer",
+      "impact": "Menus remain open after clicks elsewhere, unlike every oracle Menu.",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/Menu.tsx:369-382 closes on pointer down outside anchor/list",
+        "packages/client/ui-permission-presets/tests/permission-select.client.spec.tsx:114-120 expects menuitems to disappear after pointerDown(document.body)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs has no outside-pointer/blur/mouse-down dismissal listener (logs/static-grep.log)",
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396-477 renders only an inline absolute panel"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-permission-popovers",
+      "id": "SPP-D3",
+      "severity": "high",
+      "surface": "",
+      "title": "Risk confirmation is an anchored inline panel, not the oracle modal",
+      "impact": "The most safety-critical permission interaction has different visual hierarchy, placement, modality, dismissal/focus behavior, and controls. On settings it is also anchored upward even though the menu opens downward.",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:105-126 and PermissionSelect.tsx:196-218 use RiskConfirmation",
+        "packages/client/ui-primitives/src/RiskConfirmation.tsx:34-78 renders Modal with warning tone and footer buttons",
+        "packages/client/ui-primitives/src/Modal.tsx:59-90 body-portals a centered aria-modal dialog with mask and close button"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:479-561 uses absolute bottom_full left_0 inline panel, width 350, no mask, portal, warning icon, close button, modal role/focus trap, or centered card"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-permission-popovers",
+      "id": "SPP-D4",
+      "severity": "medium",
+      "surface": "",
+      "title": "Composer permission trigger/menu use a generic shield instead of per-preset permission glyphs",
+      "impact": "Users cannot visually distinguish permission modes in the composer the way the oracle permits; row geometry also differs because the icon column is absent.",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx:30-39 maps read-only, workspace-write, full-access, and auto-review to distinct medium trigger icons and regular menu icons",
+        "PermissionSelect.tsx:107-122 puts those icons in menu items"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:335-353 renders shield-outline for every builtin trigger",
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:421-468 menu rows contain no leading permission icon"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-permission-popovers",
+      "id": "SPP-D5",
+      "severity": "medium",
+      "surface": "",
+      "title": "Composer menu content and width do not match the oracle Menu",
+      "impact": "Session menu rows are taller/noisier than oracle rows and the popover width/text truncation differ; long descriptions belong to the oracle slash popupSelect rows, not PermissionSelect Menu rows.",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx:107-122 menu items contain label/icon/badge, not long descriptions",
+        "packages/client/ui-primitives/src/Menu.module.css sizes the shared menu as max-content within min/max widths (copied oracle-src/Menu.module.css)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396-477 fixes width at 260px",
+        "view.rs:414-420 and 459-464 add a second long-description line for every session preset"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-permission-popovers",
+      "id": "SPP-D6",
+      "severity": "medium",
+      "surface": "",
+      "title": "Narrow-composer compact permission mode is never enabled",
+      "impact": "At narrow widths the label remains and composer crowding/overflow diverges from the oracle responsive behavior.",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/PermissionSelect.module.css:87-97 hides the trigger label in a container narrower than 460px, leaving the icon"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5181-5185 constructs PermissionSurface::Session with compact: false",
+        "rust/apps/dsh-gpui/src/main.rs:4453 also initializes compact: false; the input-bar viewport callback does not feed a measured composer width into the picker"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-permission-popovers",
+      "id": "SPP-D7",
+      "severity": "medium",
+      "surface": "",
+      "title": "Settings default selection is shown optimistically before the revisioned write is accepted",
+      "impact": "During slow or failed writes the Rust settings selector can display a value that was never accepted, while oracle keeps the last committed value plus saving state.",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/settings-store.ts:105-145 sets status saving but does not change currentValue until the mutate response is folded into the mirror",
+        "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:58-66 labels the selector from state.currentValue"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:292-295 uses pending.preset as the selected label before settlement",
+        "rust/apps/dsh-gpui/src/main.rs:5234-5290 settles the mutation only after the async settings/update response"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "settings-permission-popovers",
+      "id": "SPP-D8",
+      "severity": "low",
+      "surface": "",
+      "title": "Settings permission errors are appended below the row instead of replacing the row description",
+      "impact": "Error-state vertical rhythm and copy duplication differ: Rust can show normal description plus a separate error, while oracle swaps the description to the error.",
+      "oracle_refs": [
+        "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:58-66 uses state.error ?? description as the row description",
+        "PermissionRow.tsx:91-101 exposes that error in the row description slot with role alert"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:15450-15489 renders the normal row and then appends settings_error as a separate row beneath it"
+      ],
+      "evidence": ""
+    },
+    {
+      "lane": "slash-catalog",
+      "id": "SLASH-CATALOG-001",
+      "severity": "high",
+      "surface": "catalog coverage",
+      "title": "Client command contributions are absent from the slash catalog",
+      "impact": "/file and /model do not appear in the empty-query Add/Commands catalog and cannot be picked.",
+      "oracle_refs": "packages/client/ui-commands/src/client/service.ts:226-251 merges host rows with registered contributions; packages/client/ui-conversation/src/client/apply.ts:302-310 registers /file; packages/client/ui-model-selection/src/client/index.ts:129-164 registers /model.",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:16491-16521 builds rows only from commands/list plus skills/list; no contribution registry or decoration path is consulted.",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-catalog",
+      "id": "SLASH-CATALOG-002",
+      "severity": "high",
+      "surface": "popupSelect integration",
+      "title": "popupSelect commands are not integrated into the GPUI composer",
+      "impact": "/model and /permission cannot show the oracle option popover; empty, no-results, load-failure retry, submission error, and confirmation states are absent.",
+      "oracle_refs": "packages/client/ui-model-selection/src/client/index.ts:135-164 and packages/client/ui-permission-presets/src/client/index.ts:186-200 register popupSelect behavior; packages/client/ui-commands/src/client/PopupSelectView.tsx:43-214 renders loading, empty/no-results, error/retry, applying, grouped options, and risk confirmation.",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:10243-10263 treats every input-bearing row as a textual claim. The only Rust PopupSelectController occurrences are inside rust/crates/client/ui-commands tests/implementation, with no production use (static-integration-grep.txt). No GPUI PopupSelectView exists.",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-catalog",
+      "id": "SLASH-CATALOG-003",
+      "severity": "high",
+      "surface": "descriptor identity/canonical built-ins",
+      "title": "Command definitionId is dropped, so scoped/renamed first-party commands lose canonical presentation and aliases",
+      "impact": "A scoped or renamed first-party command is mislabeled, misses its icon, and localized typed tokens are not resolved as in the oracle.",
+      "oracle_refs": "packages/interaction/commands/src/types.ts:57-65 carries optional definitionId; packages/interaction/commands/src/builtin.ts:27-48 resolves built-ins and localized aliases through definitionId.",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:765-770 deserializes only name/description/input; hard-coded exact-name checks appear at 10250-10258, 10782-10797, and 16404-16412.",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-catalog",
+      "id": "SLASH-CATALOG-004",
+      "severity": "high",
+      "surface": "catalog freshness/failure",
+      "title": "Command and skill catalogs are fetched once, are never invalidated, and failures become a permanent empty catalog",
+      "impact": "Newly installed/removed commands and skills never appear or disappear, and one transient network failure makes the menu empty for the lifetime of the session.",
+      "oracle_refs": "packages/client/ui-commands/src/client/service.ts:127-132 invalidates on commands/change, preset selection, and connection reset; directory.ts:61-88 and 95-145 repull/retry. packages/client/ui-skill/src/client/index.ts:143-146 deletes failed fetches and 250-255 invalidates on preset/plugin/connection changes.",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:10063-10065 returns whenever an entry exists; 10081-10084 inserts an empty command catalog on error; 10113-10117 stores an empty skill catalog on error. No commands/change, preset, plugin-manager, or connection-reset invalidation exists.",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-catalog",
+      "id": "SLASH-CATALOG-005",
+      "severity": "medium",
+      "surface": "skill grouping/collision semantics",
+      "title": "Skills are merged into the command list and cross-source duplicates are dropped instead of forming the independent skill source group",
+      "impact": "The Commands/Skills grouping and title behavior differ, same-name skill rows vanish, and keyboard positions do not match the two-source oracle model.",
+      "oracle_refs": "packages/client/ui-skill/src/client/index.ts:167-183 registers a separate `/` source named skill (order 2), filters names only, and packages/client/ui-input-trigger/src/client/MenuView.tsx:137-152 renders independent source groups.",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:16493-16517 appends deduplicated skills into the command vector; 16496-16498 drops a same-name skill before display.",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-catalog",
+      "id": "SLASH-CATALOG-006",
+      "severity": "high",
+      "surface": "typed filtering/ranking",
+      "title": "Typed-query fuzzy ranking is observably different from the oracle",
+      "impact": "The highlighted first row and every subsequent row can differ for typed queries, so Enter/Tab can select a different command.",
+      "oracle_refs": "packages/client/ui-commands/src/client/service.ts:250-251 uses TextSearchIndex over fuzzy [name,label]; packages/util/text-search/src/index.ts uses fuzzysort scores.",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:10812-10821 uses rust/crates/util/text-search, whose implementation is an admitted approximation of fuzzysort.",
+      "evidence": "textsearch-comparison.json / compare-textsearch.cjs. Concrete reproduction with names [model,big-model,model-list,mxoxdxexl], query `mdl`: oracle order [model,big-model,model-list,mxoxdxexl]; Rust order [model-list,model,big-model,mxoxdxexl]."
+    },
+    {
+      "lane": "slash-catalog",
+      "id": "SLASH-CATALOG-007",
+      "severity": "medium",
+      "surface": "icons",
+      "title": "Command icons are incomplete and permission uses the wrong artwork",
+      "impact": "The slash catalog is visually distinguishable from oracle even when the same host commands load; permission communicates the wrong glyph.",
+      "oracle_refs": "packages/client/ui-commands/src/client/presentation.ts:41-48 maps goal/plan/feedback/compact/permission/export; permission is PermissionIconFullAccessRegular. /file uses IconPaperclipOutlineRegular (apply.ts:305-308) and /model uses IconDataOutlineRegular (ui-model-selection/index.ts:130-133).",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:10893-10900 hard-codes permission to generic `shield-outline`; file/model rows are absent, and non-exactly-named built-ins receive no icon.",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-catalog",
+      "id": "SLASH-CATALOG-008",
+      "severity": "high",
+      "surface": "blocked/frozen states",
+      "title": "Blocked and frozen composer states do not suppress slash-trigger tracking",
+      "impact": "A menu can remain or reopen during submission/locked composer states that the oracle closes, and owner-blocked composers do not disable the launcher.",
+      "oracle_refs": "packages/client/ui-conversation/src/client/input/facade.ts:96-102 maps adjudicating/submitting/sending to frozen; 258-260 tracks with that tier; 498-500 force-tracks frozen on submit.",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:16234-16239 always passes GuardTier::Plain; 16441-16442 hard-codes blocked:false despite the native InputBar model supporting blocked.",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-catalog",
+      "id": "SLASH-CATALOG-009",
+      "severity": "medium",
+      "surface": "programmatic launcher",
+      "title": "The plus/command-menu launcher mutates the draft instead of opening a synthetic menu over the current selection",
+      "impact": "Clicking the plus button dirties user text, changes caret/revision and future submission behavior, unlike the oracle.",
+      "oracle_refs": "packages/client/ui-conversation/src/client/apply.ts:546-558 calls inputTriggers.toggleSource with a synthetic hit and the existing selection span.",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:11188-11212 appends whitespace plus `/` into the draft when no trigger is active.",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-catalog",
+      "id": "SLASH-CATALOG-010",
+      "severity": "medium",
+      "surface": "loading/empty group behavior",
+      "title": "Loading and empty behavior is collapsed into one aggregate state rather than independent source generations",
+      "impact": "When commands are ready but skills are pending (or vice versa), Rust presents the partial roster without the independent pending-group skeleton; users cannot tell that more rows are still loading and the visible group model differs from the oracle.",
+      "oracle_refs": "packages/client/ui-input-trigger/src/core/menu.ts:81-129 settles/fails groups independently; MenuView.tsx:137-152 hides empty ready groups and shows skeletons only for pending groups without retained rows.",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:16491-16492 ORs command and skill loading; 10855-10866 shows skeletons only when the combined row vector is empty.",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-catalog",
+      "id": "SLASH-CATALOG-011",
+      "severity": "medium",
+      "surface": "popup filtering residual",
+      "title": "The unused Rust popupSelect filtering core does not implement the oracle text-search contract",
+      "impact": "Even after popup integration, popup option filtering will rank/fold differently (for example full-width text and fuzzy ordering), affecting model/permission option selection.",
+      "oracle_refs": "packages/client/ui-commands/src/client/popup.ts:99-102 uses TextSearchIndex with fuzzy label and substring detail; packages/util/text-search width/diacritic/case folding is NFKC-based.",
+      "rust_refs": "rust/crates/client/ui-commands/src/units/u144b/mod.rs:218-355 hand-rolls search_fold/fuzzy_score and states that full NFKC is supplied elsewhere, but this path does not use that facade.",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-enter-execution",
+      "id": "D1",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "typed slash fallback does not strong-wait command catalog and can leak literal text as a prompt",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-enter-execution",
+      "id": "D2",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "claimed command mode does not suppress slash trigger detection in arguments",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-enter-execution",
+      "id": "D3",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "menu-open Enter is swallowed when there is no highlighted/ready row",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "slash-enter-execution",
+      "id": "D4",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "typed command dispatch clears draft before settlement and ignores admission misses",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "stats-pills-elapsed",
+      "id": "defect.fallback-decode-missing-start",
+      "severity": "fail",
+      "surface": "elapsed accounting fallback",
+      "title": "elapsed accounting fallback",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:219-228",
+      "evidence": ""
+    },
+    {
+      "lane": "stats-pills-elapsed",
+      "id": "defect.fallback-recursive-tool-time",
+      "severity": "fail",
+      "surface": "elapsed accounting fallback",
+      "title": "elapsed accounting fallback",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65; packages/client/ui-chat/src/client/conversation-nodes/tool.ts:14",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:128-140,197-205",
+      "evidence": ""
+    },
+    {
+      "lane": "stats-pills-elapsed",
+      "id": "defect.popover-trigger-toggle",
+      "severity": "fail",
+      "surface": "StatsPills/ContextMeter popover dismiss",
+      "title": "StatsPills/ContextMeter popover dismiss",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:703,786; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324,479",
+      "evidence": ""
+    },
+    {
+      "lane": "stats-pills-elapsed",
+      "id": "defect.popover-escape-scope",
+      "severity": "fail",
+      "surface": "StatsPills/ContextMeter popover dismiss",
+      "title": "StatsPills/ContextMeter popover dismiss",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46; packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:787-790; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:325-329",
+      "evidence": ""
+    },
+    {
+      "lane": "stop-click-cancel",
+      "id": "SCC-1",
+      "severity": "major",
+      "surface": "",
+      "title": "promptError surface completely unwired in GPUI composer; stop/send failures misrouted to transcript error rows",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71 (promptError self-selected)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:124-141 (toast copy rules)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:439-447 (Toast render)",
+        "packages/client/ui-conversation/src/client/apply.ts:262-266 (stop rejection swallowed; promptError is the only surface)"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16466 (toast: None hardcoded in composer facts)",
+        "rust/apps/dsh-gpui/src/main.rs:11166-11180 (stop_composer writes failure into runtime.error)",
+        "rust/apps/dsh-gpui/src/main.rs:17122-17127 (runtime.error rendered as transcript Row::Error)",
+        "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs (exact oracle port, dead code \u2014 no caller in rust/apps)",
+        "zero hits for prompt_error in rust/apps at b94d86436"
+      ],
+      "evidence": "['12-first-instance-auth-failure.png and 24-second-instance-post-submit.png: red transcript error rows render for control-plane failures', \"mock-server.log: empty (no model route available fleet-wide; streaming itself blocked by other lanes' defects)\"]"
+    },
+    {
+      "lane": "stop-render-oracle",
+      "id": "stop-svg-not-exact",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "shared cubic stop-fill path replaces oracle inline rect and raster output is not pixel-exact",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['svg-comparison.json', 'stop-svg-side-by-side.png', 'stop-svg-pixel-diff.json']"
+    },
+    {
+      "lane": "stop-render-oracle",
+      "id": "stop-tooltip-missing",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "no tooltip or Esc Esc shortcut presentation on either stop control",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['source-excerpts.txt', 'static-reference-counts.txt']"
+    },
+    {
+      "lane": "stop-render-oracle",
+      "id": "stop-accessibility-missing",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "clickable div plus hidden text does not provide oracle button aria-label/keyboard semantics",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['source-excerpts.txt', 'static-reference-counts.txt']"
+    },
+    {
+      "lane": "stop-render-oracle",
+      "id": "double-escape-unwired",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "fixed stop registration and EscapeShortcut have zero production references; plain Escape closes drawers",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['static-reference-counts.txt', 'source-excerpts.txt']"
+    },
+    {
+      "lane": "stop-render-oracle",
+      "id": "escape-helper-reset-generation-mismatch",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "dead helper fails to reset on invalid input and hardcodes generation zero",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['rust-shortcut-b94d864.rs', 'oracle-stop-shortcut.client.spec.ts']"
+    },
+    {
+      "lane": "stop-render-oracle",
+      "id": "runtime-primary-projection-incomplete",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "GPUI owner hardcodes blocked/access/attachment/upload inputs and approximates input phase",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": "['source-excerpts.txt']"
+    },
+    {
+      "lane": "streaming-autoscroll",
+      "id": "streaming-autoscroll-1",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "SA-1",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "streaming-autoscroll",
+      "id": "streaming-autoscroll-2",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "SA-2",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "streaming-autoscroll",
+      "id": "streaming-autoscroll-3",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "SA-3",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "streaming-autoscroll",
+      "id": "streaming-autoscroll-4",
+      "severity": "unclassified",
+      "surface": "",
+      "title": "SA-4",
+      "impact": "",
+      "oracle_refs": "",
+      "rust_refs": "",
+      "evidence": ""
+    },
+    {
+      "lane": "sync-session-multiclient",
+      "id": "SMC-001",
+      "severity": "critical",
+      "surface": "events / exactly-once live follow",
+      "title": "Rust Host session/follow can duplicate committed events and cannot detect sequence gaps",
+      "impact": "Desktop and web clients can render duplicate rows or apply duplicate projection/event side effects; missed events are silent, so clients diverge.",
+      "oracle_refs": "packages/api/session-controller/src/history/listener.ts:64-78 and 106-115 maintain nextExpectedSeq, drop already-covered events, and throw on skipped seq; packages/api/session-controller/src/web/controller.ts:47-76 opens a snapshot then consumes one listener queue.",
+      "rust_refs": "rust/apps/web/src/backend.rs:2294-2310 installs a LiveSession observer that forwards every committed event; append_events first calls forward_live_session_events at line 2352, appends at 2364-2366 (observer fires synchronously per rust/crates/core/session/src/units/u023a/mod.rs:759-763), then manually sends the same events again at 2386-2389. In addition the follow stream captures cursor once at backend.rs:3642-3645 and never advances it; the live emit at 3722-3727 only tests event.seq <= cursor, so duplicate seqs pass and skipped seqs are not rejected.",
+      "evidence": "runtime-result.json checks.rename_follow_events: after one session/rename of session A at seq 0, both independent session/follow clients received exactly two identical session/title frames with seqs [0,0]; exactly_once_each=false. control_baselines and follow_snapshots were otherwise true."
+    },
+    {
+      "lane": "sync-session-multiclient",
+      "id": "SMC-002",
+      "severity": "critical",
+      "surface": "events / control projection ownership",
+      "title": "Projection cell tokens are allocated independently by live attachments and Backend facades, causing cross-session aliasing and wrong/missing control frames",
+      "impact": "session/control baselines and deltas are not trustworthy with multiple sessions/clients; one client can receive another session's projection state or no update at all.",
+      "oracle_refs": "TypeScript projection state is keyed by the exact Session object; control publication resolves the exact Session for each projection event (packages/api/session-controller/src/control.ts:22-29,55-79).",
+      "rust_refs": "Live attachments allocate tokens from SessionProjectionRuntime.next_token (rust/crates/session/session-projection/src/integration.rs:156-165,235-253); tokens become registry session keys through token().to_string() (rust/crates/session/session-projection/src/units/u038a/mod.rs:1278-1304). BrowserBackend independently allocates tokens from its own next_projection_token, also starting at 1 (rust/apps/web/src/backend.rs:2139-2141,2181-2192), and supplies those tokens in BackendProjectionSession (backend.rs:1397-1404,2195-2207). Control-frame publication maps only the backend token-to-session map (backend.rs:2030-2053).",
+      "evidence": "runtime-result.json checks.control_projection_after_prompt: session A was prompted, but both independent session/control clients reported projection frames labeled sessionId smc-b-1795925019 (session B) for seqs 2,4,5,6,7,9; correct_session_frames_client1=0 and wrong_session_frames_client1>0. The test intentionally allocated the backend projection facade token for B before A after runtime attachment order A then B."
+    },
+    {
+      "lane": "sync-session-multiclient",
+      "id": "SMC-003",
+      "severity": "critical",
+      "surface": "desktop client event synchronization",
+      "title": "Native GPUI session/follow has no carrier reconnect supervision, and restart permanently poisons the replacement generation",
+      "impact": "The desktop client stops receiving durable prompt and assistant events while other clients continue, producing persistent multi-client divergence.",
+      "oracle_refs": "RemoteStream.restart increments a revision and aborts only the current physical generation (packages/api/gateway/src/client/remote-stream.ts:64-69); RemoteJournalStream.restart delegates to that supervisor (packages/api/gateway/src/client/journal-stream.ts:222-225). The oracle Session calls restart when paging is invalidated or assistant output needs rebaseline (packages/api/session-controller/src/client/sessions/session.ts:475,853).",
+      "rust_refs": "NativeSessionEventStream.open spawns exactly one follow task (rust/apps/dsh-gpui/src/remote.rs:859-877); follow terminates with gateway/internal on carrier disconnect (remote.rs:846-848) with no outer reconnect loop. restart() sends true to the single shared stop watch channel and then starts the replacement using a subscription to that same already-true channel (remote.rs:889-909), so the replacement exits immediately; the local comment admits full reconnect generation replacement is not implemented.",
+      "evidence": ""
+    },
+    {
+      "lane": "sync-session-multiclient",
+      "id": "SMC-004",
+      "severity": "critical",
+      "surface": "desktop client control reconnect",
+      "title": "Native GPUI control reconnect can deadlock while clearing projection stores",
+      "impact": "Session list/running/ownership projection state freezes in desktop after reconnect while web clients continue to update.",
+      "oracle_refs": "ClientSessions.handleConnected clears stores, resets list pull state, aborts projection reads, refreshes list/projections without holding a non-reentrant lock across user callbacks (packages/api/session-controller/src/client/sessions/manager.ts:731-751).",
+      "rust_refs": "Every control generation invokes sessions.handle_connected before the baseline (rust/apps/dsh-gpui/src/remote.rs:1722-1725). ClientSessions.handle_connected holds the manager std::sync::Mutex while calling store.clear (rust/crates/api/session-controller/src/units/u003/manager.rs:880-885). ProjectionValueStore.clear synchronously invokes listeners (u003/projections.rs:221-230,234-244). Every manager-owned store has an any-listener that calls manager.lock (u003/manager.rs:396-412). std::sync::Mutex is non-reentrant, so a non-empty store on reconnect deadlocks the control task.",
+      "evidence": ""
+    },
+    {
+      "lane": "sync-session-multiclient",
+      "id": "SMC-005",
+      "severity": "major",
+      "surface": "desktop client Host-event synchronization",
+      "title": "Native shell fragments one logical Host connection into independent per-stream websockets and does not repair Session state when the $events carrier is replaced",
+      "impact": "Desktop session roster and running/ownership state can remain stale indefinitely even though unrelated streams still work.",
+      "oracle_refs": "The client subscribes to the shared connection generation; on a ready generation it calls sessions.handleConnected(), restarts control, and starts it (packages/api/session-controller/src/client/index.ts:137-149). handleConnected explicitly repairs a re-established Host-event generation with queryable baselines (packages/api/session-controller/src/client/sessions/manager.ts:731-750).",
+      "rust_refs": "spawn_events_stream opens its own /api/remote.mux websocket only for $events (rust/apps/dsh-gpui/src/main.rs:2041-2074); session/control opens a separate websocket (rust/apps/dsh-gpui/src/remote.rs:1704-1717); every session/follow opens another (remote.rs:754-778). When the events socket is replaced, the shell itself comments that missed notifications cannot be replayed, but emits only a synthetic plugin-manager/changed (main.rs:2081-2089), not sessions.handle_connected or a Session-list repair.",
+      "evidence": ""
+    },
+    {
+      "lane": "sync-session-multiclient",
+      "id": "SMC-006",
+      "severity": "major",
+      "surface": "desktop client durable-event paging / rebaseline",
+      "title": "Desktop Host does not expose unary session/events, so native history paging and rebaseline reads fail with HTTP 404",
+      "impact": "Native desktop cannot read bounded durable event pages outside the opening follow snapshot; older-history paging and recovery after invalidation/rebaseline are broken even before the restart defect.",
+      "oracle_refs": "packages/api/session-controller/src/types.ts:461-481 defines the Session events page request; the oracle Remote service exposes session/events as a bounded passive history read used before follow/rebaseline.",
+      "rust_refs": "rust/apps/dsh-gpui/src/remote.rs:95-101 calls session/events for SessionEventStream paging, but rust/apps/dsh/src/desktop_remote.rs:707-749 omits session/events from ENDPOINTS even though neighboring prompt/rename/fork/projections endpoints are registered.",
+      "evidence": "runtime-result.json checks.duplicate_prompt_durable: POST /api/session/events on the freshly launched desktop Host returned HTTP 404 not found."
+    },
+    {
+      "lane": "sync-terminal-settings",
+      "id": "STS-001",
+      "severity": "critical",
+      "surface": "session event synchronization / stale client",
+      "title": "NativeSessionEventStream opens exactly one session/follow websocket generation. When the carrier disconnects or the Host ends the stream, follow() returns an error but the object never reconnects, never invokes the stored StreamFailureListener, and never marks a retryable carrier loss. dispose() also aborts without awaiting quiescence. A client therefore silently stops receiving session events and remains stale.",
+      "impact": "",
+      "oracle_refs": "packages/api/gateway/src/client/journal-stream.ts:223-241; packages/api/gateway/src/client/remote-stream.ts (reconnecting logical stream owner)",
+      "rust_refs": "rust/apps/dsh-gpui/src/remote.rs:846-857,859-877,918-924",
+      "evidence": "remote.rs:846 creates gateway/internal session/follow carrier disconnected; the error only leaves follow(). The failure listener field is never used in remote.rs. No loop surrounds open/follow. Oracle restart/dispose contract at journal-stream.ts:223-241 keeps one logical stream across replacement generations and awaits stream disposal plus the consumer."
+    },
+    {
+      "lane": "sync-terminal-settings",
+      "id": "STS-002",
+      "severity": "critical",
+      "surface": "session event stream restart",
+      "title": "restart() is functionally dead after first use/dispose. It sends true on the permanent self.stop watch channel, creates a fresh local stop channel and immediately discards it, then passes self.stop.subscribe() to the replacement task. Since self.stop remains true, the replacement follow loop exits at its first stop check. Errors from startup are explicitly discarded.",
+      "impact": "",
+      "oracle_refs": "packages/api/gateway/src/client/journal-stream.ts:223-225",
+      "rust_refs": "rust/apps/dsh-gpui/src/remote.rs:889-916",
+      "evidence": ""
+    },
+    {
+      "lane": "sync-terminal-settings",
+      "id": "STS-003",
+      "severity": "critical",
+      "surface": "session journal ordering, repair, assistant stream",
+      "title": "The native adapter appends SessionFollowFrame::Event directly and forwards AssistantStream directly. It does not validate assistant-stream revision contiguity, detect duplicate/overlapping durable events, detect sequence gaps, repair through a bounded Host page, reject a resumed snapshot behind the last applied cursor, or buffer older entries. bufferOlder is an explicit no-op.",
+      "impact": "",
+      "oracle_refs": "packages/api/session-controller/src/client/transport.ts:199-206,235-249; packages/api/gateway/src/client/journal-stream.ts:270-320",
+      "rust_refs": "rust/apps/dsh-gpui/src/remote.rs:803-824,883-887",
+      "evidence": ""
+    },
+    {
+      "lane": "sync-terminal-settings",
+      "id": "STS-004",
+      "severity": "critical",
+      "surface": "forwarded remote events / multi-client waterfall behavior",
+      "title": "One GPUI process opens at least three independent owner $events streams (general shell, permission/settings listener, and Models invalidation listener). All three filter for emit frames and provide no waterfall dispatch, cancellation handling, or $events/result call. The Host deliberately delivers each scoped waterfall to every owner event client; these duplicate native deliveries remain unanswered, so scoped remote events can hang until disconnect, and first-result/delegation semantics are not ",
+      "impact": "",
+      "oracle_refs": "packages/api/gateway/src/client/remote-events.ts:147-167,186-228; packages/api/gateway/src/index.ts:460-484",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:2041-2118,2261-2398; rust/apps/dsh-gpui/src/models_host.rs:252-331",
+      "evidence": ""
+    },
+    {
+      "lane": "sync-terminal-settings",
+      "id": "STS-005",
+      "severity": "high",
+      "surface": "terminal close/create race",
+      "title": "TerminalView::close in Rust detaches and immediately calls remote.close. Unlike the oracle it does not wait for an in-flight creation attempt. If close is pressed while create is still unresolved, close can reach the Host before allocation commits and report missing terminal; creation can then complete afterward, leaving a live orphaned terminal that this client removed from inventory.",
+      "impact": "",
+      "oracle_refs": "packages/api/terminal-controller/src/client/model.ts:308-320",
+      "rust_refs": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:693-721",
+      "evidence": ""
+    },
+    {
+      "lane": "sync-terminal-settings",
+      "id": "STS-006",
+      "severity": "high",
+      "surface": "terminal stale-client cleanup",
+      "title": "Rust dispose() only aborts tokens/tasks and returns; it does not await detached stream iterator/input-task quiescence. detach() aborts the connector JoinHandle and attachment token without tracking or joining the asynchronous cleanup. Consumers can therefore observe late frames or input completion after plugin unload, contrary to the oracle guarantee that dispose returns after active and previously detached stream iterators have closed.",
+      "impact": "",
+      "oracle_refs": "packages/api/terminal-controller/src/client/model.ts:327-331,334-347",
+      "rust_refs": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:723-760",
+      "evidence": ""
+    },
+    {
+      "lane": "sync-terminal-settings",
+      "id": "STS-007",
+      "severity": "medium",
+      "surface": "terminal input-control broadcast on drop",
+      "title": "TerminalAttachment::detach broadcasts state when the controlling attachment detaches, but Drop removes the follower/controller without that broadcast. The Rust public contract says dropping the attachment detaches it; other clients can therefore retain a stale writable/controller state if the owning integration drops rather than explicitly awaits detach.",
+      "impact": "",
+      "oracle_refs": "packages/api/terminal-controller/src/terminal.ts:110-118",
+      "rust_refs": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:780-825,827-844",
+      "evidence": ""
+    },
+    {
+      "lane": "terminal-basic",
+      "id": "D1",
+      "severity": "user-visible",
+      "surface": "",
+      "title": "discover_shells returns alphabetical order instead of default-first preference order",
+      "impact": "",
+      "oracle_refs": "packages/api/terminal-controller/src/shells.ts:70-77 \u2014 insertion-ordered Map over [preferred, ...found] keeps the configured/environment default first; documented 'installed shells with the default first'",
+      "rust_refs": "rust/crates/api/terminal-controller/src/units/u004b/shells.rs:129-139 \u2014 BTreeMap keyed by shell kind emits into_values() in alphabetical key order",
+      "evidence": "terminal/shells returned [{bash,/opt/homebrew/bin/bash},{zsh,/bin/zsh}] while terminal/create resolved the default shell to /bin/zsh; oracle would return zsh first"
+    },
+    {
+      "lane": "terminal-basic",
+      "id": "D2",
+      "severity": "lifecycle-correctness",
+      "surface": "",
+      "title": "close() does not await or own in-flight creation; terminal can survive a successful close",
+      "impact": "",
+      "oracle_refs": "packages/api/terminal-controller/src/index.ts:354-370 \u2014 close awaits owner.pending.get(id) then closes the committed terminal; index.ts:413-433 tracks pending for exactly this race",
+      "rust_refs": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:437-477 (close), 677-767 (allocate). No pending-tracking exists; close() reads terminals/allocations without the allocation_lock, returns Ok while create() is mid-spawn; allocate() then commits the terminal and monitor even though require_open fails afterwards \u2014 the terminal stays alive and visible in list/watch",
+      "evidence": ""
+    },
+    {
+      "lane": "terminal-basic",
+      "id": "D3",
+      "severity": "process-leak",
+      "surface": "",
+      "title": "post-spawn cancellation path drops the spawned process without termination; failed-allocation tracking missing entirely",
+      "impact": "",
+      "oracle_refs": "packages/api/terminal-controller/src/index.ts:546-567 \u2014 spawn() catch terminates the spawned handle through a tracked TerminalRetention allocation published in list() until cleanup completes",
+      "rust_refs": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:695-702 \u2014 after spawn_terminal succeeds, cancellation.throw_if_aborted() returns early with no terminate; owner.allocations is never inserted anywhere in the crate (write-only removals at lines 466-470, 594-598, 715-719)",
+      "evidence": ""
+    },
+    {
+      "lane": "terminal-basic",
+      "id": "D4",
+      "severity": "frame-stream-parity",
+      "surface": "",
+      "title": "newly attached follower receives an extra state frame the oracle never emits",
+      "impact": "",
+      "oracle_refs": "packages/api/terminal-controller/src/terminal.ts:96-103 \u2014 broadcastState() runs before followers.add(follower); the new follower only receives the snapshot baseline",
+      "rust_refs": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:238-254 \u2014 broadcast_state() runs after followers.insert(id), so the new follower gets a State frame immediately after its snapshot",
+      "evidence": ""
+    },
+    {
+      "lane": "terminal-basic",
+      "id": "D5",
+      "severity": "frame-stream-parity",
+      "surface": "",
+      "title": "TerminalAttachment Drop clears input controller without broadcasting the release",
+      "impact": "",
+      "oracle_refs": "packages/api/terminal-controller/src/terminal.ts:111-121 \u2014 the finally path always broadcasts when the controller resets, so other attachments observe writable/state change",
+      "rust_refs": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:827-841 \u2014 Drop removes follower and clears controller but never calls broadcast_state()",
+      "evidence": ""
+    },
+    {
+      "lane": "terminal-basic",
+      "id": "D6",
+      "severity": "ordering-parity",
+      "surface": "",
+      "title": "terminal roster/list ordering is nondeterministic HashMap iteration instead of insertion order",
+      "impact": "",
+      "oracle_refs": "packages/api/terminal-controller/src/index.ts:178-183 \u2014 insertion-ordered Map: terminals in creation order, then allocations",
+      "rust_refs": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:992-1020 \u2014 list_from_owners collects HashMap values; watch stream ordering varies per process",
+      "evidence": ""
+    },
+    {
+      "lane": "terminal-lifecycle",
+      "id": "TL-D1",
+      "severity": "critical",
+      "surface": "",
+      "title": "Closing during creation can orphan a committed terminal",
+      "impact": "A shell the user closed remains running, appears in the host roster/quota, and is reclaimed only by unattended cleanup if at all.",
+      "oracle_refs": "packages/api/terminal-controller/src/index.ts:354-369 records closedIds then awaits owner.pending before closing; index.ts:413-432 publishes pending allocations and only returns after requireOpen; packages/api/terminal-controller/src/client/model.ts:308-320 awaits this.creation before remote.close",
+      "rust_refs": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:137-143 has no pending map; controller.rs:437-477 close never waits for creation; once close marks closedIds during allocation, controller.rs:710-764 can commit/insert the terminal before requireOpen and neither removes nor terminates it when requireOpen fails; rust/crates/api/terminal-controller/src/units/u004c/model.rs:693-720 close has no creation wait",
+      "evidence": "16 overlapping create/close probes produced 7 surviving running terminals. In race-0/1/4/5 terminal/create itself returned terminal/unavailable \"Terminal was closed in this Session\" yet terminal/list contained the running terminal, proving close did not join allocation cleanup."
+    },
+    {
+      "lane": "terminal-lifecycle",
+      "id": "TL-D2",
+      "severity": "critical",
+      "surface": "",
+      "title": "Pending/failed allocation lifecycle and quota accounting are missing",
+      "impact": "Terminal limit/list semantics diverge and failed startup resources can escape ownership.",
+      "oracle_refs": "packages/api/terminal-controller/src/index.ts:409-410 counts terminals+pending+allocations; index.ts:536-568 publishes failed allocation state and cleans it through TerminalRetention; index.ts:364-367 closes allocations before removal",
+      "rust_refs": "controller.rs:141 allocations is only HashMap<WebTerminalId, WebTerminalInfo>, no cleanup owner; no insertion site exists; controller.rs:695-700 returns spawn errors directly; controller.rs:465-470 removes allocation metadata without cleanup; controller.rs:658-668 capacity omits pending creations",
+      "evidence": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "lane": "terminal-lifecycle",
+      "id": "TL-D3",
+      "severity": "critical",
+      "surface": "",
+      "title": "Session-owner disposal drops terminals before cleanup success, making failures unretryable",
+      "impact": "A failed cleanup permanently orphans the process and removes it from list/roster even though it may still run.",
+      "oracle_refs": "packages/api/terminal-controller/src/index.ts:386-402 keeps owner state, disposes all terminals/allocations, and only clears/removes the owner after successful cleanup",
+      "rust_refs": "controller.rs:573-599 removes the owner and drains terminals before disposal, then clears allocations without disposing them; errors are returned after ownership is already lost",
+      "evidence": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "lane": "terminal-lifecycle",
+      "id": "TL-D4",
+      "severity": "major",
+      "surface": "",
+      "title": "Retry after terminal-list failure reuses the cached failure",
+      "impact": "Oracle rediscovers the terminal; Rust repeats the stale failure and the tab cannot recover.",
+      "oracle_refs": "packages/api/terminal-controller/src/client/model.ts:124-151 computes retry from the non-idle phase and calls inventory.read(retry), forcing a replacement list request",
+      "rust_refs": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:221-239 always calls inventory.read(false); inventory.rs:73-80 returns the cached failure when refresh is false",
+      "evidence": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "lane": "terminal-lifecycle",
+      "id": "TL-D5",
+      "severity": "major",
+      "surface": "",
+      "title": "New terminal after exit/closure opens an additional tab instead of replacing the ended tab",
+      "impact": "Oracle replaces the corpse in place and its close path cleans the retained record; Rust accumulates exited tabs/retained terminals, which also count toward the terminal limit.",
+      "oracle_refs": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-34 creates the New terminal action with openTab('terminal', { replaceTab: true }); terminal.tsx:53-64 uses it for ended terminals",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:13513-13529 calls open_terminal(None); main.rs:11246-11260 always mints and opens a fresh additional tab",
+      "evidence": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "lane": "terminal-lifecycle",
+      "id": "TL-D6",
+      "severity": "major",
+      "surface": "",
+      "title": "Missing-terminal empty state and replacement action are absent from the GPUI body",
+      "impact": "Oracle shows the localized unavailability message and a New terminal button; Rust falls through to the normal blank terminal surface with only bottom error text and no in-place recovery action.",
+      "oracle_refs": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:36-45 returns a dedicated centered icon/message/New terminal empty state for missingTerminal before rendering the screen",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs has no missingTerminal or terminal-new-missing reference; the generic implementation at rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:263-302 is not referenced by main.rs",
+      "evidence": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "lane": "terminal-lifecycle",
+      "id": "TL-D7",
+      "severity": "major",
+      "surface": "",
+      "title": "Agent-terminal roster removal bypasses close-handler cleanup and leaves client attachments mounted",
+      "impact": "Oracle removes the binding/view and joins cleanup through the close path. Rust drops the presentation without invoking its detach callback, so the controller view can remain mounted with its stream/attachment and binding state leaked.",
+      "oracle_refs": "packages/client/ui-sidebar-terminal/src/client/index.ts:116-125 closes ended agent-terminal tabs through sidebarRight.closeIn; packages/client/ui-sidebar-right/src/client/service.ts:453-464 invokes the registered close handler, and ui-sidebar-terminal/index.ts:76-78 routes that to webTerminals.close",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:11790-11821 deletes layout rows and cache entries directly; it never calls service.close or presentation.unmount before removing TerminalPresentation",
+      "evidence": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "lane": "terminal-lifecycle",
+      "id": "TL-D8",
+      "severity": "minor",
+      "surface": "",
+      "title": "Focused terminal renders two overlapping cursor blocks, one with unscaled hard-coded metrics",
+      "impact": "Two translucent blocks overlap/darken and diverge in position or size when terminal font scaling changes, unlike the oracle's single xterm cursor.",
+      "oracle_refs": "packages/client/ui-sidebar-terminal/src/client/terminal.module.css:11-19 styles xterm's single cursor; terminal.tsx uses xterm's measured geometry",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:13574-13588 adds one cursor inside screen_rows using hard-coded 7.8/18 metrics; main.rs:13619-13636 adds a second outer cursor using scaled metrics",
+      "evidence": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "lane": "terminal-lifecycle",
+      "id": "TL-D9",
+      "severity": "minor",
+      "surface": "",
+      "title": "Host terminal list order is nondeterministic",
+      "impact": "Roster ordering and the order in which Agent terminal tabs auto-open can change nondeterministically, unlike the oracle.",
+      "oracle_refs": "packages/api/terminal-controller/src/index.ts:178-183 reads JavaScript Map values in insertion/publication order",
+      "rust_refs": "controller.rs:140 stores terminals in std::collections::HashMap and controller.rs:1004-1010 iterates its unordered values for list/watch publication",
+      "evidence": "Sequential creates order-a/order-b/order-c were listed as order-b/order-c/order-a in the confirming probe run."
+    },
+    {
+      "lane": "thinking-rows-oracle",
+      "id": "D1",
+      "severity": "major",
+      "surface": "streaming Think row state propagation",
+      "title": "Streaming reasoning can never enter running state in the production flat GPUI transcript. It uses settled first-line behavior and never exposes the running visual/state transition.",
+      "impact": "",
+      "oracle_refs": "ReasoningRow.tsx:49-67,86-102 consumes running; streaming summaries use latestCompletedParagraphFirstLine and rows carry data-state=running",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:87-91 Row::Reasoning has no running field; 517-532 drops BrowserAssistantRow.status for reasoning; 1496-1509 hard-codes running=false",
+      "evidence": ""
+    },
+    {
+      "lane": "thinking-rows-oracle",
+      "id": "D2",
+      "severity": "major",
+      "surface": "Think row shimmer, icon/state chrome, streaming clipping, font metrics",
+      "title": "The Think header is visually/statically different in both running and expanded states: no moving shimmer, incorrect running color treatment, no chevron-up/hover disclosure affordance, wrong streaming overflow treatment, and no font-delta sizing.",
+      "impact": "",
+      "oracle_refs": "DisclosureRow.tsx:74-84,114-117 chevron/hover/open states and nested active TextShimmer; TextShimmer.tsx:37-55 decorative sweep; TextShimmer.module.css:34-77 1.5s moving mask; ReasoningRow.module.css:6-9,59-70 streaming fade/no ellipsis and delta-sized collapsed height",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:151-194 uses a static deep-diving/shimmer color, always renders think-outline, keeps text_ellipsis while running, and uses fixed 24/13/20 metrics; no TextShimmer equivalent is invoked",
+      "evidence": ""
+    },
+    {
+      "lane": "thinking-rows-oracle",
+      "id": "D3",
+      "severity": "major",
+      "surface": "nested Think disclosure reset when a Turn folds",
+      "title": "A manually expanded Think row stays expanded after its parent process is folded and reopened, violating the oracle reset semantics.",
+      "impact": "",
+      "oracle_refs": "ReasoningRow.tsx:44 documents enclosing-Turn reset; ChatNodeSeat.tsx:122-130 increments disclosureReset when process content hides/collapses",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:17203-17237 stores reasoning:<seq> in process_open_rows and never removes/resets it when the enclosing turn is folded",
+      "evidence": ""
+    },
+    {
+      "lane": "thinking-rows-oracle",
+      "id": "D4",
+      "severity": "major",
+      "surface": "stopped/failed Turn process always-open invariant",
+      "title": "Stopped, interrupted, and failed turns can be folded/collapsed in GPUI even though the oracle forbids folding them and disables the collapse control.",
+      "impact": "",
+      "oracle_refs": "contract/turn-process.ts:49-58 makes live, aborted, interrupted, and error turns always open; TurnProcessNodeView.tsx:19,45 disables collapse when not collapsible",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:16940-16970 filters process rows for every completed turn range with no end-reason exception; 17197-17237 gives every Row::TurnStatus a toggle; transcript.rs:1893-1940 always renders a chevron/click target when interaction exists",
+      "evidence": ""
+    },
+    {
+      "lane": "thinking-rows-oracle",
+      "id": "D5",
+      "severity": "major",
+      "surface": "running status shimmer, numeric stability, and divider visibility",
+      "title": "The running-turn row lacks the moving shimmer, may show digit jitter from proportional numerals, and displays the horizontal divider in states where the oracle hides it.",
+      "impact": "",
+      "oracle_refs": "RunningStatus.tsx:41-45 wraps the elapsed label in active TextShimmer; ChatView.module.css:224-228 assigns deep-diving shimmer, 249-257 keeps the divider opacity 0 unless the preceding visible row qualifies, 276-279 requires tabular-nums",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u126a/running.rs:55-85 renders plain text with no shimmer or tabular-number font feature; 66-73 draws the divider unconditionally",
+      "evidence": ""
+    },
+    {
+      "lane": "thinking-rows-oracle",
+      "id": "D6",
+      "severity": "major",
+      "surface": "running elapsed freeze while disconnected/paused",
+      "title": "Elapsed time continues advancing during connection loss instead of freezing at the last observable duration.",
+      "impact": "",
+      "oracle_refs": "RunningStatus.tsx:10-32 accepts paused and skips clock updates while the client cannot observe the session; ChatFlow.tsx:32-34,96-97 supplies disconnected/connecting as paused",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u126a/running.rs:42-48 has no paused input; rust/apps/dsh-gpui/src/main.rs:16984-16989 always injects the current wall-clock time and the clock notification path has no connection pause state",
+      "evidence": ""
+    },
+    {
+      "lane": "thinking-rows-oracle",
+      "id": "D7",
+      "severity": "major",
+      "surface": "running whale animation",
+      "title": "The whale is a static first PNG frame rather than the oracle animated tail.",
+      "impact": "",
+      "oracle_refs": "RunningWhaleTail.tsx:6-18 and ChatView.module.css:292-317 use the APNG as an animated mask with static SVG fallback",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u126a/running.rs:27-38 passes the APNG directly to gpui::img; gpui-0.2.2 src/elements/img.rs:634-689 only expands animation frames for GIF/WebP, while PNG falls through to one decoded frame",
+      "evidence": ""
+    },
+    {
+      "lane": "thinking-rows-oracle",
+      "id": "D8",
+      "severity": "major",
+      "surface": "Turn collapse presentation policy and generation-aware open state",
+      "title": "Completed-turn collapse state transitions do not follow user presentation preferences or the oracle generation model; verbose/no-fold and folded-reply choices do not affect the flat transcript.",
+      "impact": "",
+      "oracle_refs": "presentation-policy.ts:13-22,47-53 makes verbose mode disable completed-turn folding and exposes foldedReplies/collapse timing; stores.ts:28-44 keys the reader choice by turn plus answerStep generation; ChatNodeSeat.tsx:61-117 derives always-open/interleaved/final-reply behavior",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:5752-5773 and 5865-5887 read preferences only into settings rows; the transcript pipeline at 16940-16970 unconditionally applies simplified hiding, with no policy, answerStep generation, interleaved-input, or folded-reply semantics",
+      "evidence": ""
+    },
+    {
+      "lane": "thinking-rows-oracle",
+      "id": "D9",
+      "severity": "minor",
+      "surface": "completed Turn footer micro-transition and primitive shimmer implementation",
+      "title": "State transitions are abrupt and the shared shimmer primitive itself is not oracle-equivalent even where a future caller uses it.",
+      "impact": "",
+      "oracle_refs": "TurnProcessNodeView.module.css:15-18,30-40,57-61 animates color and chevron rotation over 100ms; TextShimmer.module.css:34-77 translates opposed sweep/highlight masks in 48 steps",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1893-1940 swaps chevron rotation/hover color immediately; rust/crates/client/ui-primitives/src/units/u131b/controls.rs:524-555 is unused by chat rows and implements only an opacity pulse rather than a moving sweep",
+      "evidence": ""
+    },
+    {
+      "lane": "tool-rows-oracle",
+      "id": "TOOLROWS-001",
+      "severity": "critical",
+      "surface": "trajectory/activity ledger integration",
+      "title": "GPUI executable does not integrate the Trajectory conversation view at all.",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-trajectory/src/client/index.ts:80-114",
+      "rust_refs": "rust/apps/dsh-gpui/Cargo.toml:12-44; no trajectory match in rust/apps/dsh-gpui at central commit",
+      "evidence": ""
+    },
+    {
+      "lane": "tool-rows-oracle",
+      "id": "TOOLROWS-002",
+      "severity": "major",
+      "surface": "chat nested tool rows",
+      "title": "Nested subcalls are flattened and lose the oracle nested bordered container geometry.",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-100; ToolCallTree.module.css:1-11",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:453-467 and 1658-1662",
+      "evidence": ""
+    },
+    {
+      "lane": "tool-rows-oracle",
+      "id": "TOOLROWS-003",
+      "severity": "major",
+      "surface": "chat nested tool identity",
+      "title": "Reconstructed exact tool blocks hard-code parent_call_id to None and sub_calls to empty, corrupting nested-call semantics.",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-100; packages/client/ui-tool/src/client/tool/models/tool-call-model.ts:396-405",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1439-1455 and 1464-1469",
+      "evidence": ""
+    },
+    {
+      "lane": "tool-rows-oracle",
+      "id": "TOOLROWS-004",
+      "severity": "major",
+      "surface": "generic tool row disclosure affordance",
+      "title": "Collapsed rows lack the oracle hover/focus down-chevron preview and hover color transition.",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-primitives/src/DisclosureRow.tsx:74-83; DisclosureRow.module.css:42-50 and 103-119; packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:459-477",
+      "rust_refs": "rust/crates/client/ui-tool/src/units/u127a/render.rs:1203-1228 and 1209-1430",
+      "evidence": ""
+    },
+    {
+      "lane": "tool-rows-oracle",
+      "id": "TOOLROWS-005",
+      "severity": "major",
+      "surface": "tool row error/stopped state color",
+      "title": "Rust applies error/warning color to the whole row icon/title; oracle colors only the summary segment.",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:310-318; ToolRow.module.css:165-173",
+      "rust_refs": "rust/crates/client/ui-tool/src/units/u127a/render.rs:1203-1228",
+      "evidence": ""
+    },
+    {
+      "lane": "tool-rows-oracle",
+      "id": "TOOLROWS-006",
+      "severity": "major",
+      "surface": "single-file tool expansion body",
+      "title": "Rust exposes raw input JSON for single-file rows that the oracle suppresses.",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx:71-75",
+      "rust_refs": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:75-98",
+      "evidence": ""
+    },
+    {
+      "lane": "tool-rows-oracle",
+      "id": "TOOLROWS-007",
+      "severity": "major",
+      "surface": "terminal-backed tool state",
+      "title": "Nonzero/failed terminal completion is not promoted to row error state in Rust assembly.",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx:50-58",
+      "rust_refs": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:85-98",
+      "evidence": ""
+    },
+    {
+      "lane": "tool-rows-oracle",
+      "id": "TOOLROWS-008",
+      "severity": "major",
+      "surface": "tool row expansion persistence",
+      "title": "Expansion keys include row seq, which changes when a running call receives its result, so manual expansion is lost.",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-chat/src/client/chat/use-disclosure.ts:11-22; packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:86-99",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:17197-17218; rust/crates/client/ui-chat/src/units/u115a/transcript.rs:453-458",
+      "evidence": ""
+    },
+    {
+      "lane": "tool-rows-oracle",
+      "id": "TOOLROWS-009",
+      "severity": "major",
+      "surface": "whole-turn process disclosure",
+      "title": "Rust renders process chevrons/interaction for every TurnStatus row without the oracle hasContent/canCollapse gate.",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx:20-48",
+      "rust_refs": "rust/apps/dsh-gpui/src/main.rs:17197-17218; rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1893-1909",
+      "evidence": ""
+    },
+    {
+      "lane": "upload-gates-retry",
+      "id": "UPG-1",
+      "severity": "critical",
+      "surface": "composer upload intake, staged rail, send gate, retry controls",
+      "title": "composer upload intake, staged rail, send gate, retry controls",
+      "impact": "",
+      "oracle_refs": [
+        "apps/web/tests/file-upload-round.e2e.ts:223-281",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:99-104,247-277,381-406,471-483,522-528",
+        "packages/client/ui-conversation/src/client/service.ts:335-365,382-459"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16425-16474",
+        "rust/apps/dsh-gpui/src/main.rs:16543-16553",
+        "rust/apps/dsh-gpui/src/main.rs:969-974,1003-1009"
+      ],
+      "evidence": "The GPUI composer constructs attachment_count=0, upload_denied=true, file_intake_available=false, uploads_pending=false; its slot renderer has no InputBarSlot::Attachments arm; prompt echo and prompt wire content are always attachments Vec::new()/single text part. Exact-commit grep found no ConversationController, create_drafts, retry_file_upload, or file_uploads use in rust/apps/dsh-gpui/src."
+    },
+    {
+      "lane": "upload-gates-retry",
+      "id": "UPG-2",
+      "severity": "major",
+      "surface": "owner/principal permission behavior for prompt/cancel/upload",
+      "title": "owner/principal permission behavior for prompt/cancel/upload",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-conversation/README.md:103",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:60-65,247-249,277"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:1426-1465",
+        "rust/apps/dsh-gpui/src/main.rs:16459-16463"
+      ],
+      "evidence": "Oracle reads Session-scope useAccess for session/prompt, session/cancel, and fileUploads/upload. GPUI comments say explicit access maps enable owner/viewer projection, but session_access contains workspace/rename/fork endpoints only; no prompt/cancel/upload entries. Composer facts then hard-code prompt_denied=false,cancel_denied=false,upload_denied=true."
+    },
+    {
+      "lane": "upload-gates-retry",
+      "id": "UPG-3",
+      "severity": "major",
+      "surface": "image draft failure state must block submission rather than downgrade inline",
+      "title": "image draft failure state must block submission rather than downgrade inline",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:252-264,276-283"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:483-493"
+      ],
+      "evidence": "Oracle imageReceipts includes every image draft that has any upload state and calls uploadFor, which throws unless that state is ready. Rust uses ready_receipt and otherwise encodes inline, so uploading/error upload states are indistinguishable from intentionally uploadless subagent-continuation images."
+    },
+    {
+      "lane": "upload-gates-retry",
+      "id": "UPG-4",
+      "severity": "major",
+      "surface": "retry/supersession stale progress isolation",
+      "title": "retry/supersession stale progress isolation",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:382-399"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:704-743,827-839"
+      ],
+      "evidence": "Oracle progress first verifies this.fileUploadOperations.get(id)?.controller === controller. Rust progress closure checks only that the attachment id still has an upload entry; it does not verify that its cancellation token is still the current operation."
+    },
+    {
+      "lane": "upload-gates-retry",
+      "id": "UPG-5",
+      "severity": "major",
+      "surface": "successful prompt acceptance and attachment ownership/echo lifecycle",
+      "title": "successful prompt acceptance and attachment ownership/echo lifecycle",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:221-237,285-319,508-530"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:448-506",
+        "rust/apps/dsh-gpui/src/main.rs:969-974"
+      ],
+      "evidence": "Oracle registers local echo before serialization, carries attachment preview/file refs in beginSubmission, races Host acceptance, treats acceptance as success, seeds durable image cache on observed retirement, and releases/revokes attachments exactly once. Rust service explicitly defers echo placement, has no acceptance race/retirement transaction, and the actual app always registers attachments: Vec::new() with on_retire: None."
+    },
+    {
+      "lane": "upload-gates-retry",
+      "id": "UPG-6",
+      "severity": "minor",
+      "surface": "composer disposal quiescence",
+      "title": "composer disposal quiescence",
+      "impact": "",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:194-205"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:686-702"
+      ],
+      "evidence": "Oracle disposal aborts controllers, awaits every pending upload operation, clears the queue/attachments/uploads, and revokes previews. Rust synchronously aborts/drains/clears but never awaits the spawned upload tasks."
+    },
+    {
+      "lane": "usage-panel-dismiss",
+      "id": "D1",
+      "severity": "major",
+      "surface": "",
+      "title": "No outside-pointer dismissal of the turn usage panel",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:40 (useDismissOnOutsidePointer, pointerdown outside trigger+portal closes) and lines 49-58 (capture-phase outside click closes)",
+      "rust_refs": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:202-260 (render_turn_usage_panel has no on_mouse_down_out) and rust/apps/dsh-gpui/src/main.rs:17294-17301 (only close paths are trigger re-click and session switch at 8802/9961/17441)",
+      "evidence": ""
+    },
+    {
+      "lane": "usage-panel-dismiss",
+      "id": "D2",
+      "severity": "major",
+      "surface": "",
+      "title": "No Escape dismissal of the turn usage panel",
+      "impact": "",
+      "oracle_refs": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:44-48 (keydown Escape closes)",
+      "rust_refs": "no Escape handling anywhere in the usage path; main.rs:5842 close_stats_popover_on_escape covers only composer dock stats and is itself dead code (never registered as a listener); usage trigger action_control (controls.rs:30-35) handles only enter/space",
+      "evidence": ""
+    },
+    {
+      "lane": "usage-panel-dismiss",
+      "id": "D3",
+      "severity": "moderate",
+      "surface": "",
+      "title": "Multiple usage panels open simultaneously; no sibling exclusion",
+      "impact": "",
+      "oracle_refs": "capture-phase outside click closes any open dialog before a sibling trigger activates (stat-dialog.ts:49-58) -> effectively one dialog at a time",
+      "rust_refs": "usage_open_turns is a BTreeSet<u32> (main.rs:3295); opening turn B leaves turn A open; only eviction is MAX_RESIDENT_TURN_TAILS=256 resource cap (main.rs:320, 17297-17302)",
+      "evidence": ""
+    },
+    {
+      "lane": "usage-panel-dismiss",
+      "id": "D4",
+      "severity": "moderate",
+      "surface": "",
+      "title": "Panel placement lacks viewport clamping, flip fallbacks, and scroll",
+      "impact": "",
+      "oracle_refs": "stat-dialog.module.css: CSS anchor positioning with 5 position-try fallbacks, 12px viewport insets, max-height with overflow scroll",
+      "rust_refs": "usage.rs:245-249 fixed absolute bottom 36px left 0; no clamping, no flip, no max-height/scroll",
+      "evidence": ""
+    },
+    {
+      "lane": "workspace-rows-icons",
+      "id": "folder-active-color-rule",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'folder-active-color-rule', 'status': 'fail', 'oracle': 'Rows.tsx:204 uses containsCurrentDescendant || (group.expanded && group.containsCurrent)', 'rust",
+      "impact": "",
+      "oracle_refs": "Rows.tsx:204 uses containsCurrentDescendant || (group.expanded && group.containsCurrent)",
+      "rust_refs": "rust-u165c-view.rs:1630-1634 uses group.contains_current || contains_current_descendant",
+      "evidence": ""
+    },
+    {
+      "lane": "workspace-rows-icons",
+      "id": "hover-folder-to-chevron-and-actions-reveal",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'hover-folder-to-chevron-and-actions-reveal', 'status': 'fail', 'oracle': 'Rows.module.css:156-162 hover swaps folder for chevron; :266-270 reveals proje",
+      "impact": "",
+      "oracle_refs": "Rows.module.css:156-162 hover swaps folder for chevron; :266-270 reveals project actions; Rows.tsx:231-257 renders those controls",
+      "rust_refs": "rust-u165c-view.rs:1649-1668 and 1693-1699 use .hidden() then only set visibility=Visible on group hover",
+      "evidence": ""
+    },
+    {
+      "lane": "workspace-rows-icons",
+      "id": "expanded-chevron-size-rotation-motion",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'expanded-chevron-size-rotation-motion', 'status': 'fail', 'oracle': 'artwork.ts:42 triangle-right-fill default size 14; Rows.tsx:231-233 applies no size",
+      "impact": "",
+      "oracle_refs": "artwork.ts:42 triangle-right-fill default size 14; Rows.tsx:231-233 applies no size override; Rows.module.css:164-171 rotates 90deg with a 150ms transition",
+      "rust_refs": "rust-u165c-view.rs:1663-1668 renders size 16 and radians(if expanded { 90.0 } else { 0.0 }) with no transition",
+      "evidence": ""
+    },
+    {
+      "lane": "workspace-rows-icons",
+      "id": "tree-indent-and-section-spacing",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'tree-indent-and-section-spacing', 'status': 'fail', 'oracle': 'WorkspaceBrowser.tsx:520 puts depth*12px in --dsh-workspace-indent on the whole group sec",
+      "impact": "",
+      "oracle_refs": "WorkspaceBrowser.tsx:520 puts depth*12px in --dsh-workspace-indent on the whole group section; Rows.module.css:11 inherits it in both row types; WorkspaceBrowser.module.css:467-468 applies 4px only between sibling group sections",
+      "rust_refs": "rust-u165c-view.rs:1413-1418 gives even the first root section mt=4; :1471-1474 passes depth+1 to session rows; :1574-1576 and :1103-1105 compute row padding from those differing depths",
+      "evidence": ""
+    },
+    {
+      "lane": "workspace-rows-icons",
+      "id": "session-row-base-geometry",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'session-row-base-geometry', 'status': 'fail', 'oracle': 'Rows.module.css:1-16 shared radius-md(12px), padding 0 8px, paint-inset border/background-clip;",
+      "impact": "",
+      "oracle_refs": "Rows.module.css:1-16 shared radius-md(12px), padding 0 8px, paint-inset border/background-clip; :123-130 session gap 0 and title margin 0 12px 0 label-gap",
+      "rust_refs": "rust-u165c-view.rs:1097-1107 uses radius::SM(8px), pr=9, gap=6; :1135-1139 title mr=6; no paint-inset border/background-clip equivalent",
+      "evidence": ""
+    },
+    {
+      "lane": "workspace-rows-icons",
+      "id": "session-resting-trailing-content",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'session-resting-trailing-content', 'status': 'fail', 'oracle': 'Rows.tsx:650-662 renders compact pending label or relative time, trailing seats, and one",
+      "impact": "",
+      "oracle_refs": "Rows.tsx:650-662 renders compact pending label or relative time, trailing seats, and one pinned indicator; Rows.module.css:287-297 lays out the resting strip",
+      "rust_refs": "rust-u165c-view.rs:1135-1214 never reads updated_at and has no time/pending trailing label; it appends hardcoded pin/archive controls and then a second pin-fill indicator for pinned rows",
+      "evidence": ""
+    },
+    {
+      "lane": "workspace-rows-icons",
+      "id": "session-hover-action-strip",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'session-hover-action-strip', 'status': 'fail', 'oracle': 'Rows.tsx:664-678 renders contextMenu.button first then sidebar.workspaces.session.row.action e",
+      "impact": "",
+      "oracle_refs": "Rows.tsx:664-678 renders contextMenu.button first then sidebar.workspaces.session.row.action entries; Rows.module.css:303-324 hover/menu/keyboard focus swaps resting content for actions; :438-458 buttons are 24x24 with -4px margins and 14px glyphs; PinSession.tsx/ArchiveSession.tsx access-gate entries",
+      "rust_refs": "rust-u165c-view.rs:1140-1201 hardcodes archive then pin as always-visible 20x20 buttons without negative margins, omits the context-menu ellipsis and slot composition, and performs no pin/archive access check",
+      "evidence": ""
+    },
+    {
+      "lane": "workspace-rows-icons",
+      "id": "search-result-row-geometry",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'search-result-row-geometry', 'status': 'fail', 'oracle': 'Rows.module.css:32-48 search rows are column flex, min-height 48, radius-lg(16), padding 4px 9",
+      "impact": "",
+      "oracle_refs": "Rows.module.css:32-48 search rows are column flex, min-height 48, radius-lg(16), padding 4px 9px after paint inset; :60-109 title line and metadata line have separate roles/sizes",
+      "rust_refs": "rust-u165c-view.rs:2401-2465 makes one row flex with radius::SM(8), px=12, py=6, and places workspace text on the title line; snippet is a secondary text child",
+      "evidence": ""
+    },
+    {
+      "lane": "workspace-rows-icons",
+      "id": "drag-insert-marker-chevron",
+      "severity": "fail",
+      "surface": "",
+      "title": "{'id': 'drag-insert-marker-chevron', 'status': 'fail', 'oracle': 'Rows.module.css:354-394 and browser-styles.client.spec.ts:100-119 require a 12px strip with tw",
+      "impact": "",
+      "oracle_refs": "Rows.module.css:354-394 and browser-styles.client.spec.ts:100-119 require a 12px strip with two diagonal chevron strokes joined to a 2px rule",
+      "rust_refs": "rust-u165c-view.rs:1344-1358 explicitly draws only a 2px bar because GPUI lacks multi-gradient paint",
+      "evidence": ""
+    }
+  ],
+  "artifact_constraints": "Mach-O helpers, target dirs, node_modules, payload caches, and files over 20MiB were excluded before commit; screenshots/logs/JSON retained"
+}

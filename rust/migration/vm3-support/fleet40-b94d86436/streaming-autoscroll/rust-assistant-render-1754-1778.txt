@@ -1,0 +1,25 @@
+  1754	                .gap(px(6.0))
+  1755	                .child(stack)
+  1756	                .into_any_element()
+  1757	        }
+  1758	        Row::Assistant { text, .. } => div()
+  1759	            .flex()
+  1760	            .flex_col()
+  1761	            .gap(px(16.0))
+  1762	            .min_w_0()
+  1763	            .text_color(c.alias_label_primary)
+  1764	            .text_size(px(14.0))
+  1765	            .line_height(px(24.0))
+  1766	            .child(markdown_document(text, None, cx))
+  1767	            .into_any_element(),
+  1768	        Row::Reasoning {
+  1769	            seq,
+  1770	            text,
+  1771	            language,
+  1772	            ..
+  1773	        } => reasoning_row(*seq, text, language, process, cx),
+  1774	        Row::Process {
+  1775	            title,
+  1776	            running,
+  1777	            activity: process_activity,
+  1778	            ..

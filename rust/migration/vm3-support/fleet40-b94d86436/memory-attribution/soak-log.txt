@@ -1,0 +1,100 @@
+2026-11-29T04:15:22Z launching /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui
+c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a  /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui
+binary mtime: Nov 28 19:47:29 2026
+2026-11-29T04:15:22Z launched pid=24923
+2026-11-29T04:15:30Z phase idle-baseline begin
+window geometry: 160, 190, 1280, 820
+2026-11-29T04:16:02Z phase typing-soak begin
+click done
+type done
+type done
+type done
+type done
+type done
+type done
+type done
+type done
+type done
+type done
+2026-11-29T04:16:30Z phase send-soak begin
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+2026-11-29T04:17:19Z phase session-cycle begin
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+click done
+type done
+key done
+2026-11-29T04:17:42Z phase hover-soak begin
+hover-grid done
+2026-11-29T04:17:44Z phase cooldown begin
+2026-11-29T04:18:14Z soak complete, quitting app
+2026-11-29T04:18:17Z done

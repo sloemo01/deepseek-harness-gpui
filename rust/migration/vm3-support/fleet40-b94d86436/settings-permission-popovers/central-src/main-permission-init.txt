@@ -1,0 +1,76 @@
+                move |behavior| {
+                    let value = match behavior {
+                        InputSubmitMode::Queue => "queue",
+                        InputSubmitMode::Steer => "steer",
+                    };
+                    enter_bridge.spawn_rpc(
+                        "settings/mutate",
+                        vec![
+                            json!("ui-conversation"),
+                            json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+                        ],
+                        enter_events.clone(),
+                    );
+                },
+                cx,
+            )
+        });
+        let appearance_events = cx.observe(&appearance_row, |this, _, cx| {
+            this.theme_rows_changed(cx);
+        });
+        let font_events = cx.observe(&font_settings_group, |this, _, cx| {
+            this.theme_rows_changed(cx);
+        });
+        let theme_snapshot = theme_runtime.snapshot();
+        let default_text_family = cx.theme().typography.text_family.to_string();
+        let default_code_family = cx.theme().typography.code_family.to_string();
+        let permission_invalidation_pending = Arc::new(AtomicBool::new(false));
+        let settings_invalidation_pending = Arc::new(AtomicBool::new(false));
+        start_permission_event_listener(
+            host_bridge.clone(),
+            host_events.clone(),
+            permission_invalidation_pending.clone(),
+            settings_invalidation_pending.clone(),
+        );
+        let permission_picker = cx.new(|cx| {
+            PermissionPicker::new(
+                PermissionSurface::Settings {
+                    configured: None,
+                    revision: 0,
+                    writable: false,
+                },
+                locale,
+                cx,
+            )
+        });
+        let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
+            this.select_permission_preset(mutation.clone(), cx);
+        });
+        let permission_session_picker = cx.new(|cx| {
+            PermissionPicker::new(
+                PermissionSurface::Session {
+                    current: String::new(),
+                    locked: true,
+                    compact: false,
+                },
+                locale,
+                cx,
+            )
+        });
+        let permission_session_events =
+            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+                this.select_session_permission_preset(mutation.clone(), cx);
+            });
+
+        let desktop_channel_path = launch::instance_directory().join("desktop/settings.json");
+        let desktop_channel_bridge = Rc::new(DesktopChannelFileBridge::new(
+            desktop_channel_path.clone(),
+            settings_shell::DesktopUpdateChannel::Nightly,
+        ));
+        let channel_carrier: Rc<dyn DesktopChannelBridge> = desktop_channel_bridge.clone();
+        let initial_channel = desktop_channel_bridge.state();
+        let mut initial_update = DesktopUpdatePresentation::idle();
+        initial_update.configuration_error = initial_channel.error;
+        let update_open_bridge = desktop_channel_bridge.clone();
+        let update_open_runtime = runtime_handle.clone();
+        let update_open_action = Rc::new(move || {

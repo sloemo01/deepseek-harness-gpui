@@ -1,0 +1,704 @@
+--- oracle-src/PermissionSelect.tsx
+    25	import css from './PermissionSelect.module.css'
+    26	
+    27	/* Permission glyphs follow currentColor so the trigger and menu rows tint the
+    28	   shared product artwork with their own text color. */
+    29	
+    30	const permissionGlyphs = new Map<string, { menu: ReactNode; trigger: ReactNode }>([
+    31	  ['read-only', { menu: <PermissionIconReadOnlyRegular />, trigger: <PermissionIconReadOnlyMedium /> }],
+    32	  ['workspace-write', { menu: <PermissionIconWorkspaceWriteRegular />, trigger: <PermissionIconWorkspaceWriteMedium /> }],
+    33	  [FULL_ACCESS, { menu: <PermissionIconFullAccessRegular />, trigger: <PermissionIconFullAccessMedium /> }],
+    34	  [AUTO_REVIEW, { menu: <PermissionIconAutoReviewRegular />, trigger: <PermissionIconAutoReviewMedium /> }],
+    35	])
+    36	
+    37	/** Glyph for a permission value and surface; host-configured names outside the design set get none. */
+    38	function permissionGlyph(value: string, surface: 'menu' | 'trigger'): ReactNode | undefined {
+    39	  return permissionGlyphs.get(value)?.[surface]
+    40	}
+    41	
+    42	function permissionLabel(
+    43	  value: string,
+    44	  name: string,
+    45	  t: PermissionSelectProps['t'],
+   100	    ? pick : selection.currentValue
+   101	  const current = catalog.options.find(option => option.value === currentValue)
+   102	  const currentLabel = current === undefined
+   103	    ? permissionLabel(currentValue, currentValue, t)
+   104	    : permissionLabel(current.value, current.name, t)
+   105	  const busy = pick !== null || confirmation !== null
+   106	
+   107	  const items: MenuEntry[] = catalog.options.map((option) => {
+   108	    const icon = permissionGlyph(option.value, 'menu')
+   109	    const label = permissionLabel(option.value, option.name, t)
+   110	    const badge = optionBadge(option.value, t)
+   111	    return {
+   112	      id: option.value,
+   113	      label: badge === undefined
+   114	        ? label
+   115	        : (
+   116	          <span className={css.optionLabel} aria-label={`${label} ${badge}`}>
+   117	            <span className={css.optionLabelText}>{label}</span>
+   118	            <span className={css.badge}>{badge}</span>
+   119	          </span>
+   120	        ),
+   121	      ...icon === undefined ? {} : { icon },
+   122	    }
+   123	  })
+   124	
+   125	  const submit = (id: string): void => {
+   180	            aria-label={t('mode', { name: currentLabel })}
+   181	            title={current === undefined ? undefined : optionDescription(current, t)}
+   182	            disabled={locked || busy}
+   183	            onClick={() => { setOpen(!open) }}
+   184	          >
+   185	            {permissionGlyph(currentValue, 'trigger') !== undefined && (
+   186	              <span className={css.triggerIcon} aria-hidden>{permissionGlyph(currentValue, 'trigger')}</span>
+   187	            )}
+   188	            <span className={css.triggerLabel}>{currentLabel}</span>
+   189	            <span className={clsx(css.chevron, open && css.chevronOpen)} aria-hidden>
+   190	              <IconChevronDownOutlineRegular />
+   191	            </span>
+   192	          </button>
+   193	        }
+   194	      />
+   195	      {confirmation !== null && (
+   196	        <RiskConfirmation
+   197	          open
+   198	          title={confirmationTitle}
+   199	          description={confirmationDescription}
+   200	          acknowledgeLabel={confirmationAcknowledge}
+   201	          cancelLabel={t('confirm.cancel')}
+   202	          closeLabel={t('close')}
+   203	          confirmLabel={confirmationEnable}
+   204	          acknowledged={acknowledged}
+   205	          disabled={locked}
+--- oracle-src/PermissionRow.tsx
+    25	  load: () => Promise<void>
+    26	  /** Persist one advertised preset. */
+    27	  select: (preset: string) => Promise<void>
+    28	}
+    29	
+    30	/** Full component props. */
+    31	export type PermissionRowProps =
+    32	  PropsRuntime<'settings.general.item'>
+    33	  & PropsLocale<'settings.permission'>
+    34	  & InjectFace<PermissionRowInjected>
+    35	
+    36	/**
+    37	 * Render the new-session Permission default selector.
+    38	 * @param props - composed slot props.
+    39	 * @returns the row, or null when the host does not expose permission settings.
+    40	 */
+    41	export function PermissionRow({ load, select, usePermission, t }: PermissionRowProps) {
+    42	  const state = usePermission(snapshot => snapshot)
+    43	  const [open, setOpen] = useState(false)
+    44	  const [confirmingFullAccess, setConfirmingFullAccess] = useState(false)
+    45	  const [acknowledged, setAcknowledged] = useState(false)
+   100	              <IconChevronDownOutlineRegular className={css.chevron} />
+   101	            </button>
+   102	          )}
+   103	        />
+   104	      </div>
+   105	      <RiskConfirmation
+   106	        open={confirmingFullAccess}
+   107	        title={t('confirm.title')}
+   108	        description={t('confirm.description')}
+   109	        acknowledgeLabel={t('confirm.acknowledge')}
+   110	        cancelLabel={t('confirm.cancel')}
+   111	        closeLabel={t('close')}
+   112	        confirmLabel={t('confirm.enable')}
+   113	        acknowledged={acknowledged}
+   114	        disabled={!state.writable || state.status === 'saving'}
+   115	        onAcknowledgedChange={setAcknowledged}
+   116	        onCancel={() => {
+   117	          setAcknowledged(false)
+   118	          setConfirmingFullAccess(false)
+   119	        }}
+   120	        onConfirm={() => {
+   121	          setAcknowledged(false)
+   122	          setConfirmingFullAccess(false)
+   123	          void select(FULL_ACCESS_PRESET)
+   124	        }}
+   125	      />
+--- oracle-src/index.ts
+    25	// Type-only: pulls the locale plugin's Context merge (ctx.locale).
+    26	import type {} from '@deepseek-ai/dsh-client-locale/client'
+    27	// Type-only: the settings slot types (this package registers a General row).
+    28	import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+    29	import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+    30	import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+    31	import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+    32	// Type-only: pulls the ctx.remote merge and the forwarded-event key face
+    33	// (the settings invalidation rides the allowlist) into this program.
+    34	import type {} from '@deepseek-ai/dsh-api-remotes/client'
+    35	import type { CommandUiContract, SelectOption } from '@deepseek-ai/dsh-client-ui-commands/client'
+    36	import type { ClientSessionContext } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+    37	import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+    38	import { PermissionCatalogDirectory } from './catalog.ts'
+    39	import { PermissionSelect } from './PermissionSelect.tsx'
+    40	import type { PermissionSelectInjected } from './PermissionSelect.tsx'
+    41	import { PermissionRow } from './PermissionRow.tsx'
+    42	import type { PermissionRowInjected } from './PermissionRow.tsx'
+    43	import {
+    44	  accessEn, accessJa, accessEs, accessFr, accessDe, accessRu, accessPt, accessZh, en, ja, es, fr, de, ru, pt, PERMISSION_ACCESS_NS, zh,
+    45	} from './locales.ts'
+   100	            cancelLabel: t('confirm.cancel'),
+   101	            confirmLabel: t(option.value === AUTO_REVIEW_PRESET ? 'auto.confirm.enable' : 'confirm.enable'),
+   102	          },
+   103	        }
+   104	        : {}),
+   105	    }))
+   106	}
+   107	
+   108	/**
+   109	 * Client plugin body: register the /permission popup picker over the
+   110	 * permissions projection.
+   111	 * @param ctx - client root context.
+   112	 */
+   113	export function apply(ctx: ClientContext): void {
+   114	  const command = ctx.get('commandUi') as CommandUiContract
+   115	  const sessions = ctx.sessions
+   116	  const accessDictionaries = {
+   117	    zh: accessZh,
+   118	    en: accessEn,
+   119	    ja: accessJa,
+   120	    es: accessEs,
+   121	    fr: accessFr,
+   122	    de: accessDe,
+   123	    ru: accessRu,
+   124	    pt: accessPt,
+   125	  }
+   180	    inject: (sessionId: SessionId): PermissionSelectInjected => ({
+   181	      hooks: { permissionCatalog: catalog.store },
+   182	      select: preset => submit(sessionId, preset),
+   183	    }),
+   184	  }, PermissionSelect))
+   185	
+   186	  ctx.effect(() => command.decorate({
+   187	    name: 'permission',
+   188	    // The Session's current value alone decides availability. A missing catalog
+   189	    // surfaces through `options()`, which keeps the picker's own retry entry
+   190	    // reachable after a failed read instead of hiding the command.
+   191	    available: session => selectionOf(sessionFor(session)) !== undefined,
+   192	    ui: {
+   193	      kind: 'popupSelect',
+   194	      options: async (session) => {
+   195	        const selection = selectionOf(sessionFor(session))
+   196	        if (selection === undefined) throw new Error('permission presets are not available on this host')
+   197	        return optionsOf(await catalog.load(), selection.currentValue, t)
+   198	      },
+   199	      onSelect: (option, session) => submit(session.sessionId, option.id).then(() => undefined),
+   200	    },
+   201	  }), 'ui-permission: /permission decoration')
+   202	}
+--- oracle-src/settings-store.ts
+    25	  /** Host-supplied label or a title-cased preset key. */
+    26	  label: string
+    27	}
+    28	
+    29	/** Permission settings-row snapshot. */
+    30	export interface PermissionSettingsState {
+    31	  status: 'idle' | 'loading' | 'ready' | 'saving' | 'unavailable' | 'error'
+    32	  error: string | null
+    33	  writable: boolean
+    34	  currentValue: string
+    35	  options: readonly PermissionDefaultOption[]
+    36	  revision: number
+    37	}
+    38	
+    39	/** Resolve the new-session choices from the permission domain's catalog.
+    40	 * @param view Live configuration descriptor.
+    41	 * @param catalog Configured permission options and effective default.
+    42	 * @returns Current choice and labels for its allowed options.
+    43	 */
+    44	export function permissionDefaultOf(view: SettingsNamespaceView, catalog: PermissionCatalog): {
+    45	  currentValue: string
+   100	  }
+   101	
+   102	  /**
+   103	   * Persist one preset as the default for subsequently created sessions.
+   104	   * A selection made while one is already saving is ignored — the row's
+   105	   * control is disabled during the save, so this only drops programmatic
+   106	   * double-submits rather than user intent.
+   107	   * @param preset - advertised preset key.
+   108	   * @returns nothing; {@link store} carries success or failure.
+   109	   */
+   110	  async select(preset: string): Promise<void> {
+   111	    const state = this.store.getSnapshot()
+   112	    const view = this.describeFace.getSnapshot().view?.namespaces
+   113	      .find(entry => entry.ns === PERMISSION_SETTINGS_NS)
+   114	    if (view === undefined || !state.writable || this.saving) return
+   115	    this.saving = true
+   116	    this.store.update((draft) => {
+   117	      draft.status = 'saving'
+   118	      draft.error = null
+   119	    })
+   120	    let response
+   121	    try {
+   122	      response = await this.ctx.remote.settings.mutate(
+   123	        PERMISSION_SETTINGS_NS,
+   124	        [{ op: 'set', path: ['defaultPreset'], value: preset }],
+   125	        view.revision,
+   180	        state.options = resolved.options
+   181	        state.revision = view.revision
+   182	      })
+   183	    } catch (error) {
+   184	      this.fail(error)
+   185	    }
+   186	  }
+   187	
+   188	  private fail(error: unknown): void {
+   189	    this.store.update((state) => {
+   190	      state.status = 'error'
+   191	      state.error = error instanceof Error ? error.message : String(error)
+   192	    })
+   193	  }
+   194	}
+--- oracle-src/Menu.tsx
+    25	  icon?: ReactNode
+    26	  /** Destructive row: error-colored text/icon and danger hover fill. */
+    27	  danger?: boolean
+    28	  /** Child choices opened by hover, focus, click, or ArrowRight; placement follows available space. */
+    29	  submenu?: readonly MenuEntry[]
+    30	}
+    31	
+    32	/** Hairline between item groups (not selectable). */
+    33	export interface MenuSeparator {
+    34	  type: 'separator'
+    35	  id: string
+    36	}
+    37	
+    38	/** Non-interactive heading row above a group of items. */
+    39	export interface MenuLabel {
+    40	  type: 'label'
+    41	  id: string
+    42	  text: string
+    43	}
+    44	
+    45	/** One primary-menu entry: a row, a separator, or a heading label. */
+   100	/** Buttons reachable by keyboard within a menu row group. */
+   101	function menuButtons(container: HTMLElement | null): HTMLButtonElement[] {
+   102	  return Array.from(container?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])
+   103	}
+   104	
+   105	/**
+   106	 * Render an anchored dropdown menu. While the list is open its keys mirror the
+   107	 * composer's: Tab settles the focused row — from the trigger, Tab enters the
+   108	 * list instead — and Escape or Shift+Tab close it and return focus to the
+   109	 * anchor's first button, and selecting a row does the same — the rows unmount
+   110	 * with the list. Only a keyboard on the trigger or inside the list is
+   111	 * intercepted; Tab presses elsewhere on the page stay the browser's. Escape
+   112	 * first returns from a visible child, while ArrowRight enters and ArrowLeft returns.
+   113	 * When neither side fits, click or ArrowRight opens a single-panel child page;
+   114	 * focus alone retains the parent page.
+   115	 * @param props.contextual - cursor positioning, context dismissal, and per-divider icon alignment.
+   116	 * @param props.exiting - retain an inert popup during dismissal or replacement fade.
+   117	 * @param props.returnFocus - original control captured before asynchronous menu preparation.
+   118	 * @param props.isExternalTrigger - recognizes external controls whose pointer presses should not dismiss;
+   119	 * omitted, every press outside the anchor and menu panels dismisses.
+   120	 * @param props.autoFocus - focus the first focusable row on open when `search` is omitted.
+   121	 * With `search`, the search settings determine initial focus. Arrow keys navigate either way.
+   122	 * @param props.open - whether the list is showing (owner-controlled).
+   123	 * @param props.anchor - the trigger element (rendered in place).
+   124	 * @param props.items - selectable data rows and optional separators (default none; with no `children` either, the list is empty).
+   125	 * @param props.submenuBackLabel - localized single-panel return label; omitted uses the caller's
+   180	  exiting?: 'dismiss' | 'replace' | undefined
+   181	  autoFocus?: boolean
+   182	  anchor: ReactNode
+   183	  items?: readonly MenuEntry[]
+   184	  /** Localized return action; omitted uses the caller's parent label with a back arrow. */
+   185	  submenuBackLabel?: string | undefined
+   186	  children?: ReactNode
+   187	  footer?: readonly MenuEntry[]
+   188	  search?: {
+   189	    label: string
+   190	    /** Localized label for the optional clear button. */
+   191	    clearLabel?: string | undefined
+   192	    value: string
+   193	    onChange: (value: string) => void
+   194	    emptyMessage?: string | undefined
+   195	    /** Leave the search field unfocused when touch opens the menu. */
+   196	    skipAutoFocusOnTouch?: boolean
+   197	  } | undefined
+   198	  maxVisibleRows?: number | undefined
+   199	  selectedId?: string | undefined
+   200	  selectedIds?: readonly string[] | undefined
+   201	  onSelect?: (id: string) => void
+   202	  onClose: () => void
+   203	  align?: 'start' | 'end'
+   204	  side?: 'bottom' | 'top' | 'right'
+   205	  portal?: boolean
+   285	    queueMicrotask(() => {
+   286	      if (openRef.current && exitingRef.current === undefined) return
+   287	      const active = document.activeElement
+   288	      if (active === null || active === document.body || listRef.current?.contains(active) === true
+   289	        || submenu.contains(active)) refocusAnchor(navigation)
+   290	    })
+   291	  }
+   292	  const exitingRef = useRef(exiting)
+   293	  exitingRef.current = exiting
+   294	  const openRef = useRef(open)
+   295	  openRef.current = open
+   296	  const submenu = useMenuSubmenu({ open: open && exiting === undefined, items, footer, listRef, searchRowsRef, refocusAnchor })
+   297	  const submenuEvents = useRef<Pick<typeof submenu, 'contains' | 'activeList' | 'returnToParent'>>(submenu)
+   298	  submenuEvents.current = submenu
+   299	  const close = useRef(onClose)
+   300	  close.current = onClose
+   301	  const anchorName = `--dsh-menu-trigger-${menuId.replaceAll(':', '')}`
+   302	  const [externalAnchor, setExternalAnchor] = useState<HTMLElement | null>(null)
+   303	  const positioned = !portal || anchorRef === undefined || externalAnchor !== null
+   304	  // External refs can attach after this component or replace their element
+   305	  // without changing ref identity. Publish the anchor after all refs commit.
+   306	  useEffect(() => {
+   307	    if (!open || !portal || anchorRef === undefined) {
+   308	      setExternalAnchor(null)
+   309	      return
+   310	    }
+   311	    const element = anchorRef.current
+--- oracle-src/RiskConfirmation.tsx
+    25	/**
+    26	 * Render one in-page confirmation whose primary action is unavailable until
+    27	 * the caller-controlled acknowledgement is checked.
+    28	 */
+    29	export function RiskConfirmation({
+    30	  open,
+    31	  title,
+    32	  description,
+    33	  acknowledgeLabel,
+    34	  cancelLabel,
+    35	  closeLabel,
+    36	  confirmLabel,
+    37	  acknowledged,
+    38	  disabled = false,
+    39	  onAcknowledgedChange,
+    40	  onCancel,
+    41	  onConfirm,
+    42	}: RiskConfirmationProps) {
+    43	  return (
+    44	    <Modal
+    45	      open={open}
+--- oracle-src/Modal.tsx
+    25	  | { headless: true; closeLabel?: never }
+    26	  | { headless?: false; closeLabel: string }
+    27	)
+    28	
+    29	/**
+    30	 * Render a centered, body-portaled modal over a blurred page mask.
+    31	 * @param props.open - whether the dialog is showing.
+    32	 * @param props.onClose - application close command, Escape, or mask click; while a menu is open inside the
+    33	 * dialog, Escape belongs to that menu first.
+    34	 * @param props.title - dialog heading (aria-label in every mode).
+    35	 * @param props.tone - warning adds an amber title icon and compact title-to-body spacing; ignored for headless dialogs.
+    36	 * @param props.closeLabel - localized accessible close-button label.
+    37	 * @param props.description - optional supporting sentence under the title.
+    38	 * @param props.children - dialog body; mark its initial-focus control with
+    39	 * data-modal-autofocus instead of React autoFocus to preserve return focus.
+    40	 * @param props.footer - action row (Cancel / Create).
+    41	 * @param props.contentClassName - optional class for a scrollable content region.
+    42	 * @param props.backdropBlur - disable when the caller already blurs the page; defaults to true.
+    43	 * @param props.shortcutModal - command scope allowed by shortcut owners; unnamed
+    44	 * dialogs block application commands unless their owner allows the "other" scope.
+    45	 * @param props.headless - render children directly in the card (no default
+--- central-src/permission-view.rs
+    25	}
+    26	
+    27	#[derive(Clone)]
+    28	enum Action {
+    29	    Toggle,
+    30	    Pick(String),
+    31	    Acknowledge,
+    32	    Confirm,
+    33	    Dismiss,
+    34	}
+    35	
+    36	pub struct Picker {
+    37	    catalog: Option<Catalog>,
+    38	    surface: Surface,
+    39	    locale: Locale,
+    40	    open: bool,
+    41	    highlighted: usize,
+    42	    confirmation: Option<(String, Gate, bool)>,
+    43	    pending: Option<Mutation>,
+    44	    focus: FocusHandle,
+    45	}
+   100	            Surface::Settings {
+   101	                configured,
+   102	                revision,
+   103	                writable,
+   104	            } => catalog
+   105	                .default_choices(configured.as_deref(), *revision, *writable)
+   106	                .ok(),
+   107	        }
+   108	    }
+   109	
+   110	    fn t(&self, key: &str) -> &'static str {
+   111	        match self.surface {
+   112	            Surface::Session { .. } => copy::access(self.locale, key),
+   113	            Surface::Settings { .. } => copy::settings(self.locale, key),
+   114	        }
+   115	    }
+   116	
+   117	    fn label(&self, preset: &Preset) -> String {
+   118	        // Only the session surface owns the Auto review product label; the
+   119	        // settings row labels every advertised default through the shared
+   120	        // preset display rule.
+   121	        if preset.value == AUTO_REVIEW && matches!(self.surface, Surface::Session { .. }) {
+   122	            return self.t("auto.label").into();
+   123	        }
+   124	        preset.label(|key| Some(self.t(key).into()))
+   125	    }
+   180	                self.confirmation = None;
+   181	                mutation
+   182	            }
+   183	            Action::Dismiss => {
+   184	                self.open = false;
+   185	                self.confirmation = None;
+   186	                window.focus(&self.focus);
+   187	                None
+   188	            }
+   189	        };
+   190	        if let Some(mutation) = mutation {
+   191	            self.pending = Some(mutation.clone());
+   192	            cx.emit(mutation);
+   193	        }
+   194	        cx.notify();
+   195	    }
+   196	
+   197	    fn control(
+   198	        &self,
+   199	        body: Div,
+   200	        id: impl Into<ElementId>,
+   201	        action: Action,
+   202	        disabled: bool,
+   203	        cx: &mut Context<Self>,
+   204	    ) -> Stateful<Div> {
+   205	        let p = cx.theme().palette;
+   285	                        .text_size(px(14.))
+   286	                        .line_height(px(22.))
+   287	                        .text_color(p.alias_label_dimmed)
+   288	                        .child(fallback)
+   289	                        .child(icon("chevron-down-outline").size(14.)),
+   290	                );
+   291	        };
+   292	        let selected = self
+   293	            .pending
+   294	            .as_ref()
+   295	            .map_or(choices.current(), |pending| pending.preset.as_str());
+   296	        let options = choices.options();
+   297	        let initial = Preset {
+   298	            value: selected.into(),
+   299	            name: selected.into(),
+   300	            description: None,
+   301	        };
+   302	        let current = options
+   303	            .iter()
+   304	            .find(|preset| preset.value == selected)
+   305	            .unwrap_or(&initial);
+   306	        let builtin = matches!(
+   307	            current.value.as_str(),
+   308	            "read-only" | "workspace-write" | super::FULL_ACCESS | AUTO_REVIEW
+   309	        );
+   310	        let compact = matches!(self.surface, Surface::Session { compact: true, .. });
+   311	        let chevron = icon(if self.open {
+--- central-src/permission-mod.rs
+    25	            _ => None,
+    26	        };
+    27	        if let Some((key, english)) = built_in
+    28	            && (self.name == self.value || self.name == english)
+    29	        {
+    30	            return translate(key).unwrap_or_else(|| english.into());
+    31	        }
+    32	        if !self.name.split('-').all(|word| {
+    33	            !word.is_empty()
+    34	                && word
+    35	                    .bytes()
+    36	                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+    37	        }) {
+    38	            return self.name.clone();
+    39	        }
+    40	        self.name
+    41	            .split('-')
+    42	            .map(|word| {
+    43	                let mut label = word.to_owned();
+    44	                label[..1].make_ascii_uppercase();
+    45	                label
+   100	    }
+   101	    pub fn pending(&self) -> bool {
+   102	        self.pending.is_some()
+   103	    }
+   104	
+   105	    pub fn connect(&mut self, generation: Option<u64>) -> Option<Read> {
+   106	        if self.disposed || (self.initialized && self.generation == generation) {
+   107	            return None;
+   108	        }
+   109	        if self.initialized {
+   110	            self.invalidations += 1;
+   111	        }
+   112	        self.initialized = true;
+   113	        self.generation = generation;
+   114	        self.pending = None;
+   115	        self.value = None;
+   116	        self.failure = None;
+   117	        self.refresh()
+   118	    }
+   119	
+   120	    pub fn changed(&mut self) -> Option<Read> {
+   121	        if self.disposed {
+   122	            return None;
+   123	        }
+   124	        self.invalidations += 1;
+   125	        self.refresh()
+   180	pub enum Choice {
+   181	    Unchanged,
+   182	    Confirm(Gate),
+   183	    Submit,
+   184	}
+   185	
+   186	pub struct Choices<'a> {
+   187	    current: &'a str,
+   188	    options: &'a [Preset],
+   189	    revision: Option<u64>,
+   190	    writable: bool,
+   191	}
+   192	
+   193	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   194	pub struct DefaultNotAdvertised;
+   195	
+   196	impl Catalog {
+   197	    pub fn session<'a>(&'a self, current: &'a str, locked: bool) -> Choices<'a> {
+   198	        Choices {
+   199	            current,
+   200	            options: &self.session_options,
+   201	            revision: None,
+   202	            writable: !locked,
+   203	        }
+   204	    }
+   205	
+   285	            default_options,
+   286	            default_preset: "read-only".into(),
+   287	        }
+   288	    }
+   289	
+   290	    #[test]
+   291	    fn reconnect_clears_choices_and_rejects_superseded_results() {
+   292	        let mut directory = Directory::<&str>::default();
+   293	        let first = directory.connect(Some(1)).unwrap();
+   294	        assert!(directory.settle(first, Ok(catalog())));
+   295	        let refresh = directory.changed().unwrap();
+   296	        assert!(directory.value().is_some());
+   297	        let replacement = directory.connect(Some(2)).unwrap();
+   298	        assert_eq!(directory.invalidations(), 2);
+   299	        assert!(directory.value().is_none());
+   300	        assert!(!directory.settle(refresh, Ok(catalog())));
+   301	        assert!(directory.settle(replacement, Err("lost")));
+   302	        assert_eq!(directory.failure(), Some(&"lost"));
+   303	    }
+   304	
+   305	    #[test]
+   306	    fn confirmation_and_revision_follow_the_active_surface() {
+   307	        let catalog = catalog();
+   308	        let settings = catalog.default_choices(None, 17, true).unwrap();
+   309	        assert_eq!(
+   310	            settings.options()[0].label(|_| Some("仅可查看".into())),
+   311	            "仅可查看"
+--- central-src/dsh-gpui-main.rs
+    25	use dsh_api_session_controller::units::u010b::select_session_directory;
+    26	use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCancelToken;
+    27	use dsh_api_terminal_controller::units::u004b::types::{
+    28	    TerminalParty as HostTerminalParty, TerminalProcessState as HostTerminalProcessState,
+    29	    TerminalSandboxMode as HostSandboxMode, TerminalShell as HostTerminalShell, WebTerminalInfo,
+    30	};
+    31	use dsh_api_terminal_controller::units::u004c::client::{ClientTerminals, TerminalOpenTab};
+    32	use dsh_api_terminal_controller::units::u004c::model::TerminalView;
+    33	use dsh_api_terminal_controller::units::u004c::roster::TerminalRosterWatch;
+    34	use dsh_api_workspace_controller::units::u005a::{
+    35	    self as workspace_api, ClientWorkspaceModel, WorkspaceListPhase,
+    36	};
+    37	use dsh_client_central_workflows::{
+    38	    CentralConversationEngine, CentralEvent, CentralWorkflowEffects, DefinitionRegistry,
+    39	    register_central_definitions,
+    40	};
+    41	use dsh_client_remote_connection::units::u134a::{PairingDecision, PairingRequestsValue};
+    42	use dsh_client_remote_connection::units::u134c::{
+    43	    self as remote_connection, ConnectionNoticeModel, RemoteConnectionComposition,
+    44	    RemoteConnectionFailure, RemoteConnectionPhase, RemoteOutcome,
+    45	};
+   100	use dsh_client_ui_chat::units::u120a::{
+   101	    builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
+   102	};
+   103	use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_running_status};
+   104	use dsh_client_ui_conversation::units::u117a::assembler::{
+   105	    ConversationAssembler, ConversationSnapshot, Event,
+   106	};
+   107	use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+   108	use dsh_client_ui_conversation::units::u117a::{CommandClaim, InputPhase, InputSubmitMode};
+   109	use dsh_client_ui_conversation::units::u117b::view_binding::{
+   110	    ComposerSubmitGesture, resolve_submit_mode,
+   111	};
+   112	use dsh_client_ui_conversation::units::u117c::{
+   113	    ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
+   114	    ContextPressureProjection, HeroGesture, PopoverViewport, render_context_meter,
+   115	    render_workspace_chip,
+   116	};
+   117	use dsh_client_ui_conversation::units::u119c::{
+   118	    InputBar, InputBarEvent, InputBarFacts, InputBarProps, InputBarSlot, InputBarVariant,
+   119	    derive_input_bar,
+   120	};
+   121	use dsh_client_ui_conversation::units::u121b::hub::{HubQueuedMessage, decode_inbox_projection};
+   122	use dsh_client_ui_conversation::units::u121c::{
+   123	    CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,
+   124	};
+   125	use dsh_client_ui_conversation::units::u125b::EnterBehaviorRow;
+   180	use dsh_client_ui_settings_general::units::u158b::{
+   181	    self as desktop_shell, ChannelNoticeOutcome, DesktopChannelFileBridge, DesktopChannelSource,
+   182	    DesktopUpdateSource, client_build_version,
+   183	};
+   184	use dsh_client_ui_settings_general::units::u158b::{
+   185	    HostReleaseTracker, WebBootRelease, host_release_from_index_html,
+   186	};
+   187	use dsh_client_ui_settings_general::units::u158b::{
+   188	    SettingsSectionContribution, SettingsSectionFactory, SettingsSectionLabel,
+   189	    SettingsSectionRegistration, SettingsSectionRegistry,
+   190	};
+   191	use dsh_client_ui_settings_general::units::u158b::{
+   192	    composition as settings_composition,
+   193	    views::{SettingsPanelFocus, render_settings_panel},
+   194	};
+   195	use dsh_client_ui_settings_models::units::u155b::{
+   196	    CredentialOnboardingHost, DeepSeekOnboardingDialog, ModelsCopy, ModelsReply,
+   197	    OfficialCredentialTarget, OnboardingComplete,
+   198	};
+   199	use dsh_client_ui_settings_models::units::u155c::{
+   200	    self as models_join, ModelsSettingsStore, ModelsStatus, WELCOME_NOTICE_ACK_FIELD,
+   201	    WELCOME_NOTICE_SETTINGS_NAMESPACE, WELCOME_NOTICE_VERSION, WelcomeNotice, WelcomeNoticeStore,
+   202	    WelcomeOverlay, WelcomeScopeSnapshot, WelcomeSettingsScope,
+   203	};
+   204	use dsh_client_ui_settings_session_log::units::u152c::locales::copy as session_log_copy;
+   205	use dsh_client_ui_shortcuts::units::u142c::{
+   285	use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+   286	use dsh_ui_prelude::gpui::{
+   287	    self, AnyElement, App, Application, ClipboardItem, Context, CursorStyle, Div, Entity,
+   288	    ExternalPaths, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent, KeyUpEvent,
+   289	    ListAlignment, ListState, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+   290	    ScrollHandle, SharedString, Styled, Subscription, Task, Timer, Window, actions, anchored,
+   291	    deferred, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
+   292	};
+   293	use dsh_ui_prelude::layout::{self, SidebarPresentation};
+   294	use dsh_ui_prelude::locale::ns;
+   295	use dsh_ui_prelude::metrics::{composer as cm, conversation as conv, radius, sidebar as sb};
+   296	use dsh_ui_prelude::theme::appearance_from_window;
+   297	use dsh_ui_prelude::window::{
+   298	    leading_chrome_clearance, main_window_options, windows_caption_controls,
+   299	};
+   300	use dsh_ui_prelude::{
+   301	    ActiveTheme, Appearance, Catalog, DshAssets, Elevation, FishLogo, FocusRing, InputModality,
+   302	    Locale, Localize, Platform, Theme, WindowDragRegion, icon,
+   303	};
+   304	use futures::future::{FutureExt, LocalBoxFuture};
+   305	use futures::{SinkExt, StreamExt};
+   306	use models_settings::NativeModelsSection;
+   307	use resilience::ResidencyLimits;
+   308	use serde_json::{Value, json};
+   309	use settings_integrations::{
+   310	    ClipboardWriteReceiver, ClipboardWriteSender, NativeAgentPresetsRemote, NativeClipboardWriter,
+   311	    NativeModelsHost, NativeRemoteConnectionRemote, NativeSettingsSchema,

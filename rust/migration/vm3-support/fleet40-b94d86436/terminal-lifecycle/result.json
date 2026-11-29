@@ -1,0 +1,217 @@
+{
+  "lane": "terminal-lifecycle",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "runtime_evidence": {
+    "status": "headless wire-level runtime completed; GUI screenshot runtime not completed",
+    "composition": "desktop-host launched from verified /Users/devin/dsh-fleet40-runtime/bin/dsh. rust/apps/dsh/src/desktop_remote.rs:678-680 opens native dsh_app_web::backend::BrowserBackend and lines 733-738 register terminal/shells, environment, list, create, rename, close; probes used those same unary endpoints plus terminal/attach and terminal/watch over remote.mux. Runtime failures match exact central Rust implementation. The separate legacy-profile admission remains a composition caveat but does not explain away these desktop endpoint results.",
+    "initial_host_launch_at": "2026-11-29T03:58:32Z",
+    "first_probe_start_at": "2026-11-29T04:00:48Z",
+    "first_probe_end_at": "2026-11-29T04:00:52Z",
+    "confirming_probe_start_at": "2026-11-29T04:02:12Z",
+    "confirming_probe_end_at": "2026-11-29T04:02:15Z",
+    "restart_host_launch_at": "2026-11-29T04:02:27Z",
+    "postrestart_probe_at": "2026-11-29T04:02:32Z",
+    "host_stopped_and_temp_removed_at": "2026-11-29T04:02:44Z",
+    "artifacts": [
+      "probe_lifecycle.py",
+      "host_supervisor.py",
+      "runtime-lifecycle-probes.jsonl",
+      "runtime-summary.json",
+      "runtime-events.jsonl",
+      "logs/timestamps.log"
+    ],
+    "key_results": {
+      "close_create_overlap": "16 iterations; 7 leaked running terminals after close. Examples race-0/1/4/5: terminal/create returned error \"Terminal was closed in this Session\" while terminal/list still contained the running terminal; a second close removed it. This runtime-confirms TL-D1.",
+      "ordering": "created order-a, order-b, order-c; terminal/list returned order-b, order-c, order-a in the confirming probe run. Runtime-confirms TL-D9.",
+      "explicit_close": "closing order-b removed it from list; order-c/order-a remained.",
+      "exited_close": "exit 7 was observed as state=exited/writable=false through attach and list; explicit close removed the retained terminal.",
+      "restart": "pre-restart list contained order-c, restart-retained-probe, order-a; after SIGTERM and a fresh host using the same project/home, terminal/list returned []. Direct child shell processes observed after the first SIGTERM were gone. Restart inventory cleanup passes at Host level.",
+      "visual_surface": "No GPUI screenshot was captured: /tmp/dsh40-ui-lock remained occupied by other lanes and sibling GPUI lanes were hitting backend startup/connection-refused failures. Visual defects TL-D5 through TL-D8 are exact static mechanical mismatches, not screenshot-confirmed."
+    }
+  },
+  "defect_count": 9,
+  "defects": [
+    {
+      "id": "TL-D1",
+      "severity": "critical",
+      "title": "Closing during creation can orphan a committed terminal",
+      "oracle": "packages/api/terminal-controller/src/index.ts:354-369 records closedIds then awaits owner.pending before closing; index.ts:413-432 publishes pending allocations and only returns after requireOpen; packages/api/terminal-controller/src/client/model.ts:308-320 awaits this.creation before remote.close",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:137-143 has no pending map; controller.rs:437-477 close never waits for creation; once close marks closedIds during allocation, controller.rs:710-764 can commit/insert the terminal before requireOpen and neither removes nor terminates it when requireOpen fails; rust/crates/api/terminal-controller/src/units/u004c/model.rs:693-720 close has no creation wait",
+      "reproduction": "Start terminal/create and call terminal/close for the same caller-generated id while creation is in flight (probe offsets 0-1 ms reproduce reliably). Observe create fail with Terminal was closed in this Session but terminal/list still report the id running.",
+      "effect": "A shell the user closed remains running, appears in the host roster/quota, and is reclaimed only by unattended cleanup if at all.",
+      "runtime_confirmation": "16 overlapping create/close probes produced 7 surviving running terminals. In race-0/1/4/5 terminal/create itself returned terminal/unavailable \"Terminal was closed in this Session\" yet terminal/list contained the running terminal, proving close did not join allocation cleanup."
+    },
+    {
+      "id": "TL-D2",
+      "severity": "critical",
+      "title": "Pending/failed allocation lifecycle and quota accounting are missing",
+      "oracle": "packages/api/terminal-controller/src/index.ts:409-410 counts terminals+pending+allocations; index.ts:536-568 publishes failed allocation state and cleans it through TerminalRetention; index.ts:364-367 closes allocations before removal",
+      "rust": "controller.rs:141 allocations is only HashMap<WebTerminalId, WebTerminalInfo>, no cleanup owner; no insertion site exists; controller.rs:695-700 returns spawn errors directly; controller.rs:465-470 removes allocation metadata without cleanup; controller.rs:658-668 capacity omits pending creations",
+      "reproduction": "Force a spawn/startup failure or run concurrent creates near maxTerminals. Oracle retains a failed allocation for bounded cleanup and counts pending creates; Rust can over-admit and has no failed-allocation cleanup record.",
+      "effect": "Terminal limit/list semantics diverge and failed startup resources can escape ownership.",
+      "runtime_confirmation": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "id": "TL-D3",
+      "severity": "critical",
+      "title": "Session-owner disposal drops terminals before cleanup success, making failures unretryable",
+      "oracle": "packages/api/terminal-controller/src/index.ts:386-402 keeps owner state, disposes all terminals/allocations, and only clears/removes the owner after successful cleanup",
+      "rust": "controller.rs:573-599 removes the owner and drains terminals before disposal, then clears allocations without disposing them; errors are returned after ownership is already lost",
+      "reproduction": "Make provider termination fail during Session owner disposal. Oracle retains ownership for retry; Rust has already forgotten the terminal.",
+      "effect": "A failed cleanup permanently orphans the process and removes it from list/roster even though it may still run.",
+      "runtime_confirmation": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "id": "TL-D4",
+      "severity": "major",
+      "title": "Retry after terminal-list failure reuses the cached failure",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:124-151 computes retry from the non-idle phase and calls inventory.read(retry), forcing a replacement list request",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:221-239 always calls inventory.read(false); inventory.rs:73-80 returns the cached failure when refresh is false",
+      "reproduction": "Restore/open an existing-terminal tab while the initial list request fails, then click Retry after transport recovers.",
+      "effect": "Oracle rediscovers the terminal; Rust repeats the stale failure and the tab cannot recover.",
+      "runtime_confirmation": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "id": "TL-D5",
+      "severity": "major",
+      "title": "New terminal after exit/closure opens an additional tab instead of replacing the ended tab",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-34 creates the New terminal action with openTab('terminal', { replaceTab: true }); terminal.tsx:53-64 uses it for ended terminals",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:13513-13529 calls open_terminal(None); main.rs:11246-11260 always mints and opens a fresh additional tab",
+      "reproduction": "Type exit in a terminal, wait for Process exited, then click New terminal.",
+      "effect": "Oracle replaces the corpse in place and its close path cleans the retained record; Rust accumulates exited tabs/retained terminals, which also count toward the terminal limit.",
+      "runtime_confirmation": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "id": "TL-D6",
+      "severity": "major",
+      "title": "Missing-terminal empty state and replacement action are absent from the GPUI body",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:36-45 returns a dedicated centered icon/message/New terminal empty state for missingTerminal before rendering the screen",
+      "rust": "rust/apps/dsh-gpui/src/main.rs has no missingTerminal or terminal-new-missing reference; the generic implementation at rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:263-302 is not referenced by main.rs",
+      "reproduction": "Restore/bind a tab to a terminal that the Host no longer retains.",
+      "effect": "Oracle shows the localized unavailability message and a New terminal button; Rust falls through to the normal blank terminal surface with only bottom error text and no in-place recovery action.",
+      "runtime_confirmation": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "id": "TL-D7",
+      "severity": "major",
+      "title": "Agent-terminal roster removal bypasses close-handler cleanup and leaves client attachments mounted",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/index.ts:116-125 closes ended agent-terminal tabs through sidebarRight.closeIn; packages/client/ui-sidebar-right/src/client/service.ts:453-464 invokes the registered close handler, and ui-sidebar-terminal/index.ts:76-78 routes that to webTerminals.close",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:11790-11821 deletes layout rows and cache entries directly; it never calls service.close or presentation.unmount before removing TerminalPresentation",
+      "reproduction": "Let an Agent-controlled terminal leave the roster while its sidebar tab exists.",
+      "effect": "Oracle removes the binding/view and joins cleanup through the close path. Rust drops the presentation without invoking its detach callback, so the controller view can remain mounted with its stream/attachment and binding state leaked.",
+      "runtime_confirmation": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "id": "TL-D8",
+      "severity": "minor",
+      "title": "Focused terminal renders two overlapping cursor blocks, one with unscaled hard-coded metrics",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.module.css:11-19 styles xterm's single cursor; terminal.tsx uses xterm's measured geometry",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:13574-13588 adds one cursor inside screen_rows using hard-coded 7.8/18 metrics; main.rs:13619-13636 adds a second outer cursor using scaled metrics",
+      "reproduction": "Focus a running terminal and inspect the cursor at a non-default terminal font scale or with a themed cursor cell.",
+      "effect": "Two translucent blocks overlap/darken and diverge in position or size when terminal font scaling changes, unlike the oracle's single xterm cursor.",
+      "runtime_confirmation": "not runtime-confirmed in this lane; exact static mismatch"
+    },
+    {
+      "id": "TL-D9",
+      "severity": "minor",
+      "title": "Host terminal list order is nondeterministic",
+      "oracle": "packages/api/terminal-controller/src/index.ts:178-183 reads JavaScript Map values in insertion/publication order",
+      "rust": "controller.rs:140 stores terminals in std::collections::HashMap and controller.rs:1004-1010 iterates its unordered values for list/watch publication",
+      "reproduction": "Create several terminals in one Session and compare repeated list/watch publication order across processes.",
+      "effect": "Roster ordering and the order in which Agent terminal tabs auto-open can change nondeterministically, unlike the oracle.",
+      "runtime_confirmation": "Sequential creates order-a/order-b/order-c were listed as order-b/order-c/order-a in the confirming probe run."
+    }
+  ],
+  "pass_fail_matrix": [
+    [
+      "host close waits pending create",
+      "fail-runtime-confirmed",
+      "TL-D1; runtime-summary.json race 7/16 leaks"
+    ],
+    [
+      "failed allocation retained/cleaned and counted",
+      "fail",
+      "TL-D2"
+    ],
+    [
+      "owner disposal retry ownership",
+      "fail",
+      "TL-D3"
+    ],
+    [
+      "explicit close persists request then removes inventory",
+      "pass-static-and-host-close-runtime",
+      "static client close path matches; runtime terminal/close removed running and exited terminals"
+    ],
+    [
+      "list reconciliation drops unlisted terminals",
+      "pass-static-plus-restart-runtime",
+      "static reconciliation matches; fresh Host restart listed [] rather than resurrecting pre-restart terminals"
+    ],
+    [
+      "retry after list failure",
+      "fail",
+      "TL-D4"
+    ],
+    [
+      "unattended idle retention policy state machine",
+      "pass-static",
+      "host_retention.rs broadly mirrors retention.ts; no runtime confirmation"
+    ],
+    [
+      "agent terminal auto-open/auto-close roster flow",
+      "fail",
+      "auto-open exists, removal cleanup TL-D7"
+    ],
+    [
+      "ended terminal replacement",
+      "fail",
+      "TL-D5"
+    ],
+    [
+      "missing terminal presentation",
+      "fail",
+      "TL-D6"
+    ],
+    [
+      "sidebar copy keys",
+      "pass-static",
+      "locales.rs EN keys/strings match oracle locales.ts"
+    ],
+    [
+      "single scaled cursor presentation",
+      "fail",
+      "TL-D8"
+    ],
+    [
+      "deterministic host list order",
+      "fail-runtime-confirmed",
+      "TL-D9; creation order a,b,c listed b,c,a / c,b,a"
+    ],
+    [
+      "host restart does not restore PTYs but cleans inventory",
+      "pass-runtime",
+      "pre-restart three terminals; post-restart list []; host exit code 0"
+    ],
+    [
+      "exited terminal explicit close cleanup",
+      "pass-runtime",
+      "exit 7 observed then terminal/close removed retained record"
+    ]
+  ],
+  "binary_verification": {
+    "manifest": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_seen_at": "2026-11-29T03:48:47Z",
+    "manifest_written_at": "2026-11-29T03:47:59.272607Z",
+    "dsh_sha256": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0",
+    "dsh_mtime_utc": "2026-11-29T03:47:08.329670Z",
+    "dsh_gpui_sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+    "dsh_gpui_mtime_utc": "2026-11-29T03:47:29.457166Z",
+    "verification": "sha256 and mtime matched build-manifest-copy.json exactly"
+  },
+  "visual_screenshot_status": "not captured; UI lock contention and sibling backend startup failures. This is an evidence limitation, not a pass. TL-D5/TL-D6/TL-D7/TL-D8 remain exact static mechanical defects.",
+  "artifact_cleanup": "large runtime state was not copied. /tmp/dsh40-terminal-lifecycle-host removed at 2026-11-29T04:02:44Z; artifact contains source extracts, scripts, JSON/logs, and one sibling PNG only."
+}

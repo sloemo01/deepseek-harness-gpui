@@ -1,0 +1,26 @@
+{
+  "sessionStats": {
+    "turns": 1,
+    "steps": 2,
+    "llmMs": 349,
+    "toolMs": 50,
+    "ttftMs": 189,
+    "ttftSteps": 2,
+    "decodeMs": 160,
+    "decodeTokens": 893
+  },
+  "tokenUsage": {
+    "uncachedInputTokens": 1075,
+    "outputTokens": 893,
+    "cacheReadTokens": 17024,
+    "cacheWriteTokens": 0
+  },
+  "lastUsage": {
+    "inputTokens": 94,
+    "outputTokens": 198,
+    "totalTokens": 9636,
+    "cacheReadTokens": 9344,
+    "reasoningTokens": 121
+  },
+  "note": "computed with oracle sessionStats/tokenUsage fold semantics from the augmented seeded v4 JSONL; uncached input is TokenUsage.inputTokens directly"
+}

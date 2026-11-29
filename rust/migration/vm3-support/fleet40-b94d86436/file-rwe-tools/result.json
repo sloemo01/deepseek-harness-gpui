@@ -1,0 +1,237 @@
+{
+  "lane": "file-rwe-tools",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_checkout_head": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "analysis_mode": "static-only",
+  "timestamps": {
+    "analysis_start_utc": "2026-11-29T03:28:00Z",
+    "analysis_end_utc": "2026-11-29T03:47:00Z",
+    "builder_release_build_started_utc": "2026-11-29T03:38:30Z",
+    "manifest_polls_utc": [
+      "2026-11-29T03:28Z",
+      "2026-11-29T03:36Z",
+      "2026-11-29T03:43Z",
+      "2026-11-29T03:45Z",
+      "2026-11-29T03:47Z"
+    ],
+    "binary_built_at": "",
+    "launch_timestamp": "",
+    "screenshot_timestamp": ""
+  },
+  "staleness_note": "Checkout HEAD (57a22bc) is not the central commit; all central-commit facts were read via git show/git grep at b94d86436 without switching branches. Key analyzed files verified byte-identical between HEAD and the central commit except u107a/mod.rs (schema-construction plumbing only).",
+  "matrix": [
+    {
+      "surface": "runtime registration of read/write/edit",
+      "oracle": "registered in every real profile (packages/fs/tool-fs/src/index.ts)",
+      "rust": "ABSENT in production backend; only native bash registered; legacy oracle-mirror opt-in defaults to None and is test-only",
+      "verdict": "fail",
+      "defect": "D1"
+    },
+    {
+      "surface": "relative file_path resolution vs session cwd",
+      "oracle": "per-session cwd via sessionResolveOptions",
+      "rust": "legacy mirror falls back to process cwd (self-documented interop gap)",
+      "verdict": "fail",
+      "defect": "D2"
+    },
+    {
+      "surface": "read-card persisted lang hint",
+      "oracle": "packages/util/code-language readLangHintForPath (60+ suffixes, short ids: py/rs/md/sh/rb/tsx/jsx)",
+      "rust": "executor.rs language_hint_for_path: 22 suffixes, wrong values (python/rust/markdown/bash/ruby/ts/js), no dotfile handling",
+      "verdict": "fail",
+      "defect": "D3"
+    },
+    {
+      "surface": "model-facing envelope <path> (read/write/edit)",
+      "oracle": "canonical target key (processPath)",
+      "rust": "display spelling (executor.rs:149,188,217) \u2014 diverges on symlinked ancestors e.g. macOS /tmp",
+      "verdict": "fail",
+      "defect": "D4"
+    },
+    {
+      "surface": "read structured output shape",
+      "oracle": "{path,offset,lines,totalLines}, additionalProperties:false",
+      "rust": "adds truncatedByBytes when true (executor.rs:52)",
+      "verdict": "fail",
+      "defect": "D5"
+    },
+    {
+      "surface": "large-file read behavior",
+      "oracle": "streams >=10MB, no size cap, always succeeds",
+      "rust": "mod.rs caps at max_file_bytes (FS_TOO_LARGE); executor.rs reads unbounded whole-file; the two native implementations disagree",
+      "verdict": "fail",
+      "defect": "D6"
+    },
+    {
+      "surface": "UTF-16 truncation edge (astral pair cut)",
+      "oracle": "lone surrogate preserved (JS semantics)",
+      "rust": "text.rs keeps whole scalar; window.rs yields U+FFFD \u2014 three-way divergence",
+      "verdict": "fail",
+      "defect": "D7"
+    },
+    {
+      "surface": "system-prompt guidance tool:read/tool:write/tool:edit",
+      "oracle": "three scope-aware sections",
+      "rust": "absent everywhere in rust/ at central commit",
+      "verdict": "fail",
+      "defect": "D8"
+    },
+    {
+      "surface": "args validation error strings",
+      "oracle": "read.ts/write.ts/edit.ts",
+      "rust": "byte-exact match",
+      "verdict": "pass"
+    },
+    {
+      "surface": "fs error strings + codes (not found/not regular/binary/invalid UTF-8)",
+      "oracle": "fsio.ts/read-target.ts",
+      "rust": "byte-exact match incl. 8192-byte NUL sample",
+      "verdict": "pass"
+    },
+    {
+      "surface": "guarded-mutation remediation strings",
+      "oracle": "error.ts",
+      "rust": "byte-exact match (text.rs/mod.rs)",
+      "verdict": "pass"
+    },
+    {
+      "surface": "edit literal-match errors + CRLF normalization of old/new",
+      "oracle": "fsio.ts applyLiteralEdit",
+      "rust": "byte-exact match (operations.rs)",
+      "verdict": "pass"
+    },
+    {
+      "surface": "edit stale/missing target FS_STALE_VERSION string",
+      "oracle": "index.ts:259-268",
+      "rust": "match (local.rs:213-220)",
+      "verdict": "pass"
+    },
+    {
+      "surface": "CRLF detection + write-back restoration; LF diff basis",
+      "oracle": "fsio.ts:718-770",
+      "rust": "match (local.rs:222-235)",
+      "verdict": "pass"
+    },
+    {
+      "surface": "read envelope + footer formats, line format, truncation suffix",
+      "oracle": "read-render.ts:172-190",
+      "rust": "byte-exact match (text.rs:245-283)",
+      "verdict": "pass"
+    },
+    {
+      "surface": "offset out-of-range error + empty-file exception",
+      "oracle": "read-render.ts:100-105",
+      "rust": "match (text.rs:224-235)",
+      "verdict": "pass"
+    },
+    {
+      "surface": "atomic staged write, parent-dir creation, no-clobber create",
+      "oracle": "fsio.ts writeFileAtomic",
+      "rust": "match (local.rs publish)",
+      "verdict": "pass"
+    },
+    {
+      "surface": "observation-policy intents (write/edit/delete, absent/present, agentless)",
+      "oracle": "fs-observation-policy/index.ts",
+      "rust": "match (u112a/mod.rs)",
+      "verdict": "pass"
+    },
+    {
+      "surface": "write/edit outcome JSON shapes",
+      "oracle": "read.ts/write.ts/edit.ts output schemas",
+      "rust": "match",
+      "verdict": "pass"
+    },
+    {
+      "surface": "line-splitting edges (trailing newline, empty file, lone CR)",
+      "oracle": "read-render.ts buildWindow",
+      "rust": "match (text.rs build_window)",
+      "verdict": "pass"
+    },
+    {
+      "surface": "applied-diff hunk meta (diffs in tool/result meta)",
+      "oracle": "jsdiff structuredPatch",
+      "rust": "hand-rolled LCS (diff.rs) \u2014 divergence risk unproven",
+      "verdict": "risk",
+      "defect": "R1"
+    },
+    {
+      "surface": "UI card pixel/visual parity (read card, diff card)",
+      "oracle": "React presenters",
+      "rust": "unverifiable without runtime binary",
+      "verdict": "blocked"
+    }
+  ],
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "critical",
+      "summary": "read/write/edit absent from shipped runtime: production backend registers only native bash; legacy oracle mirror is test-only opt-in; native tool-fs crate is not a dependency of any runtime crate",
+      "evidence": "rust/apps/web/src/backend.rs:1443-1452,1625,2090-2093,2152 at b94d86436"
+    },
+    {
+      "id": "D2",
+      "severity": "high",
+      "summary": "legacy mirror resolves relative file paths against process cwd, not session cwd (self-documented interop gap) \u2014 wrong-file mutation hazard",
+      "evidence": "backend.rs:5105-5114, 1771-1776"
+    },
+    {
+      "id": "D3",
+      "severity": "high",
+      "summary": "persisted read-card lang hints diverge wholesale (python/rust/markdown/bash/ruby/ts/js vs oracle py/rs/md/sh/rb/tsx/jsx; most suffixes missing; dotfiles unhandled)",
+      "evidence": "executor.rs:67-93 vs packages/util/code-language/src/index.ts:30-235"
+    },
+    {
+      "id": "D4",
+      "severity": "high",
+      "summary": "model-facing envelope <path> uses display spelling instead of canonical target key in read/write/edit \u2014 diverges on symlinked ancestors (macOS /tmp)",
+      "evidence": "executor.rs:133-157,188,217 vs read.ts:114,155-160 + fs-local/index.ts:155-157"
+    },
+    {
+      "id": "D5",
+      "severity": "medium",
+      "summary": "read structured output carries extra truncatedByBytes field violating oracle output schema (additionalProperties:false) and the port's own schema",
+      "evidence": "executor.rs:52-53 vs read.ts:87-107,155-160"
+    },
+    {
+      "id": "D6",
+      "severity": "medium",
+      "summary": "large-file reads fail FS_TOO_LARGE in mod.rs path (oracle streams any size); executor.rs instead reads whole file unbounded \u2014 implementations disagree with oracle in opposite directions",
+      "evidence": "u107a/mod.rs:154, executor.rs:121 vs read.ts:144-148"
+    },
+    {
+      "id": "D7",
+      "severity": "low",
+      "summary": "two divergent native read implementations; astral-pair truncation produces U+FFFD (window.rs) or whole scalar (text.rs) vs oracle lone surrogate",
+      "evidence": "window.rs:53-63, text.rs:42-76 vs read-render.ts:69-71"
+    },
+    {
+      "id": "D8",
+      "severity": "medium",
+      "summary": "system-prompt guidance for read/write/edit entirely absent in native tree (three oracle sections)",
+      "evidence": "git grep at central commit; oracle read.ts:69-76, write.ts:63-72, edit.ts:77-84"
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "summary": "hand-rolled LCS hunking in diff.rs may diverge from jsdiff structuredPatch hunks persisted in tool/result meta; no test vector constructed in-lane"
+    },
+    {
+      "id": "R2",
+      "summary": "CRLF sample window counts chars vs UTF-16 units (astral-heavy prefix edge)"
+    },
+    {
+      "id": "R3",
+      "summary": "GPUI read/diff card visual parity unverified (no runtime)"
+    }
+  ],
+  "defect_count": 8,
+  "ui_lock_taken": false,
+  "processes_left_running": false,
+  "status": "fail",
+  "summary": "Static parity validation of read/write/edit against the TypeScript oracle at the central commit: 8 confirmed defects, dominated by D1 \u2014 the tools are entirely absent from the shipped runtime (production backend registers only native bash; the oracle-JS legacy mirror is a test-only opt-in; the native tool-fs crate is wired into nothing). Further confirmed divergences in the unwired native port: wholesale wrong persisted lang hints, envelope <path> using display spelling instead of canonical key, schema-violating truncatedByBytes field, large-file read cap, divergent duplicate read implementations, missing system-prompt guidance; plus a self-documented session-cwd resolution gap in the legacy mirror. Error strings, remediation, CRLF round-trip, edit literal semantics, observation policy, envelope/footer formats verified byte-exact. Runtime/UI validation blocked: build-manifest.json never appeared (release build started 03:38:30Z, still compiling at 03:47Z); no UI lock taken.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/file-rwe-tools",
+  "binary_built_at": ""
+}

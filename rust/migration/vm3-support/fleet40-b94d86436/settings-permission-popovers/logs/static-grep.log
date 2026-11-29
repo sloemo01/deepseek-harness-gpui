@@ -1,0 +1,8 @@
+grep outside/blur/mouse_down/portal in central permission-view.rs
+grep compact assignment in central main
+4453:                    compact: false,
+5184:                    compact: false,
+grep ui-commands dependency in central app Cargo.toml
+dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+dsh-client-ui-permission-presets = { path = "../../crates/client/ui-permission-presets" }

@@ -1,0 +1,57 @@
+    96	        break
+    97	      case 'reasoning':
+    98	        if (block.text.trim() === '') break
+    99	        rendered.push(
+   100	          <ProcessReasoning
+   101	            key={i}
+   102	            hidden={reasoningHidden}
+   103	            reveal={revealProcess}
+   104	            useGroupAction={useGroupAction}
+   105	          >
+   106	            <ReasoningRow text={block.text} running={streaming && i === last} usePresentation={usePresentation}
+   107	              useDisclosure={useDisclosure} renderSlot={renderSlot} textInteractionSource={textInteractionSource} t={t} />
+   108	          </ProcessReasoning>,
+   109	        )
+   110	        break
+   111	      case 'image': {
+   112	        // Consecutive image blocks share one gallery so several images tile
+   113	        // into rows instead of each opening a one-image group of its own.
+   114	        // Keyed by the group's FIRST block index: a streaming append that
+   115	        // extends the group then only grows `images` instead of remounting
+   116	        // the gallery under a shifted key.
+   117	        const start = i
+   118	        const group = [block]
+   119	        while (i + 1 < blocks.length) {
+   120	          const next = blocks[i + 1]
+   121	          if (next === undefined || next.kind !== 'image') break
+   122	          group.push(next)
+   123	          i += 1
+   124	        }
+   125	        rendered.push(
+   126	          <Fragment key={start}>
+   127	            {renderSlot('conversation.chat.message.images', {
+   128	              images: group.map(({ attachment }) => ({ attachment })), loadImage, align: 'start',
+   129	            })}
+   130	          </Fragment>,
+   131	        )
+   132	        break
+   133	      }
+   134	      // Grouped into tool rows by ChatView; hasVisible above skips an empty shell.
+   135	      case 'tool-call':
+   136	        break
+   137	      default:
+   138	        rendered.push(
+   139	          <JsonBlock
+   140	            key={i}
+   141	            label={t('message.unknownBlock')}
+   142	            payload={block.block}
+   143	            truncatedLabel={total => t('json.truncated', { total })}
+   144	          />,
+   145	        )
+   146	    }
+   147	  }
+   148	  return (
+   149	    <div className={css.root} data-streaming={streaming || undefined}>
+   150	      <div className={css.body}>
+   151	        {rendered}
+   152	        {interrupted && (groupPart === undefined || groupPart === 'response'

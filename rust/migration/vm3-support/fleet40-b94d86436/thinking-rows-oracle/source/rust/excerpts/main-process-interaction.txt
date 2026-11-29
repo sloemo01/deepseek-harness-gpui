@@ -1,0 +1,56 @@
+ 17190	                            });
+ 17191	                        })
+ 17192	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 17193	                        system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
+ 17194	                    } else {
+ 17195	                        system_prompt_interaction = None;
+ 17196	                    }
+ 17197	                    let process_key = match &transcript_rows[index] {
+ 17198	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 17199	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 17200	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 17201	                        _ => None,
+ 17202	                    };
+ 17203	                    if let Some(identity) = process_key {
+ 17204	                        let key = format!("{transcript_session_key}:{identity}");
+ 17205	                        let manually_toggled = shell_entity
+ 17206	                            .read(cx)
+ 17207	                            .process_open_rows
+ 17208	                            .borrow()
+ 17209	                            .contains(&key);
+ 17210	                        let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
+ 17211	                        let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
+ 17212	                            if manually_toggled {
+ 17213	                                !default_open
+ 17214	                            } else {
+ 17215	                                default_open
+ 17216	                            }
+ 17217	                        } else {
+ 17218	                            manually_toggled
+ 17219	                        };
+ 17220	                        let entity = shell_entity.clone();
+ 17221	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 17222	                            let _ = entity.update(cx, |this, cx| {
+ 17223	                                let mut rows = this.process_open_rows.borrow_mut();
+ 17224	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 17225	                                    rows.remove(index);
+ 17226	                                } else {
+ 17227	                                    rows.push_back(key.clone());
+ 17228	                                }
+ 17229	                                while rows.len() > 128 {
+ 17230	                                    rows.pop_front();
+ 17231	                                }
+ 17232	                                drop(rows);
+ 17233	                                cx.notify();
+ 17234	                            });
+ 17235	                        })
+ 17236	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 17237	                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+ 17238	                    } else {
+ 17239	                        process_interaction = None;
+ 17240	                    }
+ 17241	                    if let Row::TurnTail {
+ 17242	                        data,
+ 17243	                        has_later_chat_node,
+ 17244	                        ..
+ 17245	                    } = &transcript_rows[index]

@@ -1,0 +1,23 @@
+    74	  'chrome.collapse': 'Collapse sidebar',
+    75	  'chrome.collapseAria': 'Collapse right sidebar',
+    76	  'chrome.toFullscreen': 'Fullscreen',
+    77	  'chrome.exitFullscreen': 'Exit fullscreen',
+    78	  'dock.emptyPane': 'Empty pane',
+    79	  'dock.splitPane': 'Split',
+    80	  'dock.splitPaneDisabled': 'Two panes is the limit',
+    81	  'dock.splitPaneNarrow': 'Not enough width to split, widen the sidebar',
+    82	  'dock.closeTab': 'Close',
+    83	  'dock.addTab': 'New tab',
+    84	  'dock.dockFloat': 'Send back to the sidebar',
+    85	  'dock.closeFloat': 'Close',
+    86	  'dock.drop.center': 'Move here',
+    87	  'dock.drop.left': 'Add left split',
+    88	  'dock.drop.right': 'Add right split',
+    89	  'dock.drop.top': 'Add top split',
+    90	  'dock.drop.bottom': 'Add bottom split',
+    91	  'tab.guide.title': 'Start',
+    92	  'tab.guide.more': 'More tools',
+    93	  'tab.unavailable': 'Nothing here can view this kind of content yet.',
+    94	} satisfies Record<SidebarRightKey, string>
+    95	
+    96	/** Japanese copy, checked against the English keys. */

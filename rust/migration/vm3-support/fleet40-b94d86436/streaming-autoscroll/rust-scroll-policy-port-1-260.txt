@@ -1,0 +1,260 @@
+     1	//! Toolkit-independent scroll ownership for the native transcript.
+     2	//!
+     3	//! GPUI scroll handles deliver offsets rather than DOM `scroll`/`scrollend`
+     4	//! events, but the externally visible policy is unchanged: reader movement can
+     5	//! take ownership from bottom-follow, native follow animation progress is not
+     6	//! reader movement, semantic positions survive history prepends, and explicit
+     7	//! turn navigation supersedes pending sampling.
+     8	
+     9	/// Scroll position, caller-supplied floor, and viewport height.
+    10	#[derive(Clone, Copy, Debug, Default, PartialEq)]
+    11	pub struct ViewportMetrics {
+    12	    pub top: f64,
+    13	    pub floor: f64,
+    14	    pub height: f64,
+    15	}
+    16	
+    17	impl ViewportMetrics {
+    18	    pub fn new(top: f64, height: f64, content_height: f64) -> Self {
+    19	        Self {
+    20	            top,
+    21	            height,
+    22	            floor: (content_height - height).max(0.0),
+    23	        }
+    24	    }
+    25	}
+    26	
+    27	/// Native command the platform adapter must apply to its scroll handle.
+    28	#[derive(Clone, Copy, Debug, PartialEq)]
+    29	pub enum ScrollCommand {
+    30	    None,
+    31	    Jump { top: f64 },
+    32	    Smooth { top: f64 },
+    33	    RetargetSmooth { top: f64 },
+    34	    Interrupt { top: f64 },
+    35	}
+    36	
+    37	/// One scrollport's follow intent; native animation progress does not count as reader movement.
+    38	#[derive(Clone, Debug)]
+    39	pub struct ScrollFollow {
+    40	    following: bool,
+    41	    threshold: f64,
+    42	    target: Option<f64>,
+    43	    sampled_top: Option<f64>,
+    44	}
+    45	
+    46	impl ScrollFollow {
+    47	    pub fn new(following: bool, threshold: f64) -> Self {
+    48	        Self {
+    49	            following,
+    50	            threshold,
+    51	            target: None,
+    52	            sampled_top: None,
+    53	        }
+    54	    }
+    55	
+    56	    /// Expose follow intent independently of the current offset.
+    57	    pub fn active(&self) -> bool {
+    58	        self.following
+    59	    }
+    60	
+    61	    /// Expose outstanding native motion before accepting reader input.
+    62	    pub fn animating(&self) -> bool {
+    63	        self.target.is_some()
+    64	    }
+    65	
+    66	    /// Classify bottom arrivals using this scrollport's own tolerance.
+    67	    pub fn near_bottom(&self, metrics: ViewportMetrics) -> bool {
+    68	        (metrics.floor - metrics.top).abs() <= self.threshold
+    69	    }
+    70	
+    71	    /// Commit caller-owned follow decisions without moving the scrollport.
+    72	    pub fn set_following(&mut self, active: bool) {
+    73	        self.following = active;
+    74	        if !active {
+    75	            self.target = None;
+    76	        }
+    77	    }
+    78	
+    79	    /// Adopt the next visible layout as a fresh reader position.
+    80	    pub fn reset(&mut self) {
+    81	        self.set_following(false);
+    82	        self.sampled_top = None;
+    83	    }
+    84	
+    85	    /// Adopt delivered scrolling while retaining intent during native animation.
+    86	    pub fn sample(&mut self, metrics: ViewportMetrics, moved_by_reader: Option<bool>) -> bool {
+    87	        let moved = moved_by_reader.unwrap_or_else(|| {
+    88	            self.sampled_top
+    89	                .is_none_or(|top| (metrics.top - top).abs() > 0.5)
+    90	        });
+    91	        self.sampled_top = Some(metrics.top);
+    92	        if !self.animating() && moved {
+    93	            self.following = self.near_bottom(metrics);
+    94	        }
+    95	        self.active()
+    96	    }
+    97	
+    98	    /// Settle native scrolling; an off-target stop releases follow intent.
+    99	    pub fn settle(&mut self, metrics: ViewportMetrics) -> bool {
+   100	        let target = self.target.take();
+   101	        self.sample(
+   102	            metrics,
+   103	            target.map(|target| (metrics.top - target.min(metrics.floor)).abs() > self.threshold),
+   104	        )
+   105	    }
+   106	
+   107	    /// Position immediately and adopt the resulting follow intent.
+   108	    pub fn jump(&mut self, metrics: ViewportMetrics, top: f64) -> (ViewportMetrics, ScrollCommand) {
+   109	        let animated = self.animating();
+   110	        self.target = None;
+   111	        let target = top.clamp(0.0, metrics.floor);
+   112	        let command = if animated || target != metrics.top {
+   113	            ScrollCommand::Jump { top: target }
+   114	        } else {
+   115	            ScrollCommand::None
+   116	        };
+   117	        let landed = ViewportMetrics {
+   118	            top: target,
+   119	            ..metrics
+   120	        };
+   121	        self.sampled_top = Some(target);
+   122	        self.following = self.near_bottom(landed);
+   123	        (landed, command)
+   124	    }
+   125	
+   126	    /// Follow the measured floor. Smooth requests preserve an outstanding target;
+   127	    /// immediate growth retargets active motion rather than cutting to the floor.
+   128	    pub fn to_bottom(
+   129	        &mut self,
+   130	        metrics: ViewportMetrics,
+   131	        behavior: FollowBehavior,
+   132	        reduced_motion: bool,
+   133	    ) -> ScrollCommand {
+   134	        self.following = true;
+   135	        if metrics.top == metrics.floor {
+   136	            return self.jump(metrics, metrics.floor).1;
+   137	        }
+   138	        if behavior == FollowBehavior::Instant && self.animating() {
+   139	            if self.target != Some(metrics.floor) {
+   140	                self.target = Some(metrics.floor);
+   141	                return ScrollCommand::RetargetSmooth { top: metrics.floor };
+   142	            }
+   143	            return ScrollCommand::None;
+   144	        }
+   145	        if behavior == FollowBehavior::Instant || (!self.animating() && self.near_bottom(metrics)) {
+   146	            return self.jump(metrics, metrics.floor).1;
+   147	        }
+   148	        if reduced_motion {
+   149	            return self.jump(metrics, metrics.floor).1;
+   150	        }
+   151	        if self.target.is_none() {
+   152	            self.target = Some(metrics.floor);
+   153	            return ScrollCommand::Smooth { top: metrics.floor };
+   154	        }
+   155	        ScrollCommand::None
+   156	    }
+   157	
+   158	    /// Cancel native motion before a reader gesture; only subsequent actual
+   159	    /// movement changes follow intent.
+   160	    pub fn interrupt(&mut self, metrics: ViewportMetrics) -> ScrollCommand {
+   161	        if !self.animating() {
+   162	            return ScrollCommand::None;
+   163	        }
+   164	        self.target = None;
+   165	        self.sampled_top = Some(metrics.top);
+   166	        ScrollCommand::Interrupt { top: metrics.top }
+   167	    }
+   168	}
+   169	
+   170	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   171	pub enum FollowBehavior {
+   172	    Instant,
+   173	    Smooth,
+   174	}
+   175	
+   176	/// In-memory reader position resilient to transcript reflow.
+   177	#[derive(Clone, Debug, PartialEq)]
+   178	pub struct ChatScrollPosition {
+   179	    pub anchor_key: String,
+   180	    pub anchor_top: f64,
+   181	    pub scroll_top: f64,
+   182	}
+   183	
+   184	/// Reading facts that affect Chat chrome and initial rail placement.
+   185	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+   186	pub struct ChatReadingState {
+   187	    pub initialized: bool,
+   188	    pub following_tail: bool,
+   189	    pub active_turn: Option<u32>,
+   190	}
+   191	
+   192	/// Settled reader position delivered to history-navigation policy.
+   193	#[derive(Clone, Debug, PartialEq)]
+   194	pub struct ReadingSample {
+   195	    pub position: Option<ChatScrollPosition>,
+   196	    pub moved_by_reader: bool,
+   197	    pub following_tail: bool,
+   198	}
+   199	
+   200	/// Pure reading-policy transition applied after a platform adapter lands or samples scroll geometry.
+   201	#[derive(Clone, Debug)]
+   202	pub struct ChatReading {
+   203	    pub state: ChatReadingState,
+   204	    pub follow: ScrollFollow,
+   205	    pending: bool,
+   206	}
+   207	
+   208	impl ChatReading {
+   209	    pub const FOLLOW_THRESHOLD: f64 = 25.0;
+   210	
+   211	    pub fn new(saved_position: Option<&ChatScrollPosition>, initial_turn: Option<u32>) -> Self {
+   212	        let following_tail = saved_position.is_none();
+   213	        Self {
+   214	            state: ChatReadingState {
+   215	                initialized: false,
+   216	                following_tail,
+   217	                active_turn: initial_turn,
+   218	            },
+   219	            follow: ScrollFollow::new(following_tail, Self::FOLLOW_THRESHOLD),
+   220	            pending: false,
+   221	        }
+   222	    }
+   223	
+   224	    pub fn pending(&self) -> bool {
+   225	        self.pending
+   226	    }
+   227	
+   228	    /// Release bottom follow and pending sampling for an explicit navigation.
+   229	    pub fn pause_following(&mut self) {
+   230	        self.pending = false;
+   231	        self.state.following_tail = false;
+   232	        self.follow.set_following(false);
+   233	    }
+   234	
+   235	    /// Commit a bottom landing and clear saved reader position.
+   236	    pub fn landed_at_tail(&mut self, latest_turn: Option<u32>) {
+   237	        self.pending = false;
+   238	        self.follow.set_following(true);
+   239	        self.state = ChatReadingState {
+   240	            initialized: true,
+   241	            following_tail: true,
+   242	            active_turn: latest_turn,
+   243	        };
+   244	    }
+   245	
+   246	    /// Adopt a known navigation landing without rediscovering its anchor.
+   247	    pub fn accept_navigation(
+   248	        &mut self,
+   249	        metrics: ViewportMetrics,
+   250	        turn: Option<u32>,
+   251	        latest_turn: Option<u32>,
+   252	    ) -> bool {
+   253	        self.pending = false;
+   254	        let following = self.follow.near_bottom(metrics);
+   255	        self.follow.set_following(following);
+   256	        self.state = ChatReadingState {
+   257	            initialized: true,
+   258	            following_tail: following,
+   259	            active_turn: turn.or(if following {
+   260	                latest_turn

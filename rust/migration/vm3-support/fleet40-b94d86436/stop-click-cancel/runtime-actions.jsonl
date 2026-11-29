@@ -1,0 +1,7 @@
+{"utc":"2026-11-29T03:57:05Z","action":"launch_ready","pid":7756}
+{"utc":"2026-11-29T03:58:02Z","action":"submit_enter"}
+{"utc":"2026-11-29T03:58:52Z","action":"submit_enter_2"}
+{"utc":"2026-11-29T04:01:43Z","action":"submit_enter_3"}
+{"utc":"2026-11-29T04:04:29Z","action":"killed_first_instance","note":"relaunching with DSH_DESKTOP_PROJECT_DIR so project cordis.patch.yml mock provider applies; first instance had AUTH error (no mock) and is also runtime evidence of error-row rendering"}
+{"utc":"2026-11-29T04:12:03Z","action":"dismiss_preview_notice"}
+{"utc":"2026-11-29T04:13:08Z","action":"submit_final"}

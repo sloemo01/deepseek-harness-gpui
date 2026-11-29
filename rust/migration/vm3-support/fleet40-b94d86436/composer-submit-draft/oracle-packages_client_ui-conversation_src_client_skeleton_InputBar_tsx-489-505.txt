@@ -1,0 +1,17 @@
+   489	        <DraftEditor
+   490	          classNames={css}
+   491	          editor={editor}
+   492	          scrollRef={scrollRef}
+   493	          editable={editable}
+   494	          editorDisabled={editorDisabled}
+   495	          phase={input?.phase ?? 'inert'}
+   496	          placeholderText={placeholderText}
+   497	          placeholderSessionId={editable && !canSteerQueue ? sessionId : undefined}
+   498	          renderSlotChain={renderSlotChain}
+   499	          ariaLabel={workspaceTrigger ? t('hero.chooseWorkspace') : placeholderText}
+   500	          workspaceTrigger={workspaceTrigger}
+   501	          workspacePickerOpen={workspacePickerOpen}
+   502	          onWorkspaceKeyDown={onWorkspaceKeyDown}
+   503	          hint={hint}
+   504	          showPlaceholder={draft === '' && attachments.length === 0 && !claimActive}
+   505	        />

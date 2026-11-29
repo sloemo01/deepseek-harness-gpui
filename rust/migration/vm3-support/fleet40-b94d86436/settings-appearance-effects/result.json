@@ -1,0 +1,256 @@
+{
+  "lane": "settings-appearance-effects",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "central_commit_date": "2026-11-28T19:33:28-08:00",
+  "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_checkout_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-appearance-effects",
+  "validation_kind": "static-source-oracle-comparison",
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_state": "missing",
+    "manifest_checks_utc": [
+      "2026-11-29T03:40:15Z",
+      "2026-11-29T03:42:35Z",
+      "2026-11-29T03:45:00Z"
+    ],
+    "runtime_directory_present": false,
+    "binary_built_at": "",
+    "binary_sha256_verified": false,
+    "launch_timestamp": "",
+    "screenshot_timestamps": [],
+    "ui_lock_used": false,
+    "note": "No runtime or screenshot evidence is claimed. Static missing-consumer and hardcoded-renderer evidence is sufficient for the reported failures."
+  },
+  "defect_count": 8,
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "high",
+      "title": "transcriptView has no production chat effect",
+      "setting": "ui-chat.transcriptView",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/presentation-policy.ts:25-54",
+        "packages/client/ui-chat/src/client/transcript-view.ts:42-65"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:4372-4393",
+        "rust/apps/dsh-gpui/src/main.rs:5752-5773",
+        "rust/apps/dsh-gpui/src/main.rs:16940-16970"
+      ],
+      "reproduction": "Change Work details among Compact, Standard, Detailed, and Verbose with an existing transcript. Process/reasoning/tool presentation does not change because the production transcript path never reads the setting."
+    },
+    {
+      "id": "D2",
+      "severity": "high",
+      "title": "collapseTiming has no production chat effect",
+      "setting": "ui-chat.collapseTiming",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/chat-settings.ts:11-21",
+        "packages/client/ui-chat/src/client/presentation-policy.ts:56-77"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5757-5761",
+        "rust/apps/dsh-gpui/src/main.rs:16940-16970"
+      ],
+      "reproduction": "Switch Collapse timing between At completion and At next input. The hardcoded latest-completed-turn retention behavior remains unchanged."
+    },
+    {
+      "id": "D3",
+      "severity": "high",
+      "title": "foldedReplies has no production chat effect",
+      "setting": "ui-chat.foldedReplies",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/chat-settings.ts:23-33",
+        "packages/client/ui-chat/src/client/presentation-policy.ts:56-77"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5762-5766",
+        "rust/apps/dsh-gpui/src/main.rs:16940-16970"
+      ],
+      "reproduction": "Choose All replies versus Final reply and inspect a folded turn with multiple assistant replies. Membership does not change."
+    },
+    {
+      "id": "D4",
+      "severity": "high",
+      "title": "content font size does not resize primary chat content",
+      "setting": "ui-theme.fontSize",
+      "oracle_refs": [
+        "packages/client/ui-theme/src/theme-settings.ts:14-30",
+        "packages/client/ui-layout/src/client/theme-presenter.ts:81-91"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:6062-6079",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1744-1745",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1764-1766",
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:261-262"
+      ],
+      "reproduction": "Change Text font size after opening a transcript. User bubbles and assistant Markdown remain hardcoded at 14px/13px rather than following the configured content size."
+    },
+    {
+      "id": "D5",
+      "severity": "high",
+      "title": "code font size and family do not affect Markdown code",
+      "setting": "ui-theme.codeFontSize / ui-theme.codeFontFamily",
+      "oracle_refs": [
+        "packages/client/ui-theme/src/theme-settings.ts:14-30",
+        "packages/client/ui-theme/src/theme-settings.ts:71-107",
+        "packages/client/ui-layout/src/client/theme-presenter.ts:81-96"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:251-253",
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:355-357"
+      ],
+      "reproduction": "Change Code font size or family with an assistant code block visible. Blocks remain monospace at 13px/20px; inline code remains monospace."
+    },
+    {
+      "id": "D6",
+      "severity": "medium",
+      "title": "font-family fallback lists are collapsed to their first family",
+      "setting": "ui-theme.textFontFamily / ui-theme.codeFontFamily",
+      "oracle_refs": [
+        "packages/client/ui-layout/src/client/theme-presenter.ts:92-96"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:6047-6059",
+        "rust/apps/dsh-gpui/src/main.rs:6062-6074"
+      ],
+      "reproduction": "Enter a multi-family fallback list. The oracle preserves the normalized list in CSS; GPUI keeps only the first comma-separated family."
+    },
+    {
+      "id": "D7",
+      "severity": "high",
+      "title": "linkOpening has no transcript link-routing effect",
+      "setting": "ui-chat.linkOpening",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/apply.ts:300-305"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:15656-15689",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1764-1766",
+        "rust/crates/client/ui-chat/src/units/u120a/mod.rs:456-471"
+      ],
+      "reproduction": "Switch Chat links between Sidebar and New tab and click an assistant Markdown HTTP link. The production assistant row passes no link handler and the preference is never consumed outside the settings row."
+    },
+    {
+      "id": "D8",
+      "severity": "medium",
+      "title": "non-theme chat settings are not optimistic/immediate at click time",
+      "setting": "ui-chat.performanceUsage, ui-chat.linkOpening, transcript presentation fields, adjacent ui-conversation.busyEnter",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/transcript-view.ts:42-65",
+        "packages/client/ui-chat/src/client/performance-usage.ts:29-33"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:4372-4393",
+        "rust/apps/dsh-gpui/src/main.rs:5897-5908",
+        "rust/apps/dsh-gpui/src/main.rs:15714-15723"
+      ],
+      "reproduction": "Toggle Performance & usage. The oracle publishes compact/detailed locally before persistence; GPUI only sends settings/mutate and waits for Host readback before render inputs can change."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "setting": "ui-theme.preference",
+      "status": "pass-static",
+      "notes": "Theme runtime updates global Theme immediately and shell persists the delta."
+    },
+    {
+      "setting": "ui-theme.textFontFamily",
+      "status": "partial-fail",
+      "defects": [
+        "D6"
+      ],
+      "notes": "Configured first family reaches the chat column, but fallback list semantics are absent."
+    },
+    {
+      "setting": "ui-theme.fontSize",
+      "status": "fail",
+      "defects": [
+        "D4"
+      ]
+    },
+    {
+      "setting": "ui-theme.codeFontFamily",
+      "status": "fail",
+      "defects": [
+        "D5",
+        "D6"
+      ]
+    },
+    {
+      "setting": "ui-theme.codeFontSize",
+      "status": "fail",
+      "defects": [
+        "D5"
+      ]
+    },
+    {
+      "setting": "ui-chat.transcriptView",
+      "status": "fail",
+      "defects": [
+        "D1",
+        "D8"
+      ]
+    },
+    {
+      "setting": "ui-chat.collapseTiming",
+      "status": "fail",
+      "defects": [
+        "D2",
+        "D8"
+      ]
+    },
+    {
+      "setting": "ui-chat.foldedReplies",
+      "status": "fail",
+      "defects": [
+        "D3",
+        "D8"
+      ]
+    },
+    {
+      "setting": "ui-chat.performanceUsage",
+      "status": "partial-fail",
+      "defects": [
+        "D8"
+      ],
+      "notes": "Post-adoption composer and per-turn usage rendering are wired, but the click-time write is not locally immediate."
+    },
+    {
+      "setting": "ui-chat.linkOpening",
+      "status": "fail",
+      "defects": [
+        "D7",
+        "D8"
+      ]
+    },
+    {
+      "setting": "ui-conversation.busyEnter",
+      "status": "adjacent-partial-not-counted",
+      "defects": [
+        "D8"
+      ],
+      "notes": "Behavior preference outside appearance matrix; noted because it is chat-affecting and shares the non-optimistic write defect."
+    }
+  ],
+  "out_of_scope_or_excluded": [
+    {
+      "setting": "ui-theme.terminalFontSize/terminalFontFamily",
+      "reason": "Targets sidebar terminal rather than chat."
+    },
+    {
+      "surface": "runtime visual screenshots",
+      "reason": "Fresh central-commit binary manifest was absent; no old binary was used as evidence."
+    }
+  ],
+  "evidence_files": [
+    "evidence.md",
+    "logs/environment.txt",
+    "logs/commands.txt",
+    "logs/static-grep.txt",
+    "extracts/"
+  ]
+}

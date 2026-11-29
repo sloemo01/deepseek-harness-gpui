@@ -1,0 +1,27 @@
+# Exact principal commands used by lane workspace-rows-icons. Shell variable expansions are shown literally where scripts were invoked.
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/workspace-rows-icons"
+ls -la "/Users/devin/dsh-fleet40-runtime/build-manifest.json" 2>&1 || true
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui status --short --branch | head -20
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%cI%n%s' b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %cI %s'
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-workspace/src/units/u165c/view.rs > rust-u165c-view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/ui-prelude/src/navigation.rs > rust-ui-prelude-navigation.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/ui-prelude/src/generated/icons.rs > rust-generated-icons.rs
+cp /Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/rows/Rows.tsx oracle-Rows.tsx
+cp /Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/rows/Rows.module.css oracle-Rows.module.css
+cp /Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx oracle-WorkspaceBrowser.tsx
+cp /Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css oracle-WorkspaceBrowser.module.css
+cp /Users/devin/repos/deepseek-harness/packages/client/ui-workspace/tests/browser-styles.client.spec.ts oracle-browser-styles.client.spec.ts
+python3 static_compare.py | tee static_compare.log
+python3 - <<'PY'  # icon comparison script; exact body is preserved in command history and its output in icon-artwork-comparison.txt
+# compares oracle artwork.ts dynamic strokeWidth=1 output with central generated icons.rs raw SVG strings
+PY
+shasum -a 256 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/workspace-rows-icons/*
+cat /Users/devin/dsh-fleet40-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui
+stat -f 'mtime=%Sm size=%z' /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui
+# Runtime driver prepared but NOT executed because /tmp/dsh40-ui-lock remained held by other lanes:
+# /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/workspace-rows-icons/runtime-validate.sh /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui

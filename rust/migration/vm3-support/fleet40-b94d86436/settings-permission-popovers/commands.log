@@ -1,0 +1,29 @@
+# Exact commands/operations (representative; all timestamps in logs)
+
+# central source extraction (no branch switch)
+git show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-permission-presets/src/units/u147b/view.rs > central-src/permission-view.rs
+git show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-permission-presets/src/units/u147b/mod.rs > central-src/permission-mod.rs
+git show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs > central-src/dsh-gpui-main.rs
+
+# mechanical locale comparison
+node compare-locales.cjs
+
+# binary verification
+python3 - <<'PY2'
+# sha256/size comparison recorded in binary-verification.json
+PY2
+
+# isolated runtime launch (representative final launch)
+DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh40-settings-permission-popovers/instance4 \
+DSH_DESKTOP_RUNTIME_DIR=/tmp/dsh40-settings-permission-popovers/runtime \
+DSH_DESKTOP_PROJECT_DIR=/tmp/dsh40-settings-permission-popovers/project \
+DSH_HOME=/tmp/dsh40-settings-permission-popovers/home \
+DSH_RUNTIME_DIR=/tmp/dsh40-settings-permission-popovers/runtime \
+HOME=/tmp/dsh40-settings-permission-popovers/home \
+/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui > logs/dsh-gpui-launch-confirmation.log 2>&1 &
+
+# UI serialization and cleanup
+mkdir /tmp/dsh40-ui-lock
+# ... drive UI only while owned ...
+rm -f /tmp/dsh40-ui-lock/owner && rmdir /tmp/dsh40-ui-lock
+rm -rf /tmp/dsh40-settings-permission-popovers

@@ -1,0 +1,43 @@
+ 16930	            let browser_rows = browser_rows_tail_within(
+ 16931	                &snapshot,
+ 16932	                chat_language,
+ 16933	                self.transcript_limits.max_item_bytes,
+ 16934	                self.transcript_limits.max_items,
+ 16935	                self.transcript_limits.max_bytes,
+ 16936	            );
+ 16937	            let mut base_rows = browser_rows;
+ 16938	            base_rows.extend(terminal_rows);
+ 16939	            base_rows.sort_by_key(Row::seq);
+ 16940	            if !turn_ranges.is_empty() {
+ 16941	                let session_prefix = compaction_session
+ 16942	                    .as_ref()
+ 16943	                    .map(|session| session.as_str().to_owned())
+ 16944	                    .unwrap_or_else(|| "offline".to_owned());
+ 16945	                let open_rows = self.process_open_rows.borrow();
+ 16946	                base_rows.retain(|row| {
+ 16947	                    let process = matches!(
+ 16948	                        row,
+ 16949	                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+ 16950	                    );
+ 16951	                    if !process {
+ 16952	                        return true;
+ 16953	                    }
+ 16954	                    let seq = row.seq();
+ 16955	                    turn_ranges.iter().all(|(start, end, control)| {
+ 16956	                        if seq < *start || seq >= *end {
+ 16957	                            return true;
+ 16958	                        }
+ 16959	                        {
+ 16960	                            let key = format!("{session_prefix}:turn:{control}");
+ 16961	                            let manually_toggled = open_rows.contains(&key);
+ 16962	                            let default_open = latest_completed_turn_start == Some(*control);
+ 16963	                            if manually_toggled {
+ 16964	                                !default_open
+ 16965	                            } else {
+ 16966	                                default_open
+ 16967	                            }
+ 16968	                        }
+ 16969	                    })
+ 16970	                });
+ 16971	            }
+ 16972	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);

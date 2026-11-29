@@ -1,0 +1,56 @@
+   665	        })
+   666	        .into_any_element()
+   667	}
+   668	
+   669	fn command_row(node: &ChatNode, cx: &App) -> AnyElement {
+   670	    let ChatNodeData::Command(command) = &node.data else {
+   671	        unreachable!()
+   672	    };
+   673	    let locale = Locale::detect();
+   674	    let (label, color) = match command.outcome.as_ref().map(|outcome| outcome.kind) {
+   675	        None => (
+   676	            t(locale, "command.running"),
+   677	            cx.theme().palette.alias_label_deep_diving,
+   678	        ),
+   679	        Some(CommandOutcomeKind::Error) => (
+   680	            t(locale, "command.failed"),
+   681	            cx.theme().palette.alias_state_error_primary,
+   682	        ),
+   683	        Some(CommandOutcomeKind::Success) => (
+   684	            t(locale, "command.done"),
+   685	            cx.theme().palette.alias_label_tertiary,
+   686	        ),
+   687	    };
+   688	    div()
+   689	        .flex()
+   690	        .flex_row()
+   691	        .items_center()
+   692	        .gap(px(6.0))
+   693	        .h(px(24.0))
+   694	        .text_size(px(13.0))
+   695	        .line_height(px(20.0))
+   696	        .text_color(color)
+   697	        .child(icon("chevron-right-outline").size(14.0))
+   698	        .child(
+   699	            command
+   700	                .name
+   701	                .clone()
+   702	                .unwrap_or_else(|| t(locale, "command.title")),
+   703	        )
+   704	        .when_some(command.args.clone(), |d, args| {
+   705	            d.child(
+   706	                div()
+   707	                    .min_w_0()
+   708	                    .overflow_hidden()
+   709	                    .whitespace_nowrap()
+   710	                    .text_ellipsis()
+   711	                    .text_color(cx.theme().palette.alias_label_tertiary)
+   712	                    .child(args),
+   713	            )
+   714	        })
+   715	        .child(div().ml_auto().child(label))
+   716	        .into_any_element()
+   717	}
+   718	
+   719	fn compaction_row(node: &ChatNode, dispatch: &ChatDispatch, cx: &App) -> AnyElement {
+   720	    let locale = Locale::detect();

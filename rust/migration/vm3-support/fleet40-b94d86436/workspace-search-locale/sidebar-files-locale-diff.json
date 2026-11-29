@@ -1,0 +1,67 @@
+{
+ "ts_locales": [
+  "de",
+  "en",
+  "es",
+  "fr",
+  "ja",
+  "pt",
+  "ru",
+  "zh"
+ ],
+ "rust_locales": [
+  "de",
+  "en",
+  "es",
+  "fr",
+  "ja",
+  "pt",
+  "ru",
+  "zh"
+ ],
+ "per_locale": {
+  "de": {
+   "missing_in_rust": [],
+   "extra_in_rust": [],
+   "value_mismatches": {}
+  },
+  "en": {
+   "missing_in_rust": [],
+   "extra_in_rust": [],
+   "value_mismatches": {}
+  },
+  "es": {
+   "missing_in_rust": [],
+   "extra_in_rust": [],
+   "value_mismatches": {}
+  },
+  "fr": {
+   "missing_in_rust": [],
+   "extra_in_rust": [],
+   "value_mismatches": {}
+  },
+  "ja": {
+   "missing_in_rust": [],
+   "extra_in_rust": [],
+   "value_mismatches": {}
+  },
+  "pt": {
+   "missing_in_rust": [],
+   "extra_in_rust": [],
+   "value_mismatches": {}
+  },
+  "ru": {
+   "missing_in_rust": [],
+   "extra_in_rust": [],
+   "value_mismatches": {}
+  },
+  "zh": {
+   "missing_in_rust": [],
+   "extra_in_rust": [],
+   "value_mismatches": {}
+  }
+ },
+ "missing_in_rust": [],
+ "extra_in_rust": [],
+ "value_mismatches": []
+}

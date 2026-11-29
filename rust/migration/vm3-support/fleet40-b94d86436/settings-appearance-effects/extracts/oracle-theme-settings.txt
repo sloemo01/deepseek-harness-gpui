@@ -1,0 +1,57 @@
+     5	/** Built-in preferences accepted at the registry and settings boundaries. */
+     6	export const THEME_PREFERENCES = ['light', 'dark', 'system'] as const
+     7	
+     8	/** Settings namespace owned by the theme plugin. */
+     9	export const THEME_SETTINGS_NAMESPACE = 'ui-theme'
+    10	
+    11	/** Field carrying the selected built-in theme preference. */
+    12	export const THEME_PREFERENCE_FIELD = 'preference'
+    13	
+    14	/** Field carrying the conversation content font size. */
+    15	export const FONT_SIZE_FIELD = 'fontSize'
+    16	
+    17	/** Theme preference persisted by the product Appearance row. */
+    18	export type ThemePreference = typeof THEME_PREFERENCES[number]
+    19	
+    20	/** Default preference when the user-settings document has no override. */
+    21	export const DEFAULT_PREFERENCE: ThemePreference = 'system'
+    22	
+    23	/** Smallest accepted content font size (px). */
+    24	export const FONT_SIZE_MIN = 10
+    25	
+    26	/** Largest accepted content font size (px). */
+    27	export const FONT_SIZE_MAX = 22
+    28	
+    29	/** Content font size when the user-settings document has no override (px). */
+    30	export const DEFAULT_FONT_SIZE = 14
+    31	
+    32	/** Independently configurable font roles. */
+    33	export const FONT_ROLES = ['text', 'code', 'terminal'] as const
+    34	
+    35	/** One configurable font role: interface text, code, or the sidebar terminal. */
+    36	export type FontRole = typeof FONT_ROLES[number]
+    37	
+    38	/** Settings field, body variable, and accepted integer px range of one role's font size. */
+    39	export interface FontSizeSpec {
+    40	  /** Settings field carrying the size. */
+    41	  field: string
+    42	  /** Body variable carrying the size in px. */
+    43	  variable: string
+    44	  /** Smallest accepted size. */
+    45	  min: number
+    46	  /** Largest accepted size. */
+    47	  max: number
+    48	  /** Size when the user-settings document has no override. */
+    49	  default: number
+    50	}
+    51	
+    52	/**
+    53	 * Font sizes by role. `text` is the conversation content size; `code` is the
+    54	 * code-block size (inline code stays 1px larger); `terminal` is the sidebar
+    55	 * terminal cell font size.
+    56	 */
+    57	export const FONT_SIZE_SPECS = {
+    58	  text: { field: FONT_SIZE_FIELD, variable: '--dsh-content-font-size', min: FONT_SIZE_MIN, max: FONT_SIZE_MAX, default: DEFAULT_FONT_SIZE },
+    59	  code: { field: 'codeFontSize', variable: '--dsh-code-font-size', min: 10, max: 16, default: 11 },
+    60	  terminal: { field: 'terminalFontSize', variable: '--dsh-terminal-font-size', min: 10, max: 20, default: 13 },
+    61	} as const satisfies Record<FontRole, FontSizeSpec>

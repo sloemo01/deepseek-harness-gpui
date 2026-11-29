@@ -1,0 +1,64 @@
+# Exact validation commands (or exact representative forms) run by lane double-escape-cancel
+# Times are UTC.
+
+2026-11-29T03:36:37Z
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/double-escape-cancel" && ls -la "/Users/devin/dsh-fleet40-runtime/build-manifest.json" 2>/dev/null || true && date -u +%Y-%m-%dT%H:%M:%SZ
+# result: manifest absent
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" rev-parse HEAD && git -C "/Users/devin/repos/deepseek-harness-gpui" log -1 --format='%H %cI %s'
+# noted parent checkout HEAD 57a22bc1c9747bb065bf72aa8a7435697f503641; no branch switch performed
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" cat-file -t b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+# result: commit
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" show -s --format='%H%n%cI%n%s' b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+# result: central commit timestamp 2026-11-28T19:33:28-08:00
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'StopSequence|stop sequence|stop_sequence' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui rust/crates/client/ui-conversation rust/crates/client 2>/dev/null | head -200
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'EscapeShortcut|EscapeKeyEvent|EscapeTargetFacts|u121c::shortcut' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust | head -200
+# result: only own implementation/test files; no production use
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n 'fixed_stop_shortcut\|response.stop\|input.stop' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust | head -100
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n 'ShortcutsConfig\|stop_sequence_ms' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui rust/crates/client/shortcuts | head -100
+# result: no use in rust/apps/dsh-gpui
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'escape_key_down|on_key_down|KeyDownEvent|close_drawer_surface|stop_cancel|cancel\(' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs | head -240
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n 'stop_composer' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -i 'escape' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs | sed -n '1,160p'
+
+git -C "/Users/devin/repos/deepseek-harness" rev-parse HEAD
+# result: oracle working copy 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+sed -n '1,260p' "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/stop-shortcut.ts"
+sed -n '1,320p' "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/tests/stop-sequence.client.spec.ts"
+sed -n '1,360p' "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/tests/stop-shortcut.client.spec.ts"
+sed -n '235,305p' "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts"
+sed -n '510,610p' "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/service.ts"
+nl -ba "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/session.ts" | sed -n '350,410p'
+grep -n -A22 -B8 'promptError' "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx" | head -100
+
+2026-11-29T03:41:41Z
+if [ -f "/Users/devin/dsh-fleet40-runtime/build-manifest.json" ]; then cat "/Users/devin/dsh-fleet40-runtime/build-manifest.json"; else echo MISSING; fi
+# result: MISSING
+
+2026-11-29T03:43:10Z
+if [ -f "/Users/devin/dsh-fleet40-runtime/build-manifest.json" ]; then cat "/Users/devin/dsh-fleet40-runtime/build-manifest.json"; else echo MISSING; fi
+# result: MISSING
+
+2026-11-29T03:43:29Z
+if [ -f "/Users/devin/dsh-fleet40-runtime/build-manifest.json" ]; then cat "/Users/devin/dsh-fleet40-runtime/build-manifest.json"; else echo MISSING; fi
+# result: MISSING; polling stopped because static source comparison already proved lane failure
+
+# Exact line-oriented excerpts were generated into source-excerpts.txt with git show ... | nl -ba | sed -n '<start>,<end>p' for the paths listed in that file.
+
+2026-11-29T03:45:30Z
+git -C "/Users/devin/repos/deepseek-harness-gpui" show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/shortcuts.rs | nl -ba | sed -n '241,266p'
+# appended missing fixed-registry excerpt to source-excerpts.txt
+
+2026-11-29T03:46:58Z
+if [ -f "/Users/devin/dsh-fleet40-runtime/build-manifest.json" ]; then cat "/Users/devin/dsh-fleet40-runtime/build-manifest.json"; else echo MISSING; fi
+# result: MISSING

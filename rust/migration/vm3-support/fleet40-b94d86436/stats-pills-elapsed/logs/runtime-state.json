@@ -1,0 +1,9 @@
+{
+  "backend_ready_at": "2026-11-29T04:07:35.094800Z",
+  "binary": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "launched_at": "2026-11-29T04:07:30.801543Z",
+  "manifest_central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "pid": 20010,
+  "ready": true
+}

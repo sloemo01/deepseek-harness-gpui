@@ -1,0 +1,649 @@
+     1	.root {
+     2	  --workspace-toolbar-height: 36px;
+     3	  --workspace-toolbar-gap: 0px;
+     4	  position: relative;
+     5	  flex: 1;
+     6	  min-height: 0;
+     7	  display: flex;
+     8	  flex-direction: column;
+     9	  box-sizing: border-box;
+    10	}
+    11	
+    12	/* The expanded section is at most one shell viewport tall: once the shell has
+    13	   scrolled the navigation away, the toolbar sits at the top and the list below
+    14	   it scrolls on its own. A section that fits leaves the shell nothing to scroll.
+    15	   `flex: none` keeps the size; the parent column has no definite height, so a
+    16	   percentage flex basis would size it to content. */
+    17	.root:not(.rail) {
+    18	  flex: none;
+    19	  max-height: 100cqh;
+    20	}
+    21	
+    22	/* Search keeps the full viewport height, so few or no results do not shorten the
+    23	   section and pull the navigation back under a toolbar already at the top. */
+    24	.root:not(.rail):has(.searchExpanded) {
+    25	  height: 100cqh;
+    26	}
+    27	
+    28	.iconButton {
+    29	  flex: none;
+    30	  display: inline-flex;
+    31	  align-items: center;
+    32	  justify-content: center;
+    33	  width: 28px;
+    34	  height: 28px;
+    35	  border: none;
+    36	  border-radius: var(--dsw-radius-sm);
+    37	  padding: 0;
+    38	  background: transparent;
+    39	  cursor: pointer;
+    40	  color: var(--dsw-alias-label-secondary);
+    41	}
+    42	
+    43	/* The action cluster animates its width and the search pill rounds its corners,
+    44	 * so both clip an outer ring; these controls keep theirs inside instead. */
+    45	.iconButton:focus-visible,
+    46	.searchButton:focus-visible,
+    47	.clearButton:focus-visible {
+    48	  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+    49	  outline-offset: -2px;
+    50	}
+    51	
+    52	@media (hover: hover) {
+    53	  .iconButton:hover {
+    54	    background: var(--dsw-alias-interactive-bg-hover);
+    55	  }
+    56	}
+    57	
+    58	/* View-options dropdown card: labels are short, so a content-sized card reads
+    59	   cramped and its width shifts with the locale — hold a stable floor. */
+    60	.viewOptionsMenu {
+    61	  min-width: 200px;
+    62	}
+    63	
+    64	/* Section header: title, an inline search control, and the two trailing
+    65	   actions. Expanding search collapses the action cluster and takes its room. */
+    66	.sectionHeader {
+    67	  flex: none;
+    68	  display: flex;
+    69	  align-items: center;
+    70	  justify-content: flex-end;
+    71	  gap: 4px;
+    72	  height: var(--workspace-toolbar-height);
+    73	  padding-left: var(--dsh-sidebar-row-padding);
+    74	  margin-bottom: var(--workspace-toolbar-gap);
+    75	  box-sizing: border-box;
+    76	  border-radius: var(--dsw-radius-md);
+    77	  overflow: hidden;
+    78	  color: var(--dsw-alias-label-tertiary);
+    79	}
+    80	
+    81	.root:not(.rail) .sectionHeader.searchSpacingMotion {
+    82	  transition:
+    83	    margin-right 180ms var(--ds-ease-in-out),
+    84	    padding-inline 180ms var(--ds-ease-in-out),
+    85	    gap 180ms var(--ds-ease-in-out);
+    86	}
+    87	
+    88	.root:not(.rail) .sectionHeader:not(:has(.searchExpanded)) {
+    89	  margin-right: -4px;
+    90	  padding-right: 1px;
+    91	}
+    92	
+    93	.sectionLabel {
+    94	  position: relative;
+    95	  left: -1px;
+    96	  flex: none;
+    97	  max-width: 45%;
+    98	  min-width: 0;
+    99	  overflow: hidden;
+   100	  white-space: nowrap;
+   101	  line-height: 20px;
+   102	  opacity: 1;
+   103	  visibility: visible;
+   104	  transition:
+   105	    max-width 180ms var(--ds-ease-in-out),
+   106	    margin-right 180ms var(--ds-ease-in-out),
+   107	    opacity 120ms var(--ds-ease-in-out),
+   108	    transform 180ms var(--ds-ease-in-out),
+   109	    visibility 0s linear;
+   110	}
+   111	
+   112	.sectionLabelHidden {
+   113	  max-width: 0;
+   114	  margin-right: -4px;
+   115	  opacity: 0;
+   116	  transform: translateX(-4px);
+   117	  visibility: hidden;
+   118	  transition-delay: 0s, 0s, 0s, 0s, 180ms;
+   119	}
+   120	
+   121	.searchSlot {
+   122	  flex: 1;
+   123	  max-width: 28px;
+   124	  min-width: 0;
+   125	  display: flex;
+   126	  align-items: center;
+   127	  margin-left: auto;
+   128	  padding-left: 0;
+   129	  box-sizing: border-box;
+   130	  transition:
+   131	    max-width 180ms var(--ds-ease-in-out),
+   132	    padding-left 180ms var(--ds-ease-in-out);
+   133	}
+   134	
+   135	.searchSlotExpanded {
+   136	  max-width: 100%;
+   137	  padding-left: 0;
+   138	}
+   139	
+   140	.headerActions {
+   141	  flex: none;
+   142	  display: flex;
+   143	  align-items: center;
+   144	  gap: 4px;
+   145	  max-width: 60px;
+   146	  opacity: 1;
+   147	  overflow: hidden;
+   148	  visibility: visible;
+   149	  transition:
+   150	    max-width 180ms var(--ds-ease-in-out),
+   151	    opacity 120ms var(--ds-ease-in-out),
+   152	    transform 180ms var(--ds-ease-in-out),
+   153	    visibility 0s linear;
+   154	}
+   155	
+   156	.headerActionsHidden {
+   157	  max-width: 0;
+   158	  opacity: 0;
+   159	  transform: translateX(4px);
+   160	  visibility: hidden;
+   161	  pointer-events: none;
+   162	  transition-delay: 0s, 0s, 0s, 180ms;
+   163	}
+   164	
+   165	/* Inline search always fills the room between the title and trailing actions;
+   166	   it grows farther right when the action cluster collapses. */
+   167	.search {
+   168	  flex: none;
+   169	  display: flex;
+   170	  align-items: center;
+   171	  gap: 0;
+   172	  width: 100%;
+   173	  height: 28px;
+   174	  margin: 0;
+   175	  padding: 0;
+   176	  box-sizing: border-box;
+   177	  border: none;
+   178	  border-radius: var(--dsw-radius-sm);
+   179	  background: transparent;
+   180	  cursor: text;
+   181	  color: var(--dsw-alias-label-secondary);
+   182	  overflow: hidden;
+   183	  transition:
+   184	    width 180ms var(--ds-ease-in-out),
+   185	    padding 180ms var(--ds-ease-in-out),
+   186	    border-color 180ms var(--ds-ease-in-out),
+   187	    background-color 180ms var(--ds-ease-in-out);
+   188	}
+   189	
+   190	.root:not(.rail) .sectionHeader:has(.searchExpanded) {
+   191	  margin-right: 0;
+   192	  padding-inline: calc(var(--dsh-sidebar-paint-inset) + 1px);
+   193	  gap: 0;
+   194	}
+   195	
+   196	.sectionHeader .wide.sectionLabelHidden {
+   197	  margin-right: 0;
+   198	}
+   199	
+   200	.searchExpanded {
+   201	  width: 100%;
+   202	  height: 32px;
+   203	  margin-inline: 0;
+   204	  padding: 0 4px 0 0;
+   205	  border: 0.5px solid var(--dsw-alias-border-l4);
+   206	  border-radius: var(--dsw-radius-md);
+   207	  background: transparent;
+   208	  color: var(--dsw-alias-label-tertiary);
+   209	}
+   210	
+   211	.searchButton {
+   212	  flex: none;
+   213	  display: inline-flex;
+   214	  align-items: center;
+   215	  justify-content: center;
+   216	  width: 28px;
+   217	  height: 28px;
+   218	  border: none;
+   219	  border-radius: var(--dsw-radius-sm);
+   220	  padding: 0;
+   221	  background: transparent;
+   222	  cursor: pointer;
+   223	  color: inherit;
+   224	}
+   225	
+   226	.searchExpanded .searchButton {
+   227	  width: 28px;
+   228	  height: 32px;
+   229	}
+   230	
+   231	@media (hover: hover) {
+   232	  .searchButton:hover {
+   233	    background: var(--dsw-alias-interactive-bg-hover);
+   234	  }
+   235	
+   236	  .searchExpanded .searchButton:hover {
+   237	    background: transparent;
+   238	  }
+   239	}
+   240	
+   241	.searchInput {
+   242	  flex: 1;
+   243	  width: 0;
+   244	  min-width: 0;
+   245	  border: none;
+   246	  outline: none;
+   247	  background: transparent;
+   248	  opacity: 0;
+   249	  pointer-events: none;
+   250	  font-size: 13px;
+   251	  line-height: 18px;
+   252	  color: var(--dsw-alias-label-primary);
+   253	  transition: opacity 120ms var(--ds-ease-in-out);
+   254	}
+   255	
+   256	.searchExpanded .searchInput {
+   257	  margin-left: -2px;
+   258	  opacity: 1;
+   259	  pointer-events: auto;
+   260	}
+   261	
+   262	.searchInput::placeholder {
+   263	  color: var(--dsw-alias-label-tertiary);
+   264	}
+   265	
+   266	.clearButton {
+   267	  flex: none;
+   268	  display: inline-flex;
+   269	  align-items: center;
+   270	  justify-content: center;
+   271	  width: 24px;
+   272	  height: 24px;
+   273	  border: none;
+   274	  border-radius: var(--dsw-radius-sm);
+   275	  padding: 0;
+   276	  background: transparent;
+   277	  cursor: pointer;
+   278	  color: var(--dsw-alias-label-secondary);
+   279	}
+   280	
+   281	@media (hover: hover) {
+   282	  .clearButton:hover {
+   283	    background: var(--dsw-alias-interactive-bg-hover);
+   284	  }
+   285	}
+   286	
+   287	/* Rail variant (own .rail class from the wide owner prop — the region never
+   288	   reads the shell's class names): the two icon controls stack as 36x36
+   289	   circles matching the shell's rail rhythm. Both use the rail's shared base
+   290	   left anchor so the outer shell can translate the whole region uniformly. */
+   291	.rail .sectionHeader {
+   292	  gap: 0;
+   293	  padding-left: 0;
+   294	  margin-bottom: 12px;
+   295	  justify-content: flex-start;
+   296	}
+   297	
+   298	.rail .headerActions {
+   299	  max-width: none;
+   300	}
+   301	
+   302	.rail .iconButton {
+   303	  width: 36px;
+   304	  height: 36px;
+   305	  /* Rail hovers share the shell rail's 12px rounding. */
+   306	  border-radius: var(--dsw-radius-md);
+   307	  color: var(--dsw-alias-label-primary);
+   308	}
+   309	
+   310	.rail .search {
+   311	  width: 36px;
+   312	  height: 36px;
+   313	  padding: 0;
+   314	  margin: 0 0 12px;
+   315	  gap: 0;
+   316	  /* The collapsed search frame clips its button's hover, so it must carry the
+   317	     rail's 12px rounding itself. */
+   318	  border-radius: var(--dsw-radius-md);
+   319	  border-color: transparent;
+   320	  background: transparent;
+   321	}
+   322	
+   323	.rail .searchButton {
+   324	  width: 36px;
+   325	  height: 36px;
+   326	  border-radius: var(--dsw-radius-md);
+   327	  color: var(--dsw-alias-label-primary);
+   328	}
+   329	
+   330	@media (hover: hover) {
+   331	  .rail .searchButton:hover {
+   332	    background: var(--dsw-alias-interactive-bg-hover);
+   333	  }
+   334	}
+   335	
+   336	/* List seat: always mounted so the shell foot never moves. */
+   337	.listArea {
+   338	  flex: 1;
+   339	  min-height: 0;
+   340	  display: flex;
+   341	  flex-direction: column;
+   342	  overflow: visible;
+   343	}
+   344	
+   345	/* Expanded, the seat is the section's own vertical scroller below the toolbar;
+   346	   its rows keep their natural height. The left margin and padding keep 4px of
+   347	   unclipped room for insertion markers. On the right, the seat reaches 2px from
+   348	   the sidebar edge, where its scrollbar sits, and its padding returns rows to the
+   349	   sidebar's inline padding. */
+   350	.root:not(.rail) .listArea {
+   351	  display: block;
+   352	  margin-left: -4px;
+   353	  margin-right: calc(2px - var(--dsh-sidebar-inline-padding));
+   354	  padding-left: 4px;
+   355	  padding-right: calc(var(--dsh-sidebar-inline-padding) - var(--dsh-scrollbar-width) - 2px);
+   356	  overflow-x: hidden;
+   357	  overflow-y: auto;
+   358	  scrollbar-gutter: stable;
+   359	}
+   360	
+   361	/* While the sidebar viewport can still scroll down, the seat does not take user
+   362	   scrolling, so touch and native scrolling move the navigation away first. */
+   363	@container scroll-state(scrollable: bottom) {
+   364	  .root:not(.rail) .listArea {
+   365	    overflow-y: hidden;
+   366	  }
+   367	}
+   368	
+   369	/* Positions the top insertion marker and the exit overlay of animated rows. */
+   370	.treeBody {
+   371	  flex: 1;
+   372	  min-height: 0;
+   373	  display: flex;
+   374	  flex-direction: column;
+   375	  position: relative;
+   376	}
+   377	
+   378	/* Wide-only content fades back in on expand remount (mirrors the shell). */
+   379	.wide {
+   380	  animation: wide-in 200ms var(--ds-ease-in-out);
+   381	}
+   382	
+   383	@keyframes wide-in {
+   384	  from { opacity: 0; }
+   385	}
+   386	
+   387	/* Rows keep their natural height inside the list seat's scroller. */
+   388	.list {
+   389	  flex: 1;
+   390	  min-height: 0;
+   391	  overflow: visible;
+   392	  /* Clears the shell's bottom fade at the end of the list. */
+   393	  padding-bottom: 16px;
+   394	}
+   395	
+   396	.flatList > * + *,
+   397	.searchTree > [role='treeitem'] + [role='treeitem'],
+   398	.groupSection > * + * {
+   399	  margin-top: 2px;
+   400	}
+   401	
+   402	.searchStatus {
+   403	  padding: 10px 12px;
+   404	  font-size: 12px;
+   405	  line-height: 18px;
+   406	  color: var(--dsw-alias-label-tertiary);
+   407	}
+   408	
+   409	/* Pending content search: skeleton rows on searchResultRow metrics — a round
+   410	   leading glyph beside a title bar and a wider snippet bar, breathing through
+   411	   opacity (same pulse as the input-trigger menu skeleton). */
+   412	.skeletonRow {
+   413	  display: flex;
+   414	  /* Top alignment lines the 16px dot up with the equally tall title bar;
+   415	     the paddings center the 35px content in the 48px row. */
+   416	  align-items: flex-start;
+   417	  gap: var(--dsh-sidebar-label-gap);
+   418	  box-sizing: border-box;
+   419	  min-height: 48px;
+   420	  padding: 6px var(--dsh-sidebar-row-padding) 7px;
+   421	}
+   422	
+   423	.skeletonDot {
+   424	  flex: none;
+   425	  width: 16px;
+   426	  height: 16px;
+   427	  border-radius: 50%;
+   428	  corner-shape: round;
+   429	}
+   430	
+   431	.skeletonBars {
+   432	  flex: 1;
+   433	  min-width: 0;
+   434	  display: flex;
+   435	  flex-direction: column;
+   436	  gap: 6px;
+   437	}
+   438	
+   439	.skeletonDot,
+   440	.skeletonBar {
+   441	  background: var(--dsw-alias-bg-skeleton);
+   442	  animation: search-skeleton 2s cubic-bezier(0.36, 0, 0.64, 1) infinite;
+   443	}
+   444	
+   445	.skeletonBar {
+   446	  width: 65%;
+   447	  height: 16px;
+   448	  border-radius: var(--dsw-radius-xs);
+   449	}
+   450	
+   451	.skeletonBarWide {
+   452	  width: 90%;
+   453	  height: 13px;
+   454	}
+   455	
+   456	@keyframes search-skeleton {
+   457	  0% { opacity: 1; }
+   458	  40% { opacity: 0.6; }
+   459	  80%, 100% { opacity: 1; }
+   460	}
+   461	
+   462	/* One workspace section: header row + a compact expanded session run. */
+   463	.groupSection {
+   464	  position: relative;
+   465	}
+   466	
+   467	.groupSection + .groupSection {
+   468	  margin-top: 4px;
+   469	}
+   470	
+   471	.listTopDropIndicator,
+   472	.workspaceDropBefore::before,
+   473	.workspaceDropAfter::after {
+   474	  content: '';
+   475	  position: absolute;
+   476	  z-index: 1;
+   477	  left: 0;
+   478	  right: 0;
+   479	  height: 12px;
+   480	  background:
+   481	    linear-gradient(
+   482	      55deg,
+   483	      transparent calc(50% - 1px),
+   484	      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),
+   485	      transparent calc(50% + 1px)
+   486	    ) 0 0 / 5px 7px no-repeat,
+   487	    linear-gradient(
+   488	      125deg,
+   489	      transparent calc(50% - 1px),
+   490	      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),
+   491	      transparent calc(50% + 1px)
+   492	    ) 0 5px / 5px 7px no-repeat,
+   493	    linear-gradient(
+   494	      var(--dsw-alias-state-business-primary) 0 0
+   495	    ) 4px 5px / calc(100% - 4px) 2px no-repeat;
+   496	  pointer-events: none;
+   497	}
+   498	
+   499	/* The first insertion boundary keeps the same -8px coordinate as every
+   500	   Workspace boundary, but lives outside the scrolling clip. */
+   501	.listTopDropIndicator {
+   502	  top: -8px;
+   503	}
+   504	
+   505	.listTopDropActive > .workspaceDropBefore:first-child::before {
+   506	  display: none;
+   507	}
+   508	
+   509	.workspaceDropBefore::before {
+   510	  top: -8px;
+   511	}
+   512	
+   513	.workspaceDropAfter::after {
+   514	  bottom: -8px;
+   515	}
+   516	
+   517	.sessionOverflowButton {
+   518	  width: 100%;
+   519	  height: 28px;
+   520	  border: none;
+   521	  border-radius: var(--dsw-radius-sm);
+   522	  padding: 0 var(--dsh-sidebar-row-padding) 0 calc(var(--dsh-sidebar-row-padding) + 16px + var(--dsh-sidebar-label-gap) + var(--dsh-workspace-indent, 0px));
+   523	  background: transparent;
+   524	  cursor: pointer;
+   525	  text-align: left;
+   526	  font-size: 12px;
+   527	  color: var(--dsw-alias-label-tertiary);
+   528	}
+   529	
+   530	.groupSection > .sessionOverflowButton {
+   531	  margin-top: 0;
+   532	}
+   533	
+   534	@media (hover: hover) {
+   535	  .sessionOverflowButton:hover {
+   536	    background: transparent;
+   537	    color: var(--dsw-alias-label-secondary);
+   538	  }
+   539	}
+   540	
+   541	.empty {
+   542	  padding: 16px 12px;
+   543	  color: var(--dsw-alias-label-tertiary);
+   544	  font-size: 13px;
+   545	}
+   546	
+   547	.emptyState {
+   548	  display: flex;
+   549	  flex-direction: column;
+   550	  align-items: center;
+   551	  gap: 8px;
+   552	  margin-top: 80px;
+   553	  padding: 0 12px;
+   554	  color: var(--dsw-alias-label-tertiary);
+   555	  font-size: 13px;
+   556	  line-height: 20px;
+   557	}
+   558	
+   559	.emptyState > svg {
+   560	  margin-bottom: 4px;
+   561	  color: var(--dsw-alias-label-caption);
+   562	}
+   563	
+   564	.emptyAction {
+   565	  padding: 0;
+   566	  border: none;
+   567	  background: none;
+   568	  cursor: pointer;
+   569	  font-size: 13px;
+   570	  line-height: 20px;
+   571	  color: var(--dsw-alias-link);
+   572	}
+   573	
+   574	/* Rename dialog form (same figma dialog family as the create modals). */
+   575	.renameInput {
+   576	  box-sizing: border-box;
+   577	  width: 100%;
+   578	  height: 44px;
+   579	  padding: 7px 14px;
+   580	  border: 0.5px solid var(--dsw-alias-border-l4);
+   581	  border-radius: var(--dsw-radius-lg);
+   582	  outline: none;
+   583	  background: transparent;
+   584	  font-size: 14px;
+   585	  font-weight: 400;
+   586	  line-height: 22px;
+   587	  color: var(--dsw-alias-label-primary);
+   588	}
+   589	
+   590	.renameInput:disabled {
+   591	  color: var(--dsw-alias-label-dimmed);
+   592	}
+   593	
+   594	.renameError {
+   595	  margin-top: 8px;
+   596	  font-size: 12px;
+   597	  line-height: 18px;
+   598	  color: var(--dsw-alias-state-error-primary);
+   599	}
+   600	
+   601	.deleteAction:not(:disabled) {
+   602	  color: var(--dsw-alias-state-error-primary);
+   603	}
+   604	
+   605	.deleteStatus {
+   606	  font-size: 12px;
+   607	  line-height: 18px;
+   608	  color: var(--dsw-alias-label-secondary);
+   609	}
+   610	
+   611	/* The stop-and-archive dialog's list of work that will be stopped. */
+   612	.archiveActivity {
+   613	  margin: 0 0 8px;
+   614	  padding-left: 18px;
+   615	  font-size: 13px;
+   616	  line-height: 20px;
+   617	  color: var(--dsw-alias-label-primary);
+   618	}
+   619	
+   620	.archiveActivity li {
+   621	  overflow-wrap: anywhere;
+   622	}
+   623	
+   624	@media (pointer: coarse) {
+   625	  .searchInput,
+   626	  .renameInput {
+   627	    font-size: 16px;
+   628	  }
+   629	}
+   630	
+   631	@media (prefers-reduced-motion: reduce) {
+   632	  .wide {
+   633	    animation: none;
+   634	  }
+   635	
+   636	  .skeletonDot,
+   637	  .skeletonBar {
+   638	    animation: none;
+   639	  }
+   640	
+   641	  .root:not(.rail) .sectionHeader.searchSpacingMotion,
+   642	  .search,
+   643	  .sectionLabel,
+   644	  .searchSlot,
+   645	  .searchInput,
+   646	  .headerActions {
+   647	    transition: none;
+   648	  }
+   649	}

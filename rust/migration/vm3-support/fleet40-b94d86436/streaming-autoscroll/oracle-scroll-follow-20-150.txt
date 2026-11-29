@@ -1,0 +1,131 @@
+    20	
+    21	/** One scrollport's follow intent; native animation progress does not count as reader movement. */
+    22	export class ScrollFollow {
+    23	  private static readonly owners = new WeakMap<HTMLElement, ScrollFollow>()
+    24	  private target: number | null = null
+    25	  private sampledTop: number | undefined
+    26	
+    27	  /**
+    28	   * @param following - initial follow intent.
+    29	   * @param threshold - accepted distance from the floor, in pixels.
+    30	   */
+    31	  constructor(private following: boolean, private readonly threshold: number) {}
+    32	
+    33	  /**
+    34	   * Find the mounted controller for reading-position compensation.
+    35	   * @param element - scrollport with an optional follow owner.
+    36	   * @returns its controller, when bound.
+    37	   */
+    38	  static forElement(element: HTMLElement): ScrollFollow | undefined { return this.owners.get(element) }
+    39	
+    40	  /**
+    41	   * Share this controller with reading-position compensation for the same scrollport.
+    42	   * @param element - owned scrollport.
+    43	   * @returns release the association on unmount or close.
+    44	   */
+    45	  bind(element: HTMLElement): () => void {
+    46	    ScrollFollow.owners.set(element, this)
+    47	    return () => { if (ScrollFollow.owners.get(element) === this) ScrollFollow.owners.delete(element) }
+    48	  }
+    49	
+    50	  /**
+    51	   * Expose follow intent independently of the current offset.
+    52	   * @returns whether content growth should follow the floor.
+    53	   */
+    54	  get active(): boolean { return this.following }
+    55	
+    56	  /**
+    57	   * Expose outstanding native motion before accepting reader input.
+    58	   * @returns whether a native follow animation has an outstanding target.
+    59	   */
+    60	  get animating(): boolean { return this.target !== null }
+    61	
+    62	  /**
+    63	   * Classify bottom arrivals using this scrollport's own tolerance.
+    64	   * @param metrics - current scroll geometry.
+    65	   * @returns whether the position is within the follow threshold.
+    66	   */
+    67	  nearBottom(metrics: ViewportMetrics): boolean { return Math.abs(metrics.floor - metrics.top) <= this.threshold }
+    68	
+    69	  /**
+    70	   * Commit caller-owned follow decisions without moving the scrollport.
+    71	   * @param active - externally committed follow intent.
+    72	   */
+    73	  setFollowing(active: boolean): void {
+    74	    this.following = active
+    75	    if (!active) this.target = null
+    76	  }
+    77	
+    78	  /** Adopt the next visible layout as a fresh reader position. */
+    79	  reset(): void {
+    80	    this.setFollowing(false)
+    81	    this.sampledTop = undefined
+    82	  }
+    83	
+    84	  /**
+    85	   * Adopt delivered scrolling while retaining intent during native animation.
+    86	   * @param metrics - current geometry.
+    87	   * @param movedByReader - caller attribution; omitted callers compare the last sampled position.
+    88	   * @returns updated follow intent.
+    89	   */
+    90	  sample(metrics: ViewportMetrics, movedByReader = this.sampledTop === undefined
+    91	    || Math.abs(metrics.top - this.sampledTop) > 0.5): boolean {
+    92	    this.sampledTop = metrics.top
+    93	    if (!this.animating && movedByReader) this.following = this.nearBottom(metrics)
+    94	    return this.active
+    95	  }
+    96	
+    97	  /**
+    98	   * Settle native scrolling; an off-target stop releases follow intent.
+    99	   * @param metrics - actual geometry delivered at scrollend.
+   100	   * @returns follow intent after completing or interrupting native motion.
+   101	   */
+   102	  settle(metrics: ViewportMetrics): boolean {
+   103	    const target = this.target
+   104	    this.target = null
+   105	    return this.sample(metrics, target === null ? undefined
+   106	      : Math.abs(metrics.top - Math.min(target, metrics.floor)) > this.threshold)
+   107	  }
+   108	
+   109	  /**
+   110	   * Position immediately and adopt the resulting follow intent.
+   111	   * @param element - scrolling element.
+   112	   * @param metrics - geometry before positioning.
+   113	   * @param top - requested offset, clamped to the measured range.
+   114	   * @returns geometry after positioning.
+   115	   */
+   116	  jump(element: HTMLElement, metrics: ViewportMetrics, top: number): ViewportMetrics {
+   117	    const animated = this.animating
+   118	    this.target = null
+   119	    const target = Math.max(0, Math.min(metrics.floor, top))
+   120	    if (animated) element.scrollTo({ top: target, behavior: 'instant' })
+   121	    else if (target !== metrics.top) element.scrollTop = target
+   122	    const landed = { ...metrics, top: element.scrollTop }
+   123	    this.sampledTop = landed.top
+   124	    this.following = this.nearBottom(landed)
+   125	    return landed
+   126	  }
+   127	
+   128	  /**
+   129	   * Follow the measured floor, respecting reduced motion for smooth requests.
+   130	   * Smooth requests preserve an outstanding target; immediate follow updates
+   131	   * retarget active motion when content changes the floor.
+   132	   * Within-tolerance positioning is immediate while no animation is outstanding.
+   133	   * @param element - scrolling element.
+   134	   * @param metrics - current geometry.
+   135	   * @param behavior - native animation for growth, or immediate positioning unless motion is already active.
+   136	   * @returns current geometry; smooth requests retain their starting position until native scroll delivery.
+   137	   */
+   138	  toBottom(element: HTMLElement, metrics: ViewportMetrics, behavior: 'instant' | 'smooth'): ViewportMetrics {
+   139	    this.following = true
+   140	    if (metrics.top === metrics.floor) return this.jump(element, metrics, metrics.floor)
+   141	    if (behavior === 'instant' && this.animating) {
+   142	      // Content grew under an outstanding animation: retarget it instead of cutting to the floor.
+   143	      if (this.target !== metrics.floor) {
+   144	        this.target = metrics.floor
+   145	        element.scrollTo({ top: metrics.floor, behavior: 'smooth' })
+   146	      }
+   147	      return metrics
+   148	    }
+   149	    if (behavior === 'instant' || (!this.animating && this.nearBottom(metrics))) return this.jump(element, metrics, metrics.floor)
+   150	    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) {

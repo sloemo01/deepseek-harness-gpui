@@ -1,0 +1,20 @@
+# Corroborating GPUI backend-start excerpt
+# Source: sibling slash-enter-execution lane, central binary, isolated seeded profile.
+# Its state.json recorded launched_at=2026-11-29T03:50:12.661879Z backend_ready_at=2026-11-29T03:51:00.903404Z ready=false.
+## first stderr lines
+dsh-gpui: backend Starting
+dsh-gpui: backend Ready
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: WebSocket protocol error: Connection reset without closing handshake
+dsh-gpui: backend Error { message: "dsh desktop host stopped: \u{1b}[2m2026-11-29T03:50:13.791766Z\u{1b}[0m \u{1b}[32m INFO\u{1b}[0m \u{1b}[2mdsh::runtime_boot\u{1b}[0m\u{1b}[2m:\u{1b}[0m profile boot: composing entries \u{1b}[3mprofile\u{1b}[0m\u{1b}[2m=\u{1b}[0mdesktop\n\u{1b}[2m2026-11-29T03:50:13.800246Z\u{1b}[0m \u{1b}[32m INFO\u{1b}[0m \u{1b}[2mdsh::runtime_boot\u{1b}[0m\u{1b}[2m:\u{1b}[0m profile boot: composition settled \u{1b}[3mprofile\u{1b}[0m\u{1b}[2m=\u{1b}[0mdesktop \u{1b}[3mentrie
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)
+## repeated terminal state
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)

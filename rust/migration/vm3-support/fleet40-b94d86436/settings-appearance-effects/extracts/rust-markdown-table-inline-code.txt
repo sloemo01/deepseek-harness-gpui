@@ -1,0 +1,22 @@
+   338	                Tag::TableCell => div()
+   339	                    .flex_1()
+   340	                    .min_w_0()
+   341	                    .px(px(8.0))
+   342	                    .py(px(6.0))
+   343	                    .text_size(px(13.0))
+   344	                    .line_height(px(20.0))
+   345	                    .child(styled_inline(inline, handler))
+   346	                    .into_any_element(),
+   347	                _ => div()
+   348	                    .text_size(px(14.0))
+   349	                    .line_height(px(24.0))
+   350	                    .child(styled_inline(inline, handler))
+   351	                    .into_any_element(),
+   352	            }
+   353	        }
+   354	        MarkdownKind::Text(text) => div().child(text.clone()).into_any_element(),
+   355	        MarkdownKind::InlineCode(code) => div()
+   356	            .font_family("monospace")
+   357	            .bg(p.alias_bg_layer_2)
+   358	            .child(code.clone())
+   359	            .into_any_element(),

@@ -1,0 +1,9 @@
+# exact command families used; full generated artifacts are in sources/, logs/, static-matrix.json
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/right-sidebar-start-cards
+cd /Users/devin/repos/deepseek-harness-gpui && git show -s --format='commit=%H%ncommitter_date=%cI%nsubject=%s' b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+cd /Users/devin/repos/deepseek-harness && git show -s --format='oracle_commit=%H%noracle_committer_date=%cI%noracle_subject=%s' HEAD
+cd /Users/devin/repos/deepseek-harness-gpui && git show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:<rust-path> | nl -ba | sed -n '<line-ranges>'
+cd /Users/devin/repos/deepseek-harness && nl -ba <oracle-path> | sed -n '<line-ranges>'
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/right-sidebar-start-cards/static_compare.py
+# runtime validation executed after fresh manifest verification; GUI-driving details are in runtime/actions.jsonl:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/right-sidebar-start-cards/runtime_validate.py

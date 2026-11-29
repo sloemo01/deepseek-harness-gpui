@@ -1,0 +1,42 @@
+   229	        MarkdownKind::CodeBlock { info, text } => div()
+   230	            .flex()
+   231	            .flex_col()
+   232	            .rounded(px(8.0))
+   233	            .bg(p.alias_bg_layer_1)
+   234	            .border(px(0.5))
+   235	            .border_color(p.alias_border_l2)
+   236	            .child(
+   237	                div()
+   238	                    .px(px(12.0))
+   239	                    .py(px(6.0))
+   240	                    .border_b(px(0.5))
+   241	                    .border_color(p.alias_border_l2)
+   242	                    .text_size(px(12.0))
+   243	                    .line_height(px(18.0))
+   244	                    .text_color(p.alias_label_tertiary)
+   245	                    .child(info.clone().unwrap_or_else(|| "text".into())),
+   246	            )
+   247	            .child(
+   248	                div()
+   249	                    .px(px(12.0))
+   250	                    .py(px(10.0))
+   251	                    .font_family("monospace")
+   252	                    .text_size(px(13.0))
+   253	                    .line_height(px(20.0))
+   254	                    .child(text.clone()),
+   255	            )
+   256	            .into_any_element(),
+   257	        MarkdownKind::Container(tag) => {
+   258	            let inline = inline_markdown(&node.children, &p);
+   259	            match tag {
+   260	                Tag::Paragraph => div()
+   261	                    .text_size(px(14.0))
+   262	                    .line_height(px(24.0))
+   263	                    .child(styled_inline(inline, handler))
+   264	                    .into_any_element(),
+   265	                Tag::Heading { level, .. } => {
+   266	                    let (size, line) = match level {
+   267	                        dsh_ui_prelude::markdown::HeadingLevel::H1 => (24.0, 32.0),
+   268	                        dsh_ui_prelude::markdown::HeadingLevel::H2 => (20.0, 28.0),
+   269	                        dsh_ui_prelude::markdown::HeadingLevel::H3 => (17.0, 24.0),
+   270	                        _ => (14.0, 24.0),

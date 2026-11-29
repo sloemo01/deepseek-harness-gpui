@@ -1,0 +1,137 @@
+{
+  "lane": "plugin-invoke-matrix",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/plugin-invoke-matrix",
+  "generated_at": "2026-11-29T03:46:22Z",
+  "binary_built_at": "",
+  "runtime_evidence": {
+    "manifest": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_status": "absent at final check; no binary launched; no screenshots taken",
+    "binary_sha256": null,
+    "launch_timestamp": null,
+    "screenshot_timestamp": null
+  },
+  "source_context": {
+    "parent_checkout_head": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+    "central_ref": "origin/gpui-rust-rewrite",
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "central_sources_read_via": "git show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:<path>; no branch switch"
+  },
+  "matrix": [
+    {
+      "surface": "commands/list host endpoint",
+      "oracle": "@Remote list(agent) on ctx.commands; packages/interaction/commands/src/index.ts:314-320",
+      "rust": "GPUI requests commands/list at rust/apps/dsh-gpui/src/main.rs:10071, but desktop host endpoint list rust/apps/dsh/src/desktop_remote.rs:707-749 omits commands/list and grep finds no Rust host implementation",
+      "status": "fail",
+      "defect": "D1"
+    },
+    {
+      "surface": "commands/execute host endpoint",
+      "oracle": "@Remote execute(agent,line,submittedAttachments,signal); packages/interaction/commands/src/index.ts:360-430",
+      "rust": "GPUI posts commands/execute at rust/apps/dsh-gpui/src/remote.rs:339-379; no Rust host registration/implementation outside client-side references",
+      "status": "fail",
+      "defect": "D1"
+    },
+    {
+      "surface": "command registry composition",
+      "oracle": "CommandRuntime is the ctx.commands service shared by command producers; packages/interaction/commands/src/index.ts:263-278",
+      "rust": "ported registry exists in rust/crates/interaction/commands, but mechanical grep finds no CommandRuntime::new/dsh_interaction_commands composition in rust/apps, rust/crates/boot, or rust/crates/api",
+      "status": "fail",
+      "defect": "D2"
+    },
+    {
+      "surface": "built-in slash command producers",
+      "oracle": "base patch composes commands, feedback, goal, plan-mode, compact; packages/bundle/base/cordis.patch.yml:332-372",
+      "rust": "these rows remain explicit legacy admissions in rust/crates/boot/app-boot/src/units/u093a/inventory.rs:343-359 and :483-487; no command-service bridge reaches the desktop command plane",
+      "status": "fail",
+      "defect": "D2"
+    },
+    {
+      "surface": "installed-plugin slash commands",
+      "oracle": "plugins ctx.commands.register global/scoped rows that become listable/executable; packages/interaction/commands/README.md:30-86",
+      "rust": "JS bridge captures tools/prompt sections/web routes but has no commands.register/JsCommand capture in rust/crates/cordis/src/js_bridge",
+      "status": "fail",
+      "defect": "D3"
+    },
+    {
+      "surface": "installed-plugin/bundled JS tools",
+      "oracle": "ctx.tools.register makes plugin tools model-visible in the active agent runtime",
+      "rust": "runtime_boot supplies no JsToolMirrorService to the booted profile; separately the desktop command plane BrowserBackend is opened with default legacy_tools=None (rust/apps/dsh/src/desktop_remote.rs:678; rust/apps/web/src/backend.rs:1452), so legacy/installed plugin tool registrations cannot reach the model registry",
+      "status": "fail",
+      "defect": "D4"
+    },
+    {
+      "surface": "plugin_manager model tool",
+      "oracle": "list/set/install/remove/version-exemption actions execute after escalation; packages/boot/plugin-manager/src/tools.ts:105-163",
+      "rust": "native tool exists but PluginManagerAuthorization has no implementation/provider outside its defining crate; execution returns APPROVAL_UNAVAILABLE before every action at rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:445-447",
+      "status": "fail",
+      "defect": "D5"
+    },
+    {
+      "surface": "plugin manager UI/remote operations",
+      "oracle": "15 @Remote methods readBundleDetail through removeBundle in packages/boot/plugin-manager/src/index.ts",
+      "rust": "Rust PluginManagerRemoteNamespace::METHODS exposes same 15 names at rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2216-2232 and desktop.rs installs pluginManager/* when service exists",
+      "status": "pass-static",
+      "defect": ""
+    },
+    {
+      "surface": "chat command lifecycle states",
+      "oracle": "running uses command.running; settled uses outcome text or command.failed/done; multiline outcome text becomes body; packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx:17-28",
+      "rust": "browser transcript projection carries running/ok/error, summary fallback, and multiline body at rust/crates/client/ui-chat/src/units/u115a/transcript.rs:650-690 and renders through render_command_status_row at :1828-1833",
+      "status": "pass-static",
+      "defect": ""
+    }
+  ],
+  "defect_count": 5,
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "blocker",
+      "title": "Slash-command unary endpoints are not served by the Rust desktop host",
+      "evidence": "matrix rows 1-2; excerpts/rust_apps_dsh_src_desktop_remote.rs.650-735.txt and .735-770.txt; mechanical-grep.txt",
+      "reproduction": "Launch GPUI desktop, open a Session, type /. The catalog request POST /api/commands/list has no registered host endpoint. If a command line is submitted after recognition, POST /api/commands/execute likewise has no registered host endpoint. Expected oracle behavior is command catalog rows and direct command execution rather than unknown-method transport failure or fallback to a model prompt."
+    },
+    {
+      "id": "D2",
+      "severity": "blocker",
+      "title": "The ported CommandRuntime is not composed into the product runtime or desktop command plane",
+      "evidence": "mechanical-grep.txt shows no CommandRuntime::new/dsh_interaction_commands composition outside the owning crate; oracle-references.txt lines for ctx.commands service",
+      "reproduction": "Inspect central source or attempt any built-in slash command. Even if D1 endpoints were added, there is no composed ctx.commands registry/remote service for the endpoint to call, so /feedback, /goal, /plan, and /compact cannot reach their producers."
+    },
+    {
+      "id": "D3",
+      "severity": "major",
+      "title": "JS plugin command registrations are not captured or mirrored",
+      "evidence": "mechanical-grep.txt: no commands.register/JsCommand capture in rust/crates/cordis/src/js_bridge; js_bridge mod excerpts list only tool/prompt/web capture surfaces",
+      "reproduction": "Install or compose a legacy plugin whose apply calls ctx.commands.register({name:\"x\",...}). In the oracle it appears in commands/list and executes. In the Rust bridge the registration stays inside the worker/is not represented at all, so no native host can enumerate or invoke it."
+    },
+    {
+      "id": "D4",
+      "severity": "blocker",
+      "title": "Installed/legacy plugin tools cannot reach the production desktop model tool registry",
+      "evidence": "rust/apps/dsh/src/desktop_remote.rs:678 opens BrowserBackend::open; rust/apps/web/src/backend.rs:1452 default legacy_tools=None; runtime_boot excerpt contains no JsToolMirrorService installation; mechanical-grep.txt",
+      "reproduction": "Install a plugin contributing ctx.tools.register and start a model turn in GPUI desktop. The plugin activates only inside the booted Cordis/Node side, while the BrowserBackend model turn uses a separate ToolRegistry opened without legacy tool composition; the contributed tool is absent from the model tool catalog."
+    },
+    {
+      "id": "D5",
+      "severity": "blocker",
+      "title": "The native plugin_manager tool always fails for lack of its authorization adapter",
+      "evidence": "excerpts/rust_crates_boot_plugin-manager_src_units_u094c_tools.rs.377-523.txt lines 445-447; mechanical grep shows PluginManagerAuthorization only in its defining crate",
+      "reproduction": "With plugin_manager present in the model tool catalog, invoke {\"action\":\"list_plugins\"}. Expected oracle behavior is escalation when needed followed by a JSON list result. Actual Rust execution returns ApprovalError/APPROVAL_UNAVAILABLE before dispatch because no PluginManagerAuthorizationService is ever provided, even for read-only list actions and even where danger-full-access would require no user approval."
+    }
+  ],
+  "commands": [
+    "mkdir -p artifact dir",
+    "git rev-parse HEAD/origin/gpui-rust-rewrite in /Users/devin/repos/deepseek-harness-gpui",
+    "git grep/git show against exact central commit; commands and outputs preserved in mechanical-grep.txt and excerpts/",
+    "oracle line extraction with nl -ba into oracle-references.txt",
+    "test -f /Users/devin/dsh-fleet40-runtime/build-manifest.json (absent)"
+  ],
+  "notes": [
+    "Validation is static-only but mechanically decisive: fatal composition/transport gaps are proved by absence and call-site evidence at the exact central commit.",
+    "No product source edited, no commits, no pushes, no dependency installs, no cargo builds, no UI lock acquired."
+  ],
+  "summary": "Static-only validation found five blocking/major defects: slash-command endpoints/registry are absent, JS plugin command registrations are not mirrored, installed/legacy plugin tools cannot reach the desktop model registry, and plugin_manager always lacks its authorization adapter. Plugin manager Remote method names and command lifecycle projection pass static comparison."
+}

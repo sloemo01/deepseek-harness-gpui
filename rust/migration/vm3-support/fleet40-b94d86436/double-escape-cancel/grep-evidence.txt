@@ -1,0 +1,35 @@
+# Exact grep evidence at b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+## EscapeShortcut production usage search
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:4://! [`EscapeKeyEvent`]/[`EscapeTargetFacts`]. The ordering and invalidation rules
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:14:pub struct EscapeKeyEvent {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:24:impl EscapeKeyEvent {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:39:pub struct EscapeTargetFacts {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:50:impl EscapeTargetFacts {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75:pub struct EscapeShortcut {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80:impl EscapeShortcut {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:94:        key: EscapeKeyEvent,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:95:        target: &EscapeTargetFacts,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:162:        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:166:        let facts = EscapeTargetFacts {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:169:            ..EscapeTargetFacts::default()
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:171:        let key = EscapeKeyEvent {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:173:            ..EscapeKeyEvent::default()
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:176:        assert!(shortcut.keydown(EscapeKeyEvent::default(), &facts, cancel.clone()));
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:177:        assert!(shortcut.keydown(EscapeKeyEvent::default(), &facts, cancel));
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/migration/vm5-remediation-overlaps/D16-statspills-contextmeter-composer/rust/crates/client/ui-conversation/src/units/u121c/mod.rs.integration-base:43:pub use shortcut::{EscapeKeyEvent, EscapeSessionBinding, EscapeShortcut, EscapeTargetFacts};
+
+## stop_sequence_ms / ShortcutsConfig usage search in app+shortcuts
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/shortcuts/src/units/u144a/mod.rs:24:pub struct ShortcutsConfig {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/shortcuts/src/units/u144a/mod.rs:27:    pub stop_sequence_ms: u32,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/shortcuts/src/units/u144a/mod.rs:30:impl Default for ShortcutsConfig {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/shortcuts/src/units/u144a/mod.rs:33:            stop_sequence_ms: 500,
+
+## fixed_stop_shortcut/response.stop usage search
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:397:        id: "response.stop",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59:/// `response.stop` stays after the other fixed input actions.
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:62:        id == "response.stop",
+
+## stop_composer usage search
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:3696:                InputBarEvent::Stop => this.stop_composer(cx),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:11166:    fn stop_composer(&mut self, cx: &mut Context<Self>) {

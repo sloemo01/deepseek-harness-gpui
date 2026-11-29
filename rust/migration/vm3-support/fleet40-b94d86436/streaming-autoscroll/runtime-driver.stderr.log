@@ -1,0 +1,40 @@
+Traceback (most recent call last):
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 82, in <module>
+    if __name__=='__main__': sys.exit(main())
+                                      ^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 64, in main
+    shot(pid,'01-initial')
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 22, in shot
+    x,y,w,h=metrics(pid)
+            ^^^^^^^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 18, in metrics
+    def metrics(pid): return tuple(int(x) for x in gui('metrics',pid).split(','))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 18, in <genexpr>
+    def metrics(pid): return tuple(int(x) for x in gui('metrics',pid).split(','))
+                                   ^^^^^^
+ValueError: invalid literal for int() with base 10: '(160'
+Traceback (most recent call last):
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 88, in <module>
+    if __name__=='__main__': sys.exit(main())
+                                      ^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 74, in main
+    wheel(pid,120,8,'scroll-away-during-reasoning')
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 33, in wheel
+    x,y=rel(pid,.58,.48); log('wheel',label=label,x=x,y=y,delta=delta,count=count); gui('wheel',x,y,delta,count)
+                                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 16, in gui
+    if r.returncode: raise RuntimeError(f'gui {args}: {r.stderr.strip()}')
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: gui ('wheel', 902, 584, 120, 8): 
+Traceback (most recent call last):
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 98, in <module>
+    if __name__=='__main__': sys.exit(main())
+                                      ^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 80, in main
+    x,y=rel(pid,.55,.42); log('click',label='composer-focus',x=x,y=y); gui('click',x,y); time.sleep(.25)
+                                                                       ^^^^^^^^^^^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/run-runtime.py", line 16, in gui
+    if r.returncode: raise RuntimeError(f'gui {args}: {r.stderr.strip()}')
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: gui ('click', 864, 534): 

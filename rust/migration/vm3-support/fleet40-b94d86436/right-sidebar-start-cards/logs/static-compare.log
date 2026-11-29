@@ -1,0 +1,11 @@
+{
+  "pass": 9,
+  "fail": 5,
+  "fail_ids": [
+    "geometry.order",
+    "defect.browser-card-missing",
+    "geometry.overflow-centering",
+    "behavior.dynamic-shortcuts",
+    "behavior.workspace-open-existing"
+  ]
+}

@@ -1,0 +1,161 @@
+{
+  "lane": "commands-catalog",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "",
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_exists": false,
+    "manifest_checks": [
+      {
+        "at": "2026-11-29T03:40:17Z",
+        "exists": false
+      },
+      {
+        "at": "2026-11-29T03:43:22Z",
+        "exists": false
+      }
+    ],
+    "binary_sha256_verified": false,
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "staleness": "no binary evidence used; static evidence is exact central commit"
+  },
+  "expected_catalog": [
+    {
+      "definitionId": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      }
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "oracle catalog size",
+      "expected": "exactly 6 first-party commands",
+      "actual": "oracle source statically yields exactly 6",
+      "status": "pass"
+    },
+    {
+      "surface": "oracle ordering",
+      "expected": "compact, export, feedback, goal, permission, plan",
+      "actual": "@Remote list sorts descriptors by name; expected order is lexicographic",
+      "status": "pass"
+    },
+    {
+      "surface": "oracle metadata",
+      "expected": "definitionId/name/description/input exactly as oracle registrations",
+      "actual": "all six oracle registration literals matched mechanically",
+      "status": "pass"
+    },
+    {
+      "surface": "Rust desktop host endpoint registration",
+      "expected": "commands/list explicitly registered or otherwise served",
+      "actual": "central ENDPOINTS array has zero commands/* rows",
+      "status": "fail"
+    },
+    {
+      "surface": "commands/list no 404",
+      "expected": "HTTP 2xx generated RPC envelope",
+      "actual": "unregistered endpoints hit RpcRouter 404 branch; GPUI maps non-success HTTP into an error and stores an empty catalog",
+      "status": "fail"
+    },
+    {
+      "surface": "runtime catalog equality at central commit",
+      "expected": "fresh binary built from central returns oracle array byte-for-byte after JSON decoding",
+      "actual": "not executed: no fresh manifest/binary yet; endpoint absence is already decisive",
+      "status": "not_run"
+    }
+  ],
+  "defect_count": 1,
+  "defects": [
+    {
+      "id": "commands-list-unregistered-desktop-host",
+      "title": "commands/list is not registered in the central Rust desktop host, so the GPUI catalog request necessarily receives HTTP 404",
+      "severity": "blocking",
+      "evidence": [
+        "rust/apps/dsh/src/desktop_remote.rs:707-756 — central ENDPOINTS contains 41 rows and zero commands/* rows",
+        "rust/crates/host/src/rpc.rs:214-221 — missing endpoint returns StatusCode::NOT_FOUND with body not found",
+        "rust/apps/dsh-gpui/src/main.rs:10069-10082 — shell invokes commands/list and inserts Vec::new() on error",
+        "rust/apps/dsh-gpui/src/remote.rs:115-132 — shell posts /api/commands/list and treats non-success HTTP as failure"
+      ],
+      "reproduction": [
+        "Launch the central Rust desktop host and create/select a Session (once the fresh builder output is available).",
+        "Extract the host loopback origin and authentication cookie used by the shell, or reproduce the exact HostUnaryClient request from rust/apps/dsh-gpui/src/remote.rs:108-122.",
+        "POST to `$HOST/api/commands/list` with content-type application/json and body `{\"type\":\"client-request\",\"rpcId\":\"<uuid>\",\"method\":\"commands/list\",\"payload\":{\"args\":{\"agentId\":\"<session-id>\"}}}`.",
+        "Observed static-control-flow result for central: HTTP 404 `not found`; oracle-required result: HTTP success with server-response result.ok=true and the six-row array in oracle-catalog.expected.json."
+      ],
+      "fix_direction": "Register and implement/generated-dispatch the commands/list unary namespace in the Rust host composition (and coordinate the adjacent commands/execute lane, which is also absent from the same ENDPOINTS array), then re-run fresh-runtime catalog equality."
+    }
+  ],
+  "adjacent_not_counted": "commands/execute is also absent from the same ENDPOINTS array; it is outside this catalog lane's defect count and belongs to slash execution validation.",
+  "artifacts": {
+    "commands.log": {
+      "bytes": 2239,
+      "sha256": "f7f622a2cd8e93f7082e52392bc3e83aa73985c88eb84173371c16ec7fcb7a34"
+    },
+    "evidence.md": {
+      "bytes": 7162,
+      "sha256": "23dc73fe498fa418ec09aae6e1c5f2455f6967a503a0af822616014f66838c08"
+    },
+    "oracle-catalog.expected.json": {
+      "bytes": 1183,
+      "sha256": "b68271096d485c6294e5fd0f0ec33810f297f6e4d5d68c4c05355c3a97a24148"
+    },
+    "static-analysis.json": {
+      "bytes": 6351,
+      "sha256": "916af2bcdb85a96c79dcfe1aece9ef4f3ce62f9ceeff1e6138a0823dec1ac401"
+    },
+    "static_validate.py": {
+      "bytes": 8541,
+      "sha256": "e3fc30188e00a19b544f1a37f77754389c574e178cd69be7c3bc89f5d0f68807"
+    },
+    "static_validate.stdout.json": {
+      "bytes": 155,
+      "sha256": "377d56a44fd0925cf671ab3bb3747b5ced18a7a291ef996fbceef8d8187b9daf"
+    },
+    "result.json": {
+      "bytes": "self-referential; recompute after write",
+      "sha256": "self-referential; recompute after write"
+    }
+  }
+}

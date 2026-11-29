@@ -1,0 +1,191 @@
+ 13770	                        .min_h_0()
+ 13771	                        .min_w_0()
+ 13772	                        .child(self.files_navigator.clone()),
+ 13773	                ),
+ 13774	            );
+ 13775	        } else if active_tab_kind.as_deref() == Some("browser") {
+ 13776	            if let Some(key) = active_tab_key.clone() {
+ 13777	                let browser = self.ensure_browser_view(&key, cx);
+ 13778	                body = body.child(browser);
+ 13779	            } else {
+ 13780	                body = body.child(
+ 13781	                    div()
+ 13782	                        .p(px(12.0))
+ 13783	                        .text_color(p.alias_label_tertiary)
+ 13784	                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+ 13785	                );
+ 13786	            }
+ 13787	        } else {
+ 13788	            let description = terminal_copy(cx, "description", &[]);
+ 13789	            let terminal_entry_title = terminal_copy(cx, "new", &[]);
+ 13790	            let mut guide = div()
+ 13791	                .flex()
+ 13792	                .flex_col()
+ 13793	                .flex_1()
+ 13794	                .items_center()
+ 13795	                .justify_center()
+ 13796	                .gap(px(14.0))
+ 13797	                .px(px(24.0))
+ 13798	                .py(px(14.0))
+ 13799	                .id("terminal-guide-scroll")
+ 13800	                .overflow_y_scroll()
+ 13801	                .child(
+ 13802	                    div()
+ 13803	                        .flex_none()
+ 13804	                        .w(px(56.0))
+ 13805	                        .h(px(56.0))
+ 13806	                        .mb(px(16.0))
+ 13807	                        .text_color(p.specific_guide_hero)
+ 13808	                        .child(inline_svg_current_color(
+ 13809	                            GUIDE_COMPASS_SVG,
+ 13810	                            56.0,
+ 13811	                            p.specific_guide_hero,
+ 13812	                        )),
+ 13813	                );
+ 13814	
+ 13815	            let trigger = div()
+ 13816	                .id("terminal-shell-menu-trigger")
+ 13817	                .flex_none()
+ 13818	                .w(px(20.0))
+ 13819	                .h(px(20.0))
+ 13820	                .items_center()
+ 13821	                .justify_center()
+ 13822	                .rounded(px(4.0))
+ 13823	                .cursor_pointer()
+ 13824	                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 13825	                .on_click(cx.listener(|this, _, _, cx| {
+ 13826	                    cx.stop_propagation();
+ 13827	                    if this.terminal_shell_menu_open {
+ 13828	                        this.close_terminal_shell_menu();
+ 13829	                    } else {
+ 13830	                        this.terminal_shell_menu_open = true;
+ 13831	                        this.request_terminal_shells(cx);
+ 13832	                    }
+ 13833	                    cx.notify();
+ 13834	                }))
+ 13835	                .child(
+ 13836	                    icon("chevron-down-outline")
+ 13837	                        .size(14.0)
+ 13838	                        .color(p.alias_label_tertiary),
+ 13839	                );
+ 13840	            let mut shell_anchor = div().relative().flex_none().child(trigger);
+ 13841	            if self.terminal_shell_menu_open {
+ 13842	                let mut menu = div()
+ 13843	                    .flex()
+ 13844	                    .flex_col()
+ 13845	                    .min_w(px(144.0))
+ 13846	                    .max_w(px(360.0))
+ 13847	                    .p(px(4.0))
+ 13848	                    .rounded(px(radius::LG))
+ 13849	                    .bg(p.specific_menu)
+ 13850	                    .shadow_lg();
+ 13851	                if let Some(error) = self.terminal_error.clone() {
+ 13852	                    menu = menu
+ 13853	                        .child(
+ 13854	                            div()
+ 13855	                                .flex()
+ 13856	                                .items_center()
+ 13857	                                .h(px(34.0))
+ 13858	                                .px(px(8.0))
+ 13859	                                .rounded(px(radius::MD))
+ 13860	                                .text_size(px(13.0))
+ 13861	                                .line_height(px(20.0))
+ 13862	                                .text_color(p.alias_label_primary)
+ 13863	                                .opacity(0.4)
+ 13864	                                .child(div().flex_1().min_w_0().child(truncated(terminal_copy(
+ 13865	                                    cx,
+ 13866	                                    "failed",
+ 13867	                                    &[("message", &error)],
+ 13868	                                )))),
+ 13869	                        )
+ 13870	                        .child(
+ 13871	                            div()
+ 13872	                                .id("terminal-shell-retry")
+ 13873	                                .flex()
+ 13874	                                .items_center()
+ 13875	                                .h(px(34.0))
+ 13876	                                .px(px(8.0))
+ 13877	                                .rounded(px(radius::MD))
+ 13878	                                .cursor_pointer()
+ 13879	                                .text_size(px(13.0))
+ 13880	                                .line_height(px(20.0))
+ 13881	                                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 13882	                                .on_click(cx.listener(|this, _, _, cx| {
+ 13883	                                    cx.stop_propagation();
+ 13884	                                    this.request_terminal_shells(cx);
+ 13885	                                    cx.notify();
+ 13886	                                }))
+ 13887	                                .child(terminal_copy(cx, "retry", &[])),
+ 13888	                        );
+ 13889	                } else if self.terminal_shells_requested {
+ 13890	                    menu = menu.child(
+ 13891	                        div()
+ 13892	                            .flex()
+ 13893	                            .items_center()
+ 13894	                            .h(px(34.0))
+ 13895	                            .px(px(8.0))
+ 13896	                            .rounded(px(radius::MD))
+ 13897	                            .text_size(px(13.0))
+ 13898	                            .line_height(px(20.0))
+ 13899	                            .text_color(p.alias_label_tertiary)
+ 13900	                            .opacity(0.4)
+ 13901	                            .child(terminal_copy(cx, "shellLoading", &[])),
+ 13902	                    );
+ 13903	                } else if self.terminal_shells.is_empty() {
+ 13904	                    menu = menu.child(
+ 13905	                        div()
+ 13906	                            .flex()
+ 13907	                            .items_center()
+ 13908	                            .h(px(34.0))
+ 13909	                            .px(px(8.0))
+ 13910	                            .rounded(px(radius::MD))
+ 13911	                            .text_size(px(13.0))
+ 13912	                            .line_height(px(20.0))
+ 13913	                            .text_color(p.alias_label_tertiary)
+ 13914	                            .opacity(0.4)
+ 13915	                            .child(terminal_copy(cx, "shellEmpty", &[])),
+ 13916	                    );
+ 13917	                } else {
+ 13918	                    for shell in self.terminal_shells.clone() {
+ 13919	                        let path = shell.path.clone();
+ 13920	                        let selected =
+ 13921	                            self.terminal_selected_shell.as_deref() == Some(shell.path.as_str());
+ 13922	                        menu = menu.child(
+ 13923	                            div()
+ 13924	                                .id(SharedString::from(format!("terminal-shell-{}", shell.name)))
+ 13925	                                .flex()
+ 13926	                                .items_center()
+ 13927	                                .gap(px(6.0))
+ 13928	                                .h(px(34.0))
+ 13929	                                .px(px(8.0))
+ 13930	                                .rounded(px(radius::MD))
+ 13931	                                .cursor_pointer()
+ 13932	                                .text_size(px(13.0))
+ 13933	                                .line_height(px(20.0))
+ 13934	                                .text_color(p.alias_label_primary)
+ 13935	                                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 13936	                                .on_click(cx.listener(move |this, _, window, cx| {
+ 13937	                                    cx.stop_propagation();
+ 13938	                                    this.terminal_selected_shell = Some(path.clone());
+ 13939	                                    this.close_terminal_shell_menu();
+ 13940	                                    this.open_terminal(Some(path.clone()), window, cx);
+ 13941	                                }))
+ 13942	                                .child(div().flex_1().min_w_0().child(truncated(shell.name)))
+ 13943	                                .child(div().flex_none().size(px(14.0)).when(selected, |this| {
+ 13944	                                    this.child(icon("check-outline").size(14.0))
+ 13945	                                })),
+ 13946	                        );
+ 13947	                    }
+ 13948	                }
+ 13949	                shell_anchor = shell_anchor.child(gpui::deferred(
+ 13950	                    div()
+ 13951	                        .id("terminal-shell-menu")
+ 13952	                        .absolute()
+ 13953	                        .top(relative(1.0))
+ 13954	                        .right_0()
+ 13955	                        .mt(px(4.0))
+ 13956	                        .child(menu)
+ 13957	                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+ 13958	                            this.close_terminal_shell_menu();
+ 13959	                            cx.notify();
+ 13960	                        })),

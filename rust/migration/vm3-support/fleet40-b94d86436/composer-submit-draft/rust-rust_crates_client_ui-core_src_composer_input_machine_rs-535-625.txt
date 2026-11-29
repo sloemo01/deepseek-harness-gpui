@@ -1,0 +1,91 @@
+   535	                    .as_ref()
+   536	                    .map(|flight| args_after(&flight.attempt.draft_snapshot, &claim.token))
+   537	                    .unwrap_or_default();
+   538	                vec![InputEffect::BeginSubmit {
+   539	                    attempt: attempt.clone(),
+   540	                    claim,
+   541	                    args,
+   542	                }]
+   543	            }
+   544	            Some(outcome) if outcome.is_handled() => {
+   545	                self.inflight = None;
+   546	                self.phase = InputPhase::Plain;
+   547	                Vec::new()
+   548	            }
+   549	            Some(_) => {
+   550	                self.inflight = None;
+   551	                self.phase = InputPhase::Plain;
+   552	                Vec::new()
+   553	            }
+   554	            None => self.send(attempt),
+   555	        }
+   556	    }
+   557	
+   558	    fn on_adjudication_failed(
+   559	        &mut self,
+   560	        attempt: &SubmitAttempt,
+   561	        message: String,
+   562	    ) -> Vec<InputEffect> {
+   563	        if self.phase != InputPhase::Adjudicating
+   564	            || self
+   565	                .inflight
+   566	                .as_ref()
+   567	                .is_none_or(|flight| flight.attempt.seq != attempt.seq)
+   568	        {
+   569	            return Vec::new();
+   570	        }
+   571	        self.inflight = None;
+   572	        self.phase = InputPhase::Plain;
+   573	        vec![InputEffect::Notice {
+   574	            level: NoticeLevel::Error,
+   575	            text: message,
+   576	        }]
+   577	    }
+   578	
+   579	    fn on_submit_settled(
+   580	        &mut self,
+   581	        attempt: &SubmitAttempt,
+   582	        ok: bool,
+   583	        command: Option<CommandClaim>,
+   584	        outcome: Option<SubmitOutcome>,
+   585	        message: Option<String>,
+   586	    ) -> Vec<InputEffect> {
+   587	        if self.phase != InputPhase::Submitting
+   588	            || self
+   589	                .inflight
+   590	                .as_ref()
+   591	                .is_none_or(|flight| flight.attempt.seq != attempt.seq)
+   592	        {
+   593	            return Vec::new();
+   594	        }
+   595	        let flight = self.inflight.take().expect("inflight checked above");
+   596	        if ok {
+   597	            self.phase = InputPhase::Plain;
+   598	            self.claim = None;
+   599	            let mut effects = vec![InputEffect::CommitDraft {
+   600	                retain_suffix_of: Some(flight.attempt.draft_snapshot),
+   601	            }];
+   602	            if let Some(text) = outcome.as_ref().and_then(|outcome| outcome.text.clone()) {
+   603	                effects.push(InputEffect::Notice {
+   604	                    level: if outcome
+   605	                        .is_some_and(|outcome| outcome.kind == SubmitOutcomeKind::Error)
+   606	                    {
+   607	                        NoticeLevel::Error
+   608	                    } else {
+   609	                        NoticeLevel::Info
+   610	                    },
+   611	                    text,
+   612	                });
+   613	            }
+   614	            return effects;
+   615	        }
+   616	        let text = message.or_else(|| outcome.as_ref().and_then(|outcome| outcome.text.clone()));
+   617	        self.claim = command.clone();
+   618	        self.phase = if command.is_some() {
+   619	            InputPhase::Claimed
+   620	        } else {
+   621	            InputPhase::Plain
+   622	        };
+   623	        text.map(|text| {
+   624	            vec![InputEffect::Notice {
+   625	                level: NoticeLevel::Error,

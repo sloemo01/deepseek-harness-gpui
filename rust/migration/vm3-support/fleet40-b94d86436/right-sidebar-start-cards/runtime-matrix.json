@@ -1,0 +1,59 @@
+{
+  "generated_at": "2026-11-29T04:05:00Z",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "launch_at": "2026-11-29T03:59:34Z",
+  "screenshot_at": "2026-11-29T03:59:59Z",
+  "window_metrics_points": {"x": 160, "y": 190, "width": 1280, "height": 820},
+  "screenshots": {
+    "after_launch": {"file": "runtime/01-after-launch.png", "sha256": "8d6e1a8dec58476f7b894a1363242b6b94436afdc83a2dadfa15554b5f6b6ede"},
+    "start_guide": {"file": "runtime/02-start-guide.png", "sha256": "bcbaa2731715f46d4ff44e4f7cc5abbd13450cae184c26e8464b397381bdace2"},
+    "start_guide_right_crop": {"file": "runtime/02-start-guide-right-crop.png", "sha256": "a99f95baec2936405ad4ee21a696ab9a2d5278a84162b99c920bfdd11b7d4116", "origin_in_full_screenshot": [920, 185], "size": [500, 805]}
+  },
+  "checks": [
+    {
+      "id": "runtime.binary-freshness",
+      "status": "pass",
+      "method": "sha256 and second-resolution mtime comparison with build-manifest.json before launch",
+      "evidence": "runtime/binary-verification.json"
+    },
+    {
+      "id": "runtime.right-dock-open",
+      "status": "pass",
+      "method": "fresh isolated launch, click New Session, command-J; exact screenshot bytes changed only after key probe",
+      "evidence": "runtime/actions.jsonl open_probe attempt=1"
+    },
+    {
+      "id": "runtime.default-card-set",
+      "status": "fail",
+      "expected": "Workspace files, New terminal, Browser, More tools",
+      "actual": "Workspace files, New terminal, More tools visible; no Browser card between New terminal and More tools",
+      "evidence": "runtime/02-start-guide-right-crop.png"
+    },
+    {
+      "id": "runtime.workspace-shortcut-chip",
+      "status": "fail",
+      "expected": "desktop oracle default ⌘P and live rebinding",
+      "actual": "visible chip is ⌥⌘P",
+      "evidence": "runtime/02-start-guide-right-crop.png"
+    },
+    {
+      "id": "runtime.existing-card-geometry",
+      "status": "pass",
+      "method": "1:1 crop coordinate inspection; the modal cover is acknowledged rather than hidden",
+      "measured_crop_coordinates": {
+        "card_width": "380px (right border crop x=422, implied left x=42)",
+        "workspace_files": "crop x42..422, y329..395; height 66-67px",
+        "new_terminal": "crop x42..422, y409..475; height 66-67px",
+        "more_tools": "crop x42..422, y490..545; height 55-56px",
+        "vertical_gaps": "14-15px border-to-border"
+      },
+      "note": "Values are consistent with oracle/Rust source geometry. The first-run Preview Notice overlay occludes left-center pixels, so these runtime measurements corroborate but do not replace the exact static comparison."
+    },
+    {
+      "id": "runtime.more-menu-interaction",
+      "status": "not_runtime_confirmed",
+      "reason": "the first-run Preview Notice made the underlying guide inert during the only acquired GUI-lock window; the candidate click did not reach More tools. Lock contention prevented a clean second capture within lane budget. Static menu geometry/behavior comparison remains in static-matrix.json."
+    }
+  ]
+}

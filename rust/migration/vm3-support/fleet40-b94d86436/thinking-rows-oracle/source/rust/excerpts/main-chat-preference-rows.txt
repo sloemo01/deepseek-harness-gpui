@@ -1,0 +1,28 @@
+  5861	    /// Mirror the Chat-owned General settings rows from the authoritative Host
+  5862	    /// section. GPUI is the desktop composition, so an absent transcript-mode
+  5863	    /// preference uses Standard rather than the Web client's Detailed default.
+  5864	    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+  5865	        let mode = TranscriptViewMode::parse_saved(
+  5866	            self.setting("ui-chat", "transcriptView")
+  5867	                .and_then(Value::as_str),
+  5868	            TranscriptViewMode::Standard,
+  5869	        );
+  5870	        let timing = self
+  5871	            .setting("ui-chat", "collapseTiming")
+  5872	            .and_then(Value::as_str)
+  5873	            .and_then(CollapseTiming::parse)
+  5874	            .unwrap_or_default();
+  5875	        let replies = self
+  5876	            .setting("ui-chat", "foldedReplies")
+  5877	            .and_then(Value::as_str)
+  5878	            .and_then(FoldedReplies::parse)
+  5879	            .unwrap_or_default();
+  5880	        let width = self.last_viewport;
+  5881	        self.transcript_settings.update(cx, |row, cx| {
+  5882	            row.mode = mode;
+  5883	            row.collapse_timing = timing;
+  5884	            row.folded_replies = replies;
+  5885	            row.width = width;
+  5886	            cx.notify();
+  5887	        });
+  5888	    }

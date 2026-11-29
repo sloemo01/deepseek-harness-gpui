@@ -1,0 +1,80 @@
+{
+  "lane": "usage-panel-dismiss",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "binary_sha256_verified": {
+    "dsh-gpui": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+    "matches_manifest": true,
+    "mtime_utc": "2026-11-29T03:47:29.457166Z",
+    "staleness_at_validation": "built ~21 minutes before static analysis; exact commit match, acceptable freshness"
+  },
+  "manifest_first_check": "2026-11-29T03:43:06Z absent",
+  "manifest_appeared": "2026-11-29T03:48:05Z",
+  "analysis_window_utc": "2026-11-29T03:38-04:02Z",
+  "validation_mode": "static mechanical oracle/source comparison at exact commit b94d86436 (git show/git grep), plus binary freshness verification. GUI runtime smoke not completed: /tmp/dsh40-ui-lock continuously held by other lanes during 03:48-04:02Z (4 spaced attempts, all LOCK_BUSY) retry window; never stole the lock. Verdict does not depend on runtime: defects D1-D3 are absences of event handlers/state transitions provable only in source, and D4 is an absence of placement constraints; no runtime observation could contradict them.",
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "major",
+      "title": "No outside-pointer dismissal of the turn usage panel",
+      "oracle": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:40 (useDismissOnOutsidePointer, pointerdown outside trigger+portal closes) and lines 49-58 (capture-phase outside click closes)",
+      "rust": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:202-260 (render_turn_usage_panel has no on_mouse_down_out) and rust/apps/dsh-gpui/src/main.rs:17294-17301 (only close paths are trigger re-click and session switch at 8802/9961/17441)",
+      "repro": "Open usage panel on a completed turn; click transcript body, composer, or sidebar. Rust: panel stays open. Oracle: closes."
+    },
+    {
+      "id": "D2",
+      "severity": "major",
+      "title": "No Escape dismissal of the turn usage panel",
+      "oracle": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:44-48 (keydown Escape closes)",
+      "rust": "no Escape handling anywhere in the usage path; main.rs:5842 close_stats_popover_on_escape covers only composer dock stats and is itself dead code (never registered as a listener); usage trigger action_control (controls.rs:30-35) handles only enter/space",
+      "repro": "Open usage panel; press Escape. Rust: nothing happens. Oracle: panel closes."
+    },
+    {
+      "id": "D3",
+      "severity": "moderate",
+      "title": "Multiple usage panels open simultaneously; no sibling exclusion",
+      "oracle": "capture-phase outside click closes any open dialog before a sibling trigger activates (stat-dialog.ts:49-58) -> effectively one dialog at a time",
+      "rust": "usage_open_turns is a BTreeSet<u32> (main.rs:3295); opening turn B leaves turn A open; only eviction is MAX_RESIDENT_TURN_TAILS=256 resource cap (main.rs:320, 17297-17302)",
+      "repro": "Click usage pill on turn 1, then on turn 2. Rust: both panels visible. Oracle: turn 1's closes as turn 2 opens."
+    },
+    {
+      "id": "D4",
+      "severity": "moderate",
+      "title": "Panel placement lacks viewport clamping, flip fallbacks, and scroll",
+      "oracle": "stat-dialog.module.css: CSS anchor positioning with 5 position-try fallbacks, 12px viewport insets, max-height with overflow scroll",
+      "rust": "usage.rs:245-249 fixed absolute bottom 36px left 0; no clamping, no flip, no max-height/scroll",
+      "repro": "Open usage panel on a turn near the viewport top or with many routes/long content. Rust: panel clips off-screen / overflows. Oracle: flips below trigger or clamps within insets with scrolling."
+    }
+  ],
+  "residuals": [
+    "D5 (not user-facing at this commit): divergent legacy second implementation in rust/crates/client/ui-chat/src/units/u115a/view.rs:1134-1290 (inline expansion panel, 22px trigger, 13px icon, no reasoning suffix color split); dead code at b94d86436 but a wiring trap."
+  ],
+  "passes": [
+    "detail rows set/order/content exact parity (model?, cacheHit?, input, cacheRead?, cacheWrite?, output+reasoning)",
+    "exact-vs-compact token formatting split; digit grouping; cache-hit rounding port incl. binary search and partial-hit-never-100 logic",
+    "reasoning suffix separately tertiary-colored",
+    "title row with database icon + exact total + 0.5px divider",
+    "dialog min/max width 300/440, padding 16, 12/18px text, menu bg, prominent elevation",
+    "trigger geometry 28px height, 8px padding, 15px icon, hover/open background",
+    "panel rests 8px above trigger (bottom 36px over 28px trigger)",
+    "keyboard activation enter/space without auto-repeat",
+    "click toggles open state",
+    "detailed performance-usage-mode gating of the pill",
+    "no pill when closing is null",
+    "derive_turn_token_usage is a faithful port of oracle token-meter state machine (safe-integer guards, retry lifecycle, route attribution, all-or-nothing optional buckets)",
+    "session switch clears open panels",
+    "locale strings identical for en/zh spot-check"
+  ],
+  "oracle_references": [
+    "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx",
+    "packages/client/ui-chat/src/client/chat/stat-dialog.ts",
+    "packages/client/ui-chat/src/client/chat/stat-dialog.module.css",
+    "packages/client/ui-chat/src/client/chat/TurnUsagePanel.module.css",
+    "packages/client/ui-chat/src/client/chat/token-format.ts",
+    "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+    "packages/llm/token-meter/src/turn-usage.ts",
+    "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts"
+  ]
+}

@@ -1,0 +1,22 @@
+{"action": "binary_verify", "binary": "dsh-gpui", "match": true, "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a", "utc": "2026-11-29T03:51:40Z"}
+{"action": "binary_verify", "binary": "dsh", "match": true, "sha256": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0", "utc": "2026-11-29T03:51:40Z"}
+{"action": "ui_lock_acquired", "utc": "2026-11-29T03:59:07Z", "wait_seconds": 443}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui", "launch_at": "2026-11-29T03:59:07Z", "pid": 12723, "utc": "2026-11-29T03:59:07Z"}
+{"action": "gui", "args": ["activate", "12723"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:16Z"}
+{"action": "gui", "args": ["metrics", "12723"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T03:59:16Z"}
+{"action": "window_metrics", "utc": "2026-11-29T03:59:16Z", "value": [160, 190, 1280, 820]}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-general-copy/runtime/01-after-launch.png"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:17Z"}
+{"action": "screenshot", "at": "2026-11-29T03:59:17Z", "bytes": 1396727, "file": "01-after-launch.png", "sha256": "60808e33470526e175f7fb84c989f2ee76c4e6298a6cf9b60df039ee845b4969", "utc": "2026-11-29T03:59:17Z"}
+{"action": "gui", "args": ["activate", "12723"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:18Z"}
+{"action": "gui", "args": ["key", "43", "command down"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:19Z"}
+{"action": "gui", "args": ["metrics", "12723"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T03:59:22Z"}
+{"action": "window_metrics_after_settings_key", "utc": "2026-11-29T03:59:22Z", "value": [160, 190, 1280, 820]}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-general-copy/runtime/02-settings-general.png"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:22Z"}
+{"action": "screenshot", "at": "2026-11-29T03:59:22Z", "bytes": 1420378, "file": "02-settings-general.png", "sha256": "e96464f59c57df6aef1b2ef0f4490b1232293cb4f9d3f4372947754bbcffadd3", "utc": "2026-11-29T03:59:22Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-general-copy/runtime/03-settings-general-confirm.png"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:25Z"}
+{"action": "screenshot", "at": "2026-11-29T03:59:25Z", "bytes": 1420342, "file": "03-settings-general-confirm.png", "sha256": "8cdb4f5a9877496f5011f0904b002a3b50790aa550deccf8994407a16772a798", "utc": "2026-11-29T03:59:25Z"}
+{"action": "runtime_capture_complete", "exit": null, "pid": 12723, "utc": "2026-11-29T03:59:25Z"}
+{"action": "gui", "args": ["activate", "12723"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:27Z"}
+{"action": "gui", "args": ["key", "12", "command down"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:28Z"}
+{"action": "terminated_process_group", "pid": 12723, "utc": "2026-11-29T03:59:29Z"}
+{"action": "ui_lock_released", "utc": "2026-11-29T03:59:33Z"}

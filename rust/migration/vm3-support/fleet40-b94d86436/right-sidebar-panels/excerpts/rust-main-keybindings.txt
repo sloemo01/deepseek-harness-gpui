@@ -1,0 +1,66 @@
+ 18095	        bindings.extend([
+ 18096	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 18097	            KeyBinding::new("secondary-t", NewTerminal, None),
+ 18098	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 18099	        ]);
+ 18100	    }
+ 18101	    bindings.push(KeyBinding::new("cmd-q", Quit, None));
+ 18102	    bindings
+ 18103	}
+ 18104	
+ 18105	fn main() {
+ 18106	    let mut launch = match launch::Launch::claim() {
+ 18107	        launch::Startup::Owner(launch) => launch,
+ 18108	        launch::Startup::Forwarded => return,
+ 18109	    };
+ 18110	    let activations = launch.activations();
+ 18111	    let backend_states = launch.backend_states();
+ 18112	    let launch = std::rc::Rc::new(launch);
+ 18113	    let host_bridge = HostBridge {
+ 18114	        backend: launch.backend(),
+ 18115	        backend_error: launch.backend_error(),
+ 18116	        runtime: launch.runtime_handle(),
+ 18117	    };
+ 18118	    // Client services (session controller, composer, streams) spawn tokio
+ 18119	    // tasks from synchronous gpui main-thread calls. Entering the launch
+ 18120	    // runtime gives those spawns a reactor; the tasks still run on the
+ 18121	    // runtime's worker threads, never on the main thread itself.
+ 18122	    let _runtime_context = host_bridge.runtime.enter();
+ 18123	    let runtime_slot: Rc<RefCell<Option<Entity<ChatRuntime>>>> = Rc::new(RefCell::new(None));
+ 18124	    let application = Application::new().with_assets(DshAssets::new());
+ 18125	    {
+ 18126	        let launch = launch.clone();
+ 18127	        application.on_open_urls(move |urls| launch.open_urls(urls));
+ 18128	    }
+ 18129	    {
+ 18130	        let launch = launch.clone();
+ 18131	        let runtime_slot = runtime_slot.clone();
+ 18132	        let host_bridge = host_bridge.clone();
+ 18133	        application.on_reopen(move |cx| {
+ 18134	            if cx.windows().is_empty()
+ 18135	                && let Some(runtime) = runtime_slot.borrow().clone()
+ 18136	            {
+ 18137	                focus_primary_window(&launch, runtime, host_bridge.clone(), cx);
+ 18138	            }
+ 18139	        });
+ 18140	    }
+ 18141	    application.run(move |cx: &mut App| {
+ 18142	        let runtime = cx.new(|_| ChatRuntime::default());
+ 18143	        *runtime_slot.borrow_mut() = Some(runtime.clone());
+ 18144	        let system = appearance_from_window(cx.window_appearance());
+ 18145	        dsh_ui_prelude::init(cx, system, Locale::detect());
+ 18146	        cx.bind_keys([
+ 18147	            KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 18148	            KeyBinding::new("secondary-n", NewSession, None),
+ 18149	            KeyBinding::new("tab", FocusNext, None),
+ 18150	            KeyBinding::new("shift-tab", FocusPrevious, None),
+ 18151	            KeyBinding::new("escape", CloseDrawer, None),
+ 18152	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 18153	            KeyBinding::new("ctrl-`", NewTerminal, None),
+ 18154	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 18155	            KeyBinding::new("cmd-q", Quit, None),
+ 18156	        ]);
+ 18157	        cx.bind_keys(shell_key_bindings(true));
+ 18158	        {
+ 18159	            let launch = launch.clone();
+ 18160	            cx.on_action(move |_: &Quit, cx| {

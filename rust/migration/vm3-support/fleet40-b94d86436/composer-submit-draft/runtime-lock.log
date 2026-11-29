@@ -1,0 +1,4 @@
+utc=2026-11-29T03:56:35Z
+observed_owners=settings-permission-popovers 2070 2026-11-29T03:52:45Z; stop-click-cancel 7459 2026-11-29T03:56:08Z
+decision=terminated before acquiring shared UI lock; ownership changed between active fleet lanes, and lane policy forbids stealing/deleting an active lock
+result=runtime GUI validation not completed; static validation remains authoritative for two defects

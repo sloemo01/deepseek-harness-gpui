@@ -1,0 +1,141 @@
+  1548	        picker.open();
+  1549	        true
+  1550	    }
+  1551	
+  1552	    fn commit_draft(&self, retain_suffix_of: Option<String>) {
+  1553	        {
+  1554	            let mut inner = self.lock();
+  1555	            let retain_prefix_len = retain_suffix_of.and_then(|snapshot| {
+  1556	                let clip = inner.projection.clipboard_text.clone();
+  1557	                (clip != snapshot && clip.starts_with(&snapshot)).then(|| utf16_len(&snapshot))
+  1558	            });
+  1559	            inner.document.clear_committed(retain_prefix_len);
+  1560	        }
+  1561	        self.editor_updated();
+  1562	    }
+  1563	
+  1564	    fn notify_submission(&self, submission: Option<MessageSubmission>) {
+  1565	        if let (Some(submission), Some(notify)) = (submission, &self.deps.message_submitted)
+  1566	            && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| notify(submission)))
+  1567	                .is_err()
+  1568	        {
+  1569	            eprintln!("input submission observer failed");
+  1570	        }
+  1571	    }
+  1572	
+  1573	    fn sink_serialized(&self, attempt: SubmitAttempt, draft: String, mode: InputSubmitMode) {
+  1574	        self.notify_submission(attempt.submission.clone());
+  1575	        let shell = self.clone();
+  1576	        tokio::spawn(async move {
+  1577	            let snapshot =
+  1578	                snapshot_draft(draft.clone(), &attempt.occurrences, None, &attempt.quotes);
+  1579	            let serialized = shell.serialize_prompt(snapshot, &attempt.signal).await;
+  1580	            match serialized {
+  1581	                Ok(text) => {
+  1582	                    if shell.dead(&attempt) {
+  1583	                        return;
+  1584	                    }
+  1585	                    if text.is_empty() && !draft.is_empty() && attempt.attachment_ids.is_empty() {
+  1586	                        shell.apply_sink_outcome(
+  1587	                            attempt,
+  1588	                            SubmitOutcome {
+  1589	                                kind: SubmitOutcomeKind::Success,
+  1590	                                text: None,
+  1591	                            },
+  1592	                        );
+  1593	                        return;
+  1594	                    }
+  1595	                    let accept_shell = shell.clone();
+  1596	                    let accept_attempt = attempt.clone();
+  1597	                    let accept: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+  1598	                        accept_shell.accept_sink(accept_attempt.clone());
+  1599	                    });
+  1600	                    let pending = (shell.deps.default_sink)(
+  1601	                        text,
+  1602	                        attempt.attachment_ids.clone(),
+  1603	                        mode,
+  1604	                        attempt.signal.clone(),
+  1605	                        accept,
+  1606	                    );
+  1607	                    let outcome = pending.await;
+  1608	                    if !shell.dead(&attempt) {
+  1609	                        shell.apply_sink_outcome(attempt, outcome);
+  1610	                    }
+  1611	                }
+  1612	                Err(error) => shell.fail_sink(attempt, error),
+  1613	            }
+  1614	        });
+  1615	    }
+  1616	
+  1617	    async fn serialize_prompt(
+  1618	        &self,
+  1619	        draft: DraftSnapshot,
+  1620	        signal: &AbortSignal,
+  1621	    ) -> Result<String, String> {
+  1622	        serialize_draft_prompt(draft, |source, reference| {
+  1623	            let signal = signal.clone();
+  1624	            let triggers = self
+  1625	                .deps
+  1626	                .input_triggers
+  1627	                .as_ref()
+  1628	                .and_then(|resolve| resolve());
+  1629	            async move {
+  1630	                let Some(triggers) = triggers else {
+  1631	                    return Err(format!("no serializer for reference source \"{source}\""));
+  1632	                };
+  1633	                if signal.aborted() {
+  1634	                    return Err("aborted".into());
+  1635	                }
+  1636	                triggers
+  1637	                    .serialize_reference(&source, &reference, signal)
+  1638	                    .await
+  1639	            }
+  1640	        })
+  1641	        .await
+  1642	    }
+  1643	
+  1644	    fn accept_sink(&self, attempt: SubmitAttempt) {
+  1645	        if self.dead(&attempt)
+  1646	            || self
+  1647	                .lock()
+  1648	                .core
+  1649	                .sending_attempt()
+  1650	                .is_none_or(|current| current.seq != attempt.seq)
+  1651	        {
+  1652	            return;
+  1653	        }
+  1654	        self.apply_sink_outcome(
+  1655	            attempt,
+  1656	            SubmitOutcome {
+  1657	                kind: SubmitOutcomeKind::Success,
+  1658	                text: None,
+  1659	            },
+  1660	        );
+  1661	    }
+  1662	
+  1663	    fn apply_sink_outcome(&self, attempt: SubmitAttempt, outcome: SubmitOutcome) {
+  1664	        let accepted = outcome.kind == SubmitOutcomeKind::Success;
+  1665	        if accepted && !attempt.attachment_ids.is_empty() {
+  1666	            let mut inner = self.lock();
+  1667	            inner
+  1668	                .attachment_ids
+  1669	                .retain(|id| !attempt.attachment_ids.contains(id));
+  1670	        }
+  1671	        self.dispatch_run(InputEvent::SinkSettled {
+  1672	            attempt,
+  1673	            ok: accepted,
+  1674	            outcome: Some(outcome),
+  1675	            message: None,
+  1676	        });
+  1677	    }
+  1678	
+  1679	    fn fail_sink(&self, attempt: SubmitAttempt, error: String) {
+  1680	        if self.dead(&attempt) {
+  1681	            return;
+  1682	        }
+  1683	        self.dispatch_run(InputEvent::SinkSettled {
+  1684	            attempt,
+  1685	            ok: false,
+  1686	            outcome: None,
+  1687	            message: Some(error),
+  1688	        });

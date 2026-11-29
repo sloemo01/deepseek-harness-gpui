@@ -1,0 +1,212 @@
+{
+  "lane": "hero-session-list-geometry",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "central_commit_time": "2026-11-28T19:33:28-08:00",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "manifest_written_at": "2026-11-29T03:47:59.272607Z",
+  "manifest_sha256": "6f42b35459ad7413c237d07d90ecd63b0f21ee9d2e96d7d599404e5f0e867428",
+  "verified_binaries": {
+    "dsh": {
+      "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh",
+      "sha256": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0"
+    },
+    "dsh-gpui": {
+      "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui",
+      "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a"
+    }
+  },
+  "oracle": {
+    "repo": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "commit_time": "2026-11-22T16:50:28+08:00",
+    "reference_screenshot": {
+      "path": "oracle-S-O-01-workspace-row-hover.png",
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909",
+      "width": 1440,
+      "height": 900
+    }
+  },
+  "runtime": {
+    "captured": true,
+    "lock_acquired_at": "2026-11-29T03:58:50Z",
+    "launched_at": "2026-11-29T03:58:50Z",
+    "screenshot_at": "2026-11-29T03:59:03Z",
+    "lock_released_at": "2026-11-29T03:59:06Z",
+    "window_geometry": "160,190,1280,820",
+    "seeded_workspace": "workspace-target / e0568a70-c83a-4103-b8fe-a1f73237996f",
+    "seeded_sessions": [
+      "New Session (blank hslg-blank-session)",
+      "Untitled / Geometry validation row seed, pinned, nonblank, failed offline"
+    ],
+    "screenshots": {
+      "rust-window-start.png": "7623fa665b4574a87674f550688a9f8d465bea653e0384c0be072889dfea0ac6",
+      "rust-sidebar-rows-crop.png": "23b15344c087a71d372072607a6bf48e0533c0f2db2e802eeabf9bb0dc56540d",
+      "rust-full-start.png": "b3aa7bd19e70b1521211a5a6d718a4f00d11be6d341cb3901a979468f56d7b97"
+    },
+    "limitation": "Preview Notice onboarding overlay occluded the central hero in first-run isolated state; row evidence is direct visual evidence, hero misplacement is exact static hierarchy evidence."
+  },
+  "pass_fail_matrix": [
+    {
+      "surface": "Workspace chip icon order/metrics",
+      "result": "static-pass",
+      "evidence": "rust-hero-b94d.rs:24-79 vs EmptyHero.tsx/HeroShell.module.css"
+    },
+    {
+      "surface": "Hero workspace row container metrics",
+      "result": "static-pass",
+      "evidence": "rust-main-b94d.rs:16884-16899 vs ConversationRoot.module.css:690-700"
+    },
+    {
+      "surface": "Agent preset in same hero row",
+      "result": "fail",
+      "defect": "HSLG-001"
+    },
+    {
+      "surface": "Session row resting/hover trailing composition",
+      "result": "fail",
+      "defect": "HSLG-002"
+    },
+    {
+      "surface": "Activity priority and ongoing spinner",
+      "result": "fail",
+      "defect": "HSLG-003"
+    },
+    {
+      "surface": "Workspace triangle exact size",
+      "result": "fail",
+      "defect": "HSLG-004"
+    },
+    {
+      "surface": "Session row radius/inset geometry",
+      "result": "fail",
+      "defect": "HSLG-005"
+    },
+    {
+      "surface": "Flat-list first-row spacing",
+      "result": "fail",
+      "defect": "HSLG-006"
+    },
+    {
+      "surface": "Base Fluent SVG artwork for common glyphs",
+      "result": "static-pass",
+      "evidence": "workspace-rows-icons/icon-artwork-comparison.txt"
+    }
+  ],
+  "defect_count": 6,
+  "defects": [
+    {
+      "id": "HSLG-001",
+      "severity": "critical",
+      "summary": "Agent preset seat is outside the horizontal hero workspace row in Rust",
+      "oracle_refs": [
+        "sources/oracle-ConversationContent.tsx:123-147",
+        "sources/oracle-ConversationRoot.module.css:690-700",
+        "sources/oracle-AgentPresetSeat.module.css:1-2"
+      ],
+      "rust_refs": [
+        "sources/rust-main-b94d.rs:16884-16902",
+        "sources/rust-agent-preset-views-b94d.rs:332-431"
+      ],
+      "reproduction": "Blank hero with agent presets: oracle has Choose workspace and Standard mode adjacent in one row; Rust renders the seat as a separate centered child of the vertical stack before composer."
+    },
+    {
+      "id": "HSLG-002",
+      "severity": "critical",
+      "summary": "Session row always renders action buttons, omits timestamp/More context trigger, and duplicates pin glyph on pinned rows",
+      "oracle_refs": [
+        "sources/oracle-Rows.tsx:650-678",
+        "sources/oracle-Rows.module.css:253-324"
+      ],
+      "rust_refs": [
+        "sources/rust-u165c-view-b94d.rs:1135-1214"
+      ],
+      "runtime_visual": "screenshots/rust-sidebar-rows-crop.png shows three persistent trailing glyphs and no timestamp on the seeded nonblank row",
+      "reproduction": "Observe a nonblank pinned row at rest; oracle shows time plus one passive pin and hover-only actions, Rust shows permanent archive/pin plus duplicate pin."
+    },
+    {
+      "id": "HSLG-003",
+      "severity": "major",
+      "summary": "Rust activity precedence puts completed/failed ahead of running and uses a 10px generic loading icon instead of the 14px StateDot spinner",
+      "oracle_refs": [
+        "sources/oracle-Rows.tsx:340-351",
+        "sources/oracle-StateDot.tsx:39-66",
+        "sources/oracle-StateDot.module.css:34-66"
+      ],
+      "rust_refs": [
+        "sources/rust-u165c-view-b94d.rs:2516-2574"
+      ],
+      "reproduction": "Compare a running+unread session; oracle remains running spinner, Rust chooses unread/failed and uses different spinner artwork/size."
+    },
+    {
+      "id": "HSLG-004",
+      "severity": "minor",
+      "summary": "Workspace expand triangle is 16px instead of the oracle artwork default 14px",
+      "oracle_refs": [
+        "sources/oracle-Rows.tsx:228-233",
+        "packages/client/ui-primitives/src/icons/artwork.ts:42"
+      ],
+      "rust_refs": [
+        "sources/rust-u165c-view-b94d.rs:1662-1668"
+      ],
+      "reproduction": "Hover a grouped workspace row and compare replacement triangle size."
+    },
+    {
+      "id": "HSLG-005",
+      "severity": "major",
+      "summary": "Session rows use 8px radius and a 2px focus-ring compensation instead of oracle 12px radius plus 3px transparent paint inset/border geometry",
+      "oracle_refs": [
+        "sources/oracle-Rows.module.css:1-16",
+        "sources/oracle-Rows.module.css:123-140"
+      ],
+      "rust_refs": [
+        "sources/rust-u165c-view-b94d.rs:1097-1107",
+        "sources/rust-u165c-view-b94d.rs:2644-2648",
+        "sources/rust-ui-core-metrics-b94d.rs:4-7"
+      ],
+      "reproduction": "Select a session row; compare corner radius, highlight outset, and leading icon x-position."
+    },
+    {
+      "id": "HSLG-006",
+      "severity": "minor",
+      "summary": "First flat-list session row incorrectly gets 2px top margin",
+      "oracle_refs": [
+        "sources/oracle-WorkspaceBrowser.module.css:396-400"
+      ],
+      "rust_refs": [
+        "sources/rust-u165c-view-b94d.rs:1100",
+        "sources/rust-u165c-view-b94d.rs:2277-2301"
+      ],
+      "reproduction": "Flat ordering with any session: oracle margin is sibling-only; Rust applies row margin unconditionally."
+    }
+  ],
+  "commands": [
+    "git -C /Users/devin/dsh40-central-build rev-parse HEAD && git status --short",
+    "git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs",
+    "shasum -a256 /Users/devin/dsh-fleet40-runtime/bin/dsh /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui",
+    "python3 seed-host.py",
+    "bash capture-runtime.sh",
+    "mkdir /tmp/dsh40-ui-lock (atomic wait inside capture-runtime.sh)",
+    "screencapture -x screenshots/rust-full-start.png",
+    "sips -c <height> <width> --cropOffset <y> <x> screenshots/rust-full-start.png --out screenshots/rust-window-start.png",
+    "rm -rf /tmp/dsh40-hslg-seed"
+  ],
+  "logs": [
+    "logs/static-checks.log",
+    "logs/seed-rpc.json",
+    "logs/runtime-capture.log",
+    "logs/capture-driver.log"
+  ],
+  "cleanup": {
+    "seed_temp_deleted": true,
+    "lane_processes_stopped": true,
+    "ui_lock_not_stolen": true,
+    "large_runtime_state_in_artifact": false
+  },
+  "notes": [
+    "No product source edits, commits, pushes, branch switches, dependency installs, cargo builds, or broad tests in this lane.",
+    "Parent checkout was stale; all Rust conclusions use exact central-commit git-show extracts."
+  ],
+  "summary": "FAIL: 6 mechanical parity defects. Criticals: agent preset seat is outside the horizontal hero workspace row; session rows lack oracle resting/hover trailing composition and visibly show persistent duplicate action/pin glyphs. Majors: running/unread status precedence and spinner geometry mismatch; session-row radius/inset alignment mismatch. Minors: workspace triangle 16px vs 14px; first flat row gains incorrect 2px margin. Fresh central runtime was launched and screenshotted; exact oracle/Rust source references, timestamps, hashes, commands, matrix, and reproduction steps are in evidence.md.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/hero-session-list-geometry"
+}

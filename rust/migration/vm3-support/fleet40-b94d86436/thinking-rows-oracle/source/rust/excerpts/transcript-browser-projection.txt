@@ -1,0 +1,35 @@
+   511	/// Project the lossless browser transcript into native display rows. Unlike
+   512	/// [`rows`], this path does not collapse tool calls into process summaries.
+   513	/// Assistant request/provider/usage/timing facts stay in typed statistics,
+   514	/// turn-tail, and running-status surfaces rather than transcript text.
+   515	fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+   516	    match row {
+   517	        BrowserTranscriptRow::Assistant(row) => {
+   518	            for block in &row.blocks {
+   519	                match block {
+   520	                    BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+   521	                        out(Row::Assistant {
+   522	                            seq: browser_seq(row.anchor_seq),
+   523	                            text: text.clone(),
+   524	                            streaming: row.status == "running",
+   525	                        });
+   526	                    }
+   527	                    BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
+   528	                        out(Row::Reasoning {
+   529	                            seq: browser_seq(row.anchor_seq),
+   530	                            text: text.clone(),
+   531	                            language: lang.to_owned(),
+   532	                        });
+   533	                    }
+   534	                    _ => {}
+   535	                }
+   536	            }
+   537	        }
+   538	        BrowserTranscriptRow::Tool(row) => push_browser_tool(out, &row.call, 0),
+   539	        // Turn chrome is composed by the shell from exact turn evidence so it
+   540	        // can coalesce open/holding/closed states without emitting a second
+   541	        // footer from the lossless row mirror. Browser SSR renders this row
+   542	        // directly through `leptos::turn_component_locale`.
+   543	        BrowserTranscriptRow::Turn(_) => {}
+   544	        BrowserTranscriptRow::Surface(row) => {
+   545	            let seq = browser_seq(row.seq);

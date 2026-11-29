@@ -1,0 +1,44 @@
+    55	  /**
+    56	   * Prepare the profile and start one child; concurrent callers share the attempt.
+    57	   * @param prepare - Profile preparation that must finish before spawning.
+    58	   * @returns Completion of startup, rejecting on preparation, startup, or cleanup failure.
+    59	   */
+    60	  start(prepare: () => Promise<void>): Promise<void> {
+    61	    if (this.closed) return Promise.reject(new Error('desktop backend is closed'))
+    62	    if (this.stopping !== undefined) return Promise.reject(new Error('desktop backend is stopping'))
+    63	    if (this.pending !== undefined) return this.pending
+    64	    if (this.current.phase === 'ready') return Promise.resolve()
+    65	    const previous = this.attempt
+    66	    const attempt: Attempt<Host> = { cancelled: false, ...(previous?.cleanup === undefined ? {} : { cleanup: previous.cleanup }) }
+    67	    this.attempt = attempt
+    68	    this.update({ phase: 'starting' })
+    69	    const pending = Promise.resolve().then(async () => {
+    70	      try {
+    71	        await previous?.cleanup
+    72	        delete attempt.cleanup
+    73	        if (attempt.cancelled) return
+    74	        await prepare()
+    75	        // stop() can cancel this attempt while preparation is pending.
+    76	        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    77	        if (attempt.cancelled) return
+    78	        const host = this.createHost((error) => { this.failed(attempt, error) })
+    79	        attempt.host = host
+    80	        await host.start()
+    81	        if (attempt.failure !== undefined) throw attempt.failure
+    82	        // stop() can cancel this attempt while the child starts.
+    83	        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    84	        if (!attempt.cancelled) this.update({ phase: 'ready' })
+    85	      } catch (error) {
+    86	        const cancelled = attempt.cancelled
+    87	        attempt.cancelled = true
+    88	        let failure = error
+    89	        try { await this.cleanup(attempt) } catch (cleanupError) {
+    90	          if (cleanupError !== error) failure = new AggregateError([error, cleanupError], 'desktop backend startup and cleanup failed')
+    91	        }
+    92	        if (!cancelled) this.update(errorState(failure))
+    93	        throw failure
+    94	      }
+    95	    }).finally(() => { if (this.pending === pending) this.pending = undefined })
+    96	    this.pending = pending
+    97	    return pending
+    98	  }

@@ -1,0 +1,207 @@
+{
+  "lane": "plugin-activate-matrix",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "central_commit_verified": "origin/gpui-rust-rewrite resolves exactly to requested commit",
+  "oracle": {
+    "repo": "/Users/devin/repos/deepseek-harness",
+    "checkout_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "checkout_branch": "master",
+    "comparison": "mechanical source/file-line comparison; no hand-waved visual similarity claimed"
+  },
+  "rust": {
+    "repo": "/Users/devin/repos/deepseek-harness-gpui",
+    "source_read_method": "git show/git grep at exact commit object; parent checkout is stale and was not evidence",
+    "parent_checkout_commit_not_evidence": "57a22bc1c9747bb065bf72aa8a7435697f503641"
+  },
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_status": "absent",
+    "checks_utc": [
+      "2026-11-29T03:37:39Z",
+      "2026-11-29T03:43:09Z",
+      "2026-11-29T03:44:03Z",
+      "2026-11-29T03:45:02Z"
+    ],
+    "builder_observed": {
+      "started_at": "2026-11-29T03:38:30Z",
+      "command": "CARGO_TARGET_DIR=/tmp/dsh40-target cargo build --manifest-path /Users/devin/dsh40-central-build/rust/Cargo.toml --locked --release -p dsh -p dsh-gpui -j 4"
+    },
+    "binary_built_at": "",
+    "binary_sha256": "",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "ui_lock_acquired": false,
+    "runtime_claim": "none; static defects are reported independently and relaunch/visual rows remain unverified"
+  },
+  "defect_count": 6,
+  "defects": [
+    {
+      "id": "PAM-D1",
+      "severity": "high",
+      "title": "Production HMR cannot be consumed by the Rust plugin manager, so activation changes are not live-applied",
+      "rust_evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:434-437 legacy-admits @deepseek-ai/dsh-hmr pending native factory implementation",
+        "rust/crates/cordis/src/js_bridge/mod.rs:1379-1382 republishes JS services as JsServiceValue",
+        "rust/crates/cordis/src/lib.rs:137-149 service lookup is a concrete downcast",
+        "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2117-2133 requires concrete dsh_boot_hmr::Hmr"
+      ],
+      "oracle_evidence": [
+        "packages/bundle/base/cordis.patch.yml:27-30 mounts @deepseek-ai/dsh-hmr",
+        "packages/boot/plugin-manager/src/index.ts:1357-1366 dynamically gets hmr and calls reconcileProfile",
+        "packages/boot/plugin-manager/src/index.ts:1390-1396 initializes HMR outcomes as applied"
+      ],
+      "reproduction": "Launch a standard profile with hmr, call pluginManager/setBundleEnabled or setPluginEnabled, and compare application plus live fiber state with the TypeScript oracle. Expected oracle: applied after successful reconcile. Static Rust prediction: restart-required/no-hmr because the legacy service cannot downcast to the concrete Rust Hmr type."
+    },
+    {
+      "id": "PAM-D2",
+      "severity": "high",
+      "title": "setPluginEnabled never reports overridden",
+      "rust_evidence": [
+        "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:990-1010 writes/reloads/emits without rereading row state",
+        "exact-commit grep: no ChangeApplication::Overridden assignment in u094b/manager.rs"
+      ],
+      "oracle_evidence": [
+        "packages/boot/plugin-manager/src/index.ts:937-946 rereads row and returns overridden when live enablement differs"
+      ],
+      "reproduction": "Create a higher-priority layer that forces a row opposite to the requested state, call setPluginEnabled, compare application with oracle."
+    },
+    {
+      "id": "PAM-D3",
+      "severity": "high",
+      "title": "Protected management bundles can be disabled through the mutation API",
+      "rust_evidence": [
+        "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:868-960 no management-required refusal in set_bundle_enabled",
+        "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:925-947 directly persists removal",
+        "protected_plugins used for display/listing only at u094b/manager.rs:589-594"
+      ],
+      "oracle_evidence": [
+        "packages/boot/plugin-manager/src/index.ts:1291-1293 refuses management-required disablement",
+        "packages/boot/plugin-manager/src/index.ts:1308-1317 protects rows containing management modules/owner entry",
+        "packages/util/official-bundles/src/plugin-manager.ts:8-18 protected modules"
+      ],
+      "reproduction": "Call pluginManager/setBundleEnabled for a bundle containing @deepseek-ai/dsh-plugin-manager or @deepseek-ai/dsh-hmr with enabled=false; oracle returns management-required failure, Rust statically persists removal."
+    },
+    {
+      "id": "PAM-D4",
+      "severity": "high",
+      "title": "Enable-time platform/compatibility/bundle-patch validation is missing",
+      "rust_evidence": [
+        "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:887-923 checks only manifest existence and dsh.bundle.patch key",
+        "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:936-947 writes selection before any platform/compatibility/row validation"
+      ],
+      "oracle_evidence": [
+        "packages/boot/plugin-manager/src/index.ts:1278-1289 validates metadata, platform, compatibility, and rows before selection write"
+      ],
+      "reproduction": "Directly enable an unsupported-platform, runtime-incompatible, or malformed-patch bundle through setBundleEnabled; oracle refuses before persistence, Rust can persist then fail/restart."
+    },
+    {
+      "id": "PAM-D5",
+      "severity": "high",
+      "title": "Plugin-contributed settings/configuration visibility is not wired in GPUI",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/plugin_manager.rs:485 ConfigLedger::default",
+        "rust/apps/dsh-gpui/src/plugin_manager.rs:777-826 only ledger.items is rebuilt with four hard-coded official entries",
+        "rust/apps/dsh-gpui/src/plugin_manager.rs:1406-1510 render_config_slots handles only subagent/web-search/agent-loop/shell",
+        "rust/crates/client/ui-connector-account/src/units/u139c/client.rs:328-372 migrated bundle config exists but is not referenced by rust/apps/dsh-gpui or rust/apps/dsh"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-plugin-manager/src/client/config-ledger.ts:52-88 projects plugins.item/plugins.bundle.config/plugins.row.config/settings.section",
+        "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx:731 and 854 render settings.section.view contributions"
+      ],
+      "reproduction": "Install/enable a plugin contributing plugins.bundle.config, plugins.row.config, or settings.section (connector-account is a first-party example); oracle shows its configuration on the Plugins page, Rust composition has no generic population/rendering path."
+    },
+    {
+      "id": "PAM-D6",
+      "severity": "medium",
+      "title": "Startup-only/no-HMR package-resolution publication is missing",
+      "rust_evidence": [
+        "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:950-956 set_bundle_enabled calls only apply_reload",
+        "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:244-270 apply_reload only invokes HMR or validates composition; no pluginPackages refresh"
+      ],
+      "oracle_evidence": [
+        "packages/boot/plugin-manager/src/index.ts:955-959 enablement uses publishAndReload",
+        "packages/boot/plugin-manager/src/index.ts:1326-1349 refreshPackages/publishAndReload semantics"
+      ],
+      "reproduction": "In a no-HMR profile, enable a bundle and observe pluginPackages resolution; oracle refreshes when safe, Rust leaves it stale. D1 makes this the effective production path."
+    }
+  ],
+  "matrix": [
+    {
+      "surface": "bundle switch RPC shape",
+      "result": "pass-static",
+      "notes": "correct method/args; runtime unverified"
+    },
+    {
+      "surface": "row switch RPC shape",
+      "result": "pass-static",
+      "notes": "correct method/args; runtime unverified"
+    },
+    {
+      "surface": "bundle selection persistence",
+      "result": "partial-static",
+      "notes": "writes selection but mutation validation defects D3/D4"
+    },
+    {
+      "surface": "row patch persistence",
+      "result": "pass-static",
+      "notes": "atomic validated patch write; relaunch unverified"
+    },
+    {
+      "surface": "HMR live activation/deactivation",
+      "result": "fail",
+      "defect": "PAM-D1"
+    },
+    {
+      "surface": "overridden outcome truthfulness",
+      "result": "fail",
+      "defect": "PAM-D2"
+    },
+    {
+      "surface": "protected management bundle refusal",
+      "result": "fail",
+      "defect": "PAM-D3"
+    },
+    {
+      "surface": "platform/compatibility/patch validation",
+      "result": "fail",
+      "defect": "PAM-D4"
+    },
+    {
+      "surface": "plugin settings visibility",
+      "result": "fail",
+      "defect": "PAM-D5"
+    },
+    {
+      "surface": "no-HMR runtime resolution publication",
+      "result": "fail",
+      "defect": "PAM-D6"
+    },
+    {
+      "surface": "persistence across actual relaunch",
+      "result": "blocked-runtime-unavailable",
+      "notes": "no fresh binary/manifest"
+    },
+    {
+      "surface": "visual switch/settings parity screenshots",
+      "result": "blocked-runtime-unavailable",
+      "notes": "no fresh binary/manifest"
+    }
+  ],
+  "artifacts": {
+    "evidence_md": "evidence.md",
+    "freshness_log": "freshness.log",
+    "extracted_rust_dir": "extracted-rust",
+    "result_json": "result.json"
+  },
+  "constraints": {
+    "product_source_edited": false,
+    "committed_or_pushed": false,
+    "branch_switched": false,
+    "cargo_build_or_tests_run": false,
+    "dependency_installs": false,
+    "ui_lock_acquired": false,
+    "files_outside_artifact_written": false
+  },
+  "artifact_written_at": "2026-11-29T03:45:00Z"
+}

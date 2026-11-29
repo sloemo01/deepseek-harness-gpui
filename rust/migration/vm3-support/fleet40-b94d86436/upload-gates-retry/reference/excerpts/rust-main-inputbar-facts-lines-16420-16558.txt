@@ -1,0 +1,139 @@
+ 16420	                    })
+ 16421	                })
+ 16422	        } else {
+ 16423	            None
+ 16424	        };
+ 16425	        let facts = InputBarFacts {
+ 16426	            live_input: session_present,
+ 16427	            live_keyboard: session_present,
+ 16428	            live_actions: session_present,
+ 16429	            draft: draft.clone(),
+ 16430	            draft_rev: 0,
+ 16431	            attachment_count: 0,
+ 16432	            queue_len,
+ 16433	            phase: if self.composer_submitting {
+ 16434	                InputPhase::Sending
+ 16435	            } else if command_claim.is_some() {
+ 16436	                InputPhase::Claimed
+ 16437	            } else {
+ 16438	                InputPhase::Plain
+ 16439	            },
+ 16440	            claim: command_claim,
+ 16441	            inert: !session_present,
+ 16442	            blocked: false,
+ 16443	            removed,
+ 16444	            running,
+ 16445	            retryable_failure,
+ 16446	            retry_available: false,
+ 16447	            pending_human_input,
+ 16448	            history_open: open_state == Some(api::OpenState::Open),
+ 16449	            submission_pending: pending_submissions,
+ 16450	            subagent: subagent.is_some(),
+ 16451	            continuable_subagent,
+ 16452	            plan_active,
+ 16453	            has_goal,
+ 16454	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 16455	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 16456	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 16457	            workspace_trigger_available: true,
+ 16458	            workspace_picker_open: self.workspace_picker_open,
+ 16459	            prompt_denied: false,
+ 16460	            cancel_denied: false,
+ 16461	            upload_denied: true,
+ 16462	            file_intake_available: false,
+ 16463	            uploads_pending: false,
+ 16464	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 16465	            notice: None,
+ 16466	            toast: None,
+ 16467	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 16468	            session_present,
+ 16469	            column_width: column,
+ 16470	            user_width: None,
+ 16471	            activity_expanded: false,
+ 16472	            context_pressure: projections.context_pressure,
+ 16473	            context_breakdown: projections.context_breakdown,
+ 16474	        };
+ 16475	        let permission_current = self.permission_session_current(cx);
+ 16476	        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+ 16477	        let permission_seat = self.permission_session_picker.clone();
+ 16478	        let command_menu = if reference_trigger_open {
+ 16479	            self.reference_menu
+ 16480	                .borrow()
+ 16481	                .clone()
+ 16482	                .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+ 16483	        } else if !command_menu_dismissed {
+ 16484	            trigger_hit
+ 16485	                .filter(|hit| {
+ 16486	                    hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+ 16487	                })
+ 16488	                .and_then(|hit| {
+ 16489	                    let session_id = self.runtime.read(cx).active_session_id.clone()?;
+ 16490	                    let key = session_id.as_str();
+ 16491	                    let loading = self.command_catalog_loading.contains(key)
+ 16492	                        || self.skill_catalog_loading.contains(key);
+ 16493	                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+ 16494	                    if let Some(skills) = self.skill_catalog.get(key) {
+ 16495	                        for skill in skills {
+ 16496	                            if commands.iter().any(|command| command.name == skill.name) {
+ 16497	                                continue;
+ 16498	                            }
+ 16499	                            let description = if skill.model_invocable {
+ 16500	                                skill.description.clone()
+ 16501	                            } else {
+ 16502	                                format!(
+ 16503	                                    "{} · {}",
+ 16504	                                    skill_message(locale, SkillKey::UserOnly),
+ 16505	                                    skill.description
+ 16506	                                )
+ 16507	                            };
+ 16508	                            commands.push(NativeCommandDescriptor {
+ 16509	                                name: skill.name.clone(),
+ 16510	                                description,
+ 16511	                                input: Some(NativeCommandInputDescriptor {
+ 16512	                                    hint: String::new(),
+ 16513	                                    attachments: false,
+ 16514	                                }),
+ 16515	                            });
+ 16516	                        }
+ 16517	                    }
+ 16518	                    if !loading && commands.is_empty() {
+ 16519	                        return None;
+ 16520	                    }
+ 16521	                    Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+ 16522	                })
+ 16523	        } else {
+ 16524	            None
+ 16525	        };
+ 16526	        let command_menu = Rc::new(RefCell::new(command_menu));
+ 16527	        let stats_renderer = stats_pills_dock_slot_renderer(
+ 16528	            activity,
+ 16529	            usage,
+ 16530	            self.composer_stats_open,
+ 16531	            self.composer_stats_dispatch.clone(),
+ 16532	        );
+ 16533	        self.composer.update(cx, |bar, cx| {
+ 16534	            bar.update(
+ 16535	                InputBarProps {
+ 16536	                    facts,
+ 16537	                    variant: if hero {
+ 16538	                        InputBarVariant::Hero
+ 16539	                    } else {
+ 16540	                        InputBarVariant::Docked
+ 16541	                    },
+ 16542	                    language: language.into(),
+ 16543	                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+ 16544	                        if slot == InputBarSlot::Overlay && !locked {
+ 16545	                            if let Some(menu) = command_menu.borrow_mut().take() {
+ 16546	                                return Some(menu);
+ 16547	                            }
+ 16548	                        }
+ 16549	                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+ 16550	                            return Some(permission_seat.clone().into_any_element());
+ 16551	                        }
+ 16552	                        stats_renderer(slot, locked, viewport, cx)
+ 16553	                    })),
+ 16554	                },
+ 16555	                cx,
+ 16556	            );
+ 16557	        });
+ 16558	        self.composer.clone()

@@ -1,0 +1,497 @@
+## TypeScript oracle excerpts
+oracle_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+### packages/client/ui-input-trigger/src/client/controller.ts lines 255-311 (menu Enter arbitration)
+   255	  /**
+   256	   * Keyboard arbitration while the menu is open.
+   257	   * @param key - intercepted key.
+   258	   * @param composing - inside IME composition: everything passes.
+   259	   * @returns `pass` when the browser keeps the key (closed menu, no
+   260	   * highlight, or a vanished candidate), `consumed` when the menu handled
+   261	   * the key without a settling pick (move, close, drill descent, or a
+   262	   * pending-refinement no-op), or `pick-highlighted` when the highlighted
+   263	   * candidate settled and the menu closed.
+   264	   */
+   265	  arbitrate(key: ArbitrateKey, composing: boolean): ArbitrateOutcome {
+   266	    if (composing || this.disposed) return 'pass'
+   267	    const state = this.menu.getSnapshot()
+   268	    if (!state.open) return 'pass'
+   269	    switch (key) {
+   270	      case 'up': {
+   271	        this.reduce({ type: 'move', dir: -1 })
+   272	        return 'consumed'
+   273	      }
+   274	      case 'down': {
+   275	        this.reduce({ type: 'move', dir: 1 })
+   276	        return 'consumed'
+   277	      }
+   278	      case 'escape':
+   279	      case 'tabBack': {
+   280	        // Escape leaves, and Shift+Tab leaves with it: the exit gesture never
+   281	        // settles a candidate, so it cannot consume or rewrite the draft.
+   282	        this.rememberDismissed()
+   283	        this.stopFetch()
+   284	        this.reduce({ type: 'close' })
+   285	        return 'consumed'
+   286	      }
+   287	      case 'enter': {
+   288	        if (state.highlight === null) return 'pass'
+   289	        // Refinement keeps the previous rows and highlight visible while the
+   290	        // next fetch is pending; Enter then neither picks the stale row nor
+   291	        // falls through to submit — an explicit no-op until the group is ready.
+   292	        const group = state.groups.find(g => g.source === state.highlight?.source)
+   293	        if (group === undefined || group.status !== 'ready') return 'consumed'
+   294	        this.pick(state.highlight.source, state.highlight.index)
+   295	        return 'pick-highlighted'
+   296	      }
+   297	      case 'tab': {
+   298	        if (state.highlight === null) return 'pass'
+   299	        const group = state.groups.find(g => g.source === state.highlight?.source)
+   300	        // Pending refinement keeps the stale highlight visible: consume the
+   301	        // gesture rather than pick a stale row or let Tab move focus away.
+   302	        if (group === undefined || group.status !== 'ready') return 'consumed'
+   303	        const item = group.items[state.highlight.index]
+   304	        if (item === undefined) return 'pass'
+   305	        if (item.drill === true) {
+   306	          this.pick(state.highlight.source, state.highlight.index, 'drill')
+   307	          return 'consumed'
+   308	        }
+   309	        this.pick(state.highlight.source, state.highlight.index)
+   310	        return 'pick-highlighted'
+   311	      }
+
+### packages/client/ui-conversation/src/client/input/editor/keymap.ts lines 318-340 (Enter arbitration before submit)
+   318	    editor.registerCommand(KEY_ENTER_COMMAND, (event) => {
+   319	      // Returning true stops Lexical's fallback line break without consuming
+   320	      // the DOM event that application shortcuts need.
+   321	      if (event !== null && (event.altKey || event.getModifierState('AltGraph')
+   322	        || (event.ctrlKey && event.metaKey) || (event.shiftKey && (event.ctrlKey || event.metaKey)))) return true
+   323	      // Plain Shift+Enter keeps its native line break, including during composition.
+   324	      if (event?.shiftKey === true) return false
+   325	      if (event !== null && isComposingEvent(event, recentlyComposing)) {
+   326	        // The IME consumes this Enter (candidate pick); neither submit nor
+   327	        // break the line. No preventDefault: the browser owns the gesture.
+   328	        return true
+   329	      }
+   330	      // Menu-open Enter picks the highlight through arbitration; a
+   331	      // no-highlight menu passes down to the submit gesture.
+   332	      if (handlers.arbitrate('enter', false) !== 'pass') {
+   333	        event?.preventDefault()
+   334	        return true
+   335	      }
+   336	      event?.preventDefault()
+   337	      if (event?.repeat === true) return true // held-down Enter must not machine-gun sends
+   338	      if (!handlers.canSubmit()) return true
+   339	      handlers.submit(event?.ctrlKey === true || event?.metaKey === true)
+   340	      return true
+
+### packages/client/ui-conversation/src/client/input/facade.ts lines 96-103 and 245-260 (guard tiers and tracking)
+    96	/** Guard tier from the machine phase. */
+    97	function guardOf(phase: InputState['phase']): 'plain' | 'claimed' | 'frozen' {
+    98	  switch (phase) {
+    99	    case 'plain': return 'plain'
+   100	    case 'claimed': return 'claimed'
+   101	    default: return 'frozen' // adjudicating / submitting / sending
+   102	  }
+   103	}
+   245	  /** Re-project, sync the claim with the leading command chip, publish, and feed trigger tracking after every editor commit. */
+   246	  private onEditorUpdate(): void {
+   247	    const prev = this.draftEditor.refreshProjection()
+   248	    // Selection-only commits advance neither the revision nor the published
+   249	    // state: menus still track the caret below, while draftRev moves only
+   250	    // with content so a snapshot-built span (apply.ts) stays CAS-valid across
+   251	    // caret motion and subscribers do not re-render per caret move.
+   252	    if (projectionContentChanged(prev, this.projection)) {
+   253	      this.rev += 1
+   254	      this.dispatchRun(({ type: 'draft-changed', command: this.projection.command }))
+   255	    }
+   256	    const caret = this.projection.caret
+   257	    if (caret !== null) {
+   258	      this.deps.inputTriggers?.()?.track(
+   259	        this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev,
+   260	      )
+
+### packages/client/ui-conversation/src/client/input/machine.ts lines 138-203 (enter/adjudication/claim transaction)
+   138	  private onEnter(ev: Extract<InputEvent, { type: 'enter' }>): readonly InputEffect[] {
+   139	    if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []
+   140	    const { mode, draft, occurrences, quotes, attachmentIds, submission } = ev
+   141	    if (this.phase === 'claimed' && this.claim !== undefined) {
+   142	      const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+   143	      this.phase = 'submitting'
+   144	      return [{ type: 'begin-submit', attempt, claim: this.claim, args: argsAfter(draft, this.claim.token) }]
+   145	    }
+   146	    const trimmed = draft.trim()
+   147	    if (trimmed === '' && attachmentIds.length === 0 && ev.allowEmpty !== true) return []
+   148	    const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+   149	    if (trimmed.startsWith('/')) {
+   150	      this.phase = 'adjudicating'
+   151	      return [{ type: 'adjudicate', attempt, draft }]
+   152	    }
+   153	    return this.send(attempt)
+   154	  }
+   155	
+   156	  private onAdjudicated(
+   157	    attempt: SubmitAttempt,
+   158	    outcome: Extract<InputEvent, { type: 'adjudicated' }>['outcome'],
+   159	  ): readonly InputEffect[] {
+   160	    const flight = this.inflight
+   161	    if (this.phase !== 'adjudicating' || flight === undefined || flight.attempt.seq !== attempt.seq) return []
+   162	    if (outcome !== undefined && outcome !== 'handled' && 'claim' in outcome) {
+   163	      this.claim = outcome.claim
+   164	      this.phase = 'submitting'
+   165	      return [{
+   166	        type: 'begin-submit',
+   167	        attempt,
+   168	        claim: outcome.claim,
+   169	        args: argsAfter(attempt.draftSnapshot, outcome.claim.token),
+   170	      }]
+   171	    }
+   172	    if (outcome === undefined) return this.send(attempt)
+   173	    this.inflight = undefined
+   174	    this.phase = 'plain'
+   175	    return []
+   176	  }
+   177	
+   178	  private onAdjudicationFailed(attempt: SubmitAttempt, message: string): readonly InputEffect[] {
+   179	    if (this.phase !== 'adjudicating' || this.inflight?.attempt.seq !== attempt.seq) return []
+   180	    this.inflight = undefined
+   181	    this.phase = 'plain'
+   182	    return [{ type: 'notice', level: 'error', text: message }]
+   183	  }
+   184	
+   185	  /** Claimed command settlement; after a failure the claim follows the leading command chip again. */
+   186	  private onSubmitSettled(ev: Extract<InputEvent, { type: 'submit-settled' }>): readonly InputEffect[] {
+   187	    const flight = this.inflight
+   188	    if (this.phase !== 'submitting' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+   189	    this.inflight = undefined
+   190	    if (ev.ok) {
+   191	      this.phase = 'plain'
+   192	      this.claim = undefined
+   193	      const effects: InputEffect[] = [{ type: 'commit-draft', retainSuffixOf: flight.attempt.draftSnapshot }]
+   194	      if (ev.outcome?.text !== undefined) {
+   195	        effects.push({ type: 'notice', level: ev.outcome.kind === 'error' ? 'error' : 'info', text: ev.outcome.text })
+   196	      }
+   197	      return effects
+   198	    }
+   199	    const text = ev.message ?? ev.outcome?.text
+   200	    this.claim = ev.command
+   201	    this.phase = ev.command === undefined ? 'plain' : 'claimed'
+   202	    return text === undefined ? [] : [{ type: 'notice', level: 'error', text }]
+   203	  }
+
+### packages/client/ui-commands/src/client/service.ts lines 254-278 and 305-367 and 390-478
+   254	  /** Decision table, menu column: contribution/decorated-host → popup or action; host input → claim; host bare → detached execute. */
+   255	  private dispatch(pick: InputTriggerPick): PickOutcome {
+   256	    const name = pick.candidate.name
+   257	    const contribution = this.live.contributions.get(name)
+   258	    if (contribution !== undefined && contribution.available(pick.session)) {
+   259	      this.invoke(name, contribution.ui, pick.session, { via: 'menu', span: pick.span })
+   260	      return 'handled'
+   261	    }
+   262	    const desc = this.directory.resolve(pick.session.sessionId, name)
+   263	    if (desc === undefined) return undefined // snapshot swapped between menu and pick → miss
+   264	    // A decoration replaces the HOST row's bare invocation with its popup or
+   265	    // action; it decorates only a resolvable host command (checked above),
+   266	    // never manufactures one, and never touches the argument claim below.
+   267	    const decoration = this.live.decorations.get(name)
+   268	    if (decoration !== undefined && decoration.available(pick.session)) {
+   269	      this.invoke(name, decoration.ui, pick.session, { via: 'menu', span: pick.span })
+   270	      return 'handled'
+   271	    }
+   272	    if (desc.input !== undefined) return { claim: this.leadingClaim(desc, pick.session, claimToken(desc, this.t)) }
+   273	    // Menu-pick execute consumes the trigger span before the detached run
+   274	    // (scoped event; the input owns the CAS guard).
+   275	    this.consumeVia(pick.session.sessionId, { via: 'menu', span: pick.span })
+   276	    this.runDetached(desc, pick.session, `/${name}`)
+   277	    return 'handled'
+   278	  }
+   305	  /**
+   306	   * Decision table, enter column. Strong-waits the session's catalog (a
+   307	   * warmup failure rejects — never a silent downgrade). Contributions and
+   308	   * bare host commands act on the bare token only; leadingInput claims
+   309	   * args-tolerant.
+   310	   *
+   311	   * Envelope policy: an enter submission carrying attachments resolves only
+   312	   * through a command declaring attachment acceptance. Every other submitting
+   313	   * route — popup, non-accepting claim, bare detached execute — throws the
+   314	   * refusal so the machine surfaces one composer notice and the draft and
+   315	   * attachments stay in place; nothing executes and nothing is dropped. An
+   316	   * action submits nothing and runs regardless.
+   317	   *
+   318	   * A typed token is resolved through the localized claim tokens, so a line
+   319	   * written as `/计划` reaches the `plan` descriptor and executes as `/plan`.
+   320	   */
+   321	  private async matchEnter(
+   322	    session: ClientSessionContext,
+   323	    line: string,
+   324	    signal: AbortSignal,
+   325	    envelope: SubmitEnvelope,
+   326	  ): Promise<PickOutcome> {
+   327	    const trimmed = line.trim()
+   328	    if (!trimmed.startsWith('/')) return undefined
+   329	    const ws = trimmed.search(/\s/)
+   330	    const token = ws === -1 ? trimmed : trimmed.slice(0, ws)
+   331	    const bare = ws === -1
+   332	    const typedName = token.slice(1)
+   333	    if (typedName === '') return undefined
+   334	    const refuseAttachments = (): never => {
+   335	      throw new Error(this.t('notice.attachmentsUnsupported', { command: typedName }))
+   336	    }
+   337	    const contribution = this.live.contributions.get(typedName)
+   338	    if (contribution !== undefined && contribution.available(session)) {
+   339	      if (!bare) return undefined
+   340	      if (envelope.attachments > 0 && contribution.ui.kind !== 'action') refuseAttachments()
+   341	      this.invoke(typedName, contribution.ui, session, { via: 'enter', token })
+   342	      return 'handled'
+   343	    }
+   344	    await this.directory.ensureReady(session.sessionId, signal)
+   345	    const desc = this.directory.resolve(session.sessionId, typedName)
+   346	    if (desc === undefined) return undefined
+   347	    const name = desc.name
+   348	    const canonical = `/${name}${trimmed.slice(token.length)}`
+   349	    // Bare enter on a decorated host command opens its popup; an argued line
+   350	    // never consults the decoration (the claim/detached paths below own it).
+   351	    if (bare) {
+   352	      const decoration = this.live.decorations.get(name)
+   353	      if (decoration !== undefined && decoration.available(session)) {
+   354	        if (envelope.attachments > 0 && decoration.ui.kind !== 'action') refuseAttachments()
+   355	        this.invoke(name, decoration.ui, session, { via: 'enter', token })
+   356	        return 'handled'
+   357	      }
+   358	    }
+   359	    if (desc.input !== undefined) {
+   360	      if (envelope.attachments > 0 && desc.input.attachments !== true) refuseAttachments()
+   361	      return { claim: this.leadingClaim(desc, session, token.slice(1)) }
+   362	    }
+   363	    if (!bare) return undefined
+   364	    if (envelope.attachments > 0) refuseAttachments()
+   365	    this.consumeVia(session.sessionId, { via: 'enter', token })
+   366	    this.runDetached(desc, session, canonical)
+   367	    return 'handled'
+   390	  /**
+   391	   * Build the leadingInput claim. The composer keeps the claimed token in
+   392	   * the draft and reads the arguments after it, so the token is the spelling
+   393	   * the draft will carry: the locale's token for a menu pick, the typed
+   394	   * spelling for Space and Enter. The command.execute submit transaction
+   395	   * always sends the catalog name.
+   396	   */
+   397	  private leadingClaim(desc: CommandDescriptor, session: ClientSessionContext, shown: string): CommandClaim {
+   398	    const token = `/${shown} `
+   399	    const line = `/${desc.name} `
+   400	    return {
+   401	      name: desc.name,
+   402	      token,
+   403	      ...(desc.input !== undefined ? { hint: desc.input.hint } : {}),
+   404	      ...(desc.input?.attachments === true ? { attachments: true } : {}),
+   405	      submit: (args, _actx, attachments) => this.execute(session, line + args, attachments),
+   406	    }
+   407	  }
+   408	
+   409	  /**
+   410	   * The command.execute transaction, addressed to the session's agent — pure
+   411	   * admission semantics. An unmatched line reports an error outcome (the
+   412	   * composer's immediate admission feedback); an admitted command reports
+   413	   * plain success regardless of its handler outcome, because the host
+   414	   * executor durably logged the lifecycle (`command/run`/`command/done`) and
+   415	   * the outcome renders as a persistent flow node — the composer never
+   416	   * echoes it. A handler error result reports an error outcome so the
+   417	   * composer keeps the draft and attachments for correction.
+   418	   * A refused call throws.
+   419	   */
+   420	  private async execute(
+   421	    session: ClientSessionContext,
+   422	    line: string,
+   423	    attachments: readonly SubmitAttachment[] = [],
+   424	  ): Promise<SubmitOutcome> {
+   425	    const result = await this.ctx.remote.commands.execute(session.sessionId, line, attachments)
+   426	    if (!result.ok) throw new Error(`command.execute failed: ${result.error.code}: ${result.error.message}`)
+   427	    if (result.value === undefined) return { kind: 'error', text: `unknown or malformed command: ${line}` }
+   428	    this.notifyExecuted(session.sessionId, submittedCommandName(line), result.value.result)
+   429	    // A submission consumes its attachments only after handler success; an
+   430	    // error outcome keeps the draft and attachments in the composer.
+   431	    if (attachments.length > 0 && result.value.result.kind === 'error') {
+   432	      return { kind: 'error', text: result.value.result.text }
+   433	    }
+   434	    return { kind: 'success' }
+   435	  }
+   436	
+   437	  /** Publish the local acknowledgment without letting an observer change command admission. */
+   438	  private notifyExecuted(sessionId: SessionId, name: string, result: CommandResult): void {
+   439	    const args = ['command/executed', sessionId, name, result]
+   440	    for (const listener of this.ctx.events.dispatch('emit', args) as Array<(...listenerArgs: unknown[]) => unknown>) {
+   441	      try {
+   442	        const returned = listener(sessionId, name, result)
+   443	        if (returned != null && typeof (returned as PromiseLike<unknown>).then === 'function') {
+   444	          void Promise.resolve(returned as PromiseLike<unknown>).then(undefined, (error: unknown) => {
+   445	            this.warnExecutedListenerFailure(name, error)
+   446	          })
+   447	        }
+   448	      } catch (error) {
+   449	        this.warnExecutedListenerFailure(name, error)
+   450	      }
+   451	    }
+   452	  }
+   453	
+   454	  /** Log one contained `command/executed` observer failure. */
+   455	  private warnExecutedListenerFailure(name: string, error: unknown): void {
+   456	    this.ctx.logger.warn('client command: a command/executed listener for "%s" failed', name)
+   457	    this.ctx.logger.warn(error)
+   458	  }
+   459	
+   460	  /**
+   461	   * Fire-and-forget execute for the internal ('handled') paths. Outcomes are
+   462	   * NOT surfaced here: the host executor durably logs the command lifecycle
+   463	   * (`command/run`/`command/done`), and the mux-broadcast events render as a
+   464	   * persistent flow node on every tab. Only an admission failure — which never
+   465	   * entered a handler and therefore never logged — falls back to the composer
+   466	   * notice as immediate feedback.
+   467	   */
+   468	  private runDetached(desc: CommandDescriptor, session: ClientSessionContext, line: string): void {
+   469	    void this.execute(session, line).then(
+   470	      (outcome) => {
+   471	        // matched:false maps to an error outcome with no logged lifecycle.
+   472	        if (outcome.kind === 'error') this.noticeFor(session.sessionId, 'error', outcome.text ?? `/${desc.name} failed`)
+   473	      },
+   474	      (error: unknown) => {
+   475	        this.noticeFor(session.sessionId, 'error', error instanceof Error ? error.message : String(error))
+   476	      },
+   477	    )
+   478	  }
+
+### oracle tests: input-matrix lines 173-204 and service tests lines 762-810
+   173	describe('matrix row: claimed', () => {
+   174	  it('publishes the claim currency, renders the command chip, hints while args are blank, and edits stay free', () => {
+   175	    const { view, textarea, shell, claim, typeAtCaret } = bench()
+   176	    claim()
+   177	    expect(shell.snapshot.claim).toEqual({ name: 'goal', token: '/goal ', hint: '目标' })
+   178	    const chip = view.container.querySelector('[data-composer-command="goal"]')
+   179	    expect(chip?.textContent).toBe('/goal')
+   180	    expect(chip?.getAttribute('contenteditable')).toBe('false')
+   181	    expect(shell.snapshot.draft).toBe('/goal ')
+   182	    // The zh dictionary owns a hint.goal entry, which overrides the raw claim hint (production behavior).
+   183	    expect(textarea.style.getPropertyValue('--dsh-composer-hint')).toBe(JSON.stringify('输入目标，智能体将持续执行'))
+   184	    expect(textarea.getAttribute('contenteditable')).toBe('true')
+   185	    // Free editing after the chip: hint drops, claim holds.
+   186	    typeAtCaret('发布版本')
+   187	    expect(shell.snapshot.draft).toBe('/goal 发布版本')
+   188	    expect(shell.snapshot.phase).toBe('claimed')
+   189	    expect(textarea.style.getPropertyValue('--dsh-composer-hint')).toBe('')
+   190	  })
+   191	
+   192	  it('enter routes to claim.submit (command lane, never the queue sink)', async () => {
+   193	    const submit = vi.fn(() => Promise.resolve({ kind: 'success' as const, text: '完成', source: 'command', name: 'goal' }))
+   194	    const { view, textarea, shell, sink, claim, typeAtCaret } = bench({ submit })
+   195	    claim()
+   196	    typeAtCaret('发布')
+   197	    fireEvent.keyDown(textarea, { key: 'Enter' })
+   198	    expect(sink).not.toHaveBeenCalled()
+   199	    await vi.waitFor(() => { expect(submit).toHaveBeenCalledWith('发布', SCTX, []) })
+   200	    // Commit: draft cleared, notice surfaced, back to plain.
+   201	    await vi.waitFor(() => { expect(shell.snapshot.draft).toBe('') })
+   202	    expect(view.getByText('完成')).toBeTruthy()
+   203	  })
+   204	
+   762	  it('leadingInput claims args-tolerant (bare and with trailing text)', async () => {
+   763	    const { source, warm } = await bench()
+   764	    await warm(proj('s1'))
+   765	    for (const line of ['/goal', '/goal refactor the loop']) {
+   766	      const outcome = await source.matchEnter!(proj('s1'), line, signal(), { attachments: 0 })
+   767	      if (outcome === undefined || outcome === 'handled' || !('claim' in outcome)) throw new Error('expected claim')
+   768	      expect(outcome.claim.token).toBe('/goal ')
+   769	    }
+   770	  })
+   771	
+   772	  it('bare host command executes detached with the bare-token consume guard', async () => {
+   773	    const { source, mint, warm, executeCalls } = await bench()
+   774	    const scope = mint('s1')
+   775	    const consumes: ConsumeTokenRequest[] = []
+   776	    scope.ctx.on('slash/input-consume-token', (r) => {
+   777	      consumes.push(r)
+   778	      return true
+   779	    })
+   780	    await warm(proj('s1'))
+   781	    await expect(source.matchEnter!(proj('s1'), '/plan', signal(), { attachments: 0 })).resolves.toBe('handled')
+   782	    expect(consumes).toEqual([{ guard: { kind: 'bare-token', token: '/plan' } }])
+   783	    await Promise.resolve()
+   784	    expect(executeCalls).toEqual([{ sessionId: sid('s1'), line: '/plan', images: [] }])
+   785	  })
+   786	
+   787	  it('bare kind with trailing text → undefined and no RPC (default sink owns the line)', async () => {
+   788	    const { source, warm, executeCalls } = await bench()
+   789	    await warm(proj('s1'))
+   790	    await expect(source.matchEnter!(proj('s1'), '/plan now', signal(), { attachments: 0 })).resolves.toBeUndefined()
+   791	    expect(executeCalls).toEqual([])
+   792	  })
+   793	
+   794	  it('contribution: bare token opens the popup without touching the directory; args → undefined', async () => {
+   795	    const { command, source, mint, listCalls } = await bench()
+   796	    command.register(themeContribution())
+   797	    const scope = mint('s1')
+   798	    await expect(source.matchEnter!(proj('s1'), '/theme', signal(), { attachments: 0 })).resolves.toBe('handled')
+   799	    expect(command.popupFor(scope.ctx).state.getSnapshot().open).toBe(true)
+   800	    expect(listCalls).toEqual([]) // contribution short-circuits ahead of ensureReady
+   801	    await expect(source.matchEnter!(proj('s1'), '/theme dark', signal(), { attachments: 0 })).resolves.toBeUndefined()
+   802	  })
+   803	
+   804	  it('unknown name, bare "/", and non-slash lines → undefined', async () => {
+   805	    const { source, warm } = await bench()
+   806	    await warm(proj('s1'))
+   807	    await expect(source.matchEnter!(proj('s1'), '/nope', signal(), { attachments: 0 })).resolves.toBeUndefined()
+   808	    await expect(source.matchEnter!(proj('s1'), '/', signal(), { attachments: 0 })).resolves.toBeUndefined()
+   809	    await expect(source.matchEnter!(proj('s1'), 'plain text', signal(), { attachments: 0 })).resolves.toBeUndefined()
+   810	  })
+
+### packages/client/ui-input-trigger/src/core/detect.ts lines 48-75 (guard tier suppresses slash while claimed)
+    48	export const detectTrigger: DetectTrigger = (draft, caret, guard) => {
+    49	  if (guard.tier === 'frozen') return null
+    50	  const at = activeAtToken(draft, caret)
+    51	  if (at !== undefined) {
+    52	    const start = caret - at.prefix.length
+    53	    return {
+    54	      trigger: '@',
+    55	      query: at.query,
+    56	      quoted: at.quoted,
+    57	      position: draft.search(/\S/) === start ? 'leading' : 'inline',
+    58	      span: { start, end: caret, draftRev: 0 },
+    59	    }
+    60	  }
+    61	  for (let i = caret - 1; i >= 0; i--) {
+    62	    const ch = draft.charAt(i)
+    63	    if (WHITESPACE.test(ch)) return null
+    64	    if (ch !== '/') continue
+    65	    if (guard.tier === 'claimed') continue
+    66	    if (!boundaryOk(draft, i, ch)) continue
+    67	    return {
+    68	      trigger: ch,
+    69	      query: draft.slice(i + 1, caret),
+    70	      quoted: false,
+    71	      position: draft.search(/\S/) === i ? 'leading' : 'inline',
+    72	      span: { start: i, end: caret, draftRev: 0 },
+    73	    }
+    74	  }
+    75	  return null
+
+### packages/client/ui-input-trigger/src/core/menu.ts lines 77-80 and 111-129 (ready-empty groups auto-close)
+    77	/** True when every group is ready with zero items (the auto-close condition). */
+    78	const allReadyEmpty = (groups: MenuState['groups']): boolean =>
+    79	  groups.every(g => g.status === 'ready' && g.items.length === 0)
+    80	
+   111	    case 'source-settled': {
+   112	      if (!state.open || ev.generation !== state.generation) return state
+   113	      const idx = state.groups.findIndex(g => g.source === ev.source)
+   114	      if (idx < 0) return state
+   115	      const items: readonly InputTriggerCandidate[] = ev.items ?? []
+   116	      const groups = state.groups.map((g, i) =>
+   117	        i === idx ? { ...g, status: 'ready' as const, items } : g)
+   118	      if (allReadyEmpty(groups)) return closed(state)
+   119	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   120	      return { ...state, groups, highlight }
+   121	    }
+   122	    case 'source-failed': {
+   123	      if (!state.open || ev.generation !== state.generation) return state
+   124	      if (!state.groups.some(g => g.source === ev.source)) return state
+   125	      const groups = state.groups.filter(g => g.source !== ev.source)
+   126	      if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)
+   127	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   128	      return { ...state, groups, highlight }
+   129	    }

@@ -1,0 +1,35 @@
+   300	
+   301	    fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
+   302	        self.draft
+   303	            .marked()
+   304	            .map(|range| self.draft.range_to_utf16(range))
+   305	    }
+   306	
+   307	    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+   308	        self.draft.finish_composition();
+   309	        cx.notify();
+   310	    }
+   311	
+   312	    fn replace_text_in_range(
+   313	        &mut self,
+   314	        range: Option<Range<usize>>,
+   315	        text: &str,
+   316	        _: &mut Window,
+   317	        cx: &mut Context<Self>,
+   318	    ) {
+   319	        let changed = self.draft.commit_text(range, text);
+   320	        self.edited(changed, cx);
+   321	    }
+   322	
+   323	    fn replace_and_mark_text_in_range(
+   324	        &mut self,
+   325	        range: Option<Range<usize>>,
+   326	        text: &str,
+   327	        selection: Option<Range<usize>>,
+   328	        _: &mut Window,
+   329	        cx: &mut Context<Self>,
+   330	    ) {
+   331	        let changed = self.draft.mark_text(range, text, selection);
+   332	        self.edited(changed, cx);
+   333	    }
+   334	

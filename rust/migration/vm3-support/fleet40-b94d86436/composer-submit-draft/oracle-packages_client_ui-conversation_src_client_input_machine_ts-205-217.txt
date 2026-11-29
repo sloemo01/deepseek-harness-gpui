@@ -1,0 +1,13 @@
+   205	  /** An accepted message clears the editor; a refused or failed one returns to editing unchanged. */
+   206	  private onSinkSettled(ev: Extract<InputEvent, { type: 'sink-settled' }>): readonly InputEffect[] {
+   207	    const flight = this.inflight
+   208	    if (this.phase !== 'sending' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+   209	    this.inflight = undefined
+   210	    this.phase = 'plain'
+   211	    const effects: InputEffect[] = ev.ok ? [{ type: 'commit-draft', retainSuffixOf: null }] : []
+   212	    const text = ev.message ?? ev.outcome?.text
+   213	    if (text !== undefined) {
+   214	      effects.push({ type: 'notice', level: ev.ok && ev.outcome?.kind !== 'error' ? 'info' : 'error', text })
+   215	    }
+   216	    return effects
+   217	  }

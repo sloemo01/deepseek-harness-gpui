@@ -1,0 +1,101 @@
+[
+  {
+    "id": "labels.locale-copy",
+    "surface": "StatsPills/ContextMeter exact labels",
+    "status": "pass",
+    "evidence": "mechanical_compare.json exact locale copy keys; oracle-excerpts.txt",
+    "notes": "All compared chat/conversation/common keys match across zh/en/ja/es/fr/de/ru/pt."
+  },
+  {
+    "id": "labels.duration-cache-format",
+    "surface": "compact durations, token/cache-hit label arithmetic",
+    "status": "pass",
+    "evidence": "mechanical_compare.json compact duration/cache-hit matrix",
+    "notes": "Oracle acceptance rows match, including 99.995/99.998/high-precision cache-hit cases."
+  },
+  {
+    "id": "accounting.session-projection-wiring",
+    "surface": "durable projection preference and input facts wiring",
+    "status": "pass",
+    "evidence": "rust-central-excerpts.txt main wiring lines 16381-16390,16472-16473; input_bar_impl lines 598-599",
+    "notes": "sessionStats/tokenUsage/contextPressure/contextBreakdown projections are preferred/wired; fallback exists only when sessionStats is absent."
+  },
+  {
+    "id": "accounting.context-normal",
+    "surface": "context occupancy projected/fallback/clamp/zero-used cases",
+    "status": "pass",
+    "evidence": "mechanical_compare.json context occupancy normal cases",
+    "notes": "Normal validated cases match oracle."
+  },
+  {
+    "id": "defect.fallback-decode-missing-start",
+    "surface": "elapsed accounting fallback",
+    "status": "fail",
+    "counted_defect": true,
+    "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42",
+    "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:219-228",
+    "reproduction": "Without sessionStats, use a paged assistant row with stepStartTime=null, firstTokenTime=1800, completedTime=4800, outputTokens=60. Oracle decodeMs=3000/decodeTokens=60; Rust production browser-row fallback yields 0/0 because decode is nested under the step-start tuple."
+  },
+  {
+    "id": "defect.fallback-recursive-tool-time",
+    "surface": "elapsed accounting fallback",
+    "status": "fail",
+    "counted_defect": true,
+    "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65; packages/client/ui-chat/src/client/conversation-nodes/tool.ts:14",
+    "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:128-140,197-205",
+    "reproduction": "Without sessionStats, use root tool call 4000\u21927000 with nested child 5000\u21925500. Oracle toolMs=3000 because the root tool-result node contributes only its own pair; Rust recursively adds the child and reports 3500."
+  },
+  {
+    "id": "defect.popover-trigger-toggle",
+    "surface": "StatsPills/ContextMeter popover dismiss",
+    "status": "fail",
+    "counted_defect": true,
+    "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+    "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:703,786; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324,479",
+    "reproduction": "Open either popover, then press the same trigger again. Oracle closes it. In GPUI 0.2.2 on_mouse_down_out is capture-phase and panel-only, so Rust closes before the click and the click toggles it open again."
+  },
+  {
+    "id": "defect.popover-escape-scope",
+    "surface": "StatsPills/ContextMeter popover dismiss",
+    "status": "fail",
+    "counted_defect": true,
+    "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46; packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+    "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:787-790; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:325-329",
+    "reproduction": "Open a popover, move focus away from its trigger without an outside pointerdown (keyboard/programmatic focus), then press Escape. Oracle document listener closes regardless of focus; Rust listener is attached only to the trigger."
+  },
+  {
+    "id": "warning.context-zero-capacity",
+    "surface": "context occupancy degenerate input",
+    "status": "warning",
+    "counted_defect": false,
+    "notes": "Rust reports 100% for 0/0 where oracle arithmetic propagates NaN, but oracle wire schema requires contextWindow positive, so this is unreachable through validated projections."
+  },
+  {
+    "id": "warning.fractional-output-tokens",
+    "surface": "sessionStats exact numeric type edge",
+    "status": "warning",
+    "counted_defect": false,
+    "notes": "TypeScript fold accepts finite fractional outputTokens while Rust integer conversion truncates/rejects them; released durable token counts are non-negative safe integers, so this is not reachable through valid session files."
+  },
+  {
+    "id": "warning.static-interactive-open-state",
+    "surface": "popover update state",
+    "status": "warning",
+    "counted_defect": false,
+    "notes": "Rust shell-owned open state is not reset if a pill flips interactive within one session/mode; session switches and performance-mode changes do reset. Possible only in narrow projection/window replacement transitions."
+  },
+  {
+    "id": "runtime.fresh-binary",
+    "surface": "runtime freshness",
+    "status": "pass",
+    "evidence": "logs/binary-verification.json",
+    "notes": "Manifest commit matches target; dsh-gpui sha256 and size match manifest; binary_built_at=2026-11-29T03:47:29Z."
+  },
+  {
+    "id": "runtime.visual-popover",
+    "surface": "runtime screenshots/popover driving",
+    "status": "blocked",
+    "notes": "Fresh binary launched and backend became ready at 2026-11-29T04:07:35Z; launch screenshot 00-launch-ready.png was captured at 2026-11-29T04:07:36.875650Z. The seeded session was bootstrap-indexed into the isolated workspace, but serialized GUI interaction could not continue because /tmp/dsh40-ui-lock remained owned by another lane (streaming-autoscroll 18767 from 2026-11-29T04:07:36Z). No popover interaction screenshot is claimed.",
+    "evidence": "screenshots/00-launch-ready.png; logs/runtime-actions.jsonl; logs/runtime-state.json; logs/bootstrap-workspace-record.json"
+  }
+]

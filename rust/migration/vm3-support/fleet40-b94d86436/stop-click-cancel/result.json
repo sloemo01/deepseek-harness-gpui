@@ -1,0 +1,57 @@
+{
+  "lane": "stop-click-cancel",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "binary_sha256_verified": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+  "oracle_checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "launch_timestamps": [
+    "2026-11-29T03:56:19Z",
+    "2026-11-29T04:09:51Z"
+  ],
+  "screenshot_timestamps": [
+    "2026-11-29T03:57-04:14Z see runtime-actions.jsonl"
+  ],
+  "defect_count": 1,
+  "defects": [
+    {
+      "id": "SCC-1",
+      "severity": "major",
+      "title": "promptError surface completely unwired in GPUI composer; stop/send failures misrouted to transcript error rows",
+      "oracle": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71 (promptError self-selected)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:124-141 (toast copy rules)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:439-447 (Toast render)",
+        "packages/client/ui-conversation/src/client/apply.ts:262-266 (stop rejection swallowed; promptError is the only surface)"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:16466 (toast: None hardcoded in composer facts)",
+        "rust/apps/dsh-gpui/src/main.rs:11166-11180 (stop_composer writes failure into runtime.error)",
+        "rust/apps/dsh-gpui/src/main.rs:17122-17127 (runtime.error rendered as transcript Row::Error)",
+        "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs (exact oracle port, dead code \u2014 no caller in rust/apps)",
+        "zero hits for prompt_error in rust/apps at b94d86436"
+      ],
+      "runtime_evidence": [
+        "12-first-instance-auth-failure.png and 24-second-instance-post-submit.png: red transcript error rows render for control-plane failures",
+        "mock-server.log: empty (no model route available fleet-wide; streaming itself blocked by other lanes' defects)"
+      ],
+      "reproduction": "Boot fresh binary, open a session, induce a cancel/send failure (kill host mid-turn and click square stop, or writer-held submit). Oracle: transient composer toast '<message> (<code>)'. Rust: no composer toast ever (toast hardcoded None); failures become permanent transcript error rows."
+    }
+  ],
+  "pass_matrix": {
+    "primary_stop_derivation": "pass-static",
+    "stop_click_wiring_end_to_end": "pass-static",
+    "object_layer_cancel_parity": "pass-static",
+    "queue_preservation": "pass-static",
+    "promptError_composer_surface": "FAIL (SCC-1)",
+    "cancel_failure_surface": "FAIL (SCC-1)",
+    "live_streaming_click_stop": "unverified-blocked (no fleet model route; commands/list 404 owned by commands-catalog; UI lock overtaken repeatedly)"
+  },
+  "blocking_residuals": [
+    "commands/list HTTP 404 at this commit (lane commands-catalog) prevented turn-independent catalog loads",
+    "no lane obtained a working mock/real model stream during the window; turn/end AUTH errors",
+    "workspace resolves to real-user Documents path even under full home isolation (cross-lane interference vector)",
+    "shared UI lock was repeatedly overtaken/moved by other lanes while this lane owned it; foreign keystrokes entered this lane's session"
+  ],
+  "summary": "Static mechanical parity holds for the stop-click chain (button derivation, event wiring, cancel routing, queue preservation, object-layer promptError). One major defect: the composer promptError surface is completely unwired in the GPUI shell (toast hardcoded None; the ported prompt_error_text is dead code) and cancel failures are misrouted into permanent transcript error rows \u2014 runtime-confirmed rendering pattern. Live streaming stop-click could not be verified because no fleet lane had a working model route at this commit and the shared UI lock/foreign input disrupted GUI driving."
+}

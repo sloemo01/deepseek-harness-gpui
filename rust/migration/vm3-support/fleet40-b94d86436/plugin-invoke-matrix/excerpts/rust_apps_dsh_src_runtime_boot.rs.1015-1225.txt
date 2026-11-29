@@ -1,0 +1,211 @@
+  1015	/// Compose and activate one profile. Startup failure is loud and the partially
+  1016	/// mounted tree is unwound by the loader before this returns an error.
+  1017	pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+  1018	    ensure!(
+  1019	        !options.profile_name.is_empty(),
+  1020	        "profile boot requires a profile name"
+  1021	    );
+  1022	    tracing::info!(profile = %options.profile_name, "profile boot: composing entries");
+  1023	    let composition = compose(&options)?;
+  1024	    tracing::info!(
+  1025	        profile = %options.profile_name,
+  1026	        entries = composition.tree.entries.len(),
+  1027	        "profile boot: composition settled"
+  1028	    );
+  1029	    let (environment, mut warnings) = launch_environment(&options)?;
+  1030	    let scope = EvalScope {
+  1031	        env: environment.values(),
+  1032	        cwd: Some(options.cwd.clone()),
+  1033	        dsh_home: Some(options.home.clone()),
+  1034	        ..EvalScope::default()
+  1035	    }
+  1036	    .with_service(
+  1037	        "profileContext",
+  1038	        serde_json::json!({
+  1039	            "name": composition.name.clone(),
+  1040	            "dir": composition.directory.clone(),
+  1041	        }),
+  1042	    );
+  1043	    warnings.extend(composition.warnings.iter().cloned());
+  1044	
+  1045	    let mut registry = Registry::default();
+  1046	    app_boot::register_builtin_factories(&mut registry);
+  1047	    registry.register_default(
+  1048	        "@deepseek-ai/dsh-plugin-manager",
+  1049	        Arc::new(PluginManagerNativeFactory::default()),
+  1050	    );
+  1051	    registry.register_default(
+  1052	        "@deepseek-ai/dsh-plugin-manager/tools",
+  1053	        Arc::new(PluginManagerToolNativeFactory::default()),
+  1054	    );
+  1055	    let inventory = app_boot::inventory_composition(&composition, &registry);
+  1056	    let mut legacy_entry_names = BTreeSet::new();
+  1057	    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+  1058	    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+  1059	    tracing::info!(
+  1060	        legacy_entries = legacy_entries.len(),
+  1061	        "profile boot: materializing legacy payload"
+  1062	    );
+  1063	    let materialized =
+  1064	        materialize_legacy_payload(&options.install_directory, &options.home, &legacy_entries)?;
+  1065	    tracing::info!(
+  1066	        packages = materialized.as_ref().map_or(0, Vec::len),
+  1067	        "profile boot: legacy payload settled"
+  1068	    );
+  1069	
+  1070	    let install_anchor = install_anchor(&options.install_directory);
+  1071	    let resolution_profile = app_boot::profile::load_profile_directory(
+  1072	        "dsh",
+  1073	        &composition.directory,
+  1074	        &install_anchor,
+  1075	        true,
+  1076	    )
+  1077	    .map_err(|message| anyhow!(message))?;
+  1078	    let mut resolution = app_boot::profile::create_runtime_resolution(
+  1079	        &install_anchor,
+  1080	        Some(&resolution_profile),
+  1081	        &options.home,
+  1082	    )
+  1083	    .map_err(|message| anyhow!(message))?;
+  1084	    if let Some(materialized) = &materialized {
+  1085	        overlay_materialized_payload(&mut resolution, &install_anchor, materialized);
+  1086	    }
+  1087	    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
+  1088	        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
+  1089	            resolution: Some(resolution.clone()),
+  1090	        },
+  1091	    );
+  1092	    let packages = resolution
+  1093	        .entries
+  1094	        .iter()
+  1095	        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
+  1096	        .collect();
+  1097	    let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
+  1098	    let node_bridge = bridge_with_loader(Some(&resolution_loader));
+  1099	    let bridge: Arc<dyn JsBridge> = node_bridge.clone();
+  1100	    let facade = JsCompatFacade::new(bridge.clone());
+  1101	    let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
+  1102	
+  1103	    let profile_directory = composition.directory.clone();
+  1104	    registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
+  1105	        install_directory: options.install_directory.clone(),
+  1106	        profile_directory,
+  1107	        packages,
+  1108	    }));
+  1109	
+  1110	    let (exit_sender, exit_requests) = watch::channel(None::<u8>);
+  1111	    let exit = Arc::new(AppExit(Arc::new(move |code| {
+  1112	        exit_sender.send_replace(Some(code));
+  1113	    })));
+  1114	    let ready = Arc::new(AppReady::default());
+  1115	    let launcher = Launcher {
+  1116	        args: options.args.clone(),
+  1117	        exit,
+  1118	        ready: Some(ready.clone()),
+  1119	    };
+  1120	    let required = options.required_entries.unwrap_or_else(|| {
+  1121	        required_startup_entry_ids()
+  1122	            .into_iter()
+  1123	            .map(str::to_owned)
+  1124	            .collect()
+  1125	    });
+  1126	    let profile_context_provider = PluginManagerProfileContextProvider {
+  1127	        context: PluginManagerProfileContext {
+  1128	            name: options.profile_name.clone(),
+  1129	            dir: composition.directory.clone(),
+  1130	            patch_path: resolution_profile.patch_path.clone(),
+  1131	            install_anchor: install_anchor.clone(),
+  1132	            started_bundles: resolution_profile
+  1133	                .layers
+  1134	                .iter()
+  1135	                .map(|layer| layer.package_name.clone())
+  1136	                .collect(),
+  1137	            cwd: options.cwd.clone(),
+  1138	            home: options.home.clone(),
+  1139	            overlay_paths: options
+  1140	                .overlays
+  1141	                .iter()
+  1142	                .map(|path| options.cwd.join(path))
+  1143	                .collect(),
+  1144	            telemetry_disabled_env: std::env::var("DSH_TELEMETRY_DISABLED").ok(),
+  1145	        },
+  1146	    };
+  1147	    tracing::info!(
+  1148	        required_entries = required.len(),
+  1149	        "profile boot: activation started"
+  1150	    );
+  1151	    let booted = boot_with(
+  1152	        composition,
+  1153	        &registry,
+  1154	        bridge,
+  1155	        &environment,
+  1156	        &options.cwd,
+  1157	        &options.home,
+  1158	        &required,
+  1159	        &[&plugin_packages, &launcher, &profile_context_provider],
+  1160	    )
+  1161	    .await;
+  1162	    let booted = match booted {
+  1163	        Ok(booted) => {
+  1164	            tracing::info!(
+  1165	                active = booted.active.len(),
+  1166	                warnings = booted.warnings.len(),
+  1167	                "profile boot: activation settled"
+  1168	            );
+  1169	            booted
+  1170	        }
+  1171	        Err(error) => {
+  1172	            tracing::error!(error = %error, "profile boot: activation failed");
+  1173	            ready.settle(false);
+  1174	            return Err(error);
+  1175	        }
+  1176	    };
+  1177	    // Composition-stage diagnostics go to stderr like the skipped-bundle report.
+  1178	    for report in legacy_escape_reports(&booted.activations) {
+  1179	        eprintln!("{report}");
+  1180	    }
+  1181	    let unadmitted_legacy = booted
+  1182	        .activations
+  1183	        .iter()
+  1184	        .filter(|activation| {
+  1185	            matches!(activation.kind, app_boot::ActivationKind::Legacy { .. })
+  1186	                && activation.name.starts_with("@deepseek-ai/")
+  1187	                && app_boot::legacy_admission(&activation.name).is_none()
+  1188	        })
+  1189	        .map(|activation| format!("{} ({})", activation.id, activation.name))
+  1190	        .collect::<Vec<_>>();
+  1191	    ensure!(
+  1192	        unadmitted_legacy.is_empty(),
+  1193	        "first-party production rows resolved through Node without an explicit compatibility admission: {}",
+  1194	        unadmitted_legacy.join(", ")
+  1195	    );
+  1196	    if let (Some(approval), Some(agents)) = (
+  1197	        booted.runtime.get::<ApprovalService>("approval"),
+  1198	        booted.runtime.get::<LiveAgentRegistry>("agents"),
+  1199	    ) {
+  1200	        node_bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
+  1201	            approval,
+  1202	            (*agents).clone(),
+  1203	        ))));
+  1204	    }
+  1205	    if let (Some(agents), Some(subagents)) = (
+  1206	        booted.runtime.get::<LiveAgentRegistry>("agents"),
+  1207	        booted
+  1208	            .runtime
+  1209	            .get::<NativeSubagentService>("subagents.runtime"),
+  1210	    ) {
+  1211	        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents);
+  1212	    }
+  1213	    warnings.extend(
+  1214	        booted
+  1215	            .warnings
+  1216	            .iter()
+  1217	            .map(|warning| format!("{}: {}", warning.id, warning.message)),
+  1218	    );
+  1219	    let boot_diff = app_boot::boot_diff(&inventory, &booted.activations);
+  1220	    Ok(RuntimeBoot {
+  1221	        booted,
+  1222	        warnings,
+  1223	        inventory,
+  1224	        boot_diff,
+  1225	        permission_presets,

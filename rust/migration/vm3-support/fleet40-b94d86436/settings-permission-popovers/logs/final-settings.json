@@ -1,0 +1,84 @@
+{
+  "action-cards": {
+    "value": {
+      "enabled": true
+    },
+    "revision": 0
+  },
+  "llm": {
+    "value": {
+      "providers": {}
+    },
+    "revision": 0
+  },
+  "locale": {
+    "value": {
+      "preference": null
+    },
+    "revision": 0
+  },
+  "permission": {
+    "value": {
+      "defaultPreset": null
+    },
+    "revision": 0
+  },
+  "session-log-deepseek": {
+    "value": {
+      "enabled": false
+    },
+    "revision": 0
+  },
+  "ui-chat": {
+    "value": {
+      "transcriptView": null,
+      "collapseTiming": "completion",
+      "foldedReplies": "all",
+      "performanceUsage": "detailed",
+      "linkOpening": "sidebar"
+    },
+    "revision": 0
+  },
+  "ui-conversation": {
+    "value": {
+      "busyEnter": "queue"
+    },
+    "revision": 0
+  },
+  "ui-settings": {
+    "value": {
+      "enabled": false
+    },
+    "revision": 0
+  },
+  "ui-settings-account": {
+    "value": {
+      "version": 1,
+      "step": "done",
+      "purpose": null,
+      "process": "standard",
+      "completion": "skipped",
+      "usage": "compact",
+      "developerTools": false
+    },
+    "revision": 0
+  },
+  "ui-settings-general": {
+    "value": {
+      "welcomeNoticeVersion": "2026-09-28.1"
+    },
+    "revision": 0
+  },
+  "ui-settings-models": {
+    "value": {
+      "credentialOnboarding": null
+    },
+    "revision": 0
+  },
+  "ui-theme": {
+    "value": {
+      "preference": "light"
+    },
+    "revision": 1
+  }
+}

@@ -9,7 +9,7 @@ Output branch: `devin/vm3-support-output`.
 |---|---|
 | `next-wave-b1d60b2a/wave26-index.json` | Wave-26 machine-readable integration/runtime index: memory/workspace/upload-jobs/cancel integration, validation head, runtime memory/relaunch/blocker evidence. |
 | `next-wave-b1d60b2a/lane-results/` | Wave-26 central-merge, lane, integration, and runtime evidence. Committed artifacts exclude Mach-O helpers, target dirs, node_modules, and payload caches. |
-| `fleet40-b94d86436/` | In-progress 40-lane shared/free validation fleet against central `b94d86436`; do not treat partial artifacts as final until fleet aggregation lands. |
+| `fleet40-b94d86436/fleet40-index.json` | Completed 40-lane shared/free validation fleet against central `b94d86436`: 1 pass, 38 fail, 217 embedded defects; central-baseline evidence requires recheck against validation `93fbcdf13` before implementation. |
 
 ## Historical integrated validation index
 

@@ -1,0 +1,64 @@
+  4360	        let theme_runtime = ThemeRuntime::new(
+  4361	            None,
+  4362	            matches!(
+  4363	                appearance_from_window(window.appearance()),
+  4364	                Appearance::Dark
+  4365	            ),
+  4366	            None,
+  4367	        );
+  4368	        let appearance_row =
+  4369	            cx.new(|cx| ThemeAppearanceRow::new(theme_runtime.clone(), locale.code(), cx));
+  4370	        let font_settings_group =
+  4371	            cx.new(|cx| FontSettingsGroup::new(theme_runtime.clone(), locale.code(), window, cx));
+  4372	        let transcript_bridge = host_bridge.clone();
+  4373	        let transcript_events = host_events.clone();
+  4374	        let transcript_settings = cx.new(|_| {
+  4375	            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+  4376	                let (key, value) = match selection {
+  4377	                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+  4378	                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+  4379	                        ("collapseTiming", timing.as_str())
+  4380	                    }
+  4381	                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+  4382	                        ("foldedReplies", replies.as_str())
+  4383	                    }
+  4384	                };
+  4385	                transcript_bridge.spawn_rpc(
+  4386	                    "settings/mutate",
+  4387	                    vec![
+  4388	                        json!("ui-chat"),
+  4389	                        json!([{ "op": "set", "path": [key], "value": value }]),
+  4390	                    ],
+  4391	                    transcript_events.clone(),
+  4392	                );
+  4393	            }))
+  4394	        });
+  4395	        let enter_bridge = host_bridge.clone();
+  4396	        let enter_events = host_events.clone();
+  4397	        let enter_behavior_row = cx.new(|cx| {
+  4398	            EnterBehaviorRow::new(
+  4399	                InputSubmitMode::Queue,
+  4400	                move |behavior| {
+  4401	                    let value = match behavior {
+  4402	                        InputSubmitMode::Queue => "queue",
+  4403	                        InputSubmitMode::Steer => "steer",
+  4404	                    };
+  4405	                    enter_bridge.spawn_rpc(
+  4406	                        "settings/mutate",
+  4407	                        vec![
+  4408	                            json!("ui-conversation"),
+  4409	                            json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+  4410	                        ],
+  4411	                        enter_events.clone(),
+  4412	                    );
+  4413	                },
+  4414	                cx,
+  4415	            )
+  4416	        });
+  4417	        let appearance_events = cx.observe(&appearance_row, |this, _, cx| {
+  4418	            this.theme_rows_changed(cx);
+  4419	        });
+  4420	        let font_events = cx.observe(&font_settings_group, |this, _, cx| {
+  4421	            this.theme_rows_changed(cx);
+  4422	        });
+  4423	        let theme_snapshot = theme_runtime.snapshot();

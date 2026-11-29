@@ -1,0 +1,33 @@
+{
+  "oracle": {
+    "file": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+    "lines": [558, 560, 577, 579],
+    "markup": "<svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden><rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\" fill=\"currentColor\" /></svg>",
+    "shape_element": "rect",
+    "x": 3,
+    "y": 3,
+    "width": 10,
+    "height": 10,
+    "rx": 3
+  },
+  "rust": {
+    "use_sites": [
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:919",
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:926"
+    ],
+    "artwork_file": "rust/crates/ui-prelude/src/generated/icons.rs",
+    "artwork_lines": [358, 362],
+    "shape_element": "path",
+    "path": "M6 3H10C11.6569 3 13 4.34315 13 6V10C13 11.6569 11.6569 13 10 13H6C4.34315 13 3 11.6569 3 10V6C3 4.34315 4.34315 3 6 3Z",
+    "effective_bounds": {"x": 3, "y": 3, "width": 10, "height": 10},
+    "corner_radius_model": "cubic Bezier approximation of radius 3"
+  },
+  "exact_markup_match": false,
+  "raster_comparison": {
+    "screenshot": "stop-svg-side-by-side.png",
+    "pixel_diff_file": "stop-svg-pixel-diff.json",
+    "best_translation_dx": 175,
+    "different_pixels_inside_127x127": 173,
+    "result": "not pixel-exact; differences concentrate in antialiased rounded corners"
+  }
+}

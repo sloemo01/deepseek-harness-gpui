@@ -1,0 +1,85 @@
+    11	/** Field carrying the independent work-details collapse timing. */
+    12	export const COLLAPSE_TIMING_FIELD = 'collapseTiming'
+    13	
+    14	/** Available points when a completed Turn returns to its historical presentation. */
+    15	export const COLLAPSE_TIMINGS = ['completion', 'next-input'] as const
+    16	
+    17	/** When a completed Turn returns to its historical presentation. */
+    18	export type CollapseTiming = typeof COLLAPSE_TIMINGS[number]
+    19	
+    20	/** Preserve completion-time folding when no timing preference is saved. */
+    21	export const DEFAULT_COLLAPSE_TIMING: CollapseTiming = 'completion'
+    22	
+    23	/** Field carrying which Assistant replies stay visible in a folded Turn. */
+    24	export const FOLDED_REPLIES_FIELD = 'foldedReplies'
+    25	
+    26	/** Assistant replies kept visible while a completed Turn folds its process: every reply, or only the final answer. */
+    27	export const FOLDED_REPLIES = ['all', 'final'] as const
+    28	
+    29	/** Which Assistant replies stay visible while a completed Turn folds its process. */
+    30	export type FoldedReplies = typeof FOLDED_REPLIES[number]
+    31	
+    32	/** Keep every Assistant reply visible when no folded-reply preference is saved. */
+    33	export const DEFAULT_FOLDED_REPLIES: FoldedReplies = 'all'
+    34	
+    35	/** Work-details presentation modes a user can choose. */
+    36	export const TRANSCRIPT_VIEW_MODES = ['compact', 'standard', 'detailed', 'verbose'] as const
+    37	
+    38	/** Work-details presentation mode. */
+    39	export type TranscriptViewMode = typeof TRANSCRIPT_VIEW_MODES[number]
+    40	
+    41	/**
+    42	 * Saved value from the two-mode generation of this setting. Read as `detailed`;
+    43	 * never offered as a choice and never written back.
+    44	 */
+    45	export const LEGACY_TRANSCRIPT_VIEW_MODE = 'normal'
+    46	
+    47	/** Saved `expanded` values read as `detailed`, without being offered or written back. */
+    48	export const LEGACY_EXPANDED_TRANSCRIPT_VIEW_MODE = 'expanded'
+    49	
+    50	/** Every value the durable field accepts: current modes plus legacy saved values. */
+    51	const TRANSCRIPT_VIEW_SETTING_VALUES = [
+    52	  ...TRANSCRIPT_VIEW_MODES, LEGACY_TRANSCRIPT_VIEW_MODE, LEGACY_EXPANDED_TRANSCRIPT_VIEW_MODE,
+    53	] as const
+    54	
+    55	/** Default work details for non-Desktop Web clients. */
+    56	export const DEFAULT_TRANSCRIPT_VIEW_MODE: TranscriptViewMode = 'detailed'
+    57	
+    58	/** Performance and usage detail levels accepted by user settings. */
+    59	export const PERFORMANCE_USAGE_MODES = ['compact', 'detailed'] as const
+    60	
+    61	/** Performance and usage presentation. */
+    62	export type PerformanceUsageMode = typeof PERFORMANCE_USAGE_MODES[number]
+    63	
+    64	/** Preserve detailed accounting for users without an explicit preference. */
+    65	export const DEFAULT_PERFORMANCE_USAGE: PerformanceUsageMode = 'detailed'
+    66	
+    67	/** Destinations for ordinary clicks on Chat HTTP(S) links. */
+    68	export type LinkOpening = 'sidebar' | 'new-tab'
+    69	
+    70	/** Preserve the built-in browser for users without an explicit preference. */
+    71	export const DEFAULT_LINK_OPENING: LinkOpening = 'sidebar'
+    72	
+    73	/** Durable Chat section shared by the Host schema and browser scope. */
+    74	export interface ChatSettings {
+    75	  /** Work-details preference; absence uses the client default, and legacy saved values remain accepted. */
+    76	  transcriptView?: TranscriptViewMode | typeof LEGACY_TRANSCRIPT_VIEW_MODE | typeof LEGACY_EXPANDED_TRANSCRIPT_VIEW_MODE | null
+    77	  /** Independent collapse timing; absence preserves completion-time folding. */
+    78	  collapseTiming?: CollapseTiming
+    79	  /** Replies kept visible in a folded Turn; absence keeps every reply. */
+    80	  foldedReplies?: FoldedReplies
+    81	  /** Detail level for composer statistics and completed-Turn usage. */
+    82	  performanceUsage: PerformanceUsageMode
+    83	  /** Default destination for Chat HTTP(S) links. */
+    84	  linkOpening: LinkOpening
+    85	}
+    86	
+    87	/** Durable Chat schema; also the wire envelope the browser scope validates against. */
+    88	export const ChatSettingsFields = {
+    89	  [COLLAPSE_TIMING_FIELD]: z.union([...COLLAPSE_TIMINGS]).default(DEFAULT_COLLAPSE_TIMING),
+    90	  [FOLDED_REPLIES_FIELD]: z.union([...FOLDED_REPLIES]).default(DEFAULT_FOLDED_REPLIES),
+    91	  linkOpening: z.union(['sidebar', 'new-tab']).default(DEFAULT_LINK_OPENING),
+    92	  performanceUsage: z.union([...PERFORMANCE_USAGE_MODES]).default(DEFAULT_PERFORMANCE_USAGE),
+    93	  // Missing and unrecognized modes defer to the client's default.
+    94	  [TRANSCRIPT_VIEW_FIELD]: z.union([...TRANSCRIPT_VIEW_SETTING_VALUES]).loose(),
+    95	}

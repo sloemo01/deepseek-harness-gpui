@@ -1,0 +1,66 @@
+   700	            Some(SkillCall::Settled {
+   701	                call_id: call_id.clone(),
+   702	                args_raw,
+   703	                is_error: *is_error,
+   704	                error: skill_error_from_metadata(metadata.as_deref()),
+   705	                content,
+   706	            })
+   707	        }
+   708	        _ => Some(SkillCall::Started {
+   709	            call_id: call_id.clone(),
+   710	            args_raw,
+   711	        }),
+   712	    }
+   713	}
+   714	
+   715	fn completed_turn_rows(
+   716	    turns: &[CompletedTurnEvidence],
+   717	    facts: &[dsh_client_ui_chat::browser::BrowserTurnFacts],
+   718	    locale: Locale,
+   719	) -> Vec<Row> {
+   720	    turns
+   721	        .iter()
+   722	        .filter_map(|turn| {
+   723	            let stopped = matches!(
+   724	                turn.reason,
+   725	                Some(NativeTurnEndReason::Aborted | NativeTurnEndReason::Interrupted)
+   726	            );
+   727	            let elapsed = turn
+   728	                .start_time_ms
+   729	                .map(|start| (turn.end_time_ms - start).max(1000));
+   730	            let duration = match (elapsed, stopped, turn.reason) {
+   731	                (Some(ms), false, reason) if reason != Some(NativeTurnEndReason::Error) => {
+   732	                    format_run_duration(ms, locale)
+   733	                }
+   734	                _ => Vec::new(),
+   735	            };
+   736	            let label = if stopped {
+   737	                chat_t(locale, "message.stopped")
+   738	            } else if turn.reason == Some(NativeTurnEndReason::Error) {
+   739	                chat_t(locale, "message.turnProcess.failed")
+   740	            } else if duration.is_empty() {
+   741	                chat_t(locale, "message.turnProcess.worked")
+   742	            } else {
+   743	                chat_t(locale, "message.turnProcess.took")
+   744	            };
+   745	            let facts = facts.iter().find(|facts| facts.turn as u64 == turn.turn);
+   746	            Some(Row::TurnStatus {
+   747	                seq: turn.process_seq.or(turn.start_seq).unwrap_or(turn.seq),
+   748	                label,
+   749	                duration,
+   750	                message_count: facts.map(|facts| facts.message_count),
+   751	                tool_call_count: facts.map(|facts| facts.tool_call_count),
+   752	                subagent_count: facts.map(|facts| facts.subagent_count),
+   753	            })
+   754	        })
+   755	        .collect()
+   756	}
+   757	
+   758	#[derive(Clone, Debug, serde::Deserialize)]
+   759	struct NativeCommandInputDescriptor {
+   760	    hint: String,
+   761	    #[serde(default)]
+   762	    attachments: bool,
+   763	}
+   764	
+   765	#[derive(Clone, Debug, serde::Deserialize)]

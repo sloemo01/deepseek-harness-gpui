@@ -1,0 +1,100 @@
+{
+  "phases": [
+    {
+      "phase": "pre-launch-marker",
+      "n_samples": 4,
+      "first_kb": 22400,
+      "last_kb": 1106304,
+      "min_kb": 22400,
+      "max_kb": 1106304,
+      "delta_kb": 1083904
+    },
+    {
+      "phase": "idle-baseline",
+      "n_samples": 13,
+      "first_kb": 1480512,
+      "last_kb": 226784,
+      "min_kb": 226784,
+      "max_kb": 1551904,
+      "delta_kb": -1253728,
+      "idle_growth_kb_per_sample": -104477.3,
+      "leak_signal": false
+    },
+    {
+      "phase": "typing-soak",
+      "n_samples": 12,
+      "first_kb": 344496,
+      "last_kb": 349776,
+      "min_kb": 344496,
+      "max_kb": 349776,
+      "delta_kb": 5280
+    },
+    {
+      "phase": "send-soak",
+      "n_samples": 23,
+      "first_kb": 349792,
+      "last_kb": 361232,
+      "min_kb": 349792,
+      "max_kb": 361232,
+      "delta_kb": 11440
+    },
+    {
+      "phase": "session-cycle",
+      "n_samples": 11,
+      "first_kb": 361232,
+      "last_kb": 361232,
+      "min_kb": 361232,
+      "max_kb": 361232,
+      "delta_kb": 0
+    },
+    {
+      "phase": "cooldown",
+      "n_samples": 14,
+      "first_kb": 361584,
+      "last_kb": 308976,
+      "min_kb": 308976,
+      "max_kb": 361584,
+      "delta_kb": -52608,
+      "idle_growth_kb_per_sample": -4046.8,
+      "leak_signal": false
+    }
+  ],
+  "per_process": {
+    "dsh": {
+      "first_kb": 15232,
+      "last_kb": 53088,
+      "min_kb": 15232,
+      "max_kb": 53088,
+      "delta_kb": 37856
+    },
+    "dsh-gpui": {
+      "first_kb": 22400,
+      "last_kb": 101392,
+      "min_kb": 22400,
+      "max_kb": 101568,
+      "delta_kb": 78992
+    },
+    "node": {
+      "first_kb": 148432,
+      "last_kb": 154496,
+      "min_kb": 119296,
+      "max_kb": 490416,
+      "delta_kb": 6064
+    },
+    "npm": {
+      "first_kb": 260400,
+      "last_kb": 1243904,
+      "min_kb": 260400,
+      "max_kb": 1243904,
+      "delta_kb": 983504
+    }
+  },
+  "total": {
+    "first_kb": 22400,
+    "last_kb": 308976,
+    "min_kb": 22400,
+    "max_kb": 1551904,
+    "delta_kb": 286576,
+    "n_samples": 77
+  }
+}

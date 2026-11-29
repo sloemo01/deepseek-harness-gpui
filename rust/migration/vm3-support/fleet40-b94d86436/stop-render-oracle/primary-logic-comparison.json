@@ -1,0 +1,4423 @@
+{
+  "cases": 192,
+  "mismatches": [],
+  "mismatch_count": 0,
+  "rows": [
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": false,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": false,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": true,
+        "primary_disabled": true,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": false,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": false,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": false,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": false,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": false,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": false,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": false,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": false,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": true
+      },
+      "match": true
+    },
+    {
+      "running": true,
+      "subagent": true,
+      "continuable": true,
+      "sending": true,
+      "empty": true,
+      "blocked": true,
+      "cancel_denied": true,
+      "prompt_denied": true,
+      "oracle": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "rust": {
+        "primary_stops": false,
+        "primary_disabled": null,
+        "interruptible": true,
+        "show_primary": false
+      },
+      "match": true
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# Exact validation commands (run from this lane; no product source modified)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop
+cat /Users/devin/dsh-fleet40-runtime/build-manifest.json   # absent at 2026-11-29T03:38:16Z, 03:41:34Z, and polls 03:42:28Z/03:43:28Z
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'attachment_count: 0|upload_denied: true|file_intake_available: false|dsh-client-ui-attachment' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/Cargo.toml
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'dsh-client-ui-attachment' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- 'rust/**/Cargo.toml'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'read_from_clipboard|ComposerInputEvent|InputBarEvent|on_key|key_down|paste' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'AttachmentView|drop_items|drag_enter|drag_leave|handle_paste|ComposerPastePayload|PastedFile' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -i -E 'attachment|file_upload|upload|drop|drag|composer' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:<exact Rust paths> | nl -ba | sed -n <ranges>   # full invocations are embedded as section generation in rust-excerpts.txt creation
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/file-intake.ts | sed -n '1,99p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/editor/keymap.ts | sed -n '123,139p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx | sed -n '244,277p;360,376p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts | sed -n '498,540p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/client/ComposerAttachments.tsx | sed -n '33,167p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/client/drop-events.ts | sed -n '32,94p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/attachment/attachment-local/src/store.ts | sed -n '349,390p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/attachment/attachment-local/src/file-store.ts | sed -n '70,145p'
+
+Exact extraction script: see extract-evidence.sh
+Exact integration grep script/output: see integration-grep.txt header commands

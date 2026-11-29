@@ -1,0 +1,137 @@
+{
+  "lane": "attachment-picker",
+  "status": "fail",
+  "summary": "Static exact-commit validation proves the GPUI composer cannot pick files or render attachment chips: no picker binding exists, file intake/upload state is hard-disabled, the attachment slot is never supplied, and the ui-attachment crate/upload controller are orphaned. Runtime not launched because the fleet build manifest was absent.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-picker",
+  "defect_count": 4,
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "",
+  "timestamps": {
+    "validation_started_utc": "2026-11-29T03:36:35Z",
+    "static_evidence_captured_utc": "2026-11-29T03:42:02Z",
+    "manifest_last_checked_utc": "2026-11-29T03:45:28Z",
+    "result_written_utc": "2026-11-29T03:44:52.035474Z",
+    "central_committer_date": "2026-11-28T19:33:28-08:00"
+  },
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_present": false,
+    "binary_launched": false,
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "staleness_note": "No fresh binary evidence; all Rust source evidence was read directly at the exact central commit with git show/grep. Failure is unconditional static integration absence, so runtime was not required to reach fail."
+  },
+  "oracle": {
+    "repo": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "references": [
+      "packages/client/ui-conversation/src/client/apply.ts:302-310 file command is a client action opening inputHub.pickFiles",
+      "packages/client/ui-conversation/src/client/apply.ts:498-533 intake creates drafts and inserts attachment ids",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:279-301 picked input files are reset, intake-called, and picker-bound",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:471-483 attachment slot owner props include remove/retry/uploads",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:522-529 hidden multiple file input",
+      "packages/client/ui-conversation/src/client/service.ts:335-351 generic file drafts upload immediately",
+      "packages/client/ui-conversation/src/client/service.ts:382-446 upload lifecycle publishes progress/ready/error",
+      "packages/client/ui-conversation/src/client/service.ts:508-515 release aborts/drops upload state",
+      "packages/client/ui-attachment/src/client/ComposerAttachments.tsx:69-153 file/image chip upload states, retry, refusal, removal, preview opening",
+      "packages/client/ui-attachment/src/client/ComposerAttachments.tsx:159-166 image lightbox preview",
+      "packages/client/ui-attachment/src/FileCard.tsx:33-80 file chip metadata, remove, retry, progress"
+    ]
+  },
+  "rust_references": [
+    "rust/apps/dsh-gpui/src/main.rs:10069-10073 command catalog comes from remote commands/list",
+    "rust/apps/dsh-gpui/src/main.rs:10150-10170 execute_command_line sends command text to session.command",
+    "rust/apps/dsh-gpui/src/main.rs:10243-10264 no-input command rows execute as backend commands rather than client actions",
+    "rust/apps/dsh-gpui/src/main.rs:16431 attachment_count hard-coded to 0",
+    "rust/apps/dsh-gpui/src/main.rs:16461-16463 upload_denied=true, file_intake_available=false, uploads_pending=false",
+    "rust/apps/dsh-gpui/src/main.rs:16543-16553 render_slot handles Overlay/Permission/stats only; no Attachments branch",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:767-843 InputBar would render supplied attachment slot, proving missing owner integration",
+    "rust/crates/client/ui-conversation/src/units/u119a/service.rs:511-565 and 706-925 upload/draft controller exists but is not consumed by dsh-gpui",
+    "rust/crates/client/ui-attachment/src/units/u146a/README.md:5 documents required mount/event routing",
+    "rust/crates/client/ui-attachment/src/units/u146a/view.rs:523-715 orphan file chip implementation",
+    "rust/crates/client/ui-attachment/src/units/u146a/view.rs:734-793 orphan image preview implementation"
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "file command opens picker",
+      "oracle": "pass",
+      "rust": "fail",
+      "basis": "picker command is client action in oracle; GPUI has no bind_file_picker and misroutes no-input commands to backend"
+    },
+    {
+      "surface": "picked generic file creates draft chip and starts upload",
+      "oracle": "pass",
+      "rust": "fail",
+      "basis": "GPUI attachment_count=0, upload_denied=true, file_intake_available=false, no create_drafts caller"
+    },
+    {
+      "surface": "file chip presentation/progress",
+      "oracle": "pass",
+      "rust": "fail",
+      "basis": "attachment slot never supplied; ui-attachment crate not linked/mounted"
+    },
+    {
+      "surface": "chip removal aborts upload/removes draft",
+      "oracle": "pass",
+      "rust": "fail",
+      "basis": "remove event orphaned; no release_draft_attachment consumer in app"
+    },
+    {
+      "surface": "image thumbnail original preview open/close",
+      "oracle": "pass",
+      "rust": "fail",
+      "basis": "preview exists only inside orphan ui-attachment crate"
+    },
+    {
+      "surface": "upload ready/error/refusal outcome and retry",
+      "oracle": "pass",
+      "rust": "fail",
+      "basis": "upload controller is unreachable and uploads_pending hard-coded false"
+    }
+  ],
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "blocker",
+      "title": "File picker action absent/misrouted",
+      "reproduction": "Open a session, use + or / and activate File if listed. Expected picker; actual source path has no picker binding and sends no-input commands such as /file to session.command."
+    },
+    {
+      "id": "D2",
+      "severity": "blocker",
+      "title": "Attachment intake/state hard-disabled",
+      "reproduction": "Attempt to add notes.pdf by any composer path. Expected draft chip and upload; actual composer facts always zero attachments and file intake unavailable."
+    },
+    {
+      "id": "D3",
+      "severity": "blocker",
+      "title": "Attachment rail/chips/preview/removal UI never mounted",
+      "reproduction": "After adding any attachment, expected file card or thumbnail with remove/preview; actual render_slot never supplies Attachments and ui-attachment has no application consumer."
+    },
+    {
+      "id": "D4",
+      "severity": "blocker",
+      "title": "Upload outcomes unreachable",
+      "reproduction": "Pick a non-image file and watch progress/ready/error/retry. Expected live upload outcome; actual no upload can start or project into UI."
+    }
+  ],
+  "evidence_files": [
+    "evidence.md",
+    "logs/commit-and-freshness.txt",
+    "logs/mechanical-integration-scan.txt",
+    "logs/consumer-scan-and-manifest-recheck.txt",
+    "logs/oracle-apply-excerpt.txt",
+    "logs/oracle-inputbar-excerpt.txt",
+    "logs/oracle-service-excerpt.txt",
+    "logs/oracle-composer-attachments-excerpt.txt",
+    "logs/oracle-filecard-excerpt.txt",
+    "logs/rust-main-excerpt.txt",
+    "logs/rust-inputbar-excerpt.txt",
+    "logs/rust-service-excerpt.txt",
+    "logs/rust-u146a-view-excerpt.txt",
+    "logs/rust-u146a-readme.txt",
+    "logs/rust-dsh-gpui-cargo.txt"
+  ],
+  "screenshots": [],
+  "commands_log": "evidence.md#exact-commands"
+}

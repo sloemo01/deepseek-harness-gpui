@@ -1,0 +1,33 @@
+    72	  /**
+    73	   * Project a snapshot onto the document: set root `color-scheme` and the body
+    74	   * palette attribute from `active.colorScheme` (never the id — `system` is
+    75	   * resolved upstream), publish the font sizes and font lists, then replace the
+    76	   * previously applied token variables with `active.tokens`. Browser
+    77	   * theme-color metadata follows the computed body background after those
+    78	   * writes, so the rendered palette remains the color authority.
+    79	   * @param snapshot - resolved theme snapshot from ctx.theme.
+    80	   */
+    81	  apply(snapshot: ThemeSnapshot): void {
+    82	    const scheme = snapshot.active.colorScheme
+    83	    document.documentElement.style.colorScheme = scheme
+    84	    document.documentElement.setAttribute(THEME_SOURCE_ATTRIBUTE,
+    85	      snapshot.preference === 'system' ? 'system' : scheme)
+    86	    const body = document.body
+    87	    if (scheme === 'dark') body.setAttribute(DARK_ATTRIBUTE, '')
+    88	    else body.removeAttribute(DARK_ATTRIBUTE)
+    89	    for (const [role, name] of Object.entries(FONT_SIZE_VARIABLES)) {
+    90	      body.style.setProperty(name, `${snapshot.fontSizes[role as FontRole]}px`)
+    91	    }
+    92	    for (const [kind, name] of Object.entries(FONT_FAMILY_VARIABLES)) {
+    93	      const list = snapshot.fontFamilies[kind as FontRole]
+    94	      if (list === '') body.style.removeProperty(name)
+    95	      else body.style.setProperty(name, list)
+    96	    }
+    97	    for (const name of this.appliedTokens) body.style.removeProperty(name)
+    98	    this.appliedTokens = []
+    99	    for (const [name, value] of Object.entries(snapshot.active.tokens)) {
+   100	      body.style.setProperty(name, value)
+   101	      this.appliedTokens.push(name)
+   102	    }
+   103	    this.refreshThemeColor()
+   104	  }

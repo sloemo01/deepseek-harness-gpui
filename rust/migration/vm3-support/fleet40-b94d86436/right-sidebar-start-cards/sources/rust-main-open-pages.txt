@@ -1,0 +1,41 @@
+ 11532	    fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+ 11533	        let existing = [&self.terminal_sidebar.layout.primary]
+ 11534	            .into_iter()
+ 11535	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 11536	            .chain(self.terminal_sidebar.layout.floating.values())
+ 11537	            .flat_map(|pane| pane.tabs.iter())
+ 11538	            .find(|tab| tab.id == kind)
+ 11539	            .map(occurrence_key);
+ 11540	        if let Some(key) = existing {
+ 11541	            self.select_terminal_tab(&key);
+ 11542	            self.terminal_sidebar.layout.expanded = true;
+ 11543	            self.terminal_sidebar.hidden = false;
+ 11544	            return key;
+ 11545	        }
+ 11546	        let guide_key = self
+ 11547	            .active_right_tab()
+ 11548	            .filter(|tab| tab.guide)
+ 11549	            .map(|tab| occurrence_key(&tab));
+ 11550	        let content = uuid::Uuid::new_v4().to_string();
+ 11551	        let key = self.terminal_sidebar.open_content(
+ 11552	            kind,
+ 11553	            Some(format!("sidebar://{kind}/{content}")),
+ 11554	            Some(content),
+ 11555	            Some(title),
+ 11556	        );
+ 11557	        if let Some(guide_key) = guide_key {
+ 11558	            self.terminal_sidebar.close(&guide_key);
+ 11559	            self.terminal_sidebar.layout.expanded = true;
+ 11560	            self.terminal_sidebar.hidden = false;
+ 11561	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 11562	        }
+ 11563	        key
+ 11564	    }
+ 11565	
+ 11566	    fn open_files_page(&mut self) -> String {
+ 11567	        self.files_open = true;
+ 11568	        self.open_dock_page("files", "Files".into())
+ 11569	    }
+ 11570	
+ 11571	    fn open_browser_page(&mut self) -> String {
+ 11572	        self.open_dock_page("browser", "Browser".into())

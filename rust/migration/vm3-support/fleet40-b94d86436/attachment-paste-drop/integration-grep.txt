@@ -1,0 +1,40 @@
+$ git grep AttachmentView/drop_items/drag_enter/drag_leave/handle_paste/ComposerPastePayload/PastedFile <central> -- rust/crates
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/README.md:5:Mount `AttachmentView` as a composer rail or a message gallery. Supply thumbnail and original images from the authorized loader, and route `AttachmentEvent` retry and removal requests back to the conversation owner. The window owner forwards native drag events and uses the returned `Intake` to dispatch accepted uploads.
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:16:    Attachment, AttachmentEvent, AttachmentView, MessageImageGallery, Presentation, Upload,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:135:pub struct AttachmentView {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:152:impl EventEmitter<AttachmentEvent> for AttachmentView {}
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:154:impl AttachmentView {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:227:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:235:    pub fn drag_leave(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:246:    pub fn drop_items<T>(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:770:/// geometry/preview presentation to [`AttachmentView`].
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:774:    view: Entity<AttachmentView>,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:786:            AttachmentView::new(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1002:impl Render for AttachmentView {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:52:pub struct PastedFile {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:60:pub struct ComposerPastePayload {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:61:    pub files: Vec<PastedFile>,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:78:        files: &[PastedFile],
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:329:    pub fn handle_paste(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:331:        payload: Option<&ComposerPastePayload>,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:593:            _files: &[PastedFile],
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:30:    pub fn on_drag_enter(&mut self) {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:35:    pub fn on_drag_leave(&mut self) {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:133:        s.on_drag_enter();
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:134:        s.on_drag_enter();
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:135:        s.on_drag_leave();
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-settings-models/src/units/u155c/editor.rs:191:    pub fn drag_leave(&mut self, index: usize) {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar/src/units/u168b/scroll.rs:371:    pub fn drag_leave(&self, related_target_inside_viewport: bool) {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-sidebar/src/units/u168b/scroll.rs:622:        handoff.drag_leave(false);
+
+$ git grep dsh-client-ui-attachment <central> -- rust/**/Cargo.toml
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-attachment/Cargo.toml:2:name = "dsh-client-ui-attachment"
+
+$ git grep drag_over/on_drop <central> -- rust/apps/dsh-gpui/src/main.rs
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:16152:            .drag_over::<ExternalPaths>(move |style, _, _, _| {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:16155:            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+
+$ git grep ExternalPaths <central> -- rust/apps/dsh-gpui/src/main.rs
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:288:    ExternalPaths, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent, KeyUpEvent,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:16152:            .drag_over::<ExternalPaths>(move |style, _, _, _| {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:16155:            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {

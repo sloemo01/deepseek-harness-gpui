@@ -1,0 +1,2 @@
+1383 layer=0 bounds=["Y": 190, "Height": 820, "X": 160, "Width": 1280]
+parsed geometry: x=160 y=190 w=1280 h=820

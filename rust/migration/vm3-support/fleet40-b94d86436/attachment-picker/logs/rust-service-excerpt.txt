@@ -1,0 +1,292 @@
+   511	    pub fn create_drafts(
+   512	        &self,
+   513	        session_id: &str,
+   514	        files: &[DraftFile],
+   515	        upload_images: bool,
+   516	    ) -> Vec<ComposerAttachment> {
+   517	        let mut created = Vec::with_capacity(files.len());
+   518	        for file in files {
+   519	            let attachment = if is_image_media_type(&file.media_type) {
+   520	                let mut image = browser_draft_attachment(file.clone());
+   521	                probe_dimensions(&mut image);
+   522	                ComposerAttachment::Image(image)
+   523	            } else {
+   524	                ComposerAttachment::File(ComposerFileAttachment {
+   525	                    id: Uuid::new_v4().to_string(),
+   526	                    file: file.clone(),
+   527	                })
+   528	            };
+   529	            self.inner
+   530	                .draft_attachments
+   531	                .lock()
+   532	                .expect("draft attachments lock")
+   533	                .insert(attachment.id().to_owned(), attachment.clone());
+   534	            let should_upload = match &attachment {
+   535	                ComposerAttachment::Image(_) => upload_images,
+   536	                ComposerAttachment::File(_) => true,
+   537	            };
+   538	            if should_upload {
+   539	                self.begin_file_upload(session_id, &attachment);
+   540	            }
+   541	            created.push(attachment);
+   542	        }
+   543	        created
+   544	    }
+   545	
+   546	    /// Restart one failed file or image upload.
+   547	    pub fn retry_file_upload(&self, session_id: &str, id: &str) {
+   548	        let attachment = self
+   549	            .inner
+   550	            .draft_attachments
+   551	            .lock()
+   552	            .expect("draft attachments lock")
+   553	            .get(id)
+   554	            .cloned();
+   555	        let Some(attachment) = attachment else { return };
+   556	        if !matches!(
+   557	            self.inner.file_uploads.snapshot().get(id),
+   558	            Some(DraftFileUpload::Error { .. })
+   559	        ) {
+   560	            return;
+   561	        }
+   562	        self.begin_file_upload(session_id, &attachment);
+   563	    }
+   564	
+   565	    /// Stage carried drafts again for a new Session.
+   629	    pub fn release_draft_attachment(&self, id: &str) {
+   630	        let attachment = self
+   631	            .inner
+   632	            .draft_attachments
+   633	            .lock()
+   634	            .expect("draft attachments lock")
+   635	            .remove(id);
+   636	        if attachment.is_none() {
+   637	            return;
+   638	        }
+   639	        self.drop_upload(id);
+   640	    }
+   641	
+   642	    /// Release a set of browser-owned draft attachments.
+   643	    pub fn release_draft_attachments(&self, attachments: &[ComposerAttachment]) {
+   644	        for attachment in attachments {
+   645	            self.release_draft_attachment(attachment.id());
+   706	    pub fn begin_file_upload(&self, session_id: &str, attachment: &ComposerAttachment) {
+   707	        if let Some(old) = self
+   708	            .inner
+   709	            .operations
+   710	            .lock()
+   711	            .expect("upload operations lock")
+   712	            .get(attachment.id())
+   713	            .cloned()
+   714	        {
+   715	            old.abort();
+   716	        }
+   717	        let cancellation = UploadCancellation::default();
+   718	        self.inner
+   719	            .operations
+   720	            .lock()
+   721	            .expect("upload operations lock")
+   722	            .insert(attachment.id().to_owned(), cancellation.clone());
+   723	        self.inner.file_uploads.update(|uploads| {
+   724	            uploads.insert(
+   725	                attachment.id().to_owned(),
+   726	                DraftFileUpload::Uploading {
+   727	                    loaded: 0,
+   728	                    total: None,
+   729	                },
+   730	            );
+   731	        });
+   732	        let task = UploadTask {
+   733	            session_id: session_id.to_owned(),
+   734	            attachment: attachment.clone(),
+   735	            cancellation,
+   736	        };
+   737	        self.inner
+   738	            .queue
+   739	            .lock()
+   740	            .expect("upload queue lock")
+   741	            .push_back(task);
+   742	        pump_file_uploads(&self.inner);
+   743	    }
+   744	
+   745	    /// Public pump used when construction happened outside a Tokio runtime.
+   746	    pub fn pump_file_uploads(&self) {
+   747	        pump_file_uploads(&self.inner);
+   748	    }
+   749	
+   750	    fn drop_upload(&self, id: &str) {
+   751	        let operation = self
+   752	            .inner
+   753	            .operations
+   754	            .lock()
+   755	            .expect("upload operations lock")
+   756	            .remove(id);
+   757	        if let Some(operation) = operation {
+   758	            operation.abort();
+   759	        }
+   760	        self.forget_upload(id);
+   761	    }
+   762	
+   763	    fn forget_upload(&self, id: &str) {
+   764	        let mut uploads = self.inner.file_uploads.snapshot();
+   765	        if uploads.remove(id).is_some() {
+   766	            self.inner.file_uploads.set(uploads);
+   767	        }
+   768	    }
+   769	}
+   770	
+   771	fn pump_file_uploads(inner: &Arc<ControllerInner>) {
+   772	    loop {
+   773	        let limit = inner
+   774	            .max_concurrent_file_uploads
+   775	            .snapshot()
+   776	            .unwrap_or(ABSENT_UPLOAD_LIMIT);
+   777	        if inner.active_file_uploads.load(AtomicOrdering::Relaxed) >= limit {
+   778	            return;
+   779	        }
+   780	        let task = inner.queue.lock().expect("upload queue lock").pop_front();
+   781	        let Some(task) = task else { return };
+   782	        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+   783	            inner
+   784	                .queue
+   785	                .lock()
+   786	                .expect("upload queue lock")
+   787	                .push_front(task);
+   788	            return;
+   789	        };
+   790	        inner
+   791	            .active_file_uploads
+   792	            .fetch_add(1, AtomicOrdering::Relaxed);
+   793	        let inner_clone = Arc::clone(inner);
+   794	        handle.spawn(async move {
+   795	            perform_upload(inner_clone.clone(), task).await;
+   796	        });
+   797	    }
+   798	}
+   799	
+   800	async fn perform_upload(inner: Arc<ControllerInner>, task: UploadTask) {
+   801	    let attachment = task.attachment;
+   802	    let id = attachment.id().to_owned();
+   803	    let current = inner
+   804	        .operations
+   805	        .lock()
+   806	        .expect("upload operations lock")
+   807	        .get(&id)
+   808	        .is_some_and(|current| current.same_token(&task.cancellation));
+   809	    if !current || task.cancellation.aborted() {
+   810	        inner.finish_upload(&id, &task.cancellation);
+   811	        return;
+   812	    }
+   813	    let Some(provider) = inner.provider.clone() else {
+   814	        inner.file_uploads.update(|uploads| {
+   815	            uploads.insert(
+   816	                id.clone(),
+   817	                DraftFileUpload::Error {
+   818	                    message: "conversation file upload provider unavailable".into(),
+   819	                    reason: None,
+   820	                },
+   821	            );
+   822	        });
+   823	        inner.finish_upload(&id, &task.cancellation);
+   824	        return;
+   825	    };
+   826	    let session_id = task.session_id.clone();
+   827	    let progress_id = id.clone();
+   828	    let progress_uploads = inner.file_uploads.clone();
+   829	    let progress: UploadProgress = Arc::new(move |loaded, total| {
+   830	        let progress_id = progress_id.clone();
+   831	        progress_uploads.update(|uploads| {
+   832	            if uploads.contains_key(&progress_id) {
+   833	                uploads.insert(
+   834	                    progress_id.clone(),
+   835	                    DraftFileUpload::Uploading { loaded, total },
+   836	                );
+   837	            }
+   838	        });
+   839	    });
+   840	    let file = attachment.file().clone();
+   841	    let name = (!file.name.is_empty()).then(|| file.name.clone());
+   842	    let outcome = match &attachment {
+   843	        ComposerAttachment::Image(_) => {
+   844	            let media_type = match image_media_type(&file.media_type) {
+   845	                Ok(media_type) => media_type,
+   846	                Err(error) => {
+   847	                    inner.file_uploads.update(|uploads| {
+   848	                        uploads.insert(
+   849	                            id.clone(),
+   850	                            DraftFileUpload::Error {
+   851	                                message: error.to_string(),
+   852	                                reason: None,
+   853	                            },
+   854	                        );
+   855	                    });
+   856	                    inner.finish_upload(&id, &task.cancellation);
+   857	                    return;
+   858	                }
+   859	            };
+   860	            provider
+   861	                .upload_image(
+   862	                    &session_id,
+   863	                    file,
+   864	                    media_type,
+   865	                    name,
+   866	                    task.cancellation.clone(),
+   867	                    progress,
+   868	                )
+   869	                .await
+   870	        }
+   871	        ComposerAttachment::File(_) => {
+   872	            provider
+   873	                .upload(&session_id, file, name, task.cancellation.clone(), progress)
+   874	                .await
+   875	        }
+   876	    };
+   877	    let still_current = inner
+   878	        .operations
+   879	        .lock()
+   880	        .expect("upload operations lock")
+   881	        .get(&id)
+   882	        .is_some_and(|current| current.same_token(&task.cancellation));
+   883	    if still_current && !task.cancellation.aborted() {
+   884	        inner.file_uploads.update(|uploads| {
+   885	            if !uploads.contains_key(&id) {
+   886	                return;
+   887	            }
+   888	            match outcome {
+   889	                Ok(receipt) => {
+   890	                    uploads.insert(
+   891	                        id.clone(),
+   892	                        DraftFileUpload::Ready {
+   893	                            receipt_id: receipt.receipt_id,
+   894	                            file: receipt.file,
+   895	                        },
+   896	                    );
+   897	                }
+   898	                Err(error) => {
+   899	                    let refusal = error.code == "session/attachment-invalid"
+   900	                        || error.code == "subagent/attachment-invalid";
+   901	                    uploads.insert(
+   902	                        id.clone(),
+   903	                        DraftFileUpload::Error {
+   904	                            message: error.message,
+   905	                            reason: refusal.then_some(error.reason).flatten(),
+   906	                        },
+   907	                    );
+   908	                }
+   909	            }
+   910	        });
+   911	    }
+   912	    inner.finish_upload(&id, &task.cancellation);
+   913	}
+   914	
+   915	/// Encode one image in canonical base64 wire form.
+   916	pub fn encode_image(file: &DraftFile) -> Result<PromptContent, String> {
+   917	    Ok(PromptContent::Image {
+   918	        media_type: image_media_type(&file.media_type).map_err(|error| error.to_string())?,
+   919	        data: base64_encode(&file.bytes),
+   920	        name: (!file.name.is_empty()).then(|| file.name.clone()),
+   921	    })
+   922	}
+   923	
+   924	/// Standard RFC 4648 base64 with padding, matching FileReader data-url output.
+   925	pub fn base64_encode(bytes: &[u8]) -> String {

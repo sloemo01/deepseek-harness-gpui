@@ -1,0 +1,84 @@
+{
+  "lane": "stop-render-oracle",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "",
+  "binary_freshness": {
+    "manifest_found": true,
+    "manifest_binary_built_at": "2026-11-29T03:47:29Z",
+    "commit_match": true,
+    "sha256_match": true,
+    "runtime_behavior_used": false,
+    "reason": "static defects decisive; shared UI lock remained owned by another lane at cutoff"
+  },
+  "defect_count": 6,
+  "defects": [
+    {
+      "id": "stop-svg-not-exact",
+      "summary": "shared cubic stop-fill path replaces oracle inline rect and raster output is not pixel-exact",
+      "evidence": [
+        "svg-comparison.json",
+        "stop-svg-side-by-side.png",
+        "stop-svg-pixel-diff.json"
+      ]
+    },
+    {
+      "id": "stop-tooltip-missing",
+      "summary": "no tooltip or Esc Esc shortcut presentation on either stop control",
+      "evidence": [
+        "source-excerpts.txt",
+        "static-reference-counts.txt"
+      ]
+    },
+    {
+      "id": "stop-accessibility-missing",
+      "summary": "clickable div plus hidden text does not provide oracle button aria-label/keyboard semantics",
+      "evidence": [
+        "source-excerpts.txt",
+        "static-reference-counts.txt"
+      ]
+    },
+    {
+      "id": "double-escape-unwired",
+      "summary": "fixed stop registration and EscapeShortcut have zero production references; plain Escape closes drawers",
+      "evidence": [
+        "static-reference-counts.txt",
+        "source-excerpts.txt"
+      ]
+    },
+    {
+      "id": "escape-helper-reset-generation-mismatch",
+      "summary": "dead helper fails to reset on invalid input and hardcodes generation zero",
+      "evidence": [
+        "rust-shortcut-b94d864.rs",
+        "oracle-stop-shortcut.client.spec.ts"
+      ]
+    },
+    {
+      "id": "runtime-primary-projection-incomplete",
+      "summary": "GPUI owner hardcodes blocked/access/attachment/upload inputs and approximates input phase",
+      "evidence": [
+        "source-excerpts.txt"
+      ]
+    }
+  ],
+  "passes": [
+    "input.stop localized strings exact in 8 locales",
+    "pure primary stop formula matches oracle in 192/192 normalized cases"
+  ],
+  "artifacts": {
+    "evidence": "evidence.md",
+    "commands": "commands.log",
+    "source_excerpts": "source-excerpts.txt",
+    "primary_logic": "primary-logic-comparison.json",
+    "svg_comparison": "svg-comparison.json",
+    "svg_screenshot": "stop-svg-side-by-side.png",
+    "pixel_diff": "stop-svg-pixel-diff.json",
+    "freshness": "build-freshness.json",
+    "poll": "manifest-poll.log"
+  },
+  "written_at": "2026-11-29T03:53:20.772489Z",
+  "summary": "Fail: pure primary-stop formulas and localized stop copy match, but exact SVG rendering, stop tooltip/shortcut keys, accessibility semantics, double-Escape wiring, Escape reset/generation semantics, and runtime primary-state projection diverge from the InputBar oracle. Static-only behavioral verdict; fresh binary manifest verified but runtime UI not used.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/stop-render-oracle"
+}

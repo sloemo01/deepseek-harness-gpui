@@ -1,0 +1,51 @@
+{
+  "lane": "boot-paint-regression",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "binary_sha256_verified": true,
+  "launch_timestamps": {
+    "round1": "2026-11-29T04:06:00Z",
+    "round2": "2026-11-29T04:18:31Z"
+  },
+  "checks": {
+    "fresh_binary_matches_central_commit": "pass",
+    "launch_no_crash": "pass",
+    "first_paint_fully_composed_no_prepaint_flash": "pass",
+    "window_geometry_chrome_parity": "pass",
+    "no_panics_launch_and_soak": "pass",
+    "hover_soak_no_corruption": "pass",
+    "preview_notice_modal_complete_per_oracle": "fail",
+    "modal_first_paint_compositing": "fail",
+    "composer_click_type_navigation": "blocked",
+    "backend_ready_warm_boot": "pass"
+  },
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "high",
+      "title": "Preview notice modal clips second paragraph and Continue button; no visible acknowledge path",
+      "evidence": "crop-r2-modal-full.png, r2-after-hover.png",
+      "oracle_ref": "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:56-77; locales.ts:169-170",
+      "rust_ref": "rust/crates/client/ui-settings-models/src/units/u155b/onboarding.rs:707-763"
+    },
+    {
+      "id": "D2",
+      "severity": "medium",
+      "title": "Preview notice first paint composites at partial alpha overlapping crisp hero/composer text (oracle renders modal atomically, no animation)",
+      "evidence": "r2-settled.png, crop-settled-modal.png",
+      "oracle_ref": "packages/client/ui-settings-models/src/client/OnboardingModal.tsx, WelcomeNotice.module.css (no transition/animation)"
+    }
+  ],
+  "observations": [
+    {
+      "id": "O1",
+      "note": "cold-profile first boot: backend not Ready within 26s due to ~720MB legacy payload npm install; warm boot reaches Ready"
+    },
+    {
+      "id": "O2",
+      "note": "round-1 frontmost-window ambiguity from fleet screen contention; round-2 window identity pid-verified (id 1383)"
+    }
+  ],
+  "defect_count": 2
+}

@@ -1,0 +1,86 @@
+   520	
+   521	impl InputBar {
+   522	    pub fn new(props: InputBarProps, window: &mut Window, cx: &mut Context<Self>) -> Self {
+   523	        let language = props.language.to_string();
+   524	        let decision = derive_input_bar(&props.facts);
+   525	        let placeholder = input_placeholder(&language, &props.facts, &decision);
+   526	        let can_submit = Rc::new(Cell::new(decision.editable));
+   527	        let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+   528	        let editor = cx.new(|cx| {
+   529	            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), placeholder, cx);
+   530	            let submit_gate = Rc::clone(&can_submit);
+   531	            input.set_can_submit(move |_| submit_gate.get());
+   532	            let enter_gate = Rc::clone(&enter_claimed);
+   533	            input.set_enter_arbitration(move |_| enter_gate.get());
+   534	            input
+   535	        });
+   536	        let subscription =
+   537	            cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+   538	                ComposerInputEvent::DraftChanged => {
+   539	                    let text = editor.read(cx).draft().text().to_owned();
+   540	                    this.props.facts.draft = text.clone();
+   541	                    cx.emit(InputBarEvent::DraftChanged(text));
+   542	                    cx.notify();
+   543	                }
+   544	                ComposerInputEvent::Submit { modified } => {
+   545	                    let decision = derive_input_bar(&this.props.facts);
+   546	                    match enter_submission_effect(&this.props.facts, &decision, *modified) {
+   547	                        EnterSubmissionEffect::Ignore => {}
+   548	                        EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+   549	                        EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+   550	                            this.props.facts.uploads_held_text.clone(),
+   551	                        )),
+   552	                        EnterSubmissionEffect::Submit { mode } => {
+   553	                            let draft = editor.read(cx).draft().text().to_owned();
+   554	                            cx.emit(InputBarEvent::Submit {
+   555	                                draft,
+   556	                                mode,
+   557	                                source: SubmissionSource::Enter,
+   558	                            });
+   559	                        }
+   560	                    }
+   561	                }
+   562	            });
+   563	        let applied_draft_rev = props.facts.draft_rev;
+   564	        let mut context_meter = ContextMeterState::default();
+   565	        context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
+   566	        Self {
+   567	            props,
+   568	            editor,
+   569	            subscription,
+   570	            applied_draft_rev,
+   571	            context_meter,
+   572	            can_submit,
+   573	            enter_claimed,
+   574	        }
+   575	    }
+   576	
+   577	    pub fn editor(&self) -> EntityInput {
+   578	        self.editor.clone()
+   579	    }
+   580	
+   581	    /// Publish fresh owner facts. External draft revisions replace the native
+   582	    /// document without resetting undo history on every echo of the same text.
+   583	    pub fn update(&mut self, props: InputBarProps, cx: &mut Context<Self>) {
+   584	        let replace_draft = props.facts.draft_rev != self.applied_draft_rev
+   585	            && props.facts.draft != self.editor.read(cx).draft().text();
+   586	        let language = props.language.to_string();
+   587	        let decision = derive_input_bar(&props.facts);
+   588	        self.can_submit.set(decision.editable);
+   589	        self.enter_claimed.set(props.facts.enter_claimed);
+   590	        let placeholder = input_placeholder(&language, &props.facts, &decision);
+   591	        self.editor.update(cx, |editor, cx| {
+   592	            editor.set_placeholder(placeholder, cx);
+   593	            if replace_draft {
+   594	                editor.set_draft(Draft::new(&props.facts.draft), cx);
+   595	            }
+   596	        });
+   597	        self.applied_draft_rev = props.facts.draft_rev;
+   598	        self.context_meter
+   599	            .update(props.facts.context_pressure, props.facts.context_breakdown);
+   600	        self.props = props;
+   601	        cx.notify();
+   602	    }
+   603	
+   604	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+   605	        let decision = derive_input_bar(&self.props.facts);

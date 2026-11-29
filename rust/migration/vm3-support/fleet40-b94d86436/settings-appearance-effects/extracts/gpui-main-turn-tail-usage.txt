@@ -1,0 +1,16 @@
+ 17317	                        turn_tail_interaction = Some(TurnTailInteraction {
+ 17318	                            view: dsh_client_ui_chat::units::u116b::turn_tail::TurnTailViewModel {
+ 17319	                                detailed_usage,
+ 17320	                                fork_allowed: session_connected,
+ 17321	                                has_later_chat_node: *has_later_chat_node,
+ 17322	                                ends_with_response: latest_tail_turn == Some(turn)
+ 17323	                                    && data.closing.is_some(),
+ 17324	                                usage_open: usage_open_turns.contains(&turn),
+ 17325	                                copied: copied_turn == Some(turn),
+ 17326	                                now_ms,
+ 17327	                            },
+ 17328	                            copy_action,
+ 17329	                            branch_action,
+ 17330	                            usage_toggle,
+ 17331	                            locale: chat_locale,
+ 17332	                        });

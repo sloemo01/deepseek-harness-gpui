@@ -1,0 +1,90 @@
+$ git grep -n transcriptView/collapseTiming/foldedReplies central -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:4377:                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:4379:                        ("collapseTiming", timing.as_str())
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:4382:                        ("foldedReplies", replies.as_str())
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:5753:            self.setting("ui-chat", "transcriptView")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:5758:            .setting("ui-chat", "collapseTiming")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:5763:            .setting("ui-chat", "foldedReplies")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:5866:            self.setting("ui-chat", "transcriptView")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:5871:            .setting("ui-chat", "collapseTiming")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:5876:            .setting("ui-chat", "foldedReplies")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:6747:                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/view.rs:2068:        "settings.foldedReplies.title",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/view.rs:2069:        "settings.foldedReplies.description",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/view.rs:2074:                    format!("settings.foldedReplies.{}", choice.as_str()),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:83:        FoldedReplies::All => "settings.foldedReplies.all",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:84:        FoldedReplies::Final => "settings.foldedReplies.final",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:311:                "settings.foldedReplies.title",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:312:                "settings.foldedReplies.description",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u122a/mod.rs:137:    "settings.foldedReplies.title",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u122a/mod.rs:138:    "settings.foldedReplies.description",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u122a/mod.rs:139:    "settings.foldedReplies.all",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u122a/mod.rs:140:    "settings.foldedReplies.final",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u126a/settings_rows.rs:200:        FoldedReplies::All => "settings.foldedReplies.all",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u126a/settings_rows.rs:201:        FoldedReplies::Final => "settings.foldedReplies.final",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u126a/settings_rows.rs:262:            &t(locale, "settings.foldedReplies.title"),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u126a/settings_rows.rs:263:            &t(locale, "settings.foldedReplies.description"),
+
+$ git grep -n linkOpening central -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15657:            .setting("ui-chat", "linkOpening")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15659:            .and_then(LinkOpening::parse)
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15664:                LinkOpening::Sidebar => "settings.links.sidebar",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15665:                LinkOpening::NewTab => "settings.links.newTab",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15676:                        .setting("ui-chat", "linkOpening")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15678:                        .and_then(LinkOpening::parse)
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15681:                        LinkOpening::Sidebar => LinkOpening::NewTab,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15682:                        LinkOpening::NewTab => LinkOpening::Sidebar,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15684:                    this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/view.rs:2019:        LinkOpening::ALL
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/view.rs:2023:                    LinkOpening::Sidebar => "settings.links.sidebar".to_owned(),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/view.rs:2024:                    LinkOpening::NewTab => "settings.links.newTab".to_owned(),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u116a/chat_settings.rs:21:pub const DEFAULT_LINK_OPENING: LinkOpening = LinkOpening::Sidebar;
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u120a/mod.rs:464:    if link_opening == LinkOpening::Sidebar && browser_available {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u120a/mod.rs:530:            link_opening: LinkOpening::default(),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u126a/settings_rows.rs:41:    LinkOpening::ALL
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u126a/settings_rows.rs:48:                    LinkOpening::Sidebar => "settings.links.sidebar",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u126a/settings_rows.rs:49:                    LinkOpening::NewTab => "settings.links.newTab",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u126a/settings_rows.rs:172:                LinkOpening::Sidebar => "settings.links.sidebar",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u126a/settings_rows.rs:173:                LinkOpening::NewTab => "settings.links.newTab",
+
+$ git grep -n performanceUsage central -- rust/apps/dsh-gpui/src/main.rs
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:81:    CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:3219:    composer_stats_mode: PerformanceUsageMode,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:4643:            composer_stats_mode: PerformanceUsageMode::default(),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:5851:    fn performance_usage_mode(&self) -> PerformanceUsageMode {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:5853:            .setting("ui-chat", "performanceUsage")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:5856:            Some("compact") => PerformanceUsageMode::Compact,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:5857:            _ => PerformanceUsageMode::Detailed,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:6748:                    json!({"op": "set", "path": ["performanceUsage"], "value": usage}),
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15695:            .setting("ui-chat", "performanceUsage")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15697:            .and_then(PerformanceUsageMode::parse)
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15702:                PerformanceUsageMode::Compact => "settings.performance.compact",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15703:                PerformanceUsageMode::Detailed => "settings.performance.detailed",
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15714:                        .setting("ui-chat", "performanceUsage")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15716:                        .and_then(PerformanceUsageMode::parse)
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15719:                        PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15720:                        PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:15722:                    this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:16220:            .setting("ui-chat", "performanceUsage")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:16222:            .and_then(PerformanceUsageMode::parse)
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:17143:                .setting("ui-chat", "performanceUsage")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:17145:                .and_then(PerformanceUsageMode::parse)
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:17147:                == PerformanceUsageMode::Detailed;
+
+$ git grep -n content_font_size/code_font_size/font_family in chat renderers
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:199:                .text_size(px(14.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:251:                    .font_family("monospace")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:252:                    .text_size(px(13.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:261:                    .text_size(px(14.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:343:                    .text_size(px(13.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:348:                    .text_size(px(14.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:356:            .font_family("monospace")
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1059:            .text_size(px(13.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1578:                    .text_size(px(13.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1728:                                .text_size(px(14.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1744:                        .text_size(px(14.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1764:            .text_size(px(14.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1785:            .text_size(px(14.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1853:            .text_size(px(13.0))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1917:                .text_size(px(cx.theme().typography.content_font_size))
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1946:            .text_size(px(13.0))

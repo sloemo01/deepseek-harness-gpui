@@ -1,0 +1,322 @@
+    20	#[derive(Clone, Copy, Debug, PartialEq)]
+    21	pub enum Upload {
+    22	    Ready,
+    23	    Loading(Option<f32>),
+    24	    Failed { retryable: bool },
+    25	}
+    26	
+    27	pub struct Attachment {
+    28	    pub id: String,
+    29	    pub name: String,
+    30	    /// Owner-supplied detail override. An empty value derives the FileCard meta line.
+    31	    pub detail: String,
+    32	    pub image: bool,
+    33	    pub thumbnail: Option<ImageSource>,
+    34	    pub original: Option<ImageSource>,
+    35	    pub upload: Upload,
+    36	    pub bytes: Option<f64>,
+    37	    pub width: Option<u32>,
+    38	    pub height: Option<u32>,
+    39	    /// Localized Host refusal text. A refusal is not retryable and does not open a preview.
+    40	    pub refusal: Option<String>,
+    41	}
+   129	#[derive(Debug, PartialEq, Eq)]
+   130	pub enum AttachmentEvent {
+   131	    Retry(String),
+   132	    Remove(String),
+   133	}
+   134	
+   135	pub struct AttachmentView {
+   136	    surface: Surface,
+   137	    items: Vec<Attachment>,
+   138	    presentation: Presentation,
+   139	    locale: Locale,
+   140	    accepting: bool,
+   141	    limits: Option<(usize, String)>,
+   142	    preview_focus: FocusHandle,
+   143	    return_focus: Option<FocusHandle>,
+   144	    rail_scroll: ScrollHandle,
+   145	    item_count: Option<usize>,
+   146	    reveal_end: bool,
+   147	    reduced_motion: bool,
+   148	    page_sequence: usize,
+   149	    page_task: Option<Task<()>>,
+   150	}
+   339	    fn item(&self, item: &Attachment, cx: &Context<Self>) -> Stateful<Div> {
+   340	        let p = cx.theme().palette;
+   341	        let composer = self.presentation == Presentation::Composer;
+   342	        let thumbnail_variant = matches!(self.presentation, Presentation::ThumbnailGallery { .. });
+   343	        let tile = item.image
+   344	            && (composer || matches!(self.presentation, Presentation::Gallery { tiles: true, .. }));
+   345	        let single = item.image && !composer && !tile && !thumbnail_variant;
+   346	        let id: SharedString = item.id.clone().into();
+   347	        let name = if item.name.is_empty() {
+   348	            message(
+   349	                self.locale,
+   350	                if item.image {
+   351	                    "image.pending"
+   352	                } else {
+   353	                    "file.label"
+   354	                },
+   355	            )
+   356	        } else {
+   357	            &item.name
+   358	        };
+   359	        let failed = matches!(item.upload, Upload::Failed { .. });
+   360	        let retry =
+   361	            matches!(item.upload, Upload::Failed { retryable: true }) && item.refusal.is_none();
+   362	        let refused = item.refusal.is_some() || (failed && !retry);
+   363	        let open = !failed && item.original.is_some();
+   523	        } else {
+   524	            let state = match item.upload {
+   525	                Upload::Ready => FileCardState::Ready,
+   526	                Upload::Loading(_) => FileCardState::Uploading,
+   527	                Upload::Failed { .. } => FileCardState::Error,
+   528	            };
+   529	            let meta = if item.detail.is_empty() {
+   530	                file_card_meta(self.locale, name, item.bytes.unwrap_or(0.), state)
+   531	            } else {
+   532	                item.detail.clone()
+   533	            };
+   534	            frame = frame
+   535	                .child(
+   536	                    div()
+   537	                        .size(px(28.))
+   538	                        .flex_none()
+   539	                        .flex()
+   540	                        .items_center()
+   541	                        .justify_center()
+   542	                        .child(if state == FileCardState::Uploading {
+   543	                            div()
+   544	                                .flex()
+   545	                                .items_center()
+   546	                                .justify_center()
+   547	                                .text_color(p.alias_label_tertiary)
+   548	                                .child(icon("loading-outline").size(20.))
+   549	                        } else {
+   550	                            let kind = classify_file_type(name);
+   551	                            let color = match kind {
+   552	                                FileType::Code | FileType::Html | FileType::Markdown => {
+   553	                                    p.static_deepseek_500
+   554	                                }
+   555	                                FileType::Excel => p.static_green_500,
+   556	                                FileType::Image | FileType::Video => rgb(0x8b76f6),
+   557	                                FileType::Pdf => p.static_red_600,
+   558	                                FileType::Ppt => p.static_amber_500,
+   559	                                FileType::Word => p.static_deepseek_450,
+   560	                                FileType::Other => p.static_neutral_bluish_300,
+   561	                            };
+   562	                            let glyph = match kind {
+   563	                                FileType::Code => "code-outline",
+   564	                                FileType::Excel => "data-outline",
+   565	                                FileType::Html => "globe-outline",
+   566	                                FileType::Image => "browse-outline",
+   567	                                FileType::Markdown => "wrap-lines-outline",
+   568	                                FileType::Pdf | FileType::Word | FileType::Other => {
+   569	                                    "paperclip-outline"
+   570	                                }
+   571	                                FileType::Ppt => "apps-add-outline",
+   572	                                FileType::Video => "play-outline",
+   573	                            };
+   574	                            div()
+   575	                                .size(px(28.))
+   576	                                .flex()
+   577	                                .items_center()
+   578	                                .justify_center()
+   579	                                .child(
+   580	                                    div()
+   581	                                        .w(px(22.))
+   582	                                        .h(px(28.))
+   583	                                        .rounded(px(5.))
+   584	                                        .bg(color)
+   585	                                        .flex()
+   586	                                        .items_center()
+   587	                                        .justify_center()
+   588	                                        .text_color(p.static_neutral_00)
+   589	                                        .child(icon(glyph).size(13.)),
+   590	                                )
+   591	                        }),
+   592	                )
+   593	                .child(
+   594	                    div()
+   595	                        .flex_1()
+   596	                        .min_w_0()
+   597	                        .py(px(8.))
+   598	                        .child(
+   599	                            truncated(name.to_owned())
+   600	                                .text_size(px(14.))
+   601	                                .line_height(px(22.))
+   602	                                .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+   603	                                .text_color(p.alias_label_primary),
+   604	                        )
+   605	                        .child(
+   606	                            truncated(meta)
+   607	                                .text_size(px(12.))
+   608	                                .line_height(px(15.))
+   609	                                .text_color(if state == FileCardState::Error {
+   610	                                    p.alias_state_error_primary
+   611	                                } else {
+   612	                                    p.alias_label_tertiary
+   613	                                }),
+   614	                        ),
+   615	                );
+   616	        }
+   617	        if let Upload::Loading(progress) = item.upload {
+   618	            let horizontal = if item.image { 8. } else { 12. };
+   619	            let bottom = if item.image { 6. } else { 5. };
+   620	            frame = frame.child(
+   621	                div()
+   622	                    .absolute()
+   623	                    .left(px(horizontal))
+   624	                    .right(px(horizontal))
+   625	                    .bottom(px(bottom))
+   626	                    .h(px(2.))
+   627	                    .rounded(px(1.))
+   628	                    .bg(p.specific_file_upload_track)
+   629	                    .child(
+   630	                        div()
+   631	                            .h_full()
+   632	                            .w(relative(
+   633	                                progress
+   634	                                    .filter(|value| value.is_finite())
+   635	                                    .unwrap_or(0.35)
+   636	                                    .clamp(0., 1.),
+   637	                            ))
+   638	                            .rounded(px(1.))
+   639	                            .bg(p.alias_brand_primary),
+   640	                    ),
+   641	            );
+   642	        }
+   643	        if retry || open {
+   644	            let label = if retry {
+   645	                self.label("file.retry", name)
+   646	            } else {
+   647	                message(self.locale, "image.openOriginal").into()
+   648	            };
+   649	            let action_id = item.id.clone();
+   650	            frame =
+   651	                interactive(frame, label, cx).on_click(cx.listener(move |this, _, window, cx| {
+   652	                    if retry {
+   653	                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+   654	                    } else {
+   655	                        this.open(action_id.clone(), window, cx);
+   656	                    }
+   657	                }));
+   658	        } else if refused && composer {
+   659	            frame = interactive(
+   660	                frame,
+   661	                item.refusal
+   662	                    .clone()
+   663	                    .unwrap_or_else(|| message(self.locale, "file.uploadFailed").to_owned())
+   664	                    .into(),
+   665	                cx,
+   666	            )
+   667	            .cursor_default();
+   668	        }
+   669	        let mut container = div()
+   670	            .id(ElementId::Name(id))
+   671	            .group(group.clone())
+   672	            .relative()
+   673	            .flex_none()
+   674	            .h(px(64.))
+   675	            .child(frame);
+   676	        if composer {
+   677	            let remove_id = item.id.clone();
+   678	            let label = self.label(
+   679	                if item.image {
+   680	                    "image.remove"
+   681	                } else {
+   682	                    "file.remove"
+   683	                },
+   684	                name,
+   685	            );
+   686	            let remove_offset = if item.image { 4. } else { 6. };
+   687	            container = container.child(
+   688	                interactive(
+   689	                    div()
+   690	                        .id("remove-attachment")
+   691	                        .absolute()
+   692	                        .top(px(remove_offset))
+   693	                        .right(px(remove_offset))
+   694	                        .size(px(18.))
+   695	                        .flex()
+   696	                        .items_center()
+   697	                        .justify_center()
+   698	                        .rounded_full()
+   699	                        .bg(if failed {
+   700	                            p.alias_state_error_primary
+   701	                        } else {
+   702	                            p.alias_button_contrast_fill
+   703	                        })
+   704	                        .text_color(if failed {
+   705	                            p.alias_label_on_color
+   706	                        } else {
+   707	                            p.alias_label_primary_inverted
+   708	                        })
+   709	                        .opacity(if failed { 1. } else { 0. })
+   710	                        .group_hover(group, |button| button.opacity(1.))
+   711	                        .child(icon("close-fill").size(12.)),
+   712	                    label,
+   713	                    cx,
+   714	                )
+   715	                .on_click(cx.listener(move |_, _, _, cx| {
+   734	        div()
+   735	            .absolute()
+   736	            .inset_0()
+   737	            .flex()
+   738	            .items_center()
+   739	            .justify_center()
+   740	            .bg(p.alias_bg_mask_drop)
+   741	            .child(
+   742	                div()
+   743	                    .flex()
+   744	                    .flex_col()
+   745	                    .items_center()
+   746	                    .px(px(40.))
+   747	                    .gap(px(16.))
+   748	                    .text_color(p.alias_label_primary)
+   749	                    .child(icon("paperclip-outline").size(84.))
+   750	                    .child(div().text_size(px(20.)).child(message(
+   751	                        self.locale,
+   752	                        if self.accepting {
+   753	                            "attachment.dropTitle"
+   754	                        } else {
+   755	                            "attachment.dropBlocked"
+   756	                        },
+   757	                    )))
+   758	                    .children(description.map(|text| {
+   759	                        div()
+   760	                            .text_size(px(14.))
+   761	                            .text_color(p.alias_label_tertiary)
+   762	                            .child(text)
+   763	                    })),
+   764	            )
+   765	    }
+   766	}
+   767	
+   768	/// Native message-image gallery. It owns the React `MessageImage` effect state,
+   769	/// resolves durable URLs through the injected loader, and delegates exact gallery
+   770	/// geometry/preview presentation to [`AttachmentView`].
+   771	pub struct MessageImageGallery {
+   772	    keys: Vec<String>,
+   773	    models: HashMap<String, MessageImageModel>,
+   774	    view: Entity<AttachmentView>,
+   775	    loader: Arc<dyn ImageLoader>,
+   776	    locale: Locale,
+   777	    align_end: bool,
+   778	    compact: bool,
+   779	    thumbnail: bool,
+   780	    _subscription: Subscription,
+   781	}
+   782	
+   783	impl MessageImageGallery {
+   784	    pub fn new(loader: Arc<dyn ImageLoader>, locale: Locale, cx: &mut Context<Self>) -> Self {
+   785	        let view = cx.new(|cx| {
+   786	            AttachmentView::new(
+   787	                Presentation::Gallery {
+   788	                    align_end: false,
+   789	                    tiles: false,
+   790	                },
+   791	                locale,
+   792	                cx,
+   793	            )

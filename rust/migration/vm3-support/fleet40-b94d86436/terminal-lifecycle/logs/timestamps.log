@@ -1,0 +1,17 @@
+artifact setup 2026-11-29T03:37:53Z
+evidence written 2026-11-29T03:46:30Z
+2026-11-29T03:52:11Z observed inactive stale lock owner=slash-enter-execution 93919 2026-11-29T03:48:27Z
+2026-11-29T03:52:22Z removing inactive stale lock owner=slash-enter-execution 93919 2026-11-29T03:48:27Z after pid check failed
+2026-11-29T03:58:32Z headless host supervisor launch
+2026-11-29T04:00:48Z lifecycle probe start
+probe_exit=0
+2026-11-29T04:00:52Z lifecycle probe end exit=0
+2026-11-29T04:01:22Z headless host restart launch
+2026-11-29T04:01:29Z postrestart probe start
+2026-11-29T04:01:29Z postrestart probe end exit=0
+2026-11-29T04:02:12Z lifecycle probe rerun start
+2026-11-29T04:02:15Z lifecycle probe rerun end exit=0
+2026-11-29T04:02:27Z headless host second restart launch
+2026-11-29T04:02:32Z postrestart probe complete
+2026-11-29T04:02:44Z lane runtime host stopped and /tmp scope removed pid=16121
+2026-11-29T04:05:21Z final artifacts validated result.json/evidence.md/runtime-summary.json

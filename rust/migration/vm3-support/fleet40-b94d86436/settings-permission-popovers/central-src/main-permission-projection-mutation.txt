@@ -1,0 +1,188 @@
+                    }
+                    this.project_permission_picker(cx);
+                    if this.permission_refresh_after_pending {
+                        this.permission_refresh_after_pending = false;
+                        this.refresh_permission_catalog(cx);
+                    }
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn request_permission_catalog(&mut self, cx: &mut Context<Self>) {
+        self.permission_refresh_after_pending = false;
+        if let Some(read) = self
+            .permission_directory
+            .connect(Some(self.permission_connection_generation))
+        {
+            self.spawn_permission_read(read, cx);
+        }
+    }
+
+    fn refresh_permission_catalog(&mut self, cx: &mut Context<Self>) {
+        if self.permission_directory.pending() {
+            self.permission_refresh_after_pending = true;
+            return;
+        }
+        if let Some(read) = self.permission_directory.changed() {
+            self.spawn_permission_read(read, cx);
+        }
+    }
+
+    fn project_permission_picker(&mut self, cx: &mut Context<Self>) {
+        let configured = self
+            .setting("permission", "defaultPreset")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let revision = self
+            .settings_values
+            .get("permission")
+            .and_then(|namespace| namespace.get("revision"))
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let catalog = self.permission_directory.value().cloned().or_else(|| {
+            self.permission_directory
+                .failure()
+                .map(|_| permission_domain::Catalog {
+                    session_options: Vec::new(),
+                    default_options: Vec::new(),
+                    default_preset: String::new(),
+                })
+        });
+        let locale = cx.global::<Catalog>().locale();
+        let writable = self.settings_writable;
+        self.permission_picker.update(cx, |picker, cx| {
+            picker.project(
+                catalog,
+                PermissionSurface::Settings {
+                    configured,
+                    revision,
+                    writable,
+                },
+                locale,
+                cx,
+            );
+        });
+    }
+
+    /// Current-session permission projection (`permissions.currentValue` in
+    /// the oracle). Absence means the capability is not composed and the
+    /// composer seat stays empty.
+    fn permission_session_current(&self, cx: &App) -> Option<String> {
+        self.runtime
+            .read(cx)
+            .session
+            .as_ref()?
+            .projections
+            .get("permissions")?
+            .get("currentValue")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    }
+
+    fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+        let Some(current) = self.permission_session_current(cx) else {
+            return;
+        };
+        let catalog = self.permission_directory.value().cloned();
+        let locale = cx.global::<Catalog>().locale();
+        self.permission_session_picker.update(cx, |picker, cx| {
+            picker.project(
+                catalog,
+                PermissionSurface::Session {
+                    current,
+                    locked,
+                    compact: false,
+                },
+                locale,
+                cx,
+            );
+        });
+    }
+
+    /// Session picks use the oracle's existing `/permission <preset>` command
+    /// writer rather than the settings mutation path used by the general
+    /// settings row.
+    fn select_session_permission_preset(
+        &mut self,
+        mutation: PermissionMutation,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            self.permission_session_picker.update(cx, |picker, cx| {
+                picker.settle(&mutation, cx);
+            });
+            return;
+        };
+        let picker_entity = self.permission_session_picker.clone();
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            let result = session
+                .command(format!("/permission {}", mutation.preset))
+                .await;
+            let failure = match result {
+                Ok(true) => None,
+                Ok(false) => Some("the host offers no /permission command".to_owned()),
+                Err(error) => Some(format!("{}: {}", error.code, error.message)),
+            };
+            let _ = picker_entity.update(cx, |picker, cx| {
+                picker.settle(&mutation, cx);
+            });
+            if let Some(failure) = failure {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    runtime.error = Some(format!("permission switch failed: {failure}"));
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn select_permission_preset(&mut self, mutation: PermissionMutation, cx: &mut Context<Self>) {
+        if !self.settings_writable {
+            self.permission_picker.update(cx, |picker, cx| {
+                picker.settle(&mutation, cx);
+            });
+            return;
+        }
+        self.permission_error = None;
+        let args = permission_mutation_args(&mutation);
+        let bridge = self.host_bridge.clone();
+        cx.spawn(async move |entity, cx| {
+            let result = bridge.rpc_local_object("settings/mutate", args).await;
+            let _ = entity.update(cx, |this, cx| {
+                this.permission_picker.update(cx, |picker, cx| {
+                    picker.settle(&mutation, cx);
+                });
+                match result {
+                    Ok(value)
+                        if value.get("ns").and_then(Value::as_str) == Some("permission")
+                            && Self::wire_json_allowed(&value) =>
+                    {
+                        this.permission_error = None;
+                        this.settings_error = None;
+                        this.accept_settings_namespace(value, cx);
+                    }
+                    Ok(value) => {
+                        this.permission_error = Some(if Self::wire_json_allowed(&value) {
+                            "settings/mutate returned the wrong settings namespace".into()
+                        } else {
+                            "settings/mutate exceeded the shell memory budget".into()
+                        });
+                    }
+                    Err(error) => {
+                        this.permission_error =
+                            Some(HarnessShell::bounded_text(&error.message, 4 * 1024));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn wire_json_within_budget(value: &Value, nodes: &mut usize, text: &mut usize) -> bool {
+        const NODE_BUDGET: usize = 20_000;
+        const TEXT_BUDGET: usize = 2 * 1024 * 1024;

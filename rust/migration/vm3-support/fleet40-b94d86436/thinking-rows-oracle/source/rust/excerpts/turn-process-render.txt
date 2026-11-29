@@ -1,0 +1,79 @@
+   323	pub fn render_turn_process_footer(
+   324	    input: &TurnProcessPresentation<'_>,
+   325	    open: bool,
+   326	    on_toggle: Option<UiAction>,
+   327	    locale: Locale,
+   328	    cx: &App,
+   329	) -> AnyElement {
+   330	    let Some(content) = turn_process_footer_content(input, locale) else {
+   331	        return div().into_any_element();
+   332	    };
+   333	    let p = cx.theme().palette;
+   334	    let mut duration_font = dsh_ui_prelude::gpui::font(cx.theme().typography.code_family.clone());
+   335	    duration_font.features =
+   336	        dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
+   337	    let mut label = div()
+   338	        .flex()
+   339	        .flex_row()
+   340	        .items_center()
+   341	        .min_w_0()
+   342	        .overflow_hidden()
+   343	        .whitespace_nowrap()
+   344	        .text_ellipsis()
+   345	        .child(content.label);
+   346	    for part in content.duration_parts {
+   347	        let part_text = part.text;
+   348	        label = label.child(
+   349	            div()
+   350	                .when(part.numeric, |d| d.font(duration_font.clone()))
+   351	                .child(part_text),
+   352	        );
+   353	    }
+   354	    let delta = cx.theme().typography.delta();
+   355	    let mut row = div()
+   356	        .flex()
+   357	        .flex_row()
+   358	        .items_center()
+   359	        .h_full()
+   360	        .text_size(px(cx.theme().typography.content_font_size))
+   361	        .line_height(px(24.0 + delta))
+   362	        .text_color(p.alias_label_tertiary)
+   363	        .child(label);
+   364	    if content.can_collapse {
+   365	        // The oracle keeps one chevron-down asset and rotates it 180° while open.
+   366	        let chevron = dsh_ui_prelude::gpui::svg()
+   367	            .path(dsh_ui_prelude::icons::icon_asset_path(
+   368	                "chevron-down-outline",
+   369	                dsh_ui_prelude::icons::IconWeight::Regular,
+   370	            ))
+   371	            .size(px(14.0))
+   372	            .text_color(p.alias_label_tertiary)
+   373	            .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+   374	                dsh_ui_prelude::gpui::radians(if open { std::f32::consts::PI } else { 0.0 }),
+   375	            ));
+   376	        row = row.child(div().flex_none().ml(px(4.0)).child(chevron));
+   377	    }
+   378	    let row: AnyElement = if content.can_collapse {
+   379	        if let Some(action) = on_toggle {
+   380	            row.hover(move |style| style.text_color(p.alias_label_secondary))
+   381	                .id("turn-process-footer")
+   382	                .cursor_pointer()
+   383	                .focusable()
+   384	                .tab_index(0)
+   385	                .on_click(move |_, window, cx| action(window, cx))
+   386	                .into_any_element()
+   387	        } else {
+   388	            row.into_any_element()
+   389	        }
+   390	    } else {
+   391	        row.into_any_element()
+   392	    };
+   393	    div()
+   394	        .w_full()
+   395	        .h(px(33.0 + delta))
+   396	        .pb(px(8.0))
+   397	        .border_b(px(0.5))
+   398	        .border_color(p.alias_border_l2)
+   399	        .child(row)
+   400	        .into_any_element()
+   401	}

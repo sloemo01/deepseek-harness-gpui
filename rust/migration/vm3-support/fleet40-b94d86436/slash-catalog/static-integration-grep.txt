@@ -1,0 +1,24 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n "InputTriggerController::new\\|menu_reduce\\|seed_groups" b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- "rust/apps/**" "rust/crates/client/**"
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:520:pub fn seed_groups(state: &MenuState, sources: &[(String, bool)]) -> MenuState {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:593:pub fn menu_reduce(state: &MenuState, event: MenuEvent) -> MenuState {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:900:    /// Seed data accepted by [`seed_groups`].
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1279:            menu.set(seed_groups(&menu.snapshot(), &seed));
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1316:        menu.set(seed_groups(&menu.snapshot(), &seed));
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1827:        let next = menu_reduce(&menu.snapshot(), event);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1879:        menu_reduce(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1880:            &seed_groups(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1930:        state = menu_reduce(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1945:        state = menu_reduce(&state, MenuEvent::Move { dir: 1 });
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1953:        state = menu_reduce(&state, MenuEvent::Move { dir: -1 });
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1966:        let stale = menu_reduce(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1975:        state = menu_reduce(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1983:        state = menu_reduce(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1998:        state = menu_reduce(
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:2006:        state = menu_reduce(&state, MenuEvent::Hit(Some(hit("g"))));
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:2114:            controller: InputTriggerController::new("s1", registry, mutations, spawner),
+
+$ git grep PopupSelectController production usage
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-commands/src/units/u144b/mod.rs:373:pub struct PopupSelectController {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-commands/src/units/u144b/mod.rs:380:impl PopupSelectController {
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-commands/src/units/u144b/mod.rs:874:            let mut controller = PopupSelectController::new(deps);
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/client/ui-commands/src/units/u144b/mod.rs:921:            let mut controller = PopupSelectController::new(deps);

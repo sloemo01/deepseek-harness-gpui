@@ -1,0 +1,17 @@
+ 17380	            .h_full();
+ 17381	            div()
+ 17382	                .flex()
+ 17383	                .flex_col()
+ 17384	                .flex_1()
+ 17385	                .min_h_0()
+ 17386	                .child(list_scroll_area(
+ 17387	                    &self.transcript_list,
+ 17388	                    Elevation::L1,
+ 17389	                    transcript_list,
+ 17390	                    cx,
+ 17391	                ))
+ 17392	                .child(
+ 17393	                    div()
+ 17394	                        .when(shell_phase == ConversationShellPhase::Settling, |seat| {
+ 17395	                            seat.invisible()
+ 17396	                        })

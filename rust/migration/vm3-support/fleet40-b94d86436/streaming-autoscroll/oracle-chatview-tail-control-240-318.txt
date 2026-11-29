@@ -1,0 +1,79 @@
+   240	          activeTurn={scroll.activeTurn}
+   241	          busyTurn={scroll.busyTurn}
+   242	          onNavigate={scroll.navigateToTurn}
+   243	          t={t}
+   244	        />
+   245	      )}
+   246	      <ChatAside renderSlot={renderSlot} />
+   247	      <div className={css.root} data-chat-following-tail={scroll.followingTail ? '' : undefined}>
+   248	        <div ref={scroll.listRef} className={css.scroll}>
+   249	          <div ref={scroll.columnRef} className={css.column} data-chat-flow=""
+   250	            data-chat-motion={deferCompletedTurns && scroll.initialized
+   251	              && (running || motionTail || pendingInputs.length > 0) ? '' : undefined}>
+   252	            {openState === 'loading' && <div className={css.hint}>{t('chat.loadingHistory')}</div>}
+   253	            {openState === 'error' && openError !== null && (
+   254	              <div className={css.openError}>
+   255	                {t('chat.loadError', { message: openError.message, code: openError.code })}
+   256	              </div>
+   257	            )}
+   258	            {(hasMore || historyWasPartial) && (
+   259	              <div className={css.older} ref={scroll.historyEdgeRef} data-chat-history={historyLoadStatus}>
+   260	                <button type="button" disabled={!hasMore}
+   261	                  onClick={scroll.loadEarlier}>
+   262	                  {([
+   263	                    ['more', t('chat.loadOlder')],
+   264	                    ['loading', t('chat.loadingOlder')],
+   265	                    ['processing', t('chat.processingOlder')],
+   266	                    ['error', t('chat.retryOlder')],
+   267	                    ['start', t('chat.historyStart')],
+   268	                  ] as const).map(([state, label]) => {
+   269	                    const current = !hasMore ? 'start' : loadingOlder ? 'loading'
+   270	                      : historyLoadStatus === 'error' ? 'error'
+   271	                        : scroll.historyInputHeld ? 'more'
+   272	                          : scroll.historyProcessing ? 'processing' : 'more'
+   273	                    return <span key={state} aria-hidden={state !== current}
+   274	                      className={state === current ? undefined : css.historyHidden}>{label}</span>
+   275	                  })}
+   276	                </button>
+   277	              </div>
+   278	            )}
+   279	            <MarkdownDelegateProvider
+   280	              getTriggerProps={getMarkdownTriggerProps}
+   281	              openFile={requestOpenFile}
+   282	              openExternalLink={openExternalLink}
+   283	              fileImages={fileImages}
+   284	              renderCode={renderCode}
+   285	            >
+   286	              {renderSlot('conversation.chat.flow', {
+   287	                entries, pendingInputs, lastInputTurn, deferCollapse,
+   288	                cwd, openFile: requestOpenFile, inspectCall, forkAt, loadImage,
+   289	              }, { hookContext: flowContext })}
+   290	            </MarkdownDelegateProvider>
+   291	            <div ref={interactionSurfaceRef} className={css.textInteraction} data-text-interaction-surface=""
+   292	              aria-hidden={textInteraction.active === null}>
+   293	              {textInteraction.active !== null && renderSlot('conversation.chat.text-interaction', {
+   294	                trigger: textInteraction.active.trigger, readText: textInteraction.readText,
+   295	                dismiss: textInteraction.dismiss, clearSelection: textInteraction.clearSelection,
+   296	              }, { entryKey: textInteraction.active.id })}
+   297	            </div>
+   298	            {/* No pending placeholders: questions (ui-user-questions) and approvals
+   299	                (ApprovalPanel) both take over the composer, so a flow card would
+   300	                double-render the same wait. */}
+   301	          </div>
+   302	          {/* Fold room is reclaimed by viewport scroll, content-growth, and display-mode policies. */}
+   303	          <div className={css.turnSpacer} data-chat-turn-spacer aria-hidden="true" />
+   304	        </div>
+   305	      </div>
+   306	      {!scroll.followingTail && (
+   307	        <div className={css.toBottomSlot}>
+   308	          <button
+   309	            type="button"
+   310	            className={css.toBottom}
+   311	            aria-label={t('chat.toBottom')}
+   312	            onClick={scroll.returnToBottom}
+   313	          >
+   314	            <IconChevronDownOutlineRegular size={16} />
+   315	          </button>
+   316	        </div>
+   317	      )}
+   318	      {fileOpenError !== null && (

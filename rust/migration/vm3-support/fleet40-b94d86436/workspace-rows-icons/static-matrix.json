@@ -1,0 +1,143 @@
+{
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "source_scope": "static exact central-commit Rust extracts versus oracle checkout files",
+  "checks": [
+    {
+      "id": "icon-artwork-folder-chevron-actions",
+      "status": "pass",
+      "oracle": "ui-primitives/src/icons/artwork.ts lines 28,35,42,85-86,108,117; generated regular stroke=1",
+      "rust": "icon-artwork-comparison.txt; rust/crates/ui-prelude/src/generated/icons.rs at central commit",
+      "note": "All compared row glyph SVGs are byte-identical after substituting regular strokeWidth=1; default artwork sizes match."
+    },
+    {
+      "id": "folder-open-close-selection",
+      "status": "pass",
+      "oracle": "Rows.tsx:228-230 selects IconFolderOpenRegular when expanded, IconFolderCloseRegular otherwise",
+      "rust": "rust-u165c-view.rs:1625-1629 selects folder-open/folder-close the same way",
+      "note": "Expansion-to-folder glyph selection matches."
+    },
+    {
+      "id": "folder-active-color-rule",
+      "status": "fail",
+      "oracle": "Rows.tsx:204 uses containsCurrentDescendant || (group.expanded && group.containsCurrent)",
+      "rust": "rust-u165c-view.rs:1630-1634 uses group.contains_current || contains_current_descendant",
+      "note": "A collapsed workspace directly containing the current session is blue in Rust but not in the oracle."
+    },
+    {
+      "id": "row-height-leading-slot",
+      "status": "pass",
+      "oracle": "Rows.module.css:111-124 row height 32px; :132-140 leading slot 16x20",
+      "rust": "rust-u165c-view.rs:232-235 ROW_HEIGHT=32; :1121-1134 and :1635-1643 use 16x20 slots",
+      "note": "Base row height and leading-slot box match."
+    },
+    {
+      "id": "hover-folder-to-chevron-and-actions-reveal",
+      "status": "fail",
+      "oracle": "Rows.module.css:156-162 hover swaps folder for chevron; :266-270 reveals project actions; Rows.tsx:231-257 renders those controls",
+      "rust": "rust-u165c-view.rs:1649-1668 and 1693-1699 use .hidden() then only set visibility=Visible on group hover",
+      "note": "GPUI .hidden() is display:none (gpui-api-semantics.txt); no display/flex is restored on hover, so the chevron and workspace action strip never appear."
+    },
+    {
+      "id": "expanded-chevron-size-rotation-motion",
+      "status": "fail",
+      "oracle": "artwork.ts:42 triangle-right-fill default size 14; Rows.tsx:231-233 applies no size override; Rows.module.css:164-171 rotates 90deg with a 150ms transition",
+      "rust": "rust-u165c-view.rs:1663-1668 renders size 16 and radians(if expanded { 90.0 } else { 0.0 }) with no transition",
+      "note": "GPUI radians() wraps a raw radian value; 90 radians is equivalent to about 116.62deg, not 90deg."
+    },
+    {
+      "id": "tree-indent-and-section-spacing",
+      "status": "fail",
+      "oracle": "WorkspaceBrowser.tsx:520 puts depth*12px in --dsh-workspace-indent on the whole group section; Rows.module.css:11 inherits it in both row types; WorkspaceBrowser.module.css:467-468 applies 4px only between sibling group sections",
+      "rust": "rust-u165c-view.rs:1413-1418 gives even the first root section mt=4; :1471-1474 passes depth+1 to session rows; :1574-1576 and :1103-1105 compute row padding from those differing depths",
+      "note": "Rust sessions are indented one extra 12px level relative to their workspace header, and the first group receives a top margin the oracle does not have."
+    },
+    {
+      "id": "session-row-base-geometry",
+      "status": "fail",
+      "oracle": "Rows.module.css:1-16 shared radius-md(12px), padding 0 8px, paint-inset border/background-clip; :123-130 session gap 0 and title margin 0 12px 0 label-gap",
+      "rust": "rust-u165c-view.rs:1097-1107 uses radius::SM(8px), pr=9, gap=6; :1135-1139 title mr=6; no paint-inset border/background-clip equivalent",
+      "note": "Session row shape and text/action spacing do not match the oracle geometry."
+    },
+    {
+      "id": "session-resting-trailing-content",
+      "status": "fail",
+      "oracle": "Rows.tsx:650-662 renders compact pending label or relative time, trailing seats, and one pinned indicator; Rows.module.css:287-297 lays out the resting strip",
+      "rust": "rust-u165c-view.rs:1135-1214 never reads updated_at and has no time/pending trailing label; it appends hardcoded pin/archive controls and then a second pin-fill indicator for pinned rows",
+      "note": "The resting row loses its timestamp/pending state and duplicates the pinned affordance."
+    },
+    {
+      "id": "session-hover-action-strip",
+      "status": "fail",
+      "oracle": "Rows.tsx:664-678 renders contextMenu.button first then sidebar.workspaces.session.row.action entries; Rows.module.css:303-324 hover/menu/keyboard focus swaps resting content for actions; :438-458 buttons are 24x24 with -4px margins and 14px glyphs; PinSession.tsx/ArchiveSession.tsx access-gate entries",
+      "rust": "rust-u165c-view.rs:1140-1201 hardcodes archive then pin as always-visible 20x20 buttons without negative margins, omits the context-menu ellipsis and slot composition, and performs no pin/archive access check",
+      "note": "The oracle hover action strip and its geometry are absent."
+    },
+    {
+      "id": "search-result-row-geometry",
+      "status": "fail",
+      "oracle": "Rows.module.css:32-48 search rows are column flex, min-height 48, radius-lg(16), padding 4px 9px after paint inset; :60-109 title line and metadata line have separate roles/sizes",
+      "rust": "rust-u165c-view.rs:2401-2465 makes one row flex with radius::SM(8), px=12, py=6, and places workspace text on the title line; snippet is a secondary text child",
+      "note": "Search result session rows do not reproduce the oracle two-line geometry."
+    },
+    {
+      "id": "drag-insert-marker-chevron",
+      "status": "fail",
+      "oracle": "Rows.module.css:354-394 and browser-styles.client.spec.ts:100-119 require a 12px strip with two diagonal chevron strokes joined to a 2px rule",
+      "rust": "rust-u165c-view.rs:1344-1358 explicitly draws only a 2px bar because GPUI lacks multi-gradient paint",
+      "note": "The leading chevron half of the insertion marker is missing."
+    }
+  ],
+  "icon_results": {
+    "folder-close": {
+      "oracle_size": 16,
+      "rust_size": 16,
+      "regular_svg_exact_match": true
+    },
+    "folder-open": {
+      "oracle_size": 16,
+      "rust_size": 16,
+      "regular_svg_exact_match": true
+    },
+    "triangle-right-fill": {
+      "oracle_size": 14,
+      "rust_size": 14,
+      "regular_svg_exact_match": true
+    },
+    "ellipsis-outline": {
+      "oracle_size": 16,
+      "rust_size": 16,
+      "regular_svg_exact_match": true
+    },
+    "new-chat-outline": {
+      "oracle_size": 16,
+      "rust_size": 16,
+      "regular_svg_exact_match": true
+    },
+    "pin-fill": {
+      "oracle_size": 16,
+      "rust_size": 16,
+      "regular_svg_exact_match": true
+    },
+    "pin-outline": {
+      "oracle_size": 16,
+      "rust_size": 16,
+      "regular_svg_exact_match": true
+    },
+    "archive-outline": {
+      "oracle_size": 20,
+      "rust_size": 20,
+      "regular_svg_exact_match": true
+    },
+    "unarchive-outline": {
+      "oracle_size": 20,
+      "rust_size": 20,
+      "regular_svg_exact_match": true
+    }
+  },
+  "counts": {
+    "pass": 3,
+    "fail": 9,
+    "partial": 0
+  }
+}

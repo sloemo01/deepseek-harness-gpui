@@ -1,0 +1,9 @@
+{
+  "lane": "memory-base-light",
+  "status": "fail",
+  "summary": "Fresh release binary at exact central commit b94d86436: base steady-state process-tree RSS ~336 MiB (shell dsh-gpui 87.7 + host dsh 51.2 + node bridge worker ~150-198 MiB) vs 150 MiB budget — FAIL at 2.24x. Light use adds no memory (peak 336.7 = quiescent level, declining to 290 MiB). Quiescent growth +0.6 MiB/60s PASS, backend ready PASS, process-tree cleanup exact PASS. Second defect: first-boot npm install typescript@6.0.3 + sherpa-onnx-node install inside the app tree spikes transient RSS to 952.5 MiB and writes ~1.0 GiB node_modules into the fresh profile. Closes the standing release-build measurement gap from V9 validation. 2 defects (both P1).",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/memory-base-light",
+  "defect_count": 2,
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z"
+}

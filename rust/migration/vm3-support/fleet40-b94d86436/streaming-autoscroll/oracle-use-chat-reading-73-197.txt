@@ -1,0 +1,125 @@
+    73	  /** Release bottom follow and pending sampling for an explicit navigation. */
+    74	  pauseFollowing(): void {
+    75	    this.cancelPending()
+    76	    this.publish({ ...this.state, followingTail: false })
+    77	  }
+    78	
+    79	  /**
+    80	   * Land at the current floor and clear saved reader position.
+    81	   * @param behavior - immediate positioning, or one native animation when the reader's own input moved the tail.
+    82	   */
+    83	  followTail(behavior: 'instant' | 'smooth' = 'instant'): void {
+    84	    const landing = this.viewport.scrollToBottom(this.follow, behavior)
+    85	    if (landing === null) return
+    86	    this.cancelPending()
+    87	    this.commit(landing, true, this.viewport.latestTurn)
+    88	  }
+    89	
+    90	  /**
+    91	   * Follow the tail on the active fold's animation clock.
+    92	   * @param input - whether the reader's own input requests the landing rather than a content change.
+    93	   * @returns whether a fold batch owns the tail movement instead of a separate scroll animation.
+    94	   */
+    95	  followInputFold(input: boolean): boolean {
+    96	    this.cancelPending()
+    97	    return this.viewport.followInputFold(this.follow, input)
+    98	  }
+    99	
+   100	  /**
+   101	   * Let fold batches read follow intent and commit their tail landings.
+   102	   * @returns a disposer that disconnects this reading policy from the viewport.
+   103	   */
+   104	  bindFolds(): () => void {
+   105	    return this.viewport.bindReader({
+   106	      follow: this.follow,
+   107	      landedAtTail: (landing) => {
+   108	        this.cancelPending()
+   109	        this.commit(landing, true, this.viewport.latestTurn)
+   110	      },
+   111	      pending: () => this.pending,
+   112	    })
+   113	  }
+   114	
+   115	  /** Stop a native follow animation where it is; the next sampled position decides follow intent. */
+   116	  interruptFollow(): void {
+   117	    this.viewport.interruptFollow(this.follow)
+   118	  }
+   119	
+   120	  /** Restore the Session's semantic position, or follow the tail when none is saved. */
+   121	  restore(): void {
+   122	    const saved = this.store.read()
+   123	    if (saved === null) { this.followTail(); return }
+   124	    const landing = this.viewport.restore(saved)
+   125	    if (landing === null) return
+   126	    this.cancelPending()
+   127	    const following = this.follow.nearBottom(landing.metrics)
+   128	    this.commit(landing, following, following ? this.viewport.latestTurn : this.state.activeTurn, following)
+   129	    if (!this.state.followingTail && landing.position === null) {
+   130	      const position = this.viewport.capturePosition()
+   131	      if (position !== null) this.store.save(position)
+   132	    }
+   133	    this.refreshActiveTurn()
+   134	  }
+   135	
+   136	  /**
+   137	   * Adopt a known landing without rediscovering its anchor.
+   138	   * @param landing - measured navigation result that replaces pending reader input.
+   139	   */
+   140	  acceptNavigation(landing: ViewportLanding): void {
+   141	    this.cancelPending()
+   142	    const following = this.follow.nearBottom(landing.metrics)
+   143	    this.commit(landing, following, landing.turn ?? (following ? this.viewport.latestTurn : this.state.activeTurn))
+   144	  }
+   145	
+   146	  /**
+   147	   * Retain reading policy while history changes the anchor's geometry.
+   148	   * @param landing - compensated position that retains the current reading policy.
+   149	   */
+   150	  preservePosition(landing: ViewportLanding): void {
+   151	    this.cancelPending()
+   152	    this.commit(landing, this.state.followingTail, this.state.activeTurn)
+   153	  }
+   154	
+   155	  /**
+   156	   * Handle pinned layout movement and reader arrivals at the floor immediately.
+   157	   * @param scroll - attributed scroll delivery; other reader movement remains pending until sampled.
+   158	   */
+   159	  readonly onScroll = (scroll: ViewportScroll): void => {
+   160	    // Native follow animation progress is not reader movement; scrollend settles it.
+   161	    if (this.follow.animating) return
+   162	    if ((!scroll.movedByReader && this.state.followingTail)
+   163	      || (scroll.movedByReader && Math.abs(scroll.metrics.top - scroll.metrics.floor) < 1)) {
+   164	      this.followTail()
+   165	      this.sampled?.({ position: null, movedByReader: scroll.movedByReader, followingTail: true })
+   166	      return
+   167	    }
+   168	    this.sampleTimer ??= window.setTimeout(this.flushSample, SCROLL_SAMPLE_INTERVAL_MS)
+   169	  }
+   170	
+   171	  /**
+   172	   * Settle pending reader movement; only the outer scroller can finish its native follow animation.
+   173	   * @param outer - whether the event belongs to the outer scroller rather than a process body.
+   174	   */
+   175	  readonly onScrollEnd = (outer = true): void => {
+   176	    if (this.follow.animating) {
+   177	      if (!outer) return
+   178	      const scroll = this.viewport.readScroll()
+   179	      if (scroll === null) return
+   180	      if (this.follow.settle(scroll.metrics)) {
+   181	        this.followTail()
+   182	        return
+   183	      }
+   184	      this.viewport.acknowledge(scroll.metrics)
+   185	      this.publish({ ...this.state, followingTail: false })
+   186	      this.refreshActiveTurn()
+   187	      return
+   188	    }
+   189	    this.flushSample()
+   190	  }
+   191	
+   192	  /** Reconcile a layout change without overriding unsampled reader input. */
+   193	  onResize(): void {
+   194	    if (this.pending) return
+   195	    if (this.state.followingTail) this.followTail()
+   196	    else this.refreshActiveTurn()
+   197	  }

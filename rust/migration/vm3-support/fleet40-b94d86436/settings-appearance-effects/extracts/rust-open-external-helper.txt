@@ -1,0 +1,16 @@
+   456	/// Route external links to the browser sidebar only when the persisted choice
+   457	/// is Sidebar and a browser tab implementation is registered.
+   458	pub fn open_external_link(
+   459	    host: &dyn ChatHostActions,
+   460	    link_opening: LinkOpening,
+   461	    browser_available: bool,
+   462	    url: &str,
+   463	) -> &'static str {
+   464	    if link_opening == LinkOpening::Sidebar && browser_available {
+   465	        host.open_browser_tab(url);
+   466	        "sidebar"
+   467	    } else {
+   468	        host.open_external_os(url);
+   469	        "external"
+   470	    }
+   471	}

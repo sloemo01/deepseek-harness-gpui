@@ -1,0 +1,151 @@
+{
+  "lane": "right-sidebar-panels",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "central_commit_timestamp": "2026-11-28T19:33:28-08:00",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/right-sidebar-panels",
+  "generated_at": "2026-11-29T04:17:30Z",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "binary_sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+  "binary_mtime": "2026-11-29T03:47:29.457166Z",
+  "launch_timestamp": "2026-11-29T04:14:51.102369Z",
+  "screenshot_timestamp": "2026-11-29T04:15:10.766520Z",
+  "runtime_status": "completed-limited: manifest-verified fresh dsh-gpui launched, backend Ready, isolated workspace/session opened, right-sidebar Start guide and interactive bash prompt captured. Runtime probe used the minimal native runtime because the shared immutable legacy payload cache had been cleaned before the second drive; mutable runtime state was deleted. Browser/missing/unknown states remain statically proven defects, not runtime-soaked.",
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "RSP-001",
+      "severity": "critical",
+      "surface": "right sidebar Browser access / More tools",
+      "status": "fail",
+      "oracle": "packages/client/ui-sidebar-browser/src/client/definition.tsx:15-26 registers kind `browser`, `multiple: true`, and guide card `new`; packages/client/ui-sidebar-browser/src/client/index.ts:46-65 registers `browser.new` primary+T; packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-160 displays visible registered guide entries.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:14007-14100 renders only Files and Terminal guide cards; line 14154 constructs `let menu_entries: [SidebarMenuEntry<'_>; 0] = []`; lines 14161-14166 contain unreachable browser open dispatch; keybindings at 18096-18098/18152-18154 bind secondary-t to NewTerminal and include no browser.new binding.",
+      "reproduction": "Fresh native GPUI session \u2192 open right sidebar Start guide. Oracle shows a Browser guide card and browser.new shortcut; Rust shows only Workspace files/New terminal/More tools, and More tools is populated from an empty entries array, so Browser cannot be opened from product UI.",
+      "evidence": "excerpts/rust-main-right-guide-and-menu.txt; excerpts/rust-main-keybindings.txt; excerpts/oracle-browser-definition.txt; excerpts/oracle-browser-shortcut.txt; logs/static-checks.log",
+      "runtime_evidence": "screenshots/01-start-guide.png at 2026-11-29T04:15:00.650667Z: fresh Rust Start guide visibly contains Workspace files, New terminal, and More tools only; no Browser card appears."
+    },
+    {
+      "id": "RSP-002",
+      "severity": "critical",
+      "surface": "right sidebar Browser page panel/loading and missing content states",
+      "status": "fail",
+      "oracle": "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:62-70 mounts a real page carrier into the viewport and lines 116-128 place that viewport plus start/loading placeholders; IframeImpl.ts:84-89 sends every navigation request to the presentation; ElectronWebViewImpl.ts:52-85 creates/loads a real webview guest.",
+      "rust": "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:64-69 explicitly says MemoryBrowserFrame does not render web content; lines 214-221 only push generation-tagged pending requests. rust/apps/dsh-gpui/src/main.rs and u169b/view.rs contain no consumer of `pending_requests` and no calls to `handle_loaded`/`handle_load_failed` (logs/static-checks.log); view.rs:280-303 renders an empty native viewport that can only show the loading string.",
+      "reproduction": "If a Browser tab is restored or opened programmatically, enter `example.com` and submit. Oracle loads the page and clears loading through carrier load events; Rust leaves a blank viewport/loading state forever because no carrier consumes requests or reports completion.",
+      "evidence": "excerpts/rust-browser-frame-no-renderer.txt; excerpts/rust-browser-empty-viewport.txt; excerpts/oracle-browser-body.txt; logs/static-checks.log",
+      "runtime_evidence": "not directly reachable in product UI because RSP-001 blocks Browser opening; static carrier evidence is decisive."
+    },
+    {
+      "id": "RSP-003",
+      "severity": "major",
+      "surface": "right sidebar terminal missing-terminal state",
+      "status": "fail",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45 returns a dedicated centered missingTerminal state with terminal artwork, role=alert message, and primary New terminal button.",
+      "rust": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:263-303 implements that state in TerminalBodyView, but `TerminalBodyView` is never referenced by rust/apps/dsh-gpui/src/main.rs (logs/static-checks.log). The integrated path has no `missingTerminal`/`MissingTerminal` match and instead renders generic terminal rows/status at main.rs:13407-13645 plus an error footer at 13646-13659.",
+      "reproduction": "Open a terminal tab, then remove/kill its backing terminal or restore a tab whose terminal id no longer exists so the controller reports missingTerminal. Oracle shows the centered missing-terminal recovery state; Rust falls through to a blank/stale terminal screen plus footer error and lacks the oracle primary New terminal recovery layout.",
+      "evidence": "excerpts/rust-main-terminal-render.txt; excerpts/rust-terminal-standalone-missing-state.txt; excerpts/oracle-terminal-missing-and-fit.txt; logs/static-checks.log",
+      "runtime_evidence": "not runtime exercised; reproducing requires missing/restored unknown tab state. Static oracle/source mismatch is decisive."
+    },
+    {
+      "id": "RSP-004",
+      "severity": "major",
+      "surface": "right sidebar unknown content and empty-pane states",
+      "status": "fail",
+      "oracle": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx:231-248 documents and renders `tab.unavailable` for a kind with no registrant; lines 359-369 delegate empty panes to DockLayout with labels, while locales.ts:78 and :93 define `Empty pane` and `Nothing here can view this kind of content yet.`",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:13775-13786 handles only files/browser specially; the final `else` at 13787-14225 renders the Start guide for every other condition, including an unknown plugin tab kind and `active_tab_kind == None` when a pane has no active tab.",
+      "reproduction": "Restore/open a right-sidebar tab whose plugin kind is absent, or close all tabs in one split pane. Oracle shows the unavailable/empty-pane state; Rust incorrectly shows the Start guide, making missing content look like a valid guide tab.",
+      "evidence": "excerpts/rust-main-sidebar-fallthrough-and-shell-menu.txt; excerpts/oracle-sidebar-unavailable.txt; excerpts/oracle-sidebar-locales.txt",
+      "runtime_evidence": "not runtime exercised; reproducing requires missing/restored unknown tab state. Static oracle/source mismatch is decisive."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "check": "Browser guide card visible and Browser reachable through guide/menu/shortcut",
+      "status": "fail",
+      "defect": "RSP-001",
+      "note": "Runtime screenshot screenshots/01-start-guide.png visually confirms only Workspace files/New terminal/More tools in the Rust Start guide; oracle registers a Browser guide entry and browser.new shortcut."
+    },
+    {
+      "check": "Browser panel mounts a real web carrier, loads URLs, completes loading, renders content",
+      "status": "fail",
+      "defect": "RSP-002"
+    },
+    {
+      "check": "Browser restore/invalid-address chrome static copy exists",
+      "status": "static-partial",
+      "defect": null,
+      "note": "Toolbar/state chrome exists, but it is unreachable in a fresh UI and load completion is impossible because RSP-002."
+    },
+    {
+      "check": "Terminal missing-terminal recovery state",
+      "status": "fail",
+      "defect": "RSP-003"
+    },
+    {
+      "check": "Unknown tab kind fallback and empty pane copy",
+      "status": "fail",
+      "defect": "RSP-004"
+    },
+    {
+      "check": "Shell chooser loading/retry/empty/selection rows",
+      "status": "static-pass-runtime-unverified",
+      "defect": null,
+      "note": "Rust main.rs:13841-13948 mechanically mirrors oracle TerminalGuide.tsx:50-76. Runtime chevron click opened the terminal card before a menu capture (see runtime-actions.jsonl), so chooser rows remain interaction-unverified rather than failed."
+    },
+    {
+      "check": "Interactive shell prompt input, resizing, scrollback",
+      "status": "pass-runtime-input",
+      "defect": null,
+      "note": "Fresh binary opened bash terminals and screenshots/04-shell-prompt-echo.png shows echoed output RSP_SHELL_OK followed by a new bash-5.3 prompt. Resize/scrollback were not separately soaked."
+    }
+  ],
+  "commands": [
+    "git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:<path> | nl -ba, then small line-range excerpts retained under excerpts/",
+    "nl -ba /Users/devin/repos/deepseek-harness/<oracle-path>, then small line-range excerpts retained under excerpts/",
+    "rg static searches recorded in logs/static-checks.log",
+    "poll /Users/devin/dsh-fleet40-runtime/build-manifest.json once per minute (logs/manifest-poll.log)",
+    "sha256/stat verification of manifest binaries (logs/binary-verification.json)"
+  ],
+  "notes": [
+    "The parent checkout HEAD was 57a22bc1c9747bb065bf72aa8a7435697f503641, so validation used exact git-show blobs from b94d86436aaa20a324f00ddacd43788c1bc2ffb0 rather than stale working-tree files.",
+    "No product source files were edited; no commits/pushes/branch switches/worktrees/builds/dependency installs were performed.",
+    "Fleet manifest appeared at 2026-11-29T03:48:11Z; binary sha256 and size matched logs/binary-verification.json before launch.",
+    "GUI driving was serialized through /tmp/dsh40-ui-lock. Two stale locks were removed only after their owner/driver pids were verified dead; no active lock was stolen. See logs/ui-lock.log.",
+    "Runtime state used /tmp/dsh40-right-sidebar-runtime and was removed; runtime-summary.json records runtime_state_removed=true. The earlier APFS-cloned payload cache experiment was deleted before the final run, and no payload/node_modules/binary/cache copies remain in this artifact.",
+    "The final runtime used the minimal native runtime probe because /tmp/dsh40-stop-click/home/legacy-plugin-payload was no longer present. This is a fidelity caveat for broad Host behavior, but workspace creation, backend readiness, right-sidebar rendering, terminal creation, and shell input were all exercised in the fresh binary."
+  ],
+  "runtime": {
+    "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+    "binary": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui",
+    "binary_built_at": "2026-11-29T03:47:29Z",
+    "binary_verification": {
+      "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+      "size_bytes": 52269216,
+      "verified": true
+    },
+    "launched_at": "2026-11-29T04:14:51.102369Z",
+    "backend_ready": true,
+    "backend_wait_ended_at": "2026-11-29T04:14:52.976338Z",
+    "finished_at": "2026-11-29T04:15:13.109392Z",
+    "process_exit": 0,
+    "runtime_probe": "minimal-native-runtime",
+    "shared_legacy_payload_cache": false,
+    "runtime_state_removed": true,
+    "screenshot_timestamps": {
+      "screenshots/00-backend-ready-or-timeout.png": "2026-11-29T04:14:55.021800Z",
+      "screenshots/01-start-guide.png": "2026-11-29T04:15:00.650667Z",
+      "screenshots/02-shell-menu.png": "2026-11-29T04:15:03.853639Z",
+      "screenshots/03-terminal-open.png": "2026-11-29T04:15:06.841106Z",
+      "screenshots/03b-terminal-shortcut.png": "2026-11-29T04:15:08.656792Z",
+      "screenshots/04-shell-prompt-echo.png": "2026-11-29T04:15:10.766520Z"
+    },
+    "key_screenshots": {
+      "start_guide": "screenshots/01-start-guide.png",
+      "terminal_open": "screenshots/03b-terminal-shortcut.png",
+      "shell_prompt_echo": "screenshots/04-shell-prompt-echo.png"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+2026-11-29T04:20:34Z lock acquired and verified
+2026-11-29T04:20:34Z run start
+gate pid 29860
+2026-11-29T04:20:38Z shell pid detected: 29862
+2026-11-29T04:21:45Z measurement restart (lock already held)
+2026-11-29T04:21:45Z run start
+gate pid 30152
+2026-11-29T04:21:49Z shell pid detected: 30155
+2026-11-29T04:23:17Z light-use driving start
+driving gpui pid guess: 30155
+geometry: 160, 190, 1280, 820
+2026-11-29T04:23:23Z screenshot light-use-composer.png
+2026-11-29T04:23:29Z light-use driving end
+2026-11-29T04:24:40Z gate finished
+2026-11-29T04:25:38Z lock released

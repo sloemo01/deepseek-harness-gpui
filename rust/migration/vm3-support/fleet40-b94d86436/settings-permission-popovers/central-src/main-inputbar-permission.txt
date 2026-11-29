@@ -1,0 +1,111 @@
+            cancel_denied: false,
+            upload_denied: true,
+            file_intake_available: false,
+            uploads_pending: false,
+            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+            notice: None,
+            toast: None,
+            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+            session_present,
+            column_width: column,
+            user_width: None,
+            activity_expanded: false,
+            context_pressure: projections.context_pressure,
+            context_breakdown: projections.context_breakdown,
+        };
+        let permission_current = self.permission_session_current(cx);
+        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+        let permission_seat = self.permission_session_picker.clone();
+        let command_menu = if reference_trigger_open {
+            self.reference_menu
+                .borrow()
+                .clone()
+                .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+        } else if !command_menu_dismissed {
+            trigger_hit
+                .filter(|hit| {
+                    hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+                })
+                .and_then(|hit| {
+                    let session_id = self.runtime.read(cx).active_session_id.clone()?;
+                    let key = session_id.as_str();
+                    let loading = self.command_catalog_loading.contains(key)
+                        || self.skill_catalog_loading.contains(key);
+                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+                    if let Some(skills) = self.skill_catalog.get(key) {
+                        for skill in skills {
+                            if commands.iter().any(|command| command.name == skill.name) {
+                                continue;
+                            }
+                            let description = if skill.model_invocable {
+                                skill.description.clone()
+                            } else {
+                                format!(
+                                    "{} · {}",
+                                    skill_message(locale, SkillKey::UserOnly),
+                                    skill.description
+                                )
+                            };
+                            commands.push(NativeCommandDescriptor {
+                                name: skill.name.clone(),
+                                description,
+                                input: Some(NativeCommandInputDescriptor {
+                                    hint: String::new(),
+                                    attachments: false,
+                                }),
+                            });
+                        }
+                    }
+                    if !loading && commands.is_empty() {
+                        return None;
+                    }
+                    Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+                })
+        } else {
+            None
+        };
+        let command_menu = Rc::new(RefCell::new(command_menu));
+        let stats_renderer = stats_pills_dock_slot_renderer(
+            activity,
+            usage,
+            self.composer_stats_open,
+            self.composer_stats_dispatch.clone(),
+        );
+        self.composer.update(cx, |bar, cx| {
+            bar.update(
+                InputBarProps {
+                    facts,
+                    variant: if hero {
+                        InputBarVariant::Hero
+                    } else {
+                        InputBarVariant::Docked
+                    },
+                    language: language.into(),
+                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+                        if slot == InputBarSlot::Overlay && !locked {
+                            if let Some(menu) = command_menu.borrow_mut().take() {
+                                return Some(menu);
+                            }
+                        }
+                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+                            return Some(permission_seat.clone().into_any_element());
+                        }
+                        stats_renderer(slot, locked, viewport, cx)
+                    })),
+                },
+                cx,
+            );
+        });
+        self.composer.clone()
+    }
+
+    fn terminal_header_button(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let p = cx.theme().palette;
+        let label = terminal_copy(cx, "title", &[]);
+        div()
+            .id("conversation-terminal-toggle")
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(28.0))
+            .rounded(px(radius::MD))

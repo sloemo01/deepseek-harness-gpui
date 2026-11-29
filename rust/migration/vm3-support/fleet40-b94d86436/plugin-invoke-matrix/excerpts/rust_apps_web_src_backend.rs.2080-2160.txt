@@ -1,0 +1,81 @@
+  2080	                .unwrap_or_else(|_| "nvidia-nim".to_owned()),
+  2081	            model: std::env::var("DSH_BROWSER_MODEL")
+  2082	                .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+  2083	            reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+  2084	        };
+  2085	        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+  2086	            credentials.provider.clone(),
+  2087	        ));
+  2088	        let attachments = crate::command_plane::open_attachment_store(state_root);
+  2089	        let tool_registry = Arc::new(ToolRegistry::new());
+  2090	        let bash_registration = register_native_bash_tool(&tool_registry)?;
+  2091	        let legacy_runtime = match &options.legacy_tools {
+  2092	            Some(tooling) => {
+  2093	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  2094	            }
+  2095	            None => None,
+  2096	        };
+  2097	        let (services, shared) = crate::command_plane::command_plane_services(
+  2098	            workspace.clone(),
+  2099	            projections.clone(),
+  2100	            settings.clone(),
+  2101	            api_key_resolver.clone(),
+  2102	            attachments,
+  2103	            runtime.clone(),
+  2104	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  2105	                tool_registry,
+  2106	                api_key_resolver,
+  2107	            ),
+  2108	            crate::command_plane::ComposedModelRoute {
+  2109	                provider: default_model.provider.clone(),
+  2110	                model: default_model.model.clone(),
+  2111	            },
+  2112	            cwd.clone(),
+  2113	        );
+  2114	        runtime.install_projection_runtime(projections.clone());
+  2115	        let composition =
+  2116	            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+  2117	                services,
+  2118	            );
+  2119	        // The fork-query and upload facades late-bind exactly this one host;
+  2120	        // composition is fully assembled before any command can execute.
+  2121	        let _ = shared.host.set(composition.host.clone());
+  2122	        let agent_host = composition.host.clone();
+  2123	        let command_port = composition.command_port.clone();
+  2124	        let backend = Arc::new(Self {
+  2125	            workspace,
+  2126	            persistence,
+  2127	            runtime,
+  2128	            catalog,
+  2129	            session_cwds,
+  2130	            terminals,
+  2131	            workspace_events,
+  2132	            session_events,
+  2133	            control_events,
+  2134	            workspace_mutations: Mutex::new(()),
+  2135	            directory_picker,
+  2136	            documents_directory: options.documents_directory,
+  2137	            documents_lookup_timeout: options.documents_lookup_timeout,
+  2138	            projections,
+  2139	            projection_tokens: SyncMutex::new(HashMap::new()),
+  2140	            projection_session_ids,
+  2141	            next_projection_token: AtomicU64::new(1),
+  2142	            session_create_lock: AsyncMutex::new(()),
+  2143	            command_serving: SyncMutex::new(None),
+  2144	            agent_host,
+  2145	            default_model,
+  2146	            session_event_objects: SyncMutex::new(HashMap::new()),
+  2147	            account,
+  2148	            settings,
+  2149	            credentials,
+  2150	            home,
+  2151	            cwd,
+  2152	            _builtin_tool_registrations: vec![bash_registration],
+  2153	            _legacy_runtime: legacy_runtime,
+  2154	        });
+  2155	        backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+  2156	        Ok(backend)
+  2157	    }
+  2158	
+  2159	    /// Install the production Session command-plane serving adapter. When a
+  2160	    /// full command plane is present it owns the oracle command semantics;

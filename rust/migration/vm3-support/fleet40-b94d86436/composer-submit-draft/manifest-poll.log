@@ -1,0 +1,55 @@
+poll_started_utc=2026-11-29T03:39:41Z
+poll_1_utc=2026-11-29T03:39:41Z
+manifest_found=absent
+poll_2_utc=2026-11-29T03:40:41Z
+manifest_found=absent
+poll_3_utc=2026-11-29T03:41:41Z
+manifest_found=absent
+poll_4_utc=2026-11-29T03:42:41Z
+manifest_found=absent
+poll_5_utc=2026-11-29T03:43:41Z
+manifest_found=absent
+poll_6_utc=2026-11-29T03:44:41Z
+manifest_found=absent
+poll_7_utc=2026-11-29T03:45:41Z
+manifest_found=absent
+poll_8_utc=2026-11-29T03:46:41Z
+manifest_found=absent
+poll_9_utc=2026-11-29T03:47:41Z
+manifest_found=absent
+poll_10_utc=2026-11-29T03:48:41Z
+manifest_found=present
+{
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "origin_ref": "origin/gpui-rust-rewrite",
+  "origin_ref_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "source_committer_date": "2026-11-28T19:33:28-08:00",
+  "source_worktree": "/Users/devin/dsh40-central-build",
+  "source_dirty": false,
+  "source_status_short": "",
+  "build_started_at": "2026-11-29T03:38:30Z",
+  "build_finished_at": "2026-11-29T03:47:29Z",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "build_command": "CARGO_TARGET_DIR=/tmp/dsh40-target cargo build --manifest-path /Users/devin/dsh40-central-build/rust/Cargo.toml --locked --release -p dsh -p dsh-gpui -j 4",
+  "build_profile": "release",
+  "cargo_target_dir": "/tmp/dsh40-target",
+  "rustc_version": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "cargo_version": "cargo 1.99.0 (5f94df478 2026-08-27)",
+  "binaries": {
+    "dsh": {
+      "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh",
+      "mtime_utc": "2026-11-29T03:47:08.329670Z",
+      "sha256": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0",
+      "size_bytes": 58088320,
+      "source_target_path": "/tmp/dsh40-target/release/dsh"
+    },
+    "dsh-gpui": {
+      "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui",
+      "mtime_utc": "2026-11-29T03:47:29.457166Z",
+      "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+      "size_bytes": 52269216,
+      "source_target_path": "/tmp/dsh40-target/release/dsh-gpui"
+    }
+  },
+  "manifest_written_at": "2026-11-29T03:47:59.272607Z"
+}

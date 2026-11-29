@@ -1,0 +1,10 @@
+ 16381	        let stats: WindowStats = projections
+ 16382	            .session_stats
+ 16383	            .map(Into::into)
+ 16384	            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+ 16385	        let activity = (!hero && session_present)
+ 16386	            .then(|| activity_pill_model(stats, performance_mode, locale))
+ 16387	            .flatten();
+ 16388	        let usage = (!hero && session_present)
+ 16389	            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+ 16390	            .flatten();

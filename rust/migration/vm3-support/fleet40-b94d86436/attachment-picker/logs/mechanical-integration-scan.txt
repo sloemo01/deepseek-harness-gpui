@@ -1,0 +1,12 @@
+# integration scan at exact central commit
+command: git grep -n -E "AttachmentView|AttachmentEvent|bind_file_picker|pick_files\\(|create_drafts|ConversationController|InputHub" CENTRAL -- rust/apps/dsh-gpui/src
+(no output above means no matches)
+
+command: git grep -n "dsh-client-ui-attachment" CENTRAL -- rust/apps/dsh-gpui/Cargo.toml rust/crates/client/ui-conversation/Cargo.toml
+(no output above means no dependency edge)
+
+command: git grep -n -E "InputBarSlot::Attachments|upload_denied|file_intake_available|attachment_count|uploads_pending" CENTRAL -- rust/apps/dsh-gpui/src/main.rs
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:16431:            attachment_count: 0,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:16461:            upload_denied: true,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:16462:            file_intake_available: false,
+b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs:16463:            uploads_pending: false,

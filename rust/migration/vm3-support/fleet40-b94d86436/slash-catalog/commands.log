@@ -1,0 +1,20 @@
+# Exact command/evidence log (selected)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+# 57a22bc1c9747bb065bf72aa8a7435697f503641 (stale checkout; not authority)
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+# b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2026-11-28T19:33:28-08:00 docs: update README progress — tool execution, plugin registry matrix, right-sidebar contents, validation results
+# Extract exact evidence without switching branches/worktrees:
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog/exact-commit/rust__apps__dsh-gpui__src__main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:packages/client/ui-commands/src/client/service.ts > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog/exact-commit/packages__client__ui-commands__src__client__service.ts
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:packages/client/ui-input-trigger/src/client/MenuView.tsx > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog/exact-commit/packages__client__ui-input-trigger__src__client__MenuView.tsx
+# (all extracted files are under exact-commit/)
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "InputTriggerController::new\|menu_reduce\|seed_groups" b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- 'rust/apps/**' 'rust/crates/client/**'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "PopupSelectController" b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- 'rust/apps/**' 'rust/crates/client/**'
+node /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog/compare-textsearch.cjs > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog/textsearch-comparison.json
+# Runtime freshness checks:
+test -f /Users/devin/dsh-fleet40-runtime/build-manifest.json  # absent at 2026-11-29T03:42:11Z
+test -f /Users/devin/dsh-fleet40-runtime/build-manifest.json  # absent at 2026-11-29T03:47:39Z
+# Poll process 88950 stopped at 2026-11-29T03:47:39Z; temporary /tmp/dsh40-slash-catalog-poll.* removed.

@@ -1,0 +1,78 @@
+{
+ "lane": "workspace-search-locale",
+ "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+ "binary_built_at": "2026-11-29T03:47:29Z",
+ "binary_sha256_verified": true,
+ "validation_mode": "static oracle/source comparison at exact central commit (git archive); runtime GUI not driven \u2014 lock contention, see runtime-poll.log",
+ "pass_fail_matrix": [
+  {
+   "check": "sidebarFiles dictionaries verbatim vs oracle (8 locales x 53 keys)",
+   "result": "pass",
+   "evidence": "sidebar-files-locale-diff.json: 0 missing, 0 extra, 0 mismatched"
+  },
+  {
+   "check": "raw locale key scan \u2014 all rendered keys exist in dictionaries",
+   "result": "pass",
+   "evidence": "evidence.md#pass-no-raw-locale-keys"
+  },
+  {
+   "check": "search input accepts non-ASCII/IME text",
+   "result": "fail",
+   "defect": "D1",
+   "severity": "high"
+  },
+  {
+   "check": "search.emptyHint filter-explanation parity",
+   "result": "fail",
+   "defect": "D2",
+   "severity": "medium"
+  },
+  {
+   "check": "search.incomplete surfaced distinctly from truncated",
+   "result": "fail",
+   "defect": "D3",
+   "severity": "medium"
+  },
+  {
+   "check": "search failure surface: localized search.failed + search.retry",
+   "result": "fail",
+   "defect": "D4",
+   "severity": "medium"
+  },
+  {
+   "check": "no hardcoded unlocalized copy in workspace-files surface",
+   "result": "fail",
+   "defect": "D5",
+   "severity": "high"
+  },
+  {
+   "check": "empty states: emptyHidden + per-directory level notes",
+   "result": "fail",
+   "defect": "D6",
+   "severity": "medium"
+  },
+  {
+   "check": "noWorkspace empty state",
+   "result": "fail",
+   "defect": "D7",
+   "severity": "low-medium"
+  },
+  {
+   "check": "search.results/truncated count semantics",
+   "result": "fail",
+   "defect": "D8",
+   "severity": "low"
+  },
+  {
+   "check": "locale fallback chain + interpolation semantics",
+   "result": "fail",
+   "defect": "D9",
+   "severity": "low-residual"
+  }
+ ],
+ "defect_count": 9,
+ "runtime_screenshots": "none \u2014 GUI not driven (see runtime-poll.log)",
+ "status": "fail",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/workspace-search-locale",
+ "summary": "Static oracle parity validation at exact central commit b94d86436. PASS: all 8 sidebarFiles locale dictionaries (53 keys each) byte-verbatim identical to TypeScript oracle; no raw locale key reachable. FAIL: 9 defects \u2014 D1 high: search input rejects all non-ASCII/IME input (byte-length check u162a/view.rs L224, CJK file search impossible); D5 high: hardcoded unlocalized English copy in main.rs L8547/16103/16173/16204/16206; D2: search.emptyHint family never rendered; D3: search.incomplete folded into truncated; D4: no localized search.failed/search.retry, raw error rendered; D6: emptyHidden + per-directory notes absent; D7: noWorkspace absent; D8: result count semantics diverge; D9: fallback-chain/interpolation residuals. Runtime GUI not driven: binary verified fresh (sha256+mtime match manifest) but /tmp/dsh40-ui-lock was held by other lanes for the entire post-manifest window; lane never stole the lock."
+}

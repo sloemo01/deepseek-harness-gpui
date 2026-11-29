@@ -1,0 +1,161 @@
+{
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "defects": [
+    {
+      "id": "composer-submit-draft-D1",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:6-9",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:162-172",
+        "packages/client/ui-conversation/src/client/input/editor/ComposerContentEditable.tsx:35-42",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:315-324"
+      ],
+      "reproduction": "Start a text submission that remains awaiting Host admission. While the Send spinner/phase is sending, type characters, paste, delete, cut, undo, or use IME in the composer. Rust ComposerInput has no read-only/editable gate and applies those mutations; oracle contentEditable=false rejects them.",
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:159-167",
+        "rust/crates/ui-prelude/src/composer_view.rs:86-216",
+        "rust/crates/ui-prelude/src/composer_view.rs:312-332"
+      ],
+      "severity": "high",
+      "title": "In-flight composer draft remains editable instead of immutable/read-only"
+    },
+    {
+      "id": "composer-submit-draft-D2",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:205-216",
+        "packages/client/ui-conversation/src/client/input/facade.ts:801-814",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:159-169"
+      ],
+      "reproduction": "Submit \"hello\". Before Host acceptance, append \" world\" (possible because of D1). When the Host accepts, Rust compares current text with the original and leaves \"hello world\" in the composer because it differs; oracle success emits commit-draft and clears the committed editor content.",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11149-11159"
+      ],
+      "severity": "high",
+      "title": "Accepted submission fails to clear the committed draft after any in-flight drift"
+    }
+  ],
+  "generated_utc": "2026-11-29T03:43:17.367560Z",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "binary_built_at": "2026-11-29T03:47:29Z",
+    "notes": "Hash verification passed, but the GUI driver was terminated before acquiring /tmp/dsh40-ui-lock because ownership remained with active fleet lanes and stealing is forbidden. No stale binary evidence used.",
+    "status": "not_completed_shared_ui_lock_active"
+  },
+  "static_checks": [
+    {
+      "detail": "Oracle derives editable=false in busy phases and binds it to contentEditable. Rust derives the same boolean but ComposerInput exposes no edit/read-only gate; unguarded insert/delete/undo/paste/IME/input-handler mutations remain live. Mutation lines: 109,172,181,183,188,198,205,319,331",
+      "id": "in_flight_draft_is_read_only",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:6-9",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:162-172",
+        "packages/client/ui-conversation/src/client/input/editor/ComposerContentEditable.tsx:35-42",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:315-324"
+      ],
+      "passed_evidence": {
+        "oracle_readonly_contract": true,
+        "rust_has_edit_gate": false,
+        "rust_mutation_lines": [
+          109,
+          172,
+          181,
+          183,
+          188,
+          198,
+          205,
+          319,
+          331
+        ]
+      },
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:159-167",
+        "rust/crates/ui-prelude/src/composer_view.rs:86-216",
+        "rust/crates/ui-prelude/src/composer_view.rs:312-332"
+      ],
+      "status": "fail"
+    },
+    {
+      "detail": "Oracle default-sink success always emits commit-draft; Rust clears only when the current text is byte-identical to the submitted text, so any in-flight drift leaves the already-sent text in the composer.",
+      "id": "accepted_message_clears_committed_draft",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:205-216",
+        "packages/client/ui-conversation/src/client/input/facade.ts:801-814",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:159-169"
+      ],
+      "passed_evidence": {
+        "oracle_success_clear": true,
+        "rust_exact_match_line": 11152,
+        "rust_success_conditional_exact_match": true
+      },
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11149-11159"
+      ],
+      "status": "fail"
+    },
+    {
+      "detail": "Both implementations avoid commit/clear on failure and surface an error. Rust preserves the current draft on failure, but the immutability defect means it may not be the exact submitted snapshot.",
+      "id": "failed_submission_preserves_draft",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:205-216",
+        "packages/client/ui-conversation/src/client/input/facade.ts:853-858",
+        "packages/client/ui-conversation/src/client/input/facade.ts:884-888",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:332-355"
+      ],
+      "passed_evidence": {
+        "oracle_failure_no_commit": true,
+        "rust_failure_lines": [
+          8036,
+          8174,
+          8286,
+          11128,
+          11131,
+          11134,
+          11139,
+          11144
+        ]
+      },
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11123-11159"
+      ],
+      "status": "pass"
+    },
+    {
+      "detail": "Rust registers begin_text_submission with requestId/on_accept before awaiting session.prompt, matching the oracle local-echo-first submission shape.",
+      "id": "local_echo_registered_before_host_prompt",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:285-315"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11083-11119",
+        "rust/apps/dsh-gpui/src/main.rs:996-1013"
+      ],
+      "status": "pass"
+    },
+    {
+      "detail": "Rust replaces the whole Draft with Draft::new(\"\") on successful clear; a new Draft has empty undo/redo stacks, so the happy-path clear itself does cut undo history.",
+      "id": "successful_clear_cuts_undo_history",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/facade.ts:801-814",
+        "packages/client/ui-conversation/tests/composer-history.client.spec.ts:137-156"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11153-11158",
+        "rust/crates/ui-prelude/src/composer_view.rs:54-57",
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:24-31"
+      ],
+      "status": "pass"
+    },
+    {
+      "detail": "Rust has both an app-level composer_submitting guard and machine/Enter arbitration that refuses frozen-phase repeat submission.",
+      "id": "one_in_flight_submission_and_enter_lock",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-153",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:315-330"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11077-11079",
+        "rust/crates/client/ui-core/src/composer/input_machine.rs:448-458",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:428-445"
+      ],
+      "status": "pass"
+    }
+  ]
+}

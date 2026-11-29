@@ -1,0 +1,37 @@
+    71	/** Settings field carrying each role's font-family list. */
+    72	export const FONT_FAMILY_FIELDS = {
+    73	  text: 'textFontFamily',
+    74	  code: 'codeFontFamily',
+    75	  terminal: 'terminalFontFamily',
+    76	} as const satisfies Record<FontRole, string>
+    77	
+    78	/**
+    79	 * Body variable carrying one role's normalized font list; the token sheet
+    80	 * places it ahead of that role's built-in stack.
+    81	 * @param kind - font role.
+    82	 * @returns the CSS custom property name.
+    83	 */
+    84	export function fontFamilyVariable(kind: FontRole): string {
+    85	  return `--dsh-font-family-${kind}`
+    86	}
+    87	
+    88	/** Normalized CSS font-family lists by role; `''` selects the built-in stack. */
+    89	export type FontFamilies = Readonly<Record<FontRole, string>>
+    90	
+    91	/** Durable theme section shared by the Host schema and the browser scope. */
+    92	export interface ThemeSettings {
+    93	  /** Selected built-in preference. */
+    94	  preference: ThemePreference
+    95	  /** Conversation content font size in px (integer within {@link FONT_SIZE_MIN}..{@link FONT_SIZE_MAX}). */
+    96	  fontSize: number
+    97	  /** Code-block font size in px (integer within the {@link FONT_SIZE_SPECS} `code` range). */
+    98	  codeFontSize: number
+    99	  /** Sidebar terminal font size in px (integer within the {@link FONT_SIZE_SPECS} `terminal` range). */
+   100	  terminalFontSize: number
+   101	  /** Interface and body text fonts placed before the built-in stack; `''` keeps the built-in stack. */
+   102	  textFontFamily: string
+   103	  /** Code fonts placed before the built-in code stack; `''` keeps the built-in stack. */
+   104	  codeFontFamily: string
+   105	  /** Sidebar terminal fonts placed before the built-in terminal stack; `''` keeps the built-in stack. */
+   106	  terminalFontFamily: string
+   107	}

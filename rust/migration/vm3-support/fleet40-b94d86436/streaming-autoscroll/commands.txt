@@ -1,0 +1,7 @@
+# commands executed (static phase)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse origin/gpui-rust-rewrite
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'following_tail|to_bottom|return_to_bottom|chat.toBottom|Back to bottom|ScrollCommand|track_scroll' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'Row::Assistant \{|Row::Reasoning \{|reasoning_row_model\(text, false|transcript_list: ListState::new|self\.transcript_list\.reset|gpui::list\(self\.transcript_list|list_scroll_area\(' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll/extract-static-evidence.sh

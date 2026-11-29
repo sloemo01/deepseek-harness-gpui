@@ -1,0 +1,52 @@
+[
+  {
+    "check": "central commit exact",
+    "status": "pass",
+    "evidence": "origin/gpui-rust-rewrite and worktree HEAD both b94d86436aaa20a324f00ddacd43788c1bc2ffb0; commands-and-environment.txt"
+  },
+  {
+    "check": "isolated source freshness/cleanliness",
+    "status": "pass",
+    "evidence": "single new worktree /Users/devin/dsh40-central-build; source_dirty=false; zero status lines after build"
+  },
+  {
+    "check": "release build at exact commit",
+    "status": "pass",
+    "evidence": "cargo-build.log exit_code=0; started 2026-11-29T03:38:30Z, finished 2026-11-29T03:47:29Z"
+  },
+  {
+    "check": "runtime copy and manifest",
+    "status": "pass",
+    "evidence": "/Users/devin/dsh-fleet40-runtime/bin plus build-manifest.json; sha256 values in manifest; manifest written 2026-11-29T03:47:59Z"
+  },
+  {
+    "check": "temporary target deletion",
+    "status": "pass",
+    "evidence": "/tmp/dsh40-target absent; target_deleted_at=2026-11-29T03:48:06Z"
+  },
+  {
+    "check": "dsh launcher help smoke",
+    "status": "pass",
+    "evidence": "dsh --help exit 0 at 2026-11-29T03:48:15Z"
+  },
+  {
+    "check": "oracle CLI --version parity",
+    "status": "fail",
+    "evidence": "expected 0.2.3-alpha.2 per oracle; actual exit 1 with \"--profile <name> is required\""
+  },
+  {
+    "check": "web Host boot smoke on exact runtime binary",
+    "status": "pass",
+    "evidence": "fleet consumer launched /Users/devin/dsh-fleet40-runtime/bin/dsh at 2026-11-29T03:52:42Z; dsh host ready 2026-11-29T03:53:36Z; /health returned {\"ok\":true,\"booted\":true} at 2026-11-29T03:54:39Z"
+  },
+  {
+    "check": "GPUI shell backend smoke on exact runtime binary",
+    "status": "pass",
+    "evidence": "fleet consumer launched dsh-gpui at 2026-11-29T03:50:12Z; backend Starting then BackendState::Ready"
+  },
+  {
+    "check": "timestamp discipline",
+    "status": "pass",
+    "evidence": "source commit time, build start/finish, binary mtimes, launch times, probe times, and manifest write time separately recorded"
+  }
+]

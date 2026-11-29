@@ -1,0 +1,66 @@
+{
+  "lane": "memory-attribution",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "binary_sha256_verified": true,
+  "launch_at": "2026-11-29T04:15:22Z",
+  "soak_end_at": "2026-11-29T04:18:14Z",
+  "status": "fail",
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "high",
+      "title": "first-launch legacy-payload materialization peaks ~1.55GB tree RSS (npm 1.24GB) and writes 720MB to DSH_HOME",
+      "evidence": "rss-samples.tsv 04:15:22-04:15:40Z; legacy-payload-evidence.txt"
+    },
+    {
+      "id": "D2",
+      "severity": "medium",
+      "title": "steady-state node legacy worker 154-207MB (peak 490MB) dominates tree memory; worker replaced once during boot",
+      "evidence": "rss-samples.tsv; analysis.json"
+    },
+    {
+      "id": "D3",
+      "severity": "low",
+      "title": "Preview Notice modal shows no visible dismiss control and did not dismiss on Escape (unverified by-design)",
+      "evidence": "screenshot-typing-041618.png; screenshot-after-esc.png"
+    },
+    {
+      "id": "D4",
+      "severity": "low",
+      "title": "no settlement-time retire of transient assistant matches (divergence from oracle assembler.ts:305-345, bounded by MAX_MATCHES_PER_CONTEXT=128)",
+      "evidence": "central-src browser.rs"
+    }
+  ],
+  "pass_fail": {
+    "binary_freshness": "pass",
+    "native_shell_leak_across_interactions": "pass_no_leak",
+    "process_tree_memory_regression": "fail",
+    "transcript_memory_bounded_static": "pass",
+    "terminal_scrollback_bounded_parity": "pass",
+    "transient_settlement_retire_parity": "fail_minor",
+    "oracle_runtime_rss_comparison": "not_run_oracle_not_built"
+  },
+  "key_numbers_kb": {
+    "tree_first": 22400,
+    "tree_steady": 350000,
+    "tree_peak": 1551904,
+    "gpui_plateau": 101200,
+    "dsh_host_last": 53088,
+    "node_steady_range": [
+      154496,
+      206944
+    ],
+    "node_peak": 490416,
+    "npm_peak": 1243904,
+    "payload_disk_bytes": 754974720
+  },
+  "ui_lock_held": [
+    "2026-11-29T04:15:15Z",
+    "2026-11-29T04:18:17Z"
+  ],
+  "incident": "manual lock cleanup at 04:18:30Z removed memory-base-light lane's lock acquired 04:18:17Z",
+  "summary": "Validated b94d86436 with fresh fleet binary (sha256-verified, built 03:47:29Z, launched 04:15:22Z, UI-lock serialized). Native dsh-gpui shell showed NO leak across typing/send/hover/cooldown soak: flat at 101.2MB through all interaction phases, cooldown memory decreased. However the process tree fails memory expectations: the Rust host spawns a legacy Node.js plugin worker (steady 154-207MB, boot peak 490MB) and a transient npm payload materializer peaking at 1.24GB RSS (tree peak 1.55GB) while writing a 720MB legacy-plugin-payload (~160 oracle TS plugins) into DSH_HOME at first launch; node+npm dominate >60% of steady-state tree RSS (~350MB), eroding the native memory advantage. Static oracle comparison: assembler leaner than oracle with hard byte/count budgets, gpui::list virtualization, bounded terminal scrollback \u2014 pass; minor divergence: no settleAssistant transient-retire equivalent. 4 defects with repro in evidence.md. Incident: manual lock cleanup at 04:18:30Z inadvertently removed memory-base-light lane's lock acquired at 04:18:17Z. Payload/isolated-home deleted; artifact dir ~5MB evidence only.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/memory-attribution"
+}

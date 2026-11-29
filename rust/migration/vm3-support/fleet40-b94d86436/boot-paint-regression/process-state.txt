@@ -1,0 +1,4 @@
+process_alive_after_soak=yes
+panics_detected=no
+round2 process_alive_after_soak=yes
+round2 panics_detected=no

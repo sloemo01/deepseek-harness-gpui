@@ -1,0 +1,214 @@
+{
+  "lane": "slash-catalog",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog",
+  "defect_count": 11,
+  "binary_built_at": "",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_checkout_head": "57a22bc1c9747bb065bf72aa8a7435697f503641 (behind; not used as authority)",
+  "authority": "git show/git grep of exact central commit b94d86436aaa20a324f00ddacd43788c1bc2ffb0; oracle source copies extracted from the same commit",
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_exists": false,
+    "binary_sha256_verified": false,
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "staleness": "No runtime evidence used. Manifest absent at 2026-11-29T03:42:11Z and 2026-11-29T03:47:39Z; polling stopped because static oracle comparison already produced decisive user-visible failures. Builder lane was still compiling."
+  },
+  "defects": [
+    {
+      "id": "SLASH-CATALOG-001",
+      "severity": "high",
+      "status": "confirmed-static",
+      "surface": "catalog coverage",
+      "title": "Client command contributions are absent from the slash catalog",
+      "oracle": "packages/client/ui-commands/src/client/service.ts:226-251 merges host rows with registered contributions; packages/client/ui-conversation/src/client/apply.ts:302-310 registers /file; packages/client/ui-model-selection/src/client/index.ts:129-164 registers /model.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:16491-16521 builds rows only from commands/list plus skills/list; no contribution registry or decoration path is consulted.",
+      "impact": "/file and /model do not appear in the empty-query Add/Commands catalog and cannot be picked.",
+      "reproduction": "Open a session, type `/` with an empty query. Oracle contains Add rows file/goal/plan/feedback and Commands rows compact/permission/model/export. Rust has no mechanism to add file or model rows."
+    },
+    {
+      "id": "SLASH-CATALOG-002",
+      "severity": "high",
+      "status": "confirmed-static",
+      "surface": "popupSelect integration",
+      "title": "popupSelect commands are not integrated into the GPUI composer",
+      "oracle": "packages/client/ui-model-selection/src/client/index.ts:135-164 and packages/client/ui-permission-presets/src/client/index.ts:186-200 register popupSelect behavior; packages/client/ui-commands/src/client/PopupSelectView.tsx:43-214 renders loading, empty/no-results, error/retry, applying, grouped options, and risk confirmation.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:10243-10263 treats every input-bearing row as a textual claim. The only Rust PopupSelectController occurrences are inside rust/crates/client/ui-commands tests/implementation, with no production use (static-integration-grep.txt). No GPUI PopupSelectView exists.",
+      "impact": "/model and /permission cannot show the oracle option popover; empty, no-results, load-failure retry, submission error, and confirmation states are absent.",
+      "reproduction": "Pick `/model` or `/permission` from the slash menu. Oracle opens a searchable popup. Rust inserts `/model ` or `/permission ` as a claim."
+    },
+    {
+      "id": "SLASH-CATALOG-003",
+      "severity": "high",
+      "status": "confirmed-static",
+      "surface": "descriptor identity/canonical built-ins",
+      "title": "Command definitionId is dropped, so scoped/renamed first-party commands lose canonical presentation and aliases",
+      "oracle": "packages/interaction/commands/src/types.ts:57-65 carries optional definitionId; packages/interaction/commands/src/builtin.ts:27-48 resolves built-ins and localized aliases through definitionId.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:765-770 deserializes only name/description/input; hard-coded exact-name checks appear at 10250-10258, 10782-10797, and 16404-16412.",
+      "impact": "A scoped or renamed first-party command is mislabeled, misses its icon, and localized typed tokens are not resolved as in the oracle.",
+      "reproduction": "Serve a goal command with definitionId @deepseek-ai/dsh-command-goal but a non-goal registered name. Oracle still recognizes the capability; Rust cannot because the field never reaches the client."
+    },
+    {
+      "id": "SLASH-CATALOG-004",
+      "severity": "high",
+      "status": "confirmed-static",
+      "surface": "catalog freshness/failure",
+      "title": "Command and skill catalogs are fetched once, are never invalidated, and failures become a permanent empty catalog",
+      "oracle": "packages/client/ui-commands/src/client/service.ts:127-132 invalidates on commands/change, preset selection, and connection reset; directory.ts:61-88 and 95-145 repull/retry. packages/client/ui-skill/src/client/index.ts:143-146 deletes failed fetches and 250-255 invalidates on preset/plugin/connection changes.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:10063-10065 returns whenever an entry exists; 10081-10084 inserts an empty command catalog on error; 10113-10117 stores an empty skill catalog on error. No commands/change, preset, plugin-manager, or connection-reset invalidation exists.",
+      "impact": "Newly installed/removed commands and skills never appear or disappear, and one transient network failure makes the menu empty for the lifetime of the session.",
+      "reproduction": "Open `/` once, then install a command/skill or switch preset and reopen `/`; Rust keeps the first cached roster. Repeat after forcing the first RPC to fail: the menu remains empty even after the backend recovers."
+    },
+    {
+      "id": "SLASH-CATALOG-005",
+      "severity": "medium",
+      "status": "confirmed-static",
+      "surface": "skill grouping/collision semantics",
+      "title": "Skills are merged into the command list and cross-source duplicates are dropped instead of forming the independent skill source group",
+      "oracle": "packages/client/ui-skill/src/client/index.ts:167-183 registers a separate `/` source named skill (order 2), filters names only, and packages/client/ui-input-trigger/src/client/MenuView.tsx:137-152 renders independent source groups.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:16493-16517 appends deduplicated skills into the command vector; 16496-16498 drops a same-name skill before display.",
+      "impact": "The Commands/Skills grouping and title behavior differ, same-name skill rows vanish, and keyboard positions do not match the two-source oracle model.",
+      "reproduction": "Define a user-invocable skill whose name equals a host command and type `/`. Oracle can render both source rows; Rust keeps only the command."
+    },
+    {
+      "id": "SLASH-CATALOG-006",
+      "severity": "high",
+      "status": "confirmed-mechanical",
+      "surface": "typed filtering/ranking",
+      "title": "Typed-query fuzzy ranking is observably different from the oracle",
+      "oracle": "packages/client/ui-commands/src/client/service.ts:250-251 uses TextSearchIndex over fuzzy [name,label]; packages/util/text-search/src/index.ts uses fuzzysort scores.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:10812-10821 uses rust/crates/util/text-search, whose implementation is an admitted approximation of fuzzysort.",
+      "evidence": "textsearch-comparison.json / compare-textsearch.cjs. Concrete reproduction with names [model,big-model,model-list,mxoxdxexl], query `mdl`: oracle order [model,big-model,model-list,mxoxdxexl]; Rust order [model-list,model,big-model,mxoxdxexl].",
+      "impact": "The highlighted first row and every subsequent row can differ for typed queries, so Enter/Tab can select a different command.",
+      "reproduction": "Type `/mdl` in a catalog containing the shipped/custom rows above; compare the first row with oracle fuzzysort ranking."
+    },
+    {
+      "id": "SLASH-CATALOG-007",
+      "severity": "medium",
+      "status": "confirmed-static",
+      "surface": "icons",
+      "title": "Command icons are incomplete and permission uses the wrong artwork",
+      "oracle": "packages/client/ui-commands/src/client/presentation.ts:41-48 maps goal/plan/feedback/compact/permission/export; permission is PermissionIconFullAccessRegular. /file uses IconPaperclipOutlineRegular (apply.ts:305-308) and /model uses IconDataOutlineRegular (ui-model-selection/index.ts:130-133).",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:10893-10900 hard-codes permission to generic `shield-outline`; file/model rows are absent, and non-exactly-named built-ins receive no icon.",
+      "impact": "The slash catalog is visually distinguishable from oracle even when the same host commands load; permission communicates the wrong glyph.",
+      "reproduction": "Open `/` and inspect the permission row; compare shield-only Rust glyph with oracle full-access shield+exclamation artwork. file/model icons are absent with their rows."
+    },
+    {
+      "id": "SLASH-CATALOG-008",
+      "severity": "high",
+      "status": "confirmed-static",
+      "surface": "blocked/frozen states",
+      "title": "Blocked and frozen composer states do not suppress slash-trigger tracking",
+      "oracle": "packages/client/ui-conversation/src/client/input/facade.ts:96-102 maps adjudicating/submitting/sending to frozen; 258-260 tracks with that tier; 498-500 force-tracks frozen on submit.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:16234-16239 always passes GuardTier::Plain; 16441-16442 hard-codes blocked:false despite the native InputBar model supporting blocked.",
+      "impact": "A menu can remain or reopen during submission/locked composer states that the oracle closes, and owner-blocked composers do not disable the launcher.",
+      "reproduction": "Type `/` so the menu is open, submit the draft, or put the session in a composer-blocked state. Oracle freezes/closes trigger tracking; Rust continues to evaluate the slash hit."
+    },
+    {
+      "id": "SLASH-CATALOG-009",
+      "severity": "medium",
+      "status": "confirmed-static",
+      "surface": "programmatic launcher",
+      "title": "The plus/command-menu launcher mutates the draft instead of opening a synthetic menu over the current selection",
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:546-558 calls inputTriggers.toggleSource with a synthetic hit and the existing selection span.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:11188-11212 appends whitespace plus `/` into the draft when no trigger is active.",
+      "impact": "Clicking the plus button dirties user text, changes caret/revision and future submission behavior, unlike the oracle.",
+      "reproduction": "With a nonempty draft not ending in whitespace, click the composer plus button. Oracle opens the command menu without editing; Rust inserts ` /`."
+    },
+    {
+      "id": "SLASH-CATALOG-010",
+      "severity": "medium",
+      "status": "confirmed-static",
+      "surface": "loading/empty group behavior",
+      "title": "Loading and empty behavior is collapsed into one aggregate state rather than independent source generations",
+      "oracle": "packages/client/ui-input-trigger/src/core/menu.ts:81-129 settles/fails groups independently; MenuView.tsx:137-152 hides empty ready groups and shows skeletons only for pending groups without retained rows.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:16491-16492 ORs command and skill loading; 10855-10866 shows skeletons only when the combined row vector is empty.",
+      "impact": "When commands are ready but skills are pending (or vice versa), Rust presents the partial roster without the independent pending-group skeleton; users cannot tell that more rows are still loading and the visible group model differs from the oracle.",
+      "reproduction": "Delay only the skills/list RPC, type `/`, and observe rows after commands/list returns. Oracle keeps a distinct pending Skills group skeleton beside ready command rows; Rust renders only command rows with no pending affordance."
+    },
+    {
+      "id": "SLASH-CATALOG-011",
+      "severity": "medium",
+      "status": "confirmed-static",
+      "surface": "popup filtering residual",
+      "title": "The unused Rust popupSelect filtering core does not implement the oracle text-search contract",
+      "oracle": "packages/client/ui-commands/src/client/popup.ts:99-102 uses TextSearchIndex with fuzzy label and substring detail; packages/util/text-search width/diacritic/case folding is NFKC-based.",
+      "rust": "rust/crates/client/ui-commands/src/units/u144b/mod.rs:218-355 hand-rolls search_fold/fuzzy_score and states that full NFKC is supplied elsewhere, but this path does not use that facade.",
+      "impact": "Even after popup integration, popup option filtering will rank/fold differently (for example full-width text and fuzzy ordering), affecting model/permission option selection.",
+      "reproduction": "Unit-level: compare filter_options for full-width Latin input or fuzzy queries against oracle filterOptions."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "trigger token detection (slash boundary, URLs, whitespace)",
+      "status": "pass",
+      "evidence": "Rust ui-input-trigger mod.rs:445-517 mirrors oracle core/detect.ts:13-76 in static control flow."
+    },
+    {
+      "surface": "inline position hides input/claim commands",
+      "status": "pass",
+      "evidence": "Rust main.rs:10777-10780; oracle service.ts:250."
+    },
+    {
+      "surface": "empty-query usage ordering for present host rows",
+      "status": "partial",
+      "evidence": "Rust main.rs:10822-10838 implements file/goal/plan/feedback then compact/permission/model/export ranks, but file/model cannot be produced and skill grouping differs."
+    },
+    {
+      "surface": "typed query searches name/label and excludes description",
+      "status": "partial",
+      "evidence": "keys match at Rust main.rs:10815-10818 vs oracle service.ts:251, but ranking fails SLASH-CATALOG-006."
+    },
+    {
+      "surface": "empty/no-match menu closure",
+      "status": "pass-with-residual",
+      "evidence": "Rust main.rs:16518-16521 returns no overlay when combined rows are empty; oracle auto-closes all-empty groups. Residual: independent generation semantics fail SLASH-CATALOG-010."
+    },
+    {
+      "surface": "loading skeleton presence",
+      "status": "partial",
+      "evidence": "Two skeleton bars exist in both, Rust main.rs:10855-10866 vs oracle MenuView.tsx:147-152; group independence fails."
+    },
+    {
+      "surface": "catalog contents: host + skill + client contributions",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-001,005."
+    },
+    {
+      "surface": "canonical built-in recognition",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-003."
+    },
+    {
+      "surface": "icons",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-007."
+    },
+    {
+      "surface": "blocked/frozen state handling",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-008."
+    },
+    {
+      "surface": "popupSelect empty/error/retry/confirmation states",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-002,011."
+    },
+    {
+      "surface": "runtime visual comparison",
+      "status": "not-run",
+      "evidence": "No fresh build manifest/binary existed; no screenshot used as evidence."
+    }
+  ],
+  "artifacts": {
+    "textsearch_comparison": "textsearch-comparison.json",
+    "integration_grep": "static-integration-grep.txt",
+    "exact_commit_sources": "exact-commit/",
+    "commands": "commands.log",
+    "evidence": "evidence.md"
+  },
+  "completed_at": "2026-11-29T03:47:39Z",
+  "summary": "Static exact-commit oracle validation failed the slash catalog with 11 defects: missing client contributions (/file,/model), no popupSelect integration, stale/failure-poisoned catalogs, wrong skill grouping, divergent fuzzy ranking, wrong icons, missing blocked/frozen handling, draft-mutating launcher, incomplete loading semantics, and popup filtering residuals. Runtime validation was not run because no fresh build manifest/binary existed; no screenshots or binary evidence used."
+}

@@ -1,0 +1,7 @@
+lane=slash-enter-execution
+central_commit=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+oracle_checkout_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+parent_checkout_head=57a22bc1c9747bb065bf72aa8a7435697f503641 (not used as Rust evidence)
+static_analysis_started_utc=2026-11-29T03:37Z
+exact_source_extraction_command=git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:<path> | nl -ba | sed -n <ranges>
+oracle_excerpt_command=nl -ba /Users/devin/repos/deepseek-harness/<path> | sed -n <ranges>

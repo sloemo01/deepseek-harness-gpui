@@ -1,0 +1,23 @@
+# commands-catalog exact command log
+
+All inspection used the exact central commit through `git show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:...`; the parent checkout was not switched or edited.
+
+## Timestamps
+- lane artifact collection started: approximately 2026-11-29T03:36:xxZ (fleet start; directory created before first inspection)
+- first manifest check: 2026-11-29T03:40:17Z — absent
+- static validation run: 2026-11-29T03:42:44.061511Z
+- final manifest check before report: 2026-11-29T03:43:22Z — absent
+- report written: 2026-11-29T03:44:05.942409Z
+
+## Mechanical commands run
+- `mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/commands-catalog`
+- `git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD` → `57a22bc1c9747bb065bf72aa8a7435697f503641` (not used as evidence for central source)
+- `git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' b94d86436aaa20a324f00ddacd43788c1bc2ffb0` → `2026-11-28T19:33:28-08:00 docs: update README progress — tool execution, plugin registry matrix, right-sidebar contents, validation results`
+- `git -C /Users/devin/repos/deepseek-harness rev-parse HEAD` → `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+- `python3 static_validate.py` (artifact-local script); stdout is in `static_validate.stdout.json` and full machine-readable output in `static-analysis.json`
+- `ls -l /Users/devin/dsh-fleet40-runtime/build-manifest.json` at the timestamps above → No such file or directory both times
+- `git show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh/src/desktop_remote.rs` and targeted `nl/sed/grep` excerpts for `main.rs`, `remote.rs`, and `rpc.rs` (no files copied outside this artifact scope, no checkout mutation)
+- `grep`/`sed` reads of oracle files under `/Users/devin/repos/deepseek-harness` listed in `evidence.md`
+
+## Runtime/build freshness
+`/Users/devin/dsh-fleet40-runtime/build-manifest.json` did not exist when checked. The builder log showed release compilation still in progress at 2026-11-29T03:43:22Z. No old binary was used, no GUI process was launched, no UI lock was acquired, and no screenshots were taken. This is static-plus-control-flow evidence, not stale-binary evidence.

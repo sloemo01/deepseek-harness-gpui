@@ -1,0 +1,115 @@
+  6036	                && previous_phase != "succeeded"
+  6037	            {
+  6038	                self.host_bridge.spawn_rpc_named(
+  6039	                    "session/initializeDefaultModel",
+  6040	                    json!({}),
+  6041	                    self.host_events.clone(),
+  6042	                );
+  6043	            }
+  6044	        }
+  6045	    }
+  6046	
+  6047	    fn configured_family(normalized: &str, fallback: &str) -> String {
+  6048	        let first = normalized
+  6049	            .split(',')
+  6050	            .next()
+  6051	            .map(str::trim)
+  6052	            .unwrap_or_default()
+  6053	            .trim_matches('"')
+  6054	            .trim_matches('\'');
+  6055	        if first.is_empty() {
+  6056	            fallback.to_owned()
+  6057	        } else {
+  6058	            first.to_owned()
+  6059	        }
+  6060	    }
+  6061	
+  6062	    fn apply_theme_snapshot(&mut self, snapshot: &ThemeSnapshot, cx: &mut Context<Self>) {
+  6063	        let text_family = Self::configured_family(
+  6064	            snapshot.font_families.get(FontRole::Text),
+  6065	            &self.default_text_family,
+  6066	        );
+  6067	        let code_family = Self::configured_family(
+  6068	            snapshot.font_families.get(FontRole::Code),
+  6069	            &self.default_code_family,
+  6070	        );
+  6071	        cx.update_global::<Theme, _>(|theme, _| {
+  6072	            theme.set_preference(snapshot.preference);
+  6073	            theme.typography.text_family = text_family.into();
+  6074	            theme.typography.code_family = code_family.into();
+  6075	            theme
+  6076	                .typography
+  6077	                .set_content_font_size(snapshot.font_sizes.get(FontRole::Text) as f32);
+  6078	            theme.typography.code_font_size = snapshot.font_sizes.get(FontRole::Code) as f32;
+  6079	        });
+  6080	    }
+  6081	
+  6082	    fn adopt_locale_preference(&self, cx: &mut Context<Self>) {
+  6083	        let Some(preference) = self.setting("locale", "preference").and_then(Value::as_str) else {
+  6084	            return;
+  6085	        };
+  6086	        if let Some(locale) = Locale::ALL
+  6087	            .iter()
+  6088	            .copied()
+  6089	            .find(|locale| locale.code() == preference)
+  6090	        {
+  6091	            cx.update_global::<Catalog, _>(|catalog, _| catalog.set_locale(locale));
+  6092	            let code = locale.code();
+  6093	            self.appearance_row
+  6094	                .update(cx, |row, cx| row.set_locale(code, cx));
+  6095	            self.font_settings_group
+  6096	                .update(cx, |row, cx| row.set_locale(code, cx));
+  6097	        }
+  6098	    }
+  6099	
+  6100	    fn select_locale(&mut self, locale: Locale, cx: &mut Context<Self>) {
+  6101	        cx.update_global::<Catalog, _>(|catalog, _| catalog.set_locale(locale));
+  6102	        let code = locale.code();
+  6103	        self.appearance_row
+  6104	            .update(cx, |row, cx| row.set_locale(code, cx));
+  6105	        self.font_settings_group
+  6106	            .update(cx, |row, cx| row.set_locale(code, cx));
+  6107	        self.persist_setting("locale", "preference", json!(locale.code()));
+  6108	        self.language_menu_open = false;
+  6109	        cx.notify();
+  6110	    }
+  6111	
+  6112	    fn persist_theme_delta(&mut self, previous: &ThemeSnapshot, next: &ThemeSnapshot) {
+  6113	        let mut ops = Vec::new();
+  6114	        if previous.preference != next.preference {
+  6115	            ops.push(json!({
+  6116	                "op": "set",
+  6117	                "path": ["preference"],
+  6118	                "value": next.preference.as_str(),
+  6119	            }));
+  6120	        }
+  6121	        for role in FontRole::ALL {
+  6122	            let size = next.font_sizes.get(role);
+  6123	            if previous.font_sizes.get(role) != size {
+  6124	                ops.push(json!({
+  6125	                    "op": "set",
+  6126	                    "path": [role.spec().field],
+  6127	                    "value": size,
+  6128	                }));
+  6129	            }
+  6130	            let family = next.font_families.get(role);
+  6131	            if previous.font_families.get(role) != family {
+  6132	                ops.push(json!({
+  6133	                    "op": "set",
+  6134	                    "path": [role.family_field()],
+  6135	                    "value": family,
+  6136	                }));
+  6137	            }
+  6138	        }
+  6139	        self.persist_settings_ops("ui-theme", ops);
+  6140	    }
+  6141	
+  6142	    fn theme_rows_changed(&mut self, cx: &mut Context<Self>) {
+  6143	        let next = self.theme_runtime.snapshot();
+  6144	        if next != self.theme_snapshot {
+  6145	            self.persist_theme_delta(&self.theme_snapshot.clone(), &next);
+  6146	            self.theme_snapshot = next.clone();
+  6147	            self.apply_theme_snapshot(&next, cx);
+  6148	        }
+  6149	        cx.notify();
+  6150	    }

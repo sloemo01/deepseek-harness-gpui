@@ -1,0 +1,14 @@
+# Exact command families used (all read-only against product source; artifact writes only)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/stop-render-oracle
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:<path>   # extracted read-only exact-commit source snapshots/excerpts
+git -C /Users/devin/repos/deepseek-harness-gpui grep ... b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/...   # static reference counts
+rg/grep/sed/nl over /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/...   # oracle extraction
+python3 compare_primary_logic.py > primary-logic-comparison.json   # 192 normalized cases, 0 mismatches
+mkdir /tmp/dsh40-ui-lock                                           # acquired for static SVG raster capture only
+/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --headless --screenshot=stop-svg-side-by-side.png --window-size=430,190 file://.../stop-svg-side-by-side.html
+rm -rf /tmp/dsh40-stop-render-oracle-chrome; rmdir /tmp/dsh40-ui-lock
+python3 <stdio-only PNG decoder>                                  # wrote stop-svg-pixel-diff.json; no dependency install
+shasum -a 256 /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui /Users/devin/dsh-fleet40-runtime/bin/dsh
+python3 build-freshness check                                     # wrote build-freshness.json, verified manifest sha256/size/commit
+# Build manifest polling: once per minute in manifest-poll.log; FOUND at poll 06, 2026-11-29T03:48:00Z.
+# No cargo build, no dependency install, no broad tests, no commits/pushes/PRs, no branch switches.

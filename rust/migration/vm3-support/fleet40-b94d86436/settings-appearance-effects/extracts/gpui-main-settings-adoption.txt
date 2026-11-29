@@ -1,0 +1,76 @@
+  5715	        if let Some(preference) = self
+  5716	            .setting("ui-theme", "preference")
+  5717	            .and_then(Value::as_str)
+  5718	        {
+  5719	            let preference = match preference {
+  5720	                "light" => Some(dsh_ui_prelude::ThemePreference::Light),
+  5721	                "dark" => Some(dsh_ui_prelude::ThemePreference::Dark),
+  5722	                "system" => Some(dsh_ui_prelude::ThemePreference::System),
+  5723	                _ => None,
+  5724	            };
+  5725	            if let Some(preference) = preference {
+  5726	                cx.update_global::<Theme, _>(|theme, _| theme.set_preference(preference));
+  5727	            }
+  5728	        }
+  5729	        self.adopt_locale_preference(cx);
+  5730	
+  5731	        let theme_value = self
+  5732	            .settings_values
+  5733	            .get("ui-theme")
+  5734	            .and_then(|namespace| namespace.get("value"))
+  5735	            .cloned()
+  5736	            .unwrap_or_else(|| json!({}));
+  5737	        if let Ok(section) = serde_json::from_value::<ThemeSettings>(theme_value) {
+  5738	            self.theme_runtime.adopt(section);
+  5739	            let snapshot = self.theme_runtime.snapshot();
+  5740	            self.theme_snapshot = snapshot.clone();
+  5741	            self.apply_theme_snapshot(&snapshot, cx);
+  5742	        }
+  5743	        let writable = self.settings_writable;
+  5744	        self.appearance_row.update(cx, |row, cx| {
+  5745	            row.set_writable(writable, cx);
+  5746	            row.sync(cx);
+  5747	        });
+  5748	        self.font_settings_group.update(cx, |row, cx| {
+  5749	            row.set_writable(writable, cx);
+  5750	            row.sync(cx);
+  5751	        });
+  5752	        let transcript_mode = TranscriptViewMode::parse_saved(
+  5753	            self.setting("ui-chat", "transcriptView")
+  5754	                .and_then(Value::as_str),
+  5755	            TranscriptViewMode::Standard,
+  5756	        );
+  5757	        let collapse_timing = self
+  5758	            .setting("ui-chat", "collapseTiming")
+  5759	            .and_then(Value::as_str)
+  5760	            .and_then(CollapseTiming::parse)
+  5761	            .unwrap_or_default();
+  5762	        let folded_replies = self
+  5763	            .setting("ui-chat", "foldedReplies")
+  5764	            .and_then(Value::as_str)
+  5765	            .and_then(FoldedReplies::parse)
+  5766	            .unwrap_or_default();
+  5767	        self.transcript_settings.update(cx, |view, cx| {
+  5768	            view.mode = transcript_mode;
+  5769	            view.collapse_timing = collapse_timing;
+  5770	            view.folded_replies = folded_replies;
+  5771	            view.width = self.last_viewport;
+  5772	            cx.notify();
+  5773	        });
+  5774	        if let Some(behavior) = self
+  5775	            .setting("ui-conversation", "busyEnter")
+  5776	            .and_then(Value::as_str)
+  5777	        {
+  5778	            let behavior = match behavior {
+  5779	                "steer" => Some(InputSubmitMode::Steer),
+  5780	                "queue" => Some(InputSubmitMode::Queue),
+  5781	                _ => None,
+  5782	            };
+  5783	            if let Some(behavior) = behavior {
+  5784	                self.enter_behavior_row.update(cx, |row, cx| {
+  5785	                    row.sync(behavior, cx);
+  5786	                });
+  5787	            }
+  5788	        }
+  5789	        if let Some(enabled) = self
+  5790	            .setting("ui-settings", "enabled")

@@ -1,0 +1,17 @@
+{
+  "lane": "settings-general-copy",
+  "status": "pass",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "binary_sha256_verified": true,
+  "launch_at": "2026-11-29T04:13:00Z",
+  "screenshot_at": "2026-11-29T04:14:16Z",
+  "defect_count": 0,
+  "blocked_items": [
+    "runtime visual capture of general rows below the fold (developer-tools, shortcuts, link-opening, composer-enter, performance-usage, action-cards, session-log, desktop-update-channel, current-version) \u2014 obscured by first-run preview notice; statically verified exact"
+  ],
+  "generated_at": "2026-11-29T04:30:00Z",
+  "summary": "Settings General copy/order/title verified mechanically against the TypeScript oracle at exact commit b94d86436: zero diffs across all 8 locales for every contributing namespace (settings 65 keys, chat settings.* 22, settings.theme 25, shortcuts 56, action-cards 5, sessionLog 4, permission 12, enter 4, language titles/endonyms). General-section row order in rust/apps/dsh-gpui general_settings_body exactly matches oracle slot orders; nav rail sections also match. Runtime-verified with the fresh sha256-verified fleet binary: screenshot shows settings modal title/header, nav order, and rows Permission through Replies After Collapse exact. 0 defects. Blocked residual: rows below the fold obscured by first-run preview notice; visually unverified but statically exact.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-general-copy"
+}

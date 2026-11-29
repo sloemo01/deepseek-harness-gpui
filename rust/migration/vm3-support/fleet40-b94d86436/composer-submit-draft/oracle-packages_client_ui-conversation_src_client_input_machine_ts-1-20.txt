@@ -1,0 +1,20 @@
+     1	/**
+     2	 * SubmitMachine: the pure per-session submit-plane state machine.
+     3	 * Events in, effects out; zero React / DOM / cordis. Package-private; the
+     4	 * SessionInput shell owns editor state and executes the returned effects.
+     5	 *
+     6	 * Claimed commands and ordinary messages occupy the one frozen in-flight
+     7	 * slot. A message stays in the read-only editor until the Host accepts it;
+     8	 * only then does the editor clear, and a refusal or failure returns it to
+     9	 * editing unchanged.
+    10	 */
+    11	import type { InputSubmitMode, MessageSubmission } from '../contract/composer-submission.ts'
+    12	import type { DraftQuote, Occurrence } from '../contract/draft-editor.ts'
+    13	import type {
+    14	  CommandClaim, DraftAttachmentId, InputEffect, InputEvent, InputState, SubmitAttempt,
+    15	} from '../contract/input.ts'
+    16	
+    17	/** Exhaustiveness backstop for the closed InputEvent union. */
+    18	function unreachable(value: never): never {
+    19	  throw new Error(`unreachable input event: ${JSON.stringify(value)}`)
+    20	}

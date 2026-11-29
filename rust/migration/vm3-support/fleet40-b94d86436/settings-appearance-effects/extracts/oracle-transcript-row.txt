@@ -1,0 +1,43 @@
+    51	/**
+    52	 * Render the independent, Host-backed work-details, collapse-timing, and folded-reply selectors.
+    53	 * Verbose never folds a Turn, so it omits the folded-reply selector.
+    54	 * @param props - composed Settings slot props.
+    55	 * @returns the preference row.
+    56	 */
+    57	export function TranscriptViewRow({
+    58	  useTranscriptView, setTranscriptView, useCollapseTiming, setCollapseTiming, useFoldedReplies, setFoldedReplies, t,
+    59	}: TranscriptViewRowProps) {
+    60	  const mode = useTranscriptView(value => value)
+    61	  const timing = useCollapseTiming(value => value)
+    62	  const replies = useFoldedReplies(value => value)
+    63	  return (
+    64	    <>
+    65	      <PreferenceRow
+    66	        title={t('settings.transcript.title')}
+    67	        description={t('settings.transcript.description')}
+    68	        value={mode}
+    69	        selectedLabel={t(LABELS[mode])}
+    70	        options={TRANSCRIPT_VIEW_MODES.map(id => ({ id, label: t(LABELS[id]) }))}
+    71	        onSelect={(value) => { setTranscriptView(value as TranscriptViewMode) }}
+    72	      />
+    73	      <PreferenceRow
+    74	        title={t('settings.collapse.title')}
+    75	        description={t('settings.collapse.description')}
+    76	        value={timing}
+    77	        selectedLabel={t(COLLAPSE_LABELS[timing])}
+    78	        options={COLLAPSE_TIMINGS.map(id => ({ id, label: t(COLLAPSE_LABELS[id]) }))}
+    79	        onSelect={(value) => { setCollapseTiming(value as CollapseTiming) }}
+    80	      />
+    81	      {mode !== 'verbose' && (
+    82	        <PreferenceRow
+    83	          title={t('settings.foldedReplies.title')}
+    84	          description={t('settings.foldedReplies.description')}
+    85	          value={replies}
+    86	          selectedLabel={t(FOLDED_REPLY_LABELS[replies])}
+    87	          options={FOLDED_REPLIES.map(id => ({ id, label: t(FOLDED_REPLY_LABELS[id]) }))}
+    88	          onSelect={(value) => { setFoldedReplies(value as FoldedReplies) }}
+    89	        />
+    90	      )}
+    91	    </>
+    92	  )
+    93	}

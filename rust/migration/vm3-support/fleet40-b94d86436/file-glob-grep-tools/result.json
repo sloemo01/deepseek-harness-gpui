@@ -1,0 +1,239 @@
+{
+  "lane": "file-glob-grep-tools",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_status": "present exact central commit at 2026-11-29T03:49:06Z",
+    "binary_built_at": "2026-11-29T03:47:29Z",
+    "binary_sha256": {
+      "dsh": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0",
+      "dsh-gpui": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a"
+    },
+    "binary_mtime": {
+      "dsh": "2026-11-29T03:47:08.329670Z",
+      "dsh-gpui": "2026-11-29T03:47:29.457166Z"
+    },
+    "launch_timestamp": "2026-11-29T03:52:31Z",
+    "finish_timestamp": "2026-11-29T03:53:36Z",
+    "exit_code": 1,
+    "screenshot_timestamp": null,
+    "note": "Fresh dsh binary launched with a local deterministic fake provider, but first-run legacy payload materialization began npm dependency installation before any session/tool execution. The probe was deliberately stopped (so its exit 1 is a termination artifact) and lane-owned temp home/workspace deleted per fleet no-install/disk constraints. No runtime glob/grep events or screenshots are claimed."
+  },
+  "oracle": {
+    "path": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "relevant_files_byte_identical_to_central_commit": true,
+    "probe": "oracle-probe-output.json"
+  },
+  "artifacts": {
+    "evidence": "evidence.md",
+    "oracle_probe_script": "probe-oracle.ts",
+    "oracle_probe_output": "oracle-probe-output.json",
+    "rust_static_model_script": "probe-rust-static-model.py",
+    "rust_static_model_output": "rust-static-model-output.json",
+    "rust_source_extract": "rust-tool-fs-search-u110a.rs.txt",
+    "oracle_glob": "oracle-glob.ts.txt",
+    "oracle_grep": "oracle-grep.ts.txt",
+    "oracle_search_core": "oracle-search-core.ts.txt",
+    "oracle_presentation": "oracle-presentation.ts.txt",
+    "oracle_search_card_model": "oracle-search-card-model.ts.txt",
+    "oracle_search_block": "oracle-SearchBlock.tsx.txt",
+    "binary_verification": "binary-verification.txt",
+    "commands": "commands.log",
+    "runtime_launch": "runtime-launch.env",
+    "runtime_stdout": "runtime-stdout.ndjson",
+    "runtime_stderr": "runtime-stderr.txt",
+    "fake_provider_server_script": "fake_deepseek_server.py"
+  },
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "critical",
+      "status": "confirmed-static",
+      "summary": "JS tool mirror drops presentationMeta/presenters/concurrency, so glob/grep tool/result events cannot carry oracle search metadata",
+      "references": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2072-2087",
+        "rust/crates/cordis/src/js_bridge/mod.rs:397-411",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:278-289",
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:906-918",
+        "oracle packages/fs/tool-fs-search/src/glob.ts:349-352",
+        "oracle packages/fs/tool-fs-search/src/grep.ts:323-324"
+      ]
+    },
+    {
+      "id": "D2",
+      "severity": "critical",
+      "status": "confirmed-static",
+      "summary": "Legacy-worker tools/post-execute listeners are isolated from the native waterfall, preventing over-cap spill files and recovery locators",
+      "references": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:1547-1567",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:1602-1622",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:4396-4404",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:1864-1869",
+        "oracle packages/fs/tool-fs-search/src/glob.ts:373-385",
+        "oracle packages/fs/tool-fs-search/src/grep.ts:347-370"
+      ]
+    },
+    {
+      "id": "D3",
+      "severity": "critical",
+      "status": "confirmed-static",
+      "summary": "Native Rust tool-fs-search implementation is not registered or invoked; runtime is explicitly legacy-admitted",
+      "references": [
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:622-625",
+        "rust/crates/boot/app-boot/src/units/u093a/mod.rs:95-100",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660-727"
+      ]
+    },
+    {
+      "id": "D4",
+      "severity": "major",
+      "status": "confirmed-mechanical",
+      "summary": "Rust over-cap glob sampling interleaves round-robin selections instead of keeping the oracle grouped-by-entry page",
+      "oracle_output": {
+        "items": [
+          "a/1",
+          "a/2",
+          "b/1"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "rust_output": {
+        "items": [
+          "a/1",
+          "b/1",
+          "a/2"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "references": [
+        "oracle packages/fs/tool-fs-search/src/glob.ts:200-216",
+        "oracle packages/fs/tool-fs-search/tests/tools.spec.ts:675-684",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:204-240"
+      ]
+    },
+    {
+      "id": "D5",
+      "severity": "critical",
+      "status": "confirmed-static",
+      "summary": "Native run_ripgrep has no exec signal, timeout, grace, subprocess capture budget, or packaged-binary resolution; it blocks in Command::output()",
+      "references": [
+        "oracle packages/fs/tool-fs-search/src/search-core.ts:194-258",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:602-651"
+      ]
+    },
+    {
+      "id": "D6",
+      "severity": "minor",
+      "status": "confirmed-mechanical",
+      "summary": "Unicode literal directory prefixes produce different rg argv because Rust char::is_alphanumeric is broader than oracle ASCII \\w",
+      "references": [
+        "oracle packages/fs/tool-fs-search/src/glob.ts:93-103",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:111-122",
+        "oracle-probe-output.json",
+        "rust-static-model-output.json"
+      ]
+    },
+    {
+      "id": "D7",
+      "severity": "minor",
+      "status": "confirmed-mechanical",
+      "summary": "Malformed rg --json scalar records and non-u64 line numbers do not match oracle edge behavior",
+      "references": [
+        "oracle packages/fs/tool-fs-search/src/grep.ts:136-162",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:385-433",
+        "oracle-probe-output.json",
+        "rust-static-model-output.json"
+      ]
+    },
+    {
+      "id": "D8",
+      "severity": "critical",
+      "status": "confirmed-static",
+      "summary": "GPUI search card lacks oracle summary/copy/collapse/expand/head-tail behavior and uses file count as grep shown count",
+      "references": [
+        "oracle packages/client/ui-primitives/src/SearchBlock.tsx:98-116",
+        "oracle packages/client/ui-primitives/src/SearchBlock.tsx:177-270",
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs:770-909",
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs:841-846"
+      ]
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "glob tool/result meta",
+      "status": "fail",
+      "defect": "D1"
+    },
+    {
+      "surface": "grep tool/result meta",
+      "status": "fail",
+      "defect": "D1"
+    },
+    {
+      "surface": "over-cap glob spill/recovery",
+      "status": "fail",
+      "defect": "D2"
+    },
+    {
+      "surface": "over-cap grep spill/recovery",
+      "status": "fail",
+      "defect": "D2"
+    },
+    {
+      "surface": "native registration/config/prompt",
+      "status": "fail",
+      "defect": "D3"
+    },
+    {
+      "surface": "over-cap glob sample ordering",
+      "status": "fail",
+      "defect": "D4"
+    },
+    {
+      "surface": "timeout/cancellation/process capture",
+      "status": "fail",
+      "defect": "D5"
+    },
+    {
+      "surface": "Unicode argv edge",
+      "status": "fail",
+      "defect": "D6"
+    },
+    {
+      "surface": "malformed rg JSON edge",
+      "status": "fail",
+      "defect": "D7"
+    },
+    {
+      "surface": "search metadata narrowing model",
+      "status": "pass-static",
+      "defect": null
+    },
+    {
+      "surface": "search card visual/interactions",
+      "status": "fail",
+      "defect": "D8"
+    },
+    {
+      "surface": "fresh runtime events/screenshots",
+      "status": "blocked",
+      "defect": null,
+      "reason": "fresh binary verified and launched, but boot stopped before tool execution due forbidden first-run dependency materialization"
+    }
+  ],
+  "commands": [
+    "git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:<paths>",
+    "cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx <artifact>/probe-oracle.ts",
+    "python3 <artifact>/probe-rust-static-model.py",
+    "test -f /Users/devin/dsh-fleet40-runtime/build-manifest.json"
+  ],
+  "generated_at": "2026-11-29T03:54:45Z",
+  "defect_count": 8,
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/file-glob-grep-tools",
+  "summary": "Fail: mechanical oracle comparison confirms 8 parity defects. Critical findings: mirrored legacy glob/grep tools drop presentationMeta/presenters; worker-local tools/post-execute listeners are disconnected from the native waterfall, preventing over-cap spill/recovery; the native implementation is unregistered; GPUI search cards lack oracle interactions and miscompute grep shown count. Additional confirmed edge mismatches cover glob sampling order, timeout/cancellation/process capture, Unicode argv, and malformed ripgrep JSON. Fresh binaries were verified, but a headless launch could not reach tool execution without forbidden first-run npm dependency materialization, so runtime events/screenshots remain blocked and are not claimed."
+}

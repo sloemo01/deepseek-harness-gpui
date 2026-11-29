@@ -1,0 +1,142 @@
+{
+  "lane": "attachment-paste-drop",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/attachment-paste-drop",
+  "generated_at": "2026-11-29T03:47:13Z",
+  "binary_built_at": "",
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_status": "absent through recorded checks; no fresh binary verified or launched",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "ui_lock_acquired": false,
+    "rationale": "static exact-commit comparison proves user-visible failure; runtime evidence unnecessary and unavailable"
+  },
+  "checkouts": {
+    "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+    "rust_parent_head_not_used_as_product_evidence": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+    "typescript_oracle": "/Users/devin/repos/deepseek-harness",
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "defect_count": 7,
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "blocker",
+      "title": "GPUI composer integration for attachments is absent",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:16431",
+        "rust/apps/dsh-gpui/src/main.rs:16461-16462",
+        "rust/apps/dsh-gpui/src/main.rs:16533-16555",
+        "rust/apps/dsh-gpui/Cargo.toml:12-75"
+      ],
+      "reproduction": "Open a session composer and paste or drop an image/file. Expected chip/overlay; source proves no attachment state or intake can exist."
+    },
+    {
+      "id": "D2",
+      "severity": "blocker",
+      "title": "Paste path discards clipboard files and reads only text",
+      "evidence": [
+        "rust/crates/ui-prelude/src/composer_view.rs:203-206",
+        "oracle packages/client/ui-conversation/src/client/input/file-intake.ts:21-34",
+        "oracle packages/client/ui-conversation/src/client/input/editor/keymap.ts:123-139"
+      ],
+      "reproduction": "Paste an image/file clipboard item into the composer. Expected chip; actual no file payload is extracted."
+    },
+    {
+      "id": "D3",
+      "severity": "blocker",
+      "title": "No composer drag/drop adapter reaches attachment intake",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:16152-16156",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:227-269",
+        "integration-grep.txt"
+      ],
+      "reproduction": "Drag a file over the composer. Expected full-page overlay and chip insertion; no composer drop wiring exists."
+    },
+    {
+      "id": "D4",
+      "severity": "blocker",
+      "title": "Prompt submission/admission is hard-coded text-only",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:963-982",
+        "rust/apps/dsh-gpui/src/main.rs:1000-1016",
+        "oracle packages/client/ui-conversation/src/client/service.ts:233-318"
+      ],
+      "reproduction": "After future chip integration, send an attached file. Expected serialized attachment blocks; actual prompt remains text-only unless this path is fixed."
+    },
+    {
+      "id": "D5",
+      "severity": "major-latent",
+      "title": "Indeterminate upload progress is a static 35% bar",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:635-638",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.module.css:44-66"
+      ],
+      "reproduction": "Upload a file without total progress. Expected animated indeterminate bar; actual static width."
+    },
+    {
+      "id": "D6",
+      "severity": "major-latent",
+      "title": "Host-refusal explanation cannot be click/tap pinned",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:654-667",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:97-109"
+      ],
+      "reproduction": "After a Host image refusal, click/tap failed image then move pointer away. Expected persistent refusal tooltip; no pin behavior exists."
+    },
+    {
+      "id": "D7",
+      "severity": "major",
+      "title": "Generic-file dedup storage misses alias/integrity/durability parity",
+      "evidence": [
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:95-145",
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:370-520",
+        "oracle packages/attachment/attachment-local/src/file-store.ts:88-133",
+        "oracle packages/attachment/attachment-local/src/store.ts:349-381"
+      ],
+      "reproduction": "Save same bytes under two names; expected shared object plus filename aliases. Corrupt existing object then save same bytes; expected ATTACHMENT_CORRUPT, while Rust can accept path existence."
+    }
+  ],
+  "pass_fail_matrix_summary": {
+    "pass_pure_helpers": [
+      "drop recognition helpers",
+      "drag-depth helpers",
+      "intake classification",
+      "image-limit prechecks",
+      "fresh draft UUID identity"
+    ],
+    "fail_integrated": [
+      "paste files",
+      "drop files",
+      "attachment rail/chips",
+      "upload interaction states in shipping app",
+      "attachment submission",
+      "storage dedup contract"
+    ]
+  },
+  "evidence_files": [
+    "artifact-sha256.txt",
+    "commands.txt",
+    "dsh-gpui-Cargo.excerpt.txt",
+    "evidence.md",
+    "extract-evidence.sh",
+    "integration-grep.txt",
+    "manifest-poll.log",
+    "oracle-excerpts.txt",
+    "result.json",
+    "rust-excerpts.txt",
+    "static-capture-timestamp.txt"
+  ],
+  "constraints": {
+    "product_source_modified": false,
+    "commit_created": false,
+    "push_or_pr": false,
+    "branch_switched": false,
+    "cargo_build_or_broad_tests": false,
+    "worktree_created": false,
+    "dependency_install": false
+  },
+  "artifact_finalized_at": "2026-11-29T03:47:42Z"
+}

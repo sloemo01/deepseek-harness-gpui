@@ -1,0 +1,6 @@
+   300	          openExternalLink: (url) => {
+   301	            if (linkOpening.getSnapshot() === 'sidebar' && ctx.get('sidebarRightTabs')?.get('browser') !== undefined) {
+   302	              ctx.sidebarRight.openTab('browser', { params: { url } })
+   303	            } else {
+   304	              window.open(url, '_blank', 'noopener,noreferrer')
+   305	            }

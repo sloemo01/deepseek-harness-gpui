@@ -1,0 +1,69 @@
+{
+  "lane": "stats-pills-elapsed",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "completed_at": "2026-11-29T04:14:08.067945Z",
+  "status": "completed_static_mechanical; runtime_popover_blocked_by_ui_lock_contention",
+  "defect_count": 4,
+  "binary": {
+    "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui",
+    "binary_built_at": "2026-11-29T03:47:29Z",
+    "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+    "size_bytes": 52269216,
+    "verified_at": "2026-11-29T03:59:50.370549Z",
+    "launched_at": "2026-11-29T04:07:30.801543Z",
+    "backend_ready_at": "2026-11-29T04:07:35.094800Z",
+    "launch_screenshot_captured_at": "2026-11-29T04:07:36.875650Z"
+  },
+  "artifacts": {
+    "matrix": "pass-fail-matrix.json",
+    "mechanical_compare": "mechanical_compare.json",
+    "oracle_excerpts": "oracle-excerpts.txt",
+    "rust_excerpts": "rust-central-excerpts.txt",
+    "launch_screenshot": "screenshots/00-launch-ready.png",
+    "runtime_log": "logs/runtime-actions.jsonl"
+  },
+  "defects": [
+    {
+      "id": "defect.fallback-decode-missing-start",
+      "surface": "elapsed accounting fallback",
+      "status": "fail",
+      "counted_defect": true,
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:219-228",
+      "reproduction": "Without sessionStats, use a paged assistant row with stepStartTime=null, firstTokenTime=1800, completedTime=4800, outputTokens=60. Oracle decodeMs=3000/decodeTokens=60; Rust production browser-row fallback yields 0/0 because decode is nested under the step-start tuple."
+    },
+    {
+      "id": "defect.fallback-recursive-tool-time",
+      "surface": "elapsed accounting fallback",
+      "status": "fail",
+      "counted_defect": true,
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65; packages/client/ui-chat/src/client/conversation-nodes/tool.ts:14",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:128-140,197-205",
+      "reproduction": "Without sessionStats, use root tool call 4000\u21927000 with nested child 5000\u21925500. Oracle toolMs=3000 because the root tool-result node contributes only its own pair; Rust recursively adds the child and reports 3500."
+    },
+    {
+      "id": "defect.popover-trigger-toggle",
+      "surface": "StatsPills/ContextMeter popover dismiss",
+      "status": "fail",
+      "counted_defect": true,
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:703,786; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324,479",
+      "reproduction": "Open either popover, then press the same trigger again. Oracle closes it. In GPUI 0.2.2 on_mouse_down_out is capture-phase and panel-only, so Rust closes before the click and the click toggles it open again."
+    },
+    {
+      "id": "defect.popover-escape-scope",
+      "surface": "StatsPills/ContextMeter popover dismiss",
+      "status": "fail",
+      "counted_defect": true,
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46; packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:787-790; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:325-329",
+      "reproduction": "Open a popover, move focus away from its trigger without an outside pointerdown (keyboard/programmatic focus), then press Escape. Oracle document listener closes regardless of focus; Rust listener is attached only to the trigger."
+    }
+  ],
+  "runtime_blocker": "/tmp/dsh40-ui-lock remained owned by streaming-autoscroll 18767 from 2026-11-29T04:07:36Z; this lane did not steal the lock and did not claim popover runtime evidence.",
+  "cleanup": "legacy-plugin-payload and full copied product-source files deleted; /tmp/dsh40-stats-pills-runtime removed; artifact contains only screenshots/logs/JSON/scripts/excerpts.",
+  "summary": "Static/mechanical oracle comparison completed: exact labels/duration/cache-hit formatting and normal context accounting pass; 4 counted defects in fallback decode/tool accounting and popover trigger/Escape dismissal. Fresh binary hash matched manifest and launched; interactive popover screenshots are not claimed because the shared UI lock remained contended. Runtime payload and temp tree cleaned.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/stats-pills-elapsed",
+  "binary_built_at": "2026-11-29T03:47:29Z"
+}

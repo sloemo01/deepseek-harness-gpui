@@ -1,0 +1,7 @@
+{"type":"session","sessionId":"session-9595f55c-42ce-42d3-91c5-2f8987d7d1f7","cwd":"/private/tmp/dsh40-bash-jobs-runtime/work"}
+{"type":"status","phase":"turn_start","turn":1}
+{"type":"status","phase":"step_start","turn":1,"step":1}
+{"type":"text","text":"OUT\nERR\nPWD=/home/user\nDSH_ENV=production\ndone"}
+{"type":"status","phase":"step_end","turn":1,"step":1,"usage":{"inputTokens":93,"outputTokens":19,"totalTokens":112}}
+{"type":"status","phase":"turn_end","turn":1,"reason":{"kind":"completed"}}
+{"type":"final","sessionId":"session-9595f55c-42ce-42d3-91c5-2f8987d7d1f7","reason":{"kind":"completed"},"text":"OUT\nERR\nPWD=/home/user\nDSH_ENV=production\ndone"}

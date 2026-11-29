@@ -1,0 +1,71 @@
+   146	export function parseDshArgs(argv: readonly string[], version: string, manageDesktopProfile = false): DshInvocation {
+   147	  const first = argv[0]
+   148	  let resolved: DshInvocation | undefined
+   149	  // Annotated, not inferred: the actions below call back into `program`, and an
+   150	  // inferred type would be circular through its own chain.
+   151	  const program: Command = new Command()
+   152	  program
+   153	    .name('dsh')
+   154	    .version(version, '-V, --version', 'output the version number')
+   155	    .usage('[--profile] <name> [options] [app-args...]\n       dsh plugin --profile <name> <pnpm-args...>')
+   156	    .description('dsh: boot a DeepSeek Harness profile — an ordered stack of plugin-bundle patch layers under your own overrides.')
+   157	    .addHelpText('after', HELP_EXAMPLES)
+   158	    .exitOverride()
+   159	    // The launcher's flags come first and end at the first token it does not
+   160	    // know; everything from there on belongs to the booted app, including
+   161	    // its -h. `dsh -h` with no profile still prints this help, below.
+   162	    .helpOption(false)
+   163	    .helpCommand(false)
+   164	    .allowUnknownOption()
+   165	    .passThroughOptions()
+   166	    .enablePositionalOptions()
+   167	    .argument('[args...]', 'arguments for the booted profile\'s app (see: dsh --profile <name> --help)')
+   168	    .option('--profile <name>', 'the profile under $DSH_HOME/profiles to boot', selectProfile)
+   169	    .option('--from-default-profile <name>', 'replace a custom profile with a fresh copy of a shipped profile template')
+   170	    .option('--patch <path>', 'extra patch-list overlay applied after the profile layer (repeatable)', collect)
+   171	    .option('--dump-config', 'print the composed profile tree and exit')
+   172	    .option('--dump-config-schema', 'print JSON Schema for profile entries and patches without mounting')
+   173	    .option('--dump-default-config', 'print the profile tree without its user layer or --patch overlays and exit')
+   174	    .action((args: string[], options: BootOptions & { profile?: string }) => {
+   175	      // With the app owning -h, the launcher's own help is what a bare
+   176	      // `dsh -h` (no profile to hand it to) must print.
+   177	      if (options.profile === undefined) {
+   178	        if (args.some(argument => argument === '-h' || argument === '--help')) program.help()
+   179	        program.error('error: --profile <name> is required')
+   180	      }
+   181	      const profile = options.profile
+   182	      if (profile === '') program.error('error: --profile needs a name')
+   183	      rejectElectronProfile(program, profile)
+   184	      resolved = resolveBoot(program, profile, options, args)
+   185	    })
+   186	
+   187	  if (first === 'plugin') {
+   188	    const plugin = program.command('plugin').description('manage a profile\'s plugins by forwarding the remaining arguments to pnpm in the profile directory')
+   189	    plugin
+   190	      // Commander copies the launcher's disabled help option into subcommands. The
+   191	      // forwarder restores its own help and stops reading options at forwarded pnpm input.
+   192	      .helpOption('-h, --help', 'show this help')
+   193	      .passThroughOptions()
+   194	      .requiredOption('--profile <name>', 'the profile whose plugins to manage (initialized on first use)', selectProfile)
+   195	      .allowUnknownOption()
+   196	      .argument('[args...]', 'pnpm arguments, forwarded verbatim (add <pkg>, remove <pkg>, why <pkg>, ...)')
+   197	      .action((args: string[], options: { profile: string }) => {
+   198	        if (options.profile === '') program.error('error: --profile needs a name')
+   199	        if (!manageDesktopProfile) rejectElectronProfile(plugin, options.profile)
+   200	        if (args.length === 0) program.error('error: plugin needs pnpm arguments to forward (e.g. add <package>)')
+   201	        resolved = { mode: 'plugin', profile: options.profile.toLowerCase() === 'desktop' ? 'desktop' : options.profile, args }
+   202	      })
+   203	  }
+   204	
+   205	  try {
+   206	    const expanded = first !== undefined && !first.startsWith('-') && first !== 'plugin'
+   207	      ? ['--profile', ...argv]
+   208	      : argv
+   209	    program.parse(expanded, { from: 'user' })
+   210	  } catch (error) {
+   211	    return process.exit(error instanceof CommanderError ? error.exitCode : 1)
+   212	  }
+   213	  /* v8 ignore next -- an action resolves or Commander throws */
+   214	  if (resolved === undefined) throw new Error('dsh: no invocation resolved')
+   215	  return resolved
+   216	}

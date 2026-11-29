@@ -1,0 +1,13 @@
+central_commit=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+central_commit_time=2026-11-28T19:33:28-08:00
+parent_rust_head=57a22bc1c9747bb065bf72aa8a7435697f503641
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle_commit_time=2026-11-22T16:50:28+08:00
+manifest_sha256=6f42b35459ad7413c237d07d90ecd63b0f21ee9d2e96d7d599404e5f0e867428
+dsh_sha256=88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0
+gpui_sha256=c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a
+static_commands:
+  git show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:<rust-path> > artifact rust-*-b94d.rs
+  nl -ba oracle files > artifact/sources/oracle-*
+  rg/sed line excerpts used for exact geometry comparison
+seed_started=2026-11-29T03:54:04Z approximately; see logs/seed-rpc.json

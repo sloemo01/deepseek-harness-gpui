@@ -1,0 +1,18 @@
+ 16211	    fn composer(
+ 16212	        &mut self,
+ 16213	        hero: bool,
+ 16214	        column: f32,
+ 16215	        transcript: &BrowserTranscriptSnapshot,
+ 16216	        _window: &mut Window,
+ 16217	        cx: &mut Context<Self>,
+ 16218	    ) -> impl IntoElement {
+ 16219	        let performance_mode = self
+ 16220	            .setting("ui-chat", "performanceUsage")
+ 16221	            .and_then(Value::as_str)
+ 16222	            .and_then(PerformanceUsageMode::parse)
+ 16223	            .unwrap_or_default();
+ 16224	        if self.composer_stats_mode != performance_mode {
+ 16225	            self.composer_stats_mode = performance_mode;
+ 16226	            self.composer_stats_open = ComposerStatsOpen::default();
+ 16227	        }
+ 16228	        let locale = cx.global::<Catalog>().locale();

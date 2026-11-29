@@ -1,0 +1,123 @@
+{
+  "lane": "slash-enter-execution",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "static_cases": [
+    {
+      "case": "menu_enter_ready_highlight",
+      "oracle": "pick highlighted row without submit",
+      "rust": "pick cached highlighted row without submit",
+      "verdict": "pass-shaped"
+    },
+    {
+      "case": "menu_pick_input_command",
+      "oracle": "insert atomic command claim, no execute",
+      "rust": "replace span with textual token plus space, no execute",
+      "verdict": "partial"
+    },
+    {
+      "case": "menu_pick_bare_command",
+      "oracle": "consume span and detached execute",
+      "rust": "remove span and session.command",
+      "verdict": "pass-shaped"
+    },
+    {
+      "case": "typed_input_command_warm_catalog",
+      "oracle": "canonical command execute, never default sink",
+      "rust": "canonical command execute, never default sink",
+      "verdict": "pass-shaped"
+    },
+    {
+      "case": "typed_input_command_cold_catalog",
+      "oracle": "strong-wait catalog before adjudication",
+      "rust": "falls through to prompt submission",
+      "verdict": "fail",
+      "defect": "D1"
+    },
+    {
+      "case": "catalog_failure",
+      "oracle": "adjudication failure notice, draft retained",
+      "rust": "empty catalog cached, prompt fallback",
+      "verdict": "fail",
+      "defect": "D1"
+    },
+    {
+      "case": "slash_inside_claimed_args",
+      "oracle": "claimed guard suppresses slash menu",
+      "rust": "GuardTier::Plain allows menu and Enter capture",
+      "verdict": "fail",
+      "defect": "D2"
+    },
+    {
+      "case": "menu_open_no_highlight",
+      "oracle": "Enter passes to submit",
+      "rust": "Enter swallowed",
+      "verdict": "fail",
+      "defect": "D3"
+    },
+    {
+      "case": "command_submit_failure_or_miss",
+      "oracle": "draft/claim retained or notice",
+      "rust": "draft precleared, Ok(false) ignored",
+      "verdict": "fail",
+      "defect": "D4"
+    },
+    {
+      "case": "host_command_lifecycle",
+      "oracle": "parse exact, command/run then done, log-only",
+      "rust": "same shape in interaction/commands runtime",
+      "verdict": "pass-shaped"
+    }
+  ],
+  "defects": [
+    {
+      "id": "D1",
+      "summary": "typed slash fallback does not strong-wait command catalog and can leak literal text as a prompt"
+    },
+    {
+      "id": "D2",
+      "summary": "claimed command mode does not suppress slash trigger detection in arguments"
+    },
+    {
+      "id": "D3",
+      "summary": "menu-open Enter is swallowed when there is no highlighted/ready row"
+    },
+    {
+      "id": "D4",
+      "summary": "typed command dispatch clears draft before settlement and ignores admission misses"
+    }
+  ],
+  "runtime": {
+    "manifest_verification": {
+      "verdict": "pass",
+      "central_commit_match": true,
+      "binary_built_at": "2026-11-29T03:47:29Z",
+      "verified_at": "2026-11-29T03:48:32.015305Z"
+    },
+    "slash_enter_live_behavior": {
+      "verdict": "inconclusive",
+      "reason": "desktop host startup instability plus foreign GUI lock/focus interference; no user_message, command_run, or command_done events were durably logged"
+    },
+    "screenshots": [
+      "screenshots/00-cached-launch-ready.png",
+      "screenshots/01-slash-menu-catalog.png",
+      "screenshots/02-after-typed-goal-enter.png",
+      "screenshots/03-menu-go-before-enter.png",
+      "screenshots/04-after-menu-enter-claim.png",
+      "screenshots/05-claimed-args-slash-menu.png",
+      "screenshots/06-after-claimed-arg-enter.png",
+      "screenshots/07-after-escape-enter-goal-dispatch.png",
+      "screenshots/08-menu-compact-before-enter.png",
+      "screenshots/09-after-compact-menu-enter.png",
+      "screenshots/10-workspace-picker-open.png"
+    ],
+    "runtime_residuals": [
+      {
+        "id": "R1",
+        "summary": "desktop-host lifecycle is stdin/startup fragile: launches without a held-open stdin stopped after backend startup; diagnostic stdin-keepalive reached backend Ready. Not counted as slash parity defect."
+      }
+    ],
+    "foreign_gui_interference": "/tmp/dsh40-ui-lock owner was overwritten by stop-click-cancel and hero-session-list-geometry while this lane was actively driving; live focus evidence is contaminated."
+  },
+  "final_verdict": "fail_static_parity_defects_runtime_inconclusive"
+}

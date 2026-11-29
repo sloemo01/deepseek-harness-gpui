@@ -1,0 +1,66 @@
+  3900	/// Compose the product backend with the same boot-stable directory-picker
+  3901	/// decision the oracle's adaptive plugin makes.
+  3902	pub async fn compose_dispatcher_for_host(
+  3903	    bind_host: &str,
+  3904	    allows_remote_authorities: bool,
+  3905	) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+  3906	    let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+  3907	    let facts = sample_host_facts(
+  3908	        bind_host,
+  3909	        allows_remote_authorities,
+  3910	        environment,
+  3911	        environment,
+  3912	    );
+  3913	    let backend = BrowserBackend::open_with_options(
+  3914	        &state_root(),
+  3915	        BrowserBackendOptions {
+  3916	            directory_picker: resolve_directory_picker_backend(&facts),
+  3917	            ..BrowserBackendOptions::default()
+  3918	        },
+  3919	    )
+  3920	    .await?;
+  3921	    Ok((compose_dispatcher_with_backend(backend.clone()), backend))
+  3922	}
+  3923	
+  3924	pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
+  3925	    compose_dispatcher_with_backend_and_llm(backend, None, None)
+  3926	}
+  3927	
+  3928	pub fn compose_dispatcher_with_backend_and_llm(
+  3929	    backend: Arc<BrowserBackend>,
+  3930	    llm: Option<Arc<LlmRuntime>>,
+  3931	    default_model: Option<dsh_core_agent_default_model::units::u041a::ModelSelection>,
+  3932	) -> TypertGatewayDispatcher {
+  3933	    let mut dispatcher = TypertGatewayDispatcher::new();
+  3934	    let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
+  3935	        Arc::new(backend.settings.clone());
+  3936	    let credential_provider: Arc<dyn settings_controller::CredentialProviderPort> =
+  3937	        Arc::new(backend.credentials.clone());
+  3938	    let controller = Arc::new(SettingsController::new(Arc::new(StaticServiceLocator {
+  3939	        settings: Some(settings_provider),
+  3940	        credentials: Some(credential_provider),
+  3941	    })));
+  3942	
+  3943	    register_unary_cancellable(&mut dispatcher, "workspace", "initializeDefault", vec![], {
+  3944	        let backend = backend.clone();
+  3945	        Arc::new(move |_args, invocation| {
+  3946	            let backend = backend.clone();
+  3947	            Box::pin(async move {
+  3948	                backend
+  3949	                    .workspace_initialize_default(invocation.signal.clone())
+  3950	                    .await
+  3951	            })
+  3952	        })
+  3953	    });
+  3954	    register_unary(&mut dispatcher, "workspace", "state", vec![], {
+  3955	        let backend = backend.clone();
+  3956	        Arc::new(move |_args, _invocation| {
+  3957	            let backend = backend.clone();
+  3958	            Box::pin(async move { backend.workspace_state().await })
+  3959	        })
+  3960	    });
+  3961	    register_unary(&mut dispatcher, "workspace", "create", vec!["request"], {
+  3962	        let backend = backend.clone();
+  3963	        Arc::new(move |args, _invocation| {
+  3964	            let backend = backend.clone();
+  3965	            Box::pin(async move {

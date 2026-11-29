@@ -1,0 +1,131 @@
+{
+  "lane": "commands-goal-plan-permission",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "central_commit_date": "2026-11-28T19:33:28-08:00",
+  "oracle_checkout_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_checkout_head_during_static_read": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "static_analysis_timestamp": "2026-11-29T03:46:03Z",
+  "binary_built_at": "",
+  "binary_launch_timestamp": "",
+  "screenshot_timestamp": "",
+  "manifest": {
+    "path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "present_at_final_check": false,
+    "runtime_evidence": "not collected; no fresh binary manifest existed"
+  },
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/commands-goal-plan-permission",
+  "defect_count": 3,
+  "defects": [
+    {
+      "id": "GPP-001-production-command-endpoints-and-native-handlers-unwired",
+      "severity": "critical",
+      "summary": "The GPUI desktop client calls commands/list and commands/execute, but the desktop unary router registers neither endpoint; it also does not register permissionPresets/set. Independently, the native goal/plan/permission command handlers have no production caller, and the profile inventory still admits the TypeScript command/goal/plan/permission plugins as legacy modules pending native factories.",
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:314-320",
+        "packages/interaction/commands/src/index.ts:360-431",
+        "packages/interaction/permission-presets/src/index.ts:259-283"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:10055-10170",
+        "rust/apps/dsh-gpui/src/remote.rs:315-384",
+        "rust/apps/dsh/src/desktop_remote.rs:690-755",
+        "rust/crates/host/src/rpc.rs:132-190",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:350-356",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:478-485"
+      ],
+      "reproduction": "Static reproduction: inspect central commit and observe no commands/list or commands/execute registration in install_desktop_remote while GPUI posts to /api/commands/execute. Runtime reproduction once a binary exists: open a session, type /goal test or /permission danger-full-access; the catalog request or command POST fails before any command/run, goal/change, plan/mode, permission/preset, sandbox/mode, or approval/policy state effect can occur.",
+      "evidence": [
+        "logs/integration-excerpts.log",
+        "logs/integration-grep.log",
+        "logs/rpc-router-excerpt.log"
+      ]
+    },
+    {
+      "id": "GPP-002-goal-activation-commit-boundary-not-ported",
+      "severity": "high",
+      "summary": "The Rust goal service omits the oracle pendingActivation/session-event boundary and models goal-change append as infallible. Activation is set unconditionally after append rather than being correlated with the appended event seq and disarmed for externally observed goal/change events.",
+      "oracle_refs": [
+        "packages/goal/goal/src/index.ts:180-186",
+        "packages/goal/goal/src/index.ts:256-270",
+        "packages/goal/goal/src/index.ts:608-626"
+      ],
+      "rust_refs": [
+        "rust/crates/goal/goal/src/units/u039b/service.rs:16-22",
+        "rust/crates/goal/goal/src/units/u039b/service.rs:271-295"
+      ],
+      "reproduction": "Resume/fork or otherwise observe a durable goal/change not produced by this process. Oracle session/event handling disarms activation unless the event is the pending local commit; the Rust service has no listener/pendingActivation path, so process-local continuation authority can diverge. An append failure also cannot be represented through the Rust GoalAgent::append_goal_change facade.",
+      "evidence": [
+        "oracle-src/goal-index.ts",
+        "rust-src/goal-u039b-service.rs"
+      ]
+    },
+    {
+      "id": "GPP-003-javascript-whitespace-semantics-not-preserved-in-goal-and-permission-parsing",
+      "severity": "medium",
+      "summary": "Goal and permission use Rust Unicode White_Space trim/is_whitespace, while the oracle uses JavaScript String.trim/regex \\s semantics that include U+FEFF. Plan mode has an explicit JS-compatible helper, making the asymmetry visible.",
+      "oracle_refs": [
+        "packages/goal/command-goal/src/index.ts:35-46",
+        "packages/interaction/permission-presets/src/index.ts:271-280",
+        "packages/plan/plan-mode/src/index.ts:104-117"
+      ],
+      "rust_refs": [
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:263-315",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633-656",
+        "rust/crates/plan/plan-mode/src/units/u032b/controller.rs:1023-1030"
+      ],
+      "reproduction": "Node oracle check: /`^edit(?=\\s)/iu.test(\"edit\\uFEFFobjective\")` is true and \"\\uFEFF\".trim() is empty. In the Rust port, char::is_whitespace/str::trim do not treat U+FEFF as whitespace, so `/goal edit\\uFEFFobjective` is parsed as a create objective rather than an edit, and `/permission \\uFEFF` is treated as an unknown preset rather than an empty status request.",
+      "evidence": [
+        "logs/js-whitespace-check.log",
+        "rust-src/command-goal-u035b.rs",
+        "rust-src/permission-presets-u006b-service.rs",
+        "rust-src/plan-mode-u032b-controller.rs"
+      ]
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "command registry parse/list/execute lifecycle",
+      "oracle": "packages/interaction/commands/src/index.ts:125-132,360-431",
+      "rust": "rust/crates/interaction/commands/src/units/u007c/runtime.rs:403-425,738-880",
+      "static_result": "mostly pass at unit-source level; production integration fail GPP-001"
+    },
+    {
+      "surface": "/goal command parse, copy, domain dispatch, attachment ordering",
+      "oracle": "packages/goal/command-goal/src/index.ts:35-46,126-188",
+      "rust": "rust/crates/goal/command-goal/src/units/u035b/mod.rs:290-315,418-519",
+      "static_result": "pass except U+FEFF/JS whitespace defect GPP-003; production integration fail GPP-001"
+    },
+    {
+      "surface": "goal durable transitions and projection state effects",
+      "oracle": "packages/goal/goal/src/index.ts:306-449; packages/goal/goal/src/fold.ts:273-334",
+      "rust": "rust/crates/goal/goal/src/units/u039b/service.rs:328-623; rust/crates/goal/goal/src/units/u039b/fold.rs:361-472",
+      "static_result": "mutation shapes mostly pass; activation boundary fail GPP-002"
+    },
+    {
+      "surface": "/plan command and plan/mode deferred state effects",
+      "oracle": "packages/plan/plan-mode/src/index.ts:136-165,249-294,453-488",
+      "rust": "rust/crates/plan/plan-mode/src/units/u032b/projection.rs:119-180; rust/crates/plan/plan-mode/src/units/u032b/controller.rs:401-479,531-587",
+      "static_result": "pass at unit-source level; production integration fail GPP-001"
+    },
+    {
+      "surface": "exit_plan_mode review/approval behavior",
+      "oracle": "packages/plan/plan-mode/src/index.ts:297-400",
+      "rust": "rust/crates/plan/plan-mode/src/units/u032b/controller.rs:589-686",
+      "static_result": "pass at unit-source level; production integration fail GPP-001"
+    },
+    {
+      "surface": "/permission command and preset/knob event ordering",
+      "oracle": "packages/interaction/permission-presets/src/index.ts:262-283,470-490",
+      "rust": "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:619-691",
+      "static_result": "pass except U+FEFF/JS whitespace defect GPP-003; production integration fail GPP-001"
+    },
+    {
+      "surface": "runtime fresh binary/UI behavior",
+      "oracle": "TypeScript/React oracle runtime",
+      "rust": "GPUI binary at central commit",
+      "static_result": "not evaluated: build manifest absent at final check; no screenshot evidence claimed"
+    }
+  ],
+  "summary": "Static oracle comparison at the exact central commit found 3 defects: production command endpoints/native handlers are unwired, goal activation commit semantics are incomplete, and JS whitespace semantics are not preserved in goal/permission parsing. Runtime validation was not performed because the fresh build manifest was absent."
+}

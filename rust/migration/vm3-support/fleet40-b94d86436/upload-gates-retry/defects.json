@@ -1,0 +1,92 @@
+{
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "defects": [
+    {
+      "id": "UPG-1",
+      "severity": "critical",
+      "surface": "composer upload intake, staged rail, send gate, retry controls",
+      "status": "product-parity-defect",
+      "oracle_reference": [
+        "apps/web/tests/file-upload-round.e2e.ts:223-281",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:99-104,247-277,381-406,471-483,522-528",
+        "packages/client/ui-conversation/src/client/service.ts:335-365,382-459"
+      ],
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:16425-16474",
+        "rust/apps/dsh-gpui/src/main.rs:16543-16553",
+        "rust/apps/dsh-gpui/src/main.rs:969-974,1003-1009"
+      ],
+      "evidence": "The GPUI composer constructs attachment_count=0, upload_denied=true, file_intake_available=false, uploads_pending=false; its slot renderer has no InputBarSlot::Attachments arm; prompt echo and prompt wire content are always attachments Vec::new()/single text part. Exact-commit grep found no ConversationController, create_drafts, retry_file_upload, or file_uploads use in rust/apps/dsh-gpui/src.",
+      "oracle_behavior": "Picking/pasting/dropping files immediately creates draft attachments and starts uploads; a pending attachment rail exposes progress/failure/ready states and retry/removal; Send is gated until required receipts are ready.",
+      "actual_behavior": "No product user can stage, upload, retry, or submit a composer attachment because the migrated service and slot are not wired and the integrated shell hard-codes the upload surface absent.",
+      "reproduction": "With a fresh build of b94d86436aaa20a324f00ddacd43788c1bc2ffb0, open any ordinary session in the GPUI shell and attempt file/image intake through picker, paste, or drop. Expected oracle result: attachment cards appear immediately and upload. Statically predetermined actual result: no attachment intake/rail exists and submission content cannot include attachments.",
+      "runtime_evidence": "not captured: build manifest absent during validation window"
+    },
+    {
+      "id": "UPG-2",
+      "severity": "major",
+      "surface": "owner/principal permission behavior for prompt/cancel/upload",
+      "status": "product-parity-defect",
+      "oracle_reference": [
+        "packages/client/ui-conversation/README.md:103",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:60-65,247-249,277"
+      ],
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1426-1465",
+        "rust/apps/dsh-gpui/src/main.rs:16459-16463"
+      ],
+      "evidence": "Oracle reads Session-scope useAccess for session/prompt, session/cancel, and fileUploads/upload. GPUI comments say explicit access maps enable owner/viewer projection, but session_access contains workspace/rename/fork endpoints only; no prompt/cancel/upload entries. Composer facts then hard-code prompt_denied=false,cancel_denied=false,upload_denied=true.",
+      "actual_behavior": "Owner-vs-viewer or deployment access answers cannot drive composer upload/prompt/cancel affordances. Upload is unconditionally denied regardless of owner permission; prompt/cancel are unconditionally treated as allowed in UI facts.",
+      "reproduction": "Project a denied session/prompt or fileUploads/upload access answer for the active principal, or open a viewer-principal session. Expected oracle result: corresponding buttons/intake are withheld while Host authorization remains authoritative. Statically predetermined actual result: the GPUI facts never change because they are constants.",
+      "runtime_evidence": "not captured: build manifest absent during validation window"
+    },
+    {
+      "id": "UPG-3",
+      "severity": "major",
+      "surface": "image draft failure state must block submission rather than downgrade inline",
+      "status": "service-parity-defect",
+      "oracle_reference": ["packages/client/ui-conversation/src/client/service.ts:252-264,276-283"],
+      "rust_reference": ["rust/crates/client/ui-conversation/src/units/u119a/service.rs:483-493"],
+      "evidence": "Oracle imageReceipts includes every image draft that has any upload state and calls uploadFor, which throws unless that state is ready. Rust uses ready_receipt and otherwise encodes inline, so uploading/error upload states are indistinguishable from intentionally uploadless subagent-continuation images.",
+      "actual_behavior": "If send_session is reached while an ordinary image upload is still uploading or has failed, the Rust service silently sends the image inline instead of rejecting with 'one or more files have not finished uploading'.",
+      "reproduction": "Construct a ConversationController image draft whose upload state is Error or Uploading, invoke send_session, and compare with oracle service.sendSession for the same state. Oracle throws before prompt admission; Rust submits inline image content.",
+      "runtime_evidence": "static service-source defect; no product runtime required"
+    },
+    {
+      "id": "UPG-4",
+      "severity": "major",
+      "surface": "retry/supersession stale progress isolation",
+      "status": "service-parity-defect",
+      "oracle_reference": ["packages/client/ui-conversation/src/client/service.ts:382-399"],
+      "rust_reference": ["rust/crates/client/ui-conversation/src/units/u119a/service.rs:704-743,827-839"],
+      "evidence": "Oracle progress first verifies this.fileUploadOperations.get(id)?.controller === controller. Rust progress closure checks only that the attachment id still has an upload entry; it does not verify that its cancellation token is still the current operation.",
+      "actual_behavior": "A superseded/cancelled upload can publish stale Uploading progress over a newer retry's state while the attachment id remains present.",
+      "reproduction": "Start upload A for one draft, retry or rebind so operation B becomes current, then have A emit a late progress callback before final cancellation settles. Oracle discards it by controller identity; Rust publishes it.",
+      "runtime_evidence": "static service-source defect; no product runtime required"
+    },
+    {
+      "id": "UPG-5",
+      "severity": "major",
+      "surface": "successful prompt acceptance and attachment ownership/echo lifecycle",
+      "status": "service-parity-defect",
+      "oracle_reference": ["packages/client/ui-conversation/src/client/service.ts:221-237,285-319,508-530"],
+      "rust_reference": ["rust/crates/client/ui-conversation/src/units/u119a/service.rs:448-506", "rust/apps/dsh-gpui/src/main.rs:969-974"],
+      "evidence": "Oracle registers local echo before serialization, carries attachment preview/file refs in beginSubmission, races Host acceptance, treats acceptance as success, seeds durable image cache on observed retirement, and releases/revokes attachments exactly once. Rust service explicitly defers echo placement, has no acceptance race/retirement transaction, and the actual app always registers attachments: Vec::new() with on_retire: None.",
+      "actual_behavior": "Attachment ownership is not transferred/released according to Host acceptance and echo observation; successful acceptance semantics and image preview seeding cannot match the oracle even if intake were wired.",
+      "reproduction": "Submit a prompt whose acceptance callback resolves before the prompt RPC receipt, then retire its echo observed/unobserved. Oracle returns success at acceptance and manages attachment ownership accordingly; Rust has no equivalent state machine.",
+      "runtime_evidence": "static service/product-source defect; no product runtime required"
+    },
+    {
+      "id": "UPG-6",
+      "severity": "minor",
+      "surface": "composer disposal quiescence",
+      "status": "service-parity-defect",
+      "oracle_reference": ["packages/client/ui-conversation/src/client/service.ts:194-205"],
+      "rust_reference": ["rust/crates/client/ui-conversation/src/units/u119a/service.rs:686-702"],
+      "evidence": "Oracle disposal aborts controllers, awaits every pending upload operation, clears the queue/attachments/uploads, and revokes previews. Rust synchronously aborts/drains/clears but never awaits the spawned upload tasks.",
+      "actual_behavior": "Disposal can complete before detached upload tasks finish cancellation/finalization, so scoped teardown is not quiescent.",
+      "reproduction": "Dispose while an upload provider remains pending after abort. Oracle's disposal effect settles only after the operation promise finishes; Rust dispose returns immediately.",
+      "runtime_evidence": "static service-source defect; no product runtime required"
+    }
+  ]
+}

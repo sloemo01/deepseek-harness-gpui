@@ -1,0 +1,75 @@
+   171	                "backspace" | "delete" if plain || word => {
+   172	                    changed = self.draft.delete(horizontal(key == "backspace"));
+   173	                    false
+   174	                }
+   175	                "a" if shortcut && !mods.alt && !mods.shift => {
+   176	                    self.draft.select_all();
+   177	                    false
+   178	                }
+   179	                "z" if shortcut && !mods.alt => {
+   180	                    changed = if mods.shift {
+   181	                        self.draft.redo()
+   182	                    } else {
+   183	                        self.draft.undo()
+   184	                    };
+   185	                    false
+   186	                }
+   187	                "y" if !mac && shortcut && !mods.alt && !mods.shift => {
+   188	                    changed = self.draft.redo();
+   189	                    false
+   190	                }
+   191	                "c" | "x" if shortcut && !mods.alt && !mods.shift => {
+   192	                    let selection = self.draft.selection();
+   193	                    if !selection.is_empty() {
+   194	                        cx.write_to_clipboard(ClipboardItem::new_string(
+   195	                            self.draft.text()[selection].to_owned(),
+   196	                        ));
+   197	                        if key == "x" {
+   198	                            changed = self.draft.delete(Motion::Left);
+   199	                        }
+   200	                    }
+   201	                    false
+   202	                }
+   203	                "v" if shortcut && !mods.alt && !mods.shift => {
+   204	                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+   205	                        changed = self.draft.insert(&text);
+   206	                    }
+   207	                    false
+   208	                }
+   209	                _ => return,
+   210	            };
+   211	            if !vertical {
+   212	                self.edited(changed, cx);
+   213	            }
+   214	        }
+   215	        window.prevent_default();
+   216	        cx.stop_propagation();
+   217	    }
+   218	
+   219	    fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   220	        self.focus.focus(window);
+   221	        self.mouse_selecting = true;
+   222	        if let Some(layout) = &self.layout {
+   223	            self.draft
+   224	                .select_to(layout.index(event.position), event.modifiers.shift);
+   225	            self.edited(false, cx);
+   226	        }
+   227	    }
+   228	
+   229	    fn mouse_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+   230	        if self.mouse_selecting
+   231	            && event.pressed_button == Some(MouseButton::Left)
+   232	            && let Some(layout) = &self.layout
+   233	        {
+   234	            self.draft.select_to(layout.index(event.position), true);
+   235	            self.edited(false, cx);
+   236	        }
+   237	    }
+   238	}
+   239	
+   240	impl EventEmitter<ComposerInputEvent> for ComposerInput {}
+   241	
+   242	impl Focusable for ComposerInput {
+   243	    fn focus_handle(&self, _: &App) -> FocusHandle {
+   244	        self.focus.clone()
+   245	    }

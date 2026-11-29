@@ -1,0 +1,3 @@
+Usage: dsh [--profile] <name> [--patch <file>] [app-args...]
+       dsh plugin --profile <name> <pnpm-args...>
+       dsh desktop-host [<runtime-dir> <project-dir>]

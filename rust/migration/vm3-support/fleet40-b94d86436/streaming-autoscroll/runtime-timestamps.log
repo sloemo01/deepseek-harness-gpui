@@ -1,0 +1,6 @@
+2026-11-29T04:01:52Z ui lock acquired waiter=14656
+2026-11-29T04:02:49Z starting runtime driver
+2026-11-29T04:02:49Z launch
+2026-11-29T04:07:36Z ui lock reacquired waiter=18767
+2026-11-29T04:08:42Z restarting seeded runtime under reacquired lock
+2026-11-29T04:08:43Z launch

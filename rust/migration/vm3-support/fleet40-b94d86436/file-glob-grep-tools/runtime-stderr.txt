@@ -1,0 +1,4 @@
+[2m2026-11-29T03:52:31.939002Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: composing entries [3mprofile[0m[2m=[0mheadless
+[2m2026-11-29T03:52:32.145138Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: composition settled [3mprofile[0m[2m=[0mheadless [3mentries[0m[2m=[0m103
+[2m2026-11-29T03:52:32.145299Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: materializing legacy payload [3mlegacy_entries[0m[2m=[0m64
+Error: legacy payload materialization failed: 

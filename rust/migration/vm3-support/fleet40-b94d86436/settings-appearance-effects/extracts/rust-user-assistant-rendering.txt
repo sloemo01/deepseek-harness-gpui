@@ -1,0 +1,66 @@
+  1702	        Row::User {
+  1703	            text, attachments, ..
+  1704	        } => {
+  1705	            let mut stack = div()
+  1706	                .flex()
+  1707	                .flex_col()
+  1708	                .items_end()
+  1709	                .gap(px(8.0))
+  1710	                .max_w(px(525.0));
+  1711	            if !attachments.is_empty() {
+  1712	                stack = stack.child(
+  1713	                    div()
+  1714	                        .flex()
+  1715	                        .flex_wrap()
+  1716	                        .justify_end()
+  1717	                        .gap(px(8.0))
+  1718	                        .children(attachments.iter().map(|attachment| {
+  1719	                            div()
+  1720	                                .w(px(240.0))
+  1721	                                .min_h(px(64.0))
+  1722	                                .px(px(12.0))
+  1723	                                .py(px(8.0))
+  1724	                                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+  1725	                                .border(px(0.5))
+  1726	                                .border_color(c.alias_border_l2)
+  1727	                                .bg(c.specific_input_major)
+  1728	                                .text_size(px(14.0))
+  1729	                                .line_height(px(22.0))
+  1730	                                .text_color(c.alias_label_primary)
+  1731	                                .child(attachment.clone())
+  1732	                        })),
+  1733	                );
+  1734	            }
+  1735	            if !text.is_empty() {
+  1736	                stack = stack.child(
+  1737	                    div()
+  1738	                        .max_w_full()
+  1739	                        .px(px(16.0))
+  1740	                        .py(px(10.0))
+  1741	                        .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+  1742	                        .bg(c.specific_bubble)
+  1743	                        .text_color(c.alias_label_primary)
+  1744	                        .text_size(px(14.0))
+  1745	                        .line_height(px(22.0))
+  1746	                        .child(text.clone()),
+  1747	                );
+  1748	            }
+  1749	            div()
+  1750	                .w_full()
+  1751	                .flex()
+  1752	                .flex_col()
+  1753	                .items_end()
+  1754	                .gap(px(6.0))
+  1755	                .child(stack)
+  1756	                .into_any_element()
+  1757	        }
+  1758	        Row::Assistant { text, .. } => div()
+  1759	            .flex()
+  1760	            .flex_col()
+  1761	            .gap(px(16.0))
+  1762	            .min_w_0()
+  1763	            .text_color(c.alias_label_primary)
+  1764	            .text_size(px(14.0))
+  1765	            .line_height(px(24.0))
+  1766	            .child(markdown_document(text, None, cx))
+  1767	            .into_any_element(),

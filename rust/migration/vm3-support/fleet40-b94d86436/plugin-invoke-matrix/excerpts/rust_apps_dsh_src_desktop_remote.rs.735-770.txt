@@ -1,0 +1,36 @@
+   735	        "terminal/list",
+   736	        "terminal/create",
+   737	        "terminal/rename",
+   738	        "terminal/close",
+   739	        "llm/listProviders",
+   740	        "llm/listConfigurableProviders",
+   741	        "llm/discoverModels",
+   742	        "account/getState",
+   743	        "account/startSignIn",
+   744	        "account/cancelSignIn",
+   745	        "account/signOut",
+   746	        "account/getProfile",
+   747	        "account/getBalance",
+   748	        "account/hasRunningAccountTasks",
+   749	    ];
+   750	    for endpoint in ENDPOINTS {
+   751	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   752	            endpoint,
+   753	            gateway: gateway.clone(),
+   754	        });
+   755	        register(router, endpoint, target)?;
+   756	    }
+   757	
+   758	    Ok(gateway)
+   759	}
+   760	
+   761	#[cfg(test)]
+   762	mod tests {
+   763	    use super::*;
+   764	    use axum::body::{Body, to_bytes};
+   765	    use axum::http::{Method, Request, StatusCode, header};
+   766	    use dsh_core::PeerId;
+   767	    use dsh_host::HostState;
+   768	    use dsh_host::rpc::{Admission, Rejection};
+   769	    use dsh_prelude::serde_json::{from_slice, json};
+   770	    use tower::Service;

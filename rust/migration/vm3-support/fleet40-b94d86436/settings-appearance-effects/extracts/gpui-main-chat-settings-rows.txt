@@ -1,0 +1,73 @@
+ 15656	        let link_opening = self
+ 15657	            .setting("ui-chat", "linkOpening")
+ 15658	            .and_then(Value::as_str)
+ 15659	            .and_then(LinkOpening::parse)
+ 15660	            .unwrap_or_default();
+ 15661	        let link_label = chat_t(
+ 15662	            locale,
+ 15663	            match link_opening {
+ 15664	                LinkOpening::Sidebar => "settings.links.sidebar",
+ 15665	                LinkOpening::NewTab => "settings.links.newTab",
+ 15666	            },
+ 15667	        );
+ 15668	        col = col.child(self.settings_row(
+ 15669	            chat_t(locale, "settings.links.title"),
+ 15670	            Some(chat_t(locale, "settings.links.description").into()),
+ 15671	            Some(self.settings_button(
+ 15672	                "settings-link-opening",
+ 15673	                link_label.into(),
+ 15674	                |this, _, cx| {
+ 15675	                    let current = this
+ 15676	                        .setting("ui-chat", "linkOpening")
+ 15677	                        .and_then(Value::as_str)
+ 15678	                        .and_then(LinkOpening::parse)
+ 15679	                        .unwrap_or_default();
+ 15680	                    let next = match current {
+ 15681	                        LinkOpening::Sidebar => LinkOpening::NewTab,
+ 15682	                        LinkOpening::NewTab => LinkOpening::Sidebar,
+ 15683	                    };
+ 15684	                    this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+ 15685	                    cx.notify();
+ 15686	                },
+ 15687	                cx,
+ 15688	            )),
+ 15689	            cx,
+ 15690	        ));
+ 15691	
+ 15692	        col = col.child(self.enter_behavior_row.clone());
+ 15693	
+ 15694	        let performance = self
+ 15695	            .setting("ui-chat", "performanceUsage")
+ 15696	            .and_then(Value::as_str)
+ 15697	            .and_then(PerformanceUsageMode::parse)
+ 15698	            .unwrap_or_default();
+ 15699	        let performance_label = chat_t(
+ 15700	            locale,
+ 15701	            match performance {
+ 15702	                PerformanceUsageMode::Compact => "settings.performance.compact",
+ 15703	                PerformanceUsageMode::Detailed => "settings.performance.detailed",
+ 15704	            },
+ 15705	        );
+ 15706	        col = col.child(self.settings_row(
+ 15707	            chat_t(locale, "settings.performance.title"),
+ 15708	            Some(chat_t(locale, "settings.performance.description").into()),
+ 15709	            Some(self.settings_button(
+ 15710	                "settings-performance-usage",
+ 15711	                performance_label.into(),
+ 15712	                |this, _, cx| {
+ 15713	                    let current = this
+ 15714	                        .setting("ui-chat", "performanceUsage")
+ 15715	                        .and_then(Value::as_str)
+ 15716	                        .and_then(PerformanceUsageMode::parse)
+ 15717	                        .unwrap_or_default();
+ 15718	                    let next = match current {
+ 15719	                        PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+ 15720	                        PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+ 15721	                    };
+ 15722	                    this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+ 15723	                    cx.notify();
+ 15724	                },
+ 15725	                cx,
+ 15726	            )),
+ 15727	            cx,
+ 15728	        ));

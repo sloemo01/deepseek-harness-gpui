@@ -1,0 +1,232 @@
+{
+  "lane": "commands-catalog",
+  "generated_at": "2026-11-29T03:42:44.061511Z",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "rust_checkout_head_when_inspected": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_expected_catalog": [
+    {
+      "definitionId": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      }
+    }
+  ],
+  "oracle_expected_order": [
+    "compact",
+    "export",
+    "feedback",
+    "goal",
+    "permission",
+    "plan"
+  ],
+  "oracle_order_rule": "name-sorted descriptors after scoped shadowing",
+  "oracle_registration_checks": [
+    {
+      "command": "compact",
+      "pass": true
+    },
+    {
+      "command": "export",
+      "pass": true
+    },
+    {
+      "command": "feedback",
+      "pass": true
+    },
+    {
+      "command": "goal",
+      "pass": true
+    },
+    {
+      "command": "permission",
+      "pass": true
+    },
+    {
+      "command": "plan",
+      "pass": true
+    }
+  ],
+  "oracle_references": {
+    "compact": {
+      "file": "packages/compaction/command-compact/src/index.ts",
+      "lines": {
+        "definitionId": 3,
+        "name": 104,
+        "description": 105
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "export": {
+      "file": "packages/session-query/session-log-export/src/index.ts",
+      "lines": {
+        "definitionId": 82,
+        "name": 83,
+        "description": 84
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "feedback": {
+      "file": "packages/feedback/command-feedback/src/index.ts",
+      "lines": {
+        "definitionId": 8,
+        "name": 122,
+        "description": 123
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true
+      }
+    },
+    "goal": {
+      "file": "packages/goal/command-goal/src/index.ts",
+      "lines": {
+        "definitionId": 3,
+        "name": 195,
+        "description": 196
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "permission": {
+      "file": "packages/interaction/permission-presets/src/index.ts",
+      "lines": {
+        "definitionId": 264,
+        "name": 265,
+        "description": 266
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true
+      }
+    },
+    "plan": {
+      "file": "packages/plan/plan-mode/src/index.ts",
+      "lines": {
+        "definitionId": 22,
+        "name": 252,
+        "description": 253
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "list_sort": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "remote_list": 315,
+        "sort": 319
+      }
+    },
+    "descriptor_projection": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "descriptor": 218
+      }
+    }
+  },
+  "rust_central_endpoint_count": 41,
+  "rust_central_endpoint_excerpt_commands_namespace": [],
+  "rust_checks": {
+    "desktop_endpoint_list_contains_commands_list": false,
+    "desktop_endpoint_list_contains_commands_execute": false,
+    "gpui_calls_commands_list": true,
+    "host_returns_404_for_unregistered_endpoint": true,
+    "unary_client_surfaces_non_success_http": true
+  },
+  "pass_fail_matrix": [
+    {
+      "check": "oracle catalog exactly six first-party rows statically derived",
+      "status": "pass"
+    },
+    {
+      "check": "oracle ordering compact/export/feedback/goal/permission/plan from name sort",
+      "status": "pass"
+    },
+    {
+      "check": "desktop host registers commands/list unary endpoint",
+      "status": "fail"
+    },
+    {
+      "check": "commands/list cannot 404 in desktop host",
+      "status": "fail"
+    },
+    {
+      "check": "fresh runtime catalog metadata equality",
+      "status": "not_run_endpoint_absent_statically"
+    }
+  ],
+  "manifest_state": {
+    "path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "exists": false
+  },
+  "static_defects": [
+    {
+      "id": "commands-list-unregistered-desktop-host",
+      "severity": "blocking",
+      "summary": "rust/apps/dsh/src/desktop_remote.rs central ENDPOINTS omit commands/list (and commands/execute), while the GPUI shell invokes commands/list; rust/crates/host/src/rpc.rs returns 404 for every unregistered unary endpoint.",
+      "reproduction": "Launch the central desktop host, create/select a session, then POST the generated client-request envelope to /api/commands/list with the host cookie (the same request shape as HostUnaryClient.unary_args). Static control flow proves the router lookup misses before invocation and returns HTTP 404 not found."
+    }
+  ]
+}

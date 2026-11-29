@@ -1,0 +1,23 @@
+# artifact hashes refreshed at 2026-11-29T03:54:12Z; artifact-sha256.txt excludes itself
+1a54fce493b4cd8123a3533988b0fc42e1d95a16098d83ee10be6aca6b788cb2  ./commands.log
+9d292df024ff67f8df920738acb24927074bfe77aea753b9be004eaf9d7ae495  ./evidence.md
+f25aeb84bbd8d9bf8353b201d381ff41a30a4371c9855bb978b98ac2c27b86bc  ./gpui-api-semantics.txt
+bda7e6ad97503d4ddc2876d7b7745a046f95f453395f9ea16847bd1993c749a2  ./icon-artwork-comparison.txt
+6bb2cc2346dc37bd1299030da5942efe5fdf88d830241d497dd72f1ed884fe65  ./manifest-poll.log
+f24a9e16b23a7184a50dfc3ac17ec46659c65d1cf1aec020cd586beeb1082c04  ./oracle-browser-styles.client.spec.ts
+0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909  ./oracle-reference-stale-S-O-01-workspace-row-hover.png
+ec8561d6760e98a0da647c2732f4ecdec526fccb3d97ef4ad05a2c81c6c9b5ee  ./oracle-reference-stale-S-O-02-workspace-actions.png
+9e705f48dcc0b9e485a9cc3ed7248f168c7311915ea8ed78e804513d5f296dda  ./oracle-Rows.module.css
+61f65a25951305708a22707269d746aafbb89eff86b177190479eb6f59422dcb  ./oracle-Rows.tsx
+9ad304ecb79b8e6b98e4b18ce42fc55244c479d56fd478a6d0d51845363eb715  ./oracle-WorkspaceBrowser.module.css
+18626a78b6c658c88b4bf142048a61d0cff52920a0eafb34adf57a106ad90d60  ./oracle-WorkspaceBrowser.tsx
+f59cd1ac3a1c08b67dd78bf50c020f772b0b2fe183aa7d657e61f837403f6867  ./result.json
+88e0c5381cb5979d2ffbd55c5345e6212ddaabc1aa778a7641de8add850485b4  ./runtime-blocked-lock.log
+ca152fd84dd9a360ec77612c27b30fa87fc424193055978c47cfb98c3ad58e62  ./runtime-validate.sh
+6653b4c96e9d756f41be5910400c0bb96a811e31432b590b1362acf0929b5b31  ./rust-generated-icons.rs
+e553b8db7a594d84308e50b351cfcbf7cd929d35086303a614d477ce0af97173  ./rust-u165c-view.rs
+8fa3321c5fe04755d0d720232deaa9a5589e8ad9437b98878f660252a8155284  ./rust-ui-prelude-navigation.rs
+e93121aca270d84ee70d61af8e5590b148b273e638e80fda3adc2e9fb3003fe3  ./static_compare.log
+4d69978323897fb4eababb5ec64e07f90559a81918824f5b229179a6abcdb7f2  ./static_compare.py
+a968331ccb48f582bf06a246b3d4321f2d2373e97e6183539650e9475e64df5b  ./static-matrix.json
+792260f339aab8fff99052c77674770f1955ceb996d430e2015d84a16b0f8ae5  ./ui-driver.swift

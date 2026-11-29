@@ -1,0 +1,51 @@
+   261	    fn commit_family(&mut self, role: FontRole, cx: &mut Context<Self>) {
+   262	        if !self.writable {
+   263	            self.sync_inputs(cx);
+   264	            return;
+   265	        }
+   266	        let input = self.input(role).clone();
+   267	        let mut value = input.read(cx).value().to_owned();
+   268	        if value.chars().count() > 200 {
+   269	            value = value.chars().take(200).collect();
+   270	        }
+   271	        let normalized = normalize_font_family(&value);
+   272	        if normalized != value {
+   273	            input.update(cx, |input, cx| {
+   274	                input.set_value(&normalized, cx);
+   275	            });
+   276	        }
+   277	        self.runtime.set_font_family(role, &normalized);
+   278	        cx.notify();
+   279	    }
+   280	
+   281	    fn sync_inputs(&mut self, cx: &mut Context<Self>) {
+   282	        let snapshot = self.runtime.snapshot();
+   283	        if snapshot.revision == self.synced_revision {
+   284	            return;
+   285	        }
+   286	        self.synced_revision = snapshot.revision;
+   287	        for role in FontRole::ALL {
+   288	            let value = snapshot.font_families.get(role).to_owned();
+   289	            if self.synced_families.get(role) == value {
+   290	                continue;
+   291	            }
+   292	            self.synced_families = self.synced_families.with(role, value.clone());
+   293	            let input = self.input(role).clone();
+   294	            input.update(cx, |input, cx| {
+   295	                input.set_value(&value, cx);
+   296	            });
+   297	        }
+   298	    }
+   299	
+   300	    fn adjust(&mut self, role: FontRole, delta: i32, cx: &mut Context<Self>) {
+   301	        if !self.writable {
+   302	            return;
+   303	        }
+   304	        let snapshot = self.runtime.snapshot();
+   305	        let spec = role.spec();
+   306	        let next = (snapshot.font_sizes.get(role) as i32 + delta)
+   307	            .clamp(spec.min as i32, spec.max as i32) as u32;
+   308	        if let Err(error) = self.runtime.set_font_size(role, next) {
+   309	            dsh_ui_prelude::tracing::error!(%error, "font size write failed");
+   310	        }
+   311	        cx.notify();

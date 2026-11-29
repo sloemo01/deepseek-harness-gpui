@@ -1,0 +1,15 @@
+timestamp_utc=2026-11-29T03:43:27Z
+central_commit=b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+central_commit_subject=2026-11-28T19:33:28-08:00 docs: update README progress — tool execution, plugin registry matrix, right-sidebar contents, validation results
+gpui_checkout_head=57a22bc1c9747bb065bf72aa8a7435697f503641 (not used as evidence; evidence extracted from exact central commit)
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle_head_subject=2026-11-22T16:50:28+08:00 Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2
+manifest_check_1=ls: /Users/devin/dsh-fleet40-runtime/build-manifest.json: No such file or directory
+ui_market_references_in_gpui:
+  no matches
+install_log_constant_uses:
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/plugin-install-matrix/central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1783:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+update_state_constant_uses:
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/plugin-install-matrix/central-src/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1785:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+git_preflight_integration_matches:
+  no matches

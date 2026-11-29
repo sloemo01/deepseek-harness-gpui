@@ -1,0 +1,23 @@
+  1488	
+  1489	fn reasoning_row(
+  1490	    seq: u64,
+  1491	    text: &str,
+  1492	    language: &str,
+  1493	    interaction: Option<&ProcessRowInteraction>,
+  1494	    cx: &App,
+  1495	) -> gpui::AnyElement {
+  1496	    let open = interaction.is_some_and(|state| state.open);
+  1497	    let noop: RowCallback = Rc::new(|_, _| {});
+  1498	    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+  1499	    let model = reasoning_row_model(text, false, open, true);
+  1500	    let locale = Locale::from_tag(language).unwrap_or_default();
+  1501	    render_reasoning_row(
+  1502	        &format!("flat-{seq}"),
+  1503	        &model,
+  1504	        false,
+  1505	        None,
+  1506	        toggle,
+  1507	        locale,
+  1508	        cx,
+  1509	    )
+  1510	}

@@ -1,0 +1,9 @@
+# Exact commands run (lane workspace-search-locale), all read-only against both repos
+# Central commit under validation: b94d86436aaa20a324f00ddacd43788c1bc2ffb0 (origin/gpui-rust-rewrite)
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %ci' b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+git -C /Users/devin/repos/deepseek-harness-gpui archive b94d86436aaa20a324f00ddacd43788c1bc2ffb0 rust/apps/dsh-gpui rust/crates/client rust/crates/workspace | tar -x -C /tmp/wsl-lane/src
+python3 /tmp/wsl-lane/compare_locales.py \
+  /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/locales.ts \
+  /tmp/wsl-lane/src/rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs
+grep/sed inspection of oracle + rust sources cited in evidence.md (no edits anywhere)

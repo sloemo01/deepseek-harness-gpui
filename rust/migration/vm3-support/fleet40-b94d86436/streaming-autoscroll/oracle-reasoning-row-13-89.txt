@@ -1,0 +1,77 @@
+    13	  const newline = text.indexOf('\n')
+    14	  return newline === -1 ? text : text.slice(0, newline)
+    15	}
+    16	
+    17	function latestCompletedParagraphFirstLine(text: string): string {
+    18	  let summary = ''
+    19	  let paragraphStart = 0
+    20	  const separator = /\r?\n(?:[\t ]*\r?\n)+/g
+    21	  while (true) {
+    22	    const nextParagraph = separator.exec(text)
+    23	    const paragraphEnd = nextParagraph === null ? text.length
+    24	      : nextParagraph.index + nextParagraph[0].indexOf('\n')
+    25	    const newline = text.indexOf('\n', paragraphStart)
+    26	    if (newline !== -1 && newline <= paragraphEnd) {
+    27	      const candidate = text.slice(paragraphStart, newline).trim()
+    28	      if (candidate !== '') summary = candidate
+    29	    }
+    30	    if (nextParagraph === null) return summary
+    31	    paragraphStart = nextParagraph.index + nextParagraph[0].length
+    32	  }
+    33	}
+    34	
+    35	/**
+    36	 * Render one assistant reasoning block collapsed until the reader opens it. The
+    37	 * collapsed summary omits double-asterisk markers; expanded content renders
+    38	 * the complete Markdown with secondary typography. A streaming preview advances
+    39	 * when a paragraph's first line completes. Mode changes toggle CSS display without unmounting
+    40	 * collapsed summaries. The Body Slot receives both original and display-ready text.
+    41	 * @param props.text - complete or streaming reasoning text.
+    42	 * @param props.running - whether this block is the streaming tail.
+    43	 * @param props.usePresentation - live display-policy selector for this reasoning row.
+    44	 * @param props.useDisclosure - independent open state with enclosing-Turn resets.
+    45	 * @param props.renderSlot - framework renderer for the standard reasoning Body Slot.
+    46	 * @param props.t - conversation locale seat for the disclosure and running status.
+    47	 * @returns the reasoning disclosure.
+    48	 */
+    49	export const ReasoningRow = memo(function ReasoningRow({
+    50	  text: rawText, running, textInteractionSource = false, usePresentation, useDisclosure, renderSlot, t,
+    51	}: {
+    52	  text: string
+    53	  running: boolean
+    54	  textInteractionSource?: boolean
+    55	  useDisclosure: UseDisclosure
+    56	  usePresentation: UsePresentation
+    57	  t: ChatViewSlotProps['t']
+    58	} & Pick<PropsRenderSlots<'conversation.chat.reasoning.body'>, 'renderSlot'>) {
+    59	  const { expanded, toggle } = useDisclosure()
+    60	  const { text, hidden } = useMemo(() => {
+    61	    const text = reasoningText(rawText)
+    62	    return { text, hidden: text !== rawText && text.trim() === '' }
+    63	  }, [rawText])
+    64	  const summaryText = running ? latestCompletedParagraphFirstLine(text) : firstLine(text)
+    65	  const summary = useMemo(() => summaryText.replaceAll('**', ''), [summaryText])
+    66	  const preview = usePresentation(policy => !expanded && summary !== ''
+    67	    && (running || policy.settledReasoningPreview))
+    68	  const collapsedContent = useMemo(() => (
+    69	    <>
+    70	      <span className={css.separator} data-shimmer-decoration aria-hidden />
+    71	      <span className={css.summary} data-streaming={running || undefined}>
+    72	        <span className={css.summaryText}>
+    73	          <TextShimmer>{summary}</TextShimmer>
+    74	        </span>
+    75	      </span>
+    76	    </>
+    77	  ), [running, summary])
+    78	  const content = useMemo(() => expanded ? (
+    79	    <div className={css.thinkBody} data-text-interaction-source={textInteractionSource && !running ? '' : undefined}>
+    80	      {renderSlot('conversation.chat.reasoning.body', { rawText, text, running })}
+    81	    </div>
+    82	  ) : undefined, [expanded, renderSlot, running, rawText, text, textInteractionSource])
+    83	
+    84	  if (hidden) return null
+    85	
+    86	  return (
+    87	    <div
+    88	      className={css.root}
+    89	      data-variant="think"

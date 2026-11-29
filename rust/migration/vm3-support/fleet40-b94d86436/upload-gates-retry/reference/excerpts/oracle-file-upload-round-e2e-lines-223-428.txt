@@ -1,0 +1,114 @@
+   223	  it('uploads on pick, gates send on the staged receipt, and settles the turn (all modes)', async () => {
+   224	    onTestFailed(() => saveFailureShot(page, 'web-e2e-file-upload-drive'))
+   225	    if (MODE !== 'record') {
+   226	      // Drift guard: the committed fixture must carry exactly the drive prompt.
+   227	      expect(fixtureUserPrompts(await readFile(FIXTURE, 'utf8'))).toEqual([PROMPT])
+   228	    }
+   229	    const input = page.locator('[data-composer-input]').first()
+   230	    await input.waitFor({ timeout: 10_000 })
+   231	    const modelTrigger = page.getByRole('button', { name: /^Select model, current/ })
+   232	    await modelTrigger.click()
+   233	    await page.getByRole('menuitem', { name: /^Model\b/ }).click()
+   234	    await page.getByRole('menuitemradio', { name: 'DeepSeek-V4-Flash-Vision-Exp' }).click()
+   235	    await expect.poll(() => modelTrigger.getAttribute('aria-label'), { timeout: 10_000 })
+   236	      .toContain('DeepSeek-V4-Flash-Vision-Exp')
+   237	    const imageBytes = await readFile(IMAGE_FIXTURE)
+   238	    // Pick through the composer's hidden file input: the upload RPC runs
+   239	    // immediately and the pending card appears before any prompt is typed.
+   240	    await page.locator('input[type="file"]').setInputFiles([
+   241	      { name: FILE_NAME, mimeType: 'text/plain', buffer: Buffer.from(FILE_TEXT) },
+   242	      ...IMAGE_NAMES.map(name => ({ name, mimeType: 'image/png', buffer: imageBytes })),
+   243	    ])
+   244	    await page.getByTitle(FILE_NAME).waitFor({ timeout: 10_000 })
+   245	    const rail = page.getByRole('group', { name: 'Pending attachments' })
+   246	    await expect.poll(() => rail.locator(':scope > *').count(), { timeout: 10_000 })
+   247	      .toBe(IMAGE_NAMES.length + 1)
+   248	    await rail.locator('svg[viewBox="0 0 28 28"]').waitFor({ timeout: 15_000 })
+   249	    const geometry = await rail.evaluate((element): DraftRailGeometry => {
+   250	      const cards = [...element.children] as HTMLElement[]
+   251	      const boxes = cards.map(card => card.getBoundingClientRect())
+   252	      const imageWidth = boxes[cards.findIndex(card => card.querySelector('img') !== null)]?.width ?? 0
+   253	      const fileCard = cards.find(card => card.querySelector('[title="poem.txt"]') !== null)!
+   254	      const fileWidth = fileCard.getBoundingClientRect().width
+   255	      const fileIcon = fileCard.querySelector('svg[viewBox="0 0 28 28"]')!
+   256	      return {
+   257	        fileIconBox: `${fileIcon.getBoundingClientRect().width} × ${fileIcon.getBoundingClientRect().height}`,
+   258	        fileIconColor: getComputedStyle(fileIcon).color,
+   259	        fileIconUsesSolidFill: fileIcon.querySelector('path')?.getAttribute('fill') === 'currentColor',
+   260	        order: cards.map(card => card.querySelector('img')?.getAttribute('alt')
+   261	          ?? card.querySelector<HTMLElement>('[title]')?.title ?? ''),
+   262	        oneGroup: document.querySelectorAll('[role="group"][aria-label="Pending attachments"]').length === 1,
+   263	        oneRow: boxes.every(box => Math.abs(box.top - (boxes[0]?.top ?? box.top)) < 0.5),
+   264	        equalHeight: boxes.every(box => Math.abs(box.height - 64) < 0.5),
+   265	        fileWider: fileWidth > imageWidth,
+   266	        horizontalOverflow: element.scrollWidth > element.clientWidth,
+   267	        noWrap: getComputedStyle(element).flexWrap === 'nowrap',
+   268	      }
+   269	    })
+   270	    await compareOrRefreshGolden(DRAFT_EXPECTED, renderDraftRailGeometry(geometry), MODE)
+   271	    for (const name of IMAGE_NAMES.slice(1)) {
+   272	      await page.getByRole('button', { name: `Remove image ${name}` }).click({ force: true })
+   273	    }
+   274	    await expect.poll(() => rail.locator(':scope > *').count(), { timeout: 10_000 }).toBe(2)
+   275	    await input.fill(PROMPT)
+   276	    // Send unlocks only after the upload receipt lands (the staged file gate).
+   277	    const send = page.getByRole('button', { name: 'Send message' })
+   278	    await send.waitFor({ state: 'visible', timeout: 15_000 })
+   279	    await expect.poll(() => send.isEnabled(), { timeout: 15_000 }).toBe(true)
+   280	    const settled = scaffold.whenTurnSettled()
+   281	    await send.click()
+   282	    // The draft cards stay until the Host accepts the prompt, then leave with the cleared draft.
+   283	    const acceptDeadline = Date.now() + 15_000
+   284	    let retainedCards = await rail.locator(':scope > *').count()
+   285	    while (retainedCards !== 0 && Date.now() < acceptDeadline) {
+   286	      await page.waitForTimeout(100)
+   287	      retainedCards = await rail.locator(':scope > *').count()
+   288	    }
+   289	    if (retainedCards !== 0) {
+   290	      const feedback = await page.locator('[role="alert"], [role="status"]').allTextContents()
+   291	      throw new Error(`the Host did not accept the submission; ${String(retainedCards)} draft cards remain; feedback=${JSON.stringify(feedback)}; events=${sessionEvents.map(event => event.type).join(',')}`)
+   292	    }
+   293	    const sessionId = await settled
+   294	    if (MODE === 'record') await recordFixture(scaffold, sessionId, FIXTURE)
+   295	  }, 200_000)
+   388	  it.skipIf(MODE === 'record')('keeps thumbnail loading and retry feedback inside the attachment row', async () => {
+   389	    onTestFailed(() => saveFailureShot(page, 'web-e2e-thumbnail-status'))
+   390	    const releaseRead = Promise.withResolvers<undefined>()
+   391	    const read = vi.spyOn(scaffold.ctx.attachments, 'readImage').mockImplementationOnce(async () => {
+   392	      await releaseRead.promise
+   393	      throw new Error('fixture image read failed')
+   394	    })
+   395	    try {
+   396	      // Reload clears the browser image cache so the real image slot observes the delayed read.
+   397	      const warningStart = tripwire.warnings.length
+   398	      await page.reload({ waitUntil: 'load' })
+   399	      acknowledgeReloadConnectionLoss(tripwire, warningStart)
+   400	      await page.getByRole('tab', { name: 'Trajectory', exact: true }).click()
+   401	      await page.getByRole('row', { name: `USER, Images ×1 · Files ×1 · ${PROMPT}`, exact: true }).click()
+   402	      await page.getByRole('tab', { name: 'Preview', exact: true }).click()
+   403	      const panel = page.getByRole('tabpanel')
+   404	      const thumbnail = panel.locator('[data-variant="thumbnail"]')
+   405	      await thumbnail.waitFor()
+   406	      await expect.poll(() => read.mock.calls.length).toBe(1)
+   407	      const feedbackFits = () => thumbnail.evaluate(element => element.scrollHeight <= element.clientHeight
+   408	        && element.scrollWidth <= element.clientWidth)
+   409	      expect(await feedbackFits()).toBe(true)
+   410	      const loading = await captureStableAria(page, '[role="tabpanel"] [aria-label="Attachments"]', scaffold.workspaceCwd)
+   411	
+   412	      releaseRead.resolve(undefined)
+   413	      const retry = panel.getByRole('button', { name: 'Image failed to load; click to retry', exact: true })
+   414	      await retry.waitFor()
+   415	      expect(await feedbackFits()).toBe(true)
+   416	      const failed = await captureStableAria(page, '[role="tabpanel"] [aria-label="Attachments"]', scaffold.workspaceCwd)
+   417	      await retry.focus()
+   418	      await retry.press('Enter')
+   419	      await panel.getByRole('img', { name: IMAGE_NAMES[0]!, exact: true }).waitFor()
+   420	      expect(read).toHaveBeenCalledTimes(2)
+   421	      await compareOrRefreshGolden(TRAJECTORY_STATUS_EXPECTED, [
+   422	        '# Loading', loading, '# Failed', failed,
+   423	      ].join('\n\n'), MODE)
+   424	    } finally {
+   425	      releaseRead.resolve(undefined)
+   426	      read.mockRestore()
+   427	    }
+   428	  })

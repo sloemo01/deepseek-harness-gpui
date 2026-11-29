@@ -1,0 +1,157 @@
+{
+  "lane": "terminal-basic",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "binary_sha256_verified": {
+    "dsh": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0",
+    "dsh-gpui": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+    "note": "both sha256 match build-manifest.json exactly; only bin/dsh was executed"
+  },
+  "host_launch_at": "2026-11-29T03:54:12Z",
+  "oracle_repo_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_note": "oracle checkout is 2026-11-22, ~6 days older than central commit; terminal-controller sources compared verbatim",
+  "runtime_method": "headless: emulated desktop shell control channel (fd 3 NDJSON, posix_spawn dup2) to launch `dsh desktop-host` with isolated dirs, then exact client wire protocol: unary JSON RPC POST /api/<endpoint> and websocket /api/remote.mux logical streams, as implemented by rust/apps/dsh-gpui/src/remote.rs. No GUI driving, so the UI lock was never required.",
+  "pass_fail_matrix": [
+    {
+      "surface": "terminal/environment limits",
+      "result": "pass",
+      "evidence": "runtime-terminal-e2e.jsonl terminal-environment: maxInputBytes 65536, maxBufferedBytes 2097152, maxCols 500, maxRows 200, scrollback 1000 \u2014 exact oracle Config defaults (index.ts:114-125)"
+    },
+    {
+      "surface": "shells discovery content",
+      "result": "pass",
+      "evidence": "discovered [bash (/opt/homebrew/bin/bash, -i), zsh (/bin/zsh, -i)] \u2014 correct verification, profiling and filtering of uninstalled candidates"
+    },
+    {
+      "surface": "shells discovery ordering",
+      "result": "FAIL",
+      "defect": "D1",
+      "evidence": "runtime returned bash before zsh although zsh is the environment default; oracle contract is default-first"
+    },
+    {
+      "surface": "terminal/create",
+      "result": "pass",
+      "evidence": "created zsh terminal in running state, correct env/cwd/info shape; sandboxMode correctly absent for user terminals"
+    },
+    {
+      "surface": "create idempotency",
+      "result": "pass",
+      "evidence": "second create with same id returned identical info"
+    },
+    {
+      "surface": "terminal/list",
+      "result": "pass",
+      "evidence": "one retained terminal listed with exact create info"
+    },
+    {
+      "surface": "attach baseline",
+      "result": "pass",
+      "evidence": "snapshot frame first with writable true, correct shell info"
+    },
+    {
+      "surface": "input write + ack",
+      "result": "pass",
+      "evidence": "write sequence 1 typed:true acked with no refusal"
+    },
+    {
+      "surface": "output end-to-end",
+      "result": "pass",
+      "evidence": "unique marker echoed back in output frame sequence 3 within milliseconds"
+    },
+    {
+      "surface": "resize + ack",
+      "result": "pass",
+      "evidence": "resize sequence 2 (100x30) acked"
+    },
+    {
+      "surface": "input sequence gap rejection",
+      "result": "pass",
+      "evidence": "sequence 4 after 2 produced error 'Terminal input sequence has a gap' matching oracle consumeInput failure"
+    },
+    {
+      "surface": "rename",
+      "result": "pass",
+      "evidence": "terminal/rename accepted"
+    },
+    {
+      "surface": "close",
+      "result": "pass",
+      "evidence": "terminal/close succeeded; repeated close succeeded (oracle idempotent close); list empty afterwards"
+    },
+    {
+      "surface": "control transfer on typed input",
+      "result": "pass-static",
+      "evidence": "code parity terminal.rs:339-346 vs terminal.ts:139-142; runtime terminal was user-control from creation so no observable transition"
+    }
+  ],
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "user-visible",
+      "status": "confirmed-at-runtime",
+      "title": "discover_shells returns alphabetical order instead of default-first preference order",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/shells.rs:129-139 \u2014 BTreeMap keyed by shell kind emits into_values() in alphabetical key order",
+      "oracle": "packages/api/terminal-controller/src/shells.ts:70-77 \u2014 insertion-ordered Map over [preferred, ...found] keeps the configured/environment default first; documented 'installed shells with the default first'",
+      "runtime_evidence": "terminal/shells returned [{bash,/opt/homebrew/bin/bash},{zsh,/bin/zsh}] while terminal/create resolved the default shell to /bin/zsh; oracle would return zsh first",
+      "reproduction": "on macOS with homebrew bash installed: call terminal/shells; observe bash before zsh despite zsh being default. Fix lane: replace BTreeMap with insertion-ordered Vec/index map keyed by kind, preserving preferred-first then candidate order",
+      "user_impact": "shell selector menu order wrong; any consumer treating the first shell as the default picks the wrong shell"
+    },
+    {
+      "id": "D2",
+      "severity": "lifecycle-correctness",
+      "status": "static",
+      "title": "close() does not await or own in-flight creation; terminal can survive a successful close",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:437-477 (close), 677-767 (allocate). No pending-tracking exists; close() reads terminals/allocations without the allocation_lock, returns Ok while create() is mid-spawn; allocate() then commits the terminal and monitor even though require_open fails afterwards \u2014 the terminal stays alive and visible in list/watch",
+      "oracle": "packages/api/terminal-controller/src/index.ts:354-370 \u2014 close awaits owner.pending.get(id) then closes the committed terminal; index.ts:413-433 tracks pending for exactly this race",
+      "reproduction": "start create() for id X and call close(X) while spawn_terminal is in flight; close returns success, then the terminal appears in list/watch and keeps running with no way to have been closed",
+      "user_impact": "closed terminal resurrects/leaks in the roster"
+    },
+    {
+      "id": "D3",
+      "severity": "process-leak",
+      "status": "static",
+      "title": "post-spawn cancellation path drops the spawned process without termination; failed-allocation tracking missing entirely",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:695-702 \u2014 after spawn_terminal succeeds, cancellation.throw_if_aborted() returns early with no terminate; owner.allocations is never inserted anywhere in the crate (write-only removals at lines 466-470, 594-598, 715-719)",
+      "oracle": "packages/api/terminal-controller/src/index.ts:546-567 \u2014 spawn() catch terminates the spawned handle through a tracked TerminalRetention allocation published in list() until cleanup completes",
+      "reproduction": "cancel the allocation signal after the provider spawns but before commit; oracle kills the process range, Rust relies on unspecified handle-drop behavior",
+      "user_impact": "leaked shell processes; allocations map dead code"
+    },
+    {
+      "id": "D4",
+      "severity": "frame-stream-parity",
+      "status": "static",
+      "title": "newly attached follower receives an extra state frame the oracle never emits",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:238-254 \u2014 broadcast_state() runs after followers.insert(id), so the new follower gets a State frame immediately after its snapshot",
+      "oracle": "packages/api/terminal-controller/src/terminal.ts:96-103 \u2014 broadcastState() runs before followers.add(follower); the new follower only receives the snapshot baseline",
+      "user_impact": "benign duplicate state frame; wire-level parity deviation"
+    },
+    {
+      "id": "D5",
+      "severity": "frame-stream-parity",
+      "status": "static",
+      "title": "TerminalAttachment Drop clears input controller without broadcasting the release",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:827-841 \u2014 Drop removes follower and clears controller but never calls broadcast_state()",
+      "oracle": "packages/api/terminal-controller/src/terminal.ts:111-121 \u2014 the finally path always broadcasts when the controller resets, so other attachments observe writable/state change",
+      "user_impact": "other attached views keep stale writable/control state when an attachment is dropped without detach()"
+    },
+    {
+      "id": "D6",
+      "severity": "ordering-parity",
+      "status": "static",
+      "title": "terminal roster/list ordering is nondeterministic HashMap iteration instead of insertion order",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:992-1020 \u2014 list_from_owners collects HashMap values; watch stream ordering varies per process",
+      "oracle": "packages/api/terminal-controller/src/index.ts:178-183 \u2014 insertion-ordered Map: terminals in creation order, then allocations",
+      "user_impact": "terminal tab ordering unstable across host restarts/reconnects if the client trusts roster order"
+    }
+  ],
+  "notes": [
+    "UI lock /tmp/dsh40-ui-lock was held by other lanes the entire time; never acquired or needed because validation was headless-wire-level.",
+    "OPERATIONAL CONCERN: cleanup used broad `pkill -f desktop-host`/`pkill -f 'dsh desktop-host'` patterns which may have terminated other lanes' host processes sharing the fleet binary path; parent agent should warn affected lanes.",
+    "host boot required a minimal package.json at the runtime/install dir; the standalone cargo binary otherwise fails with 'failed to read <runtime>/package.json'. This is arguably a launch-robustness gap for packaged single-binary distribution, worth a follow-up investigation lane.",
+    "host boot warnings: 'typert-gateway: missing required services: typert' and 'api-remotes: missing required services: typertGateway' plus inactive 172/215 entries \u2014 yet terminal/session unary+stream surfaces all worked; not assessed further in this lane."
+  ],
+  "summary": "End-to-end terminal lifecycle validated at runtime against the exact central-commit binary (headless wire-level drive of dsh desktop-host: discovery, create, attach, input/output, resize, gap rejection, rename, close all PASS). 6 parity defects found: D1 shell discovery ordering inverted (CONFIRMED at runtime: bash before default zsh), D2 close() races in-flight create leaving live terminals, D3 post-spawn cancellation process leak / dead allocations map, D4 extra state frame on attach, D5 attachment drop skips control-release broadcast, D6 nondeterministic roster ordering.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/terminal-basic",
+  "defect_count": 6
+}

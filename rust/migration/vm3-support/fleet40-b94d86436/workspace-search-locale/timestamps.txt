@@ -1,0 +1,7 @@
+2026-11-29T03:43:13Z
+static analysis completed: 2026-11-29T03:43:13Z
+manifest found: 2026-11-29T03:47:59Z (written), observed by lane at ~2026-11-29T03:48:20Z
+binary sha256 verified: c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a == manifest dsh-gpui sha256 (match)
+binary mtime: 2026-11-29T03:47:29Z == manifest binary_built_at (match, no staleness)
+lane finished static validation: 2026-11-29T03:56:27Z
+runtime GUI drive: not performed — see runtime-poll.log (lock held by other lanes for the entire post-manifest window; this lane's toolset has no GUI input automation, and launching dsh-gpui outside the lock would violate single-instance serialization)

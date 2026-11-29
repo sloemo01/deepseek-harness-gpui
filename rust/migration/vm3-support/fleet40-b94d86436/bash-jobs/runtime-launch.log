@@ -1,0 +1,24 @@
+launch_version_at=2026-11-29T03:51:32Z
+version_rc=1 stdout= stderr=Error: --profile <name> is required
+Usage: dsh [--profile] <name> [--patch <file>] [app-args...]
+       dsh plugin --profile <name> <pnpm-args...>
+       dsh desktop-host [<runtime-dir> <project-dir>]
+probe -V at=2026-11-29T03:51:46Z
+rc=1
+stdout:
+stderr:
+Error: --profile <name> is required
+Usage: dsh [--profile] <name> [--patch <file>] [app-args...]
+       dsh plugin --profile <name> <pnpm-args...>
+       dsh desktop-host [<runtime-dir> <project-dir>]
+probe headless --help at=2026-11-29T03:51:46Z
+launch_fake_help_at=2026-11-29T03:54:27Z
+fake_help_rc=1
+launch_headless_foreground_at=2026-11-29T03:57:50Z
+headless_foreground_finished_at=2026-11-29T03:57:56Z rc=1
+launch_headless_foreground_patched_at=2026-11-29T03:58:17Z
+headless_foreground_patched_finished_at=2026-11-29T03:58:20Z rc=1
+launch_headless_nim_foreground_at=2026-11-29T03:58:40Z
+headless_nim_foreground_finished_at=2026-11-29T03:58:44Z rc=0
+launch_headless_nim_toolprobe_at=2026-11-29T03:59:14Z
+headless_nim_toolprobe_finished_at=2026-11-29T03:59:14Z rc=1

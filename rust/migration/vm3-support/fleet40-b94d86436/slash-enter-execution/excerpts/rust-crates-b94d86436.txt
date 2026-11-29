@@ -1,0 +1,313 @@
+### rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs lines 521-602 and 681-724
+   521	impl InputBar {
+   522	    pub fn new(props: InputBarProps, window: &mut Window, cx: &mut Context<Self>) -> Self {
+   523	        let language = props.language.to_string();
+   524	        let decision = derive_input_bar(&props.facts);
+   525	        let placeholder = input_placeholder(&language, &props.facts, &decision);
+   526	        let can_submit = Rc::new(Cell::new(decision.editable));
+   527	        let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+   528	        let editor = cx.new(|cx| {
+   529	            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), placeholder, cx);
+   530	            let submit_gate = Rc::clone(&can_submit);
+   531	            input.set_can_submit(move |_| submit_gate.get());
+   532	            let enter_gate = Rc::clone(&enter_claimed);
+   533	            input.set_enter_arbitration(move |_| enter_gate.get());
+   534	            input
+   535	        });
+   536	        let subscription =
+   537	            cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+   538	                ComposerInputEvent::DraftChanged => {
+   539	                    let text = editor.read(cx).draft().text().to_owned();
+   540	                    this.props.facts.draft = text.clone();
+   541	                    cx.emit(InputBarEvent::DraftChanged(text));
+   542	                    cx.notify();
+   543	                }
+   544	                ComposerInputEvent::Submit { modified } => {
+   545	                    let decision = derive_input_bar(&this.props.facts);
+   546	                    match enter_submission_effect(&this.props.facts, &decision, *modified) {
+   547	                        EnterSubmissionEffect::Ignore => {}
+   548	                        EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+   549	                        EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+   550	                            this.props.facts.uploads_held_text.clone(),
+   551	                        )),
+   552	                        EnterSubmissionEffect::Submit { mode } => {
+   553	                            let draft = editor.read(cx).draft().text().to_owned();
+   554	                            cx.emit(InputBarEvent::Submit {
+   555	                                draft,
+   556	                                mode,
+   557	                                source: SubmissionSource::Enter,
+   558	                            });
+   559	                        }
+   560	                    }
+   561	                }
+   562	            });
+   563	        let applied_draft_rev = props.facts.draft_rev;
+   564	        let mut context_meter = ContextMeterState::default();
+   565	        context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
+   566	        Self {
+   567	            props,
+   568	            editor,
+   569	            subscription,
+   570	            applied_draft_rev,
+   571	            context_meter,
+   572	            can_submit,
+   573	            enter_claimed,
+   574	        }
+   575	    }
+   576	
+   577	    pub fn editor(&self) -> EntityInput {
+   578	        self.editor.clone()
+   579	    }
+   580	
+   581	    /// Publish fresh owner facts. External draft revisions replace the native
+   582	    /// document without resetting undo history on every echo of the same text.
+   583	    pub fn update(&mut self, props: InputBarProps, cx: &mut Context<Self>) {
+   584	        let replace_draft = props.facts.draft_rev != self.applied_draft_rev
+   585	            && props.facts.draft != self.editor.read(cx).draft().text();
+   586	        let language = props.language.to_string();
+   587	        let decision = derive_input_bar(&props.facts);
+   588	        self.can_submit.set(decision.editable);
+   589	        self.enter_claimed.set(props.facts.enter_claimed);
+   590	        let placeholder = input_placeholder(&language, &props.facts, &decision);
+   591	        self.editor.update(cx, |editor, cx| {
+   592	            editor.set_placeholder(placeholder, cx);
+   593	            if replace_draft {
+   594	                editor.set_draft(Draft::new(&props.facts.draft), cx);
+   595	            }
+   596	        });
+   597	        self.applied_draft_rev = props.facts.draft_rev;
+   598	        self.context_meter
+   599	            .update(props.facts.context_pressure, props.facts.context_breakdown);
+   600	        self.props = props;
+   601	        cx.notify();
+   602	    }
+   681	impl Render for InputBar {
+   682	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   683	        let facts = &self.props.facts;
+   684	        let decision = derive_input_bar(facts);
+   685	        let language = self.props.language.to_string();
+   686	        let palette = cx.theme().palette;
+   687	        let axis = conversation_width_axis(
+   688	            facts.column_width.max(1.0),
+   689	            facts.user_width,
+   690	            self.props.variant == ConversationPresentation::Embedded,
+   691	        );
+   692	        let hero = self.props.variant == ConversationPresentation::Hero;
+   693	        let popover_viewport = PopoverViewport::new(
+   694	            f32::from(window.viewport_size().width),
+   695	            f32::from(window.viewport_size().height),
+   696	        );
+   697	        let placeholder = input_placeholder(&language, facts, &decision);
+   698	        let hint = claim_hint(&language, facts);
+   699	        let primary_label = l10n::t(&language, decision.primary_label_key, &[]);
+   700	        let stop_label = l10n::t(&language, "input.stop", &[]);
+   701	        let command_label = l10n::t(&language, "input.commands", &[]);
+   702	
+   703	        let mut root = div()
+   704	            .flex()
+   705	            .flex_col()
+   706	            .w_full()
+   707	            .pb(px(if hero { 0.0 } else { 4.0 }))
+   708	            .px(px(axis.side_clearance))
+   709	            .text_size(px(14.0))
+   710	            .line_height(px(24.0))
+   711	            .text_color(palette.alias_label_primary)
+   712	            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+   713	                if !this.props.facts.command_menu_open {
+   714	                    return;
+   715	                }
+   716	                let key = event.keystroke.key.as_str();
+   717	                if matches!(
+   718	                    key,
+   719	                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+   720	                ) {
+   721	                    cx.stop_propagation();
+   722	                    cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+   723	                }
+   724	            }));
+
+### rust/crates/ui-prelude/src/composer_view.rs lines 68-115
+    68	    pub fn set_can_submit(&mut self, gate: impl FnMut(&Draft) -> bool + 'static) {
+    69	        self.can_submit = Box::new(gate);
+    70	    }
+    71	
+    72	    /// Return true after handling Enter in an open completion or command menu.
+    73	    pub fn set_enter_arbitration(&mut self, claim: impl FnMut(&Draft) -> bool + 'static) {
+    74	        self.claim_enter = Box::new(claim);
+    75	    }
+    76	
+    77	    fn edited(&mut self, changed: bool, cx: &mut Context<Self>) {
+    78	        self.preferred_x = None;
+    79	        if changed {
+    80	            self.layout = None;
+    81	            cx.emit(ComposerInputEvent::DraftChanged);
+    82	        }
+    83	        cx.notify();
+    84	    }
+    85	
+    86	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    87	        let key = event.keystroke.key.as_str();
+    88	        let mods = event.keystroke.modifiers;
+    89	        if key == "enter" {
+    90	            let mut gesture = EnterGesture {
+    91	                shift: mods.shift,
+    92	                control: mods.control,
+    93	                command: mods.platform,
+    94	                alt: mods.alt,
+    95	                composing: self.draft.composition_guard(),
+    96	                repeat: event.is_held,
+    97	                ..EnterGesture::default()
+    98	            };
+    99	            if gesture.resolve() == EnterAction::Consume {
+   100	                gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
+   101	                if !gesture.claimed_by_overlay && !gesture.repeat {
+   102	                    gesture.can_submit = (self.can_submit)(&self.draft);
+   103	                }
+   104	            }
+   105	            match gesture.resolve() {
+   106	                EnterAction::Pass => return,
+   107	                EnterAction::Consume => {}
+   108	                EnterAction::Newline => {
+   109	                    let changed = self.draft.insert("\n");
+   110	                    self.edited(changed, cx);
+   111	                }
+   112	                EnterAction::Submit { modified } => {
+   113	                    cx.emit(ComposerInputEvent::Submit { modified })
+   114	                }
+   115	            }
+
+### rust/crates/client/ui-core/src/composer/draft_state.rs lines 312-350
+   312	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+   313	pub struct EnterGesture {
+   314	    pub shift: bool,
+   315	    pub control: bool,
+   316	    pub command: bool,
+   317	    pub alt: bool,
+   318	    pub composing: bool,
+   319	    pub repeat: bool,
+   320	    pub claimed_by_overlay: bool,
+   321	    pub can_submit: bool,
+   322	}
+   323	
+   324	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   325	pub enum EnterAction {
+   326	    Pass,
+   327	    Newline,
+   328	    Consume,
+   329	    Submit { modified: bool },
+   330	}
+   331	
+   332	impl EnterGesture {
+   333	    pub fn resolve(self) -> EnterAction {
+   334	        if self.alt
+   335	            || (self.control && self.command)
+   336	            || (self.shift && (self.control || self.command))
+   337	        {
+   338	            EnterAction::Pass
+   339	        } else if self.shift {
+   340	            EnterAction::Newline
+   341	        } else if self.composing {
+   342	            EnterAction::Pass
+   343	        } else if self.claimed_by_overlay || self.repeat || !self.can_submit {
+   344	            EnterAction::Consume
+   345	        } else {
+   346	            EnterAction::Submit {
+   347	                modified: self.control || self.command,
+   348	            }
+   349	        }
+   350	    }
+
+### rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 397-425 and 727-790
+   397	/// Parse an exact slash command without normalizing its trailing input.
+   398	///
+   399	/// Returns `None` when the line is not a command. Mirrors `parseCommand`:
+   400	/// `/^\/([a-z][a-z0-9_-]*)(?=$|[\t\n\r ])/u` — the name must be followed by
+   401	/// the end of the line or one of tab, LF, CR, or space, and `raw_input` keeps
+   402	/// that separator whitespace.
+   403	pub fn parse_command(line: &str) -> Option<ParsedCommand> {
+   404	    let bytes = line.as_bytes();
+   405	    if bytes.first() != Some(&b'/') {
+   406	        return None;
+   407	    }
+   408	    let mut end = 1;
+   409	    while end < bytes.len() && is_name_char(bytes[end]) {
+   410	        end += 1;
+   411	    }
+   412	    // The first capture requires a lowercase ASCII head, so a name of length
+   413	    // zero — or one whose head is not lowercase — cannot match.
+   414	    if end == 1 || !bytes[1].is_ascii_lowercase() {
+   415	        return None;
+   416	    }
+   417	    match bytes.get(end) {
+   418	        None | Some(b'\t') | Some(b'\n') | Some(b'\r') | Some(b' ') => {}
+   419	        _ => return None,
+   420	    }
+   421	    Some(ParsedCommand {
+   422	        name: line[1..end].to_owned(),
+   423	        raw_input: line[end..].to_owned(),
+   424	    })
+   425	}
+   727	    /// Parse and execute a known command without sending it to the model.
+   728	    ///
+   729	    /// A resolved command's lifecycle is logged: `command/run` is appended
+   730	    /// before the handler is invoked and `command/done` after settlement (a
+   731	    /// thrown or aborted handler settles as `kind: 'error'`). Admission
+   732	    /// misses (syntax or unknown name) log nothing. A `command/run` append
+   733	    /// failure fails the execution loud; a `command/done` append failure on
+   734	    /// the handler-failure path is contained so the handler's own error stays
+   735	    /// the reported failure.
+   736	    ///
+   737	    /// Returns `Ok(None)` when syntax or name does not resolve.
+   738	    pub async fn execute(
+   739	        &self,
+   740	        agent: Arc<dyn CommandAgent>,
+   741	        line: &str,
+   742	        submitted_attachments: &[CommandSubmitAttachment],
+   743	        signal: &AbortSignal,
+   744	    ) -> Result<Option<CommandExecution>, CommandExecuteError> {
+   745	        let Some(parsed) = parse_command(line) else {
+   746	            return Ok(None);
+   747	        };
+   748	        let scope = agent.scope_key();
+   749	        let Some(command) = self.view(Some(&scope)).get(&parsed.name).cloned() else {
+   750	            return Ok(None);
+   751	        };
+   752	        if let Some(message) = signal.cancellation() {
+   753	            return Err(CommandExecuteError::aborted(message));
+   754	        }
+   755	        let command_id = self.mint_command_id();
+   756	        let log = agent.session_log();
+   757	        log.append_command_run(CommandRunEvent {
+   758	            command_id: command_id.clone(),
+   759	            name: parsed.name.clone(),
+   760	            args: match command.record_input {
+   761	                Some(false) => None,
+   762	                _ => Some(parsed.raw_input.clone()),
+   763	            },
+   764	            source: CommandSource::User,
+   765	        })
+   766	        .map_err(CommandExecuteError::log)?;
+   767	        let settle = |result: CommandResult| -> Result<CommandExecution, CommandExecuteError> {
+   768	            let (kind, text, source_event_seq) = match &result {
+   769	                CommandResult::Success {
+   770	                    text,
+   771	                    source_event_seq,
+   772	                } => (CommandDoneKind::Success, text.clone(), *source_event_seq),
+   773	                CommandResult::Error { text } => (CommandDoneKind::Error, Some(text.clone()), None),
+   774	            };
+   775	            log.append_command_done(CommandDoneEvent {
+   776	                command_id: command_id.clone(),
+   777	                kind,
+   778	                text,
+   779	                source_event_seq: match kind {
+   780	                    CommandDoneKind::Success => source_event_seq,
+   781	                    CommandDoneKind::Error => None,
+   782	                },
+   783	            })
+   784	            .map_err(CommandExecuteError::log)?;
+   785	            Ok(CommandExecution {
+   786	                command_id: command_id.clone(),
+   787	                result,
+   788	            })
+   789	        };
+   790	        let mut attachments: Vec<CommandAttachmentBlock> = Vec::new();

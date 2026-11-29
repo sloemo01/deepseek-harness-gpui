@@ -1,0 +1,97 @@
+{
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "matrix": [
+    {
+      "surface": "product integration: attachment picker/rail",
+      "oracle": "apps/web/tests/file-upload-round.e2e.ts:238-248 picks files through input[type=file] and requires one Pending attachments group with file plus image cards",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:16431 attachment_count is hardcoded 0; 16461-16463 upload_denied=true/file_intake_available=false/uploads_pending=false; 16543-16553 render_slot handles Overlay/Permission/stats only, never InputBarSlot::Attachments",
+      "status": "fail",
+      "defect_id": "UPG-1"
+    },
+    {
+      "surface": "send gate on uploading/failed attachment",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:99-104 holds Send for file drafts without ready status and for image drafts with a non-ready upload; lines 118-122 explain failure or still-uploading state; lines 381-406 disable/click-gate primary submission",
+      "rust_unit": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:187-191 and 444-446 implement the gate only when facts.uploads_pending is supplied",
+      "rust_product": "rust/apps/dsh-gpui/src/main.rs:16463 hardcodes uploads_pending=false",
+      "status": "fail",
+      "defect_id": "UPG-1"
+    },
+    {
+      "surface": "permission/owner access behavior",
+      "oracle": "packages/client/ui-conversation/README.md:103 and InputBar.tsx:60-65 read useAccess for session/prompt, session/cancel, fileUploads/upload; InputBar.tsx:247-249 and 277 gate intake on denial, lock, busy state, and subagent continuability",
+      "rust_unit": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:71-77 models these facts and 242-247 derives can_accept_drop correctly",
+      "rust_product": "rust/apps/dsh-gpui/src/main.rs:16459-16462 hardcodes prompt_denied=false,cancel_denied=false,upload_denied=true,file_intake_available=false rather than reading remoteAccess; no main.rs use of ConversationController/file_uploads was found",
+      "status": "fail",
+      "defect_id": "UPG-2"
+    },
+    {
+      "surface": "draft upload retry/failure/success states",
+      "oracle": "service.ts:360-365 retries only an error-state draft; 382-459 tracks uploading progress, ready receipts, business refusal reason, transport message, and bounded concurrency; InputBar.tsx:477 wires retry",
+      "rust_unit": "u119a_service.rs:546-563 retries only error state; 704-798 enqueues bounded work; 877-912 publishes Ready/Error. u119a_slots.rs:153-185 carries uploading/ready/error states",
+      "rust_product": "not wired into dsh-gpui at all; Attachment slot absent",
+      "status": "fail",
+      "defect_id": "UPG-1"
+    },
+    {
+      "surface": "stale progress after retry/supersession",
+      "oracle": "service.ts:394-396 drops progress unless the callback belongs to the current AbortController",
+      "rust": "u119a_service.rs:827-839 progress closure checks only attachment id presence, not that the operation token is still current",
+      "status": "fail",
+      "defect_id": "UPG-3"
+    },
+    {
+      "surface": "successful submission ownership/echo lifecycle",
+      "oracle": "service.ts:285-319 registers local echo before serialization, treats Host acceptance as success, and releases/retires attachment ownership through observed or unobserved echo retirement",
+      "rust": "u119a_service.rs:448-506 serializes and prompts but explicitly leaves submission-echo placement to integration and has no acceptance/retirement ownership transaction",
+      "status": "fail",
+      "defect_id": "UPG-4"
+    },
+    {
+      "surface": "upload service host receipt ownership",
+      "oracle": "packages/client/file-upload/src/index.ts:61,194-195 keys receipts by exact Session object; 206-223 rolls back uncommitted prompt binding; 283-290 refuses subagents; 309-340 enforces image byte limit and FILE_NOT_STAGED",
+      "rust": "crates/client/file-upload host.rs:31-46 exact SessionKey/agent identity facades, 395-459 resolve/bind/observe, 576-585 subagent refusal, 622-650 byte limit; static shape is substantially parallel",
+      "status": "pass-static"
+    },
+    {
+      "surface": "raw upload HTTP gates",
+      "oracle": "packages/client/file-upload/src/http-route.ts:23-71 requires POST, application/octet-stream, sessionId; emits 200 JSON business result with no-store",
+      "rust": "crates/client/file-upload http.rs:80-95,104-109,162-172 implements the same status/body/header gates in transport-neutral form",
+      "status": "pass-static"
+    },
+    {
+      "surface": "ordinary image draft non-ready upload state",
+      "oracle": "service.ts:263-264 includes every image with any upload state in imageReceipts through uploadFor, so uploading/error states reject before prompt admission; only genuinely absent upload state falls back inline",
+      "rust": "u119a_service.rs:483-493 uses ready_receipt and otherwise inline-encodes, conflating absent/uploading/error",
+      "status": "fail",
+      "defect_id": "UPG-3"
+    },
+    {
+      "surface": "cross-session draft ownership transfer",
+      "oracle": "apply.ts:367-390 moves draft attachments only after target acceptance, rebinds file uploads for the target, then removes source ids; service.ts:369-378 restages or drops image upload based on ordinary/subagent target",
+      "rust": "u121a_apply.rs:464-501 and u119a_service.rs:565-584 statically mirror the same movement/rebind rule",
+      "status": "pass-static"
+    },
+    {
+      "surface": "stale retry progress isolation",
+      "oracle": "service.ts:394-396 requires current AbortController identity before publishing progress",
+      "rust": "u119a_service.rs:827-839 publishes progress when only the attachment id exists, without current-token identity",
+      "status": "fail",
+      "defect_id": "UPG-4"
+    },
+    {
+      "surface": "acceptance/retirement ownership of submitted attachments",
+      "oracle": "service.ts:285-319 implements local echo ownership, acceptance race, observed/unobserved retirement, preview seeding, and release",
+      "rust": "u119a_service.rs:448-506 lacks the transaction; main.rs:969-974 uses attachments Vec::new()/on_retire None",
+      "status": "fail",
+      "defect_id": "UPG-5"
+    },
+    {
+      "surface": "disposal quiescence",
+      "oracle": "service.ts:194-205 aborts then awaits pending file upload operations before clearing scope state",
+      "rust": "u119a_service.rs:686-702 aborts/clears synchronously without awaiting spawned upload tasks",
+      "status": "fail",
+      "defect_id": "UPG-6"
+    }
+  ]
+}

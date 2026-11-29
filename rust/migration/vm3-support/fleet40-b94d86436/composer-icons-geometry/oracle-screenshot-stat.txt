@@ -1,0 +1,4 @@
+source_path=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/hero-session-list-geometry/oracle-S-O-01-workspace-row-hover.png
+source_mtime_local=Nov 28 19:42:17 2026
+copied_mtime_local=Nov 28 19:45:10 2026
+utc_recorded=2026-11-29T03:45:15Z

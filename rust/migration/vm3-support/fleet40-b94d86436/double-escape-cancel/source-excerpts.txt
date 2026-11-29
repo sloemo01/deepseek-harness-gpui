@@ -1,0 +1,603 @@
+# Source excerpts captured for lane double-escape-cancel
+# Rust excerpts use: git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:<path> | nl -ba
+
+--- RUST rust/apps/dsh-gpui/src/main.rs lines 7759-7769
+  7759	    fn escape_key_down(
+  7760	        &mut self,
+  7761	        event: &KeyDownEvent,
+  7762	        window: &mut Window,
+  7763	        cx: &mut Context<Self>,
+  7764	    ) {
+  7765	        if gpui_key_identity(&event.keystroke).code == "Escape" {
+  7766	            self.close_drawer_surface(window, cx);
+  7767	            cx.stop_propagation();
+  7768	        }
+  7769	    }
+
+--- RUST rust/apps/dsh-gpui/src/main.rs lines 11166-11180
+ 11166	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 11167	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 11168	            return;
+ 11169	        };
+ 11170	        let runtime_entity = self.runtime.clone();
+ 11171	        cx.spawn(async move |_, cx| {
+ 11172	            if let Err(error) = session.cancel().await {
+ 11173	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 11174	                    runtime.error = Some(error.to_string());
+ 11175	                    cx.notify();
+ 11176	                });
+ 11177	            }
+ 11178	        })
+ 11179	        .detach();
+ 11180	    }
+
+--- RUST rust/apps/dsh-gpui/src/main.rs lines 16425-16474
+ 16425	        let facts = InputBarFacts {
+ 16426	            live_input: session_present,
+ 16427	            live_keyboard: session_present,
+ 16428	            live_actions: session_present,
+ 16429	            draft: draft.clone(),
+ 16430	            draft_rev: 0,
+ 16431	            attachment_count: 0,
+ 16432	            queue_len,
+ 16433	            phase: if self.composer_submitting {
+ 16434	                InputPhase::Sending
+ 16435	            } else if command_claim.is_some() {
+ 16436	                InputPhase::Claimed
+ 16437	            } else {
+ 16438	                InputPhase::Plain
+ 16439	            },
+ 16440	            claim: command_claim,
+ 16441	            inert: !session_present,
+ 16442	            blocked: false,
+ 16443	            removed,
+ 16444	            running,
+ 16445	            retryable_failure,
+ 16446	            retry_available: false,
+ 16447	            pending_human_input,
+ 16448	            history_open: open_state == Some(api::OpenState::Open),
+ 16449	            submission_pending: pending_submissions,
+ 16450	            subagent: subagent.is_some(),
+ 16451	            continuable_subagent,
+ 16452	            plan_active,
+ 16453	            has_goal,
+ 16454	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 16455	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 16456	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 16457	            workspace_trigger_available: true,
+ 16458	            workspace_picker_open: self.workspace_picker_open,
+ 16459	            prompt_denied: false,
+ 16460	            cancel_denied: false,
+ 16461	            upload_denied: true,
+ 16462	            file_intake_available: false,
+ 16463	            uploads_pending: false,
+ 16464	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 16465	            notice: None,
+ 16466	            toast: None,
+ 16467	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 16468	            session_present,
+ 16469	            column_width: column,
+ 16470	            user_width: None,
+ 16471	            activity_expanded: false,
+ 16472	            context_pressure: projections.context_pressure,
+ 16473	            context_breakdown: projections.context_breakdown,
+ 16474	        };
+
+--- RUST rust/apps/dsh-gpui/src/main.rs lines 17122-17128
+ 17122	            if let Some(error) = runtime_error {
+ 17123	                transcript_rows.push(Row::Error {
+ 17124	                    seq: 0,
+ 17125	                    text: error,
+ 17126	                });
+ 17127	                compaction_bindings.push(None);
+ 17128	            }
+
+--- RUST rust/apps/dsh-gpui/src/main.rs lines 17535-17571
+ 17535	            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+ 17536	                if InputModality::set(cx, InputModality::Keyboard) {
+ 17537	                    cx.notify();
+ 17538	                }
+ 17539	                if !this.settings_writable {
+ 17540	                    return;
+ 17541	                }
+ 17542	                let modifiers = event.keystroke.modifiers;
+ 17543	                if modifiers.function {
+ 17544	                    return;
+ 17545	                }
+ 17546	                let code = match event.keystroke.key.as_str() {
+ 17547	                    "=" => "Equal",
+ 17548	                    "-" => "Minus",
+ 17549	                    _ => return,
+ 17550	                };
+ 17551	                let gesture = FontSizeGesture {
+ 17552	                    code,
+ 17553	                    control: modifiers.control,
+ 17554	                    alt: modifiers.alt,
+ 17555	                    shift: modifiers.shift,
+ 17556	                    meta: modifiers.platform,
+ 17557	                    repeat: event.is_held,
+ 17558	                    region_terminal: this.terminal_focus.is_focused(window),
+ 17559	                    ..FontSizeGesture::default()
+ 17560	                };
+ 17561	                let Some(delta) = match_font_size_gesture(&gesture, cfg!(target_os = "macos"))
+ 17562	                else {
+ 17563	                    return;
+ 17564	                };
+ 17565	                this.theme_runtime.adjust_font_sizes(delta);
+ 17566	                this.theme_rows_changed(cx);
+ 17567	                cx.stop_propagation();
+ 17568	            }))
+ 17569	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 17570	            .on_key_down(cx.listener(Self::escape_key_down))
+ 17571	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+
+--- RUST rust/apps/dsh-gpui/src/main.rs lines 18146-18156
+ 18146	        cx.bind_keys([
+ 18147	            KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 18148	            KeyBinding::new("secondary-n", NewSession, None),
+ 18149	            KeyBinding::new("tab", FocusNext, None),
+ 18150	            KeyBinding::new("shift-tab", FocusPrevious, None),
+ 18151	            KeyBinding::new("escape", CloseDrawer, None),
+ 18152	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 18153	            KeyBinding::new("ctrl-`", NewTerminal, None),
+ 18154	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 18155	            KeyBinding::new("cmd-q", Quit, None),
+ 18156	        ]);
+
+--- RUST rust/crates/client/ui-conversation/src/units/u121c/mod.rs lines 1-5
+     1	//! `u121c` — context-meter projection wire contracts and selectors.
+     2	
+     3	pub mod contracts;
+     4	
+     5	pub use contracts::*;
+
+--- RUST rust/crates/client/ui-conversation/src/units/u121c/stop.rs lines 82-125
+    82	    /// Accept one eligible, non-repeated Escape against freshly resolved state.
+    83	    pub fn press(&self, target: StopTarget) -> bool {
+    84	        let interval_ms = (self.interval_ms)();
+    85	        let now = Instant::now();
+    86	        let first = {
+    87	            let mut state = self.state.lock().expect("stop sequence poisoned");
+    88	            let first = state.first.take();
+    89	            state.timer_generation += 1;
+    90	            first
+    91	        };
+    92	        // The oracle clears the pending press before either cancellation or
+    93	        // installation of the next first press, releasing watches in both paths.
+    94	        (self.release)();
+    95	
+    96	        if let Some(first) = first {
+    97	            let same = first.target_identity.0 == target.session_id
+    98	                && first.target_identity.1 == target.turn
+    99	                && first.target_identity.2 == target.generation
+   100	                && first.target_identity.3 == target.region;
+   101	            if same && now <= first.deadline {
+   102	                (target.cancel)();
+   103	                return true;
+   104	            }
+   105	        }
+   106	
+   107	        let generation = {
+   108	            let mut state = self.state.lock().expect("stop sequence poisoned");
+   109	            let generation = state.timer_generation;
+   110	            state.first = Some(Pending {
+   111	                target_identity: (
+   112	                    target.session_id,
+   113	                    target.turn,
+   114	                    target.generation,
+   115	                    target.region,
+   116	                ),
+   117	                deadline: now + Duration::from_millis(interval_ms),
+   118	            });
+   119	            generation
+   120	        };
+   121	        let weak = Arc::downgrade(&self.state);
+   122	        let release = Arc::clone(&self.release);
+   123	        thread::spawn(move || {
+   124	            thread::sleep(Duration::from_millis(interval_ms.saturating_add(1)));
+   125	            Self::reset_if_current(weak, generation, release);
+
+--- RUST rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs lines 80-125
+    80	impl EscapeShortcut {
+    81	    pub fn new(interval: Duration, binding: Arc<dyn EscapeSessionBinding>) -> Self {
+    82	        let interval_ms = interval.as_millis() as u64;
+    83	        Self {
+    84	            sequence: StopSequence::new(Arc::new(move || interval_ms), Arc::new(|| {})),
+    85	            binding,
+    86	        }
+    87	    }
+    88	
+    89	    /// Handle one Escape keydown. Returns true when the native adapter must
+    90	    /// consume input. Cancellation is requested only on a same-identity second
+    91	    /// press inside the inclusive interval.
+    92	    pub fn keydown(
+    93	        &mut self,
+    94	        key: EscapeKeyEvent,
+    95	        target: &EscapeTargetFacts,
+    96	        cancel: Arc<dyn Fn() + Send + Sync>,
+    97	    ) -> bool {
+    98	        if !key.acceptable() {
+    99	            return false;
+   100	        }
+   101	        let Some((session_id, region)) = target.coordinates() else {
+   102	            return false;
+   103	        };
+   104	        if !self.binding.running(&session_id)
+   105	            || self.binding.removed(&session_id)
+   106	            || !self.binding.subagent_continuable(&session_id)
+   107	            || self.binding.has_pending_interaction(&session_id)
+   108	        {
+   109	            self.sequence.reset();
+   110	            return false;
+   111	        }
+   112	        let Some(turn) = self.binding.current_turn(&session_id) else {
+   113	            self.sequence.reset();
+   114	            return false;
+   115	        };
+   116	        let target = StopTarget {
+   117	            session_id,
+   118	            turn,
+   119	            generation: 0,
+   120	            region,
+   121	            cancel,
+   122	        };
+   123	        // Consume every valid first/second Escape in an active conversation,
+   124	        // not merely the cancelling second press.
+   125	        let _ = self.sequence.press(target);
+
+--- RUST rust/crates/client/ui-conversation/src/units/u121a/apply.rs lines 394-406
+   394	/// The fixed stop reference published after shortcut registration.
+   395	pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+   396	    FixedShortcutSpec {
+   397	        id: "response.stop",
+   398	        label_key: "input.stop",
+   399	        keys: vec!["Esc".into(), "Esc".into()],
+   400	        bindings: vec![PhysicalKeyBinding {
+   401	            code: "Escape",
+   402	            modifiers: vec![],
+   403	        }],
+   404	        group: "input",
+   405	    }
+   406	}
+
+--- RUST rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs lines 27-52
+    27	/// Describe shared menu actions for display and conflict checking.
+    28	pub fn fixed_commands(locale: Locale) -> Vec<FixedCommand> {
+    29	    [
+    30	        (
+    31	            "move",
+    32	            vec!["↑", "↓"],
+    33	            vec![binding("ArrowUp"), binding("ArrowDown")],
+    34	        ),
+    35	        ("select", vec!["Enter"], vec![binding("Enter")]),
+    36	        ("dismiss", vec!["Esc"], vec![binding("Escape")]),
+    37	    ]
+    38	    .into_iter()
+    39	    .map(|(key, keys, bindings)| FixedCommand {
+    40	        id: match key {
+    41	            "move" => "fixed.move",
+    42	            "select" => "fixed.select",
+    43	            _ => "fixed.dismiss",
+    44	        },
+    45	        label_key: key,
+    46	        label: message(locale, key),
+    47	        keys,
+    48	        bindings,
+    49	        group: Group::Menus,
+    50	    })
+    51	    .collect()
+    52	}
+
+--- RUST rust/crates/client/shortcuts/src/units/u144a/mod.rs lines 21-34
+    21	
+    22	/// Fixed shortcut sequence timing synced from Host configuration.
+    23	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    24	pub struct ShortcutsConfig {
+    25	    /// Maximum interval between independent Escape presses for stopping a reply.
+    26	    /// Host schema default: 500 ms; upper bound remains the browser timer limit.
+    27	    pub stop_sequence_ms: u32,
+    28	}
+    29	
+    30	impl Default for ShortcutsConfig {
+    31	    fn default() -> Self {
+    32	        Self {
+    33	            stop_sequence_ms: 500,
+    34	        }
+
+--- RUST rust/crates/api/session-controller/src/units/u003/session.rs lines 608-633
+   608	    /// Stop the active turn while preserving pending inbox work.
+   609	    pub async fn cancel(&self) -> RemoteResult<SessionCancelValue> {
+   610	        let address = self.lock().address.clone();
+   611	        let result = if let Some(address) = address {
+   612	            self.remote
+   613	                .subagents
+   614	                .interrupt_by_user(address.child_session_id)
+   615	                .await
+   616	                .map(|_| AcceptedValue { accepted: true })
+   617	        } else {
+   618	            self.remote
+   619	                .session
+   620	                .cancel(SessionCancelRequest {
+   621	                    session_id: self.session_id.clone(),
+   622	                })
+   623	                .await
+   624	        };
+   625	        if let Err(error) = &result {
+   626	            self.lock().prompt_error = Some(PromptError {
+   627	                op: PromptOperation::Stop,
+   628	                error: error.clone(),
+   629	            });
+   630	            self.mark_dirty();
+   631	        }
+   632	        result
+   633	    }
+
+# Oracle excerpts captured from /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 working copy
+--- ORACLE packages/client/ui-conversation/src/client/stop-sequence.ts lines 14-52
+    14	/** One short-lived first press, cleared before an accepted cancellation runs. */
+    15	export class StopSequence {
+    16	  private first: { target: StopTarget; deadline: number } | undefined
+    17	  private timer: ReturnType<typeof setTimeout> | undefined
+    18	
+    19	  /**
+    20	   * @param intervalMs - reads the current validated maximum time between independent presses; each first press reads it.
+    21	   * @param release - releases observations retained by the pending first press.
+    22	   */
+    23	  constructor(private readonly intervalMs: () => number, private readonly release: () => void) {}
+    24	
+    25	  /** Clear the first press and its expiry timer. */
+    26	  reset(): void {
+    27	    this.first = undefined
+    28	    clearTimeout(this.timer)
+    29	    this.timer = undefined
+    30	    this.release()
+    31	  }
+    32	
+    33	  /**
+    34	   * Accept one eligible, non-repeated Escape against freshly resolved current state.
+    35	   * @param target - live turn and actual focused input region.
+    36	   * @returns whether this press requested cancellation.
+    37	   */
+    38	  press(target: StopTarget): boolean {
+    39	    const first = this.first
+    40	    this.reset()
+    41	    if (first !== undefined && performance.now() <= first.deadline
+    42	      && first.target.sessionId === target.sessionId
+    43	      && first.target.turn === target.turn && first.target.generation === target.generation
+    44	      && first.target.region === target.region) {
+    45	      target.cancel()
+    46	      return true
+    47	    }
+    48	    const intervalMs = this.intervalMs()
+    49	    this.first = { target, deadline: performance.now() + intervalMs }
+    50	    this.timer = setTimeout(() => { this.reset() }, intervalMs + 1)
+    51	    return false
+    52	  }
+
+--- ORACLE packages/client/ui-conversation/src/client/stop-shortcut.ts lines 25-64
+    25	  let unwatch = (): void => {}
+    26	  const sequence = new StopSequence(() => shortcuts.stopSequenceMs, () => {
+    27	    unwatch()
+    28	    unwatch = () => {}
+    29	  })
+    30	  const reset = (): void => { sequence.reset() }
+    31	  const off = shortcuts.observeFixedInput((input) => {
+    32	    if (input.type === 'reset') { reset(); return }
+    33	    const { gesture, context } = input
+    34	    if (gesture.code !== 'Escape' || gesture.repeat || gesture.composing || gesture.defaultPrevented
+    35	      || gesture.control || gesture.alt || gesture.shift || gesture.meta || context.modal !== null
+    36	      || context.region === 'terminal' || context.target === null) { reset(); return }
+    37	    const target = context.target
+    38	    const occurrence = target.closest<HTMLElement>('[data-conversation-session]')
+    39	    const region = target.closest('[data-conversation-region]')
+    40	    if (occurrence === null || region === null || !occurrence.contains(region)
+    41	      || target.closest('[data-approval-key], iframe, .xterm, [inert]') !== null) { reset(); return }
+    42	    const sessionId = occurrence.dataset.conversationSession as SessionId
+    43	    const binding = sessions.binding(sessionId)
+    44	    if (binding === undefined) { reset(); return }
+    45	    const turnSource = openTurn(binding)
+    46	    const currentTurn = (): number | undefined => {
+    47	      const session = binding.session.getSnapshot()
+    48	      if (!session.running || session.removed
+    49	        || (session.subagent !== null && session.subagent.address.mode !== 'continuable')
+    50	        || uiSession.pendingInteractions.getSnapshot().get(sessionId) !== undefined) return undefined
+    51	      return turnSource.getSnapshot()
+    52	    }
+    53	    const turn = currentTurn()
+    54	    if (turn === undefined) { reset(); return }
+    55	    input.consume()
+    56	    const stopped = sequence.press({ sessionId, turn, generation: binding, region, cancel: () => { cancel(sessionId) } })
+    57	    if (stopped) return
+    58	    const changed = (): void => {
+    59	      if (sessions.binding(sessionId) !== binding || currentTurn() !== turn) reset()
+    60	    }
+    61	    const disposers = [turnSource.subscribe(changed), binding.session.subscribe(changed), uiSession.pendingInteractions.subscribe(changed)]
+    62	    unwatch = () => { for (const dispose of disposers) dispose() }
+    63	  })
+    64	  return () => { off(); reset() }
+
+--- ORACLE packages/client/ui-conversation/src/client/apply.ts lines 262-296
+   262	  const stop = (sessionId: SessionId): void => {
+   263	    scopedConversation(sessions, sessionId).cancel().catch((_error: unknown) => {
+   264	      // Stop failure is published through Session promptError.
+   265	    })
+   266	  }
+   267	  const stopShortcut = createSnapshotStore<readonly string[]>([])
+   268	  ctx.inject(['shortcuts'], (scope) => {
+   269	    const fixedInputs: readonly ShortcutFixedCommand[] = [
+   270	      { id: 'fixed.send' as ShortcutCommandId, label: () => t('input.send'), keys: ['Enter'],
+   271	        bindings: [{ code: 'Enter', modifiers: [] }], group: 'input' },
+   272	      { id: 'fixed.newline' as ShortcutCommandId, label: () => t('shortcut.newline'),
+   273	        keys: scope.shortcuts.describeBinding({ code: 'Enter', modifiers: ['shift'] }).keys,
+   274	        bindings: [{ code: 'Enter', modifiers: ['shift'] }], group: 'input' },
+   275	      { id: 'fixed.complementary' as ShortcutCommandId, label: () => t('shortcut.complementary'),
+   276	        keys: scope.shortcuts.describeBinding({ code: 'Enter', modifiers: ['primary'] }).keys,
+   277	        bindings: [{ code: 'Enter', modifiers: ['control'] }, { code: 'Enter', modifiers: ['meta'] }], group: 'input' },
+   278	      { id: 'fixed.slash' as ShortcutCommandId, label: () => t('shortcut.slash'), keys: ['/'],
+   279	        bindings: [{ code: 'Slash', modifiers: [] }], group: 'input' },
+   280	      { id: 'fixed.mention' as ShortcutCommandId, label: () => t('shortcut.mention'), keys: ['@'],
+   281	        bindings: [{ code: 'Digit2', modifiers: ['shift'] }], group: 'input' },
+   282	    ]
+   283	    for (const command of fixedInputs) {
+   284	      scope.effect(() => scope.shortcuts.registerFixed(command), `ui-conversation: ${command.id}`)
+   285	    }
+   286	    scope.effect(() => installStopShortcut(
+   287	      scope.shortcuts, sessions, binding => uiConversation.binding(binding).openTurn, ctx.uiSession, stop,
+   288	    ), 'ui-conversation: fixed stop input')
+   289	    scope.effect(() => {
+   290	      const command: ShortcutFixedCommand = {
+   291	        id: 'response.stop' as ShortcutCommandId, label: () => t('input.stop'), keys: ['Esc', 'Esc'], bindings: [{ code: 'Escape', modifiers: [] }], group: 'input',
+   292	      }
+   293	      const dispose = scope.shortcuts.registerFixed(command)
+   294	      stopShortcut.set(command.keys)
+   295	      return () => { stopShortcut.set([]); dispose() }
+   296	    }, 'ui-conversation: fixed stop reference')
+
+--- ORACLE packages/client/ui-conversation/src/client/service.ts lines 553-558
+   553	  /** Cancel the scoped session's in-flight turn while preserving Queue (failures land in promptError and reject, as in send). */
+   554	  async cancel(): Promise<void> {
+   555	    const session = this.scopedSession('cancel')
+   556	    const result = await session.cancel()
+   557	    if (!result.ok) throw new Error(`conversation.cancel failed: ${result.error.code}: ${result.error.message}`)
+   558	  }
+
+--- ORACLE packages/client/shortcuts/src/index.ts lines 9-12
+     9	/** Sequence timing synced to the browser; the upper bound keeps expiry within the browser timer limit. */
+    10	export const Config = z.object({
+    11	  stopSequenceMs: z.natural().min(1).max(2_147_483_646).default(500).volatile(),
+    12	})
+
+--- ORACLE packages/api/session-controller/src/client/sessions/session.ts lines 371-388
+   371	  /**
+   372	   * Stop the active turn while the Host preserves pending inbox work; failures
+   373	   * land in promptError (same error-strip display slot). A subagent address
+   374	   * routes through `subagents.interruptByUser`, authorized on the target Session
+   375	   * without requiring a live parent Agent.
+   376	   * @returns the cancel result.
+   377	   */
+   378	  async cancel(): Promise<RemoteResult<{ accepted: true }>> {
+   379	    const address = this.address
+   380	    const result = address !== undefined
+   381	      ? await this.remote.subagents.interruptByUser(address.childSessionId)
+   382	      : await this.remote.session.cancel({ sessionId: this.sessionId })
+   383	    if (!result.ok) {
+   384	      this.promptError = { op: 'stop', error: result.error }
+   385	      this.notifier.markDirty()
+   386	    }
+   387	    return result
+   388	  }
+
+--- ORACLE packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 123-141
+   123	  // Prompt failures are ordinary failures (no create/attach transaction exists
+   124	  // anymore): the toast announces promptError, the draft stays in the machine,
+   125	  // and the user resubmits. A remount over a session whose machine still holds
+   126	  // an unresolved promptError deliberately re-announces it once — the failure
+   127	  // is still pending, and a transient banner is its only surface. Attachment
+   128	  // rejections show product copy keyed by the wire reason — whichever domain
+   129	  // refused them. Writer contention has localized recovery guidance; other
+   130	  // failures retain the diagnostic message and code.
+   131	  useEffect(() => {
+   132	    if (promptError === null) return
+   133	    const { error } = promptError
+   134	    if (error.code === 'session/writer-held') {
+   135	      showToast(t('error.sessionInUse'))
+   136	      return
+   137	    }
+   138	    showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+   139	      ? attachmentErrorText(t, error.details.reason, imageLimits)
+   140	      : `${error.message} (${error.code})`)
+   141	  }, [promptError, showToast, t, imageLimits])
+
+--- ORACLE packages/client/ui-conversation/tests/stop-sequence.client.spec.ts lines 21-83
+    21	describe('double Escape stop sequence', () => {
+    22	  it('requires two independent presses inside the configured interval and clears before cancelling', () => {
+    23	    const { sequence, target, cancel } = setup()
+    24	    expect(sequence.press(target)).toBe(false)
+    25	    vi.advanceTimersByTime(499)
+    26	    expect(sequence.press(target)).toBe(true)
+    27	    expect(cancel).toHaveBeenCalledOnce()
+    28	    expect(sequence.press(target)).toBe(false)
+    29	  })
+    30	
+    31	  it('accepts the inclusive interval endpoint', () => {
+    32	    const { sequence, target } = setup()
+    33	    sequence.press(target)
+    34	    vi.advanceTimersByTime(500)
+    35	    expect(sequence.press(target)).toBe(true)
+    36	  })
+    37	
+    38	  it('expires the first press and respects a deployment-configured interval', () => {
+    39	    const { sequence, target, cancel } = setup(100)
+    40	    sequence.press(target)
+    41	    vi.advanceTimersByTime(101)
+    42	    expect(sequence.press(target)).toBe(false)
+    43	    expect(cancel).not.toHaveBeenCalled()
+    44	    vi.advanceTimersByTime(99)
+    45	    expect(sequence.press(target)).toBe(true)
+    46	  })
+    47	
+    48	  it('reads the current interval at each first press', () => {
+    49	    let interval = 500
+    50	    const { sequence, target } = setup(() => interval)
+    51	    sequence.press(target)
+    52	    interval = 100
+    53	    vi.advanceTimersByTime(300)
+    54	    expect(sequence.press(target)).toBe(true)
+    55	    sequence.press(target)
+    56	    vi.advanceTimersByTime(101)
+    57	    expect(sequence.press(target)).toBe(false)
+    58	  })
+    59	
+    60	  it.each(['session', 'turn', 'region', 'generation'] as const)('does not combine presses across %s changes', (field) => {
+    61	    const { sequence, target, cancel } = setup()
+    62	    sequence.press(target)
+    63	    const next: StopTarget = {
+    64	      ...target,
+    65	      ...(field === 'session' ? { sessionId: id('s2') }
+    66	        : field === 'turn' ? { turn: 2 }
+    67	          : field === 'generation' ? { generation: {} }
+    68	            : { region: document.createElement('div') }),
+    69	    }
+    70	    expect(sequence.press(next)).toBe(false)
+    71	    expect(cancel).not.toHaveBeenCalled()
+    72	    expect(sequence.press(next)).toBe(true)
+    73	  })
+    74	
+    75	  it('discards a first press when local input, lifecycle or focus invalidates it', () => {
+    76	    const { sequence, target, cancel } = setup()
+    77	    sequence.press(target)
+    78	    sequence.reset()
+    79	    expect(vi.getTimerCount()).toBe(0)
+    80	    expect(sequence.press(target)).toBe(false)
+    81	    expect(cancel).not.toHaveBeenCalled()
+    82	  })
+    83	})
+
+
+--- RUST rust/apps/dsh-gpui/src/shortcuts.rs lines 241-266 (added after initial capture)
+   241	    events: mpsc::Sender<HostEvent>,
+   242	) -> (Arc<service::ShortcutRegistry>, Arc<RwLock<Catalog>>) {
+   243	    let copy = Arc::new(RwLock::new(Catalog::new(locale)));
+   244	    let registry = Arc::new(service::ShortcutRegistry::new(
+   245	        ShortcutRuntime::Desktop,
+   246	        ShortcutPlatform::current(),
+   247	        Some(service::initial_shortcut_config()),
+   248	    ));
+   249	    for fixed in ui::fixed_commands(locale) {
+   250	        let label_catalog = Arc::clone(&copy);
+   251	        let label_key = fixed.label_key;
+   252	        let command = ShortcutFixedCommand {
+   253	            id: ShortcutCommandId::from(fixed.id),
+   254	            label: Arc::new(move || message(&label_catalog, label_key)),
+   255	            keys: fixed.keys.iter().map(|key| (*key).to_owned()).collect(),
+   256	            bindings: fixed.bindings.iter().map(fixed_binding).collect(),
+   257	            group: match fixed.group {
+   258	                ui::Group::Application => ShortcutFixedGroup::Application,
+   259	                ui::Group::Input => ShortcutFixedGroup::Input,
+   260	                ui::Group::Menus => ShortcutFixedGroup::Menus,
+   261	                ui::Group::Approval => ShortcutFixedGroup::Approval,
+   262	            },
+   263	        };
+   264	        let _ = registry
+   265	            .register_fixed(command)
+   266	            .unwrap_or_else(|error| panic!("register fixed shortcut: {error}"));

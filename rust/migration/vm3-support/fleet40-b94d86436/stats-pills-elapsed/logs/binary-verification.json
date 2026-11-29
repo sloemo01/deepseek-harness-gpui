@@ -1,0 +1,12 @@
+{
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui",
+  "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a",
+  "sha256_matches": true,
+  "size_bytes": 52269216,
+  "size_matches": true,
+  "mtime_ns": 1795924049457166270,
+  "manifest_mtime_utc": "2026-11-29T03:47:29.457166Z",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "verified_at": "2026-11-29T04:11:41.257246Z"
+}

@@ -1,0 +1,20 @@
+{
+  "runtime_attempted": true,
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "launch_timestamp": "2026-11-29T04:00:06Z",
+  "backend_ready_log": "dsh-gpui: backend Ready",
+  "window_id": "1165",
+  "window_geometry": "160,190,1280,820 (CGWindowInfo)",
+  "screenshots": {
+    "00-launch.png": "2026-11-29T04:00:14Z; start surface before backend ready; no sessions visible",
+    "periodic-1.png": "2026-11-29T04:00:24Z; backend ready by stderr; start surface still visible",
+    "periodic-5.png": "2026-11-29T04:01:06Z; Preview Notice modal visible; workspace initialized; seeded session still absent",
+    "10-after-preview-dismiss.png": "2026-11-29T04:01:24Z; Escape did not dismiss modal in the captured frame"
+  },
+  "lane_surface_reached": false,
+  "runtime_evidence_status": "inconclusive: the seeded session did not appear and the first-run Preview Notice modal blocked transcript interaction before the probe timeout/cleanup",
+  "payload_cleanup": "legacy-plugin-payload cache reached about 721 MB in isolated /tmp state; it was not copied to artifacts and /tmp/dsh40-thinking-* was deleted at 2026-11-29T04:01:36Z",
+  "lock": "acquired 2026-11-29T04:00:06Z; owner-thinking-rows-oracle lock removed after cleanup",
+  "caveat": "No runtime screenshot is evidence for or against Think/running-row parity; defect verdicts rest on exact source/mechanical comparison."
+}

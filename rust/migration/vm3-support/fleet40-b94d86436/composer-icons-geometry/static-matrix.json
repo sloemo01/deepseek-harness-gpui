@@ -1,0 +1,200 @@
+{
+  "lane": "composer-icons-geometry",
+  "generated_at": "2026-11-29T03:42:50.499960Z",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "rust_checkout_head_note": "57a22bc1c9747bb065bf72aa8a7435697f503641 (parent checkout intentionally not switched; Rust source read from exact central git object)",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "comparison_mode": "static mechanical git-object comparison",
+  "checks": [
+    {
+      "id": "pass-round-button-diameter",
+      "status": "pass",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:332-340,392-400",
+      "rust_ref": "rust/crates/client/ui-core/src/layout/metrics.rs:137; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:635-640",
+      "oracle_expected": "attach/send controls width:32px;height:32px;border-radius:999px;display:grid;place-items:center",
+      "rust_observed": "ROUND_BUTTON=32.0; circular_button uses w/h ROUND_BUTTON, rounded half, centered flex",
+      "impact": "Default circular control outer geometry matches in the simple state.",
+      "reproduction": "Static token comparison only."
+    },
+    {
+      "id": "pass-plus-artwork",
+      "status": "pass",
+      "oracle_ref": "packages/client/ui-primitives/src/icons/artwork.ts:36; InputBar.tsx:519",
+      "rust_ref": "rust/crates/ui-prelude/src/generated/icons.rs:120-124; input_bar.rs:869-872",
+      "oracle_expected": "IconPlusOutlineMedium size=14 with M8 2V14 / M2 8H14, Medium stroke 1.3",
+      "rust_observed": "plus-outline medium has identical path data and input bar renders size 14",
+      "impact": "Command-button glyph geometry matches.",
+      "reproduction": "Canonical SVG path comparison."
+    },
+    {
+      "id": "pass-send-and-spinner-artwork",
+      "status": "pass",
+      "oracle_ref": "InputBar.tsx:581-590",
+      "rust_ref": "rust/crates/ui-prelude/src/generated/icons.rs:526-537; input_bar.rs:925-948",
+      "oracle_expected": "send arrow path and sending circle/arc use the same path data at 16px",
+      "rust_observed": "composer-send-exact and composer-sending-exact embed the same path data at 16px",
+      "impact": "Static artwork parity for normal send and sending spinner.",
+      "reproduction": "Canonical SVG path comparison."
+    },
+    {
+      "id": "pass-stop-shape",
+      "status": "pass",
+      "oracle_ref": "InputBar.tsx:558-560,577-579",
+      "rust_ref": "rust/crates/ui-prelude/src/generated/icons.rs:358-362; input_bar.rs:911-927",
+      "oracle_expected": "rounded square x/y=3,width/height=10,rx=3",
+      "rust_observed": "stop-fill path covers x/y 3..13 with radius 3",
+      "impact": "Stop glyph geometry is equivalent.",
+      "reproduction": "SVG rectangle/path geometry comparison."
+    },
+    {
+      "id": "defect-primary-fill-token",
+      "status": "fail",
+      "oracle_ref": "InputBar.module.css:392-408,415-419; packages/client/ui-theme/src/styles/design-platform.css:212,364",
+      "rust_ref": "input_bar.rs:640-645,656-661; palette.rs:70-73,311-315",
+      "oracle_expected": "primary composer button uses --dsw-alias-button-info-fill and info hover (blue DeepSeek token)",
+      "rust_observed": "circular_button uses alias_button_primary_fill and alias_button_primary_hover (brand ink/light neutral), not button_info",
+      "impact": "Send/stop circular buttons render the wrong fill color in both themes.",
+      "reproduction": "Inspect a nonempty draft or running state; compare the circular trailing button color against oracle."
+    },
+    {
+      "id": "defect-disabled-and-sending-opacity",
+      "status": "fail",
+      "oracle_ref": "InputBar.module.css:353-356,421-431",
+      "rust_ref": "input_bar.rs:654 and absence of a sending opacity/cursor special case",
+      "oracle_expected": "add disabled opacity .5; primary disabled opacity .4; sending disabled primary opacity 1 and cursor progress",
+      "rust_observed": "all disabled circular buttons use opacity .55; no sending exception or progress cursor exists",
+      "impact": "Disabled and sending button brightness/state diverge; sending can look inactive instead of full-strength busy.",
+      "reproduction": "Disable the composer or enter InputPhase::Sending and inspect button opacity/cursor."
+    },
+    {
+      "id": "defect-continue-icon-scale",
+      "status": "fail",
+      "oracle_ref": "InputBar.tsx:585-587; InputBar.module.css:410-413",
+      "rust_ref": "input_bar.rs:944-946",
+      "oracle_expected": "triangle-right fill at size 16 carries .continueIcon transform:scale(1.5), a 24px visual footprint",
+      "rust_observed": "triangle-right-fill is rendered at size 16 with no scale transform",
+      "impact": "Continue-generation primary icon is visibly too small.",
+      "reproduction": "Create a retryable continuation state and compare the primary glyph footprint."
+    },
+    {
+      "id": "defect-spinner-motion",
+      "status": "fail",
+      "oracle_ref": "InputBar.module.css:433-445",
+      "rust_ref": "input_bar.rs:934-942",
+      "oracle_expected": "sending spinner duration 800ms; reduced-motion duration 2400ms",
+      "rust_observed": "hardcoded animation duration 900ms and no reduced-motion branch",
+      "impact": "Busy send animation speed and accessibility behavior diverge.",
+      "reproduction": "Enter InputPhase::Sending, measure rotation cadence with normal and reduced-motion settings."
+    },
+    {
+      "id": "defect-toolbar-layout-algorithm",
+      "status": "fail",
+      "oracle_ref": "InputBar.module.css:273-286,312-321,458-463; InputBar.tsx:538-544",
+      "rust_ref": "input_bar.rs:878-900,963-972",
+      "oracle_expected": "row has flex-wrap, justify-content:space-between; tools/modes/trailing are intrinsic-width flex groups; right+model live in standardControls",
+      "rust_observed": "row has no flex-wrap or space-between; tools is flex_1; right/model/activity are appended directly to trailing",
+      "impact": "Narrow or crowded composers overflow/align differently instead of wrapping and re-anchoring like the oracle.",
+      "reproduction": "Resize the card narrow enough that permission/plan/model controls crowd the row; compare wrapping and right alignment."
+    },
+    {
+      "id": "defect-compact-row-gap",
+      "status": "fail",
+      "oracle_ref": "InputBar.module.css:323-330",
+      "rust_ref": "input_bar.rs:883,900,967",
+      "oracle_expected": "within a row container at max-width 560px, tools/modes/trailing gaps compact from 12px to 8px",
+      "rust_observed": "all row/group gaps are fixed at 12px; no container-width compact rule exists",
+      "impact": "Narrow cards lose 4px per inter-control gap and overflow earlier.",
+      "reproduction": "Use a composer row container <=560px with multiple controls visible and measure gaps."
+    },
+    {
+      "id": "defect-input-scrollport-cap",
+      "status": "fail",
+      "oracle_ref": "InputBar.module.css:142-151,182-202",
+      "rust_ref": "input_bar.rs:774-800; metrics.rs:130-134",
+      "oracle_expected": ".scroll itself is the only scrolling box capped at 336px; the padded 36/52px input lives inside that scrollport",
+      "rust_observed": "outer input_surface owns pt/pr/pl and min-height, then nests a separate 336px scrollbox; top padding is outside the cap",
+      "impact": "Long drafts can make the total text surface 340px high rather than the oracle's 336px cap, changing card geometry and scroll extent.",
+      "reproduction": "Paste a draft exceeding 14 lines and measure total text-surface/card height."
+    },
+    {
+      "id": "defect-accessory-row-missing",
+      "status": "fail",
+      "oracle_ref": "InputBar.tsx:470; InputBar.module.css:127-132",
+      "rust_ref": "input_bar.rs:498-503,764-767",
+      "oracle_expected": "owner accessory renders in a flex row with gap 8 and padding 10px 12px 0",
+      "rust_observed": "InputBarProps has no accessory input and render hard-codes accessory to None",
+      "impact": "Hero/workspace accessory content cannot appear, deleting its row spacing and shifting the editor/button row upward.",
+      "reproduction": "Mount a hero InputBar owner that supplies the oracle accessory workspace row."
+    },
+    {
+      "id": "defect-activity-expanded-layout",
+      "status": "fail",
+      "oracle_ref": "InputBar.tsx:506-547; InputBar.module.css:458-463",
+      "rust_ref": "input_bar.rs:878-910,994-1014",
+      "oracle_expected": "expanded activity hides tools and standardControls and makes trailing flex:1;margin-left:0",
+      "rust_observed": "activity_expanded only suppresses ContextMeter; tools/right/model remain in place and trailing never reflows",
+      "impact": "Expanded activity controls are compressed/misaligned rather than owning the composer row.",
+      "reproduction": "Activate an activity occupant that reports expansion and compare row visibility/widths."
+    },
+    {
+      "id": "defect-notice-width-alignment",
+      "status": "fail",
+      "oracle_ref": "InputBar.module.css:2-11,42-52",
+      "rust_ref": "input_bar.rs:703-742",
+      "oracle_expected": "root is align-items:center; notice width:100% but max-width composer card, margin-bottom 6, padding 4px 8px",
+      "rust_observed": "root never centers children; notice has no width/max-width/mx-auto and uses horizontal padding 10px",
+      "impact": "Info notices extend to the full padded composer width rather than aligning to the card width and oracle inset.",
+      "reproduction": "Emit an info notice in a wide conversation and compare left/right edges with the composer card."
+    },
+    {
+      "id": "defect-empty-hero-dock-height",
+      "status": "fail",
+      "oracle_ref": "InputBar.module.css:13-33; InputBar.tsx:598-603",
+      "rust_ref": "input_bar.rs:976-1015",
+      "oracle_expected": "hero dock is display:none when empty; non-hero reserves min-height 22px plus font delta",
+      "rust_observed": "dock_row always has min-height 22px in every variant, including an empty hero dock; no font-delta term",
+      "impact": "Empty hero composers retain an extra 22px+ strip below the card and vertical centering shifts.",
+      "reproduction": "Open the empty hero composer with no dock/context-meter occupant and measure space below the card."
+    },
+    {
+      "id": "defect-placeholder-clamp-and-color",
+      "status": "fail",
+      "oracle_ref": "InputBar.module.css:231-244,255-269",
+      "rust_ref": "rust/crates/ui-prelude/src/composer_view.rs:475-536,562-579",
+      "oracle_expected": "placeholder is absolutely overlaid, caption-colored, ellipsized on one docked line or clamped to two hero lines; it does not participate in draft layout",
+      "rust_observed": "ComposerInput lays placeholder out as the draft text itself, uses primary text color at 50% alpha, wraps it to available width with no ellipsis or line clamp",
+      "impact": "Long placeholders can grow/wrap the input surface and use the wrong muted color rather than staying within oracle geometry.",
+      "reproduction": "Use a long owner/default placeholder in docked and hero variants; measure input height and text truncation."
+    },
+    {
+      "id": "defect-claim-hint-placement",
+      "status": "fail",
+      "oracle_ref": "InputBar.tsx:409-426; InputBar.module.css:210-220",
+      "rust_ref": "input_bar.rs:801-805",
+      "oracle_expected": "claim hint is CSS generated content after the last draft paragraph, inline in the text surface and hidden while composing",
+      "rust_observed": "hint is a separate sibling div appended to input_surface after the scrollable editor, outside the text run and scrollport",
+      "impact": "Command ghost hints align as a separate block/line rather than inline after the command token, changing draft height and caret alignment.",
+      "reproduction": "Type a bare claiming command such as /goal and compare the ghost hint position with the oracle."
+    }
+  ],
+  "defect_count": 13,
+  "pass_count": 4,
+  "sanity": {
+    "oracle_uses_info_fill": true,
+    "rust_uses_primary_fill": true,
+    "oracle_has_compact_rule": true,
+    "rust_has_no_container_rule": true,
+    "oracle_continue_scale": true,
+    "rust_continue_scale_absent": true,
+    "oracle_spinner_800": true,
+    "rust_spinner_900": true,
+    "rust_accessory_none": true,
+    "rust_activity_only_meter": true,
+    "oracle_placeholder_absolute": true,
+    "rust_placeholder_is_draft_text": true,
+    "oracle_hint_generated_inline": true,
+    "rust_hint_is_sibling": true,
+    "plus_path_exact": true,
+    "send_path_exact": true
+  }
+}

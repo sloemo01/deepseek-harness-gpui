@@ -1,0 +1,139 @@
+[
+  {
+    "id": "FG-01",
+    "surface": "foreground bash stdout/stderr/exit rendering",
+    "oracle": "packages/shell/tool-bash/src/render.ts:28-65",
+    "rust": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1041-1150",
+    "status": "pass-static",
+    "notes": "Rust renderer reproduces stdout, [stderr], (no output), timeout/stopped/signal/exit marker ordering for normal foreground results."
+  },
+  {
+    "id": "FG-02",
+    "surface": "foreground workdir resolution shape",
+    "oracle": "packages/shell/tool-bash/src/index.ts:176-183,534-535",
+    "rust": "sandbox_factories.rs:1318-1330,1928-1934",
+    "status": "fail",
+    "defect": "BASH-CWD-PROJECTION",
+    "notes": "Relative/absolute join mechanics match only for a fixed original cwd, but the fallback cwd itself is wrong after workspace-root changes; see defect."
+  },
+  {
+    "id": "FG-03",
+    "surface": "foreground managed DSH_* environment",
+    "oracle": "packages/shell/shell-env/src/index.ts:174-205",
+    "rust": "sandbox_factories.rs:1935-1942",
+    "status": "fail",
+    "defect": "BASH-ENV-BUILTINS",
+    "notes": "Rust passes only session_id and hard-codes profile/node_executable to None."
+  },
+  {
+    "id": "FG-04",
+    "surface": "foreground output truncation spill file",
+    "oracle": "packages/shell/bash-local/src/index.ts:100-106,157-166; packages/shell/tool-bash/src/render.ts:11-15",
+    "rust": "sandbox_factories.rs:913-940,976-990; rust/crates/subprocess/subprocess/src/execution.rs:52-59",
+    "status": "fail",
+    "defect": "BASH-SPILL-LOSS",
+    "notes": "Oracle collects each stream with spill maxBytes; Rust subprocess OutputRead has no spill path and bash normalization hard-codes stdout_spill/stderr_spill None."
+  },
+  {
+    "id": "FG-05",
+    "surface": "foreground timeout promotes to background job",
+    "oracle": "packages/shell/tool-bash/src/index.ts:47-54,383-397,558-567",
+    "rust": "sandbox_factories.rs:1671-1800,1995-2030",
+    "status": "pass-static-with-residuals",
+    "notes": "The promoted shape, consuming read, and job continuation are implemented. Runtime confirmation blocked pending fresh binary; spill/cwd defects still affect the surface."
+  },
+  {
+    "id": "BG-01",
+    "surface": "run_in_background schema advertisement and exact model-facing parameter text",
+    "oracle": "packages/shell/tool-bash/src/index.ts:426-435",
+    "rust": "sandbox_factories.rs:767-778",
+    "status": "fail",
+    "defect": "BASH-SCHEMA-BACKGROUND",
+    "notes": "Oracle text is \u201cRun in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.\u201d Rust uses different wording, always advertises the field, and does not switch timeoutMs text when promotion is available."
+  },
+  {
+    "id": "BG-02",
+    "surface": "background start acknowledgement",
+    "oracle": "packages/shell/tool-bash/src/index.ts:514-520",
+    "rust": "sandbox_factories.rs:1041-1050",
+    "status": "fail",
+    "defect": "BASH-BG-ACK-TEXT",
+    "notes": "Oracle renders exactly \u201cstarted background job <id>\u201d; Rust renders \u201c[running in background job <id>]\u201d."
+  },
+  {
+    "id": "BG-03",
+    "surface": "background job registration, owner, output pump, durable registered/settled records",
+    "oracle": "packages/jobs/jobs-local/src/index.ts:217-323,459-479",
+    "rust": "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:514-700,1031-1076; app-boot/jobs_factories.rs:1460-1575",
+    "status": "pass-static",
+    "notes": "Central Rust uses UUID-based kind-<16 hex> ids, scoped controllers, output sources/pump, owner fencing, and job/registered + job/settled append payloads matching the oracle shape."
+  },
+  {
+    "id": "BG-04",
+    "surface": "job_output consuming cursor/result delivery",
+    "oracle": "packages/jobs/jobs-local/src/index.ts:481-498; packages/jobs/tool-jobs/src/index.ts:460-545",
+    "rust": "registry.rs:729-752; app-boot/jobs_factories.rs:635-718",
+    "status": "pass-static-with-residuals",
+    "notes": "Consuming cursor and first terminal result delivery are implemented, but concurrency and user-steer lifecycle defects below are externally significant."
+  },
+  {
+    "id": "BG-05",
+    "surface": "job_output concurrency contract",
+    "oracle": "packages/jobs/tool-jobs/src/index.ts:434-547 (no isConcurrencySafe on job_output); job_list alone line 554",
+    "rust": "app-boot/jobs_factories.rs:656",
+    "status": "fail",
+    "defect": "JOBS-OUTPUT-CONCURRENCY",
+    "notes": "Rust explicitly marks cursor-consuming job_output concurrency-safe."
+  },
+  {
+    "id": "BG-06",
+    "surface": "job_output user-steer wait release and settlement notification exactly once",
+    "oracle": "packages/jobs/tool-jobs/src/index.ts:476-525; packages/jobs/jobs-local/src/index.ts:512-544,619-650",
+    "rust": "app-boot/jobs_factories.rs:668-686; tool-jobs/execute.rs:194-224; registry.rs:837-865",
+    "status": "fail",
+    "defect": "JOBS-WAITER-LEAK",
+    "notes": "Dropping the Rust wait future on user steer never executes waiter_ids removal, so settlement is misreported awaited and completion delivery can be suppressed."
+  },
+  {
+    "id": "BG-07",
+    "surface": "job_list projection",
+    "oracle": "packages/jobs/tool-jobs/src/index.ts:549-569",
+    "rust": "app-boot/jobs_factories.rs:726-755",
+    "status": "pass-static",
+    "notes": "Owner-visible listing, rendering shape, and concurrency-safe marking match."
+  },
+  {
+    "id": "BG-08",
+    "surface": "job_kill cancellation outcome and reason merge",
+    "oracle": "packages/jobs/tool-jobs/src/index.ts:571-615; packages/jobs/jobs-local/src/index.ts:500-510,619-633",
+    "rust": "app-boot/jobs_factories.rs:757-817; registry.rs:770-800,1110-1133; sandbox_factories.rs:1545-1561",
+    "status": "pass-static-with-residuals",
+    "notes": "Bash cancellation forwards reason, kills process, and settlement merges producer detail plus kill reason. Error identity defect remains."
+  },
+  {
+    "id": "BG-09",
+    "surface": "job error identity at tool boundary",
+    "oracle": "packages/jobs/jobs-local/src/index.ts:412-429; packages/jobs/tool-jobs/src/index.ts:599-612",
+    "rust": "app-boot/jobs_factories.rs:350-400,688-691,795-798",
+    "status": "fail",
+    "defect": "JOBS-ERROR-IDENTITY",
+    "notes": "Rust facade reduces coded JobError to String, execute wraps it as type_error/ABORTED-like generic harness errors, and kill maps every registry error to AlreadyFinished."
+  },
+  {
+    "id": "PROC-01",
+    "surface": "process termination escalation on cancel/kill/timeout",
+    "oracle": "packages/subprocess/subprocess/src/types.ts:91-97; packages/subprocess/subprocess-local/src/spawn.ts:360-376",
+    "rust": "rust/crates/subprocess/subprocess-local/src/local.rs:174-189",
+    "status": "fail",
+    "defect": "PROC-KILL-ESCALATION",
+    "notes": "Oracle starts SIGTERM and escalates to SIGKILL after graceMs; Rust immediately sends SIGKILL to the process group."
+  },
+  {
+    "id": "PROC-02",
+    "surface": "owner/service teardown cancels, awaits, and removes jobs",
+    "oracle": "packages/jobs/jobs-local/src/index.ts:656-731",
+    "rust": "registry.rs:882-916; app-boot/jobs_factories.rs:123-150,434-436",
+    "status": "pass-static",
+    "notes": "Exact-owner disposal and dispose_all cancellation/await/drop lifecycle are implemented centrally."
+  }
+]

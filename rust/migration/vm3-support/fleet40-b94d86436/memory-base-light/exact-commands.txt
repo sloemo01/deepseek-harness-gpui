@@ -1,0 +1,21 @@
+# exact commands, memory-base-light lane (all timestamps UTC)
+
+# 1. manifest poll (once per minute): absent 03:38-03:52, present at 03:53 check; manifest_written_at 2026-11-29T03:47:59Z
+# 2. binary verification
+shasum -a 256 /Users/devin/dsh-fleet40-runtime/bin/dsh /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet40-runtime/bin/dsh /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui
+# 3. ui-driver precompile (small helper binary, deleted after use)
+swiftc -O -o /tmp/dsh40-memlight-bin/ui-driver ui-driver.swift
+# 4. UI lock acquire-verify-run-release: acquire-and-run.sh (mkdir lock loop + ownership verify + release only-if-ours)
+# 5. measurement: run-validation.sh, core invocation:
+env HOME=/tmp/dsh40-memlight-profile/home python3 memory_gate.py \
+  --shell /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui \
+  --host /Users/devin/dsh-fleet40-runtime/bin/dsh \
+  --instance /tmp/dsh40-memlight-profile/instance \
+  --startup-secs 30 --warmup-secs 5 --measure-secs 60 --light-use-secs 75 \
+  --out measure-raw.json
+# memory_gate.py internally launches: dsh-gpui with env DSH_DESKTOP_INSTANCE_DIR=<instance> DSH_DESKTOP_HOST=<dsh>
+# 6. light-use driving (during the 75s light-use window): /tmp/dsh40-memlight-bin/ui-driver hover-grid/click/type sequences
+#    + osascript System Events frontmost activation and window geometry of the spawned shell pid
+# 7. teardown: SIGTERM to shell pid, verify zero remaining tree processes
+# 8. cleanup: rm -rf /tmp/dsh40-memlight-profile /tmp/dsh40-memlight-bin (1.0 GiB node_modules payload removed)

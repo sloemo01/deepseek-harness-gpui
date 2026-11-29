@@ -1,0 +1,16 @@
+commands-compact-export-feedback command log (UTC timestamps where available)
+- git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+- git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%cI%n%s' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 > central-commit.txt
+- git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs > rust-main-b94.rs
+- git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/remote.rs > rust-remote-b94.rs
+- git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/launch.rs > rust-gpui-launch-b94.rs
+- git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh/src/desktop_remote.rs > rust-desktop-remote-b94.rs
+- git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh/src/runtime_boot.rs > rust-runtime-boot-b94.rs
+- git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/boot/app-boot/src/units/u093a/inventory.rs > rust-app-boot-inventory-b94.rs
+- git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/compaction/command-compact/src/units/u037a/mod.rs > rust-command-compact-u037a.rs
+- git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/feedback/command-feedback/src/units/u004c/mod.rs > rust-command-feedback-u004c.rs
+- git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/session-query/session-log-export/src/units/u030b/{archive,client,markdown,routes}.rs > rust-session-log-export-*.rs
+- git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'SessionLogExportController|session_log_zip_filename|SESSION_LOG_EXPORT_PATH|session-log-download|Copy Markdown|download-outline|menu.download|command/executed' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps rust/crates/client rust/crates/session-query
+- rg/nl inspection of oracle files copied as oracle-*.ts
+- poll loop: check /Users/devin/dsh-fleet40-runtime/build-manifest.json once per minute; see manifest-poll.log
+- killed this lane's manifest poll process early after decisive static endpoint proof; no GUI lock acquired, no runtime process left running

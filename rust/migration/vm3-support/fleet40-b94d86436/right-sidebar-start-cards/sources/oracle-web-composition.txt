@@ -1,0 +1,16 @@
+   330	        pythonEnvironment: !!js "ctx.get('profileContext')?.name === 'desktop' && process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'"
+   331	
+   332	    # The right Sidebar's document tab: bounded file reads with selectable
+   333	    # Markdown, code, HTML, PDF, Office, and plain-text renderers.
+   334	    - id: ui-sidebar-documentpreview
+   335	      name: '@deepseek-ai/dsh-client-ui-sidebar-documentpreview'
+   336	
+   337	    # Web profiles opt in; Desktop retains sandboxed HTTP(S) Browser tabs.
+   338	    - id: ui-sidebar-browser
+   339	      name: '@deepseek-ai/dsh-client-ui-sidebar-browser'
+   340	      disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"
+   341	
+   342	    - id: ui-sidebar-terminal
+   343	      name: '@deepseek-ai/dsh-client-ui-sidebar-terminal'
+   344	    # The right Sidebar's workspace file tree tab type.
+   345	    - id: ui-sidebar-files

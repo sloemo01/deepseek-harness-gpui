@@ -1,0 +1,21 @@
+    55	  ctx.effect(() => ctx.shortcuts.register({
+    56	    id: 'terminal.new' as ShortcutCommandId, label: () => t('new'), aliases: ['new terminal', 'shell'],
+    57	    defaults: {
+    58	      'desktop:macos': { code: 'Backquote', modifiers: ['control'] },
+    59	      'desktop:windows': { code: 'Backquote', modifiers: ['control'] },
+    60	      'desktop:linux': { code: 'Backquote', modifiers: ['control'] },
+    61	      'web:macos': { code: 'Backquote', modifiers: ['control'] },
+    62	      'web:windows': { code: 'Backquote', modifiers: ['control'] },
+    63	    },
+    64	    regions: ['page', 'editable', 'terminal'], modals: [],
+    65	    resolve: ({ target: element }) => {
+    66	      const target = ctx.sidebarRight.commandTarget(element)
+    67	      if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+    68	      return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('terminal', target) } }
+    69	    },
+    70	  }), 'ui-sidebar-terminal: shortcut')
+    71	  ctx.effect(() => ctx.locale.register(namespace, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar-terminal.copy')
+    72	  ctx.effect(() => ctx.sidebarRightTabs.register({
+    73	    id, kind: 'terminal', multiple: true, priority: 'builtin', title: () => t('title'),
+    74	    guide: [{ id: 'new', order: 20, title: () => t('new'), description: () => t('description'), icon: PluginArtworkTerminal }],
+    75	  }), 'ui-sidebar-terminal.type')

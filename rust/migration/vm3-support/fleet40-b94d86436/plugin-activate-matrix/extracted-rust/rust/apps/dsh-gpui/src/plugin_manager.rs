@@ -1,0 +1,2211 @@
+//! GPUI composition of the migrated plugin-manager store and exact native page.
+//!
+//! This entity is intentionally thin: user gestures enter the reducer `Manager`,
+//! the reducer emits transport-neutral effects, and this adapter performs those
+//! effects against the Host remote namespace using object-shaped Typert args.
+
+use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+use std::sync::mpsc;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use dsh_client_ui_plugin_manager::units::{
+    u151a::{
+        Dispatch, PageGesture, PageInput, SlotContent, page_model::toast_hold_ms,
+        render_plugin_manager_page,
+    },
+    u153a::{
+        config_ledger::{ConfigLedger, OfficialItem},
+        view::RefreshToast,
+    },
+    u153b::{
+        effects::{Action, Analytics, Effect, Event},
+        manager::Manager,
+        navigation::Navigation,
+        presentation::{notice_text, translate},
+        protocol::{RequestId, TransportError},
+        state::{Notice, NoticeKind, RegistryChoice},
+        wire,
+    },
+    u153c::{slots::Tab, versions::Disclosure},
+};
+use dsh_client_ui_settings_agent_loop::units::u153c as agent_loop_card;
+use dsh_client_ui_settings_shell::units::u159b as shell_card;
+use dsh_client_ui_settings_subagent::units::u159b as subagent_card;
+use dsh_client_ui_settings_web_search::units::u160c as web_search_card;
+use dsh_ui_prelude::{
+    ActiveTheme, Locale,
+    composer::{ComposerInput, ComposerInputEvent, Draft},
+    gpui::{
+        AnyElement, App, Context, Entity, Render, Rgba, Subscription, Timer, Window, prelude::*,
+    },
+    icon,
+    metrics::radius,
+    px,
+};
+use serde_json::{Value, json};
+
+use crate::{HostBridge, HostRpcError};
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn css_ease(progress: f32, a: (f32, f32), b: (f32, f32)) -> f32 {
+    let bezier = |t: f32, a, b| {
+        let inverse = 1.0 - t;
+        3.0 * inverse * inverse * t * a + 3.0 * inverse * t * t * b + t * t * t
+    };
+    let (mut low, mut high) = (0.0, 1.0);
+    for _ in 0..12 {
+        let t = (low + high) / 2.0;
+        if bezier(t, a.0, b.0) < progress {
+            low = t;
+        } else {
+            high = t;
+        }
+    }
+    bezier((low + high) / 2.0, a.1, b.1)
+}
+
+fn transport(error: HostRpcError) -> TransportError {
+    TransportError {
+        code: error.code,
+        message: error.message,
+    }
+}
+
+/// Fold an accepted write into the shell mirror; recover the complete mirror
+/// after a refusal, matching ConfigFormController's recovery read.
+async fn settle_settings_write(
+    bridge: &HostBridge,
+    events: &mpsc::Sender<crate::HostEvent>,
+    result: Result<Value, HostRpcError>,
+) -> bool {
+    match result {
+        Ok(value) => {
+            let _ = events.send(crate::HostEvent {
+                method: "settings/mutate",
+                result: Ok(value),
+            });
+            true
+        }
+        Err(error) => {
+            if let Ok(describe) = bridge
+                .rpc_local_object("settings/describe", json!({}))
+                .await
+            {
+                let _ = events.send(crate::HostEvent {
+                    method: "settings/describe",
+                    result: Ok(describe),
+                });
+            }
+            let _ = error;
+            false
+        }
+    }
+}
+
+fn registry_file() -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".config"))
+        })
+        .or_else(|| std::env::var_os("APPDATA").map(std::path::PathBuf::from))?;
+    Some(base.join("dsh").join("plugin-manager.json"))
+}
+
+fn read_registry_choice() -> Option<RegistryChoice> {
+    let value = std::fs::read_to_string(registry_file()?).ok()?;
+    let value = serde_json::from_str::<Value>(&value).ok()?;
+    match value.get("kind").and_then(Value::as_str) {
+        Some("offered") => Some(RegistryChoice::Offered(
+            value
+                .get("registry")
+                .and_then(|registry| {
+                    if registry.is_null() {
+                        Some(None)
+                    } else {
+                        registry.as_str().map(|text| Some(text.to_owned()))
+                    }
+                })
+                .unwrap_or(None),
+        )),
+        Some("custom") => value
+            .get("url")
+            .and_then(Value::as_str)
+            .map(|url| RegistryChoice::Custom(url.to_owned())),
+        _ => None,
+    }
+}
+
+fn write_registry_choice(choice: &RegistryChoice) {
+    let Some(path) = registry_file() else { return };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let value = match choice {
+        RegistryChoice::Offered(registry) => json!({ "kind": "offered", "registry": registry }),
+        RegistryChoice::Custom(url) => json!({ "kind": "custom", "url": url }),
+    };
+    let _ = std::fs::write(path, value.to_string());
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SettingsInputTarget {
+    AgentLoop,
+    Shell(shell_card::ShellField),
+    SubagentLimit(subagent_card::LimitField),
+    Web(web_search_card::WebSearchField),
+}
+
+fn settings_input_target(id: &str) -> Option<SettingsInputTarget> {
+    match id {
+        agent_loop_card::INPUT_ID => Some(SettingsInputTarget::AgentLoop),
+        shell_card::TIMEOUT_INPUT_ID => Some(SettingsInputTarget::Shell(
+            shell_card::ShellField::TimeoutMs,
+        )),
+        shell_card::OUTPUT_INPUT_ID => Some(SettingsInputTarget::Shell(
+            shell_card::ShellField::MaxOutputBytes,
+        )),
+        "plugin-config-subagent-max-depth" => Some(SettingsInputTarget::SubagentLimit(
+            subagent_card::LimitField::MaxDepth,
+        )),
+        "plugin-config-subagent-max-active" => Some(SettingsInputTarget::SubagentLimit(
+            subagent_card::LimitField::MaxActiveSubagents,
+        )),
+        "plugin-config-web-search-count" => Some(SettingsInputTarget::Web(
+            web_search_card::WebSearchField::Count,
+        )),
+        "plugin-config-web-search-key" => Some(SettingsInputTarget::Web(
+            web_search_card::WebSearchField::LegacyApiKey,
+        )),
+        "plugin-config-web-search-endpoint" => Some(SettingsInputTarget::Web(
+            web_search_card::WebSearchField::MessagesBaseUrl,
+        )),
+        "plugin-config-web-search-max-uses" => Some(SettingsInputTarget::Web(
+            web_search_card::WebSearchField::MaxUses,
+        )),
+        _ => None,
+    }
+}
+
+const SETTINGS_INPUT_IDS: [&str; 9] = [
+    agent_loop_card::INPUT_ID,
+    shell_card::TIMEOUT_INPUT_ID,
+    shell_card::OUTPUT_INPUT_ID,
+    "plugin-config-subagent-max-depth",
+    "plugin-config-subagent-max-active",
+    "plugin-config-web-search-count",
+    "plugin-config-web-search-key",
+    "plugin-config-web-search-endpoint",
+    "plugin-config-web-search-max-uses",
+];
+
+/// Composer-backed native input seat shared by the four settings cards. The
+/// cards own copy, state, and layout; this object supplies the platform text
+/// control the oracle delegates to the settings field primitive.
+#[derive(Clone, Default)]
+struct SettingsInputSeat {
+    inputs: HashMap<&'static str, Entity<ComposerInput>>,
+}
+
+impl SettingsInputSeat {
+    #[allow(clippy::too_many_arguments)]
+    fn render_native(
+        &self,
+        id: &'static str,
+        text: &str,
+        writable: bool,
+        invalid: bool,
+        height: f32,
+        padding_x: f32,
+        radius: f32,
+        font_size: f32,
+        line_height: f32,
+        border_width: f32,
+        border: Rgba,
+        fill: Rgba,
+        ink: Rgba,
+        cx: &mut App,
+    ) -> AnyElement {
+        let content: AnyElement = if writable {
+            let Some(editor) = self.inputs.get(id) else {
+                return dsh_ui_prelude::div().into_any_element();
+            };
+            if editor.read(cx).draft().text() != text {
+                editor.update(cx, |input, cx| {
+                    input.set_draft(Draft::new(text), cx);
+                });
+            }
+            editor.clone().into_any_element()
+        } else {
+            dsh_ui_prelude::div()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(text.to_owned())
+                .into_any_element()
+        };
+        dsh_ui_prelude::div()
+            .id(id)
+            .w_full()
+            .h(px(height))
+            .px(px(padding_x))
+            .flex()
+            .items_center()
+            .rounded(px(radius))
+            .border(px(border_width))
+            .border_color(border)
+            .bg(fill)
+            .text_size(px(font_size))
+            .line_height(px(line_height))
+            .text_color(ink)
+            .when(!writable, |element| element.cursor_default().opacity(0.72))
+            .when(invalid, |element| element)
+            .child(content)
+            .into_any_element()
+    }
+}
+
+impl agent_loop_card::Input for SettingsInputSeat {
+    fn render(
+        &self,
+        spec: agent_loop_card::InputSpec<'_>,
+        _dispatch: &agent_loop_card::Dispatch,
+        _window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        self.render_native(
+            spec.id,
+            spec.text,
+            spec.writable,
+            spec.invalid,
+            spec.height,
+            spec.padding_x,
+            spec.radius,
+            spec.font_size,
+            spec.line_height,
+            spec.border_width,
+            spec.border,
+            spec.fill,
+            spec.ink,
+            cx,
+        )
+    }
+}
+
+impl shell_card::Input for SettingsInputSeat {
+    fn render(
+        &self,
+        spec: shell_card::InputSpec<'_>,
+        _dispatch: &shell_card::Dispatch,
+        _window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        self.render_native(
+            spec.id,
+            spec.text,
+            spec.writable,
+            spec.invalid,
+            spec.height,
+            spec.padding_x,
+            spec.radius,
+            spec.font_size,
+            spec.line_height,
+            spec.border_width,
+            spec.border,
+            spec.fill,
+            spec.ink,
+            cx,
+        )
+    }
+}
+
+impl subagent_card::Input for SettingsInputSeat {
+    fn render(
+        &self,
+        spec: subagent_card::InputSpec<'_>,
+        _dispatch: &subagent_card::Dispatch,
+        _window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        // SettingsValueField's shared geometry: the oracle's subagent CSS sizes
+        // layout, while the primitive owns the control itself.
+        self.render_native(
+            spec.id,
+            spec.text,
+            spec.writable,
+            spec.invalid,
+            34.0,
+            12.0,
+            12.0,
+            13.0,
+            19.5,
+            0.5,
+            spec.border,
+            spec.fill,
+            spec.ink,
+            cx,
+        )
+    }
+}
+
+impl web_search_card::Input for SettingsInputSeat {
+    fn render(
+        &self,
+        spec: web_search_card::InputSpec<'_>,
+        _dispatch: &web_search_card::Dispatch,
+        _window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        self.render_native(
+            spec.id,
+            spec.text,
+            spec.writable,
+            spec.invalid,
+            34.0,
+            12.0,
+            12.0,
+            13.0,
+            19.5,
+            0.5,
+            spec.border,
+            spec.fill,
+            spec.ink,
+            cx,
+        )
+    }
+}
+
+fn number_field(view: Option<&Value>, key: &str) -> Option<f64> {
+    view?.get(key).and_then(Value::as_f64)
+}
+
+fn integer_field(view: Option<&Value>, key: &str) -> Option<i64> {
+    view?.get(key).and_then(Value::as_i64)
+}
+
+fn string_field(view: Option<&Value>, key: &str) -> Option<String> {
+    view?.get(key).and_then(Value::as_str).map(str::to_owned)
+}
+
+fn user_has(view: Option<&Value>, key: &str) -> bool {
+    view.and_then(Value::as_object)
+        .is_some_and(|user| user.contains_key(key))
+}
+
+fn namespace_parts(view: &Value) -> (Option<&Value>, Option<&Value>, Option<&Value>, Option<u64>) {
+    (
+        view.get("value"),
+        view.get("base"),
+        view.get("user"),
+        view.get("revision").and_then(Value::as_u64),
+    )
+}
+
+fn object_availability(value: Option<&Value>) -> bool {
+    value.is_some_and(|value| value.as_object().is_some())
+}
+
+pub struct PluginManagerSurface {
+    host_bridge: HostBridge,
+    host_events: mpsc::Sender<crate::HostEvent>,
+    manager: Manager,
+    navigation: Navigation,
+    ledger: ConfigLedger,
+    tabs: Vec<Tab>,
+    locale: Locale,
+    dispatch: Dispatch,
+    settings_writable: bool,
+    settings_served: BTreeSet<String>,
+    agent_loop: agent_loop_card::Controller,
+    shell: shell_card::ShellCardController,
+    subagent_limits: subagent_card::SubagentLimitsController,
+    subagent_models: subagent_card::SubagentModelSelectionController,
+    web_search: web_search_card::WebSearchCardController,
+    settings_inputs: HashMap<&'static str, Entity<ComposerInput>>,
+    settings_input_subscriptions: HashMap<&'static str, Subscription>,
+    web_provider_read: u64,
+    web_providers_loading: bool,
+    web_credential_read: u64,
+    web_credential_loading: bool,
+    web_credential_ref: String,
+    subagent_catalog_read: u64,
+    subagent_catalog_loading: bool,
+    install_spec_editor: Option<Entity<ComposerInput>>,
+    install_spec_subscription: Option<Subscription>,
+    install_registry_editor: Option<Entity<ComposerInput>>,
+    install_registry_subscription: Option<Subscription>,
+    row_filter_editors: HashMap<String, Entity<ComposerInput>>,
+    row_filter_subscriptions: HashMap<String, Subscription>,
+    row_filters: HashMap<String, String>,
+    version_disclosures: HashMap<String, Disclosure>,
+    install_guide_open: bool,
+    notice_started: Option<(u64, Instant)>,
+    refresh_toast: RefreshToast,
+    activated: Option<String>,
+    viewport_width: f32,
+}
+
+impl PluginManagerSurface {
+    pub fn new(
+        host_bridge: HostBridge,
+        host_events: mpsc::Sender<crate::HostEvent>,
+        locale: Locale,
+        viewport_width: f32,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        static REQUESTS: AtomicU64 = AtomicU64::new(1);
+        let manager = Manager::new(
+            read_registry_choice(),
+            move || {
+                let sequence = REQUESTS.fetch_add(1, AtomicOrdering::Relaxed);
+                RequestId(format!("gpui-{sequence}-{}", uuid::Uuid::new_v4()))
+            },
+            |left, right| left.cmp(right),
+        );
+
+        let entity = cx.entity();
+        let dispatch: Dispatch = Rc::new(move |gesture, _window, cx| {
+            let _ = entity.update(cx, |surface, cx| surface.gesture(gesture, cx));
+        });
+        let mut this = Self {
+            host_bridge,
+            host_events,
+            manager,
+            navigation: Navigation::default(),
+            ledger: ConfigLedger::default(),
+            tabs: Vec::new(),
+            locale,
+            dispatch,
+            settings_writable: false,
+            settings_served: BTreeSet::new(),
+            agent_loop: agent_loop_card::Controller::default(),
+            shell: shell_card::ShellCardController::default(),
+            subagent_limits: subagent_card::SubagentLimitsController::default(),
+            subagent_models: subagent_card::SubagentModelSelectionController::default(),
+            web_search: web_search_card::WebSearchCardController::default(),
+            settings_inputs: HashMap::new(),
+            settings_input_subscriptions: HashMap::new(),
+            web_provider_read: 0,
+            web_providers_loading: false,
+            web_credential_read: 0,
+            web_credential_loading: false,
+            web_credential_ref: web_search_card::DEFAULT_API_KEY_REF.into(),
+            subagent_catalog_read: 0,
+            subagent_catalog_loading: false,
+            install_spec_editor: None,
+            install_spec_subscription: None,
+            install_registry_editor: None,
+            install_registry_subscription: None,
+            row_filter_editors: HashMap::new(),
+            row_filter_subscriptions: HashMap::new(),
+            row_filters: HashMap::new(),
+            version_disclosures: HashMap::new(),
+            install_guide_open: false,
+            notice_started: None,
+            refresh_toast: RefreshToast::default(),
+            activated: None,
+            viewport_width,
+        };
+        let effects = this.manager.act(Action::Load, now_ms());
+        this.run_effects(effects, cx);
+        this.refresh_settings_remotes(cx);
+        this
+    }
+
+    /// Replace the complete served-settings directory, the same ownership
+    /// boundary as the oracle's config-forms `whileServed` mirror.
+    pub fn apply_settings_directory(
+        &mut self,
+        namespaces: &[Value],
+        writable: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings_writable = writable;
+        self.settings_served = namespaces
+            .iter()
+            .filter_map(|view| view.get("ns").and_then(Value::as_str).map(str::to_owned))
+            .collect();
+        for ns in [
+            agent_loop_card::NAMESPACE,
+            shell_card::BASH_NS,
+            shell_card::PWSH_NS,
+            subagent_card::SUBAGENT_NS,
+            subagent_card::SUBAGENT_MODEL_SELECTION_NS,
+            web_search_card::WEB_NS,
+            web_search_card::WEB_API_NS,
+            web_search_card::WEB_SEARCH_NS,
+        ] {
+            let view = namespaces
+                .iter()
+                .find(|candidate| candidate.get("ns").and_then(Value::as_str) == Some(ns));
+            self.publish_settings_namespace(ns, view);
+        }
+        self.rebuild_official_items();
+        self.refresh_settings_remotes(cx);
+        cx.notify();
+    }
+
+    /// Fold one accepted namespace view into the staged controllers. Mutation
+    /// responses carry no root writability, so the latest describe-owned bit
+    /// remains the authority exactly as the shared mirror does.
+    pub fn accept_settings_namespace(&mut self, view: &Value, cx: &mut Context<Self>) {
+        let Some(ns) = view.get("ns").and_then(Value::as_str) else {
+            return;
+        };
+        self.settings_served.insert(ns.to_owned());
+        self.publish_settings_namespace(ns, Some(view));
+        self.rebuild_official_items();
+        self.refresh_settings_remotes(cx);
+        cx.notify();
+    }
+
+    fn publish_settings_namespace(&mut self, ns: &str, view: Option<&Value>) {
+        let writable = self.settings_writable;
+        match ns {
+            agent_loop_card::NAMESPACE => {
+                let snapshot = view.map_or_else(agent_loop_card::Snapshot::default, |view| {
+                    let (value, base, user, revision) = namespace_parts(view);
+                    agent_loop_card::Snapshot {
+                        availability: if object_availability(value) {
+                            agent_loop_card::Availability::Ready
+                        } else {
+                            agent_loop_card::Availability::Unavailable
+                        },
+                        writable,
+                        revision,
+                        value: number_field(value, agent_loop_card::FIELD),
+                        base: number_field(base, agent_loop_card::FIELD),
+                        user_has_field: user_has(user, agent_loop_card::FIELD),
+                    }
+                });
+                self.agent_loop.publish_accepted(snapshot);
+            }
+            shell_card::BASH_NS | shell_card::PWSH_NS => {
+                let active = if self.settings_served.contains(shell_card::PWSH_NS) {
+                    shell_card::PWSH_NS
+                } else {
+                    shell_card::BASH_NS
+                };
+                if ns != active {
+                    return;
+                }
+                let snapshot = view.map_or_else(shell_card::ShellSnapshot::default, |view| {
+                    let (value, base, user, revision) = namespace_parts(view);
+                    let field = |key| shell_card::FieldSnapshot {
+                        value: number_field(value, key),
+                        base: number_field(base, key),
+                        user_has_field: user_has(user, key),
+                    };
+                    shell_card::ShellSnapshot {
+                        availability: if object_availability(value) {
+                            shell_card::Availability::Ready
+                        } else {
+                            shell_card::Availability::Unavailable
+                        },
+                        writable,
+                        revision,
+                        timeout_ms: field("timeoutMs"),
+                        max_output_bytes: field("maxOutputBytes"),
+                    }
+                });
+                self.shell.publish_accepted(snapshot);
+            }
+            subagent_card::SUBAGENT_NS => {
+                let snapshot = view.map_or_else(subagent_card::LimitsSnapshot::default, |view| {
+                    let (value, base, user, revision) = namespace_parts(view);
+                    let field = |key| subagent_card::LimitFieldSnapshot {
+                        value: integer_field(value, key),
+                        base: integer_field(base, key),
+                        user_has_field: user_has(user, key),
+                    };
+                    subagent_card::LimitsSnapshot {
+                        availability: if object_availability(value) {
+                            subagent_card::Availability::Ready
+                        } else {
+                            subagent_card::Availability::Unavailable
+                        },
+                        writable,
+                        revision,
+                        max_depth: field("maxDepth"),
+                        max_active_subagents: field("maxActiveSubagents"),
+                    }
+                });
+                self.subagent_limits.publish_accepted(snapshot);
+            }
+            subagent_card::SUBAGENT_MODEL_SELECTION_NS => {
+                let snapshot =
+                    view.map_or_else(subagent_card::ModelSelectionSnapshot::default, |view| {
+                        let (value, _base, _user, revision) = namespace_parts(view);
+                        let allowed_models = value
+                            .and_then(|value| value.get("allowedModels"))
+                            .and_then(Value::as_array)
+                            .into_iter()
+                            .flatten()
+                            .take(256)
+                            .filter_map(|route| {
+                                Some(subagent_card::AllowedSubagentModel {
+                                    provider: route
+                                        .get("provider")
+                                        .and_then(Value::as_str)?
+                                        .to_owned(),
+                                    model: route.get("model").and_then(Value::as_str)?.to_owned(),
+                                })
+                            })
+                            .collect();
+                        subagent_card::ModelSelectionSnapshot {
+                            availability: if object_availability(value) {
+                                subagent_card::Availability::Ready
+                            } else {
+                                subagent_card::Availability::Unavailable
+                            },
+                            writable,
+                            revision,
+                            enabled: value
+                                .and_then(|value| value.get("enabled"))
+                                .and_then(Value::as_bool)
+                                .unwrap_or(false),
+                            allowed_models,
+                        }
+                    });
+                self.subagent_models.publish_accepted(snapshot);
+            }
+            web_search_card::WEB_NS => {
+                let snapshot =
+                    view.map_or_else(web_search_card::WebNamespaceSnapshot::default, |view| {
+                        let (value, base, _user, revision) = namespace_parts(view);
+                        web_search_card::WebNamespaceSnapshot {
+                            availability: if object_availability(value) {
+                                web_search_card::Availability::Ready
+                            } else {
+                                web_search_card::Availability::Unavailable
+                            },
+                            writable,
+                            revision,
+                            search_provider: string_field(value, "searchProvider"),
+                            base_search_provider: string_field(base, "searchProvider"),
+                            fetch_provider: string_field(value, "fetchProvider"),
+                            base_fetch_provider: string_field(base, "fetchProvider"),
+                        }
+                    });
+                self.web_search.publish_web(snapshot);
+            }
+            web_search_card::WEB_API_NS => {
+                let snapshot = view.map_or_else(web_search_card::WebApiSnapshot::default, |view| {
+                    let (value, base, user, revision) = namespace_parts(view);
+                    let billing = |key| {
+                        string_field(value, key)
+                            .and_then(|text| web_search_card::WebBilling::parse(&text))
+                    };
+                    let base_billing = |key| {
+                        string_field(base, key)
+                            .and_then(|text| web_search_card::WebBilling::parse(&text))
+                    };
+                    web_search_card::WebApiSnapshot {
+                        availability: if object_availability(value) {
+                            web_search_card::Availability::Ready
+                        } else {
+                            web_search_card::Availability::Unavailable
+                        },
+                        writable,
+                        revision,
+                        count: integer_field(value, "count"),
+                        base_count: integer_field(base, "count"),
+                        count_overridden: user_has(user, "count"),
+                        search_billing: billing("searchBilling"),
+                        base_search_billing: base_billing("searchBilling"),
+                        search_billing_overridden: user_has(user, "searchBilling"),
+                        fetch_billing: billing("fetchBilling"),
+                        base_fetch_billing: base_billing("fetchBilling"),
+                        fetch_billing_overridden: user_has(user, "fetchBilling"),
+                        search_base_url: string_field(value, "searchBaseURL"),
+                        search_api_key_env: string_field(value, "searchApiKeyEnv"),
+                        fetch_base_url: string_field(value, "fetchBaseURL"),
+                        fetch_api_key_env: string_field(value, "fetchApiKeyEnv"),
+                    }
+                });
+                self.web_search.publish_api(snapshot);
+            }
+            web_search_card::WEB_SEARCH_NS => {
+                let snapshot =
+                    view.map_or_else(web_search_card::WebLegacySnapshot::default, |view| {
+                        let (value, base, user, revision) = namespace_parts(view);
+                        web_search_card::WebLegacySnapshot {
+                            availability: if object_availability(value) {
+                                web_search_card::Availability::Ready
+                            } else {
+                                web_search_card::Availability::Unavailable
+                            },
+                            writable,
+                            revision,
+                            api_key_env: string_field(value, "apiKeyEnv"),
+                            base_url: string_field(value, "baseURL"),
+                            base_base_url: string_field(base, "baseURL"),
+                            base_url_overridden: user_has(user, "baseURL"),
+                            max_uses: integer_field(value, "maxUses"),
+                            base_max_uses: integer_field(base, "maxUses"),
+                            max_uses_overridden: user_has(user, "maxUses"),
+                        }
+                    });
+                let ref_name = snapshot
+                    .api_key_env
+                    .as_deref()
+                    .filter(|text| !text.trim().is_empty())
+                    .unwrap_or(web_search_card::DEFAULT_API_KEY_REF)
+                    .to_owned();
+                self.web_search.publish_legacy(snapshot);
+                if ref_name != self.web_credential_ref {
+                    self.web_credential_ref = ref_name;
+                    self.web_credential_read = self.web_credential_read.saturating_add(1);
+                    self.web_search
+                        .publish_credential(web_search_card::CredentialStatus::default());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn rebuild_official_items(&mut self) {
+        let locale = self.locale;
+        let label = |lookup: fn(Locale, &str) -> Option<&'static str>, key| {
+            lookup(locale, key).unwrap_or(key).to_owned()
+        };
+        let mut items = Vec::new();
+        if self.settings_served.contains(subagent_card::SUBAGENT_NS)
+            || self
+                .settings_served
+                .contains(subagent_card::SUBAGENT_MODEL_SELECTION_NS)
+        {
+            items.push((
+                10,
+                OfficialItem {
+                    id: subagent_card::ENTRY_ID.into(),
+                    label: label(subagent_card::locales::lookup, "subagentTitle"),
+                },
+            ));
+        }
+        if self.settings_served.contains(web_search_card::WEB_NS) {
+            items.push((
+                20,
+                OfficialItem {
+                    id: web_search_card::ENTRY_ID.into(),
+                    label: label(web_search_card::locales::lookup, "title"),
+                },
+            ));
+        }
+        if self.settings_served.contains(agent_loop_card::NAMESPACE) {
+            items.push((
+                30,
+                OfficialItem {
+                    id: agent_loop_card::NAMESPACE.into(),
+                    label: label(agent_loop_card::locales::lookup, "title"),
+                },
+            ));
+        }
+        if self.settings_served.contains(shell_card::BASH_NS)
+            || self.settings_served.contains(shell_card::PWSH_NS)
+        {
+            items.push((
+                40,
+                OfficialItem {
+                    id: shell_card::ENTRY_ID.into(),
+                    label: label(shell_card::locales::lookup, "title"),
+                },
+            ));
+        }
+        items.sort_by_key(|(order, _)| *order);
+        self.ledger.items = items.into_iter().map(|(_, item)| item).collect();
+    }
+
+    fn parse_provider_entries(
+        value: &Value,
+        key: &str,
+    ) -> Option<Vec<web_search_card::WebProviderInfo>> {
+        let entries = value.get(key)?.as_array()?;
+        if entries.len() > 128 {
+            return None;
+        }
+        entries
+            .iter()
+            .map(|entry| {
+                let id = entry.get("id").and_then(Value::as_str)?;
+                if id.len() > 512 {
+                    return None;
+                }
+                let title = entry
+                    .get("title")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+                let description = entry.get("description").and_then(|description| {
+                    if let Some(text) = description.as_str() {
+                        Some(text.to_owned())
+                    } else {
+                        description
+                            .get("en")
+                            .and_then(Value::as_str)
+                            .or_else(|| description.get("english").and_then(Value::as_str))
+                            .map(str::to_owned)
+                    }
+                });
+                if title.as_ref().is_some_and(|text| text.len() > 4096)
+                    || description.as_ref().is_some_and(|text| text.len() > 8192)
+                {
+                    return None;
+                }
+                Some(web_search_card::WebProviderInfo {
+                    id: id.to_owned(),
+                    title,
+                    description,
+                })
+            })
+            .collect()
+    }
+
+    fn parse_provider_list(value: &Value) -> Option<web_search_card::ProviderList> {
+        Some(web_search_card::ProviderList {
+            search: Self::parse_provider_entries(value, "search")?,
+            fetch: Self::parse_provider_entries(value, "fetch")?,
+        })
+    }
+
+    fn parse_model_catalog(
+        value: &Value,
+    ) -> Option<(Vec<subagent_card::ModelProviderGroup>, bool)> {
+        let groups = value.get("groups")?.as_array()?;
+        if groups.len() > 64 {
+            return None;
+        }
+        let groups = groups
+            .iter()
+            .map(|group| {
+                let id = group.get("id").and_then(Value::as_str)?;
+                let name = group.get("name").and_then(Value::as_str).unwrap_or(id);
+                let models = group.get("models")?.as_array()?;
+                if id.len() > 512 || name.len() > 4096 || models.len() > 256 {
+                    return None;
+                }
+                let models = models
+                    .iter()
+                    .map(|model| {
+                        let id = model.get("id").and_then(Value::as_str)?;
+                        let name = model.get("name").and_then(Value::as_str).unwrap_or(id);
+                        if id.len() > 512 || name.len() > 4096 {
+                            return None;
+                        }
+                        Some(subagent_card::CatalogModel {
+                            id: id.to_owned(),
+                            name: name.to_owned(),
+                        })
+                    })
+                    .collect::<Option<Vec<_>>>()?;
+                Some(subagent_card::ModelProviderGroup {
+                    id: id.to_owned(),
+                    name: name.to_owned(),
+                    models,
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let partial = value
+            .get("failures")
+            .and_then(Value::as_array)
+            .is_some_and(|failures| !failures.is_empty());
+        Some((groups, partial))
+    }
+
+    fn refresh_settings_remotes(&mut self, cx: &mut Context<Self>) {
+        if self.settings_served.contains(web_search_card::WEB_NS) {
+            if self.web_provider_read == 0 && !self.web_providers_loading {
+                self.load_web_providers(cx);
+            }
+            if self.web_credential_read == 0 && !self.web_credential_loading {
+                self.load_web_credential(cx);
+            }
+        }
+        let models = self.subagent_models.state();
+        if models.available
+            && models.enabled
+            && models.catalog_status == subagent_card::CatalogStatus::Idle
+            && !self.subagent_catalog_loading
+        {
+            self.load_subagent_catalog(cx);
+        }
+    }
+
+    fn load_web_providers(&mut self, cx: &mut Context<Self>) {
+        if self.web_providers_loading {
+            return;
+        }
+        self.web_providers_loading = true;
+        self.web_provider_read = self.web_provider_read.saturating_add(1);
+        let generation = self.web_provider_read;
+        let bridge = self.host_bridge.clone();
+        cx.spawn(async move |entity, cx| {
+            let result = bridge
+                .rpc_local_object("web/listProviders", json!({}))
+                .await;
+            let _ = entity.update(cx, |surface, cx| {
+                if generation != surface.web_provider_read {
+                    return;
+                }
+                surface.web_providers_loading = false;
+                match result
+                    .ok()
+                    .and_then(|value| Self::parse_provider_list(&value))
+                {
+                    Some(providers) => surface.web_search.publish_providers(providers),
+                    None => surface.web_search.set_providers_failed(true),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn load_web_credential(&mut self, cx: &mut Context<Self>) {
+        if self.web_credential_loading {
+            return;
+        }
+        self.web_credential_loading = true;
+        self.web_credential_read = self.web_credential_read.saturating_add(1);
+        let generation = self.web_credential_read;
+        let reference = self.web_credential_ref.clone();
+        let bridge = self.host_bridge.clone();
+        cx.spawn(async move |entity, cx| {
+            let result = bridge
+                .rpc_local_object(
+                    "credentials/describe",
+                    json!({ "refs": [reference.clone()] }),
+                )
+                .await;
+            let _ = entity.update(cx, |surface, cx| {
+                if generation != surface.web_credential_read
+                    || reference != surface.web_credential_ref
+                {
+                    return;
+                }
+                surface.web_credential_loading = false;
+                if let Ok(value) = result {
+                    let view = value.get(&reference);
+                    surface
+                        .web_search
+                        .publish_credential(web_search_card::CredentialStatus {
+                            configured: view
+                                .and_then(|view| view.get("configured"))
+                                .and_then(Value::as_bool)
+                                .unwrap_or(false),
+                            writable: view
+                                .and_then(|view| view.get("writable"))
+                                .and_then(Value::as_bool)
+                                .unwrap_or(true),
+                        });
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn load_subagent_catalog(&mut self, cx: &mut Context<Self>) {
+        if self.subagent_catalog_loading {
+            return;
+        }
+        self.subagent_catalog_loading = true;
+        self.subagent_catalog_read = self.subagent_catalog_read.saturating_add(1);
+        let generation = self.subagent_catalog_read;
+        self.subagent_models.set_catalog_loading();
+        let bridge = self.host_bridge.clone();
+        cx.spawn(async move |entity, cx| {
+            let result = bridge
+                .rpc_local_object("session/modelCatalog", json!({}))
+                .await;
+            let _ = entity.update(cx, |surface, cx| {
+                if generation != surface.subagent_catalog_read {
+                    return;
+                }
+                surface.subagent_catalog_loading = false;
+                match result
+                    .ok()
+                    .and_then(|value| Self::parse_model_catalog(&value))
+                {
+                    Some((groups, partial)) => {
+                        surface.subagent_models.publish_catalog(groups, partial)
+                    }
+                    None => surface.subagent_models.set_catalog_error(),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Host invalidation for the provider registry; mirrors the oracle's
+    /// `web/providers-changed` subscription.
+    pub fn web_providers_changed(&mut self, cx: &mut Context<Self>) {
+        self.load_web_providers(cx);
+    }
+
+    pub fn web_credential_changed(&mut self, reference: &str, cx: &mut Context<Self>) {
+        if reference == self.web_credential_ref {
+            self.web_credential_loading = false;
+            self.load_web_credential(cx);
+        }
+    }
+
+    /// Host invalidation for adapter or settings-document changes feeding the
+    /// model authorization catalog.
+    pub fn subagent_catalog_changed(&mut self, cx: &mut Context<Self>) {
+        self.subagent_catalog_read = self.subagent_catalog_read.saturating_add(1);
+        self.subagent_catalog_loading = false;
+        self.subagent_models.reset_connection();
+        let state = self.subagent_models.state();
+        if state.enabled {
+            self.load_subagent_catalog(cx);
+        }
+        cx.notify();
+    }
+
+    pub fn host_event(&mut self, name: &str, args: &Value, cx: &mut Context<Self>) {
+        let first = args.as_array().and_then(|values| values.first()).cloned();
+        let event = match (name, first) {
+            ("plugin-manager/install-state", Some(value)) => {
+                wire::install_progress(value).ok().map(Event::Progress)
+            }
+            ("plugin-manager/install-log", Some(value)) => {
+                wire::install_log(value).ok().map(Event::Log)
+            }
+            ("plugin-manager/update-state", Some(value)) => wire::update_progress(value)
+                .ok()
+                .map(|(request, step)| Event::UpdateProgress(request, step)),
+            ("plugin-manager/changed", _) => {
+                let effects = self.manager.host_changed();
+                self.run_effects(effects, cx);
+                return;
+            }
+            _ => None,
+        };
+        if let Some(event) = event {
+            self.receive(event, cx);
+        }
+    }
+
+    fn save_agent_loop(&mut self, cx: &mut Context<Self>) {
+        let Some(mutation) = self.agent_loop.begin_save() else {
+            return;
+        };
+        let op = match mutation.op {
+            agent_loop_card::Operation::Set(value) => {
+                json!({ "op": "set", "path": mutation.path, "value": value })
+            }
+            agent_loop_card::Operation::Unset => {
+                json!({ "op": "unset", "path": mutation.path })
+            }
+        };
+        let args = crate::settings_mutate_args(
+            agent_loop_card::NAMESPACE,
+            json!([op]),
+            mutation.expected_revision,
+        );
+        let bridge = self.host_bridge.clone();
+        let events = self.host_events.clone();
+        cx.spawn(async move |entity, cx| {
+            let result = bridge.rpc_local_object("settings/mutate", args).await;
+            let accepted = settle_settings_write(&bridge, &events, result).await;
+            let _ = entity.update(cx, |surface, cx| {
+                surface.agent_loop.finish_save(accepted);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn shell_namespace(&self) -> &'static str {
+        if self.settings_served.contains(shell_card::PWSH_NS) {
+            shell_card::PWSH_NS
+        } else {
+            shell_card::BASH_NS
+        }
+    }
+
+    fn save_shell(&mut self, cx: &mut Context<Self>) {
+        let Some(mutations) = self.shell.begin_save() else {
+            return;
+        };
+        let ops: Vec<Value> = mutations
+            .iter()
+            .map(|mutation| match mutation.op {
+                shell_card::Operation::Set(value) => {
+                    json!({ "op": "set", "path": mutation.path, "value": value })
+                }
+                shell_card::Operation::Unset => {
+                    json!({ "op": "unset", "path": mutation.path })
+                }
+            })
+            .collect();
+        let revision = mutations
+            .first()
+            .and_then(|mutation| mutation.expected_revision);
+        let args = crate::settings_mutate_args(self.shell_namespace(), json!(ops), revision);
+        let bridge = self.host_bridge.clone();
+        let events = self.host_events.clone();
+        cx.spawn(async move |entity, cx| {
+            let result = bridge.rpc_local_object("settings/mutate", args).await;
+            let accepted = settle_settings_write(&bridge, &events, result).await;
+            let _ = entity.update(cx, |surface, cx| {
+                surface.shell.finish_save(accepted);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn save_subagent_limits(&mut self, cx: &mut Context<Self>) {
+        let Some(mutations) = self.subagent_limits.begin_save() else {
+            return;
+        };
+        let ops: Vec<Value> = mutations
+            .iter()
+            .map(|mutation| match mutation.op {
+                subagent_card::LimitOperation::Set(value) => {
+                    json!({ "op": "set", "path": mutation.path, "value": value })
+                }
+                subagent_card::LimitOperation::Unset => {
+                    json!({ "op": "unset", "path": mutation.path })
+                }
+            })
+            .collect();
+        let revision = mutations
+            .first()
+            .and_then(|mutation| mutation.expected_revision);
+        let args = crate::settings_mutate_args(subagent_card::SUBAGENT_NS, json!(ops), revision);
+        let bridge = self.host_bridge.clone();
+        let events = self.host_events.clone();
+        cx.spawn(async move |entity, cx| {
+            let result = bridge.rpc_local_object("settings/mutate", args).await;
+            let accepted = settle_settings_write(&bridge, &events, result).await;
+            let _ = entity.update(cx, |surface, cx| {
+                surface.subagent_limits.finish_save(accepted);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn save_subagent_models(&mut self, cx: &mut Context<Self>) {
+        let Some(mutation) = self.subagent_models.begin_save() else {
+            return;
+        };
+        let routes: Vec<Value> = mutation
+            .allowed_models
+            .iter()
+            .take(256)
+            .map(|route| json!({ "provider": route.provider, "model": route.model }))
+            .collect();
+        let ops = json!([
+            { "op": "set", "path": ["enabled"], "value": mutation.enabled },
+            { "op": "set", "path": ["allowedModels"], "value": routes },
+        ]);
+        let args = crate::settings_mutate_args(
+            subagent_card::SUBAGENT_MODEL_SELECTION_NS,
+            ops,
+            mutation.expected_revision,
+        );
+        let bridge = self.host_bridge.clone();
+        let events = self.host_events.clone();
+        cx.spawn(async move |entity, cx| {
+            let result = bridge.rpc_local_object("settings/mutate", args).await;
+            let accepted = settle_settings_write(&bridge, &events, result).await;
+            let _ = entity.update(cx, |surface, cx| {
+                surface.subagent_models.finish_save(accepted);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn save_subagent(&mut self, cx: &mut Context<Self>) {
+        let limits = self.subagent_limits.state();
+        let models = self.subagent_models.state();
+        let shell = subagent_card::subagent_card_shell(&limits, &models);
+        if !shell.available || !shell.writable || !shell.dirty || shell.invalid || shell.saving {
+            return;
+        }
+        // The oracle invokes both owning form saves from the shared footer;
+        // model authorization is invoked first, then limits.
+        if models.available && models.dirty {
+            self.save_subagent_models(cx);
+        }
+        if limits.available && limits.dirty {
+            self.save_subagent_limits(cx);
+        }
+    }
+
+    fn save_web_search(&mut self, cx: &mut Context<Self>) {
+        let Some(mutations) = self.web_search.begin_save() else {
+            return;
+        };
+        let mut api_ops = Vec::new();
+        let mut api_revision = None;
+        let mut legacy_ops = Vec::new();
+        let mut legacy_revision = None;
+        let mut provider_ops = Vec::new();
+        let mut provider_revision = None;
+        let mut credentials = Vec::new();
+        for mutation in mutations {
+            match mutation {
+                web_search_card::SaveMutation::SetProvider {
+                    capability,
+                    provider,
+                    expected_revision,
+                } => {
+                    provider_revision = expected_revision;
+                    let field = match capability {
+                        web_search_card::Capability::Search => "searchProvider",
+                        web_search_card::Capability::Fetch => "fetchProvider",
+                    };
+                    provider_ops.push(match provider {
+                        Some(provider) => {
+                            json!({ "op": "set", "path": [field], "value": provider })
+                        }
+                        None => json!({ "op": "unset", "path": [field] }),
+                    });
+                }
+                web_search_card::SaveMutation::SetCount {
+                    value,
+                    expected_revision,
+                } => {
+                    api_revision = expected_revision;
+                    api_ops.push(match value {
+                        Some(value) => json!({ "op": "set", "path": ["count"], "value": value }),
+                        None => json!({ "op": "unset", "path": ["count"] }),
+                    });
+                }
+                web_search_card::SaveMutation::SetBilling {
+                    capability,
+                    billing,
+                    expected_revision,
+                } => {
+                    api_revision = expected_revision;
+                    let field = match capability {
+                        web_search_card::Capability::Search => "searchBilling",
+                        web_search_card::Capability::Fetch => "fetchBilling",
+                    };
+                    api_ops.push(match billing {
+                        Some(billing) => {
+                            json!({ "op": "set", "path": [field], "value": billing.as_str() })
+                        }
+                        None => json!({ "op": "unset", "path": [field] }),
+                    });
+                }
+                web_search_card::SaveMutation::SetLegacyBaseUrl {
+                    value,
+                    expected_revision,
+                } => {
+                    legacy_revision = expected_revision;
+                    legacy_ops.push(match value {
+                        Some(value) => json!({ "op": "set", "path": ["baseURL"], "value": value }),
+                        None => json!({ "op": "unset", "path": ["baseURL"] }),
+                    });
+                }
+                web_search_card::SaveMutation::SetLegacyMaxUses {
+                    value,
+                    expected_revision,
+                } => {
+                    legacy_revision = expected_revision;
+                    legacy_ops.push(match value {
+                        Some(value) => json!({ "op": "set", "path": ["maxUses"], "value": value }),
+                        None => json!({ "op": "unset", "path": ["maxUses"] }),
+                    });
+                }
+                web_search_card::SaveMutation::WriteCredential { ref_name, secret } => {
+                    credentials.push((ref_name, secret));
+                }
+            }
+        }
+
+        let mut writes = Vec::new();
+        if !api_ops.is_empty() {
+            writes.push((web_search_card::WEB_API_NS, api_ops, api_revision));
+        }
+        if !legacy_ops.is_empty() {
+            writes.push((web_search_card::WEB_SEARCH_NS, legacy_ops, legacy_revision));
+        }
+        if !provider_ops.is_empty() {
+            writes.push((web_search_card::WEB_NS, provider_ops, provider_revision));
+        }
+        let bridge = self.host_bridge.clone();
+        let events = self.host_events.clone();
+        cx.spawn(async move |entity, cx| {
+            let mut accepted = true;
+            for (ns, ops, revision) in writes {
+                let args = crate::settings_mutate_args(ns, json!(ops), revision);
+                let result = bridge.rpc_local_object("settings/mutate", args).await;
+                accepted = settle_settings_write(&bridge, &events, result).await;
+                if !accepted {
+                    break;
+                }
+            }
+            if accepted {
+                for (reference, secret) in credentials {
+                    let write = bridge
+                        .rpc_local_object(
+                            "credentials/set",
+                            json!({ "ref": reference, "value": secret }),
+                        )
+                        .await;
+                    if write.is_err() {
+                        accepted = false;
+                        break;
+                    }
+                    let read = bridge
+                        .rpc_local_object(
+                            "credentials/describe",
+                            json!({ "refs": [reference.clone()] }),
+                        )
+                        .await;
+                    let status = read.ok().and_then(|value| {
+                        let view = value.get(&reference)?.clone();
+                        Some(web_search_card::CredentialStatus {
+                            configured: view.get("configured").and_then(Value::as_bool)?,
+                            writable: view
+                                .get("writable")
+                                .and_then(Value::as_bool)
+                                .unwrap_or(true),
+                        })
+                    });
+                    let Some(status) = status else {
+                        accepted = false;
+                        break;
+                    };
+                    accepted = status.configured;
+                    let _ = entity.update(cx, |surface, cx| {
+                        surface.web_search.publish_credential(status);
+                        cx.notify();
+                    });
+                    if !accepted {
+                        break;
+                    }
+                }
+            }
+            let _ = entity.update(cx, |surface, cx| {
+                surface.web_search.finish_save(accepted);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Render the four official plugin configuration cards through the same
+    /// slot content boundary the native page consumes. The page remains
+    /// feature-isolated: it receives elements, never the cards' controllers.
+    fn render_config_slots(&self, window: &mut Window, cx: &mut Context<Self>) -> SlotContent {
+        let mut slots = SlotContent::default();
+        let input = self.settings_input_seat();
+        let locale = self.locale;
+        let summary =
+            |text: &'static str| vec![dsh_ui_prelude::div().child(text).into_any_element()];
+        let entity = cx.entity();
+
+        for item in &self.ledger.items {
+            match item.id.as_str() {
+                subagent_card::ENTRY_ID => {
+                    slots.item_summaries.insert(
+                        item.id.clone(),
+                        summary(subagent_card::render_summary(locale)),
+                    );
+                    let limits = self.subagent_limits.state();
+                    let models = self.subagent_models.state();
+                    let surface = entity.clone();
+                    let dispatch: subagent_card::Dispatch = Rc::new(move |gesture, _window, cx| {
+                        let _ = surface.update(cx, |surface, cx| {
+                            surface.subagent_gesture(gesture, cx);
+                        });
+                    });
+                    slots.item_pages.insert(
+                        item.id.clone(),
+                        vec![
+                            subagent_card::render_page(
+                                &limits, &models, locale, &input, &dispatch, window, cx,
+                            )
+                            .into_any_element(),
+                        ],
+                    );
+                }
+                web_search_card::ENTRY_ID => {
+                    slots.item_summaries.insert(
+                        item.id.clone(),
+                        summary(web_search_card::render_summary(locale)),
+                    );
+                    let state = self.web_search.state();
+                    let surface = entity.clone();
+                    let dispatch: web_search_card::Dispatch =
+                        Rc::new(move |gesture, _window, cx| {
+                            let _ = surface.update(cx, |surface, cx| {
+                                surface.web_search_gesture(gesture, cx);
+                            });
+                        });
+                    slots.item_pages.insert(
+                        item.id.clone(),
+                        vec![
+                            web_search_card::render_page(
+                                &state, locale, &input, &dispatch, window, cx,
+                            )
+                            .into_any_element(),
+                        ],
+                    );
+                }
+                agent_loop_card::NAMESPACE => {
+                    slots.item_summaries.insert(
+                        item.id.clone(),
+                        summary(agent_loop_card::render_summary(locale)),
+                    );
+                    let state = self.agent_loop.state();
+                    let surface = entity.clone();
+                    let dispatch: agent_loop_card::Dispatch =
+                        Rc::new(move |gesture, _window, cx| {
+                            let _ = surface.update(cx, |surface, cx| {
+                                surface.agent_loop_gesture(gesture, cx);
+                            });
+                        });
+                    slots.item_pages.insert(
+                        item.id.clone(),
+                        vec![
+                            agent_loop_card::render_page(
+                                &state, locale, &input, &dispatch, window, cx,
+                            )
+                            .into_any_element(),
+                        ],
+                    );
+                }
+                shell_card::ENTRY_ID => {
+                    slots
+                        .item_summaries
+                        .insert(item.id.clone(), summary(shell_card::render_summary(locale)));
+                    let state = self.shell.state();
+                    let surface = entity.clone();
+                    let dispatch: shell_card::Dispatch = Rc::new(move |gesture, _window, cx| {
+                        let _ = surface.update(cx, |surface, cx| {
+                            surface.shell_gesture(gesture, cx);
+                        });
+                    });
+                    slots.item_pages.insert(
+                        item.id.clone(),
+                        vec![
+                            shell_card::render_page(&state, locale, &input, &dispatch, window, cx)
+                                .into_any_element(),
+                        ],
+                    );
+                }
+                _ => {}
+            }
+        }
+        slots
+    }
+
+    fn ensure_settings_inputs(&mut self, cx: &mut Context<Self>) {
+        for id in SETTINGS_INPUT_IDS {
+            if self.settings_inputs.contains_key(id) {
+                continue;
+            }
+            let editor = cx.new(|cx| ComposerInput::new(Draft::new(""), "", cx));
+            let Some(target) = settings_input_target(id) else {
+                continue;
+            };
+            let subscription = cx.subscribe(&editor, move |this, editor, event, cx| {
+                if !matches!(event, ComposerInputEvent::DraftChanged) {
+                    return;
+                }
+                let text = editor.read(cx).draft().text().to_owned();
+                this.edit_settings_input(target, text, cx);
+            });
+            self.settings_inputs.insert(id, editor);
+            self.settings_input_subscriptions.insert(id, subscription);
+        }
+    }
+
+    fn settings_input_text(&self, target: SettingsInputTarget) -> String {
+        match target {
+            SettingsInputTarget::AgentLoop => self.agent_loop.state().text,
+            SettingsInputTarget::Shell(shell_card::ShellField::TimeoutMs) => {
+                self.shell.state().timeout_ms.text
+            }
+            SettingsInputTarget::Shell(shell_card::ShellField::MaxOutputBytes) => {
+                self.shell.state().max_output_bytes.text
+            }
+            SettingsInputTarget::SubagentLimit(subagent_card::LimitField::MaxDepth) => {
+                self.subagent_limits.state().max_depth.text
+            }
+            SettingsInputTarget::SubagentLimit(subagent_card::LimitField::MaxActiveSubagents) => {
+                self.subagent_limits.state().max_active_subagents.text
+            }
+            SettingsInputTarget::Web(web_search_card::WebSearchField::Count) => {
+                self.web_search.state().count.text
+            }
+            SettingsInputTarget::Web(web_search_card::WebSearchField::MessagesBaseUrl) => {
+                self.web_search.state().messages_base_url.text
+            }
+            SettingsInputTarget::Web(web_search_card::WebSearchField::MaxUses) => {
+                self.web_search.state().max_uses.text
+            }
+            SettingsInputTarget::Web(web_search_card::WebSearchField::LegacyApiKey) => self
+                .web_search
+                .state()
+                .legacy_key
+                .map(|key| key.text)
+                .unwrap_or_default(),
+        }
+    }
+
+    fn edit_settings_input(
+        &mut self,
+        target: SettingsInputTarget,
+        text: String,
+        cx: &mut Context<Self>,
+    ) {
+        if self.settings_input_text(target) == text {
+            return;
+        }
+        match target {
+            SettingsInputTarget::AgentLoop => self.agent_loop.edit(text),
+            SettingsInputTarget::Shell(field) => self.shell.edit(field, text),
+            SettingsInputTarget::SubagentLimit(field) => self.subagent_limits.edit(field, text),
+            SettingsInputTarget::Web(field) => self.web_search.edit(field, text),
+        }
+        cx.notify();
+    }
+
+    fn settings_input_seat(&self) -> SettingsInputSeat {
+        SettingsInputSeat {
+            inputs: self.settings_inputs.clone(),
+        }
+    }
+
+    fn agent_loop_gesture(&mut self, gesture: agent_loop_card::Gesture, cx: &mut Context<Self>) {
+        match gesture {
+            agent_loop_card::Gesture::Edit(text) => self.agent_loop.edit(text),
+            agent_loop_card::Gesture::Reset => self.agent_loop.reset(),
+            agent_loop_card::Gesture::Save => self.save_agent_loop(cx),
+        }
+        cx.notify();
+    }
+
+    fn shell_gesture(&mut self, gesture: shell_card::Gesture, cx: &mut Context<Self>) {
+        match gesture {
+            shell_card::Gesture::Edit { field, text } => self.shell.edit(field, text),
+            shell_card::Gesture::Reset(field) => self.shell.reset_field(field),
+            shell_card::Gesture::Save => self.save_shell(cx),
+            shell_card::Gesture::Discard => self.shell.discard(),
+        }
+        cx.notify();
+    }
+
+    fn subagent_gesture(&mut self, gesture: subagent_card::Gesture, cx: &mut Context<Self>) {
+        match gesture {
+            subagent_card::Gesture::EditLimit { field, text } => {
+                self.subagent_limits.edit(field, text)
+            }
+            subagent_card::Gesture::ResetLimit(field) => self.subagent_limits.reset_field(field),
+            subagent_card::Gesture::ToggleEnabled => self.subagent_models.toggle_enabled(),
+            subagent_card::Gesture::ToggleModel(key) => self.subagent_models.toggle_model(&key),
+            subagent_card::Gesture::RetryCatalog => self.load_subagent_catalog(cx),
+            subagent_card::Gesture::Save => self.save_subagent(cx),
+            subagent_card::Gesture::Discard => {
+                let saving =
+                    self.subagent_limits.state().saving || self.subagent_models.state().saving;
+                if !saving {
+                    self.subagent_limits.discard();
+                    self.subagent_models.discard();
+                }
+            }
+        }
+        if self.subagent_models.state().enabled
+            && self.subagent_models.state().catalog_status == subagent_card::CatalogStatus::Idle
+        {
+            self.load_subagent_catalog(cx);
+        }
+        cx.notify();
+    }
+
+    fn web_search_gesture(&mut self, gesture: web_search_card::Gesture, cx: &mut Context<Self>) {
+        match gesture {
+            web_search_card::Gesture::SelectProvider {
+                capability,
+                provider_id,
+            } => self.web_search.select_provider(capability, provider_id),
+            web_search_card::Gesture::SelectBilling {
+                capability,
+                billing,
+            } => self.web_search.select_billing(capability, billing),
+            web_search_card::Gesture::Edit { field, text } => self.web_search.edit(field, text),
+            web_search_card::Gesture::ResetField(field) => self.web_search.reset_field(field),
+            web_search_card::Gesture::RetryProviders => self.load_web_providers(cx),
+            web_search_card::Gesture::Save => self.save_web_search(cx),
+            web_search_card::Gesture::Discard => self.web_search.discard(),
+        }
+        cx.notify();
+    }
+
+    fn gesture(&mut self, gesture: PageGesture, cx: &mut Context<Self>) {
+        match gesture {
+            PageGesture::Manager(action) => self.act(action, cx),
+            PageGesture::Navigate(view) => {
+                self.navigation.set_view(view);
+                cx.notify();
+                self.ensure_inputs(cx);
+            }
+            PageGesture::Tab(tab) => {
+                self.navigation.set_tab(tab);
+                cx.notify();
+            }
+            PageGesture::Activate(name) => {
+                self.activated = name;
+                cx.notify();
+            }
+            PageGesture::VersionDisclosure {
+                package,
+                prereleases,
+            } => {
+                let disclosure = self
+                    .version_disclosures
+                    .entry(package)
+                    .or_insert(Disclosure {
+                        open: false,
+                        prereleases: false,
+                    });
+                if prereleases {
+                    disclosure.prereleases = !disclosure.prereleases;
+                } else {
+                    disclosure.toggle();
+                }
+                cx.notify();
+            }
+            PageGesture::InstallGuideToggle => {
+                self.install_guide_open = !self.install_guide_open;
+                cx.notify();
+            }
+        }
+    }
+
+    fn act(&mut self, action: Action, cx: &mut Context<Self>) {
+        let effects = self.manager.act(action, now_ms());
+        self.run_effects(effects, cx);
+        self.ensure_inputs(cx);
+    }
+
+    fn receive(&mut self, event: Event, cx: &mut Context<Self>) {
+        let effects = self.manager.receive(event, now_ms());
+        self.run_effects(effects, cx);
+        self.ensure_inputs(cx);
+    }
+
+    fn run_effects(&mut self, effects: Vec<Effect>, cx: &mut Context<Self>) {
+        for effect in effects {
+            self.run_effect(effect, cx);
+        }
+    }
+
+    fn answer<T>(
+        result: Result<Value, HostRpcError>,
+        decode: impl FnOnce(Value) -> Result<T, TransportError>,
+    ) -> Result<T, TransportError> {
+        match result {
+            Ok(value) => decode(value),
+            Err(error) => Err(transport(error)),
+        }
+    }
+
+    fn settle<T>(
+        cx: &mut Context<Self>,
+        call: futures::future::LocalBoxFuture<'static, Result<Value, HostRpcError>>,
+        decode: impl FnOnce(Value) -> Result<T, TransportError> + 'static,
+        event: impl FnOnce(Result<T, TransportError>) -> Event + 'static,
+    ) where
+        T: 'static,
+    {
+        cx.spawn(async move |this, cx| {
+            let answer = Self::answer(call.await, decode);
+            let event = event(answer);
+            let _ = this.update(cx, |surface, cx| surface.receive(event, cx));
+        })
+        .detach();
+    }
+
+    fn run_effect(&mut self, effect: Effect, cx: &mut Context<Self>) {
+        match effect {
+            Effect::ReadInventory(ticket) => {
+                let call = self
+                    .host_bridge
+                    .rpc_local_object("pluginInventory/list", json!({}));
+                Self::settle(cx, call, wire::management_available, move |answer| {
+                    Event::Inventory(ticket, answer)
+                });
+            }
+            Effect::ReadPackages(ticket) => {
+                let bundles = self
+                    .host_bridge
+                    .rpc_local_object("pluginManager/listBundles", json!({}));
+                let plugins = self
+                    .host_bridge
+                    .rpc_local_object("pluginManager/listPlugins", json!({}));
+                cx.spawn(async move |this, cx| {
+                    let (bundles, plugins) = futures::future::join(bundles, plugins).await;
+                    let answer = match (bundles, plugins) {
+                        (Ok(bundles), Ok(plugins)) => {
+                            match (wire::bundles(bundles), wire::plugins(plugins)) {
+                                (Ok(bundles), Ok(plugins)) => Ok((bundles, plugins)),
+                                (Err(error), _) | (_, Err(error)) => Err(error),
+                            }
+                        }
+                        (Err(error), _) | (_, Err(error)) => Err(transport(error)),
+                    };
+                    let _ = this.update(cx, |surface, cx| {
+                        surface.receive(Event::Packages(ticket, answer), cx)
+                    });
+                })
+                .detach();
+            }
+            Effect::WaitRefresh { ticket, delay_ms } => {
+                cx.spawn(async move |this, cx| {
+                    Timer::after(Duration::from_millis(delay_ms)).await;
+                    let _ = this.update(cx, |surface, cx| {
+                        surface.receive(Event::RefreshTimer(ticket), cx)
+                    });
+                })
+                .detach();
+            }
+            Effect::ReadRegistries(ticket) => {
+                let call = self
+                    .host_bridge
+                    .rpc_local_object("pluginManager/registries", json!({}));
+                Self::settle(cx, call, wire::registries, move |answer| {
+                    Event::Registries(ticket, answer)
+                });
+            }
+            Effect::ProbeFastest(ticket) => {
+                let call = self
+                    .host_bridge
+                    .rpc_local_object("pluginRegistryProbe/fastest", json!({}));
+                Self::settle(cx, call, wire::fastest, move |answer| {
+                    Event::Fastest(ticket, answer)
+                });
+            }
+            Effect::Inspect {
+                ticket,
+                spec,
+                registry,
+            } => {
+                let call = self.host_bridge.rpc_local_object(
+                    "pluginManager/inspect",
+                    json!({ "spec": spec, "options": { "registry": registry } }),
+                );
+                Self::settle(cx, call, wire::inspection, move |answer| {
+                    Event::Inspected(ticket, answer)
+                });
+            }
+            Effect::AbortInspect(_) => {
+                // Unary HTTP inspection cannot be aborted by this transport; the
+                // reducer's ticket check discards the late reply, exactly as an
+                // aborted oracle promise never settles into the store.
+            }
+            Effect::Install {
+                request,
+                spec,
+                enabled,
+                registry,
+                save_exact,
+                approved_builds,
+            } => {
+                let mut options = json!({
+                    "enabled": enabled,
+                    "requestId": request.0.clone(),
+                    "registry": registry,
+                });
+                if let Some(save_exact) = save_exact {
+                    options["saveExact"] = json!(save_exact);
+                }
+                if let Some(approved_builds) = approved_builds {
+                    options["approvedBuilds"] = json!(approved_builds);
+                }
+                let call = self.host_bridge.rpc_local_object(
+                    "pluginManager/installBundle",
+                    json!({ "spec": spec, "options": options }),
+                );
+                Self::settle(cx, call, wire::change, move |answer| {
+                    Event::Installed(request, answer)
+                });
+            }
+            Effect::WaitForInstall(request) => {
+                let call = self.host_bridge.rpc_local_object(
+                    "pluginManager/waitForInstall",
+                    json!({ "requestId": request.0.clone() }),
+                );
+                Self::settle(cx, call, wire::optional_change, move |answer| {
+                    Event::Reconciled(request, answer)
+                });
+            }
+            Effect::CancelInstall(request, ticket) => {
+                let call = self.host_bridge.rpc_local_object(
+                    "pluginManager/cancelInstall",
+                    json!({ "requestId": request.0.clone() }),
+                );
+                Self::settle(cx, call, wire::cancellation, move |answer| {
+                    Event::Cancelled(request, ticket, answer)
+                });
+            }
+            Effect::SetEnabled {
+                ticket,
+                package,
+                enabled,
+            } => {
+                let call = self.host_bridge.rpc_local_object(
+                    "pluginManager/setBundleEnabled",
+                    json!({ "name": package, "enabled": enabled }),
+                );
+                Self::settle(cx, call, wire::change, move |answer| {
+                    Event::Changed(ticket, answer)
+                });
+            }
+            Effect::SetRowEnabled {
+                ticket,
+                entry,
+                enabled,
+            } => {
+                let call = self.host_bridge.rpc_local_object(
+                    "pluginManager/setPluginEnabled",
+                    json!({ "entryId": entry.0, "enabled": enabled }),
+                );
+                Self::settle(cx, call, wire::change, move |answer| {
+                    Event::Changed(ticket, answer)
+                });
+            }
+            Effect::Remove { ticket, package } => {
+                let call = self
+                    .host_bridge
+                    .rpc_local_object("pluginManager/removeBundle", json!({ "name": package }));
+                Self::settle(cx, call, wire::change, move |answer| {
+                    Event::Changed(ticket, answer)
+                });
+            }
+            Effect::ListVersions { ticket, package } => {
+                let call = self.host_bridge.rpc_local_object(
+                    "pluginManager/listVersions",
+                    json!({ "name": package, "options": {} }),
+                );
+                Self::settle(cx, call, wire::versions, move |answer| {
+                    Event::Versions(ticket, answer)
+                });
+            }
+            Effect::Update {
+                request,
+                package,
+                version,
+                source,
+            } => {
+                let options = match source {
+                    dsh_client_ui_plugin_manager::units::u153b::state::UpdateSource::Registry(
+                        registry,
+                    ) => {
+                        json!({ "registry": registry, "requestId": request.0.clone() })
+                    }
+                    dsh_client_ui_plugin_manager::units::u153b::state::UpdateSource::Git {
+                        spec,
+                    } => {
+                        json!({ "spec": spec, "requestId": request.0.clone() })
+                    }
+                };
+                let call = self.host_bridge.rpc_local_object(
+                    "pluginManager/updateBundle",
+                    json!({ "name": package, "version": version, "options": options }),
+                );
+                Self::settle(cx, call, wire::update_result, move |answer| {
+                    Event::Updated(request, answer)
+                });
+            }
+            Effect::RememberRegistry(choice) => write_registry_choice(&choice),
+            Effect::Analytics(event) => self.analytics(event),
+            Effect::InvalidateDetails => {
+                // Detail documents are read through the sibling controller when a
+                // document slot is mounted; the reducer still owns this hook.
+            }
+            Effect::DisposeDetails => {
+                // Detail documents are not mounted by this shell integration yet.
+                // Install editors are lifecycle-controlled by `install.open` in
+                // `ensure_inputs`, so this reducer hook must not clear them.
+            }
+        }
+    }
+
+    fn analytics(&self, event: Analytics) {
+        let _ = event;
+    }
+
+    fn input(&mut self, initial: &str, cx: &mut Context<Self>) -> Entity<ComposerInput> {
+        cx.new(|cx| ComposerInput::new(dsh_ui_prelude::composer::Draft::new(initial), "", cx))
+    }
+
+    fn notice_copy(&self, notice: &Notice) -> String {
+        let language = self.locale.code();
+        notice_text(notice, &|key, values| translate(language, key, values))
+    }
+
+    fn arm_notice_timer(&mut self, sequence: u64, hold: Duration, cx: &mut Context<Self>) {
+        if self
+            .notice_started
+            .is_some_and(|(active, _)| active == sequence)
+        {
+            return;
+        }
+        self.notice_started = Some((sequence, Instant::now()));
+        cx.spawn(async move |this, cx| {
+            Timer::after(hold + Duration::from_secs(1)).await;
+            let _ = this.update(cx, |surface, cx| {
+                let current = surface
+                    .manager
+                    .snapshot()
+                    .notice
+                    .as_ref()
+                    .is_some_and(|notice| notice.seq == sequence);
+                if current {
+                    surface.act(Action::DismissNotice, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn action_toast(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        const FADE: Duration = Duration::from_secs(1);
+        const ENTER: Duration = Duration::from_millis(160);
+        let notice = self.manager.snapshot().notice.clone()?;
+        if matches!(notice.kind, NoticeKind::RefreshFailed) {
+            self.notice_started = None;
+            return None;
+        }
+        let text = self.notice_copy(&notice);
+        let hold = Duration::from_millis(toast_hold_ms(&text));
+        self.arm_notice_timer(notice.seq, hold, cx);
+        let (_, started) = self.notice_started.expect("notice timer armed");
+        let elapsed = started.elapsed();
+        if elapsed >= hold + FADE {
+            return None;
+        }
+        let entrance = if elapsed < ENTER {
+            window.request_animation_frame();
+            css_ease(
+                elapsed.as_secs_f32() / ENTER.as_secs_f32(),
+                (0.0, 0.0),
+                (0.58, 1.0),
+            )
+        } else {
+            1.0
+        };
+        let exit = if elapsed >= hold {
+            window.request_animation_frame();
+            1.0 - css_ease(
+                (elapsed - hold).as_secs_f32() / FADE.as_secs_f32(),
+                (0.25, 0.1),
+                (0.25, 1.0),
+            )
+        } else {
+            1.0
+        };
+        let p = cx.theme().palette;
+        Some(
+            dsh_ui_prelude::div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(px(40.0 - 6.0 * (1.0 - entrance)))
+                .flex()
+                .justify_center()
+                .px(px(24.0))
+                .child(
+                    dsh_ui_prelude::div()
+                        .flex()
+                        .items_center()
+                        .gap(px(10.0))
+                        .max_w(px(640.0))
+                        .min_w_0()
+                        .px(px(16.0))
+                        .py(px(12.0))
+                        .rounded(px(radius::LG))
+                        .bg(p.alias_toast_bg)
+                        .text_color(p.alias_toast_label)
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .opacity(entrance * exit)
+                        .child(icon("warning-outline").color(p.alias_state_warn_label))
+                        .child(dsh_ui_prelude::div().min_w_0().child(text)),
+                )
+                .into_any_element(),
+        )
+    }
+
+    fn ensure_inputs(&mut self, cx: &mut Context<Self>) {
+        let install = self.manager.snapshot().install.clone();
+        if install.open {
+            if self.install_spec_editor.is_none() {
+                let editor = self.input(&install.spec, cx);
+                let subscription = cx.subscribe(&editor, |this, editor, event, cx| {
+                    if matches!(
+                        event,
+                        dsh_ui_prelude::composer::ComposerInputEvent::DraftChanged
+                    ) {
+                        let text = editor.read(cx).draft().text().to_owned();
+                        this.act(Action::EditInstall(text), cx);
+                    }
+                });
+                self.install_spec_subscription = Some(subscription);
+                self.install_spec_editor = Some(editor);
+            }
+            if install.registry_open && self.install_registry_editor.is_none() {
+                let initial = match &install.registry {
+                    RegistryChoice::Custom(url) => url.clone(),
+                    RegistryChoice::Offered(_) => String::new(),
+                };
+                let editor = self.input(&initial, cx);
+                let subscription = cx.subscribe(&editor, |this, editor, event, cx| {
+                    if matches!(
+                        event,
+                        dsh_ui_prelude::composer::ComposerInputEvent::DraftChanged
+                    ) {
+                        let text = editor.read(cx).draft().text().to_owned();
+                        this.act(Action::ChooseRegistry(RegistryChoice::Custom(text)), cx);
+                    }
+                });
+                self.install_registry_subscription = Some(subscription);
+                self.install_registry_editor = Some(editor);
+            }
+            if !install.registry_open {
+                self.install_registry_editor = None;
+                self.install_registry_subscription = None;
+            }
+            if let Some(editor) = self.install_spec_editor.clone() {
+                let current = editor.read(cx).draft().text().to_owned();
+                if current != install.spec {
+                    editor.update(cx, |editor, cx| {
+                        editor.set_draft(dsh_ui_prelude::composer::Draft::new(&install.spec), cx)
+                    });
+                }
+            }
+            if let Some(editor) = self.install_registry_editor.clone() {
+                let wanted = match &install.registry {
+                    RegistryChoice::Custom(url) => url.clone(),
+                    RegistryChoice::Offered(_) => String::new(),
+                };
+                if editor.read(cx).draft().text() != wanted {
+                    editor.update(cx, |editor, cx| {
+                        editor.set_draft(dsh_ui_prelude::composer::Draft::new(&wanted), cx)
+                    });
+                }
+            }
+        } else {
+            self.install_spec_editor = None;
+            self.install_spec_subscription = None;
+            self.install_registry_editor = None;
+            self.install_registry_subscription = None;
+        }
+
+        let mut needed = Vec::new();
+        for package in &self.manager.snapshot().packages {
+            if package.rows.len() > 10 && !self.row_filter_editors.contains_key(&package.name) {
+                needed.push(package.name.clone());
+            }
+        }
+        for package in needed {
+            let editor = self.input("", cx);
+            let key = package.clone();
+            let subscription = cx.subscribe(&editor, move |this, editor, event, cx| {
+                if matches!(
+                    event,
+                    dsh_ui_prelude::composer::ComposerInputEvent::DraftChanged
+                ) {
+                    let text = editor.read(cx).draft().text().to_owned();
+                    if text.len() <= 4096 {
+                        this.row_filters.insert(key.clone(), text);
+                        cx.notify();
+                    }
+                }
+            });
+            self.row_filter_subscriptions
+                .insert(package.clone(), subscription);
+            self.row_filter_editors.insert(package, editor);
+        }
+        let names: std::collections::HashSet<&str> = self
+            .manager
+            .snapshot()
+            .packages
+            .iter()
+            .map(|package| package.name.as_str())
+            .collect();
+        self.row_filter_editors
+            .retain(|package, _| names.contains(package.as_str()));
+        self.row_filter_subscriptions
+            .retain(|package, _| names.contains(package.as_str()));
+        let editor_keys: std::collections::HashSet<String> =
+            self.row_filter_editors.keys().cloned().collect();
+        self.row_filters
+            .retain(|package, _| editor_keys.contains(package));
+    }
+}
+
+impl Render for PluginManagerSurface {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.viewport_width = f32::from(window.viewport_size().width);
+        self.ensure_inputs(cx);
+        self.ensure_settings_inputs(cx);
+        let slots = self.render_config_slots(window, cx);
+        let input = PageInput {
+            snapshot: self.manager.snapshot(),
+            navigation: &self.navigation,
+            ledger: &self.ledger,
+            tabs: &self.tabs,
+            locale: self.locale,
+            viewport_width: self.viewport_width,
+            slots,
+            row_filters: &self.row_filters,
+            version_disclosures: &self.version_disclosures,
+            install_guide_open: self.install_guide_open,
+            install_spec_editor: self.install_spec_editor.clone(),
+            install_registry_editor: self.install_registry_editor.clone(),
+            row_filter_editors: &self.row_filter_editors,
+            activated: self.activated.as_deref(),
+        };
+        let refresh_sequence = self
+            .manager
+            .snapshot()
+            .notice
+            .as_ref()
+            .filter(|notice| matches!(notice.kind, NoticeKind::RefreshFailed))
+            .map(|notice| notice.seq);
+        let page = render_plugin_manager_page(input, self.dispatch.clone(), cx);
+        let toast = self.action_toast(window, cx);
+        let dismiss = self.dispatch.clone();
+        let refresh_toast = self.refresh_toast.render(
+            refresh_sequence,
+            self.locale,
+            false,
+            Rc::new(move |_, window, cx| {
+                dismiss(PageGesture::Manager(Action::DismissNotice), window, cx);
+            }),
+            window,
+            cx,
+        );
+        let mut root = dsh_ui_prelude::div().size_full().relative().child(page);
+        if let Some(toast) = toast {
+            root = root.child(toast);
+        }
+        if let Some(toast) = refresh_toast {
+            root = root.child(toast);
+        }
+        root
+    }
+}

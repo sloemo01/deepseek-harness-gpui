@@ -1,0 +1,1875 @@
+{
+  "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-permission-presets/src/client/locales.ts",
+  "rustPath": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-permission-popovers/central-src/permission-copy.rs",
+  "localeOrder": [
+    "en",
+    "zh",
+    "ja",
+    "es",
+    "fr",
+    "de",
+    "ru",
+    "pt"
+  ],
+  "comparisons": [
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.acknowledge",
+      "locale": "en",
+      "expected": "I understand the risks and want to continue",
+      "actual": "I understand the risks and want to continue",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.acknowledge",
+      "locale": "zh",
+      "expected": "我已了解风险，并愿意继续",
+      "actual": "我已了解风险，并愿意继续",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.acknowledge",
+      "locale": "ja",
+      "expected": "リスクを理解し、続行します",
+      "actual": "リスクを理解し、続行します",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.acknowledge",
+      "locale": "es",
+      "expected": "Entiendo los riesgos y quiero continuar.",
+      "actual": "Entiendo los riesgos y quiero continuar.",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.acknowledge",
+      "locale": "fr",
+      "expected": "Je comprends les risques et je veux continuer",
+      "actual": "Je comprends les risques et je veux continuer",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.acknowledge",
+      "locale": "de",
+      "expected": "Ich verstehe die Risiken und möchte weitermachen",
+      "actual": "Ich verstehe die Risiken und möchte weitermachen",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.acknowledge",
+      "locale": "ru",
+      "expected": "Я понимаю риски и хочу продолжить",
+      "actual": "Я понимаю риски и хочу продолжить",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.acknowledge",
+      "locale": "pt",
+      "expected": "Entendo os riscos e quero continuar",
+      "actual": "Entendo os riscos e quero continuar",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.cancel",
+      "locale": "en",
+      "expected": "Cancel",
+      "actual": "Cancel",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.cancel",
+      "locale": "zh",
+      "expected": "取消",
+      "actual": "取消",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.cancel",
+      "locale": "ja",
+      "expected": "キャンセル",
+      "actual": "キャンセル",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.cancel",
+      "locale": "es",
+      "expected": "Cancelar",
+      "actual": "Cancelar",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.cancel",
+      "locale": "fr",
+      "expected": "Annuler",
+      "actual": "Annuler",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.cancel",
+      "locale": "de",
+      "expected": "Abbrechen",
+      "actual": "Abbrechen",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.cancel",
+      "locale": "ru",
+      "expected": "Отмена",
+      "actual": "Отмена",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.cancel",
+      "locale": "pt",
+      "expected": "Cancelar",
+      "actual": "Cancelar",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.description",
+      "locale": "en",
+      "expected": "Full access lets new sessions reduce confirmation steps and perform more actions directly, including sensitive operations, file changes, or external commands. Only use it when you trust subsequent tasks.",
+      "actual": "Full access lets new sessions reduce confirmation steps and perform more actions directly, including sensitive operations, file changes, or external commands. Only use it when you trust subsequent tasks.",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.description",
+      "locale": "zh",
+      "expected": "启用完全权限后，新会话将减少确认步骤，并且可以直接执行更多操作，包括敏感操作、文件修改或外部命令。仅建议在你信任后续任务时使用。",
+      "actual": "启用完全权限后，新会话将减少确认步骤，并且可以直接执行更多操作，包括敏感操作、文件修改或外部命令。仅建议在你信任后续任务时使用。",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.description",
+      "locale": "ja",
+      "expected": "フルアクセスでは、新しいセッションで確認ステップが減り、機密操作・ファイル変更・外部コマンドなど多くの操作を直接実行できるようになります。以降のタスクを信頼できる場合にのみ使用してください。",
+      "actual": "フルアクセスでは、新しいセッションで確認ステップが減り、機密操作・ファイル変更・外部コマンドなど多くの操作を直接実行できるようになります。以降のタスクを信頼できる場合にのみ使用してください。",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.description",
+      "locale": "es",
+      "expected": "El acceso completo permite que las nuevas sesiones reduzcan los pasos de confirmación y realicen más acciones directamente, incluidas operaciones confidenciales, cambios de archivos o comandos externos. Úselo sólo cuando confíe en las tareas posteriores.",
+      "actual": "El acceso completo permite que las nuevas sesiones reduzcan los pasos de confirmación y realicen más acciones directamente, incluidas operaciones confidenciales, cambios de archivos o comandos externos. Úselo sólo cuando confíe en las tareas posteriores.",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.description",
+      "locale": "fr",
+      "expected": "L'accès complet permet aux nouvelles sessions de réduire les étapes de confirmation et d'effectuer directement davantage d'actions, notamment des opérations sensibles, des modifications de fichiers ou des commandes externes. Utilisez-le uniquement lorsque vous faites confiance aux tâches suivantes.",
+      "actual": "L'accès complet permet aux nouvelles sessions de réduire les étapes de confirmation et d'effectuer directement davantage d'actions, notamment des opérations sensibles, des modifications de fichiers ou des commandes externes. Utilisez-le uniquement lorsque vous faites confiance aux tâches suivantes.",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.description",
+      "locale": "de",
+      "expected": "Durch den vollständigen Zugriff können neue Sitzungen die Bestätigungsschritte reduzieren und mehr Aktionen direkt ausführen, einschließlich vertraulicher Vorgänge, Dateiänderungen oder externer Befehle. Verwenden Sie es nur, wenn Sie nachfolgenden Aufgaben vertrauen.",
+      "actual": "Durch den vollständigen Zugriff können neue Sitzungen die Bestätigungsschritte reduzieren und mehr Aktionen direkt ausführen, einschließlich vertraulicher Vorgänge, Dateiänderungen oder externer Befehle. Verwenden Sie es nur, wenn Sie nachfolgenden Aufgaben vertrauen.",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.description",
+      "locale": "ru",
+      "expected": "Полный доступ позволяет новым сеансам сократить количество шагов подтверждения и напрямую выполнять больше действий, включая конфиденциальные операции, изменение файлов или внешние команды. Используйте его только в том случае, если вы доверяете последующим задачам.",
+      "actual": "Полный доступ позволяет новым сеансам сократить количество шагов подтверждения и напрямую выполнять больше действий, включая конфиденциальные операции, изменение файлов или внешние команды. Используйте его только в том случае, если вы доверяете последующим задачам.",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.description",
+      "locale": "pt",
+      "expected": "O acesso total permite que novas sessões reduzam as etapas de confirmação e executem mais ações diretamente, incluindo operações confidenciais, alterações de arquivos ou comandos externos. Use-o apenas quando confiar nas tarefas subsequentes.",
+      "actual": "O acesso total permite que novas sessões reduzam as etapas de confirmação e executem mais ações diretamente, incluindo operações confidenciais, alterações de arquivos ou comandos externos. Use-o apenas quando confiar nas tarefas subsequentes.",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.enable",
+      "locale": "en",
+      "expected": "Enable Full access",
+      "actual": "Enable Full access",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.enable",
+      "locale": "zh",
+      "expected": "启用完全权限",
+      "actual": "启用完全权限",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.enable",
+      "locale": "ja",
+      "expected": "フルアクセスを有効にする",
+      "actual": "フルアクセスを有効にする",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.enable",
+      "locale": "es",
+      "expected": "Habilitar acceso completo",
+      "actual": "Habilitar acceso completo",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.enable",
+      "locale": "fr",
+      "expected": "Activer l'accès complet",
+      "actual": "Activer l'accès complet",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.enable",
+      "locale": "de",
+      "expected": "Aktivieren Sie Vollzugriff",
+      "actual": "Aktivieren Sie Vollzugriff",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.enable",
+      "locale": "ru",
+      "expected": "Включить полный доступ",
+      "actual": "Включить полный доступ",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.enable",
+      "locale": "pt",
+      "expected": "Ativar acesso total",
+      "actual": "Ativar acesso total",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.title",
+      "locale": "en",
+      "expected": "Enable Full access?",
+      "actual": "Enable Full access?",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.title",
+      "locale": "zh",
+      "expected": "确认启用完全权限？",
+      "actual": "确认启用完全权限？",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.title",
+      "locale": "ja",
+      "expected": "フルアクセスを有効にしますか？",
+      "actual": "フルアクセスを有効にしますか？",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.title",
+      "locale": "es",
+      "expected": "¿Habilitar acceso completo?",
+      "actual": "¿Habilitar acceso completo?",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.title",
+      "locale": "fr",
+      "expected": "Activer l'accès complet ?",
+      "actual": "Activer l'accès complet ?",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.title",
+      "locale": "de",
+      "expected": "Vollzugriff aktivieren?",
+      "actual": "Vollzugriff aktivieren?",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.title",
+      "locale": "ru",
+      "expected": "Включить полный доступ?",
+      "actual": "Включить полный доступ?",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "confirm.title",
+      "locale": "pt",
+      "expected": "Ativar acesso total?",
+      "actual": "Ativar acesso total?",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "description",
+      "locale": "en",
+      "expected": "Choose the default permission mode for new sessions",
+      "actual": "Choose the default permission mode for new sessions",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "description",
+      "locale": "zh",
+      "expected": "选择新会话的默认权限模式",
+      "actual": "选择新会话的默认权限模式",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "description",
+      "locale": "ja",
+      "expected": "新しいセッションのデフォルトの権限モードを選択",
+      "actual": "新しいセッションのデフォルトの権限モードを選択",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "description",
+      "locale": "es",
+      "expected": "Elija el modo de permiso predeterminado para nuevas sesiones",
+      "actual": "Elija el modo de permiso predeterminado para nuevas sesiones",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "description",
+      "locale": "fr",
+      "expected": "Choisissez le mode d'autorisation par défaut pour les nouvelles sessions",
+      "actual": "Choisissez le mode d'autorisation par défaut pour les nouvelles sessions",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "description",
+      "locale": "de",
+      "expected": "Wählen Sie den Standardberechtigungsmodus für neue Sitzungen",
+      "actual": "Wählen Sie den Standardberechtigungsmodus für neue Sitzungen",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "description",
+      "locale": "ru",
+      "expected": "Выберите режим разрешений по умолчанию для новых сеансов",
+      "actual": "Выберите режим разрешений по умолчанию для новых сеансов",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "description",
+      "locale": "pt",
+      "expected": "Escolha o modo de permissão padrão para novas sessões",
+      "actual": "Escolha o modo de permissão padrão para novas sessões",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "loading",
+      "locale": "en",
+      "expected": "Loading",
+      "actual": "Loading",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "loading",
+      "locale": "zh",
+      "expected": "加载中",
+      "actual": "加载中",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "loading",
+      "locale": "ja",
+      "expected": "読み込み中",
+      "actual": "読み込み中",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "loading",
+      "locale": "es",
+      "expected": "Cargando",
+      "actual": "Cargando",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "loading",
+      "locale": "fr",
+      "expected": "Chargement",
+      "actual": "Chargement",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "loading",
+      "locale": "de",
+      "expected": "Laden",
+      "actual": "Laden",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "loading",
+      "locale": "ru",
+      "expected": "Загрузка",
+      "actual": "Загрузка",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "loading",
+      "locale": "pt",
+      "expected": "Carregando",
+      "actual": "Carregando",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.fullAccess",
+      "locale": "en",
+      "expected": "Full access",
+      "actual": "Full access",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.fullAccess",
+      "locale": "zh",
+      "expected": "完全权限",
+      "actual": "完全权限",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.fullAccess",
+      "locale": "ja",
+      "expected": "フルアクセス",
+      "actual": "フルアクセス",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.fullAccess",
+      "locale": "es",
+      "expected": "Acceso completo",
+      "actual": "Acceso completo",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.fullAccess",
+      "locale": "fr",
+      "expected": "Accès complet",
+      "actual": "Accès complet",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.fullAccess",
+      "locale": "de",
+      "expected": "Voller Zugriff",
+      "actual": "Voller Zugriff",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.fullAccess",
+      "locale": "ru",
+      "expected": "Полный доступ",
+      "actual": "Полный доступ",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.fullAccess",
+      "locale": "pt",
+      "expected": "Acesso total",
+      "actual": "Acesso total",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.readOnly",
+      "locale": "en",
+      "expected": "Read Only",
+      "actual": "Read Only",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.readOnly",
+      "locale": "zh",
+      "expected": "仅可查看",
+      "actual": "仅可查看",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.readOnly",
+      "locale": "ja",
+      "expected": "読み取り専用",
+      "actual": "読み取り専用",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.readOnly",
+      "locale": "es",
+      "expected": "Sólo lectura",
+      "actual": "Sólo lectura",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.readOnly",
+      "locale": "fr",
+      "expected": "Lecture seule",
+      "actual": "Lecture seule",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.readOnly",
+      "locale": "de",
+      "expected": "Nur lesen",
+      "actual": "Nur lesen",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.readOnly",
+      "locale": "ru",
+      "expected": "Только чтение",
+      "actual": "Только чтение",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.readOnly",
+      "locale": "pt",
+      "expected": "Somente leitura",
+      "actual": "Somente leitura",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.workspaceWrite",
+      "locale": "en",
+      "expected": "Workspace Write",
+      "actual": "Workspace Write",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.workspaceWrite",
+      "locale": "zh",
+      "expected": "工作区内修改",
+      "actual": "工作区内修改",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.workspaceWrite",
+      "locale": "ja",
+      "expected": "ワークスペース書き込み",
+      "actual": "ワークスペース書き込み",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.workspaceWrite",
+      "locale": "es",
+      "expected": "Escritura en el espacio de trabajo",
+      "actual": "Escritura en el espacio de trabajo",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.workspaceWrite",
+      "locale": "fr",
+      "expected": "Écriture dans l'espace de travail",
+      "actual": "Écriture dans l'espace de travail",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.workspaceWrite",
+      "locale": "de",
+      "expected": "Arbeitsbereich schreiben",
+      "actual": "Arbeitsbereich schreiben",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.workspaceWrite",
+      "locale": "ru",
+      "expected": "Запись в рабочей области",
+      "actual": "Запись в рабочей области",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "preset.workspaceWrite",
+      "locale": "pt",
+      "expected": "Gravação no espaço de trabalho",
+      "actual": "Gravação no espaço de trabalho",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "title",
+      "locale": "en",
+      "expected": "Permission",
+      "actual": "Permission",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "title",
+      "locale": "zh",
+      "expected": "权限",
+      "actual": "权限",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "title",
+      "locale": "ja",
+      "expected": "権限",
+      "actual": "権限",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "title",
+      "locale": "es",
+      "expected": "Permiso",
+      "actual": "Permiso",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "title",
+      "locale": "fr",
+      "expected": "Autorisation",
+      "actual": "Autorisation",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "title",
+      "locale": "de",
+      "expected": "Erlaubnis",
+      "actual": "Erlaubnis",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "title",
+      "locale": "ru",
+      "expected": "Разрешение",
+      "actual": "Разрешение",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "title",
+      "locale": "pt",
+      "expected": "Permissão",
+      "actual": "Permissão",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "unavailable",
+      "locale": "en",
+      "expected": "Unavailable",
+      "actual": "Unavailable",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "unavailable",
+      "locale": "zh",
+      "expected": "不可用",
+      "actual": "不可用",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "unavailable",
+      "locale": "ja",
+      "expected": "利用不可",
+      "actual": "利用不可",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "unavailable",
+      "locale": "es",
+      "expected": "No disponible",
+      "actual": "No disponible",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "unavailable",
+      "locale": "fr",
+      "expected": "Indisponible",
+      "actual": "Indisponible",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "unavailable",
+      "locale": "de",
+      "expected": "Nicht verfügbar",
+      "actual": "Nicht verfügbar",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "unavailable",
+      "locale": "ru",
+      "expected": "Недоступно",
+      "actual": "Недоступно",
+      "status": "pass"
+    },
+    {
+      "namespace": "settings.permission",
+      "key": "unavailable",
+      "locale": "pt",
+      "expected": "Indisponível",
+      "actual": "Indisponível",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.badge",
+      "locale": "en",
+      "expected": "EXP",
+      "actual": "EXP",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.badge",
+      "locale": "zh",
+      "expected": "EXP",
+      "actual": "EXP",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.badge",
+      "locale": "ja",
+      "expected": "EXP",
+      "actual": "EXP",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.badge",
+      "locale": "es",
+      "expected": "EXP",
+      "actual": "EXP",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.badge",
+      "locale": "fr",
+      "expected": "EXP",
+      "actual": "EXP",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.badge",
+      "locale": "de",
+      "expected": "EXP",
+      "actual": "EXP",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.badge",
+      "locale": "ru",
+      "expected": "EXP",
+      "actual": "EXP",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.badge",
+      "locale": "pt",
+      "expected": "EXP",
+      "actual": "EXP",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.acknowledge",
+      "locale": "en",
+      "expected": "I understand these risks and want to continue",
+      "actual": "I understand these risks and want to continue",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.acknowledge",
+      "locale": "zh",
+      "expected": "我已了解这些风险，并愿意继续",
+      "actual": "我已了解这些风险，并愿意继续",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.acknowledge",
+      "locale": "ja",
+      "expected": "これらのリスクを理解し、続行します",
+      "actual": "これらのリスクを理解し、続行します",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.acknowledge",
+      "locale": "es",
+      "expected": "Entiendo estos riesgos y quiero continuar",
+      "actual": "Entiendo estos riesgos y quiero continuar",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.acknowledge",
+      "locale": "fr",
+      "expected": "Je comprends ces risques et je veux continuer",
+      "actual": "Je comprends ces risques et je veux continuer",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.acknowledge",
+      "locale": "de",
+      "expected": "Ich verstehe diese Risiken und möchte weitermachen",
+      "actual": "Ich verstehe diese Risiken und möchte weitermachen",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.acknowledge",
+      "locale": "ru",
+      "expected": "Я понимаю эти риски и хочу продолжить",
+      "actual": "Я понимаю эти риски и хочу продолжить",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.acknowledge",
+      "locale": "pt",
+      "expected": "Entendo esses riscos e quero continuar",
+      "actual": "Entendo esses riscos e quero continuar",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.description",
+      "locale": "en",
+      "expected": "Auto review runs without a sandbox. Before every native tool call and PTC inner call, the same model as the current agent reviews whether to allow it; you approve or reject each call it denies. This feature is experimental, can falsely allow or deny actions, and uses additional tokens.",
+      "actual": "Auto review runs without a sandbox. Before every native tool call and PTC inner call, the same model as the current agent reviews whether to allow it; you approve or reject each call it denies. This feature is experimental, can falsely allow or deny actions, and uses additional tokens.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.description",
+      "locale": "zh",
+      "expected": "自动审查不使用沙箱。每次原生工具调用和 PTC 内层调用前，都会由与当前 agent 相同的模型进行审查；审查拒绝的调用由你批准或拒绝。此功能仍属实验性，可能误放行或误拒绝，并会消耗额外 token。",
+      "actual": "自动审查不使用沙箱。每次原生工具调用和 PTC 内层调用前，都会由与当前 agent 相同的模型进行审查；审查拒绝的调用由你批准或拒绝。此功能仍属实验性，可能误放行或误拒绝，并会消耗额外 token。",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.description",
+      "locale": "ja",
+      "expected": "自動認可レビューはサンドボックスなしで実行されます。ネイティブツール呼び出しと PTC 内部呼び出しのたびに、現在のエージェントと同じモデルが許可可否をレビューし、拒否された呼び出しはあなたが承認または却下します。この機能は実験的であり、操作を誤って許可・拒否する可能性があり、追加のトークンを消費します。",
+      "actual": "自動認可レビューはサンドボックスなしで実行されます。ネイティブツール呼び出しと PTC 内部呼び出しのたびに、現在のエージェントと同じモデルが許可可否をレビューし、拒否された呼び出しはあなたが承認または却下します。この機能は実験的であり、操作を誤って許可・拒否する可能性があり、追加のトークンを消費します。",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.description",
+      "locale": "es",
+      "expected": "Auto review se ejecuta sin zona de pruebas. Antes de cada llamada a la herramienta nativa y llamada interna PTC, el mismo modelo que el agente actual revisa si se permite; usted aprueba o rechaza cada llamada que rechaza. Esta característica es experimental, puede permitir o denegar acciones falsamente y utiliza tokens adicionales.",
+      "actual": "Auto review se ejecuta sin zona de pruebas. Antes de cada llamada a la herramienta nativa y llamada interna PTC, el mismo modelo que el agente actual revisa si se permite; usted aprueba o rechaza cada llamada que rechaza. Esta característica es experimental, puede permitir o denegar acciones falsamente y utiliza tokens adicionales.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.description",
+      "locale": "fr",
+      "expected": "Auto review fonctionne sans bac à sable. Avant chaque appel d'outil natif et appel interne PTC, le même modèle que l'agent actuel vérifie s'il doit l'autoriser ; vous approuvez ou rejetez chaque appel qu'il refuse. Cette fonctionnalité est expérimentale, peut autoriser ou refuser à tort des actions et utilise des jetons supplémentaires.",
+      "actual": "Auto review fonctionne sans bac à sable. Avant chaque appel d'outil natif et appel interne PTC, le même modèle que l'agent actuel vérifie s'il doit l'autoriser ; vous approuvez ou rejetez chaque appel qu'il refuse. Cette fonctionnalité est expérimentale, peut autoriser ou refuser à tort des actions et utilise des jetons supplémentaires.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.description",
+      "locale": "de",
+      "expected": "Auto review läuft ohne Sandbox. Vor jedem nativen Tool-Aufruf und PTC-Innenaufruf überprüft dasselbe Modell wie der aktuelle Agent, ob dies zulässig ist. Sie genehmigen oder lehnen jeden abgelehnten Aufruf ab. Diese Funktion ist experimentell, kann Aktionen fälschlicherweise zulassen oder verweigern und verwendet zusätzliche Token.",
+      "actual": "Auto review läuft ohne Sandbox. Vor jedem nativen Tool-Aufruf und PTC-Innenaufruf überprüft dasselbe Modell wie der aktuelle Agent, ob dies zulässig ist. Sie genehmigen oder lehnen jeden abgelehnten Aufruf ab. Diese Funktion ist experimentell, kann Aktionen fälschlicherweise zulassen oder verweigern und verwendet zusätzliche Token.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.description",
+      "locale": "ru",
+      "expected": "Auto review работает без песочницы. Перед каждым вызовом собственного инструмента и внутренним вызовом PTC та же модель, что и текущий агент, проверяет, разрешить ли это; вы одобряете или отклоняете каждый вызов, который он отклоняет. Эта функция является экспериментальной, может ошибочно разрешать или запрещать действия и использует дополнительные токены.",
+      "actual": "Auto review работает без песочницы. Перед каждым вызовом собственного инструмента и внутренним вызовом PTC та же модель, что и текущий агент, проверяет, разрешить ли это; вы одобряете или отклоняете каждый вызов, который он отклоняет. Эта функция является экспериментальной, может ошибочно разрешать или запрещать действия и использует дополнительные токены.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.description",
+      "locale": "pt",
+      "expected": "Auto review é executado sem sandbox. Antes de cada chamada de ferramenta nativa e chamada interna PTC, o mesmo modelo do agente atual analisa se deve permitir isso; você aprova ou rejeita cada chamada negada. Este recurso é experimental, pode permitir ou negar ações falsamente e usa tokens adicionais.",
+      "actual": "Auto review é executado sem sandbox. Antes de cada chamada de ferramenta nativa e chamada interna PTC, o mesmo modelo do agente atual analisa se deve permitir isso; você aprova ou rejeita cada chamada negada. Este recurso é experimental, pode permitir ou negar ações falsamente e usa tokens adicionais.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.enable",
+      "locale": "en",
+      "expected": "Enable Auto review",
+      "actual": "Enable Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.enable",
+      "locale": "zh",
+      "expected": "启用自动审查",
+      "actual": "启用自动审查",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.enable",
+      "locale": "ja",
+      "expected": "自動認可レビューを有効にする",
+      "actual": "自動認可レビューを有効にする",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.enable",
+      "locale": "es",
+      "expected": "Habilitar Auto review",
+      "actual": "Habilitar Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.enable",
+      "locale": "fr",
+      "expected": "Activer Auto review",
+      "actual": "Activer Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.enable",
+      "locale": "de",
+      "expected": "Aktivieren Sie Auto review",
+      "actual": "Aktivieren Sie Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.enable",
+      "locale": "ru",
+      "expected": "Включить Auto review",
+      "actual": "Включить Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.enable",
+      "locale": "pt",
+      "expected": "Ativar Auto review",
+      "actual": "Ativar Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.title",
+      "locale": "en",
+      "expected": "Enable Auto review (experimental)?",
+      "actual": "Enable Auto review (experimental)?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.title",
+      "locale": "zh",
+      "expected": "确认启用自动审查（实验）？",
+      "actual": "确认启用自动审查（实验）？",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.title",
+      "locale": "ja",
+      "expected": "自動認可レビュー（実験的）を有効にしますか？",
+      "actual": "自動認可レビュー（実験的）を有効にしますか？",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.title",
+      "locale": "es",
+      "expected": "¿Habilitar Auto review (experimental)?",
+      "actual": "¿Habilitar Auto review (experimental)?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.title",
+      "locale": "fr",
+      "expected": "Activer Auto review (expérimental) ?",
+      "actual": "Activer Auto review (expérimental) ?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.title",
+      "locale": "de",
+      "expected": "Auto review aktivieren (experimentell)?",
+      "actual": "Auto review aktivieren (experimentell)?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.title",
+      "locale": "ru",
+      "expected": "Включить Auto review (экспериментально)?",
+      "actual": "Включить Auto review (экспериментально)?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.confirm.title",
+      "locale": "pt",
+      "expected": "Ativar Auto review (experimental)?",
+      "actual": "Ativar Auto review (experimental)?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.description",
+      "locale": "en",
+      "expected": "Run without a sandbox after an experimental same-model review of every native tool call and PTC inner call.",
+      "actual": "Run without a sandbox after an experimental same-model review of every native tool call and PTC inner call.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.description",
+      "locale": "zh",
+      "expected": "无沙箱运行；每次原生工具调用和 PTC 内层调用前由同一模型进行实验性审查。",
+      "actual": "无沙箱运行；每次原生工具调用和 PTC 内层调用前由同一模型进行实验性审查。",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.description",
+      "locale": "ja",
+      "expected": "すべてのネイティブツール呼び出しと PTC 内部呼び出しを実験的な同一モデルでレビューしたうえで、サンドボックスなしで実行します。",
+      "actual": "すべてのネイティブツール呼び出しと PTC 内部呼び出しを実験的な同一モデルでレビューしたうえで、サンドボックスなしで実行します。",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.description",
+      "locale": "es",
+      "expected": "Ejecute sin una zona de pruebas después de una revisión experimental del mismo modelo de cada llamada de herramienta nativa y llamada interna PTC.",
+      "actual": "Ejecute sin una zona de pruebas después de una revisión experimental del mismo modelo de cada llamada de herramienta nativa y llamada interna PTC.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.description",
+      "locale": "fr",
+      "expected": "Exécutez sans bac à sable après un examen expérimental sur le même modèle de chaque appel d'outil natif et appel interne PTC.",
+      "actual": "Exécutez sans bac à sable après un examen expérimental sur le même modèle de chaque appel d'outil natif et appel interne PTC.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.description",
+      "locale": "de",
+      "expected": "Ausführung ohne Sandbox nach einer experimentellen, modellgleichen Überprüfung jedes nativen Toolaufrufs und PTC-Innenaufrufs.",
+      "actual": "Ausführung ohne Sandbox nach einer experimentellen, modellgleichen Überprüfung jedes nativen Toolaufrufs und PTC-Innenaufrufs.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.description",
+      "locale": "ru",
+      "expected": "Запуск без песочницы после экспериментальной проверки одной и той же модели каждого вызова встроенного инструмента и внутреннего вызова PTC.",
+      "actual": "Запуск без песочницы после экспериментальной проверки одной и той же модели каждого вызова встроенного инструмента и внутреннего вызова PTC.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.description",
+      "locale": "pt",
+      "expected": "Execute sem um sandbox após uma revisão experimental do mesmo modelo de cada chamada de ferramenta nativa e PTC chamada interna.",
+      "actual": "Execute sem um sandbox após uma revisão experimental do mesmo modelo de cada chamada de ferramenta nativa e PTC chamada interna.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.label",
+      "locale": "en",
+      "expected": "Auto review",
+      "actual": "Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.label",
+      "locale": "zh",
+      "expected": "自动审查",
+      "actual": "自动审查",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.label",
+      "locale": "ja",
+      "expected": "自動認可レビュー",
+      "actual": "自動認可レビュー",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.label",
+      "locale": "es",
+      "expected": "Auto review",
+      "actual": "Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.label",
+      "locale": "fr",
+      "expected": "Auto review",
+      "actual": "Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.label",
+      "locale": "de",
+      "expected": "Auto review",
+      "actual": "Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.label",
+      "locale": "ru",
+      "expected": "Auto review",
+      "actual": "Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "auto.label",
+      "locale": "pt",
+      "expected": "Auto review",
+      "actual": "Auto review",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "close",
+      "locale": "en",
+      "expected": "Close",
+      "actual": "Close",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "close",
+      "locale": "zh",
+      "expected": "关闭",
+      "actual": "关闭",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "close",
+      "locale": "ja",
+      "expected": "閉じる",
+      "actual": "閉じる",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "close",
+      "locale": "es",
+      "expected": "Cerrar",
+      "actual": "Cerrar",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "close",
+      "locale": "fr",
+      "expected": "Fermer",
+      "actual": "Fermer",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "close",
+      "locale": "de",
+      "expected": "Schließen",
+      "actual": "Schließen",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "close",
+      "locale": "ru",
+      "expected": "Закрыть",
+      "actual": "Закрыть",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "close",
+      "locale": "pt",
+      "expected": "Fechar",
+      "actual": "Fechar",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.acknowledge",
+      "locale": "en",
+      "expected": "I understand the risks and want to continue",
+      "actual": "I understand the risks and want to continue",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.acknowledge",
+      "locale": "zh",
+      "expected": "我已了解风险，并愿意继续",
+      "actual": "我已了解风险，并愿意继续",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.acknowledge",
+      "locale": "ja",
+      "expected": "リスクを理解し、続行します",
+      "actual": "リスクを理解し、続行します",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.acknowledge",
+      "locale": "es",
+      "expected": "Entiendo los riesgos y quiero continuar.",
+      "actual": "Entiendo los riesgos y quiero continuar.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.acknowledge",
+      "locale": "fr",
+      "expected": "Je comprends les risques et je veux continuer",
+      "actual": "Je comprends les risques et je veux continuer",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.acknowledge",
+      "locale": "de",
+      "expected": "Ich verstehe die Risiken und möchte weitermachen",
+      "actual": "Ich verstehe die Risiken und möchte weitermachen",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.acknowledge",
+      "locale": "ru",
+      "expected": "Я понимаю риски и хочу продолжить",
+      "actual": "Я понимаю риски и хочу продолжить",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.acknowledge",
+      "locale": "pt",
+      "expected": "Entendo os riscos e quero continuar",
+      "actual": "Entendo os riscos e quero continuar",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.cancel",
+      "locale": "en",
+      "expected": "Cancel",
+      "actual": "Cancel",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.cancel",
+      "locale": "zh",
+      "expected": "取消",
+      "actual": "取消",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.cancel",
+      "locale": "ja",
+      "expected": "キャンセル",
+      "actual": "キャンセル",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.cancel",
+      "locale": "es",
+      "expected": "Cancelar",
+      "actual": "Cancelar",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.cancel",
+      "locale": "fr",
+      "expected": "Annuler",
+      "actual": "Annuler",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.cancel",
+      "locale": "de",
+      "expected": "Abbrechen",
+      "actual": "Abbrechen",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.cancel",
+      "locale": "ru",
+      "expected": "Отмена",
+      "actual": "Отмена",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.cancel",
+      "locale": "pt",
+      "expected": "Cancelar",
+      "actual": "Cancelar",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.description",
+      "locale": "en",
+      "expected": "Full access reduces confirmation steps and lets the agent perform more actions directly, including sensitive operations, file changes, or external commands. Only use it when you trust the current task.",
+      "actual": "Full access reduces confirmation steps and lets the agent perform more actions directly, including sensitive operations, file changes, or external commands. Only use it when you trust the current task.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.description",
+      "locale": "zh",
+      "expected": "启用完全权限后，智能体将减少确认步骤，并且可以直接执行更多操作，包括敏感操作、文件修改或外部命令。仅建议在你信任当前任务时使用。",
+      "actual": "启用完全权限后，智能体将减少确认步骤，并且可以直接执行更多操作，包括敏感操作、文件修改或外部命令。仅建议在你信任当前任务时使用。",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.description",
+      "locale": "ja",
+      "expected": "フルアクセスでは確認ステップが減り、エージェントが機密操作・ファイル変更・外部コマンドなど多くの操作を直接実行できるようになります。現在のタスクを信頼できる場合にのみ使用してください。",
+      "actual": "フルアクセスでは確認ステップが減り、エージェントが機密操作・ファイル変更・外部コマンドなど多くの操作を直接実行できるようになります。現在のタスクを信頼できる場合にのみ使用してください。",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.description",
+      "locale": "es",
+      "expected": "El acceso completo reduce los pasos de confirmación y permite al agente realizar más acciones directamente, incluidas operaciones confidenciales, cambios de archivos o comandos externos. Úselo solo cuando confíe en la tarea actual.",
+      "actual": "El acceso completo reduce los pasos de confirmación y permite al agente realizar más acciones directamente, incluidas operaciones confidenciales, cambios de archivos o comandos externos. Úselo solo cuando confíe en la tarea actual.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.description",
+      "locale": "fr",
+      "expected": "L'accès complet réduit les étapes de confirmation et permet à l'agent d'effectuer directement davantage d'actions, notamment des opérations sensibles, des modifications de fichiers ou des commandes externes. Utilisez-le uniquement lorsque vous faites confiance à la tâche en cours.",
+      "actual": "L'accès complet réduit les étapes de confirmation et permet à l'agent d'effectuer directement davantage d'actions, notamment des opérations sensibles, des modifications de fichiers ou des commandes externes. Utilisez-le uniquement lorsque vous faites confiance à la tâche en cours.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.description",
+      "locale": "de",
+      "expected": "Durch den Vollzugriff werden Bestätigungsschritte reduziert und der Agent kann mehr Aktionen direkt ausführen, einschließlich vertraulicher Vorgänge, Dateiänderungen oder externer Befehle. Verwenden Sie es nur, wenn Sie der aktuellen Aufgabe vertrauen.",
+      "actual": "Durch den Vollzugriff werden Bestätigungsschritte reduziert und der Agent kann mehr Aktionen direkt ausführen, einschließlich vertraulicher Vorgänge, Dateiänderungen oder externer Befehle. Verwenden Sie es nur, wenn Sie der aktuellen Aufgabe vertrauen.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.description",
+      "locale": "ru",
+      "expected": "Полный доступ сокращает количество шагов подтверждения и позволяет агенту напрямую выполнять больше действий, включая конфиденциальные операции, изменения файлов или внешние команды. Используйте его только в том случае, если вы доверяете текущей задаче.",
+      "actual": "Полный доступ сокращает количество шагов подтверждения и позволяет агенту напрямую выполнять больше действий, включая конфиденциальные операции, изменения файлов или внешние команды. Используйте его только в том случае, если вы доверяете текущей задаче.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.description",
+      "locale": "pt",
+      "expected": "O acesso total reduz as etapas de confirmação e permite que o agente execute mais ações diretamente, incluindo operações confidenciais, alterações de arquivos ou comandos externos. Use-o apenas quando confiar na tarefa atual.",
+      "actual": "O acesso total reduz as etapas de confirmação e permite que o agente execute mais ações diretamente, incluindo operações confidenciais, alterações de arquivos ou comandos externos. Use-o apenas quando confiar na tarefa atual.",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.enable",
+      "locale": "en",
+      "expected": "Enable Full access",
+      "actual": "Enable Full access",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.enable",
+      "locale": "zh",
+      "expected": "启用完全权限",
+      "actual": "启用完全权限",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.enable",
+      "locale": "ja",
+      "expected": "フルアクセスを有効にする",
+      "actual": "フルアクセスを有効にする",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.enable",
+      "locale": "es",
+      "expected": "Habilitar acceso completo",
+      "actual": "Habilitar acceso completo",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.enable",
+      "locale": "fr",
+      "expected": "Activer l'accès complet",
+      "actual": "Activer l'accès complet",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.enable",
+      "locale": "de",
+      "expected": "Aktivieren Sie Vollzugriff",
+      "actual": "Aktivieren Sie Vollzugriff",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.enable",
+      "locale": "ru",
+      "expected": "Включить полный доступ",
+      "actual": "Включить полный доступ",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.enable",
+      "locale": "pt",
+      "expected": "Ativar acesso total",
+      "actual": "Ativar acesso total",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.title",
+      "locale": "en",
+      "expected": "Enable Full access?",
+      "actual": "Enable Full access?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.title",
+      "locale": "zh",
+      "expected": "确认启用完全权限？",
+      "actual": "确认启用完全权限？",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.title",
+      "locale": "ja",
+      "expected": "フルアクセスを有効にしますか？",
+      "actual": "フルアクセスを有効にしますか？",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.title",
+      "locale": "es",
+      "expected": "¿Habilitar acceso completo?",
+      "actual": "¿Habilitar acceso completo?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.title",
+      "locale": "fr",
+      "expected": "Activer l'accès complet ?",
+      "actual": "Activer l'accès complet ?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.title",
+      "locale": "de",
+      "expected": "Vollzugriff aktivieren?",
+      "actual": "Vollzugriff aktivieren?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.title",
+      "locale": "ru",
+      "expected": "Включить полный доступ?",
+      "actual": "Включить полный доступ?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "confirm.title",
+      "locale": "pt",
+      "expected": "Ativar acesso total?",
+      "actual": "Ativar acesso total?",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "mode",
+      "locale": "en",
+      "expected": "Access mode, current: {name}",
+      "actual": "Access mode, current: {name}",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "mode",
+      "locale": "zh",
+      "expected": "访问模式，当前：{name}",
+      "actual": "访问模式，当前：{name}",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "mode",
+      "locale": "ja",
+      "expected": "アクセスモード、現在: {name}",
+      "actual": "アクセスモード、現在: {name}",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "mode",
+      "locale": "es",
+      "expected": "Modo de acceso, actual: {name}",
+      "actual": "Modo de acceso, actual: {name}",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "mode",
+      "locale": "fr",
+      "expected": "Mode d'accès, actuel : {name}",
+      "actual": "Mode d'accès, actuel : {name}",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "mode",
+      "locale": "de",
+      "expected": "Zugriffsmodus, aktuell: {name}",
+      "actual": "Zugriffsmodus, aktuell: {name}",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "mode",
+      "locale": "ru",
+      "expected": "Режим доступа, текущий: {name}",
+      "actual": "Режим доступа, текущий: {name}",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "mode",
+      "locale": "pt",
+      "expected": "Modo de acesso, atual: {name}",
+      "actual": "Modo de acesso, atual: {name}",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.fullAccess",
+      "locale": "en",
+      "expected": "Full access",
+      "actual": "Full access",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.fullAccess",
+      "locale": "zh",
+      "expected": "完全权限",
+      "actual": "完全权限",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.fullAccess",
+      "locale": "ja",
+      "expected": "フルアクセス",
+      "actual": "フルアクセス",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.fullAccess",
+      "locale": "es",
+      "expected": "Acceso completo",
+      "actual": "Acceso completo",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.fullAccess",
+      "locale": "fr",
+      "expected": "Accès complet",
+      "actual": "Accès complet",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.fullAccess",
+      "locale": "de",
+      "expected": "Voller Zugriff",
+      "actual": "Voller Zugriff",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.fullAccess",
+      "locale": "ru",
+      "expected": "Полный доступ",
+      "actual": "Полный доступ",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.fullAccess",
+      "locale": "pt",
+      "expected": "Acesso total",
+      "actual": "Acesso total",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.readOnly",
+      "locale": "en",
+      "expected": "Read Only",
+      "actual": "Read Only",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.readOnly",
+      "locale": "zh",
+      "expected": "仅可查看",
+      "actual": "仅可查看",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.readOnly",
+      "locale": "ja",
+      "expected": "読み取り専用",
+      "actual": "読み取り専用",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.readOnly",
+      "locale": "es",
+      "expected": "Sólo lectura",
+      "actual": "Sólo lectura",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.readOnly",
+      "locale": "fr",
+      "expected": "Lecture seule",
+      "actual": "Lecture seule",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.readOnly",
+      "locale": "de",
+      "expected": "Nur lesen",
+      "actual": "Nur lesen",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.readOnly",
+      "locale": "ru",
+      "expected": "Только чтение",
+      "actual": "Только чтение",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.readOnly",
+      "locale": "pt",
+      "expected": "Somente leitura",
+      "actual": "Somente leitura",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.workspaceWrite",
+      "locale": "en",
+      "expected": "Workspace Write",
+      "actual": "Workspace Write",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.workspaceWrite",
+      "locale": "zh",
+      "expected": "工作区内修改",
+      "actual": "工作区内修改",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.workspaceWrite",
+      "locale": "ja",
+      "expected": "ワークスペース書き込み",
+      "actual": "ワークスペース書き込み",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.workspaceWrite",
+      "locale": "es",
+      "expected": "Escritura en el espacio de trabajo",
+      "actual": "Escritura en el espacio de trabajo",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.workspaceWrite",
+      "locale": "fr",
+      "expected": "Écriture dans l'espace de travail",
+      "actual": "Écriture dans l'espace de travail",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.workspaceWrite",
+      "locale": "de",
+      "expected": "Arbeitsbereich schreiben",
+      "actual": "Arbeitsbereich schreiben",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.workspaceWrite",
+      "locale": "ru",
+      "expected": "Запись в рабочей области",
+      "actual": "Запись в рабочей области",
+      "status": "pass"
+    },
+    {
+      "namespace": "permission.access",
+      "key": "preset.workspaceWrite",
+      "locale": "pt",
+      "expected": "Gravação no espaço de trabalho",
+      "actual": "Gravação no espaço de trabalho",
+      "status": "pass"
+    }
+  ],
+  "failed": [],
+  "passCount": 232,
+  "failCount": 0
+}

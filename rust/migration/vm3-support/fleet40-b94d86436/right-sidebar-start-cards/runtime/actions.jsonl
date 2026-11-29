@@ -1,0 +1,40 @@
+{"action": "binary_verified", "dsh": {"bytes": 58088320, "mtime": "2026-11-29T03:47:08Z", "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh", "sha256": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0"}, "dsh-gpui": {"bytes": 52269216, "mtime": "2026-11-29T03:47:29Z", "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui", "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a"}, "utc": "2026-11-29T03:56:05Z"}
+{"action": "binary_verified", "dsh": {"bytes": 58088320, "mtime": "2026-11-29T03:47:08Z", "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh", "sha256": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0"}, "dsh-gpui": {"bytes": 52269216, "mtime": "2026-11-29T03:47:29Z", "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui", "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a"}, "utc": "2026-11-29T03:57:04Z"}
+{"action": "shared_payload_symlinked", "path": "/Users/devin/.dsh/legacy-plugin-payload/0f5eaf38d272ebca333f2f07", "utc": "2026-11-29T03:57:04Z"}
+{"action": "ui_lock_acquired", "utc": "2026-11-29T03:59:34Z", "wait_seconds": 148}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui", "launch_at": "2026-11-29T03:59:34Z", "pid": 13199, "utc": "2026-11-29T03:59:34Z"}
+{"action": "gui", "args": ["metrics", "13199"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T03:59:41Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T03:59:42Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "660", "490"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:42Z"}
+{"action": "gui", "args": ["click", "660", "490"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:43Z"}
+{"action": "gui", "args": ["activate", "13199"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:44Z"}
+{"action": "gui", "args": ["metrics", "13199"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T03:59:45Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T03:59:45Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/right-sidebar-start-cards/runtime/01-after-launch.png"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:46Z"}
+{"action": "screenshot", "bytes": 1379516, "file": "01-after-launch.png", "sha256": "8d6e1a8dec58476f7b894a1363242b6b94436afdc83a2dadfa15554b5f6b6ede", "utc": "2026-11-29T03:59:46Z"}
+{"action": "gui", "args": ["metrics", "13199"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T03:59:47Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T03:59:47Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "278", "303"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:47Z"}
+{"action": "gui", "args": ["click", "278", "303"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:49Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/right-sidebar-start-cards/runtime/probe-before.png"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:57Z"}
+{"action": "gui", "args": ["key", "38", "command down"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:58Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/right-sidebar-start-cards/runtime/probe-after.png"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T03:59:59Z"}
+{"action": "open_probe", "after_sha256": "bcbaa2731715f46d4ff44e4f7cc5abbd13450cae184c26e8464b397381bdace2", "attempt": 1, "before_sha256": "911ad4d880c18353ca07d838cfb42421d44b0d68eba58f33ad61a392a00e820e", "changed": true, "utc": "2026-11-29T03:59:59Z"}
+{"action": "screenshot", "bytes": 1264081, "file": "02-start-guide.png", "sha256": "bcbaa2731715f46d4ff44e4f7cc5abbd13450cae184c26e8464b397381bdace2", "utc": "2026-11-29T03:59:59Z"}
+{"action": "gui", "args": ["metrics", "13199"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T04:00:00Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T04:00:00Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["metrics", "13199"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T04:00:02Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T04:00:02Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "1290", "748"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T04:00:02Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/right-sidebar-start-cards/runtime/03-more-click-candidate.png"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T04:00:04Z"}
+{"action": "screenshot", "bytes": 1264019, "file": "03-more-click-candidate.png", "sha256": "17cf64960e3234eb34f36034a4484e9ba5bdb3bdd75146d8179ff50e7ccb7a70", "utc": "2026-11-29T04:00:04Z"}
+{"action": "runtime_capture_complete", "exit": null, "pid": 13199, "utc": "2026-11-29T04:00:04Z"}
+{"action": "gui", "args": ["activate", "13199"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T04:00:04Z"}
+{"action": "gui", "args": ["key", "12", "command down"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T04:00:04Z"}
+{"action": "ui_lock_released", "utc": "2026-11-29T04:00:05Z"}
+{"action": "runtime_state_removed", "name": "home", "utc": "2026-11-29T04:00:05Z"}
+{"action": "runtime_state_removed", "name": "instance", "utc": "2026-11-29T04:00:05Z"}
+{"action": "runtime_state_removed", "name": "user-data", "utc": "2026-11-29T04:00:05Z"}
+{"action": "runtime_state_removed", "name": "workspace", "utc": "2026-11-29T04:00:05Z"}
+{"action": "binary_verified", "dsh": {"bytes": 58088320, "mtime": "2026-11-29T03:47:08Z", "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh", "sha256": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0"}, "dsh-gpui": {"bytes": 52269216, "mtime": "2026-11-29T03:47:29Z", "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh-gpui", "sha256": "c6f6ed43f97e300dc4816310c1804ae33245baafcd71d496192b7663b425509a"}, "utc": "2026-11-29T04:01:34Z"}
+{"action": "shared_payload_symlinked", "path": "/Users/devin/.dsh/legacy-plugin-payload/0f5eaf38d272ebca333f2f07", "utc": "2026-11-29T04:01:34Z"}

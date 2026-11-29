@@ -1,0 +1,3 @@
+launch_timestamp=2026-11-29T03:58:50Z
+screenshot_timestamp=2026-11-29T03:59:03Z
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/hero-session-list-geometry/capture-runtime.sh: line 26: 12449 Terminated: 15          env HOME="$STATE_ROOT/home" DSH_HOME="$STATE_ROOT/home" DSH_DESKTOP_INSTANCE_DIR="$INSTANCE" DSH_DESKTOP_USER_DATA_DIR="$USERDATA" DSH_DESKTOP_RUNTIME_DIR="$STATE_ROOT/runtime" DSH_DESKTOP_PROJECT_DIR="$STATE_ROOT/project" DSH_PRIMARY_RUNTIME="$STATE_ROOT/runtime/runtime/primary-runtime" RUST_LOG=info /Users/devin/dsh-fleet40-runtime/bin/dsh-gpui > "$ART/logs/dsh-gpui.stdout.log" 2> "$ART/logs/dsh-gpui.stderr.log"

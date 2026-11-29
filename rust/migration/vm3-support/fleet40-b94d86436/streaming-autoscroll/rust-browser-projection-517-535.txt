@@ -1,0 +1,19 @@
+   517	        BrowserTranscriptRow::Assistant(row) => {
+   518	            for block in &row.blocks {
+   519	                match block {
+   520	                    BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+   521	                        out(Row::Assistant {
+   522	                            seq: browser_seq(row.anchor_seq),
+   523	                            text: text.clone(),
+   524	                            streaming: row.status == "running",
+   525	                        });
+   526	                    }
+   527	                    BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
+   528	                        out(Row::Reasoning {
+   529	                            seq: browser_seq(row.anchor_seq),
+   530	                            text: text.clone(),
+   531	                            language: lang.to_owned(),
+   532	                        });
+   533	                    }
+   534	                    _ => {}
+   535	                }

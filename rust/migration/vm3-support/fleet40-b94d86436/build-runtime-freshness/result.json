@@ -1,0 +1,122 @@
+{
+  "lane": "build-runtime-freshness",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "binary_built_at": "2026-11-29T03:47:29Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/build-runtime-freshness",
+  "defect_count": 1,
+  "runtime_root": "/Users/devin/dsh-fleet40-runtime",
+  "manifest": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+  "pass_fail_matrix": [
+    {
+      "check": "central commit exact",
+      "status": "pass",
+      "evidence": "origin/gpui-rust-rewrite and worktree HEAD both b94d86436aaa20a324f00ddacd43788c1bc2ffb0; commands-and-environment.txt"
+    },
+    {
+      "check": "isolated source freshness/cleanliness",
+      "status": "pass",
+      "evidence": "single new worktree /Users/devin/dsh40-central-build; source_dirty=false; zero status lines after build"
+    },
+    {
+      "check": "release build at exact commit",
+      "status": "pass",
+      "evidence": "cargo-build.log exit_code=0; started 2026-11-29T03:38:30Z, finished 2026-11-29T03:47:29Z"
+    },
+    {
+      "check": "runtime copy and manifest",
+      "status": "pass",
+      "evidence": "/Users/devin/dsh-fleet40-runtime/bin plus build-manifest.json; sha256 values in manifest; manifest written 2026-11-29T03:47:59Z"
+    },
+    {
+      "check": "temporary target deletion",
+      "status": "pass",
+      "evidence": "/tmp/dsh40-target absent; target_deleted_at=2026-11-29T03:48:06Z"
+    },
+    {
+      "check": "dsh launcher help smoke",
+      "status": "pass",
+      "evidence": "dsh --help exit 0 at 2026-11-29T03:48:15Z"
+    },
+    {
+      "check": "oracle CLI --version parity",
+      "status": "fail",
+      "evidence": "expected 0.2.3-alpha.2 per oracle; actual exit 1 with \"--profile <name> is required\""
+    },
+    {
+      "check": "web Host boot smoke on exact runtime binary",
+      "status": "pass",
+      "evidence": "fleet consumer launched /Users/devin/dsh-fleet40-runtime/bin/dsh at 2026-11-29T03:52:42Z; dsh host ready 2026-11-29T03:53:36Z; /health returned {\"ok\":true,\"booted\":true} at 2026-11-29T03:54:39Z"
+    },
+    {
+      "check": "GPUI shell backend smoke on exact runtime binary",
+      "status": "pass",
+      "evidence": "fleet consumer launched dsh-gpui at 2026-11-29T03:50:12Z; backend Starting then BackendState::Ready"
+    },
+    {
+      "check": "timestamp discipline",
+      "status": "pass",
+      "evidence": "source commit time, build start/finish, binary mtimes, launch times, probe times, and manifest write time separately recorded"
+    }
+  ],
+  "defects": [
+    {
+      "id": "BRF-001",
+      "severity": "parity-defect",
+      "summary": "Rust dsh does not implement oracle -V/--version launcher behavior",
+      "reproduction": "/Users/devin/dsh-fleet40-runtime/bin/dsh --version",
+      "expected": "exit 0 and print runtime version 0.2.3-alpha.2",
+      "actual": "exit 1; stderr: Error: --profile <name> is required, followed by usage",
+      "oracle_references": [
+        "/Users/devin/repos/deepseek-harness/apps/cli/src/bin.ts:27-29",
+        "/Users/devin/repos/deepseek-harness/apps/cli/src/args.ts:146-155",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/plugin-compatibility.ts:44-48",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/package.json:4"
+      ],
+      "rust_references": [
+        "/Users/devin/dsh40-central-build/rust/apps/dsh/src/config.rs:71-103"
+      ],
+      "evidence": [
+        "dsh-version.stdout",
+        "dsh-version.stderr",
+        "smoke-cli.log",
+        "oracle-cli-args-excerpt.txt",
+        "oracle-cli-bin-excerpt.txt",
+        "oracle-runtime-version-excerpt.txt",
+        "oracle-app-boot-version.txt",
+        "rust-config-excerpt.txt"
+      ]
+    }
+  ],
+  "residuals": [
+    {
+      "id": "BRF-R1",
+      "summary": "Cold profile boot still materializes a large legacy JavaScript payload (172 entries / 614 packages). In an isolated cold home this exceeded this lane's 60 second probe; after cache availability the web Host required about 54 seconds from compose to ready and logged 17 activation warnings. This is launch/performance/context evidence for follow-up runtime lanes, not counted as a separate oracle-proven defect here.",
+      "evidence": [
+        "smoke-web-boot.log",
+        "web-boot.stderr",
+        "fleet-consumer-web-boot-evidence.txt",
+        "fleet-consumer-gpui-boot-evidence.txt"
+      ]
+    }
+  ],
+  "timestamps": {
+    "source_committer_date": "2026-11-28T19:33:28-08:00",
+    "build_started_at": "2026-11-29T03:38:30Z",
+    "build_finished_at": "2026-11-29T03:47:29Z",
+    "manifest_written_at": "2026-11-29T03:47:59.272607Z",
+    "target_deleted_at": "2026-11-29T03:48:06Z",
+    "cli_smoke_at": "2026-11-29T03:48:15Z",
+    "gpui_launch_at": "2026-11-29T03:50:12Z",
+    "web_launch_at": "2026-11-29T03:52:42Z",
+    "web_ready_at": "2026-11-29T03:53:36Z",
+    "web_health_probe_at": "2026-11-29T03:54:39Z",
+    "validation_completed_at": "2026-11-29T03:55:10Z"
+  },
+  "oracle": {
+    "repository": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "clean": true
+  },
+  "summary": "Exact commit b94d86436aaa20a324f00ddacd43788c1bc2ffb0 built once in release mode; fresh dsh/dsh-gpui binaries and manifest installed under /Users/devin/dsh-fleet40-runtime; target directory deleted; web and GPUI boot smokes passed on the fresh binaries. Validation fails because dsh --version violates the TypeScript oracle (exit 1 instead of printing 0.2.3-alpha.2)."
+}

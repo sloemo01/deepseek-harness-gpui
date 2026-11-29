@@ -1,0 +1,56 @@
+   119	fn closed_turn_footer_content(
+   120	    turn_status: Option<TurnStatus>,
+   121	    end_reason: Option<TurnEndReason>,
+   122	    start_time_ms: Option<i64>,
+   123	    end_time_ms: Option<i64>,
+   124	    can_collapse: bool,
+   125	    locale: Locale,
+   126	) -> Option<TurnProcessFooterContent> {
+   127	    if turn_status != Some(TurnStatus::Closed) {
+   128	        return None;
+   129	    }
+   130	    let stopped = matches!(
+   131	        end_reason,
+   132	        Some(TurnEndReason::Aborted | TurnEndReason::Interrupted)
+   133	    );
+   134	    let elapsed = match (start_time_ms, end_time_ms) {
+   135	        (Some(start), Some(end)) => Some((end - start).max(1000)),
+   136	        _ => None,
+   137	    };
+   138	    let duration_parts = match (elapsed, stopped, end_reason) {
+   139	        (Some(ms), false, reason) if reason != Some(TurnEndReason::Error) => {
+   140	            format_run_duration(ms, locale)
+   141	        }
+   142	        _ => Vec::new(),
+   143	    };
+   144	    let label = if stopped {
+   145	        t(locale, "message.stopped")
+   146	    } else if end_reason == Some(TurnEndReason::Error) {
+   147	        t(locale, "message.turnProcess.failed")
+   148	    } else if duration_parts.is_empty() {
+   149	        t(locale, "message.turnProcess.worked")
+   150	    } else {
+   151	        t(locale, "message.turnProcess.took")
+   152	    };
+   153	    Some(TurnProcessFooterContent {
+   154	        label,
+   155	        duration_parts,
+   156	        can_collapse,
+   157	    })
+   158	}
+   159	
+   160	/// Footer visibility, collapse affordance, stopped/failed/worked label and exact
+   161	/// one-second-minimum duration rule.
+   162	pub fn turn_process_footer_content(
+   163	    input: &TurnProcessPresentation<'_>,
+   164	    locale: Locale,
+   165	) -> Option<TurnProcessFooterContent> {
+   166	    closed_turn_footer_content(
+   167	        input.turn_status,
+   168	        input.end_reason,
+   169	        input.start_time_ms,
+   170	        input.end_time_ms,
+   171	        input.foldable && input.has_content && !input.always_open,
+   172	        locale,
+   173	    )
+   174	}

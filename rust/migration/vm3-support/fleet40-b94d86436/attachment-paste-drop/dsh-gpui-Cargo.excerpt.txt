@@ -1,0 +1,85 @@
+     1	[package]
+     2	name = "dsh-gpui"
+     3	version = "0.0.0"
+     4	edition = "2024"
+     5	license = "MIT"
+     6	publish = false
+     7	
+     8	[[bin]]
+     9	name = "dsh-gpui"
+    10	path = "src/main.rs"
+    11	
+    12	[dependencies]
+    13	dsh-client-web = { path = "../../crates/client/web" }
+    14	dsh-client-ui-settings = { path = "../../crates/client/ui-settings" }
+    15	dsh-ui-prelude = { path = "../../crates/ui-prelude" }
+    16	dsh-prelude = { path = "../../crates/prelude" }
+    17	dsh-client-central-workflows = { path = "../../crates/client/central-workflows" }
+    18	dsh-client-ui-workflow-run = { path = "../../crates/client/ui-workflow-run" }
+    19	dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
+    20	dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+    21	dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+    22	dsh-util-text-search = { path = "../../crates/util/text-search" }
+    23	dsh-client-ui-skill = { path = "../../crates/client/ui-skill" }
+    24	dsh-client-ui-workspace = { path = "../../crates/client/ui-workspace" }
+    25	dsh-client-ui-directory-picker-native = { path = "../../crates/client/ui-directory-picker-native" }
+    26	dsh-client-ui-sidebar-right = { path = "../../crates/client/ui-sidebar-right" }
+    27	dsh-client-ui-sidebar = { path = "../../crates/client/ui-sidebar" }
+    28	dsh-client-ui-entry-customization = { path = "../../crates/client/ui-entry-customization" }
+    29	dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
+    30	dsh-client-ui-settings-account = { path = "../../crates/client/ui-settings-account" }
+    31	dsh-client-ui-account-notifications = { path = "../../crates/client/ui-account-notifications" }
+    32	dsh-client-ui-settings-models = { path = "../../crates/client/ui-settings-models" }
+    33	dsh-client-ui-settings-session-log = { path = "../../crates/client/ui-settings-session-log" }
+    34	dsh-client-ui-action-cards = { path = "../../crates/client/ui-action-cards" }
+    35	dsh-client-ui-theme = { path = "../../crates/client/ui-theme" }
+    36	dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }
+    37	dsh-client-ui-permission-presets = { path = "../../crates/client/ui-permission-presets" }
+    38	dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset" }
+    39	dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
+    40	dsh-client-ui-settings-agent-loop = { path = "../../crates/client/ui-settings-agent-loop" }
+    41	dsh-client-ui-settings-shell = { path = "../../crates/client/ui-settings-shell" }
+    42	dsh-client-ui-settings-subagent = { path = "../../crates/client/ui-settings-subagent" }
+    43	dsh-client-ui-settings-web-search = { path = "../../crates/client/ui-settings-web-search" }
+    44	dsh-client-ui-schedule = { path = "../../crates/client/ui-schedule" }
+    45	gpui = { workspace = true }
+    46	dsh-host = { path = "../../crates/host", default-features = false }
+    47	tokio = { workspace = true }
+    48	dsh-api-session-controller = { path = "../../crates/api/session-controller" }
+    49	dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
+    50	dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
+    51	serde = { workspace = true }
+    52	serde_json = { workspace = true }
+    53	async-trait = { workspace = true }
+    54	futures = { workspace = true }
+    55	reqwest = { workspace = true }
+    56	tokio-tungstenite = { workspace = true }
+    57	uuid = { workspace = true }
+    58	chrono = { workspace = true }
+    59	dsh-api-workspace-files = { path = "../../crates/api/workspace-files" }
+    60	dsh-client-ui-sidebar-files = { path = "../../crates/client/ui-sidebar-files" }
+    61	dsh-client-ui-sidebar-documentpreview = { path = "../../crates/client/ui-sidebar-documentpreview" }
+    62	dsh-client-ui-open-in-app = { path = "../../crates/client/ui-open-in-app" }
+    63	dsh-client-ui-reference = { path = "../../crates/client/ui-reference" }
+    64	dsh-client-ui-file-drag = { path = "../../crates/client/ui-file-drag" }
+    65	dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
+    66	dsh-fs-fs = { path = "../../crates/fs/fs" }
+    67	dsh-fs-fs-local = { path = "../../crates/fs/fs-local" }
+    68	dsh-host-open-in-app = { path = "../../crates/host/open-in-app" }
+    69	vt100 = "0.18.1"
+    70	dsh-client-ui-sidebar-terminal = { path = "../../crates/client/ui-sidebar-terminal" }
+    71	dsh-client-ui-sidebar-browser = { path = "../../crates/client/ui-sidebar-browser" }
+    72	dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
+    73	dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }
+    74	dsh-client-store = { path = "../../crates/client/store" }
+    75	dsh-client-remote-connection = { path = "../../crates/client/remote-connection" }
+    76	
+    77	[target.'cfg(unix)'.dependencies]
+    78	libc = "0.2"
+    79	
+    80	[target.'cfg(target_os = "macos")'.dependencies]
+    81	cocoa = "0.26.0"
+    82	objc = "0.2"
+    83	
+    84	[dev-dependencies]
+    85	gpui = { workspace = true, features = ["test-support"] }

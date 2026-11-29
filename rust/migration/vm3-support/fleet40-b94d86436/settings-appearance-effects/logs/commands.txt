@@ -1,0 +1,29 @@
+# Exact command groups used by settings-appearance-effects
+
+All read-only; no product source edits, branch switches, builds, dependency installs, commits, pushes, or PR operations.
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-appearance-effects
+
+if [ -f /Users/devin/dsh-fleet40-runtime/build-manifest.json ]; then cat /Users/devin/dsh-fleet40-runtime/build-manifest.json; else echo MISSING; date -u +%Y-%m-%dT%H:%M:%SZ; fi
+
+ls -la /Users/devin/dsh-fleet40-runtime
+find /Users/devin/dsh-fleet40-runtime -maxdepth 2 -type f
+
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format=%cI b94d86436aaa20a324f00ddacd43788c1bc2ffb0
+
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'transcriptView|collapseTiming|foldedReplies' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'linkOpening|LinkOpening::' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'performanceUsage|PerformanceUsageMode' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'content_font_size|code_font_size|font_family\("monospace"\)|text_size\(px\(14\.0\)\)|text_size\(px\(13\.0\)\)' b94d86436aaa20a324f00ddacd43788c1bc2ffb0 -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs
+
+git -C /Users/devin/repos/deepseek-harness-gpui show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:<path> | nl -ba | sed -n '<start>,<end>p'
+# The exact path/range matrix is represented by the generated files in extracts/*.txt.
+
+nl -ba /Users/devin/repos/deepseek-harness/<oracle-path> | sed -n '<start>,<end>p'
+# The exact oracle path/range matrix is represented by the generated files in extracts/*.txt.
+
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/settings-appearance-effects/result.json
+```

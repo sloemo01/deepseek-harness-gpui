@@ -1,0 +1,130 @@
+{
+  "binary": {
+    "built_at": "2026-11-29T03:47:29Z",
+    "path": "/Users/devin/dsh-fleet40-runtime/bin/dsh",
+    "sha256": "88e21c83a448a8bb338eefc3829670fc96866879481caa1d96ed1119c78821a0"
+  },
+  "exited_close": {
+    "close": null,
+    "remaining_ids": [
+      "order-c",
+      "order-a"
+    ]
+  },
+  "exited_state": {
+    "exitCode": 7,
+    "observed": true
+  },
+  "explicit_close": {
+    "close": null,
+    "ids_after": [
+      "order-c",
+      "order-a"
+    ]
+  },
+  "host_launch_at": "2026-11-29T04:02:27Z final restart; initial probe host launched 2026-11-29T03:58:32Z",
+  "ordering": {
+    "created_order": [
+      "order-a",
+      "order-b",
+      "order-c"
+    ],
+    "list_order": [
+      "order-b",
+      "order-c",
+      "order-a"
+    ],
+    "matches": false,
+    "note": "The confirming probe run is the machine-readable ordering evidence in runtime-lifecycle-probes.jsonl."
+  },
+  "process_cleanup_observation": "After the first host SIGTERM at about 2026-11-29T04:00:52Z, direct shell child PIDs 14412, 14414, and 14442 were absent from ps; this was observed but not independently logged by the probe.",
+  "race": {
+    "examples": [
+      {
+        "cleanup_ok": true,
+        "close_ok": true,
+        "create_error": "Terminal was closed in this Session",
+        "create_ok": false,
+        "id": "race-0",
+        "ids_after_cleanup": [
+          "order-c",
+          "order-a"
+        ],
+        "offset_ms": 0,
+        "surviving_state": "running"
+      },
+      {
+        "cleanup_ok": true,
+        "close_ok": true,
+        "create_error": "Terminal was closed in this Session",
+        "create_ok": false,
+        "id": "race-1",
+        "ids_after_cleanup": [
+          "order-c",
+          "order-a"
+        ],
+        "offset_ms": 1,
+        "surviving_state": "running"
+      },
+      {
+        "cleanup_ok": true,
+        "close_ok": true,
+        "create_error": "Terminal was closed in this Session",
+        "create_ok": false,
+        "id": "race-4",
+        "ids_after_cleanup": [
+          "order-c",
+          "order-a"
+        ],
+        "offset_ms": 0,
+        "surviving_state": "running"
+      },
+      {
+        "cleanup_ok": true,
+        "close_ok": true,
+        "create_error": "Terminal was closed in this Session",
+        "create_ok": false,
+        "id": "race-5",
+        "ids_after_cleanup": [
+          "order-c",
+          "order-a"
+        ],
+        "offset_ms": 1,
+        "surviving_state": "running"
+      }
+    ],
+    "iterations": 16,
+    "leak_count": 7,
+    "leak_ids": [
+      "race-0",
+      "race-1",
+      "race-4",
+      "race-5",
+      "race-9",
+      "race-12",
+      "race-13"
+    ]
+  },
+  "recorded_at": "2026-11-29T04:05Z",
+  "restart": {
+    "final_host_exit_code": 0,
+    "postrestart": {
+      "session": "session-20a6f533-0233-4a60-92cd-c518dbfd4138",
+      "terminals": []
+    },
+    "pre_restart": {
+      "host_pid": 15056,
+      "process_table_excerpt": "vin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/right-sidebar-panels; ( LOCK=/tmp/dsh40-ui-lock; acquired=0; for i in $(seq 1 180); do if mkdir \"$LOCK\" 2>/dev/null; then acquired=1; printf 'right-sidebar-panels %s %s\\n' \"$$\" \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\" > \"$LOCK/owner\"; echo lock-acquired:$(date -u +%Y-%m-%dT%H:%M:%SZ); break; fi; sleep 1; done; if [ \"$acquired\" = 1 ]; then python3 \"$ART/driver/right_sidebar_runtime.py\" > \"$ART/logs/runtime-driver.stdout.json\" 2> \"$ART/logs/runtime-driver.stderr.log\"; rc=$?; rm -rf \"$LOCK\"; echo driver-exit:$rc; exit $rc; else echo lock-timeout; exit 23; fi )\n15586   672 bash -c ps -p 12175 -o pid,comm 2>&1 | tail -1; sleep 90; cat /tmp/dsh40-ui-lock/owner 2>/dev/null; ls -d /tmp/dsh40-ui-lock 2>&1 | tail -1; date -u +%FT%TZ\n15763   672 bash -c sleep 50; echo now=$(date -u +%Y-%m-%dT%H:%M:%SZ); cat /tmp/dsh40-ui-lock/owner 2>/dev/null || echo lock-free; R=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/right-sidebar-start-cards/runtime; tail -12 \"$R/actions.jsonl\"; echo exit=$(cat \"$R/runner.exit\" 2>/dev/null)\n15770   672 bash -c sleep 35; ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/streaming-autoscroll; tail -5 \"$ART/runtime-timestamps.log\" 2>/dev/null; echo owner:; cat /tmp/dsh40-ui-lock/owner 2>/dev/null || echo none; date -u +%H:%M:%SZ\n15859   672 bash -c ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/terminal-lifecycle; echo \"$(date -u +%FT%TZ) lifecycle probe rerun start\" >> \"$ART/logs/timestamps.log\"; python3 \"$ART/probe_lifecycle.py\" main; code=$?; echo \"$(date -u +%FT%TZ) lifecycle probe rerun end exit=$code\" >> \"$ART/logs/timestamps.log\"; exit $code\n97159   672 bash -c for i in $(seq 1 40); do if [ ! -d /tmp/dsh40-ui-lock ]; then echo LOCK_FREE at $(date -u +%FT%TZ); exit 0; fi; sleep 30; done; echo LOCK_STILL_BUSY\n15865 15056 /bin/zsh -i\n15868 15056 /bin/zsh -i\n15897 15056 /bin/zsh -i",
+      "terminal_ids": [
+        "restart-retained-probe",
+        "order-c",
+        "order-a"
+      ]
+    },
+    "sigterm": {
+      "alive_after_wait": false,
+      "host_pid": 15056
+    }
+  },
+  "wire": "desktop-host unary HTTP RPC plus remote.mux websocket using the same terminal/create, terminal/list, terminal/close, terminal/attach, terminal/watch endpoints as the native GPUI client"
+}

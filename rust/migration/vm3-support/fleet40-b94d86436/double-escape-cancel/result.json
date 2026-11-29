@@ -1,0 +1,159 @@
+{
+  "lane": "double-escape-cancel",
+  "status": "fail",
+  "central_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "central_commit_timestamp": "2026-11-28T19:33:28-08:00",
+  "oracle": {
+    "repository": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "references": [
+      "packages/client/ui-conversation/src/client/stop-sequence.ts:14-52",
+      "packages/client/ui-conversation/src/client/stop-shortcut.ts:25-64",
+      "packages/client/ui-conversation/src/client/apply.ts:262-296",
+      "packages/client/ui-conversation/src/client/service.ts:553-558",
+      "packages/client/shortcuts/src/index.ts:9-12",
+      "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141",
+      "packages/client/ui-conversation/tests/stop-sequence.client.spec.ts:21-83"
+    ]
+  },
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet40-runtime/build-manifest.json",
+    "manifest_present": false,
+    "manifest_polls_utc": [
+      "2026-11-29T03:36:37Z",
+      "2026-11-29T03:41:41Z",
+      "2026-11-29T03:43:10Z",
+      "2026-11-29T03:43:29Z",
+      "2026-11-29T03:46:58Z"
+    ],
+    "binary_built_at": "",
+    "binary_sha256": "",
+    "binary_mtime": "",
+    "launched_at": "",
+    "screenshot_at": "",
+    "ui_lock_acquired": false,
+    "notes": "No fresh binary evidence was used. Static exact-commit evidence is decisive because production keyboard routing contains no cancellation path. No screenshots were relevant without a launched GUI."
+  },
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/double-escape-cancel",
+  "artifacts": [
+    "result.json",
+    "evidence.md",
+    "commands.log",
+    "source-excerpts.txt",
+    "grep-evidence.txt"
+  ],
+  "defect_count": 3,
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "blocking",
+      "title": "GPUI has no production double-Escape cancellation path",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:18146-18156 binds plain escape to CloseDrawer",
+        "rust/apps/dsh-gpui/src/main.rs:7759-7769 closes drawer surfaces and stops propagation for every Escape",
+        "rust/apps/dsh-gpui/src/main.rs:3696 routes only InputBarEvent::Stop to stop_composer",
+        "rust/apps/dsh-gpui/src/main.rs:11166-11180 contains the only session.cancel shell path",
+        "rust/crates/client/ui-conversation/src/units/u121c/mod.rs:1-5 omits stop and shortcut modules"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:31-64",
+        "packages/client/ui-conversation/src/client/apply.ts:286-288"
+      ],
+      "reproduction": "During a live streaming turn, focus Chat or Composer with no modal/menu open and press Escape twice 100-400 ms apart. Expected: second press sends scoped cancellation and stream stops. Actual by exact-source inspection: both presses go to drawer close/no-op; no session/cancel request can be emitted."
+    },
+    {
+      "id": "D2",
+      "severity": "major",
+      "title": "Stop-sequence interval is not deployment-configurable in GPUI and the dead adapter loses binding-generation identity",
+      "rust_evidence": [
+        "rust/crates/client/shortcuts/src/units/u144a/mod.rs:21-34 defines stop_sequence_ms default 500",
+        "no uses of ShortcutsConfig or stop_sequence_ms under rust/apps/dsh-gpui at central commit",
+        "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:81-84 freezes interval at construction",
+        "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:116-120 hardcodes generation 0"
+      ],
+      "oracle_evidence": [
+        "packages/client/shortcuts/src/index.ts:9-12",
+        "packages/client/ui-conversation/src/client/stop-sequence.ts:41-50",
+        "packages/client/ui-conversation/tests/stop-sequence.client.spec.ts:38-58"
+      ],
+      "reproduction": "Configure stopSequenceMs=100, start streaming, press Escape twice 300 ms apart. Oracle: no cancel; a later pair within 100 ms cancels. Rust/GPUI: no sequence exists; merely wiring the dead adapter would still not reread volatile config or distinguish binding generations."
+    },
+    {
+      "id": "D3",
+      "severity": "major",
+      "title": "Cancellation failure is not surfaced in the oracle composer error slot",
+      "rust_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:608-633 stores prompt_error on lower-level cancel failure",
+        "rust/apps/dsh-gpui/src/main.rs:16425-16474 hardcodes InputBarFacts toast to None at line 16466",
+        "rust/apps/dsh-gpui/src/main.rs:11171-11177 writes cancel failure to runtime.error",
+        "rust/apps/dsh-gpui/src/main.rs:17122-17128 appends runtime.error as transcript Row::Error"
+      ],
+      "oracle_evidence": [
+        "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141"
+      ],
+      "reproduction": "Force session/cancel to fail and invoke Stop (or double-Escape after D1 is fixed). Oracle: composer toast shows message plus code. Rust/GPUI: composer toast remains absent; an error row is appended to the transcript instead."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "check": "first Escape arms and is consumed without cancelling",
+      "status": "fail",
+      "reason": "No fixed-input sequence is wired; plain Escape is globally routed to CloseDrawer/no-op."
+    },
+    {
+      "check": "second independent Escape inside inclusive interval cancels",
+      "status": "fail",
+      "reason": "No keyboard path invokes stop_composer or session.cancel."
+    },
+    {
+      "check": "default stop interval is 500 ms",
+      "status": "fail",
+      "reason": "Constant exists but is unused in the GPUI app."
+    },
+    {
+      "check": "inclusive endpoint and expiry behavior",
+      "status": "fail",
+      "reason": "Dead StopSequence approximates oracle, but it is not declared by u121c/mod.rs or used by production."
+    },
+    {
+      "check": "volatile stopSequenceMs is reread on each first press",
+      "status": "fail",
+      "reason": "Absent in production; dead adapter freezes interval at construction."
+    },
+    {
+      "check": "session/turn/binding/region identity isolation",
+      "status": "fail",
+      "reason": "No production implementation; dead adapter hardcodes generation 0 and has no wired invalidation watches."
+    },
+    {
+      "check": "modal/menu/approval/terminal/composition/repeat gating",
+      "status": "fail",
+      "reason": "No fixed-input routing; Escape is globally drawer-close."
+    },
+    {
+      "check": "keyboard cancellation uses same scoped cancellation as Stop button",
+      "status": "fail",
+      "reason": "Only InputBarEvent::Stop reaches stop_composer."
+    },
+    {
+      "check": "response.stop fixed command and Esc Esc reference are registered",
+      "status": "fail",
+      "reason": "fixed_stop_shortcut helper is unused; GPUI fixed registry contains menu move/select/dismiss only."
+    },
+    {
+      "check": "lower-level cancellation failure records promptError op stop",
+      "status": "pass",
+      "reason": "rust/crates/api/session-controller/src/units/u003/session.rs:625-630 mirrors the oracle state update."
+    },
+    {
+      "check": "cancellation failure is user-visible in composer toast with message and code",
+      "status": "fail",
+      "reason": "InputBarFacts toast is hardcoded None; failure is appended as transcript Row::Error instead."
+    }
+  ],
+  "source_comparison_decision": "The exact Rust source at the central commit lacks the product wiring required by the oracle. Because the defect is a missing code path rather than a timing or rendering uncertainty, the lane is fail even though the fleet binary manifest never appeared.",
+  "summary": "Static exact-commit oracle comparison proves failure: GPUI plain Escape is wired only to drawer close, no production double-Escape cancellation path exists; timing/config and fixed stop registration are absent; cancel failures use a transcript error row rather than the oracle composer toast. Fleet build manifest was absent, so no runtime binary evidence was used.",
+  "binary_built_at": ""
+}

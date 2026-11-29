@@ -1,0 +1,86 @@
+    });
+}
+
+#[cfg(test)]
+mod permission_settings_tests {
+    use super::*;
+
+    fn preset(value: &str) -> Value {
+        json!({
+            "value": value,
+            "name": value,
+            "description": format!("{value} preset"),
+        })
+    }
+
+    #[test]
+    fn permission_catalog_parse_preserves_host_options_and_default() {
+        let catalog = parse_permission_catalog(json!({
+            "options": [preset("read-only"), preset("workspace-write"), preset("danger-full-access"), preset("auto")],
+            "defaultOptions": [preset("read-only"), preset("workspace-write"), preset("danger-full-access")],
+            "defaultPreset": "workspace-write",
+        }))
+        .expect("valid permission catalog");
+        assert_eq!(catalog.session_options.len(), 4);
+        assert_eq!(catalog.default_options.len(), 3);
+        assert_eq!(catalog.default_preset, "workspace-write");
+        assert_eq!(
+            catalog.default_options[2].label(|key| match key {
+                "preset.fullAccess" => Some("Full access".into()),
+                _ => None,
+            }),
+            "Full access"
+        );
+    }
+
+    #[test]
+    fn permission_catalog_parse_enforces_count_and_text_budgets() {
+        let mut options = Vec::new();
+        for index in 0..65 {
+            options.push(preset(&format!("preset-{index}")));
+        }
+        let error = parse_permission_catalog(json!({
+            "options": options,
+            "defaultOptions": [preset("read-only")],
+            "defaultPreset": "read-only",
+        }))
+        .expect_err("option count is bounded");
+        assert!(error.contains("memory budget"));
+
+        let mut long = preset("read-only");
+        long["name"] = json!("x".repeat(4097));
+        let error = parse_permission_catalog(json!({
+            "options": [long.clone()],
+            "defaultOptions": [long],
+            "defaultPreset": "read-only",
+        }))
+        .expect_err("long preset text is bounded");
+        assert!(error.contains("memory budget"));
+    }
+
+    #[test]
+    fn permission_mutation_write_carries_namespace_path_value_and_revision() {
+        let args = permission_mutation_args(&PermissionMutation {
+            preset: "danger-full-access".into(),
+            settings_revision: Some(17),
+        });
+        assert_eq!(
+            args,
+            json!({
+                "ns": "permission",
+                "ops": [{ "op": "set", "path": ["defaultPreset"], "value": "danger-full-access" }],
+                "expectedRevision": 17,
+            })
+        );
+    }
+
+    #[test]
+    fn welcome_acknowledgement_write_uses_exact_settings_wire_object() {
+        let args = settings_mutate_args(
+            WELCOME_NOTICE_SETTINGS_NAMESPACE,
+            json!([{ "op": "set", "path": [WELCOME_NOTICE_ACK_FIELD], "value": WELCOME_NOTICE_VERSION }]),
+            Some(23),
+        );
+        assert_eq!(
+            args,
+            json!({

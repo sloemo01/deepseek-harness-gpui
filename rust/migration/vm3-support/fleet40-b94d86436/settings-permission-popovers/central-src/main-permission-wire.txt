@@ -1,0 +1,266 @@
+        const METHOD: &'static str = "shell/hostBootProbe";
+        let Some(backend) = self.backend.clone() else {
+            return;
+        };
+        self.runtime.spawn(async move {
+            let result = host_boot_release(&backend)
+                .await
+                .map(|release| match release {
+                    Some(release) => json!({
+                        "version": release.version,
+                        "commit": release.commit,
+                    }),
+                    None => Value::Null,
+                });
+            let _ = events.send(HostEvent {
+                method: METHOD,
+                result,
+            });
+        });
+    }
+}
+
+fn permission_catalog_text(
+    preset: &Value,
+    key: &str,
+    budget: usize,
+    total_text: &mut usize,
+) -> Result<String, String> {
+    const TOTAL_TEXT_BUDGET: usize = 64 * 1024;
+
+    let text = preset
+        .get(key)
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("permission preset missing {key}"))?;
+    if text.len() > budget {
+        return Err("permission catalog exceeded the shell text memory budget".into());
+    }
+    *total_text = total_text.saturating_add(text.len());
+    if *total_text > TOTAL_TEXT_BUDGET {
+        return Err("permission catalog exceeded the shell catalog memory budget".into());
+    }
+    Ok(text.to_owned())
+}
+
+fn parse_permission_catalog(value: Value) -> Result<permission_domain::Catalog, String> {
+    const OPTION_BUDGET: usize = 64;
+    const TEXT_BUDGET: usize = 4 * 1024;
+    const DESCRIPTION_BUDGET: usize = 8 * 1024;
+    const TOTAL_TEXT_BUDGET: usize = 64 * 1024;
+
+    let mut total_text = 0usize;
+    let mut presets = |key: &str| -> Result<Vec<PermissionPreset>, String> {
+        let rows = value
+            .get(key)
+            .and_then(Value::as_array)
+            .ok_or_else(|| format!("permission catalog missing {key}"))?;
+        if rows.len() > OPTION_BUDGET {
+            return Err(format!(
+                "permission catalog exceeded the {OPTION_BUDGET}-option shell memory budget"
+            ));
+        }
+        rows.iter()
+            .map(|preset| {
+                let description = preset.get("description").and_then(Value::as_str);
+                if let Some(description) = description {
+                    if description.len() > DESCRIPTION_BUDGET {
+                        return Err(
+                            "permission catalog exceeded the shell description memory budget"
+                                .into(),
+                        );
+                    }
+                    total_text = total_text.saturating_add(description.len());
+                    if total_text > TOTAL_TEXT_BUDGET {
+                        return Err(
+                            "permission catalog exceeded the shell catalog memory budget".into(),
+                        );
+                    }
+                }
+                Ok(PermissionPreset {
+                    value: permission_catalog_text(preset, "value", TEXT_BUDGET, &mut total_text)?,
+                    name: permission_catalog_text(preset, "name", TEXT_BUDGET, &mut total_text)?,
+                    description: description.map(str::to_owned),
+                })
+            })
+            .collect()
+    };
+    let catalog = permission_domain::Catalog {
+        session_options: presets("options")?,
+        default_options: presets("defaultOptions")?,
+        default_preset: {
+            let default = value
+                .get("defaultPreset")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "permission catalog missing defaultPreset".to_owned())?;
+            if default.len() > TEXT_BUDGET {
+                return Err("permission catalog exceeded the shell text memory budget".into());
+            }
+            default.to_owned()
+        },
+    };
+    Ok(catalog)
+}
+
+/// Generated `settings/mutate` arguments. Optional revisions are absent from
+/// the object, matching the oracle's `undefined` wire semantics exactly.
+pub(crate) fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {
+    let mut args = json!({ "ns": ns, "ops": ops });
+    if let Some(revision) = expected_revision {
+        args["expectedRevision"] = json!(revision);
+    }
+    args
+}
+
+fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
+    settings_mutate_args(
+        "permission",
+        json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]),
+        mutation.settings_revision,
+    )
+}
+
+async fn permission_event_generation(
+    bridge: &HostBridge,
+    events: &mpsc::Sender<HostEvent>,
+    invalidation_pending: &Arc<AtomicBool>,
+    settings_invalidation_pending: &Arc<AtomicBool>,
+) -> Result<(), HostRpcError> {
+    use tokio_tungstenite::tungstenite::Message;
+
+    let backend = bridge
+        .backend
+        .clone()
+        .ok_or_else(|| HostRpcError::transport("desktop backend is unavailable"))?;
+    let (base_url, cookie) = host_ready_metadata(&backend).await?;
+    let request = remote::mux_request(&base_url, &cookie).map_err(|error| {
+        HostRpcError::transport(format!("Remote event request failed: {error}"))
+    })?;
+    let socket_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+        .read_buffer_size(16 * 1024)
+        .write_buffer_size(8 * 1024)
+        .max_write_buffer_size(64 * 1024)
+        .max_message_size(Some(64 * 1024))
+        .max_frame_size(Some(16 * 1024));
+    let (socket, _) =
+        tokio_tungstenite::connect_async_with_config(request, Some(socket_config), false)
+            .await
+            .map_err(|error| {
+                HostRpcError::transport(format!("Remote event socket failed: {error}"))
+            })?;
+    let (mut writer, mut reader) = socket.split();
+    let stream_id = uuid::Uuid::new_v4().to_string();
+    let open = json!({
+        "type": "open",
+        "streamId": stream_id.clone(),
+        "endpoint": "$events",
+        "payload": { "args": {} },
+    });
+    writer
+        .send(Message::Text(open.to_string().into()))
+        .await
+        .map_err(|error| HostRpcError::transport(format!("Remote event open failed: {error}")))?;
+    let mut ready = false;
+    while let Some(message) = reader.next().await {
+        let message = message.map_err(|error| {
+            HostRpcError::transport(format!("Remote event read failed: {error}"))
+        })?;
+        let Message::Text(text) = message else {
+            if matches!(message, Message::Close(_)) {
+                break;
+            }
+            continue;
+        };
+        let frame: Value = serde_json::from_str(&text).map_err(|error| {
+            HostRpcError::transport(format!("Remote event frame was invalid JSON: {error}"))
+        })?;
+        if frame.get("streamId").and_then(Value::as_str) != Some(stream_id.as_str()) {
+            continue;
+        }
+        match frame.get("type").and_then(Value::as_str) {
+            Some("item") => {
+                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+                if !ready {
+                    if value.get("type").and_then(Value::as_str) != Some("ready") {
+                        return Err(HostRpcError::transport(
+                            "Remote event stream did not begin with ready",
+                        ));
+                    }
+                    ready = true;
+                    let _ = events.send(HostEvent {
+                        method: "permissionPresets/events-ready",
+                        result: Ok(Value::Null),
+                    });
+                    continue;
+                }
+                if value.get("type").and_then(Value::as_str) == Some("emit") {
+                    let (method, pending) = match value.get("event").and_then(Value::as_str) {
+                        Some("permission-presets/catalog-changed") => {
+                            ("permission-presets/catalog-changed", invalidation_pending)
+                        }
+                        Some("settings/document-updated") => {
+                            ("settings/document-updated", settings_invalidation_pending)
+                        }
+                        _ => continue,
+                    };
+                    if !pending.swap(true, Ordering::SeqCst)
+                        && events
+                            .send(HostEvent {
+                                method,
+                                result: Ok(Value::Null),
+                            })
+                            .is_err()
+                    {
+                        pending.store(false, Ordering::SeqCst);
+                        return Err(HostRpcError::transport(
+                            "Remote event listener receiver is closed",
+                        ));
+                    }
+                }
+            }
+            Some("error") => {
+                let message = frame
+                    .get("error")
+                    .and_then(|error| error.get("message"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("Remote event stream failed");
+                return Err(HostRpcError::transport(message.to_owned()));
+            }
+            Some("end") => {
+                return Err(HostRpcError::transport(
+                    "Remote event stream ended unexpectedly",
+                ));
+            }
+            _ => {}
+        }
+    }
+    Err(HostRpcError::transport(
+        "Remote event stream carrier disconnected",
+    ))
+}
+
+fn start_permission_event_listener(
+    bridge: HostBridge,
+    events: mpsc::Sender<HostEvent>,
+    invalidation_pending: Arc<AtomicBool>,
+    settings_invalidation_pending: Arc<AtomicBool>,
+) {
+    let runtime = bridge.runtime.clone();
+    runtime.spawn(async move {
+        loop {
+            let _ = permission_event_generation(
+                &bridge,
+                &events,
+                &invalidation_pending,
+                &settings_invalidation_pending,
+            )
+            .await;
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    });
+}
+
+async fn host_origin(
+    backend: &Arc<BackendController<ProcessBackend>>,
+) -> Result<String, HostRpcError> {
+    let (_, process_backend) = backend
+        .host()

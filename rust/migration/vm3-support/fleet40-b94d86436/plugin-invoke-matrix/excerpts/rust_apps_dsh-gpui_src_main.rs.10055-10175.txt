@@ -1,0 +1,121 @@
+ 10055	    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+ 10056	        let (client, session_id) = {
+ 10057	            let runtime = self.runtime.read(cx);
+ 10058	            match (&runtime.session_client, &runtime.active_session_id) {
+ 10059	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 10060	                _ => return,
+ 10061	            }
+ 10062	        };
+ 10063	        let key = session_id.as_str().to_owned();
+ 10064	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+ 10065	            return;
+ 10066	        }
+ 10067	        self.command_catalog_loading.insert(key.clone());
+ 10068	        cx.spawn(async move |this, cx| {
+ 10069	            let result = client
+ 10070	                .unary_args::<Vec<NativeCommandDescriptor>>(
+ 10071	                    "commands/list",
+ 10072	                    json!({ "agentId": session_id }),
+ 10073	                )
+ 10074	                .await;
+ 10075	            let _ = this.update(cx, |this, cx| {
+ 10076	                this.command_catalog_loading.remove(&key);
+ 10077	                match result {
+ 10078	                    Ok(commands) => {
+ 10079	                        this.command_catalog.insert(key, commands);
+ 10080	                    }
+ 10081	                    Err(error) => {
+ 10082	                        this.command_catalog.insert(key, Vec::new());
+ 10083	                        this.runtime.update(cx, |runtime, cx| {
+ 10084	                            runtime.error = Some(error.to_string());
+ 10085	                            cx.notify();
+ 10086	                        });
+ 10087	                    }
+ 10088	                }
+ 10089	                cx.notify();
+ 10090	            });
+ 10091	        })
+ 10092	        .detach();
+ 10093	    }
+ 10094	
+ 10095	    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+ 10096	        let (client, session_id) = {
+ 10097	            let runtime = self.runtime.read(cx);
+ 10098	            match (&runtime.session_client, &runtime.active_session_id) {
+ 10099	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 10100	                _ => return,
+ 10101	            }
+ 10102	        };
+ 10103	        let key = session_id.as_str().to_owned();
+ 10104	        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+ 10105	            return;
+ 10106	        }
+ 10107	        self.skill_catalog_loading.insert(key.clone());
+ 10108	        cx.spawn(async move |this, cx| {
+ 10109	            let result = client
+ 10110	                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+ 10111	                .await;
+ 10112	            let _ = this.update(cx, |this, cx| {
+ 10113	                this.skill_catalog_loading.remove(&key);
+ 10114	                this.skill_catalog.insert(
+ 10115	                    key,
+ 10116	                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+ 10117	                );
+ 10118	                cx.notify();
+ 10119	            });
+ 10120	        })
+ 10121	        .detach();
+ 10122	    }
+ 10123	
+ 10124	    fn replace_composer_span(
+ 10125	        &mut self,
+ 10126	        start: usize,
+ 10127	        end: usize,
+ 10128	        replacement: &str,
+ 10129	        cx: &mut Context<Self>,
+ 10130	    ) {
+ 10131	        let mut draft = self.composer_draft_text(cx);
+ 10132	        if start > end
+ 10133	            || end > draft.len()
+ 10134	            || !draft.is_char_boundary(start)
+ 10135	            || !draft.is_char_boundary(end)
+ 10136	        {
+ 10137	            return;
+ 10138	        }
+ 10139	        draft.replace_range(start..end, replacement);
+ 10140	        let caret = start + replacement.len();
+ 10141	        self.composer.update(cx, |bar, cx| {
+ 10142	            bar.editor().update(cx, |input, cx| {
+ 10143	                let mut next = Draft::new(&draft);
+ 10144	                next.select_to(caret, false);
+ 10145	                input.set_draft(next, cx);
+ 10146	            });
+ 10147	        });
+ 10148	    }
+ 10149	
+ 10150	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+ 10151	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 10152	            return;
+ 10153	        };
+ 10154	        if clear_draft {
+ 10155	            self.composer.update(cx, |bar, cx| {
+ 10156	                bar.editor().update(cx, |input, cx| {
+ 10157	                    input.set_draft(Draft::new(""), cx);
+ 10158	                });
+ 10159	            });
+ 10160	        }
+ 10161	        let runtime_entity = self.runtime.clone();
+ 10162	        cx.spawn(async move |_, cx| {
+ 10163	            if let Err(error) = session.command(line).await {
+ 10164	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 10165	                    runtime.error = Some(error.to_string());
+ 10166	                    cx.notify();
+ 10167	                });
+ 10168	            }
+ 10169	        })
+ 10170	        .detach();
+ 10171	    }
+ 10172	
+ 10173	    fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+ 10174	        let reference_menu = self.reference_menu.borrow().clone();
+ 10175	        if let Some(menu) = reference_menu {

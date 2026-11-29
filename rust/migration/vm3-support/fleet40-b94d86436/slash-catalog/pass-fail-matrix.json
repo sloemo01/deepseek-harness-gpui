@@ -1,0 +1,62 @@
+[
+  {
+    "surface": "trigger token detection (slash boundary, URLs, whitespace)",
+    "status": "pass",
+    "evidence": "Rust ui-input-trigger mod.rs:445-517 mirrors oracle core/detect.ts:13-76 in static control flow."
+  },
+  {
+    "surface": "inline position hides input/claim commands",
+    "status": "pass",
+    "evidence": "Rust main.rs:10777-10780; oracle service.ts:250."
+  },
+  {
+    "surface": "empty-query usage ordering for present host rows",
+    "status": "partial",
+    "evidence": "Rust main.rs:10822-10838 implements file/goal/plan/feedback then compact/permission/model/export ranks, but file/model cannot be produced and skill grouping differs."
+  },
+  {
+    "surface": "typed query searches name/label and excludes description",
+    "status": "partial",
+    "evidence": "keys match at Rust main.rs:10815-10818 vs oracle service.ts:251, but ranking fails SLASH-CATALOG-006."
+  },
+  {
+    "surface": "empty/no-match menu closure",
+    "status": "pass-with-residual",
+    "evidence": "Rust main.rs:16518-16521 returns no overlay when combined rows are empty; oracle auto-closes all-empty groups. Residual: independent generation semantics fail SLASH-CATALOG-010."
+  },
+  {
+    "surface": "loading skeleton presence",
+    "status": "partial",
+    "evidence": "Two skeleton bars exist in both, Rust main.rs:10855-10866 vs oracle MenuView.tsx:147-152; group independence fails."
+  },
+  {
+    "surface": "catalog contents: host + skill + client contributions",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-001,005."
+  },
+  {
+    "surface": "canonical built-in recognition",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-003."
+  },
+  {
+    "surface": "icons",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-007."
+  },
+  {
+    "surface": "blocked/frozen state handling",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-008."
+  },
+  {
+    "surface": "popupSelect empty/error/retry/confirmation states",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-002,011."
+  },
+  {
+    "surface": "runtime visual comparison",
+    "status": "not-run",
+    "evidence": "No fresh build manifest/binary existed; no screenshot used as evidence."
+  }
+]

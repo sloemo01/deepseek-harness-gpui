@@ -1,0 +1,21 @@
+   286	/// Assistant row payload.
+   287	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   288	#[serde(rename_all = "camelCase")]
+   289	pub struct BrowserAssistantRow {
+   290	    pub key: String,
+   291	    pub anchor_seq: f64,
+   292	    pub time: f64,
+   293	    pub turn: u32,
+   294	    pub step: u32,
+   295	    pub status: String,
+   296	    pub blocks: Vec<BrowserAssistantBlock>,
+   297	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   298	    pub usage: Option<Value>,
+   299	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   300	    pub provider_metadata: Option<ProviderMetadata>,
+   301	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   302	    pub request_config: Option<Value>,
+   303	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   304	    pub timing: Option<BrowserAssistantTiming>,
+   305	    pub interrupted: bool,
+   306	}
