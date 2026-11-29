@@ -15596,7 +15596,7 @@ fn scroll_composer_menu_selection() {
 fn ComposerInputMenu(state: ShellState) -> impl IntoView {
     view! {
       <Show when=move || state.composer_menu.get().is_some()>
-        <div class="it-root" data-input-trigger-menu>{move || state.composer_menu.get().map(|menu| {
+        <div class="it-root" data-input-trigger-menu><div class="it-material" aria-hidden="true"></div>{move || state.composer_menu.get().map(|menu| {
           let active_id = menu.items.get(menu.highlight).map(|row| format!("composer-menu-{}", row.name));
           view! { <div class="it-viewport" role="listbox" aria-label=copy_value(&state.locale.get(), "slash.menu:suggestions.aria") aria-activedescendant=active_id>
             {menu.pending.then(|| view! { <div class="it-row it-pending"><span class="it-title">{copy_value(&state.locale.get(), "slash.menu:loading")}</span></div> })}
@@ -15604,7 +15604,10 @@ fn ComposerInputMenu(state: ShellState) -> impl IntoView {
               let item = row.clone();
               let selected = index == menu.highlight;
               view! { <>
-                {(index == 0 || menu.items.get(index - 1).and_then(|previous| previous.section.clone()) != item.section).then(|| item.section.clone().map(|section| view! { <div class="it-sectionTitle" role="presentation">{section}</div> }))}
+                {(index == 0 || menu.items.get(index - 1).and_then(|previous| previous.section.clone()) != item.section).then(|| item.section.clone().map(|section| {
+                  let group = section == copy_value(&state.locale.get(), "slash.menu:skill");
+                  view! { <div class=if group { "it-groupTitle" } else { "it-sectionTitle" } role="presentation">{section}</div> }
+                }))}
                 <button type="button" id=format!("composer-menu-{}", item.name) class=if selected { "it-row it-rowSelected" } else { "it-row" } role="option" aria-selected=selected.to_string() on:mousemove=move |_| state.composer_menu.update(|current| {
                   if let Some(current) = current { current.highlight = index; }
                 }) on:mousedown=move |event| {
