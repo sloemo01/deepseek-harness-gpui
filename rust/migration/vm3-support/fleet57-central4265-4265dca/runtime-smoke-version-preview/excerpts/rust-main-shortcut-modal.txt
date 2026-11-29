@@ -1,0 +1,32 @@
+9343:     fn shortcut_modal(&self, cx: &App) -> Option<String> {
+9344:         if self.account_ui.read(cx).overlay_blocks_shell() {
+9345:             return Some("other".to_owned());
+9346:         }
+9347:         self.settings_state.open.then(|| "settings".to_owned())
+9348:     }
+9349: 
+9350:     fn shortcut_region(&self, window: &Window, cx: &App) -> ShortcutRegion {
+9351:         if self.terminal_focus.contains_focused(window, cx) {
+9352:             return ShortcutRegion::Terminal;
+9353:         }
+9354:         let composer_focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+9355:         if composer_focus.contains_focused(window, cx)
+9356:             || self.operation_focus.contains_focused(window, cx)
+9357:         {
+9358:             return ShortcutRegion::Editable;
+9359:         }
+9360:         ShortcutRegion::Page
+9361:     }
+9362: 
+9363:     fn shortcut_context(
+9364:         &self,
+9365:         source: ShortcutSource,
+9366:         window: &Window,
+9367:         cx: &App,
+9368:     ) -> ShortcutContext {
+9369:         ShortcutContext {
+9370:             source: Some(source),
+9371:             region: self.shortcut_region(window, cx),
+9372:             modal: self.shortcut_modal(cx),
+9373:             target: None,
+9374:         }

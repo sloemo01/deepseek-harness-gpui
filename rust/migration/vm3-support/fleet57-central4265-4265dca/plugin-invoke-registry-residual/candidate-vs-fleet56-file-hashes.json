@@ -1,0 +1,178 @@
+[
+  {
+    "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+    "byte_identical_to_fleet56_candidate": true,
+    "fleet56": {
+      "commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "bytes": 14177,
+      "exists": true
+    },
+    "fleet57": {
+      "commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "bytes": 14177,
+      "exists": true
+    }
+  },
+  {
+    "path": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+    "byte_identical_to_fleet56_candidate": true,
+    "fleet56": {
+      "commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "sha256": "b6309ca75c1c6fefc12c2f8be674d8d489d8a73daaa986bf8936e0605ec43102",
+      "bytes": 42299,
+      "exists": true
+    },
+    "fleet57": {
+      "commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "sha256": "b6309ca75c1c6fefc12c2f8be674d8d489d8a73daaa986bf8936e0605ec43102",
+      "bytes": 42299,
+      "exists": true
+    }
+  },
+  {
+    "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+    "byte_identical_to_fleet56_candidate": false,
+    "fleet56": {
+      "commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "sha256": "92f125b54b75566357baee400ad9d4b4de95f1c8e76025b5c826135cd81d8664",
+      "bytes": 345652,
+      "exists": true
+    },
+    "fleet57": {
+      "commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "sha256": "612dbe4d80dc352a50a4fbcd6a81906e409beb9f0d72d682253d1ced32d57bc9",
+      "bytes": 348512,
+      "exists": true
+    }
+  },
+  {
+    "path": "rust/crates/core/tools/src/units/u022a/js_mirror.rs",
+    "byte_identical_to_fleet56_candidate": true,
+    "fleet56": {
+      "commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "sha256": "18b88c4ebf0052e4602ca36c3a16511192b4db495ae2883b3f1ee847ac2ce4da",
+      "bytes": 43895,
+      "exists": true
+    },
+    "fleet57": {
+      "commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "sha256": "18b88c4ebf0052e4602ca36c3a16511192b4db495ae2883b3f1ee847ac2ce4da",
+      "bytes": 43895,
+      "exists": true
+    }
+  },
+  {
+    "path": "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs",
+    "byte_identical_to_fleet56_candidate": true,
+    "fleet56": {
+      "commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "sha256": "592fc71d1cfb5f123b5ff13d9081722e81f1182bb1326fb9de075ccdd18595cf",
+      "bytes": 26012,
+      "exists": true
+    },
+    "fleet57": {
+      "commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "sha256": "592fc71d1cfb5f123b5ff13d9081722e81f1182bb1326fb9de075ccdd18595cf",
+      "bytes": 26012,
+      "exists": true
+    }
+  },
+  {
+    "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "byte_identical_to_fleet56_candidate": true,
+    "fleet56": {
+      "commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "sha256": "f74103d866a68f75cf92a582969a2e40a5f2efae018ca1071ddfb093ec0becf3",
+      "bytes": 111920,
+      "exists": true
+    },
+    "fleet57": {
+      "commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "sha256": "f74103d866a68f75cf92a582969a2e40a5f2efae018ca1071ddfb093ec0becf3",
+      "bytes": 111920,
+      "exists": true
+    }
+  },
+  {
+    "path": "rust/crates/client/ui-chat/src/units/u126a/commands.rs",
+    "byte_identical_to_fleet56_candidate": true,
+    "fleet56": {
+      "commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "sha256": "f61c6e709d292c6932861c8cee35a315a1475422c9eab700971fde6b8559e530",
+      "bytes": 13738,
+      "exists": true
+    },
+    "fleet57": {
+      "commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "sha256": "f61c6e709d292c6932861c8cee35a315a1475422c9eab700971fde6b8559e530",
+      "bytes": 13738,
+      "exists": true
+    }
+  },
+  {
+    "path": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml",
+    "byte_identical_to_fleet56_candidate": true,
+    "fleet56": {
+      "commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+      "bytes": 7294,
+      "exists": true
+    },
+    "fleet57": {
+      "commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+      "bytes": 7294,
+      "exists": true
+    }
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "byte_identical_to_fleet56_candidate": true,
+    "fleet56": {
+      "commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+      "bytes": 423470,
+      "exists": true
+    },
+    "fleet57": {
+      "commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+      "bytes": 423470,
+      "exists": true
+    }
+  },
+  {
+    "path": "rust/apps/dsh/src/desktop.rs",
+    "byte_identical_to_fleet56_candidate": false,
+    "fleet56": {
+      "commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "sha256": "664aa1b5a6b32d61bdffccb40b99c15be30052211973c19f88d5768f50e29faf",
+      "bytes": 18482,
+      "exists": true
+    },
+    "fleet57": {
+      "commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "sha256": "025dd1a0a7f36ab53c9169174a016bc4214869e276c44ca2e7d959cbcffc7c2e",
+      "bytes": 18688,
+      "exists": true
+    }
+  },
+  {
+    "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+    "byte_identical_to_fleet56_candidate": false,
+    "fleet56": {
+      "commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "sha256": "8dbd8c04fdf2cb5c48e679d9ceb360f5f6f6f8d9bb76a38149a5fb7f58ee0ee7",
+      "bytes": 75211,
+      "exists": true
+    },
+    "fleet57": {
+      "commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "sha256": "bd39a2fbf3fce965ea9983663b859e5effef54c43835e91425837e466ddc10e0",
+      "bytes": 76254,
+      "exists": true
+    }
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "generated_at": "2026-11-29T13:59:01.860576Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "status": "blocked-lock",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "started_utc": "2026-11-29T13:48:23.012819Z",
+  "visual_checks": [
+    {
+      "id": "workspace-hover-leading-and-actions",
+      "status": "not-run-blocked-lock",
+      "confirms_defect": null,
+      "note": "No GUI process was launched because /tmp/dsh57-runtime-lock remained owned by other fleet57 lanes for the full 600 second acquisition window."
+    },
+    {
+      "id": "session-hover-action-strip",
+      "status": "not-run-blocked-lock",
+      "confirms_defect": null,
+      "note": "Same lock blockage; exact-source display-none/visibility-only predicates nevertheless prove the defect mechanically."
+    }
+  ],
+  "lock_timeout": "600s",
+  "screenshot_metadata": {},
+  "runtime_results": "logs/runtime-results.json"
+}

@@ -1,0 +1,166 @@
+diff --git a/rust/crates/api/session-controller/src/units/u002/projection_publication.rs b/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
+index 4b0750c85..6a8ae2ec8 100644
+--- a/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
++++ b/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
+@@ -411,160 +411,161 @@ impl SessionProjectionPublication {
+         let subscription =
+             self.runtime
+                 .registry()
+                 .on_event_change(Box::new(move |token, changes, seq| {
+                     let Some(runtime) = runtime.upgrade() else {
+                         return;
+                     };
+                     let Some(facade) = facade_for_token(runtime.as_ref(), token) else {
+                         return;
+                     };
+                     if facade.session().id().as_str() == wanted {
+                         input.append((seq, projection_changes(changes)));
+                     }
+                 }));
+         let registry = self.runtime.registry().clone();
+         buffer.own(move || registry.remove_on_event_change(subscription));
+         buffer
+     }
+ }
+ 
+ impl Drop for SessionProjectionPublication {
+     fn drop(&mut self) {
+         self.runtime
+             .registry()
+             .remove_on_event_change(self.subscription);
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::units::u002::wire::SessionControlFrame;
+     use dsh_core::events::SESSION_FORMAT_VERSION;
+     use dsh_core::ids::SessionId;
+     use dsh_core::session_header::SessionHeader;
+     use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
+     use dsh_prelude::serde_json::json;
+ 
+     fn header(id: &str) -> SessionHeader {
+         SessionHeader {
+             version: SESSION_FORMAT_VERSION,
+             id: SessionId::from(id),
+             created_at: 1_000,
+             is_seeded: false,
+             cwd: None,
+             parent_session: None,
+             origin: None,
+             delegation_depth: None,
+             agent_preset: None,
+         }
+     }
+ 
+     fn input(kind: &str, data: Value) -> SessionEventInput {
+         SessionEventInput {
+             kind: kind.to_owned(),
+             data,
+             surface_op: Some(json!("append")),
+             source_event_seqs: None,
+             ignorable: None,
+             time: Some(2_000),
+         }
+     }
+ 
+     #[test]
+     fn shipped_composition_registers_all_publication_folds() {
+         let runtime = SessionProjectionRuntime::new();
+         let keys = register_shipped_projection_units(runtime.as_ref()).expect("register");
+         assert_eq!(
+             keys,
+             vec![
+                 "workingDirectory",
+                 "todos",
+                 "turnOutline",
+                 "sessionStats",
+                 "timeline",
+                 "tokenMeasurement",
+                 "tokenUsage",
+                 "contextPressure",
+                 "contextBreakdown",
+                 "sessionListMetadata",
++                "title",
+                 "modelSelection"
+             ]
+         );
+     }
+ 
+     #[test]
+     fn control_baseline_and_frames_publish_registered_projection_values() {
+         let runtime = SessionProjectionRuntime::new();
+         register_shipped_projection_units(runtime.as_ref()).expect("register");
+         let session = LiveSession::new(header("publication-session"), Vec::new()).expect("session");
+         runtime.attach_retained(&session);
+         let publication = SessionProjectionPublication::new(runtime.clone());
+         let mut control = publication.controller().control();
+ 
+         let baseline = control.try_recv().expect("baseline");
+         let SessionControlFrame::Baseline { value } = baseline else {
+             panic!("first control frame must be baseline");
+         };
+         let values = &value.projections["publication-session"].values;
+         for key in [
+             "todos",
+             "turnOutline",
+             "sessionStats",
+             "timeline",
+             "tokenUsage",
+             "sessionListMetadata",
+             "modelSelection",
+         ] {
+             assert!(values.contains_key(key), "missing baseline key {key}");
+         }
+ 
+         let appended = session
+             .append(input(
+                 "user/message",
+                 json!({
+                     "id": "u1",
+                     "role": "user",
+                     "source": { "kind": "user" },
+                     "content": [{ "type": "text", "text": "hello" }]
+                 }),
+             ))
+             .expect("append");
+         let frame = control.try_recv().expect("projection frame");
+         let SessionControlFrame::Projection {
+             session_id,
+             seq,
+             changes,
+         } = frame
+         else {
+             panic!("second control frame must be projection");
+         };
+         assert_eq!(session_id, "publication-session");
+         assert_eq!(seq, 0);
+         assert!(
+             changes
+                 .iter()
+                 .any(|change| change.key == "sessionListMetadata")
+         );
+         let hints = publication
+             .summary_hints("publication-session")
+             .expect("live summary hints");
+         assert_eq!(hints.kind, ProjectionHintKind::Sequenced);
+         assert_eq!(hints.as_of_seq, 0);
+         assert_eq!(
+             hints.values["sessionListMetadata"]["lastPromptAt"],
+             json!(appended.time)
+         );
+     }
+ 
+     #[test]
+     fn detach_removes_facade_and_projection_state() {
+         let runtime = SessionProjectionRuntime::new();
+         register_shipped_projection_units(runtime.as_ref()).expect("register");
+         let session = LiveSession::new(header("detach-session"), Vec::new()).expect("session");
+         runtime.attach_retained(&session);
+         let facade = runtime.facade_of(&session.id()).expect("facade");
+         runtime.detach(&session.id());
+         assert!(runtime.facade_of(&session.id()).is_none());
+         assert!(
+             !runtime.registry().has_session(facade.as_ref()),

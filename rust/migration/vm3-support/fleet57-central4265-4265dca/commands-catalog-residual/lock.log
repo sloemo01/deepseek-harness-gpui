@@ -1,0 +1,3 @@
+{"type": "stale_lock_removed_after_owner_process_verified_dead", "at": "2026-11-29T14:02:00.155273Z", "lock": "/tmp/dsh57-runtime-lock", "entries": {"pid": "28829\n"}, "pid": 28829, "ps_output": "", "active_owner_process": false, "rationale": "owner file absent and recorded pid process absent; abandoned incomplete mkdir lock, not an active lane lock", "removed_stale_lock": true}
+2026-11-29T14:02:20.668442Z acquired runtime lock pid=32046
+2026-11-29T14:02:34.871843Z validation rc=2; releasing lock if still owned

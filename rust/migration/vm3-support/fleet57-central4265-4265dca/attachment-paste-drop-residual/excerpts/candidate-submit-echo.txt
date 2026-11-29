@@ -1,0 +1,178 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f
+# rust/apps/dsh-gpui/src/main.rs:13270-13445
+13270:             .retain(|attachment| !attachment.ready());
+13271:         if self.composer_attachments.len() != before {
+13272:             self.sync_composer_attachment_view(cx);
+13273:         }
+13274:     }
+13275: 
+13276:     fn composer_uploads_pending(&self) -> bool {
+13277:         self.composer_attachments.iter().any(|attachment| {
+13278:             attachment.uploading
+13279:                 || (!attachment.inline
+13280:                     && attachment.receipt_id.is_none()
+13281:                     && attachment.failure.is_some())
+13282:         })
+13283:     }
+13284: 
+13285:     fn composer_prompt_attachment_parts(&self) -> Vec<NativePromptAttachmentPart> {
+13286:         self.composer_attachments
+13287:             .iter()
+13288:             .filter(|attachment| attachment.ready())
+13289:             .map(|attachment| {
+13290:                 if attachment.inline {
+13291:                     NativePromptAttachmentPart::InlineImage {
+13292:                         path: attachment.path.clone(),
+13293:                         media_type: attachment
+13294:                             .media_type
+13295:                             .clone()
+13296:                             .unwrap_or_else(|| "image/png".to_owned()),
+13297:                         name: Some(attachment.name.clone()),
+13298:                     }
+13299:                 } else {
+13300:                     NativePromptAttachmentPart::Receipt(
+13301:                         attachment.receipt_id.clone().unwrap_or_default(),
+13302:                     )
+13303:                 }
+13304:             })
+13305:             .collect()
+13306:     }
+13307: 
+13308:     fn composer_draft_text(&self, cx: &App) -> String {
+13309:         self.composer
+13310:             .read(cx)
+13311:             .editor()
+13312:             .read(cx)
+13313:             .draft()
+13314:             .text()
+13315:             .to_owned()
+13316:     }
+13317: 
+13318:     fn steer_composer_queue(&mut self, cx: &mut Context<Self>) {
+13319:         let (running, subagent, session, queued) = match self.runtime.read(cx).session.as_ref() {
+13320:             Some(session) => {
+13321:                 let snapshot = session.snapshot();
+13322:                 let queued = session
+13323:                     .projections
+13324:                     .get("inbox")
+13325:                     .map(|inbox| decode_inbox_projection(&inbox).next_turn)
+13326:                     .unwrap_or_default();
+13327:                 (
+13328:                     snapshot.running,
+13329:                     snapshot.subagent,
+13330:                     Some(session.clone()),
+13331:                     queued,
+13332:                 )
+13333:             }
+13334:             None => (false, None, None, Vec::new()),
+13335:         };
+13336:         let steering_available = composer_steering_available(subagent.as_ref());
+13337:         if !running || !steering_available || queued.is_empty() {
+13338:             return;
+13339:         }
+13340:         let Some(session) = session else { return };
+13341:         let runtime_entity = self.runtime.clone();
+13342:         let steer_failed_text = cx.t(ns::CONVERSATION, "queue.steerFailed").to_string();
+13343:         cx.spawn(async move |_, cx| {
+13344:             for item in queued {
+13345:                 match session
+13346:                     .update_queue(api::MessageId::from(item.id), api::QueueAction::Steer)
+13347:                     .await
+13348:                 {
+13349:                     Ok(_) => continue,
+13350:                     Err(error)
+13351:                         if error.code == "session/steer-unavailable"
+13352:                             || error.code == "session/queue-item-not-found" =>
+13353:                     {
+13354:                         return;
+13355:                     }
+13356:                     Err(_) => {
+13357:                         let _ = runtime_entity.update(cx, |runtime, cx| {
+13358:                             runtime.error = Some(steer_failed_text.clone());
+13359:                             cx.notify();
+13360:                         });
+13361:                         return;
+13362:                     }
+13363:                 }
+13364:             }
+13365:         })
+13366:         .detach();
+13367:     }
+13368: 
+13369:     fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
+13370:         let draft_text = self.composer_draft_text(cx);
+13371:         let (running, subagent) = match self.runtime.read(cx).session.as_ref() {
+13372:             Some(session) => {
+13373:                 let snapshot = session.snapshot();
+13374:                 (snapshot.running, snapshot.subagent)
+13375:             }
+13376:             None => (false, None),
+13377:         };
+13378:         let steering_available = composer_steering_available(subagent.as_ref());
+13379:         if accelerated && draft_text.trim().is_empty() {
+13380:             self.steer_composer_queue(cx);
+13381:             return;
+13382:         }
+13383:         let preferred = busy_enter_preference(self.setting("ui-conversation", "busyEnter"));
+13384:         let gesture = if accelerated {
+13385:             ComposerSubmitGesture::Accelerated
+13386:         } else {
+13387:             ComposerSubmitGesture::Enter
+13388:         };
+13389:         let input_mode = resolve_submit_mode(preferred, running, gesture, steering_available);
+13390:         self.submit_composer_admission(draft_text, input_mode, cx);
+13391:     }
+13392: 
+13393:     fn submit_composer_admission(
+13394:         &mut self,
+13395:         draft_text: String,
+13396:         input_mode: InputSubmitMode,
+13397:         cx: &mut Context<Self>,
+13398:     ) {
+13399:         if self.composer_submitting {
+13400:             return;
+13401:         }
+13402:         if self.composer_uploads_pending() {
+13403:             let text = cx.t(ns::CONVERSATION, "file.stillUploading").to_string();
+13404:             self.runtime.update(cx, |runtime, cx| {
+13405:                 runtime.error = Some(text);
+13406:                 cx.notify();
+13407:             });
+13408:             return;
+13409:         }
+13410:         let attachment_parts = self.composer_prompt_attachment_parts();
+13411:         let Some(body) = composer_submission_body(&draft_text).or(if attachment_parts.is_empty() {
+13412:             None
+13413:         } else {
+13414:             Some(String::new())
+13415:         }) else {
+13416:             return;
+13417:         };
+13418:         let echo_attachments = self
+13419:             .composer_attachments
+13420:             .iter()
+13421:             .filter(|attachment| attachment.ready())
+13422:             .map(|attachment| {
+13423:                 if attachment.image {
+13424:                     api::PendingSubmissionAttachment::Image(api::session::PendingSubmissionImage {
+13425:                         preview_url: attachment.path.to_string_lossy().to_string(),
+13426:                         name: Some(attachment.name.clone()),
+13427:                         width: None,
+13428:                         height: None,
+13429:                     })
+13430:                 } else {
+13431:                     api::PendingSubmissionAttachment::File(api::FileAttachmentRef {
+13432:                         id: attachment.receipt_id.clone().unwrap_or_default(),
+13433:                         name: Some(attachment.name.clone()),
+13434:                         media_type: attachment.media_type.clone(),
+13435:                         bytes: attachment.bytes,
+13436:                     })
+13437:                 }
+13438:             })
+13439:             .collect();
+13440:         let prompt_mode = composer_prompt_mode(input_mode);
+13441:         let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+13442:         let on_accept: api::session::AcceptCallback = Arc::new(move || {
+13443:             let _ = accept_tx.send(());
+13444:         });
+13445:         let submission = self.runtime.update(cx, |runtime, _| {

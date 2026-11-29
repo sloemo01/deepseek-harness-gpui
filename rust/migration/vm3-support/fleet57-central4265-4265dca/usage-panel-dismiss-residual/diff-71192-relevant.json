@@ -1,0 +1,101 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "compared_at": "2026-11-29T13:51:00.461528Z",
+  "files": [
+    {
+      "candidate_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+      "fleet56_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+      "label": "usage.rs",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/usage.rs",
+      "whole_file_equal": true
+    },
+    {
+      "candidate_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+      "fleet56_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+      "label": "turn_tail.rs",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs",
+      "whole_file_equal": true
+    },
+    {
+      "candidate_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+      "fleet56_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+      "label": "controls.rs",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/controls.rs",
+      "whole_file_equal": true
+    },
+    {
+      "candidate_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "fleet56_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "label": "format.rs",
+      "path": "rust/crates/client/ui-core/src/chat/format.rs",
+      "whole_file_equal": true
+    },
+    {
+      "candidate_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "fleet56_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "label": "u115a-view.rs",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "whole_file_equal": true
+    },
+    {
+      "candidate_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "fleet56_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "label": "main.rs",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "whole_file_equal": true
+    }
+  ],
+  "fleet56_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "main_blocks": [
+    {
+      "block": "close_drawer_surface",
+      "candidate_bytes": 838,
+      "candidate_sha256": "bc36b2f2854090b3b5c1f940b4bafdb3fc3614cadcf631eea5713cbc651c65e6",
+      "exact_equal": true,
+      "fleet56_bytes": 838,
+      "fleet56_sha256": "bc36b2f2854090b3b5c1f940b4bafdb3fc3614cadcf631eea5713cbc651c65e6"
+    },
+    {
+      "block": "close_stats_popover_on_escape",
+      "candidate_bytes": 331,
+      "candidate_sha256": "a88b95084996569b08a956d84df7c78a89cac603969b303ec8efc35447e0fb05",
+      "exact_equal": true,
+      "fleet56_bytes": 331,
+      "fleet56_sha256": "a88b95084996569b08a956d84df7c78a89cac603969b303ec8efc35447e0fb05"
+    },
+    {
+      "block": "detailed_mode_projection",
+      "candidate_bytes": 413,
+      "candidate_sha256": "7d96408c3d3b3befcb4d39e29f82a668127c81e7f3bae341e2cdff7af2afacc6",
+      "exact_equal": true,
+      "fleet56_bytes": 413,
+      "fleet56_sha256": "7d96408c3d3b3befcb4d39e29f82a668127c81e7f3bae341e2cdff7af2afacc6"
+    },
+    {
+      "block": "escape_key_down",
+      "candidate_bytes": 310,
+      "candidate_sha256": "cb173b799531fd2a6ab9c0a3c7ef28413c21f74b1551a92309fea5964f193d01",
+      "exact_equal": true,
+      "fleet56_bytes": 310,
+      "fleet56_sha256": "cb173b799531fd2a6ab9c0a3c7ef28413c21f74b1551a92309fea5964f193d01"
+    },
+    {
+      "block": "root_key_mouse_wiring",
+      "candidate_bytes": 1110,
+      "candidate_sha256": "2beba82ae34e7602a64fef5bc3c7dcbd8e2d9cb81780e1fe95c5f3bb7299262e",
+      "exact_equal": true,
+      "fleet56_bytes": 1110,
+      "fleet56_sha256": "2beba82ae34e7602a64fef5bc3c7dcbd8e2d9cb81780e1fe95c5f3bb7299262e"
+    },
+    {
+      "block": "usage_toggle",
+      "candidate_bytes": 1056,
+      "candidate_sha256": "63e81c360ebacdf3cf4ddd75eb1c7f821ed6e2227f3b08ccc8cb0ee5b943fe28",
+      "exact_equal": true,
+      "fleet56_bytes": 1056,
+      "fleet56_sha256": "63e81c360ebacdf3cf4ddd75eb1c7f821ed6e2227f3b08ccc8cb0ee5b943fe28"
+    }
+  ],
+  "note": "All comparisons use immutable git objects at exact commits. Empty relevant diff means post-fleet56 candidate changes do not touch usage panel content/timing/click/dismissal implementation.",
+  "overall_relevant_diff_empty": true
+}

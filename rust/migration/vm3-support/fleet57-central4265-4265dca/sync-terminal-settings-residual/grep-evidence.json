@@ -1,0 +1,402 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "blocks": [
+    {
+      "path": "rust/apps/dsh-gpui/src/remote.rs",
+      "terms": {
+        "failed": [
+          {
+            "line": 45,
+            "text": "format!(\"Host transport failed: {error}\"),"
+          },
+          {
+            "line": 129,
+            "text": "\"Host unary {endpoint} failed with HTTP {}\","
+          },
+          {
+            "line": 573,
+            "text": "workspace_transport_failure(format!(\"Host transport failed: {error}\"))"
+          },
+          {
+            "line": 652,
+            "text": "Err(_) => workspace_transport_failure(\"Remote workspace stream failed\"),"
+          },
+          {
+            "line": 687,
+            "text": "failed: StreamFailureListener,"
+          },
+          {
+            "line": 698,
+            "text": "failed: StreamFailureListener,"
+          },
+          {
+            "line": 705,
+            "text": "failed,"
+          },
+          {
+            "line": 841,
+            "text": "failure(\"gateway/internal\", \"Remote stream failed\")"
+          },
+          {
+            "line": 953,
+            "text": "failed: StreamFailureListener,"
+          },
+          {
+            "line": 955,
+            "text": "NativeSessionEventStream::new(self.client.clone(), address, publish, failed)"
+          },
+          {
+            "line": 1074,
+            "text": ".map_err(|error| format!(\"gateway/internal: Remote stream request failed: {error}\"))?;"
+          },
+          {
+            "line": 1078,
+            "text": "format!(\"gateway/carrier-lost: Remote stream connect failed: {error}\")"
+          },
+          {
+            "line": 1101,
+            "text": "\"gateway/carrier-lost: Remote stream open failed: {error}\""
+          },
+          {
+            "line": 1119,
+            "text": "let _ = output.send(Err(format!(\"gateway/carrier-lost: Remote stream read failed: {error}\"))).await;"
+          },
+          {
+            "line": 1150,
+            "text": "let _ = output.send(Err(format!(\"gateway/result-invalid: Remote stream item failed to decode: {error}\"))).await;"
+          },
+          {
+            "line": 1158,
+            "text": "let text = error.get(\"message\").and_then(Value::as_str).unwrap_or(\"Remote stream failed\");"
+          },
+          {
+            "line": 1172,
+            "text": "let _ = output.send(Err(format!(\"gateway/input-invalid: Remote uplink item failed to encode: {error}\"))).await;"
+          },
+          {
+            "line": 1178,
+            "text": "let _ = output.send(Err(format!(\"gateway/carrier-lost: Remote uplink write failed: {error}\"))).await;"
+          },
+          {
+            "line": 1490,
+            "text": "| \"failed\""
+          },
+          {
+            "line": 1774,
+            "text": "failure(\"gateway/internal\", \"Remote control stream failed\")"
+          },
+          {
+            "line": 1798,
+            "text": "eprintln!(\"dsh-gpui: session control stream generation failed: {error}\");"
+          }
+        ],
+        "restart": [
+          {
+            "line": 900,
+            "text": "fn restart(&self) {"
+          },
+          {
+            "line": 906,
+            "text": "// by dispose; a restarted generation replaces the task but shares the"
+          }
+        ],
+        "buffer_older": [
+          {
+            "line": 894,
+            "text": "fn buffer_older(&self, _entries: Vec<SessionEventLikeEntry>, _first_seq: i64, _has_more: bool) {"
+          }
+        ],
+        "session/follow carrier disconnected": [
+          {
+            "line": 857,
+            "text": "let error = failure(\"gateway/internal\", \"session/follow carrier disconnected\");"
+          }
+        ],
+        "task.abort": [
+          {
+            "line": 562,
+            "text": "self.task.abort();"
+          },
+          {
+            "line": 933,
+            "text": "task.abort();"
+          },
+          {
+            "line": 1405,
+            "text": "self.task.abort();"
+          },
+          {
+            "line": 1711,
+            "text": "self.task.abort();"
+          }
+        ],
+        "subscribe()": [
+          {
+            "line": 880,
+            "text": "self.stop.subscribe(),"
+          },
+          {
+            "line": 916,
+            "text": "self.stop.subscribe(),"
+          }
+        ],
+        "reconnect": [
+          {
+            "line": 521,
+            "text": "/// Owns one reconnecting `workspace/follow` stream generation chain. Dropping"
+          },
+          {
+            "line": 908,
+            "text": "// reconnect generation replacement."
+          },
+          {
+            "line": 1358,
+            "text": "/// Bounded, explicitly owned reconnecting account stream. The watch channel in"
+          },
+          {
+            "line": 1678,
+            "text": "/// Owns the reconnecting `session/control` stream generation chain feeding"
+          }
+        ]
+      }
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/assistant_stream.rs",
+      "terms": {
+        "revision": [],
+        "expected": [
+          {
+            "line": 230,
+            "text": "let expected_type = match event_type {"
+          },
+          {
+            "line": 234,
+            "text": "if entry.event_type != expected_type {"
+          }
+        ]
+      }
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "terms": {
+        "resetConnected": [],
+        "resetGeneration": [],
+        "reasoningEffort": [
+          {
+            "line": 6880,
+            "text": "\"reasoningEffort\": selection.reasoning_effort,"
+          }
+        ],
+        "settings/document-updated": [
+          {
+            "line": 3435,
+            "text": "\"settings/document-updated\" => {"
+          },
+          {
+            "line": 3436,
+            "text": "(\"settings/document-updated\", settings_invalidation_pending)"
+          },
+          {
+            "line": 7095,
+            "text": "| \"settings/document-updated\""
+          },
+          {
+            "line": 7146,
+            "text": "} else if matches!(name, \"llm/adapters-updated\" | \"settings/document-updated\") {"
+          },
+          {
+            "line": 7265,
+            "text": "\"settings/document-updated\" => {"
+          }
+        ],
+        "connection/reset": [
+          {
+            "line": 3404,
+            "text": "(\"connection/reset\", json!([])),"
+          },
+          {
+            "line": 7125,
+            "text": "} else if name == \"connection/reset\" {"
+          }
+        ],
+        "refresh_model_catalog": [
+          {
+            "line": 6381,
+            "text": "self.refresh_model_catalog(cx);"
+          },
+          {
+            "line": 6817,
+            "text": "fn refresh_model_catalog(&mut self, cx: &mut Context<Self>) {"
+          },
+          {
+            "line": 7099,
+            "text": "self.refresh_model_catalog(cx);"
+          }
+        ],
+        "request_settings_describe": [
+          {
+            "line": 6377,
+            "text": "self.request_settings_describe(cx);"
+          },
+          {
+            "line": 6476,
+            "text": "fn request_settings_describe(&mut self, cx: &mut Context<Self>) {"
+          },
+          {
+            "line": 6501,
+            "text": "this.request_settings_describe(cx);"
+          },
+          {
+            "line": 7250,
+            "text": "self.request_settings_describe(cx);"
+          },
+          {
+            "line": 7258,
+            "text": "self.request_settings_describe(cx);"
+          },
+          {
+            "line": 7268,
+            "text": "self.request_settings_describe(cx);"
+          },
+          {
+            "line": 7440,
+            "text": "self.request_settings_describe(cx);"
+          },
+          {
+            "line": 8530,
+            "text": "self.request_settings_describe(cx);"
+          },
+          {
+            "line": 8562,
+            "text": "self.request_settings_describe(cx);"
+          },
+          {
+            "line": 8587,
+            "text": "self.request_settings_describe(cx);"
+          },
+          {
+            "line": 9215,
+            "text": "self.request_settings_describe(cx);"
+          },
+          {
+            "line": 9329,
+            "text": "self.request_settings_describe(cx);"
+          }
+        ],
+        "ModelsSettingsStore::new": [
+          {
+            "line": 5600,
+            "text": "let models_store = ModelsSettingsStore::new("
+          }
+        ],
+        "build_models_store": []
+      }
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/questions.rs",
+      "terms": {
+        "attachWait": [],
+        "attach_wait": [],
+        "timed": [],
+        "callId": [
+          {
+            "line": 76,
+            "text": "event.request[\"callId\"].as_str().map(str::to_owned),"
+          }
+        ],
+        "approval/request": [],
+        "user-questions/request": [
+          {
+            "line": 64,
+            "text": "if event.event != \"user-questions/request\""
+          }
+        ],
+        "$events/result": [
+          {
+            "line": 68,
+            "text": "let _ = bridge.rpc_local_object(\"$events/result\", next).await;"
+          },
+          {
+            "line": 119,
+            "text": "if let Err(error) = bridge.rpc_local_object(\"$events/result\", args).await {"
+          }
+        ]
+      }
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/models_settings.rs",
+      "terms": {
+        "settings/document-updated": [],
+        "credentials/record-updated": [],
+        "credentials/reference-updated": [],
+        "llm/adapters-updated": [],
+        "connection/reset": [],
+        "ensure_loaded": [
+          {
+            "line": 2493,
+            "text": "pub(crate) fn ensure_loaded(&mut self, cx: &mut Context<Self>) {"
+          }
+        ]
+      }
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/models_host.rs",
+      "terms": {
+        "settings/document-updated": [
+          {
+            "line": 246,
+            "text": "\"settings/document-updated\""
+          }
+        ],
+        "credentials/record-updated": [
+          {
+            "line": 247,
+            "text": "| \"credentials/record-updated\""
+          }
+        ],
+        "credentials/reference-updated": [
+          {
+            "line": 248,
+            "text": "| \"credentials/reference-updated\""
+          }
+        ],
+        "llm/adapters-updated": [
+          {
+            "line": 249,
+            "text": "| \"llm/adapters-updated\""
+          }
+        ],
+        "ready": [
+          {
+            "line": 257,
+            "text": "let (base_url, cookie) = super::host_ready_metadata(backend)"
+          },
+          {
+            "line": 294,
+            "text": "Some(\"ready\") => {"
+          },
+          {
+            "line": 295,
+            "text": "// A ready event is the native connection/reset boundary: the Host"
+          }
+        ],
+        "spawn_invalidation_bridge": [
+          {
+            "line": 349,
+            "text": "fn spawn_invalidation_bridge(bridge: &HostBridge, store: &Arc<ModelsSettingsStore>) {"
+          },
+          {
+            "line": 514,
+            "text": "spawn_invalidation_bridge(&host.bridge, &store);"
+          }
+        ],
+        "refresh_if_loaded": [
+          {
+            "line": 238,
+            "text": "if let Some(load) = store.refresh_if_loaded() {"
+          }
+        ]
+      }
+    }
+  ]
+}

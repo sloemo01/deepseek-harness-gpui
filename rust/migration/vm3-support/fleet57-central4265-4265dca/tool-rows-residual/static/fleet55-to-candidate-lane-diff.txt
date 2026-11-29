@@ -1,0 +1,4 @@
+rust/apps/dsh-gpui/src/main.rs
+rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+rust/crates/client/ui-user-questions/src/units/u123c/contract.rs

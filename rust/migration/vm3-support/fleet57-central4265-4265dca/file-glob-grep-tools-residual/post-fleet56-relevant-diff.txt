@@ -1,0 +1,360 @@
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index b8a2b4afa..476e1bda6 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -8,40 +8,41 @@
+ use std::collections::{HashMap, VecDeque};
+ use std::path::Path;
+ use std::sync::{Arc, Mutex};
+ 
+ use dsh_credentials_authorization::units::u005b::{
+     AuthorizationError, AuthorizationInteraction, AuthorizationNotice, AuthorizationPrompt,
+     AuthorizationService, AuthorizationStatus,
+ };
+ use dsh_credentials_credentials::units::u007a::CredentialKey;
+ 
+ use crate::runtime_boot::PermissionPresetComposition;
+ use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRuntime};
+ use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+ use dsh_api_gateway::units::u001::protocol::REMOTE_EVENT_RESULT_ENDPOINT;
+ use dsh_api_gateway::units::u001::types::{
+     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
+ };
+ use dsh_api_remotes::units::u010b::events::{
+     AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
+ };
++use dsh_boot_app_boot::units::u093a::RemoteConnectionService;
+ use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
+ use dsh_core_agent::LiveAgentRegistry;
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+ use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+ use dsh_interaction_commands::units::u007c::CommandRuntime;
+ use dsh_interaction_permission_presets::units::u006b::{
+     ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
+     PermissionPresetsConfigFile, PermissionSession, SandboxMode,
+ };
+ use dsh_interaction_user_approval::units::u009c::ApprovalService;
+ use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+ use dsh_prelude::async_trait;
+ use dsh_prelude::serde_json::{Value, json};
+ use dsh_preset_agent_preset_registry::units::u103b::Registry as AgentPresetRegistry;
+ 
+ struct GatewayEndpoint {
+     endpoint: String,
+     gateway: Arc<TypertGatewayRuntime>,
+ }
+@@ -177,40 +178,91 @@ impl RemoteEndpoint for PluginManagerEndpoint {
+ /// service simply serves no such endpoints, matching the oracle where an
+ /// absent service has no Remote surface.
+ pub fn install_plugin_manager_remote(
+     router: &mut RpcRouter,
+     namespace: Arc<PluginManagerRemoteNamespace>,
+ ) -> anyhow::Result<()> {
+     for method in PluginManagerRemoteNamespace::METHODS {
+         let endpoint: &'static str = Box::leak(format!("pluginManager/{method}").into_boxed_str());
+         register(
+             router,
+             endpoint,
+             Arc::new(PluginManagerEndpoint {
+                 method,
+                 namespace: namespace.clone(),
+             }),
+         )?;
+     }
+     Ok(())
+ }
+ 
++enum RemoteConnectionMethod {
++    Status,
++    PairingRequests,
++}
++
++struct RemoteConnectionEndpoint {
++    service: Arc<RemoteConnectionService>,
++    method: RemoteConnectionMethod,
++}
++
++#[async_trait]
++impl RemoteEndpoint for RemoteConnectionEndpoint {
++    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
++        match self.method {
++            RemoteConnectionMethod::Status => {
++                let id = match payload.as_ref().and_then(|payload| payload.pointer("/args/id")) {
++                    None | Some(Value::Null) => None,
++                    Some(Value::String(id)) => Some(id.as_str()),
++                    Some(_) => return Err(RemoteFailure {
++                        code: "gateway/invalid-arguments".into(),
++                        message: "remoteConnection/status expects id to be a string or null".into(),
++                        details: Default::default(),
++                    }),
++                };
++                self.service.status(id).map(Some).map_err(|error| RemoteFailure {
++                    code: "remote-connection/deployment".into(),
++                    message: error.to_string(),
++                    details: Default::default(),
++                })
++            }
++            RemoteConnectionMethod::PairingRequests => Ok(Some(self.service.pairing_requests())),
++        }
++    }
++}
++
++pub(crate) fn install_remote_connection(
++    router: &mut RpcRouter,
++    service: Arc<RemoteConnectionService>,
++) -> anyhow::Result<()> {
++    for (endpoint, method) in [
++        ("remoteConnection/status", RemoteConnectionMethod::Status),
++        ("remoteConnection/pairingRequests", RemoteConnectionMethod::PairingRequests),
++    ] {
++        register(router, endpoint, Arc::new(RemoteConnectionEndpoint {
++            service: service.clone(),
++            method,
++        }))?;
++    }
++    Ok(())
++}
++
+ fn register(
+     router: &mut RpcRouter,
+     endpoint: &str,
+     target: Arc<dyn RemoteEndpoint>,
+ ) -> anyhow::Result<()> {
+     router
+         .register(endpoint, target)
+         .map_err(|error| anyhow::anyhow!("desktop host Remote registration failed: {error}"))
+ }
+ 
+ const AUTHORIZATION_MAX_ACTIVE: usize = 8;
+ const AUTHORIZATION_MAX_ATTEMPTS: usize = 16;
+ const AUTHORIZATION_MAX_NOTICES: usize = 16;
+ const AUTHORIZATION_TEXT_LIMIT: usize = 4096;
+ 
+ fn authorization_failure(code: &str, message: impl Into<String>) -> RemoteFailure {
+     RemoteFailure {
+         code: format!("authorization/{code}"),
+         message: message.into(),
+         details: Default::default(),
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+index 537129127..93594be99 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+@@ -1,79 +1,105 @@
+ use super::subagent_service::NativeSubagentService;
+ use dsh_cordis::js_bridge::NodeJsBridge;
+ use dsh_core_agent::LiveAgentRegistry;
+ use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
+ use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
+ use dsh_prelude::tokio;
++use dsh_sandbox_sandbox_policy::units::u106c::service::{ComposedSandboxPolicy, SandboxPolicyService};
+ use std::sync::Arc;
+ 
+ /// Mirrorable facts for one live agent. `parentSessionId`/`cwd` are the
+ /// session-header facts plugin code reads synchronously in the oracle.
+ fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::Value {
+     let header = agent.header();
+     dsh_prelude::serde_json::json!({
+         "id": agent.id().to_string(),
+         "scopeKey": agent.scope_key().id().to_string(),
+         "parentSessionId": header.parent_session.map(|id| id.to_string()),
+         "delegationDepth": header.delegation_depth,
+         "cwd": header.cwd,
+         "isSubagent": agent.is_subagent(),
+     })
+ }
+ 
+ fn agent_roster_facts(registry: &LiveAgentRegistry) -> Vec<dsh_prelude::serde_json::Value> {
+     registry.list().iter().map(agent_facts).collect()
+ }
+ 
+ /// Native owner of the worker's agent-plane and subagent-plane projection
+ /// operations. Every operation re-resolves exact live identity facts against
+ /// the canonical registries, so a serialized worker reference carries
+ /// authority only while the oracle's exact-live rule would.
+ struct JsAgentPlaneServiceHandler {
+     agents: LiveAgentRegistry,
+     subagents: Arc<NativeSubagentService>,
+     credentials: Option<Arc<HarnessCredentialService>>,
++    sandbox_policy: Option<Arc<SandboxPolicyService>>,
++}
++
++pub(super) fn sandbox_policy_facts(policy: ComposedSandboxPolicy) -> dsh_prelude::serde_json::Value {
++    dsh_prelude::serde_json::json!({
++        "mode": policy.mode.as_str(),
++        "workspaceRoot": policy.workspace_root,
++        "additionalWritableRoots": policy.additional_writable_roots,
++        "sessionId": policy.session_id,
++    })
+ }
+ 
+ fn param_str<'a>(params: &'a dsh_prelude::serde_json::Value, key: &str) -> Option<&'a str> {
+     params
+         .get(key)
+         .and_then(dsh_prelude::serde_json::Value::as_str)
+ }
+ 
+ #[dsh_prelude::async_trait]
+ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler {
+     async fn call(
+         &self,
+         service: &str,
+         params: dsh_prelude::serde_json::Value,
+     ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+         use dsh_prelude::serde_json::{Value, json};
+         if service == "mirror/snapshot" {
+             return Ok(Some(json!({
+                 "agents": agent_roster_facts(&self.agents),
+                 "subagents": self.subagents.mirror_snapshot(),
+             })));
+         }
+         if service.strip_prefix("credentials/").is_some() {
+             return self.call_credentials(service, params).await;
+         }
++        if service == "sandboxPolicy/toolSnapshot" {
++            let Some(policy) = &self.sandbox_policy else {
++                return Ok(None);
++            };
++            let agent = match param_str(&params, "agentId") {
++                Some(id) => Some(
++                    self.agents.get(&dsh_core::ids::SessionId::from(id.to_owned()))
++                        .filter(|agent| !agent.is_disposed()
++                            && param_str(&params, "scopeKey") == Some(agent.scope_key().id().to_string().as_str()))
++                        .ok_or_else(|| "sandbox policy requires the exact live agent".to_owned())?,
++                ),
++                None => None,
++            };
++            return Ok(Some(sandbox_policy_facts(policy.resolve(agent.as_ref(), None)?)));
++        }
+         let Some(method) = service.strip_prefix("subagents/") else {
+             return self.call_agents(service, params).await;
+         };
+         let result: Value = match method {
+             "startActivation" => {
+                 let spec = params.get("spec").cloned().unwrap_or(Value::Null);
+                 let parent_id = spec
+                     .get("parent")
+                     .and_then(|parent| parent.get("id"))
+                     .and_then(Value::as_str)
+                     .ok_or_else(|| {
+                         "subagent creation requires the exact live parent agent".to_owned()
+                     })?;
+                 let parent = self.subagents.exact_live_by_id(parent_id)?;
+                 self.subagents.start_activation(parent, spec).await?
+             }
+             "sendMessage" | "deliverToMember" => {
+                 let sender_id = param_str(&params, "senderId")
+                     .or_else(|| param_str(&params, "rootId"))
+                     .ok_or_else(|| "subagent message requires a live sender".to_owned())?;
+@@ -314,45 +340,47 @@ impl JsAgentPlaneServiceHandler {
+                     .get(&dsh_core::ids::SessionId::from(agent_id.to_owned()))
+                     .ok_or_else(|| {
+                         "agent idle observation requires the exact live agent".to_owned()
+                     })?;
+                 agent.when_idle().await;
+                 Ok(Some(Value::Null))
+             }
+             _ => Ok(None),
+         }
+     }
+ }
+ 
+ /// Install the agent-plane bridge owner and mirror maintenance: worker
+ /// projections pull one hydration snapshot per activation scope and receive a
+ /// full replacement snapshot on every canonical registry mutation.
+ pub fn install_agent_plane_bridge(
+     node_bridge: &Arc<NodeJsBridge>,
+     agents: LiveAgentRegistry,
+     subagents: Arc<NativeSubagentService>,
+     credentials: Option<Arc<HarnessCredentialService>>,
++    sandbox_policy: Option<Arc<SandboxPolicyService>>,
+ ) {
+     node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
+         agents: agents.clone(),
+         subagents: subagents.clone(),
+         credentials,
++        sandbox_policy,
+     })));
+     let initial_agents = agent_roster_facts(&agents);
+     let initial_subagents = subagents.mirror_snapshot();
+     let bridge = node_bridge.clone();
+     tokio::spawn(async move {
+         bridge
+             .push_event(
+                 "agents/snapshot",
+                 dsh_prelude::serde_json::json!(initial_agents),
+             )
+             .await;
+         bridge
+             .push_event("subagents/snapshot", initial_subagents)
+             .await;
+     });
+     let bridge = node_bridge.clone();
+     let registry = agents.clone();
+     agents.observe_lifecycle(move |_agent, _edge| {
+         let bridge = bridge.clone();
+         let registry = registry.clone();
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+index 98fbe2b38..92171bf61 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+@@ -304,40 +304,45 @@ impl Plugin for SandboxPolicyPlugin {
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+         let projections = ctx
+             .get::<SessionProjectionRuntime>("sessionProjectionRuntime")
+             .ok_or_else(|| {
+                 anyhow!("sandbox-policy: missing required service sessionProjections")
+             })?;
+         projections
+             .register(sandbox_mode_projection_definition())
+             .map_err(dsh_prelude::anyhow::Error::msg)?;
+         let projection_registry = projections.registry().clone();
+         ctx.effect(move || async move {
+             projection_registry.release(SANDBOX_MODE_PROJECTION_KEY);
+         })?;
+         let service = Arc::new(SandboxPolicyService::new(
+             self.default_mode,
+             self.workspace_root.clone(),
+             self.additional_writable_roots.clone(),
+             projections,
+         )?);
+         ctx.provide("sandboxPolicy", service.clone())?;
++        ctx.provide("sandboxPolicyDefaults", Arc::new(dsh_cordis::js_bridge::JsServiceValue(
++            super::agent_plane_bridge::sandbox_policy_facts(
++                service.resolve(None, None).map_err(dsh_prelude::anyhow::Error::msg)?,
++            ),
++        )))?;
+         let system_prompt = ctx
+             .get::<SystemPrompt>("systemPrompt")
+             .ok_or_else(|| anyhow!("sandbox-policy: missing required service systemPrompt"))?;
+         system_prompt
+             .context(
+                 ctx,
+                 None,
+                 PromptContext {
+                     name: "sandbox:policy".into(),
+                     order: SANDBOX_POLICY_CONTEXT_ORDER,
+                     text: ContributionText::Dynamic(Arc::new(move |_context| {
+                         // Oracle behavior for an agentless assembly is empty text. The Rust
+                         // assembly context does not yet expose the agent object, so this
+                         // contribution deliberately does not invent a deployment fallback;
+                         // wiring that object is owned by the system-prompt integration seam.
+                         Ok(String::new())
+                     })),
+                     interpolate: Some(false),
+                     required: None,
+                 },
+@@ -759,66 +764,75 @@ fn is_javascript_trim_whitespace(c: char) -> bool {
+             | '\u{205f}'
+             | '\u{3000}'
+             | '\u{feff}'
+     )
+ }
+ 
+ fn javascript_trim(value: &str) -> &str {
+     value.trim_matches(is_javascript_trim_whitespace)
+ }
+ 
+ fn shell_tool_description(kind: ShellToolKind) -> String {
+     let shell = match kind {
+         ShellToolKind::Bash => "bash",

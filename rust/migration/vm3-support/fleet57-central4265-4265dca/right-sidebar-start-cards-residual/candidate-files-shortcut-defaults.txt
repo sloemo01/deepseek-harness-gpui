@@ -1,0 +1,45 @@
+40: pub struct ShortcutBinding {
+41:     pub code: &'static str,
+42:     pub modifiers: &'static [&'static str],
+43: }
+44: 
+45: /// Exact `workspace.files` shortcut registration facts.
+46: pub fn workspace_files_shortcut_defaults() -> [(&'static str, ShortcutBinding); 5] {
+47:     [
+48:         (
+49:             "desktop:macos",
+50:             ShortcutBinding {
+51:                 code: "KeyP",
+52:                 modifiers: &["primary"],
+53:             },
+54:         ),
+55:         (
+56:             "desktop:windows",
+57:             ShortcutBinding {
+58:                 code: "KeyP",
+59:                 modifiers: &["primary"],
+60:             },
+61:         ),
+62:         (
+63:             "desktop:linux",
+64:             ShortcutBinding {
+65:                 code: "KeyP",
+66:                 modifiers: &["primary"],
+67:             },
+68:         ),
+69:         (
+70:             "web:macos",
+71:             ShortcutBinding {
+72:                 code: "KeyP",
+73:                 modifiers: &["primary", "alt"],
+74:             },
+75:         ),
+76:         (
+77:             "web:windows",
+78:             ShortcutBinding {
+79:                 code: "KeyP",
+80:                 modifiers: &["primary", "alt"],
+81:             },
+82:         ),
+83:     ]
+84: }

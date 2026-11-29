@@ -1,0 +1,51 @@
+# Exact commands / command shapes used by lane slash-enter-execution-residual
+# All timestamps UTC unless noted. Artifact directory created before evidence collection.
+
+2026-11-29T13:45Z-ish:
+ls "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support" && mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/slash-enter-execution-residual"
+
+Manifest/oracle/commit verification:
+cat "/Users/devin/dsh-fleet57-runtime/build-manifest.json"
+git -C "/Users/devin/repos/deepseek-harness-gpui" rev-parse 4265dcaee0524760e053106a80a1dab890e3831f^{commit}
+git -C "/Users/devin/repos/deepseek-harness-gpui" rev-parse 71192adb8480ad4c6102f808a241edc620829e61^{commit}
+git -C "/Users/devin/repos/deepseek-harness" rev-parse HEAD
+
+Static exact-commit collection:
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/slash-enter-execution-residual/collect_static.py" > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/slash-enter-execution-residual/logs/collect-static-output.json" 2>&1
+# collect_static.py internally uses only:
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 4265dcaee0524760e053106a80a1dab890e3831f:<path>
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 71192adb8480ad4c6102f808a241edc620829e61:<path>
+git -C "/Users/devin/repos/deepseek-harness" show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+
+Focused excerpt generation used the same git-show exact-commit mechanism and wrote:
+- focused-candidate-excerpts.txt
+- oracle-excerpts.txt
+
+Diff evidence:
+git -C "/Users/devin/repos/deepseek-harness-gpui" diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs rust/crates/boot/app-boot/src/units/u093a/factories.rs rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs rust/crates/client/ui-core/src/composer/draft_state.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/apps/web/src/backend.rs
+
+gpui dependency/version verification:
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 4265dcaee0524760e053106a80a1dab890e3831f:rust/Cargo.toml | grep -n '^gpui ='
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 4265dcaee0524760e053106a80a1dab890e3831f:rust/Cargo.lock | grep -A3 -n '^name = "gpui"'
+# Read-only gpui 0.2.2 source excerpts were taken from:
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/key_dispatch.rs
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/window.rs
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/div.rs
+
+Binary verification:
+python3 - <<'PY'
+# read /Users/devin/dsh-fleet57-runtime/build-manifest.json
+# sha256 streamed /Users/devin/dsh-fleet57-runtime/dsh and dsh-gpui in 1 MiB chunks
+# compared sha256, size, mtime, candidate_commit; wrote logs/binary-verification.json
+PY
+
+Runtime probe command (never reached process launch because lock stayed occupied):
+DSH57_LOCK_WAIT_SECONDS=600 python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/slash-enter-execution-residual/runtime_backend_probe.py" > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/slash-enter-execution-residual/logs/runtime-backend-probe.stdout.json" 2> "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/slash-enter-execution-residual/logs/runtime-backend-probe.stderr.txt"
+# probe script launch timestamp: 2026-11-29T13:47:34Z (stdout/stderr file creation, 1s resolution)
+# first/only lock observation: 2026-11-29T13:47:34.278614Z, owner lane=file-rwe-tools-residual pid=91684 acquired_at=2026-11-29T13:45:42.362089Z
+# terminated while still waiting at about 2026-11-29T13:51:36Z; it had never acquired /tmp/dsh57-runtime-lock and had launched no dsh/dsh-gpui process.
+
+Temp cleanup:
+rm -rf "/tmp/dsh57-slash-enter-runtime"
+
+No product source files were edited. No commits, pushes, branch switches, PRs, cargo builds, dependency installs, test suites, or extra worktrees were performed.

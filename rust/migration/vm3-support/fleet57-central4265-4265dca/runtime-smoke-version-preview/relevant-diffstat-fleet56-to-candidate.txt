@@ -1,0 +1,2 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-settings-models/src/units/u155c rust/apps/dsh-gpui/src/main.rs rust/apps/dsh/src/config.rs rust/apps/dsh/src/main.rs rust/apps/dsh/Cargo.toml
+exit=0

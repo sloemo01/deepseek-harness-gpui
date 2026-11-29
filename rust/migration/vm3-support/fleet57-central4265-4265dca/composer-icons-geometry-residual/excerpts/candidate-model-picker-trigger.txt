@@ -1,0 +1,45 @@
+--- lines 645-687 ---
+  645	            current_choice,
+  646	            &filtered_groups,
+  647	            active_index,
+  648	            self.last_action,
+  649	            &self.copy("action.reload"),
+  650	            dictionary,
+  651	            &locale_chain,
+  652	        );
+  653	        let trigger_icon = icon(trigger.icon).size(16.0);
+  654	        let mut trigger_body = div()
+  655	            .flex()
+  656	            .h(px(28.0))
+  657	            .max_w(px(360.0))
+  658	            .min_w_0()
+  659	            .items_center()
+  660	            .gap(px(4.0))
+  661	            .pl(px(8.0))
+  662	            .pr(px(4.0))
+  663	            .rounded(px(radius::SM))
+  664	            .text_size(px(13.0))
+  665	            .line_height(px(20.0))
+  666	            .text_color(if trigger.disabled {
+  667	                p.alias_label_dimmed
+  668	            } else {
+  669	                p.alias_label_secondary
+  670	            })
+  671	            .child(trigger_icon)
+  672	            .child(
+  673	                div()
+  674	                    .min_w_0()
+  675	                    .overflow_hidden()
+  676	                    .whitespace_nowrap()
+  677	                    .child(trigger.model_label.clone()),
+  678	            );
+  679	        if let Some(effort) = &trigger.effort_label {
+  680	            trigger_body = trigger_body.child(
+  681	                div()
+  682	                    .min_w_0()
+  683	                    .overflow_hidden()
+  684	                    .whitespace_nowrap()
+  685	                    .text_color(p.alias_label_caption)
+  686	                    .child(effort.clone()),
+  687	            );
+

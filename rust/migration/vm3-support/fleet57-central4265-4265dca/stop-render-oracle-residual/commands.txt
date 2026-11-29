@@ -1,0 +1,213 @@
+Logical commands executed by static_validate.py (exact argv list, cwd, and ran_at in JSON below):
+[
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4265dcaee0524760e053106a80a1dab890e3831f",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.726524Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness rev-parse HEAD",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.742105Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness cat-file -t 4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.756401Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness status --porcelain=v1 --untracked-files=no -- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx packages/client/ui-conversation/src/client/apply.ts packages/client/ui-primitives/src/Tooltip.tsx packages/client/ui-conversation/tests/input-bar.client.spec.tsx",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.772705Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.790704Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/ui-prelude/src/generated/icons.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.805927Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.822808Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.841044Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.857995Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121c/mod.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.874519Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.889782Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.904469Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.918365Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.936041Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.950612Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/ui-prelude/src/generated/icons.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.965890Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/ui-prelude/src/generated/icons.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.980702Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:16.994381Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.009068Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.022936Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.037333Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.056114Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.070075Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121c/mod.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.084969Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121c/mod.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.099731Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.113901Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.128800Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E composer-stop-exact 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client rust/apps",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.144203Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E fixed_stop_shortcut 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client rust/apps",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.212762Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E EscapeShortcut 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client rust/apps",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.297724Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E InputBarEvent::Escape|ComposerInputEvent::Escape 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client rust/apps",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.364031Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E response\\.stop 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client rust/apps",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.486574Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E response\\.stop|fixed_stop_shortcut|EscapeShortcut 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.581354Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E ClientAccessState|AccessSource|session/prompt|session/cancel 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.618179Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E pub mod shortcut|pub use shortcut 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-conversation/src/units/u121c/mod.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.656867Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.728514Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/ui-prelude/src/generated/icons.rs rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u121a/apply.rs rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs rust/crates/client/ui-conversation/src/units/u121c/mod.rs rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.743257Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/ui-prelude/src/generated/icons.rs rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u121a/apply.rs rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs rust/crates/client/ui-conversation/src/units/u121c/mod.rs rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.756319Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.772809Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/apply.ts",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.786833Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/Tooltip.tsx",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.801174Z"
+  },
+  {
+    "cmd": "git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/tests/input-bar.client.spec.tsx",
+    "cwd": "/Users/devin",
+    "ran_at": "2026-11-29T13:49:17.814654Z"
+  }
+]

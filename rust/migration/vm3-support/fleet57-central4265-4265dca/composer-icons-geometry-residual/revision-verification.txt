@@ -1,0 +1,7 @@
+candidate object type: commit
+candidate commit header: 4265dcaee0524760e053106a80a1dab890e3831f 2026-11-29T05:34:36-08:00 Expect the shipped session title projection
+fleet56 object type: commit
+oracle HEAD exact: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle HEAD commit: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 2026-11-22T16:50:28+08:00 Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2
+mutable rust checkout HEAD (not used for source facts): 57a22bc1c9747bb065bf72aa8a7435697f503641
+mutable rust checkout status lines (not used; informational only):

@@ -1,0 +1,12 @@
+diff --git a/rust/crates/api/session-controller/src/units/u002/projection_publication.rs b/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
+index 4b0750c85..6a8ae2ec8 100644
+--- a/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
++++ b/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
+@@ -488,6 +488,7 @@ mod tests {
+                 "contextPressure",
+                 "contextBreakdown",
+                 "sessionListMetadata",
++                "title",
+                 "modelSelection"
+             ]
+         );

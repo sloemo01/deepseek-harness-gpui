@@ -1,0 +1,7 @@
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/browser_transcript.rs:436:pub fn project_browser_transcript(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/browser_transcript.rs:952:        let projection = project_browser_transcript(&records, BrowserTranscriptBudget::default());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/browser_transcript.rs:994:        let projection = project_browser_transcript(&records, BrowserTranscriptBudget::default());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/browser_transcript.rs:1053:        let projection = project_browser_transcript(&records, budget);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:17:use dsh_client_ui_core::chat::browser_transcript::{
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:20:    browser_branch_at, browser_running_status_label, browser_turn_status_content, project_browser_transcript,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:3114:    let mut projection = project_browser_transcript(&records, BrowserTranscriptBudget::default());

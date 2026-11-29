@@ -1,0 +1,67 @@
+# gpui dependency version in exact candidate 4265dcaee0524760e053106a80a1dab890e3831f
+Cargo.toml: gpui = "0.2.2"; Cargo.lock package gpui 0.2.2 checksum 979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707 (see gpui-version-verification.txt).
+# read-only local crate source excerpts from /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2
+
+## src/key_dispatch.rs:548-558
+548:     }
+549: 
+550:     pub fn dispatch_path(&self, target: DispatchNodeId) -> SmallVec<[DispatchNodeId; 32]> {
+551:         let mut dispatch_path: SmallVec<[DispatchNodeId; 32]> = SmallVec::new();
+552:         let mut current_node_id = Some(target);
+553:         while let Some(node_id) = current_node_id {
+554:             dispatch_path.push(node_id);
+555:             current_node_id = self.nodes.get(node_id.0).and_then(|node| node.parent);
+556:         }
+557:         dispatch_path.reverse(); // Reverse the path so it goes from the root to the focused node.
+558:         dispatch_path
+
+## src/window.rs:3878-3907
+3878:     fn dispatch_key_down_up_event(
+3879:         &mut self,
+3880:         event: &dyn Any,
+3881:         dispatch_path: &SmallVec<[DispatchNodeId; 32]>,
+3882:         cx: &mut App,
+3883:     ) {
+3884:         // Capture phase
+3885:         for node_id in dispatch_path {
+3886:             let node = self.rendered_frame.dispatch_tree.node(*node_id);
+3887: 
+3888:             for key_listener in node.key_listeners.clone() {
+3889:                 key_listener(event, DispatchPhase::Capture, self, cx);
+3890:                 if !cx.propagate_event {
+3891:                     return;
+3892:                 }
+3893:             }
+3894:         }
+3895: 
+3896:         // Bubble phase
+3897:         for node_id in dispatch_path.iter().rev() {
+3898:             // Handle low level key events
+3899:             let node = self.rendered_frame.dispatch_tree.node(*node_id);
+3900:             for key_listener in node.key_listeners.clone() {
+3901:                 key_listener(event, DispatchPhase::Bubble, self, cx);
+3902:                 if !cx.propagate_event {
+3903:                     return;
+3904:                 }
+3905:             }
+3906:         }
+3907:     }
+
+## src/elements/div.rs:381-397
+381:     }
+382: 
+383:     /// Bind the given callback to key down events during the bubble phase
+384:     /// The imperative API equivalent to [`InteractiveElement::on_key_down`]
+385:     ///
+386:     /// See [`Context::listener`](crate::Context::listener) to get access to a view's state from this callback.
+387:     pub fn on_key_down(
+388:         &mut self,
+389:         listener: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
+390:     ) {
+391:         self.key_down_listeners
+392:             .push(Box::new(move |event, phase, window, cx| {
+393:                 if phase == DispatchPhase::Bubble {
+394:                     (listener)(event, window, cx)
+395:                 }
+396:             }));
+397:     }

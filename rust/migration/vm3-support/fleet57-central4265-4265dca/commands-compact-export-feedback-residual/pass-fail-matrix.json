@@ -1,0 +1,143 @@
+{
+  "generated_at": "2026-11-29T13:55:29.216610Z",
+  "rows": [
+    {
+      "id": "P01",
+      "area": "binary freshness",
+      "status": "pass",
+      "evidence": "binary-verification.json exact sha256/size match; built_at 2026-11-29T13:44:49.602918+00:00",
+      "oracle_expectation": "manifest candidate exact commit",
+      "classification": ""
+    },
+    {
+      "id": "P02",
+      "area": "runtime serialization/launch",
+      "status": "pass",
+      "evidence": "lock.log acquisition/release plus validate_runtime ownership; launch 2026-11-29T13:52:02.387660Z, ready 2026-11-29T13:52:19.731024Z, shutdown rc 0",
+      "oracle_expectation": "serialized exact runtime",
+      "classification": ""
+    },
+    {
+      "id": "P03",
+      "area": "embedded oracle files",
+      "status": "pass",
+      "evidence": "candidate-typescript-oracle-file-comparison.json byte comparison",
+      "oracle_expectation": "mechanical oracle comparison",
+      "classification": ""
+    },
+    {
+      "id": "F01",
+      "area": "commands/execute transport",
+      "status": "pass",
+      "evidence": "HTTP statuses in runtime-summary.json",
+      "oracle_expectation": "endpoint composed and callable",
+      "classification": "fixed since fleet54"
+    },
+    {
+      "id": "F02",
+      "area": "commands/list compact completeness",
+      "status": "fail",
+      "evidence": "runtime names: export, feedback, permission",
+      "oracle_expectation": "oracle six-command catalog includes compact, export, feedback, goal, permission, plan",
+      "classification": "adjacent catalog observation"
+    },
+    {
+      "id": "F03",
+      "area": "/compact fresh session",
+      "status": "fail",
+      "evidence": "Compaction is unavailable because this process has an active compaction, or the agent is not idle.",
+      "oracle_expectation": "success `No compactable history yet.`",
+      "classification": "residual"
+    },
+    {
+      "id": "P04",
+      "area": "/export bare text",
+      "status": "pass",
+      "evidence": "{'commandId': 'cmd-876bcc21-2', 'result': {'kind': 'success', 'text': 'Session log download requested.'}}",
+      "oracle_expectation": "exact oracle success copy",
+      "classification": ""
+    },
+    {
+      "id": "P05",
+      "area": "/export path rejection",
+      "status": "pass",
+      "evidence": "{'commandId': 'cmd-876bcc21-3', 'result': {'kind': 'error', 'text': 'The Web /export command does not accept a path.'}}",
+      "oracle_expectation": "exact oracle error copy",
+      "classification": ""
+    },
+    {
+      "id": "P06",
+      "area": "blank /feedback usage",
+      "status": "pass",
+      "evidence": "{'commandId': 'cmd-876bcc21-4', 'result': {'kind': 'error', 'text': 'Feedback text is required. Usage: /feedback <text>'}}",
+      "oracle_expectation": "exact oracle usage error",
+      "classification": ""
+    },
+    {
+      "id": "F04",
+      "area": "nonempty /feedback durability",
+      "status": "fail",
+      "evidence": "JS bridge transport error: command invocation failed: session.append is not a function; feedback/record observed=false",
+      "oracle_expectation": "append feedback/record and acknowledge",
+      "classification": "residual"
+    },
+    {
+      "id": "P07",
+      "area": "host unmatched admission",
+      "status": "pass",
+      "evidence": "commands/execute unknown value null=True",
+      "oracle_expectation": "admission miss represented as None/null",
+      "classification": ""
+    },
+    {
+      "id": "F05",
+      "area": "client unmatched admission",
+      "status": "fail",
+      "evidence": "GPUI drops bool/result; browser copy `Unknown or unavailable slash command`",
+      "oracle_expectation": "`unknown or malformed command: <line>`",
+      "classification": "residual"
+    },
+    {
+      "id": "F06",
+      "area": "export download hook",
+      "status": "fail",
+      "evidence": "no command/executed download controller path in GPUI/native browser",
+      "oracle_expectation": "successful export triggers download",
+      "classification": "residual"
+    },
+    {
+      "id": "F07",
+      "area": "session menu archive behavior",
+      "status": "fail",
+      "evidence": "fixed overwritten Downloads/dsh-session-log.json JSON",
+      "oracle_expectation": "ZIP export flow",
+      "classification": "residual"
+    },
+    {
+      "id": "F08",
+      "area": "desktop-private export route",
+      "status": "fail",
+      "evidence": "HEAD 401, GET 401, zip entries []",
+      "oracle_expectation": "owner desktop credential admitted and ZIP served",
+      "classification": "residual"
+    },
+    {
+      "id": "F09",
+      "area": "authenticated browser export route",
+      "status": "fail",
+      "evidence": "HEAD 500, GET 500, prefix 'session log export failed to read the stored log', zip_valid False",
+      "oracle_expectation": "ZIP magic and entries",
+      "classification": "residual"
+    },
+    {
+      "id": "F10",
+      "area": "archive streaming/equivalence",
+      "status": "fail",
+      "evidence": "arrayBuffer/base64 whole response; dormant uncompressed v2 native ZIP",
+      "oracle_expectation": "bounded streamed DEFLATE current-generation archive",
+      "classification": "residual"
+    }
+  ],
+  "passes": 8,
+  "failures": 9
+}

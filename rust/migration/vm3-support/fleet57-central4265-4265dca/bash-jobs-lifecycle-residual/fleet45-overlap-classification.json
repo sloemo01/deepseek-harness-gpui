@@ -1,0 +1,84 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "fleet45_baseline_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "mapping": {
+    "BASH-SCHEMA-BACKGROUND": {
+      "classification": "residual",
+      "current_defect": "BASH-SCHEMA-RESIDUAL-MISMATCH",
+      "evidence": "changed scope at fleet57: promoted-bash timeout copy and run_in_background copy now match oracle exactly at sandbox_factories.rs:786-793 and runtime/static schema projection is conditional at 2169-2186; residual successor is exitCode number-or-null rather than integer-or-null at sandbox_factories.rs:853-858. Executor-side validation also remains closed-root despite oracle implicit-open parameters. Fresh controlled-desktop runtime confirmed the oracle-exact timeout/background descriptions and open advertised root."
+    },
+    "BASH-BG-ACK-TEXT": {
+      "classification": "residual",
+      "current_defect": "BASH-BG-ACK-TEXT",
+      "evidence": "sandbox_factories.rs:1082-1091 still renders `[running in background job <id>]` rather than exact oracle `started background job <id>`."
+    },
+    "BASH-CWD-PROJECTION": {
+      "classification": "residual",
+      "current_defect": "BASH-CWD-PROJECTION",
+      "evidence": "sandbox_factories.rs:1984-1990 still uses immutable agent header cwd/workspace fallback rather than workingDirectory.ensure."
+    },
+    "BASH-ENV-BUILTINS": {
+      "classification": "residual",
+      "current_defect": "BASH-ENV-BUILTINS",
+      "evidence": "sandbox_factories.rs:1991-1998 still passes profile: None and node_executable: None."
+    },
+    "BASH-SPILL-LOSS": {
+      "classification": "residual",
+      "current_defect": "BASH-SPILL-LOSS",
+      "evidence": "bash-sandbox CollectedOutput at mod.rs:663-681 still has no spill path; bash_job_source hard-codes spill_path None at sandbox_factories.rs:1439-1457 and foreground normalization hard-codes None."
+    },
+    "JOBS-OUTPUT-CONCURRENCY": {
+      "classification": "residual",
+      "current_defect": "JOBS-OUTPUT-CONCURRENCY",
+      "evidence": "jobs_factories.rs:637-659 still marks consuming job_output concurrency-safe. Fresh runtime admitted adjacent job-control calls in parallel batches before results."
+    },
+    "JOBS-WAITER-LEAK": {
+      "classification": "residual",
+      "current_defect": "JOBS-WAITER-LEAK",
+      "evidence": "execute.rs:194-224 still drops the pinned registry wait future on user steering; registry cleanup at registry.rs:837-875 is inside that dropped future; facade wait has no cancellation signal."
+    },
+    "JOBS-ERROR-IDENTITY": {
+      "classification": "residual",
+      "current_defect": "JOBS-ERROR-IDENTITY",
+      "evidence": "jobs_factories.rs:352-400 still converts coded read/get/wait errors to strings and lines 377-385 map every non-Requested kill outcome to AlreadyFinished. Fresh runtime unknown-job output/kill results had generic text and error:null."
+    },
+    "PROC-KILL-ESCALATION": {
+      "classification": "residual",
+      "current_defect": "PROC-KILL-ESCALATION",
+      "evidence": "subprocess-local local.rs:174-188 still immediately SIGKILLs the process group; no SIGTERM phase/grace escalation exists."
+    },
+    "JOBS-PRODUCTION-NOTICE-WIRING": {
+      "classification": "fixed-with-residual-successor",
+      "current_defect": "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+      "evidence": "structural notice wiring remains, but delivery still infers idle from empty next_turn/next_step inboxes at jobs_factories.rs:850 instead of live owner status."
+    },
+    "BASH-TIMEOUT-PROMOTION-MISSING": {
+      "classification": "fixed",
+      "current_defect": null,
+      "evidence": "sandbox_factories.rs:2051-2085 starts job-backed foreground execution and wait_on_bash_job promotes on timeout; schema copy now correctly describes this path."
+    },
+    "JOBS-KILL-LOCKOUT": {
+      "classification": "fixed",
+      "current_defect": null,
+      "evidence": "cancel hook stores reason, cancels token, and process.kill() reaches shared execution; unchanged from fleet56 fixed state."
+    },
+    "PROC-PROCESS-GROUP-ESCAPE": {
+      "classification": "fixed-with-residual-successor",
+      "current_defect": "PROC-KILL-ESCALATION",
+      "evidence": "Unix process-group creation/signaling exists, but remaining termination behavior is immediate SIGKILL without grace."
+    },
+    "JOBS-BASH-OUTCOME-DETAIL": {
+      "classification": "fixed",
+      "current_defect": null,
+      "evidence": "bash_job_outcome at sandbox_factories.rs:1461-1502 includes exit code including zero and signal detail."
+    }
+  },
+  "counts": {
+    "residual": 9,
+    "fixed-with-residual-successor": 2,
+    "fixed": 3,
+    "new": 0,
+    "stale": 0
+  },
+  "notes": "BASH-SCHEMA-BACKGROUND remains counted as residual but its scope narrowed substantially at fleet57; see schema-comparison.json."
+}

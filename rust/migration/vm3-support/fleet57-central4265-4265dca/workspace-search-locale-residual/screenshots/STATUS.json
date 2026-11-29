@@ -1,0 +1,7 @@
+{
+  "generated_at": "2026-11-29T13:50:48.760360Z",
+  "lock": "/tmp/dsh57-runtime-lock",
+  "reason": "runtime lock was never acquired during the 180-second serialized acquisition window; no application process was launched, so no screenshot time exists",
+  "runtime_results": "../logs/runtime-results.json",
+  "status": "no-screenshots"
+}

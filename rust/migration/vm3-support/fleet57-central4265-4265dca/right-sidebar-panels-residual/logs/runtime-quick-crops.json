@@ -1,0 +1,59 @@
+{
+  "window_metrics": {
+    "height": 820,
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  },
+  "right_x": 864,
+  "entries": [
+    {
+      "file": "screenshots/10a-quick-start-guide-right576.png",
+      "sha256": "6ae6966523cceabd5d860bdce8b54b89ca8eba295a47fb6a0f2a7b3a2a3189a0",
+      "bytes": 36454,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T14:06:44Z"
+    },
+    {
+      "file": "screenshots/11a-quick-more-menu-right576.png",
+      "sha256": "1991f4895d4c820ce58b15b816f8262edc3f4921d2bbde717ab6a5d8681796f4",
+      "bytes": 45152,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T14:06:44Z"
+    },
+    {
+      "file": "screenshots/12a-quick-first-terminal-right576.png",
+      "sha256": "ece52734ca7c3136f5ac5f29e0649df95c6b5c5465a4194958ba8697b852b922",
+      "bytes": 18237,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T14:06:44Z"
+    },
+    {
+      "file": "screenshots/13a-quick-cmd-t-blank-right576.png",
+      "sha256": "718d51b582647525b920b852bc28628cade7429f56ea439052ce4b234f3e2cd8",
+      "bytes": 24936,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T14:06:44Z"
+    }
+  ]
+}

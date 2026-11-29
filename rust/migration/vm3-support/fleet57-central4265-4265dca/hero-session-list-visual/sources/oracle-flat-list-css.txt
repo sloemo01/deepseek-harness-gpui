@@ -1,0 +1,12 @@
+   392	  /* Clears the shell's bottom fade at the end of the list. */
+   393	  padding-bottom: 16px;
+   394	}
+   395	
+   396	.flatList > * + *,
+   397	.searchTree > [role='treeitem'] + [role='treeitem'],
+   398	.groupSection > * + * {
+   399	  margin-top: 2px;
+   400	}
+   401	
+   402	.searchStatus {
+   403	  padding: 10px 12px;

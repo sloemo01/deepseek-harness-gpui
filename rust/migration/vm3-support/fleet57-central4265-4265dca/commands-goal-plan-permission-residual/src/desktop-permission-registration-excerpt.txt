@@ -1,0 +1,48 @@
+   898	    if let Some(composition) = permission_presets {
+   899	        let service = permission_service(composition.clone(), &backend)?;
+   900	        let approval = match profile {
+   901	            Some(profile) => profile.approval.ok_or_else(|| anyhow::anyhow!(
+   902	                "booted desktop permission presets require the approval service"
+   903	            ))?,
+   904	            None => Arc::new(ApprovalService::new(
+   905	                dsh_interaction_user_approval::units::u009c::ApprovalConfig {
+   906	                    policy: match composition.approval_default_policy.as_deref() {
+   907	                        Some("never") => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Never),
+   908	                        _ => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Ask),
+   909	                    },
+   910	                },
+   911	            )),
+   912	        };
+   913	        backend.install_session_permissions(service.clone(), approval)
+   914	            .map_err(anyhow::Error::msg)?;
+   915	        register(
+   916	            router,
+   917	            "permissionPresets/catalog",
+   918	            Arc::new(PermissionCatalogEndpoint {
+   919	                service,
+   920	            }),
+   921	        )?;
+   922	    }
+   923	
+   924	    // The desktop owner client may name every unary endpoint the composed
+   925	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   926	    // full gateway surface to the owner. Deriving the route set from the
+   927	    // dispatcher inventory — instead of a second handwritten copy — is the
+   928	    // durable fix for the missing-route defect class (`commands/list`,
+   929	    // `terminal/create` 404s): an implemented endpoint can never again be
+   930	    // left unregistered. The inventory is bounded by the dispatcher's
+   931	    // registered method set, and each registration is an Arc-owned endpoint
+   932	    // dropped with the router.
+   933	    for endpoint in dispatcher_unary_endpoints
+   934	        .into_iter()
+   935	        .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
+   936	    {
+   937	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   938	            endpoint: endpoint.clone(),
+   939	            gateway: gateway.clone(),
+   940	        });
+   941	        register(router, &endpoint, target)?;
+   942	    }
+   943	
+   944	    Ok(gateway)
+   945	}

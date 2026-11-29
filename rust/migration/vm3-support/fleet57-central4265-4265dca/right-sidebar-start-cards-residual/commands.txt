@@ -1,0 +1,14 @@
+# Exact commands/actions used by lane right-sidebar-start-cards-residual (fleet57)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/right-sidebar-start-cards-residual
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 4265dcaee0524760e053106a80a1dab890e3831f^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %cI %s' 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs | grep -n -E 'guide-entry-(files-workspace|browser|more-tools)|terminal-guide-entry|vec!\["⌥", "⌘", "P"\]|justify_center\(|let menu_entries: \[SidebarMenuEntry|fn open_dock_page\(|close\(&guide_key\)'
+python3 static_validate.py   # exact immutable-source extraction/comparison; writes static-analysis.json/pass-fail-matrix/excerpts
+python3 runtime_validate.py   # waits for /tmp/dsh57-runtime-lock, verifies binary hashes again, launches isolated dsh-gpui, captures screenshots, releases lock and cleans temp state
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+
+Runtime harness details are recorded in runtime/actions.jsonl. The harness uses subprocess.Popen([/Users/devin/dsh-fleet57-runtime/dsh-gpui], cwd=isolated workspace, env with isolated DSH_HOME/DSH_DESKTOP_INSTANCE_DIR/DSH_DESKTOP_USER_DATA_DIR and DSH_DESKTOP_HOST=/Users/devin/dsh-fleet57-runtime/dsh). GUI interaction uses macgui.py CoreGraphics/screencapture/System Events only.

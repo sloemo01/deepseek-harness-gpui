@@ -1,0 +1,59 @@
+/// JSON-file implementation of the browser `localStorage` seam used by the
+/// converted terminal client. Writes are atomic replacements; a corrupt or
+/// unavailable file behaves like unavailable browser storage and never blocks
+/// terminal startup.
+pub struct FileKeyValueStorage {
+    path: PathBuf,
+    values: Mutex<BTreeMap<String, String>>,
+}
+
+impl FileKeyValueStorage {
+    pub fn new(path: impl AsRef<Path>) -> Arc<Self> {
+        let path = path.as_ref().to_path_buf();
+        let values = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<BTreeMap<String, String>>(&raw).ok())
+            .unwrap_or_default();
+        Arc::new(Self {
+            path,
+            values: Mutex::new(values),
+        })
+    }
+
+    fn persist(&self, values: &BTreeMap<String, String>) -> Result<(), String> {
+        if let Some(parent) = self.path.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        let raw = serde_json::to_string_pretty(values).map_err(|error| error.to_string())?;
+        let temporary = self.path.with_extension("json.tmp");
+        std::fs::write(&temporary, raw).map_err(|error| error.to_string())?;
+        std::fs::rename(&temporary, &self.path).map_err(|error| error.to_string())
+    }
+}
+
+impl KeyValueStorage for FileKeyValueStorage {
+    fn get(&self, key: &str) -> Option<String> {
+        self.values
+            .lock()
+            .expect("terminal file storage poisoned")
+            .get(key)
+            .cloned()
+    }
+
+    fn set(&self, key: &str, value: &str) -> Result<(), String> {
+        let mut values = self
+            .values
+            .lock()
+            .expect("terminal file storage poisoned")
+            .clone();
+        values.insert(key.to_owned(), value.to_owned());
+        self.persist(&values)?;
+        *self.values.lock().expect("terminal file storage poisoned") = values;
+        Ok(())
+    }
+
+    fn remove(&self, key: &str) -> Result<(), String> {
+        let mut values = self
+            .values
+            .lock()
+            .expect("terminal file storage poisoned")

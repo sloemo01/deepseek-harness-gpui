@@ -1,0 +1,29 @@
+# Exact commands/scripts used by this lane (artifact-relative paths unless absolute)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/runtime-smoke-version-preview
+cp /Users/devin/dsh-fleet57-runtime/build-manifest.json build-manifest-copy.json
+python3 static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+# static_validate.py uses exact-source reads:
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4265dcaee0524760e053106a80a1dab890e3831f:<path>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+clang -O2 -o /tmp/dsh57-rsvp-lock-wrapper lock-wrapper.c
+/tmp/dsh57-rsvp-lock-wrapper > run-validation.stdout.log 2> run-validation.stderr.log
+# lock-wrapper.c atomically mkdirs /tmp/dsh57-runtime-lock, writes owner/pid, then execs run_validation_prelocked.py in the same pid.
+# The already-held lock is verified by run_validation_prelocked.py; it verifies sha256/size of /Users/devin/dsh-fleet57-runtime/dsh{,-gpui} and probes:
+/Users/devin/dsh-fleet57-runtime/dsh --version
+/Users/devin/dsh-fleet57-runtime/dsh -V
+/Users/devin/dsh-fleet57-runtime/dsh custom --version
+(cd isolated-version-project && /Users/devin/dsh-fleet57-runtime/dsh --version)
+DSH_RUNTIME_VERSION=9.9.9-oracle-mismatch-probe /Users/devin/dsh-fleet57-runtime/dsh --version
+# Authoritative GUI run: launch /Users/devin/dsh-fleet57-runtime/dsh-gpui from /Users/devin/dsh-central-baea (HEAD exactly 4265dcaee0524760e053106a80a1dab890e3831f) with fresh isolated HOME/profile/instance state and no shared legacy-plugin-payload cache; the payload materializes fresh inside lane temp and is removed afterward.
+python3 analyze_runtime.py > analyze-runtime.stdout.json 2> analyze-runtime.stderr.log
+python3 analyze_behavior.py
+python3 finalize57.py
+
+# Additional evidence/cleanup commands and checks included:
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-settings-models/src/units/u155c rust/apps/dsh-gpui/src/main.rs rust/apps/dsh/src/config.rs rust/apps/dsh/src/main.rs rust/apps/dsh/Cargo.toml
+python3 analyze_behavior.py > analyze-behavior.stdout.json 2> analyze-behavior.stderr.log
+rm -f /tmp/dsh57-rsvp-lock-wrapper
+# /tmp/dsh57-runtime-smoke-version-preview and /tmp/dsh57-rsvp-find-window were verified absent.

@@ -1,0 +1,25 @@
+# Mechanical fleet56-to-candidate implicated-file analysis
+
+Candidate: 4265dcaee0524760e053106a80a1dab890e3831f
+Baseline: 71192adb8480ad4c6102f808a241edc620829e61
+
+## Implicated file blob comparison
+
+- `rust/apps/dsh-gpui/src/main.rs`: byte-identical=True candidate_sha256=b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50 lines=23199
+- `rust/apps/dsh-gpui/src/remote.rs`: byte-identical=True candidate_sha256=228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8 lines=1818
+- `rust/apps/web/src/backend.rs`: byte-identical=True candidate_sha256=146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64 lines=10666
+- `rust/apps/web/src/title_plane.rs`: byte-identical=True candidate_sha256=ebf736efdc550c27100ac525a466df8cec227d466855033b8d6fe7f616b6b801 lines=868
+- `rust/crates/api/session-controller/src/units/u002/commands.rs`: byte-identical=True candidate_sha256=d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a lines=1045
+- `rust/crates/api/session-controller/src/units/u003/manager.rs`: byte-identical=True candidate_sha256=1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a lines=1226
+- `rust/crates/api/session-controller/src/units/u003/projections.rs`: byte-identical=True candidate_sha256=7aff42f80af1febb3536f29620c2c130ecd3b6f23d3ee0e175de1f9c0ef2976c lines=246
+- `rust/crates/api/session-controller/src/units/u003/service.rs`: byte-identical=True candidate_sha256=0595a37565cf3fbd31763f6ab0080ccb861f7f4132a49e09fc78bd9bbea7793a lines=1014
+- `rust/crates/api/session-controller/src/units/u003/session.rs`: byte-identical=True candidate_sha256=1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6 lines=1998
+- `rust/crates/session/session-persistence/src/runtime.rs`: byte-identical=True candidate_sha256=360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913 lines=853
+- `rust/crates/session/session-projection/src/integration.rs`: byte-identical=True candidate_sha256=a4187e3f44c93d0cb203b657d6c048050b512b9c74bc74b0ed3c2c15c172aeb4 lines=1345
+- `rust/crates/session/session-projection/src/units/u038a/mod.rs`: byte-identical=True candidate_sha256=ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca lines=1574
+- `rust/crates/session/session-title/src/units/u037c/mod.rs`: byte-identical=True candidate_sha256=50ccb2b6e2b7c179905107bc99a2c445ef8a5a9cede5ad38c82a20da0ed6f6a3 lines=1164
+
+## Changed-path intersection
+
+No implicated synchronization/title/follow/control product file appears in the fleet56→candidate diff.
+The only nearby session-controller change is `rust/crates/api/session-controller/src/units/u002/projection_publication.rs`, and `projection-publication-fleet56-to-candidate.diff` shows it only adds `"title"` to a test expectation.

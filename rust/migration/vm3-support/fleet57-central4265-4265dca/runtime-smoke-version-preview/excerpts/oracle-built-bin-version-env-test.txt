@@ -1,0 +1,11 @@
+oracle apps/cli/tests/built-bin.e2e.ts:644-653
+644:   it('does not load a project environment for --version', async () => {
+645:     const project = mkdtempSync(join(tmpdir(), 'dsh-version-project-'))
+646:     writeFileSync(join(project, '.env'), 'PATH=/project-only-path\n')
+647:     try {
+648:       const result = await runBuiltBin(['--version'], {}, project)
+649:       expect(result).toEqual({ code: 0, stdout: cliVersion, stderr: '' })
+650:     } finally {
+651:       rmSync(project, { recursive: true, force: true })
+652:     }
+653:   })

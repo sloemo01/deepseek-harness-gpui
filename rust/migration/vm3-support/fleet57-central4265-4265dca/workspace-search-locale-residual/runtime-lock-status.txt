@@ -1,0 +1,9 @@
+runtime lock status generated_at=2026-11-29T13:50:48.760360Z
+lock_path=/tmp/dsh57-runtime-lock
+lane lock acquisition: never acquired; no dsh/dsh-gpui process launched by this lane
+probe started_utc=2026-11-29T13:47:10.596550Z
+probe timeout_utc=2026-11-29T13:50:11.572527Z
+observed distinct owners during probe:
+- lane=file-rwe-tools-residual; pid=91684; acquired_at=2026-11-29T13:45:42.362089Z
+
+The lane did not steal or remove another lane's lock. logs/runtime-actions.jsonl is the serialized observation log.

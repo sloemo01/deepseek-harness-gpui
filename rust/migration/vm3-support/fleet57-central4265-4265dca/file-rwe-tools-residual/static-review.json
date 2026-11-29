@@ -1,0 +1,48 @@
+{
+  "generated_at": "2026-11-29T14:00:36.899878Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "method": "exact candidate source read only through git show; oracle working tree is exactly 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; line-numbered extracts in candidate-rwe-excerpts.txt and oracle-rwe-excerpts.txt",
+  "corrected_interpretation": [
+    {
+      "item": "sandbox schema fields",
+      "status": "fixed_at_candidate",
+      "evidence": "runtime-wire-schemas.json write/edit include sandbox_permissions and justification with exact oracle enum and descriptions; oracle write.ts:84/edit.ts:98 spread sandbox.schemaFields(), defined in sandbox.ts:60-72"
+    },
+    {
+      "item": "sandboxPolicy execution",
+      "status": "fixed_at_candidate_for_in_workspace_mutations",
+      "evidence": "runtime write seq 22/23, edit seq 37/38, overwrite seq 42/43 succeeded and runtime-summary filesystem_effect_matches=true; candidate node_worker.rs:978-1013 obtains and passes sandboxPolicy, node_worker.rs:5148-5168 installs resolve projection, sandbox_factories.rs:316-335 provides sandboxPolicyDefaults, agent_plane_bridge.rs:63-87 serves toolSnapshot"
+    },
+    {
+      "item": "system prompt guidance",
+      "status": "residual",
+      "evidence": "runtime first system seq 7 content_count=0 sections=[] text_length=0; oracle read.ts:69-76 write.ts:63-72 edit.ts:77-84; desktop_remote.rs:844-849 uses open_with_options, backend.rs:2462-2466 passes profile None, backend.rs:2681-2686 attaches systemPrompt/jsBridge only in unused full-profile branch"
+    },
+    {
+      "item": "presentation metadata/presenters",
+      "status": "residual",
+      "evidence": "all 11 runtime RWE result meta values null/absent; node_worker.rs:3144-3154 capture omits presentationMeta/presentCall/presentResult/isConcurrencySafe; js_bridge/mod.rs:421-442 has no fields; js_mirror.rs:296-313 hardcodes them None; pipeline.rs:909-919 therefore cannot persist meta"
+    },
+    {
+      "item": "read concurrency facet",
+      "status": "residual",
+      "evidence": "oracle read.ts:137 and schema.ts:626-630 preserve/validate isConcurrencySafe; candidate capture/mirror chain above drops it"
+    },
+    {
+      "item": "astral UTF-16 boundary",
+      "status": "residual",
+      "evidence": "runtime seq 62/64 timed out after 300s; node_worker.rs:303-315 silently drops serde_json-unparsable frames and 7351 uses JSON.stringify; serde_json 1.0.154 rejects lone leading surrogates; oracle read-render.ts:69-70,141-144 intentionally uses UTF-16 substring semantics"
+    },
+    {
+      "item": "apply_patch adjacent drift",
+      "status": "residual_adjacent_not_counted",
+      "evidence": "candidate standard.patch.yml:30 applyPatch true vs oracle standard.patch.yml:31 false; runtime wire includes apply_patch"
+    },
+    {
+      "item": "oracle tool error identity/text",
+      "status": "newly_visible_residual",
+      "evidence": "runtime seq 18/33/76 expose bridge transport prefix and JS_TOOL_INVOCATION_FAILED; oracle SandboxEscalationError is a HarnessError whose name/code pipeline.ts preserves; candidate node_worker.rs:1020-1029,7357-7367 and js_mirror.rs:135-137,221-238 collapse failures into transport errors"
+    }
+  ],
+  "note_about_static_validate": "static_validate.py is the fleet56 mechanical script adapted only for commit/path. Its sandboxPolicy conclusion is superseded by the new candidate projection visible in the exact diff and by runtime success; this file is the corrected fleet57 interpretation."
+}

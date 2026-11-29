@@ -1,0 +1,84 @@
+{
+  "commits": {
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "fleet55": "973e20525b92dc7cd03d9f693c4dac30531dc9eb"
+  },
+  "files": {
+    "rust/apps/dsh-gpui/Cargo.toml": {
+      "candidate": "88bc08c9bc747444d67a17c101f18bf37f307820e9b602da568c858dec60701b",
+      "fleet55": "88bc08c9bc747444d67a17c101f18bf37f307820e9b602da568c858dec60701b",
+      "same_fleet55_candidate": true
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "fleet55": "89617a1f5202334f35f2f95d1fb1ffc6883fee0e8ba3b44cbf2198b2a665f4a9",
+      "same_fleet55_candidate": false
+    },
+    "rust/crates/client/ui-chat/src/browser.rs": {
+      "candidate": "56e059e6e9ed32b6ec67808f586323e102f1a380cf55163401137de51d3a2657",
+      "fleet55": "56e059e6e9ed32b6ec67808f586323e102f1a380cf55163401137de51d3a2657",
+      "same_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": {
+      "candidate": "f74103d866a68f75cf92a582969a2e40a5f2efae018ca1071ddfb093ec0becf3",
+      "fleet55": "c131bfc847b46798acd5a44fb277a35b1ddd955e7a225732e92179c203914c35",
+      "same_fleet55_candidate": false
+    },
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs": {
+      "candidate": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "fleet55": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "same_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-chat/src/units/u116b/process_group.rs": {
+      "candidate": "2ee68a26b8031ee1aaca883e5bf8e8a626a4f046f7a1585cd18bf2fe4cd80592",
+      "fleet55": "2ee68a26b8031ee1aaca883e5bf8e8a626a4f046f7a1585cd18bf2fe4cd80592",
+      "same_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": {
+      "candidate": "edb6449a358285e918dbe6e87ec10fb3616bf5fa728ae62ef7b5296ff8b3b019",
+      "fleet55": "9d4eef0a629cc99c583f498e59c3ecc363ad2ba37af074aae24e8ab4a5b6d716",
+      "same_fleet55_candidate": false
+    },
+    "rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs": {
+      "candidate": "c8c6b1602a74d00837c39be6a4b99cbed7c3d7dd613c49302edcf4f35c6f7b9d",
+      "fleet55": "c8c6b1602a74d00837c39be6a4b99cbed7c3d7dd613c49302edcf4f35c6f7b9d",
+      "same_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-core/src/chat/process.rs": {
+      "candidate": "f036621599cdb94084061258e1f8eaa7d07473f19aad420aa6c2659ca8e4da8b",
+      "fleet55": "f036621599cdb94084061258e1f8eaa7d07473f19aad420aa6c2659ca8e4da8b",
+      "same_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/ask.rs": {
+      "candidate": "abc38376bd59b7eee0627c27aeba9dbd583748fd19a44a35a967508550e3c159",
+      "fleet55": "abc38376bd59b7eee0627c27aeba9dbd583748fd19a44a35a967508550e3c159",
+      "same_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/assembly.rs": {
+      "candidate": "ffd30ad2b1423b6ef7af154fd4990ba4fc59a5f75f4c1484a921b0567809426c",
+      "fleet55": "ffd30ad2b1423b6ef7af154fd4990ba4fc59a5f75f4c1484a921b0567809426c",
+      "same_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/cards.rs": {
+      "candidate": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+      "fleet55": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+      "same_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/render.rs": {
+      "candidate": "74725422df74e3851ea8bd07d1b86a416d79fd001eb7b34e7e9f39e00112b2c7",
+      "fleet55": "74725422df74e3851ea8bd07d1b86a416d79fd001eb7b34e7e9f39e00112b2c7",
+      "same_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/row.rs": {
+      "candidate": "39142cbf56dc68535962c9133530ea34117abef643962dcb79a2e8218f1c9a1f",
+      "fleet55": "39142cbf56dc68535962c9133530ea34117abef643962dcb79a2e8218f1c9a1f",
+      "same_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-user-questions/src/units/u123b/view.rs": {
+      "candidate": "c3cb5056405b02eaa9c07049375e14b2c2fe5ce8f08eb89d511a1a36d35dcb84",
+      "fleet55": "c3cb5056405b02eaa9c07049375e14b2c2fe5ce8f08eb89d511a1a36d35dcb84",
+      "same_fleet55_candidate": true
+    }
+  },
+  "generated_at": "2026-11-29T13:47:03.024309Z"
+}

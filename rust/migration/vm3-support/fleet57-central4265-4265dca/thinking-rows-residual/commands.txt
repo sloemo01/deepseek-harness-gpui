@@ -1,0 +1,79 @@
+# Exact commands run (lane thinking-rows-residual, fleet57, candidate 4265dcaee0524760e053106a80a1dab890e3831f)
+# All timestamps UTC 2026-11-29; host macOS (devin VM).
+
+# 1. artifact dir + manifest freshness
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/thinking-rows-residual
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+#   -> candidate_commit 4265dcaee0524760e053106a80a1dab890e3831f, built_at 2026-11-29T13:44:49Z, build_exit 0
+
+# 2. fleet56 baseline review
+cat .../fleet56-central7119-71192ad/thinking-rows-residual/result.json
+
+# 3. exact-candidate static inspection (read-only git show; no checkout mutation)
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -t 4265dcaee0524760e053106a80a1dab890e3831f   # -> commit; commit date 2026-11-29 05:34:36 -0800
+
+# 4. blob-hash identity probe fleet56-candidate vs fleet57-candidate for every defect-surface file
+for f in rust/crates/client/ui-chat/src/units/u115a/transcript.rs \
+         rust/crates/client/ui-chat/src/browser.rs \
+         rust/crates/client/ui-chat/src/units/u116b/reasoning.rs \
+         rust/crates/client/ui-chat/src/units/u126a/state.rs \
+         rust/crates/client/ui-chat/src/units/u126a/running.rs \
+         rust/crates/client/ui-primitives/src/units/u131b/controls.rs \
+         rust/apps/dsh-gpui/src/main.rs; do
+  git show 71192adb8480ad4c6102f808a241edc620829e61:$f | git hash-object --stdin
+  git show 4265dcaee0524760e053106a80a1dab890e3831f:$f | git hash-object --stdin
+done
+#   -> ALL SEVEN files byte-identical between the two candidates (hashes in evidence.md)
+
+# 5. full candidate-to-candidate diff scope check
+git diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client rust/apps/dsh-gpui
+#   -> only remote-connection, ui-approval browser.rs, ui-core browser_transcript.rs (+5: turn-error row ordering),
+#      web browser_app.rs / browser_shell.css; ZERO ui-chat / ui-primitives / dsh-gpui main changes
+
+# 6. direct defect-signature verification at 4265dcae
+git show 4265dcae...:rust/crates/client/ui-chat/src/units/u115a/transcript.rs | grep -n reasoning_row_model
+#   -> line 1714: let model = reasoning_row_model(text, false, open, true);   [D1 hard-coded running=false]
+git show 4265dcae...:rust/crates/client/ui-chat/src/browser.rs | sed -n '195,225p'
+#   -> BrowserAssistantBlock::Reasoning { text } text-only payload            [D1]
+git grep -n render_assistant_markdown 4265dcae... -- rust/
+#   -> only definition u115a/assistant.rs:272; zero production callers        [D1]
+git show 4265dcae...:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs | sed -n '140,300p'
+#   -> .truncate() ellipsis summary (line 230), static alias_label_shimmer text color (line 234),
+#      no mask/fade, no 4px body vertical padding                             [D2]
+git show 4265dcae...:rust/apps/dsh-gpui/src/main.rs | sed -n '19775,19810p;20020,20060p;1268,1340p;7545,7600p'
+#   -> now_ms: chrono::Utc::now().timestamp_millis() per render               [D6]
+#   -> process_open_rows manual VecDeque keys, no fold-generation reset       [D3]
+#   -> completed_process_rows(rows, turns, session, open, locale) — no mode/timing/folded-replies/policy input [D8]
+#   -> collapseTiming/foldedReplies only synced into transcript_settings row  [D8]
+git show 4265dcae...:rust/crates/client/ui-chat/src/units/u126a/running.rs | sed -n '1,100p'
+#   -> unconditional static 0.5px divider, no text_shimmer, no tabular numerals,
+#      img(RUNNING_WHALE_ASSET) static one-frame, RUNNING_WHALE_REST_PATH declaration-only [D5][D7]
+git grep -ln text_shimmer 4265dcae... -- rust/
+#   -> only ui-primitives u131b/controls.rs (primitive definition); zero production row usage [D2][D5][D9]
+git show 4265dcae...:rust/crates/client/ui-primitives/src/units/u131b/controls.rs | sed -n '520,560p'
+#   -> text_shimmer = opacity-animated duplicate-text overlay, not oracle masked sweep     [D9]
+
+# 7. oracle cross-reference (TypeScript oracle repo, read-only)
+cd /Users/devin/repos/deepseek-harness
+sed -n '40,70p' packages/client/ui-chat/src/client/chat/ReasoningRow.tsx
+#   -> running prop, usePresentation/useDisclosure seats, latestCompletedParagraphFirstLine streaming rule
+grep -n mask-image packages/client/ui-chat/src/client/chat/ReasoningRow.module.css
+#   -> line 60: mask-image: linear-gradient(to right, black calc(100% - 48px), transparent)  [oracle fade]
+grep -n "disconnected\|paused" packages/client/ui-chat/src/client/chat/ChatFlow.tsx RunningStatus.tsx
+#   -> RunningStatus.tsx:34 disconnected state; ChatFlow.tsx:96 paused={disconnected}         [D6 oracle]
+sed -n '1,18p' packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx
+#   -> APNG animated whale + static SVG fallback                                              [D7 oracle]
+
+# 8. binary verification
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh-gpui /tmp/dshcentralrel-target/release/dsh
+#   -> dsh-gpui 7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0  MATCHES manifest
+#   -> dsh      09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5  MATCHES manifest
+stat -f "%Sm %N" /tmp/dshcentralrel-target/release/dsh-gpui  # -> Nov 29 05:44:09 2026 (local; manifest mtime 13:44:49Z)
+
+# 9. runtime serialization lock probe
+mkdir /tmp/dsh57-runtime-lock  # -> File exists: LOCK BUSY
+cat /tmp/dsh57-runtime-lock/owner
+#   -> lane=file-rwe-tools-residual pid=91684 acquired_at=2026-11-29T13:45:42Z — never stolen
+
+# No cargo builds, no test suites, no installs, no worktrees, no product-source edits.

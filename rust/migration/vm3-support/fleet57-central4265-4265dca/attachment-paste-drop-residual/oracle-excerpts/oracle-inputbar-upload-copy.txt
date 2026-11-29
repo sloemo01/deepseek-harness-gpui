@@ -1,0 +1,28 @@
+# oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:105-130
+105:   // Transient error banner (machine notices, image-intake rejections, and
+106:   // prompt failures): the seq keys the Toast so an identical repeated message
+107:   // restarts the hold-then-fade cycle instead of reusing the faded one.
+108:   const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
+109:   const toastSeq = useRef(0)
+110:   const showToast = useCallback((text: string) => {
+111:     toastSeq.current += 1
+112:     setToast({ seq: toastSeq.current, text })
+113:   }, [])
+114:   const dismissToast = useCallback(() => { setToast(null) }, [])
+115:   // The deployment's image-intake limits (absent while no attachment service
+116:   // is composed — the pre-check below then defers entirely to the host).
+117:   const imageLimits = useProjection('imageLimits')
+118:   // Enter while uploads hold the send explains the first failed draft; a Host refusal names its reason.
+119:   const failedUpload = attachments.map(attachment => uploads[attachment.id]).find(upload => upload?.status === 'error')
+120:   const uploadsHeldText = failedUpload?.status !== 'error'
+121:     ? t('file.stillUploading')
+122:     : failedUpload.reason === undefined ? t('file.uploadFailed') : attachmentErrorText(t, failedUpload.reason, imageLimits)
+123:   // Prompt failures are ordinary failures (no create/attach transaction exists
+124:   // anymore): the toast announces promptError, the draft stays in the machine,
+125:   // and the user resubmits. A remount over a session whose machine still holds
+126:   // an unresolved promptError deliberately re-announces it once — the failure
+127:   // is still pending, and a transient banner is its only surface. Attachment
+128:   // rejections show product copy keyed by the wire reason — whichever domain
+129:   // refused them. Writer contention has localized recovery guidance; other
+130:   // failures retain the diagnostic message and code.

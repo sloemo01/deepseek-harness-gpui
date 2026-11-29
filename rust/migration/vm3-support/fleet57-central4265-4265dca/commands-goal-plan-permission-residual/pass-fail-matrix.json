@@ -1,0 +1,81 @@
+{
+  "generated_at": "2026-11-29T13:52:04.510689Z",
+  "matrix": [
+    {
+      "area": "post-fleet56 lane-relevant delta",
+      "expected": "candidate changes are inspected rather than fleet56 copied blindly",
+      "actual": "only remote-connection/native sandbox-policy blocks changed; decisive lane blocks byte-identical",
+      "status": "pass-static",
+      "evidence": "lane-relevant-diff-names.txt; src/relevant.diff; src/changed-file-lane-block-equality.json"
+    },
+    {
+      "area": "oracle TypeScript parity",
+      "expected": "lane oracle payloads match oracle checkout",
+      "actual": "all six lane-relevant embedded TypeScript files byte-identical to oracle 4b399c39",
+      "status": "pass-static",
+      "evidence": "src/mechanical-equality.json"
+    },
+    {
+      "area": "/goal state effects",
+      "expected": "exact live Agent, goal/change append and live event emission",
+      "actual": "shallow JSON-only agent reaches legacy handler; oracle state effect impossible",
+      "status": "fail",
+      "defect": "GPPR-F57-001",
+      "evidence": "src/js-mirror-excerpts.txt; src/node-worker-command-excerpts.txt; src/oracle-excerpts.txt"
+    },
+    {
+      "area": "/plan state effects",
+      "expected": "session append, inject, steer through exact live Agent",
+      "actual": "plain object lacks live methods; no oracle state effect",
+      "status": "fail",
+      "defect": "GPPR-F57-001",
+      "evidence": "src/js-mirror-excerpts.txt; src/oracle-excerpts.txt"
+    },
+    {
+      "area": "/permission ordinary state effects",
+      "expected": "live session append of permission/preset, sandbox/mode, approval/policy",
+      "actual": "native live implementation remains composed; no contrary post-fleet56 change",
+      "status": "pass-static-no-self-runtime",
+      "evidence": "src/permission-plane-excerpts.txt; src/permission-service-excerpts.txt"
+    },
+    {
+      "area": "permissionPresets/set",
+      "expected": "oracle Remote writes live session preset knobs or gateway/bad-request",
+      "actual": "endpoint unregistered",
+      "status": "fail",
+      "defect": "GPPR-F57-002",
+      "evidence": "src/desktop-permission-registration-excerpt.txt; src/candidate-grep.txt"
+    },
+    {
+      "area": "U+FEFF command whitespace",
+      "expected": "JavaScript trim/\\s semantics",
+      "actual": "Rust trim/is_whitespace rejects U+FEFF in live /permission",
+      "status": "fail",
+      "defect": "GPPR-F57-003",
+      "evidence": "logs/js-whitespace-check.log"
+    },
+    {
+      "area": "thrown command error surfacing",
+      "expected": "ordinary throws become gateway/internal or preserve RemoteError code",
+      "actual": "non-oracle commands/execute-failed",
+      "status": "fail",
+      "defect": "GPPR-F57-004",
+      "evidence": "src/backend-excerpts.txt; src/oracle-excerpts.txt"
+    },
+    {
+      "area": "commands/list missing live agent",
+      "expected": "exact receiving Agent resolution failure",
+      "actual": "successful global catalog for missing id",
+      "status": "fail",
+      "defect": "GPPR-F57-005",
+      "evidence": "src/backend-excerpts.txt; src/oracle-excerpts.txt"
+    },
+    {
+      "area": "runtime probe",
+      "expected": "fresh exact-binary interaction under serialized lock",
+      "actual": "not launched: /tmp/dsh57-runtime-lock remained foreign-owned by file-rwe-tools-residual pid 91684; no foreign lock/process touched",
+      "status": "blocked-not-counted",
+      "evidence": "logs/runtime-lock.log"
+    }
+  ]
+}

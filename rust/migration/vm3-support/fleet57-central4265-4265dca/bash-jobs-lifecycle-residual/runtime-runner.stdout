@@ -1,0 +1,4 @@
+{"status": "waiting-for-lock", "owner": "lane=plugin-install-activate-residual pid=31487 token=1795961085559226000 acquired=2026-11-29T14:04:45.559411Z\n"}
+{"status": "waiting-for-lock", "owner": "lane=right-sidebar-panels-residual\npid=33374\nacquired_at=2026-11-29T14:05:08Z\n"}
+{"status": "waiting-for-lock", "owner": "lane=right-sidebar-panels-residual\npid=33374\nacquired_at=2026-11-29T14:05:08Z\n"}
+{"status": "waiting-for-lock", "owner": "lane=right-sidebar-panels-residual\npid=33374\nacquired_at=2026-11-29T14:05:08Z\n"}

@@ -1,0 +1,62 @@
+{
+ "note": "Adjacent fleet57 memory-payload-node-attribution serialized exact-candidate measurement; corroborating only, not a substitute for this lane base/light measurement. Source path: /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-payload-node-attribution/rss-samples.jsonl",
+ "sample_count": 101,
+ "startup_peak_row": {
+  "ts": "2026-11-29T13:52:32.966147Z",
+  "elapsed_ms": 10478,
+  "total_rss_kb": 991488,
+  "processes": [
+   {
+    "pid": 66949,
+    "ppid": 66943,
+    "rss_kb": 85104,
+    "class": "dsh-gpui"
+   },
+   {
+    "pid": 66988,
+    "ppid": 66949,
+    "rss_kb": 15536,
+    "class": "dsh-host"
+   },
+   {
+    "pid": 66997,
+    "ppid": 66988,
+    "rss_kb": 209520,
+    "class": "node-materializer"
+   },
+   {
+    "pid": 67314,
+    "ppid": 66997,
+    "rss_kb": 681328,
+    "class": "npm-install"
+   }
+  ]
+ },
+ "final_row": {
+  "ts": "2026-11-29T13:54:07.094623Z",
+  "elapsed_ms": 104606,
+  "total_rss_kb": 379904,
+  "processes": [
+   {
+    "pid": 66949,
+    "ppid": 66943,
+    "rss_kb": 97024,
+    "class": "dsh-gpui"
+   },
+   {
+    "pid": 66988,
+    "ppid": 66949,
+    "rss_kb": 72768,
+    "class": "dsh-host"
+   },
+   {
+    "pid": 70666,
+    "ppid": 66988,
+    "rss_kb": 210112,
+    "class": "node-worker"
+   }
+  ]
+ },
+ "startup_peak_mib": 968.2,
+ "final_mib": 371.0
+}

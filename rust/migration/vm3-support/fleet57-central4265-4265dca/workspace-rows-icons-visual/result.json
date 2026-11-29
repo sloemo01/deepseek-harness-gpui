@@ -1,0 +1,68 @@
+{
+  "lane": "workspace-rows-icons-visual",
+  "status": "fail",
+  "summary": "FAIL: exact-source mechanical comparison at candidate 4265dcae shows 4 passes and 10 residual workspace/session row defects. Relevant ui-workspace/ui-prelude/dsh-gpui-main source is byte-identical to fleet56 and predicates were rerun against exact git blobs. Runtime visual confirmation is blocked/incomplete (blocked-lock); no old binary was used and static exact-source evidence remains conclusive.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-rows-icons-visual",
+  "defect_count": 10,
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "launch_timestamp": "",
+  "first_screenshot_at": "",
+  "last_screenshot_at": "",
+  "runtime": {
+    "status": "blocked-lock",
+    "results_file": "logs/runtime-results.json",
+    "visual_assessment_file": "runtime-visual-assessment.json",
+    "lock_log": "runtime-lock-observations.log",
+    "seed_status": null,
+    "workspaceId": null,
+    "sessionIds": null,
+    "exit_after_quit": null,
+    "temp_removed": null,
+    "fatal": null
+  },
+  "source_exactness": {
+    "generated_at": "2026-11-29T13:54:08.463854Z",
+    "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "exact_candidate_source_used": true,
+    "mutable_parent_checkout_used_for_candidate_predicates": false,
+    "object_identity_fleet56_to_fleet57": {
+      "rust/crates/client/ui-workspace/src/units/u165c/view.rs": true,
+      "rust/crates/ui-prelude/src/generated/icons.rs": true,
+      "rust/crates/client/ui-workspace/src/units/u163b/styles.rs": true
+    },
+    "broader_relevant_diff_empty": "ui-workspace, ui-prelude, and dsh-gpui main.rs diffstat empty; see broader-relevant-diffstat-fleet56-to-candidate.txt",
+    "full_candidate_delta": "post-fleet56 changes are elsewhere; see full-diffstat-fleet56-to-candidate.txt",
+    "binary_manifest": "build-manifest.json",
+    "binary_verification": "binary-verification.json"
+  },
+  "counts": {
+    "pass": 4,
+    "fail": 10
+  },
+  "classification_counts": {
+    "fixed": 0,
+    "residual": 10,
+    "new": 0,
+    "stale": 0,
+    "unchanged_pass": 4
+  },
+  "defects": [
+    "folder-active-color-rule",
+    "workspace-action-glyph-geometry",
+    "expanded-chevron-size-color-rotation-motion",
+    "tree-indentation-first-section-spacing",
+    "session-row-base-paint-padding-geometry",
+    "oracle-row-slot-composition",
+    "session-hover-action-strip-display",
+    "workspace-hover-folder-chevron-action-reveal",
+    "search-result-row-geometry",
+    "drag-insert-marker-chevrons"
+  ],
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "defect_details_file": "defects.json",
+  "generated_at": "2026-11-29T13:59:26.938075Z"
+}

@@ -1,0 +1,42 @@
+{
+  "endpoint": "pluginManager/setBundleEnabled",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "a-disable-fixture",
+    "method": "pluginManager/setBundleEnabled",
+    "payload": {
+      "args": {
+        "name": "@fleet57-validation/empty-bundle",
+        "enabled": false
+      }
+    }
+  },
+  "started_at": "2026-11-29T14:05:02.144417Z",
+  "finished_at": "2026-11-29T14:05:02.145190Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "462",
+    "date": "Sun, 29 Nov 2026 14:05:02 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"a-disable-fixture\",\"result\":{\"ok\":true,\"value\":{\"changed\":true,\"application\":\"failed\",\"stage\":\"enable\",\"target\":\"@fleet57-validation/empty-bundle\",\"enabled\":false,\"error\":{\"code\":\"operation-error\",\"diagnostic\":\"dsh: cannot resolve profile bundle \\\"@deepseek-ai/dsh-base\\\" from the dsh installation or /tmp/dsh57-plugin-runtime-fa0es7q9/project; run 'dsh plugin --profile project install' if its dependency is not installed\"}}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "a-disable-fixture",
+    "result": {
+      "ok": true,
+      "value": {
+        "changed": true,
+        "application": "failed",
+        "stage": "enable",
+        "target": "@fleet57-validation/empty-bundle",
+        "enabled": false,
+        "error": {
+          "code": "operation-error",
+          "diagnostic": "dsh: cannot resolve profile bundle \"@deepseek-ai/dsh-base\" from the dsh installation or /tmp/dsh57-plugin-runtime-fa0es7q9/project; run 'dsh plugin --profile project install' if its dependency is not installed"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+--- rust/apps/dsh-gpui/src/remote.rs:1815-1845 at 94dca89161d346718661593dcac0d0b06be36273
+  1815	                args.first()
+  1816	                    .cloned()
+  1817	                    .ok_or_else(|| invalid("missing api-session/added summary"))?,
+  1818	            )
+  1819	            .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1820	            sessions.handle_session_added(summary);
+  1821	        }
+  1822	        "api-session/removed" => {
+  1823	            let session_id: SessionId = serde_json::from_value(
+  1824	                args.first()
+  1825	                    .cloned()
+  1826	                    .ok_or_else(|| invalid("missing api-session/removed id"))?,
+  1827	            )
+  1828	            .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1829	            sessions.handle_session_removed(&session_id);
+  1830	        }
+  1831	        "api-session/status" => {
+  1832	            if args.len() != 2 {
+  1833	                return Err(invalid("api-session/status expects exactly two arguments"));
+  1834	            }
+  1835	            let session_id: SessionId = serde_json::from_value(args[0].clone())
+  1836	                .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1837	            let running = args[1]
+  1838	                .as_bool()
+  1839	                .ok_or_else(|| invalid("api-session/status running argument is not boolean"))?;
+  1840	            sessions.handle_session_status(&session_id, running);
+  1841	        }
+  1842	        "api-session/activity" => {
+  1843	            if args.len() != 2 {
+  1844	                return Err(invalid(
+  1845	                    "api-session/activity expects exactly two arguments",

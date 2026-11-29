@@ -1,0 +1,128 @@
+## endpoint registration
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:3691:        "permissionPresets/set" => named(method, args, &["request"]),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:217:        "permissionPresets/set" => ViewerEndpointClass::OwnerOnly,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:586:    ("permissionPresets/set", ViewerEndpointClass::OwnerOnly),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/permission-presets/src/units/u006b/service.rs:697:    pub fn set_preset(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:867:        .set_preset(&PermissionPresetSetRequest {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:886:        .set_preset(&PermissionPresetSetRequest {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:904:        .set_preset(&PermissionPresetSetRequest {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:917:        .set_preset(&PermissionPresetSetRequest {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:938:        .set_preset(&PermissionPresetSetRequest {
+## native wiring
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:347:        name: "@deepseek-ai/dsh-command-goal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:479:        name: "@deepseek-ai/dsh-plan-mode",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/base/oracle/cordis.patch.yml:344:    - id: command-goal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/base/oracle/cordis.patch.yml:345:      name: '@deepseek-ai/dsh-command-goal'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/base/oracle/cordis.patch.yml:347:    - id: plan-mode
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/base/oracle/cordis.patch.yml:348:      name: '@deepseek-ai/dsh-plan-mode'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/base/oracle/cordis.patch.yml:355:              The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/base/oracle/cordis.patch.yml:537:    # The deployment persona is a deployment choice; plan-mode and tool plugins own
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/cordis.patch.yml:597:- id: command-goal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/cordis.patch.yml:603:- id: plan-mode
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:43:          - id: command-goal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:44:            name: '@deepseek-ai/dsh-command-goal'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:53:              - id: plan-mode
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:54:                name: '@deepseek-ai/dsh-plan-mode'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:61:                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:47:          - id: command-goal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:48:            name: '@deepseek-ai/dsh-command-goal'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:57:              - id: plan-mode
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:58:                name: '@deepseek-ai/dsh-plan-mode'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:65:                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:46:          - id: command-goal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:47:            name: '@deepseek-ai/dsh-command-goal'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:56:              - id: plan-mode
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:57:                name: '@deepseek-ai/dsh-plan-mode'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:64:                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/Cargo.toml:2:name = "dsh-goal-command-goal"
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/lib.rs:1://! Rust migration crate for `packages/goal/command-goal`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:3://! Ported from `packages/goal/command-goal/src/index.ts`. The parse grammar,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:14:pub const PLUGIN_NAME: &str = "command-goal";
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:23:pub const COMMAND_DEFINITION_ID: &str = "@deepseek-ai/dsh-command-goal";
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:248:pub enum GoalCommand {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:290:pub fn parse_goal_command(raw_input: &str) -> GoalCommand {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:293:        return GoalCommand::Show;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:296:        return GoalCommand::Clear;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:299:        return GoalCommand::Pause;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:302:        return GoalCommand::Resume;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:305:        return GoalCommand::InvalidEdit;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:308:        return GoalCommand::Edit {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:312:    GoalCommand::Create {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:423:    let command = parse_goal_command(&invocation.raw_input);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:427:            GoalCommand::Create { .. } | GoalCommand::Edit { .. }
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:450:        command: &GoalCommand,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:455:            GoalCommand::Show => Ok(match current {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:459:            GoalCommand::InvalidEdit => Ok(CommandResult::error(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:462:            GoalCommand::Create { objective } => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:475:            GoalCommand::Edit { objective } => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:488:            GoalCommand::Pause => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:495:            GoalCommand::Resume => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:502:            GoalCommand::Clear => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:629:        assert_eq!(parse_goal_command(""), GoalCommand::Show);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:630:        assert_eq!(parse_goal_command("  \n "), GoalCommand::Show);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:631:        assert_eq!(parse_goal_command("clear"), GoalCommand::Clear);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:632:        assert_eq!(parse_goal_command(" CLEAR "), GoalCommand::Clear);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:633:        assert_eq!(parse_goal_command("pause"), GoalCommand::Pause);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:634:        assert_eq!(parse_goal_command("RESUME"), GoalCommand::Resume);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:635:        assert_eq!(parse_goal_command("edit"), GoalCommand::InvalidEdit);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:636:        assert_eq!(parse_goal_command(" Edit\t"), GoalCommand::InvalidEdit);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:639:            parse_goal_command(" pause everything only after verification"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:640:            GoalCommand::Create {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:645:            parse_goal_command("clearly finish it"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:646:            GoalCommand::Create {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:651:            parse_goal_command("EDIT\n  second  "),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:652:            GoalCommand::Edit {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:657:            parse_goal_command("edit\ttabbed"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:658:            GoalCommand::Edit {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:664:            parse_goal_command("editorial review"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:665:            GoalCommand::Create {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:937:        assert_eq!(PLUGIN_NAME, "command-goal");
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/goal/command-goal/src/units/u035b/mod.rs:942:                definition_id: "@deepseek-ai/dsh-command-goal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/builtin.rs:35:            Self::Goal => "@deepseek-ai/dsh-command-goal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/builtin.rs:36:            Self::Plan => "@deepseek-ai/dsh-plan-mode",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/builtin.rs:131:        let descriptors = vec![descriptor(Some("@deepseek-ai/dsh-plan-mode"), "plan")];
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/builtin.rs:141:        let descriptors = vec![descriptor(Some("@deepseek-ai/dsh-plan-mode"), "plan")];
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/Cargo.toml:2:name = "dsh-plan-plan-mode"
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/lib.rs:1://! Rust migration crate for `packages/plan/plan-mode`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/README.md:1:# Unit `u032b` — `dsh-plan-plan-mode`
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/README.md:3:Rust migration of `packages/plan/plan-mode/src/index.ts`, `types.ts`, `client.ts`, and `error.ts`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/README.md:21:  variants preserve the oracle's tool-args, context-unavailable, plan-mode, user-question, cancellation, and
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/README.md:42:`cargo test -p dsh-plan-plan-mode` covers projection edge cases, exact copy, boundary retry semantics, prompt
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:39:pub const PLAN_COMMAND_DEFINITION_ID: &str = "@deepseek-ai/dsh-plan-mode";
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:79:/// Register the two dynamic plan-mode prompt sections with the production
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:82:/// The providers are the controller's oracle-exact [`PlanModeController::policy_text`]
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:83:/// and [`PlanModeController::status_text`] composed with the host's per-assembly
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:310:pub struct PlanModeController {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:317:impl PlanModeController {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:517:            "Plan mode is active. Follow the plan-mode instructions.".to_owned()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:519:            "Plan mode is inactive. The plan-mode instructions no longer apply.".to_owned()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:531:    pub fn handle_plan_command(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:639:                "the plan-mode service was reloaded while the plan was under review; present the plan again",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:742:/// [`PlanModeController`] and the free functions below.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:933:impl fmt::Debug for PlanModeController {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:935:        f.debug_struct("PlanModeController")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/error.rs:1://! Typed plan-mode failures, ported from `packages/plan/plan-mode/src/error.ts`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/error.rs:8:/// Every machine-routable plan-mode failure.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/error.rs:14:    /// The plan-mode service was reloaded during the review; present the plan again.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/error.rs:37:/// Typed plan-mode failure; `code` is one [`PlanModeErrorCode`].
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:1://! Migration unit `u032b` for `packages/plan/plan-mode`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:3://! Implements the plan projection's durable fold and wire view, exact plan-mode
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:19:    PlanCommandResult, PlanCommandSpec, PlanModeConfig, PlanModeController, PlanModeGet,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:1://! Behavior tests for the plan-mode migration unit.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:261:fn controller() -> PlanModeController {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:262:    let mut controller = PlanModeController::new(PlanModeConfig {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:288:            "kind":"plan-mode",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:372:        "Plan mode is active. Follow the plan-mode instructions."
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:382:        .handle_plan_command(&mut session, " sketch it", vec![json!({"type":"image"})])
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:395:        .handle_plan_command(&mut session, "off", vec![json!({"type":"image"})])
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:518:        panic!("expected typed plan-mode failure")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:617:    let controller = PlanModeController::new(PlanModeConfig {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:655:        controller: Arc<Mutex<PlanModeController>>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:662:            "plan-mode"
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:688:                        "Plan mode is active. Follow the plan-mode instructions.".to_owned()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:701:        let mut controller = PlanModeController::new(PlanModeConfig {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:722:            "The following instructions apply only while plan mode is active.\n\nplan policy\n\nPlan mode is active. Follow the plan-mode instructions."
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/types.rs:1://! Pure plan-domain types, ported from `packages/plan/plan-mode/src/types.ts`
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/types.rs:166:    /// A plan-mode transition notice; `form` is `notice` and `summary` repeats
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/types.rs:167:    /// the one-sentence text, matching the TypeScript `plan-mode` source.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/plan/plan-mode/src/units/u032b/types.rs:168:    #[serde(rename = "plan-mode")]

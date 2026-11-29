@@ -1,0 +1,985 @@
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/desktop/src/units/u013b/installed_update.rs:8:/// Public refusal without credential values or incident-record contents.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/agent_presets.rs:158:            u154b::seat_store::SeatError::Refusal(refusal) => u154a::SeatError::Refused {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/agent_presets.rs:159:                preset: option_out(&refusal.preset),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/agent_presets.rs:160:                reason: refusal.reason.clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/agent_presets.rs:288:            dismiss_refusal: Rc::new(move |_, _, _| {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/agent_presets.rs:290:                    dismiss.dismiss_refusal(&error);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:350:    Entity, ExternalPaths, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:1367:    receipt_id: Option<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:1376:        (self.inline || self.receipt_id.is_some()) && !self.uploading && self.failure.is_none()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:1718:            NativePromptAttachmentPart::Receipt(receipt_id) => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:1720:                    receipt_id: api::FileUploadReceiptId::new(receipt_id.clone()),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:3960:/// held snapshot, and awaits a recovery describe before settling a refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:4984:                        uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:5416:            let dismiss_refusal = {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:5423:                            controller.dismiss_refusal(&error);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:5437:                dismiss_refusal,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:6529:                // A business refusal from settings is panel state, not proof that the
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:7189:                            attachment.receipt_id = Some(receipt.to_owned());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:8567:    /// namespace view into the shell; refusal keeps the write for `retry()`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:9085:                SeatError::Refusal(refusal) => view_model::SeatError::Refused {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:9087:                        id: refusal.preset.id.clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:9088:                        name: refusal.preset.name.clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:9089:                        description: refusal.preset.description.clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:9091:                    reason: refusal.reason.clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:13006:                    projection.refusal = None;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:13157:                receipt_id: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:13280:                    && attachment.receipt_id.is_none()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:13301:                        attachment.receipt_id.clone().unwrap_or_default(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:13403:            let text = cx.t(ns::CONVERSATION, "file.stillUploading").to_string();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:13432:                        id: attachment.receipt_id.clone().unwrap_or_default(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:14016:                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:14057:            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:18924:            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:19733:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:19736:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20292:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20295:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:21725:            receipt_id: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:21738:        attachment.receipt_id = Some("receipt".into());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:21752:            receipt_id: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:21956:                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:21965:                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/models_host.rs:34:fn refusal(error: HostRpcError) -> RemoteRefusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/models_host.rs:85:        Ok(Err(refusal)) => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/models_host.rs:86:            mirror.error = Some(refusal.message);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/models_host.rs:137:            Err(error) => return Ok(Err(refusal(error))),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/plugin_manager.rs:83:/// after a refusal, matching ConfigFormController's recovery read.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/settings_integrations.rs:498:fn refusal(error: HostRpcError) -> RemoteRefusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/settings_integrations.rs:557:        Err(error) => return Ok(Err(refusal(error))),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/web/src/backend.rs:4560:    /// the committed result or typed refusal across the wire.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/web/src/command_plane.rs:560:    fn resolve(&self, agent_id: &str, receipt_id: &str) -> Option<Value> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/web/src/command_plane.rs:564:            .resolve(&agent, &FileUploadReceiptId(receipt_id.to_owned()))?;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/web/src/command_plane.rs:571:        receipt_ids: Vec<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/web/src/command_plane.rs:578:                    &receipt_ids
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/web/src/webhost/upload_api.rs:146:                receipt_id: FileUploadReceiptId::new("receipt-1"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/web/src/workspace_files.rs:320:/// non-text refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/gateway/src/admission.rs:211:/// An HTTP refusal the carrier sends instead of dispatching.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/gateway/src/lib.rs:11:// add an allocation to every refusal path.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/gateway/src/unary.rs:41:/// HTTP-level refusals sent before an envelope is decoded.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/gateway/src/unary.rs:122:/// Validate a client-request envelope; a refusal is the `gateway/bad-request`
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/remote-access/src/units/u009a/mod.rs:461:    let mut refusal = None;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/remote-access/src/units/u009a/mod.rs:478:                refusal.get_or_insert(reason);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/remote-access/src/units/u009a/mod.rs:483:    Evaluation::Refuse(refusal)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:168:    fn resolve(&self, agent_id: &str, receipt_id: &str) -> Option<Value>;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:172:        receipt_ids: Vec<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:584:        let admission = resolve_prompt_file_receipts(&request.content, |receipt_id| {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:585:            self.file_uploads.resolve(&agent.id(), receipt_id)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:646:                admission.receipt_ids.clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:922:    pub receipt_ids: Vec<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:931:    let mut receipt_ids = Vec::new();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:935:            PromptContentPart::File { receipt_id } => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:936:                let Some(attachment) = staged(receipt_id) else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:943:                if seen.insert(receipt_id.clone()) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:944:                    receipt_ids.push(receipt_id.clone());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:955:        receipt_ids,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/composition.rs:490:        fn resolve(&self, _agent_id: &str, _receipt_id: &str) -> Option<Value> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/composition.rs:496:            _receipt_ids: Vec<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/wire.rs:47:        receipt_id: String,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u003/session.rs:1959:                        receipt_id: "receipt-1".into(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u003/wire.rs:245:    File { receipt_id: String },
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u003/wire.rs:266:        receipt_id: FileUploadReceiptId,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/settings-controller/src/units/u006b/credentials.rs:7://! reference-grammar guard, and the refusal mapping. Full secret values cross
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/settings-controller/src/units/u006b/credentials.rs:120:    /// Run one remote write and report every refusal as `credential/rejected`
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/settings-controller/src/units/u006b/credentials.rs:121:    /// carrying the seam's own message: a provider refusal, such as a stored
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/settings-controller/src/units/u006b/ports.rs:82:/// Facts carried by a stale-write refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/settings-controller/src/units/u006b/ports.rs:99:/// One settings-seam write refusal, as the controller classifies it.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/settings-controller/src/units/u006b/ports.rs:104:    /// Every other provider refusal; the message is the provider's own.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/settings-controller/src/units/u006b/settings.rs:8://! refusal as `settings/conflict` or `settings/rejected` with the service's
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/settings-controller/src/units/u006b/settings.rs:313:/// Classify one seam refusal. A stale writer is its own outcome, not a
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/settings-controller/src/units/u006b/settings.rs:603:    async fn write_refusals_are_classified() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/settings-controller/src/units/u006b/wire.rs:183:/// `settings/rejected` details: every seam refusal that is not a stale write.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:308:                        refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:310:                    Err(InputFailure::Refusal(refusal)) => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:313:                            refusal: Some(refusal),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/terminal-controller/src/units/u004b/types.rs:309:        refusal: Option<TerminalControlRefusal>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/terminal-controller/src/units/u004c/model.rs:845:                    refusal,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/terminal-controller/src/units/u004c/model.rs:871:                    if refusal.is_some() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:111:async fn publish_object(root: &Path, sha256: &str, data: &[u8]) -> Result<(), CanonicalError> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:649:        publish_object(&self.root, &sha256, &data).await?;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:674:            publish_object(&self.root, &sha256, &data).await?;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/attachment/attachment/src/units/u009a/store.rs:106:    /// Store verbatim file bytes. Providers without file storage keep this refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:3097:            .expect("startup removal refusal");
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:18:/// What the model does next for each refusal the manager reports.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/boot/plugin-market/src/units/u099b/repository_cache.rs:38:/// Output that names a connection failure or a timeout rather than a refusal by the server.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/boot/plugin-market/src/units/u099b/service.rs:108:/// The configured sources as written, each with the refusal that makes it unusable.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/boot/plugin-market/src/units/u099b/service.rs:198:    /// The configured sources as written, each with the refusal that makes it unusable.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/client.rs:416:        let receipt_id = string_field(object, "receiptId", Self::INVALID_MESSAGE)?;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/client.rs:425:            receipt_id: FileUploadReceiptId::new(receipt_id),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/client.rs:442:        let receipt_id = string_field(object, "receiptId", Self::INVALID_MESSAGE)?;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/client.rs:470:            receipt_id: FileUploadReceiptId::new(receipt_id),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:211:        for (receipt_id, previous) in &self.bound {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:212:            if let Some(upload) = staged.get_mut(receipt_id) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:294:        let receipt_id = self.stage(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:300:        Ok(FileUploadValue { receipt_id, file })
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:321:        let receipt_id = self.stage(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:327:        Ok(FileUploadValue { receipt_id, file })
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:391:        let receipt_id = self.stage(&agent, staged)?;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:392:        Ok(ImageUploadValue { receipt_id, image })
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:399:        receipt_id: &FileUploadReceiptId,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:405:            .get(receipt_id)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:414:        receipt_ids: &[FileUploadReceiptId],
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:424:        let mut bound = Vec::with_capacity(receipt_ids.len());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:425:        for receipt_id in receipt_ids {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:428:                .and_then(|staged| staged.get(receipt_id))
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:430:            bound.push((receipt_id.clone(), upload.request_id.clone()));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:433:            for (receipt_id, _) in &bound {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:434:                if let Some(upload) = staged.get_mut(receipt_id) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:542:        let receipt_id = FileUploadReceiptId::new(Uuid::new_v4().to_string());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:544:            receipt_id.clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:550:        Ok(receipt_id)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:596:            .filter_map(|(receipt_id, upload)| {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:597:                (upload.request_id.as_deref() == Some(request_id)).then(|| receipt_id.clone())
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:600:        for receipt_id in receipts {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:601:            staged.remove(&receipt_id);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:614:    receipt_id: &FileUploadReceiptId,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/host.rs:616:    match uploads.resolve(agent, receipt_id) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/live_agent.rs:453:                .resolve(&canonical_dyn, &uploaded.receipt_id)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:202:        uploads.resolve(&agent, &value.receipt_id),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:209:        .bind_prompt(&agent, &[value.receipt_id.clone()], "req-1")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:213:    assert!(uploads.resolve(&agent, &value.receipt_id).is_some());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:215:    assert!(uploads.resolve(&agent, &value.receipt_id).is_none());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:234:            .bind_prompt(&agent, &[value.receipt_id.clone()], "req-1")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:239:        uploads.resolve(&agent, &value.receipt_id),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:459:    assert!(uploads.resolve(&other, &uploaded.receipt_id).is_none());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:462:            .bind_prompt(&other, &[uploaded.receipt_id.clone()], "other")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:467:        .bind_prompt(&agent, &[uploaded.receipt_id.clone()], "req-1")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:474:    assert!(uploads.resolve(&agent, &uploaded.receipt_id).is_some());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:479:    assert!(uploads.resolve(&agent, &uploaded.receipt_id).is_none());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:544:            receipt_id: FileUploadReceiptId::new("remote-receipt"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/tests.rs:596:    assert_eq!(raw.receipt_id.as_str(), "receipt-1");
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/types.rs:169:    pub receipt_id: FileUploadReceiptId,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/file-upload/src/units/u167a/types.rs:177:    pub receipt_id: FileUploadReceiptId,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/script-realm-iframe/src/units/u143a/dom.rs:70:    /// `document.head.append(element)`; host refusal propagates as cause.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/script-realm-iframe/src/units/u143a/dom.rs:88:    /// `frame.remove()`; host refusal propagates as the disposal cause.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/script-realm-iframe/src/units/u143a/dom.rs:99:    /// `document.body.append(frame)`; host refusal propagates as cause.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/script-realm-iframe/src/units/u143a/realm.rs:382:        // Insertion happens last; a host refusal settles as a load failure,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-action-cards/src/units/u142a/mod.rs:269:/// both mean the outcome could not be confirmed rather than a Host refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-action-cards/src/units/u142a/mod.rs:622:    fn settings_writes_are_controlled_busy_once_and_report_refusal_or_transport() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-action-cards/src/units/u142a/registry.rs:28:/// a Host refusal. Registered bodies can settle the distinction exactly like a
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154a/model.rs:60:/// The chip's error: a plain message, or an explicit selection refusal shown as a Toast.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154a/views.rs:241:    /// Stage one preset; resolves to the refusal reason, surfaced through [`AgentPresetSeatState::error`].
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154a/views.rs:243:    pub dismiss_refusal: Rc<dyn Fn(&SeatError, &mut Window, &mut App)>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154a/views.rs:247:/// New-session chip with its menu, introduce cue and refusal Toast.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154a/views.rs:319:                            (this.actions.dismiss_refusal)(&error, window, cx);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/plugin.rs:160:    /// Resolves to the refusal text, or `None`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/plugin.rs:162:    pub dismiss_refusal: Rc<dyn Fn(&SeatError)>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/plugin.rs:571:            dismiss_refusal: Rc::new(move |error: &SeatError| dismiss_seat.dismiss_refusal(error)),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:27:/// An explicit selection refusal; the Toast names `preset` and shows `reason`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:34:/// The chip's error: a plain message, or an explicit refusal compared by
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:148:    /// the newest of overlapping reads publishes; a pending refusal survives.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:187:                Some(SeatError::Refusal(refusal)) => Some(SeatError::Refusal(refusal)),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:219:    /// Acknowledge a displayed refusal without dismissing a newer attempt: the
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:220:    /// error degrades to its plain reason only while it is still this refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:221:    pub fn dismiss_refusal(&self, refusal: &SeatError) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:222:        let SeatError::Refusal(dismissed) = refusal else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:243:    /// and blank after any pending selection settles. Returns the Host refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:345:                let refusal = Rc::new(SelectionRefusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:350:                    s.error = Some(SeatError::Refusal(refusal));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/section_store.rs:59:/// Blank-session synchronization callback: resolves to a refusal message.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/settings_store.rs:48:/// Read the roster, turning a refusal into the message every surface shows.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/tests.rs:199:    let Some(SeatError::Refusal(refusal)) = state.error.clone() else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/tests.rs:200:        panic!("refusal")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/tests.rs:203:        (refusal.preset.id.as_str(), refusal.reason.as_str()),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/tests.rs:206:    refused.dismiss_refusal(&SeatError::Refusal(refusal));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/types.rs:87:/// A Remote refusal (`RemoteError`): code, message and typed details.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-preset/src/units/u154b/types.rs:101:    /// A refusal with empty details.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-agent-team/src/units/u157a/views.rs:1348:    /// Save the selection; `Ok(None)` is success, `Ok(Some(message))` is a refusal,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser.rs:5://! image chips with determinate/indeterminate upload progress, retry/refusal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser.rs:782:        let thumbnail = if let Some(refusal) = row.refusal.clone() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser.rs:789:            let enter_label = refusal.clone();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser.rs:790:            let focus_label = refusal.clone();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser.rs:792:                <button type="button" class="dsh-att-thumbnail dsh-att-thumbnail-failed dsh-att-thumbnail-refused" aria-label=refusal.clone() aria-describedby=move || {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser.rs:826:                            label: refusal.clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser_model.rs:24:    /// `refusal` is the already-localized Host refusal. Its presence makes the
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser_model.rs:27:        refusal: Option<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser_model.rs:132:    pub refusal: Option<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser_model.rs:211:    let (state, progress, refusal) = match upload {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser_model.rs:218:        BrowserUpload::Error { refusal } => (BrowserCardState::Error, None, refusal),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser_model.rs:234:    let retryable = state == BrowserCardState::Error && refusal.is_none();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser_model.rs:252:        refusal,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser_model.rs:333:/// `ui-primitives/src/tooltip-placement.ts`; attachment refusals request a
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser_model.rs:562:            upload: Some(BrowserUpload::Error { refusal: None }),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser_model.rs:572:                refusal: Some("too large".into()),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/browser_model.rs:578:        assert_eq!(row.refusal.as_deref(), Some("too large"));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:342:    ("en", "file.uploadFailed", "Upload failed; click to retry"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:343:    ("zh", "file.uploadFailed", "上传失败，点击重试"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:346:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:351:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:356:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:361:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:366:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:371:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:488:    if delta_y == 0. {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:556:        FileCardState::Error => message(locale, "file.uploadFailed").to_owned(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:960:        failed: message(locale, "file.uploadFailed").to_owned(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:42:    /// Localized Host refusal text. A refusal is not retryable and does not open a preview.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:43:    pub refusal: Option<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:64:            refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:98:            refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:120:            refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:230:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:364:            matches!(item.upload, Upload::Failed { retryable: true }) && item.refusal.is_none();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:365:        let refused = item.refusal.is_some() || (failed && !retry);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:706:                item.refusal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:708:                    .unwrap_or_else(|| message(self.locale, "file.uploadFailed").to_owned())
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1299:                    let step = if delta_y == 0. && delta_x != 0. {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u116c/turn_trigger.rs:51:        "refusal" => "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u122a/mod.rs:80:    "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u126a/turn_trigger.rs:65:        Some("refusal") => "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-commands/src/units/u144b/catalog.rs:518:/// Format the composer refusal for attachments, replacing the oracle `{command}` parameter.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-commands/src/units/u144b/surface.rs:380:/// Enter refusal: the composer surfaces one notice and the draft stays in place.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-connector-account/src/units/u139c/presentation.rs:16:/// Client transport used by command execution. Errors represent both Remote refusals and calls
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:121:    ("zh", "file.uploadFailed", "上传失败，点击重试"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:125:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:713:    ("en", "file.uploadFailed", "Upload failed; click to retry"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:717:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:1383:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:1389:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:2087:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:2093:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:2887:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:2893:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:3675:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:3685:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:4455:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:4461:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:5211:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:5217:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:157:    if delta_y == 0.0 {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:120:    /// `file.uploadFailed`
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:124:    /// `file.stillUploading`
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:1277:            Self::FileUploadFailed => "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:1279:            Self::FileStillUploading => "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:1683:            "file.uploadFailed" => Self::FileUploadFailed,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:1685:            "file.stillUploading" => Self::FileStillUploading,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/service.rs:201:    pub receipt_id: String,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/service.rs:250:        receipt_id: String,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/service.rs:475:                    let Some(DraftFileUpload::Ready { receipt_id, .. }) = uploads.get(&file.id)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/service.rs:480:                        receipt_id: receipt_id.clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/service.rs:484:                    if let Some(receipt_id) = uploads
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/service.rs:489:                            receipt_id: receipt_id.to_owned(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/service.rs:613:                    let Some(DraftFileUpload::Ready { receipt_id, .. }) = uploads.get(&file.id)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/service.rs:618:                        receipt_id: receipt_id.clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/service.rs:893:                            receipt_id: receipt.receipt_id,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/service.rs:899:                    let refusal = error.code == "session/attachment-invalid"
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/service.rs:905:                            reason: refusal.then_some(error.reason).flatten(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:164:        receipt_id: FileUploadReceiptId,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:178:            Self::Ready { receipt_id, .. } => Some(receipt_id),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:913:pub struct ComposerFileIntakeTarget {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:919:pub type ComposerFileIntakeDisposer = Box<dyn FnOnce() + Send>;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:921:pub type ComposerFileIntake =
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:922:    Arc<dyn Fn(ComposerFileIntakeTarget) -> ComposerFileIntakeDisposer + Send + Sync>;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:144:        receipt_id: String,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:5://! refusals route through product limit copy, and every other remote failure
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:90:    fn attachment_refusal_uses_product_reason_copy() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121a/contract_input.rs:34:        receipt_id: String,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:30:pub trait ComposerFileIntakeTarget {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:48:pub struct PasteEvent {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:56:pub struct ComposerFileIntake {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:64:    targets: Vec<Arc<dyn ComposerFileIntakeTarget>>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:68:impl ComposerFileIntake {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:71:    pub fn register(&mut self, target: Arc<dyn ComposerFileIntakeTarget>) -> impl FnMut() + use<> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:116:    ) -> impl Iterator<Item = &'a Arc<dyn ComposerFileIntakeTarget>> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:121:    pub fn paste_target(&self) -> Option<Arc<dyn ComposerFileIntakeTarget>> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:138:    pub fn paste(&self, event: PasteEvent) -> bool {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:181:    impl ComposerFileIntakeTarget for Target {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:216:        let mut intake = ComposerFileIntake::default();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:234:        assert!(intake.paste(PasteEvent {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:245:        let mut intake = ComposerFileIntake::default();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:254:        assert!(!intake.paste(PasteEvent {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:259:        assert!(!intake.paste(PasteEvent {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:264:        assert!(intake.paste(PasteEvent {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:9:    ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent, clipboard_files,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/locale_data.rs:63:    ("message.trigger.subagent.refusal", "子智能体拒绝执行"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/locale_data.rs:355:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/locale_data.rs:694:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/locale_data.rs:1054:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/locale_data.rs:1444:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/locale_data.rs:1837:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/locale_data.rs:2230:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/locale_data.rs:2605:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/composer/browser.rs:14:    pub receipt_id: Option<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:967:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:974:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:2382:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:2389:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:3532:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:3544:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:5082:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:5094:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:6747:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:6759:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:8412:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:8424:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:10102:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:10114:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:11787:        "file.uploadFailed",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:11799:        "file.stillUploading",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:13439:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:14154:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:14839:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:15694:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:16629:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:17574:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:18474:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/generated.rs:19414:        "message.trigger.subagent.refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/locale/mod.rs:1024:            AttachmentUploadFailed => (ns::CONVERSATION, "file.uploadFailed"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/workspace/navigation.rs:284:            // A stale cached blank can hide a Host refusal; refresh projections
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/workspace/navigation.rs:458:/// The words a failed Session creation is reported in: stable Host refusal code
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-creation-recommendations/src/units/u141a/mod.rs:257:            Self::Refused(reason) | Self::Unconfirmed(reason) => Some(refusal_key(reason)),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-creation-recommendations/src/units/u141a/mod.rs:262:pub fn refusal_key(reason: &str) -> &'static str {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-creation-recommendations/src/units/u141a/mod.rs:635:    fn receipt_data_drives_retry_placement_and_refusal_copy_is_bounded() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:30:    pub fn on_drag_enter(&mut self) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:133:        s.on_drag_enter();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:134:        s.on_drag_enter();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-file-drag/src/units/u168a/transfers.rs:643:    fn copies_original_bytes_after_resource_refusal() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-open-in-app/src/units/u169a/browser.rs:116:    /// settle as skipped; Host refusal and transport failure share `openError`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-open-in-app/src/units/u169a/controller.rs:178:    /// Host and transport failures resolve without rejecting: refusal and
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-open-in-app/src/units/u169a/open_path.rs:30:/// `Ok(None)` a Host refusal (`result.ok === false`), `Err` a carrier
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-open-in-app/src/units/u169a/open_path.rs:31:/// rejection. The oracle treats refusal and rejection identically at every
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-open-in-app/src/units/u169a/open_path.rs:218:    /// manager. Carrier rejections fail the gesture like a Host refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:741:/// A network refusal answered by no registry names every registry asked.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-manager/src/units/u151b/logic.rs:324:/// refusal reads by its problem.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-manager/src/units/u151b/logic.rs:369:/// The failed screen's one line: a pnpm failure by its kind, a refusal by
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-manager/src/units/u151b/logic.rs:382:    // A compatibility refusal is the package's own answer, whatever pnpm's
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-manager/src/units/u151b/logic.rs:386:        // The oracle passes no diagnostic here: the refusal reads by its
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-manager/src/units/u153b/presentation.rs:132:/// Render a refusal, preserving diagnostics only where the Host's operation-error calls for them.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-manager/src/units/u153b/protocol.rs:16:/// A transport refusal; unlike a ChangeResult failure it says nothing about commits on the Host.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-market/src/units/u157a/git_source.rs:5://! refusal is a plain error whose boolean-success shape the dialog maps to
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:76:    /// Any other refusal, with the Host's message.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:525:    /// Edit the source address draft, clearing the refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:533:    /// Edit the Git location options, clearing the refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-plugin-recommendations/src/units/u153c/mod.rs:564:    fn stale_lookup_cannot_publish_and_a_current_refusal_overrides_cache() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-primitives/src/units/u146c/text_input.rs:184:                if let Some(value) = cx.read_from_clipboard().and_then(|item| item.text()) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-schedule/src/units/u148a/rrule.rs:4://! syntax, density and time-zone refusal reasons, the COUNT/UNTIL combination
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-account/src/units/u152c/onboarding.rs:681:    fn saves_the_latest_preview_in_order_and_reverts_on_last_refusal() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-agent-loop/src/units/u153c/mod.rs:772:    fn revision_is_captured_at_edit_and_a_refusal_preserves_the_draft() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-models/src/units/u150a/controls.rs:234:                if let Some(value) = cx.read_from_clipboard().and_then(|item| item.text()) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-models/src/units/u150c/host.rs:19:    /// The reply is the refusal message, or `None` once stored.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-models/src/units/u150c/host.rs:48:                Ok(Err(refusal)) => Some(refusal.message),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-models/src/units/u150c/host.rs:59:                Ok(Err(refusal)) => Some(refusal.message),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-models/src/units/u150c/host.rs:92:                Ok(Err(refusal)) => Some(refusal.message),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-models/src/units/u150c/host.rs:103:                Ok(Err(refusal)) => Some(refusal.message),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-models/src/units/u155b/controls.rs:234:                if let Some(value) = cx.read_from_clipboard().and_then(|item| item.text()) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-models/src/units/u155b/onboarding.rs:118:    /// A refusal for the effective retry policy, if the owning schema exposes one.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-models/src/units/u155c/operations.rs:178:/// Host refusal, distinct from a transport failure (the outer Result).
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-models/src/units/u155c/welcome.rs:36:/// and recovery read on refusal. Expected refusals are state, not Result errors.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-session-log/src/units/u152c/mod.rs:38:/// is a Host refusal and `Err(())` is a rejected or lost transport.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-session-log/src/units/u152c/mod.rs:44:/// implementation catches every rejection and treats it like a refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings-session-log/src/units/u152c/mod.rs:465:    fn refusal_and_transport_failure_both_settle_as_failed_writes() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-settings/src/units/u155a/test.rs:248:fn refusal_recovers_and_disposal_drains_active_but_skips_queued_writes() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-sidebar-browser/src/units/u169b/model.rs:146:/// Address refusal carried by existing browser-local records.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:91:            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:34:/// refusal reasons live in the `search_rules` port this re-exposes.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:238:                                cx.read_from_clipboard().and_then(|item| item.text())
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:601:                                cx.read_from_clipboard().and_then(|item| item.text())
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-theme/src/units/u138b/input.rs:189:                if let Some(value) = cx.read_from_clipboard().and_then(|item| item.text()) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-workspace/src/units/u163b/contract.rs:147:/// Host refusal (`code: message`) verbatim.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-workspace/src/units/u163c/menus.rs:362:    fn access_refusals_remove_entries() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-workspace/src/units/u165c/view.rs:102:    /// native shells publish `true`; a missing entry is a refusal exactly like the
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:990:    receipt_id: Option<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:4316:                    .filter_map(|row| row.receipt_id.clone())
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:4317:                    .map(|receipt_id| json!({"type":"file","receiptId":receipt_id}))
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:4401:    for attachment in attachments.iter().filter_map(|row| row.receipt_id.clone()) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:8211:    // A conflict/refusal performs recovery describe inside the controller; adopt
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:11559:                    row.receipt_id = Some(receipt);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:11618:                receipt_id: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:11703:            {(!row.image).then(|| view! { <div class="ca-fileBody"><span class="ca-fileIcon">{file_icon(28)}</span><span class="ca-fileText"><strong>{row.name.clone()}</strong><small>{move || if uploading { copy_value(&locale.get(), "conversation:file.uploading") } else if failed { copy_value(&locale.get(), "conversation:file.uploadFailed") } else { file_meta_text(&file_name, file_size) }}</small></span></div> })}
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_app.rs:13225:                if frame.get("refusal").and_then(Value::as_str) == Some("read-only") {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_settings.rs:8://! refusal performs a recovery describe. Retained documents and queued values
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_settings.rs:83:/// Host `settings/describe` outcome. Application refusals stay distinguishable
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_settings.rs:122:/// Host application errors keep their Remote code and are refusals; the gateway
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/browser_settings.rs:917:    fn only_latest_refusal_recovers_describe() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/web/src/webclient/settings.rs:1919:    /// stricter fence, and recover through describe after a refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/context/time-context/src/units/u031a/request_zone.rs:17:/// refusal. Writers canonicalize the zone before commit, and request
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/claude-code-mods/src/units/u063c/module.rs:13:/// throw/timeout distinction; refusal is reported as a throw with its own text.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u044/branch_name.rs:47:/// First Git branch-format rule broken by `name`, including the worktree service's leading-dash refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u050b/review_cards.rs:72:    /// comment and closes; refusal keeps the editor and shows `failed`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u050c/host_viewed.rs:178:    /// The mark a file had before its write, for the refusal rollback.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u050c/host_viewed.rs:340:    fn refusal_restores_previous_or_drops() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054a/controller.rs:6://! state gates, and branch-name refusal. Async host interaction (polling, streaming,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054a/controller.rs:56:/// The change request a review page URL names, or the refusal it throws.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054a/controller.rs:64:/// The refusal of reads and actions addressing a binding the Session does not show.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054a/controller.rs:426:/// The refusal of reads whose checkout is not inside Git.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054a/controller.rs:434:/// The refusal of a diff or review read before the change request's status was read.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054a/controller.rs:449:/// The refusal of a read at a head the change request moved past.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054a/controller.rs:551:    fn served_and_bound_refusals() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054a/controller.rs:668:    fn branch_name_refusals() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054a/validation.rs:5://! `packages/experimental/client-ui-forge/src/index.ts`, whose refusal texts are
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054c/mod.rs:12:    review_source_of, scope_kind, shown_by, viewed_source_of, viewed_state_of, write_refusal_of,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054c/model.rs:456:/// Convert one review write outcome to the exact user-visible refusal classification.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u054c/model.rs:457:pub fn write_refusal_of(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u067a/branch_name.rs:11:/// plus the worktree service's refusal of a leading `-`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u067b/worktree_name.rs:26:    pub refusal: Option<(String, String)>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u067b/worktree_name.rs:44:            refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u067b/worktree_name.rs:61:    /// Key/text source of the error line. Host refusals count only while the refused text is unchanged.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u067b/worktree_name.rs:66:        self.refusal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u067b/worktree_name.rs:121:                self.refusal = Some((name, text));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/client-ui-forge/src/units/u067b/worktree_name.rs:126:                self.refusal = Some((name, t("branchName.invalid", &[])));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/computer-use-cua-driver-native/src/units/u074a/mod.rs:14:pub const GUIDANCE: &str = "Cua Driver native computer-use tools operate the host desktop. Discover the exact app and window, then get a fresh window snapshot before acting. Use element_token from that snapshot, or coordinates from its screenshot. A new snapshot of that window invalidates its earlier element tokens. Select either target or the legacy pid/window_id fields; do not combine them.\n\nPrefer background delivery. A refusal does not authorize a foreground retry. Verify the requested outcome from fresh state after an action; a delivered click alone does not prove the outcome. After cancellation, inspect current state before retrying because completed input is not rolled back. Other sessions and applications may change the same desktop.\n\nOn macOS, cursor-overlay operations may return facility_unavailable even when screenshots and input work.";
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/cua-windows/src/units/u079a/error.rs:10:/// Native refusal, transport failure, or host-side CUA refusal with a stable machine-readable code.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/cua-windows/src/units/u079a/guidance.rs:14:pub const COMMON_GUIDANCE: &str = r#"Use cua to observe and operate native applications. Always use cua.getCapabilities() to confirm whether a specific API is available on the current platform; its reported capabilities take precedence over availability statements in these instructions. All methods are async. Actions report dispatch evidence, not verified completion. If sessionLocked is true or an operation reports SESSION_LOCKED, stop UI actions and ask the user to unlock the desktop session; null or unknown means verify a usable unlocked desktop session first. cua.getApp requests user consent; if access is denied or revoked, stop using that application until the user explicitly permits another request, and never bypass a refusal or switch tools to avoid it. Never replay uncertain input without a fresh observation.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/cua/src/units/u045b/permission.rs:296:    /// Persist refusal. Refusals from any session block future free-text selection until retryApproval.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/cua/src/units/u045b/permission.rs:333:    /// Clear refusals without granting access or restoring old handles.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/cua/src/units/u045c/error.rs:3:/// Native refusal, transport failure, or host-side CUA refusal with a stable
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/cua/src/units/u045c/native_client.rs:289:    /// Send one operation. Native refusals preserve this connection; transport
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/common.rs:83:/// A mutation payload, a proven refusal, or an uncertain outcome.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/common.rs:145:/// never retried; only a payload field or a recognized refusal is conclusive.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/common.rs:199:        let refusals = [
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/common.rs:210:                .is_some_and(|kind| refusals.contains(&kind))
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/provider.rs:115:pub(crate) fn refusal(output: &GhOutput) -> Refusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/provider.rs:182:        let refused = refusal(&output);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/provider.rs:398:        let refused = refusal(&output);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/provider/support.rs:1169:    let mut refusals = Vec::new();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/provider/support.rs:1188:            refusals.push(format!("run {run}: {}", refused.message));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/provider/support.rs:1191:    if refusals.is_empty() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/provider/support.rs:1198:                refusals.len(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/provider/support.rs:1200:                refusals.join("; ")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/review.rs:32:fn known_refusal(stderr: &str) -> bool {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-github/src/units/u069b/review.rs:39:    let known = known_refusal(&output.stderr);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-gitlab/src/units/u073a/mod.rs:605:    fn write_refusal(error: ForgeActionFailure) -> ForgeReviewWriteResult {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-gitlab/src/units/u073a/mod.rs:1116:                let discussions = match discussions { Ok(value) => value, Err(error) => return Self::write_refusal(error) };
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/forge-gitlab/src/units/u073a/mod.rs:1142:            Err(error) => Self::write_refusal(error),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/tunnel.rs:24:    "unsupported-frame-refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/tunnel.rs:493:/// The refusal this build answers with when it reads a frame it cannot serve.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/tunnel.rs:494:pub fn unsupported_frame_refusal(text: &str) -> Option<ShareRpcResFrame> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/tunnel.rs:965:    fn unsupported_frames_get_scoped_refusals() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/tunnel.rs:966:        let refusal = unsupported_frame_refusal("{\"type\":\"future\",\"id\":7}").unwrap();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/tunnel.rs:967:        assert_eq!(refusal.status, 501);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/tunnel.rs:968:        let invalid = unsupported_frame_refusal("{\"type\":\"share-rpc\",\"id\":7}").unwrap();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/tunnel.rs:970:        assert!(unsupported_frame_refusal("{\"type\":\"share-rpc-cancel\",\"id\":7}").is_none());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/viewer_carrier.rs:101:  const refusal = answer => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/viewer_carrier.rs:113:    const refused = refusal(answer);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/viewer_carrier.rs:144:    const code = refusal(answer).code;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare-protocol/src/units/u083a/viewer_carrier.rs:215:    const refused = refusal(answer);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:59:pub fn source_write_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:67:pub fn child_write_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:105:pub fn serving_share_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:126:/// Decide the policy refusal for one reader prompt/cancel before dispatch. The Gateway
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:128:pub fn reader_write_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:139:    if let Some(refusal) = serving_share_refusal(share, &viewer.share_id, viewer_admitted, now_ms) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:140:        return Some(refusal.as_str().to_owned());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:144:        return source_write_refusal(share.session_mode, source_confined).map(str::to_owned);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:162:    child_write_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:291:    pub condition_refusal: Option<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:317:        condition_refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:336:            condition_refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:343:            condition_refusal: (!share.allows_fork).then_some("fork-not-permitted".to_owned()),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:350:            condition_refusal: source_write_refusal(share.session_mode, source_confined(source))
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:355:        let refusal = if child.revoked_at.is_some() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:371:            condition_refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:378:            condition_refusal: refusal,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:389:            condition_refusal: child
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:404:                condition_refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:421:            condition_refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:429:                condition_refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/access.rs:438:                condition_refusal: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:48:fn endpoint_refusal(endpoint: &str) -> ViewerAnswer {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:162:    if let Some(refusal) = context
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:164:        .share_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:172:        return refusal;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:179:        return endpoint_refusal(endpoint);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:189:        if let Some((refusal, _)) = context
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:191:            .access_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:203:            return refusal;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:238:            if let Some(refusal) = context
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:240:                .share_refusal(&share_id, context.share, &actor, context.viewer_admitted)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:243:                return refusal;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:249:                return endpoint_refusal(&endpoint);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:272:                Err(_) => endpoint_refusal("stream-next"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/dispatch.rs:282:                return endpoint_refusal("stream-cancel");
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/host.rs:730:                ViewerPluginPolicySelection::Refused { refusal } => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/host.rs:731:                    return Err(match refusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/locale.rs:4428:/// Stable localized reason for a refusal code; unknown codes are surfaced verbatim.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/locale.rs:4438:/// What this page states for a known refusal, including the stable code beside it.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/locale.rs:4439:pub fn viewer_refusal_text(locale: dsh_ui_prelude::Locale, code: &str) -> Option<String> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:24:use super::{ReaderWriteAction, ReaderWriteAction::*, ShareViewerPrincipal, reader_write_refusal};
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:78:/// The refusal one share's own lifecycle applies, whatever a viewer asks through it.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:79:pub fn share_lifecycle_refusal(share: Option<&ForkShareState>) -> Option<ViewerAnswer> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:173:/// refusals. Closing a share or viewer walks exactly the resources that belong to it.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:199:    pub async fn share_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:206:        if let Some(refusal) = share_lifecycle_refusal(share) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:207:            return Some(refusal);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:226:    /// The share's lifecycle refusal followed by the policy's write refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:227:    pub async fn access_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:238:        if let Some(refusal) = self
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:239:            .share_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:247:            return Some((refusal, "lifecycle".to_owned()));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049a/viewer.rs:249:        reader_write_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/create_form.rs:97:/// A structured host refusal remains typed; a transport failure is the promise rejection branch.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/create_form.rs:223:        // The guard is consulted first, as in the React hook, but the identity refusal happens
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_plugin_warning.rs:19:/// Stable owner-route refusal code named by LiveShare.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_plugin_warning.rs:48:/// Whether one response body is LiveShare's owner-route refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_plugin_warning.rs:61:/// Whether one RPC failure carries the owner-route refusal. String errors correspond to the
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_plugin_warning.rs:152:/// Observe one decoded fetch response and report its plugin when it is the stable refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_plugin_warning.rs:192:    pub fn owner_route_refusal(&self) -> bool {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_plugin_warning.rs:219:/// RPC wrapper preserving every success/failure value while reporting the stable refusal once.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_plugin_warning.rs:242:                        .is_some_and(ViewerRpcFailure::owner_route_refusal)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_plugin_warning.rs:250:                if error.owner_route_refusal()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_plugin_warning.rs:274:/// Fetch wrapper preserving pass-through behavior while noticing owner-only plugin refusals.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_plugin_warning.rs:403:    fn refusal_detection_requires_status_and_stable_code() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_plugin_warning.rs:450:    async fn rpc_wrapper_notices_returned_and_thrown_refusals_once_each() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_session_plugin.rs:45:pub fn page_wide_refusal(code: &str) -> bool {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_session_plugin.rs:201:        && page_wide_refusal(reason)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_session_plugin.rs:221:    /// `None` clears the block for a promptable Session; `Some` is the localized refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049b/viewer_session_plugin.rs:980:    async fn context_refusals_keep_unconfirmed_and_state_their_status() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_policy.rs:4://! refusal order, and expiry judgement — is migrated once in `crate::units::u049d::fork`; this
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_policy.rs:23:/// because every caller pairs this with its own typed refusal before storing anything.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_policy.rs:60:    fn fork_decision_refusal_order_matches_the_source() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_tool_guard.rs:6://! trusting a tool name. A refusal is monotonic — nothing downstream can turn it back into an
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_tool_guard.rs:56:    /// missing verdict is a refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_tool_guard.rs:142:/// The recorded code for each grant refusal a fork tool decision names; a path outside the
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_tool_guard.rs:143:/// workspace is a filesystem refusal instead.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_tool_guard.rs:144:fn refusal_code(code: ForkToolRefusal) -> LiveshareForkDeniedCode {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_tool_guard.rs:151:            unreachable!("a path refusal is a filesystem denial, never a grant code")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_tool_guard.rs:208:                    Some(fork_tool_denial(message, refusal_code(code)))
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_tool_guard.rs:487:            ForkToolDecision::Allowed => panic!("expected a refusal"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_tool_guard.rs:507:            ForkToolDecision::Allowed => panic!("expected a refusal"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_tool_guard.rs:551:            ForkToolDecision::Allowed => panic!("expected a refusal"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/fork_tool_guard.rs:624:    fn an_allowed_execution_passes_and_a_path_refusal_is_a_filesystem_denial() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/owner_authorization.rs:76:/// Outcome of completing a transaction: the verifier and its bindings, or a stable refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/owner_http_routes.rs:88:    /// Re-register every share a refusal left offline, with the credential now in hand.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/owner_http_routes.rs:112:fn owner_login_failure_code(refusal: OwnerAuthorizationRefusal) -> &'static str {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/owner_http_routes.rs:113:    match refusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/owner_http_routes.rs:197:            // host holds for that address that a refusal left offline reaches the Relay again.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/owner_http_routes.rs:355:            super::owner_authorization::OwnerAuthorizationOutcome::Refused(refusal) => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049c/owner_http_routes.rs:356:                return error_response(owner_login_failure_code(refusal), 403);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/capability.rs:30:/// The accepted policies, or the refusal that replaces them.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/capability.rs:37:        refusal: ViewerPluginPolicyRefusal,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/capability.rs:62:            refusal: ViewerPluginPolicyRefusal::InvalidCapabilities,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/capability.rs:73:                refusal: ViewerPluginPolicyRefusal::InvalidCapabilities,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/capability.rs:82:                refusal: ViewerPluginPolicyRefusal::InvalidCapabilities,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/capability.rs:87:                refusal: ViewerPluginPolicyRefusal::UnknownPlugin {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/capability.rs:98:                    refusal: ViewerPluginPolicyRefusal::InvalidCapabilities,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/capability.rs:118:                refusal: ViewerPluginPolicyRefusal::InvalidCapabilities,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/capability.rs:125:                    refusal: ViewerPluginPolicyRefusal::EndpointNotOffered {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/channel.rs:73:/// Build the owner's refusal answer for one request the reader handler refuses itself.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/fork.rs:1://! Fork authorization, execution ceilings, durable child records, and tool refusals.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/fork.rs:18:/// Every structured grant-refusal code a guard can emit.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/fork.rs:27:/// Error name recorded on every liveshare grant refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/fork.rs:56:/// A guard refusal: model-facing reason plus the structured identity the runtime records.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/fork.rs:69:/// Build a guard refusal of the grant.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/fork.rs:83:/// Build a guard refusal of a path outside the granted workspace.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/fork.rs:255:/// Decide one fork request in the protocol's exact refusal order.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/relay.rs:415:/// unavailable; only 404/410 are a missing share, and only 401/403 are refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/types.rs:320:    /// True when the address answered at all, including with a refusal an anonymous request gets.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/util.rs:102:pub fn relay_refusal(status: Option<u16>) -> Option<String> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/util.rs:109:pub fn relay_refusal_status(message: &str) -> Option<u16> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/util.rs:232:    fn permanent_refusals_round_trip() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/util.rs:233:        let message = relay_refusal(Some(426)).unwrap();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/util.rs:234:        assert_eq!(relay_refusal_status(&message), Some(426));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u049d/util.rs:235:        assert_eq!(relay_refusal(Some(503)), None);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058c/mod.rs:22:/// The TypeScript client carries a `RemoteResult` whose refusal branch is typed.  In the
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058c/mod.rs:23:/// native crate that same branch is `Err(LiveshareError)`; transport failure and host refusal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058c/mod.rs:75:/// `Blocked` is the Relay's refusal of this host's credential.  `Warn` is an undecided
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058c/mod.rs:297:                // transient warning rather than a credential refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058c/mod.rs:496:    async fn publish_probe_distinguishes_refusal_from_transient_warning() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/relay_authority.rs:406:                // A refusal ends admission while the owner's turn keeps running. Calls and streams
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:6://! oracle's exact roles, exact action lists, per-call condition closures, and the `explain` refusal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:287:fn source_write_refusal(mode: Option<ViewerSessionMode>, confined: bool) -> Option<&'static str> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:297:fn child_write_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:342:fn foreign_write_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:364:/// The refusal code of one reader prompt or cancel, by the rules the policy's write bindings
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:367:pub fn reader_write_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:376:        Serving::Refusal(refusal) => return Some(refusal.as_str().to_owned()),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:381:        return source_write_refusal(mode, facts.source_confined(&viewer.share_id, session_id))
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:385:        return Some(foreign_write_refusal(facts, viewer, session_id).to_owned());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:387:    child_write_refusal(&child, action, concrete, || {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:392:/// Why no binding allows one reader request: the share's refusal, the fork or write target's
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:393:/// refusal, or read-only.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:394:fn explain_reader_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:403:        Serving::Refusal(refusal) => return refusal.as_str().to_owned(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:420:            return foreign_write_refusal(facts, &viewer, id).to_owned();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:482:                condition: Some(conditions::static_refusal(if allows_fork {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:492:                condition: Some(conditions::static_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:493:                    source_write_refusal(mode, confined).map(str::to_owned),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:511:                condition: Some(conditions::static_refusal(if revoked {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:536:                        Ok(answer(child_write_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:598:        Ok(Some(explain_reader_refusal(self.facts.as_ref(), request)))
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:610:    pub fn static_refusal(reason: Option<String>) -> RemoteAccessCondition {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:728:            reader_write_refusal(&facts, &viewer(), "session/prompt", "session-1", true),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:740:            reader_write_refusal(&facts, &viewer(), "session/prompt", "session-1", true),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:750:            reader_write_refusal(&facts, &viewer(), "session/prompt", "session-1", true),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:764:            reader_write_refusal(&facts, &viewer(), "session/prompt", "session-1", true),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:774:            reader_write_refusal(&facts, &viewer(), "session/prompt", "session-1", true),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:788:            reader_write_refusal(&facts, &viewer(), "session/prompt", "other-session", true),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059a/host.rs:128:/// Read one error value's message for the refusal this host throws.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059a/owner_operations.rs:4://! other migration units are represented by narrow ports; the operation order, refusal codes,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059a/owner_operations.rs:930:                ViewerPluginPolicySelection::Refused { refusal } => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059a/owner_operations.rs:931:                    return Err(match refusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:5://! are narrow ports rather than stubbed implementations; refusal behavior remains fail-closed.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:140:    pub refusal: Option<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:149:        refusal: Option<String>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:157:            refusal,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:206:    /// Cordis scope cannot be read; `apply` reports those as distinct refusal steps.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:283:        let mut refusal = None;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:288:            refusal = Some("tool-unavailable".to_owned());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:297:                    refusal = Some("register-refused".to_owned());
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:327:            if read_confined { None } else { refusal },
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:667:            let refusal = installation
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:668:                .refusal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:677:                "[liveshare] source session not confined share={} refusal={}{}",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:679:                refusal,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:702:    pub fn confinement_refusal(&self, share_id: &str, session_id: &str) -> Option<String> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:729:        self.confinement_refusal(share_id, session_id).is_none()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:732:    /// The recorded installation's own refusal code for one source Session.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:733:    pub fn refusal_of(&self, share_id: &str, session_id: &str) -> Option<String> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:744:            .and_then(|installation| installation.refusal)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:920:        let confinement = self.confinement_refusal(share_id, &primary);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:4://! transport and cancellation seams are explicit native traits; endpoint classification, refusal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:231:/// One access refusal plus the stable policy reason the dispatch path reads.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:299:    fn share_refusal(&self, share_id: &str, actor: &ShareRpcActor) -> Option<ViewerAnswer>;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:300:    fn access_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:326:    fn source_refusal(&self, share_id: &str, session_id: &str) -> Option<String>;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:743:        if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:749:            .access_refusal(share_id, actor, action, source, true);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:758:            if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:764:                .access_refusal(share_id, actor, action, source, true);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:773:                    if let Some(reason) = self.deps.host.source_refusal(share_id, source) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:795:        if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:801:            .access_refusal(share_id, actor, action, source, true)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:826:        if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:834:        if let Some(refusal) = self
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:837:            .access_refusal(share_id, actor, endpoint, &target, false)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:839:            return Ok(refusal.answer);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:855:            if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:861:                .access_refusal(share_id, actor, endpoint, &target, false)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:887:            .share_refusal(share_id, actor)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:891:                    .access_refusal(share_id, actor, endpoint, &target, true)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:892:                    .map(|refusal| refusal.answer)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:958:        if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:964:        if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:998:        if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:1035:        if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:1142:        if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:1166:        if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:1214:        if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059b/viewer_dispatch.rs:1333:                if let Some(refused) = self.deps.lifecycle.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_fork.rs:283:    /// its own refusal rather than the generic missing-limit code.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_fork.rs:415:        if let Some(refusal) = self.lifecycle.share_refusal(share_id, &actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_fork.rs:416:            return refusal;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:1://! Lifecycle state of one viewer reader: streams, calls, reader peers, and share refusals.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:116:/// The refusal one share's own lifecycle applies, whatever a viewer asks through it.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:117:pub fn share_lifecycle_refusal(share: Option<&ForkShareState>) -> Option<ViewerAnswer> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:268:    pub write_refusal: Option<WriteRefusal>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:285:/// Access refusal with its policy reason surfaced beside the carrier answer.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:292:/// Lifecycle state and refusal answers one viewer reader exposes.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:322:    /// The refusal one share's own lifecycle applies, followed by admission loss.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:323:    pub fn share_refusal(&self, share_id: &str, actor: &ShareRpcActor) -> Option<ViewerAnswer> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:329:        if let Some(refusal) = share_lifecycle_refusal(share.as_ref()) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:330:            return Some(refusal);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:346:    /// The policy's refusal of one reader prompt or cancel, as the page's refusal answer.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:347:    pub fn access_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:355:        let write_refusal = self.deps.write_refusal.as_ref()?;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:356:        let reason = write_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:368:    /// The share's lifecycle refusal followed by the policy's write refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:376:        if let Some(answer) = self.share_refusal(share_id, actor) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:385:        self.access_refusal(share_id, actor, action, source, true)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:389:    /// do not abort the very request that is supposed to report the fresh refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:597:                && self.share_refusal(share_id, &call.actor).is_some()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:607:                key_share == share_id && self.share_refusal(share_id, &reservation.actor).is_some()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:619:                stream.share_id == share_id && self.share_refusal(share_id, &stream.actor).is_some()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:628:            entry.share_id == share_id && self.share_refusal(share_id, &entry.actor).is_some()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u059c/viewer_lifecycle.rs:844:        let answer = lifecycle.share_refusal("share-1", &actor("alice")).unwrap();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u061a/viewer_channel.rs:118:/// Build the owner's refusal answer for one request the reader handler refuses itself.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u061b/endpoint_classification.rs:6://! matching the host's refusal-by-default behavior. Integration lanes that assemble the complete
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u061c/mod.rs:21://! `owner-gateway/relay-refusal.ts`, and `owner-gateway/retry-backoff.ts` — are already
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u061c/oracle_surface.rs:25://! - `owner-gateway/relay-refusal.ts` — [`RELAY_REFUSAL_STATUSES`], [`relay_refusal`],
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u061c/oracle_surface.rs:26://!   [`relay_refusal_status`]
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u061c/oracle_surface.rs:40:    read_json_body, read_viewer_plugin_policies, registration_url, relay_endpoint, relay_refusal,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u061c/oracle_surface.rs:41:    relay_refusal_status, reported_owner_credential_expiry, retry_backoff_next,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065a/mod.rs:6://! `ViewerTranslate` seat type, and the two refusal-copy helpers the viewer surfaces state. The
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065a/mod.rs:106:/// The source type is `Translate<LiveshareKey>` — `(key, params?) => string`; the refusal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065a/mod.rs:135:/// What this page states for one refusal it knows, and nothing for one it does not.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065a/mod.rs:140:pub fn viewer_refusal_text(t: ViewerTranslate<'_>, code: &str) -> Option<String> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065a/mod.rs:262:    fn viewer_refusal_text_pairs_the_reason_with_the_code() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065a/mod.rs:265:            viewer_refusal_text(&t, "share-expired"),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065a/mod.rs:271:    fn viewer_refusal_text_is_none_for_unknown_codes() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065a/mod.rs:273:        assert_eq!(viewer_refusal_text(&t, "brand-new-code"), None);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:125:    /// Presentation spelling used in operator-facing refusals.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:280:/// Guard result: a monotonic structured refusal, or no objection.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:302:/// is current, the persistent guard fails closed with the exact limits-uninstalled refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:415:    /// Scope key this context was registered into. Absence is a fail-closed installation refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:488:    pub refusal: Option<SourceSessionAccessRefusal>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:512:            .field("refusal", &self.refusal)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:570:/// What one installation could not do, for the caller that states the refusal itself.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1163:    let mut refusal = None;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1166:        refusal = Some(SourceSessionAccessRefusal::ToolUnavailable);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1181:            refusal = Some(SourceSessionAccessRefusal::RegisterRefused);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1225:        refusal: if read_confined { None } else { refusal },
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/live_lookup.rs:23://!   absent-child refusal path (no installation, child stays refused).
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/tunnel_supervision.rs:1493:        let refusal = settled
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/tunnel_supervision.rs:1496:            .and_then(crate::units::u049d::relay_refusal_status);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/tunnel_supervision.rs:1497:        let Some(status) = refusal else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/tunnel_supervision.rs:2582:    async fn publish_probe_distinguishes_success_transient_failure_and_refusals() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/tunnel_supervision.rs:2669:        let refusal = refused.await.unwrap();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/tunnel_supervision.rs:2670:        assert!(!refusal.ok);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/tunnel_supervision.rs:2671:        assert!(refusal.blocking);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/liveshare/src/units/u065b/tunnel_supervision.rs:2673:            refusal.error.as_deref(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webhook-github/src/units/u069c/body.rs:37:/// HTTP refusal whose message is safe to return without request data.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webhook-github/src/units/u069c/body.rs:48:    /// Construct one refusal with a response-safe message.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webhook-github/src/units/u069c/handler.rs:480:    async fn method_and_content_type_refusals_match_the_http_contract() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webhook-github/src/units/u069c/handler.rs:533:    async fn credential_store_failure_uses_the_generic_infrastructure_refusal() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u060c/storage_types.rs:254:    /// Archive name quoted in refusals and fetch failures.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u064a/client.rs:8://! protocol, correlation, streaming, refusal, and cancellation semantics are
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u064a/client.rs:105:    /// Complete body bytes; empty for null-body statuses and message-only refusals.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u064a/client.rs:123:/// What the tunnel does with a worker refusal report; the oracle writes the
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u064a/client.rs:162:    /// In-flight request descriptions, so a refusal names what was refused.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u064a/client.rs:262:    /// Report a refusal on the page console, where the acceptance run keeps it.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u064a/client.rs:263:    fn warn_refusal(&self, id: TunnelRequestId, outcome: &str) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u064a/client.rs:342:            self.warn_refusal(id, &format!("worker failed: {message}"));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u064a/client.rs:398:                    self.warn_refusal(id, &detail);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u064a/client.rs:448:                self.warn_refusal(id, &format!("res-err: {message}"));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u076b/error.rs:59:/// The exact refusal every replaced worker surface reports. The browser oracle
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u076b/error.rs:64:    // The browser oracle writes the refusal to the console before throwing because
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u076b/node/mocks.rs:1://! Loud structural refusals for Node builtins unavailable in the worker host.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/experimental/webworker-runtime/src/units/u076b/node/mocks.rs:87:    fn refusals_have_node_platform_code() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/creation-recommendations/src/units/u100b/mod.rs:300:        if self.refusal(root).is_some() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/creation-recommendations/src/units/u100b/mod.rs:312:        if self.refusal(root).is_some() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/creation-recommendations/src/units/u100b/mod.rs:337:        if self.refusal(root).is_some() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/creation-recommendations/src/units/u100b/mod.rs:401:        if let Some(reason) = self.refusal(root) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/creation-recommendations/src/units/u100b/mod.rs:461:        if let Some(reason) = self.refusal(root) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/creation-recommendations/src/units/u100b/mod.rs:569:                    self.refusal(&parent).is_none(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/creation-recommendations/src/units/u100b/mod.rs:600:        if let Some(reason) = self.refusal(root) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/creation-recommendations/src/units/u100b/mod.rs:638:        if let Some(reason) = self.refusal(root) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/creation-recommendations/src/units/u100b/mod.rs:654:                if self.refusal(root).is_some() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/creation-recommendations/src/units/u100b/mod.rs:694:    fn refusal(&self, root: &LiveRoot) -> Option<&'static str> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/plugin-recommendations/src/units/u102a/mod.rs:209:        if let Some(reason) = self.refusal(root) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/plugin-recommendations/src/units/u102a/mod.rs:251:    /// closing and live-root refusals, so a settled card settles unchanged and
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/plugin-recommendations/src/units/u102a/mod.rs:272:        if let Some(reason) = self.refusal(root) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/plugin-recommendations/src/units/u102a/mod.rs:351:    fn refusal(&self, root: &LiveRoot) -> Option<&'static str> {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/fs-local/src/local.rs:420:/// refusal is `FS_PERMISSION_DENIED` and every other I/O failure — including
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/fs-local/src/local.rs:471:/// entry vanished before the inspection) is the blind-overwrite refusal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:473:    let mut refusals = Vec::new();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:481:                refusals.push(PatchRefusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:518:                            refusals.push(PatchRefusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:558:    (operations, refusals)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:574:    let mut refusals = Vec::new();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:746:            refusals.push(PatchRefusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:752:    Ok(refusals)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:797:/// Parse, preflight, and sequentially commit a patch. A preflight refusal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:827:    let (operations, mut refusals) = resolve_operations(fs, &parsed);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:829:        refusals.append(&mut preflight);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:831:    if !refusals.is_empty() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:832:        refusals.sort_by_key(|refusal| refusal.operation.index);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:833:        return PatchExecutionReport::Preflight { refusals };
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:571:        refusals: Vec<PatchRefusal>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:594:fn refusal_error(refusals: &[PatchRefusal]) -> PatchToolError {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:595:    let lines = refusals
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:597:        .map(|refusal| {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:600:                refusal.operation.index + 1,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:601:                refusal.operation.kind,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:602:                refusal.operation.path,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:603:                refusal.operation.patch_line,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:604:                refusal.failure.message
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:610:        code: refusals[0].failure.code.clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:613:            refusals.len(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:625:        PatchExecutionReport::Preflight { refusals } => Err(refusal_error(&refusals)),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107a/patch.rs:638:                    return Err(refusal_error(&[PatchRefusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/mod.rs:59:    let mut refusals = plan.refusals.clone();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/mod.rs:60:    refusals.extend(preflight_patch(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/mod.rs:68:    refusals.sort_by_key(|refusal| refusal.operation.index);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/mod.rs:69:    if !refusals.is_empty() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/mod.rs:70:        return PatchExecutionReport::Preflight { refusals };
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/plan.rs:249:        refusals: Vec::new(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/plan.rs:287:                result.refusals.push(super::types::PatchRefusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/plan.rs:328:                            result.refusals.push(super::types::PatchRefusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/preflight.rs:183:    /// Simulate one operation; a filesystem refusal becomes the operation's failure.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/preflight.rs:313:/// Collect every independent preflight refusal while simulating only admitted
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/preflight.rs:314:/// operations. Any refusal forbids the commit phase.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/preflight.rs:332:    let mut refusals = Vec::new();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/preflight.rs:335:            refusals.push(PatchRefusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/preflight.rs:341:    refusals
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:239:    let PatchExecutionReport::Preflight { refusals } = report else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:242:    assert_eq!(refusals.len(), 1);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:243:    assert_eq!(refusals[0].failure.code, "FS_NOT_OBSERVED");
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:246:        refusals[0].failure.message,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:254:fn resolution_refusal_keeps_raw_spelling_and_prevents_writes() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:259:    let PatchExecutionReport::Preflight { refusals } = report else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:262:    assert_eq!(refusals.len(), 1);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:263:    assert_eq!(refusals[0].operation.path, "block/child");
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:264:    assert_eq!(refusals[0].operation.index, 0);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:265:    assert_eq!(refusals[0].failure.code, "FS_NOT_FOUND");
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:277:    let PatchExecutionReport::Preflight { refusals } = report else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:280:    assert_eq!(refusals.len(), 2);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:282:        refusals
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:284:            .all(|refusal| refusal.failure.code == PATCH_SYMLINK_SOURCE)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:287:        refusals[0]
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:313:fn cancellation_before_entry_produces_resolution_refusals_without_writes() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:318:    let PatchExecutionReport::Preflight { refusals } = report else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:321:    assert_eq!(refusals.len(), 2);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:323:        refusals
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:325:            .all(|refusal| refusal.failure.code == FS_ABORTED)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:328:        refusals
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:330:            .all(|refusal| refusal.failure.message == "resolve aborted")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:583:    let PatchExecutionReport::Preflight { refusals } = report else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:586:    assert_eq!(refusals.len(), 1);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:587:    assert_eq!(refusals[0].failure.code, FS_PATCH_MISMATCH);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:588:    assert_eq!(refusals[0].failure.hunk_line, Some(3));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:591:        refusals[0].failure.message,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:604:    let PatchExecutionReport::Preflight { refusals } = report else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:607:    assert_eq!(refusals.len(), 1);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:608:    assert_eq!(refusals[0].failure.code, FS_SAME_TARGET);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:611:        refusals[0].failure.message,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:626:    let PatchExecutionReport::Preflight { refusals } = report else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:629:    assert_eq!(refusals.len(), 1);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:630:    assert_eq!(refusals[0].failure.code, "FS_NOT_TEXT");
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:633:        refusals[0].failure.message,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:645:    let PatchExecutionReport::Preflight { refusals } = report else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:648:    assert_eq!(refusals.len(), 1);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:649:    assert_eq!(refusals[0].operation.index, 1);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:650:    assert_eq!(refusals[0].failure.code, "FS_NOT_FOUND");
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/tests.rs:653:        refusals[0].failure.message,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/types.rs:188:/// Syntax and preflight refusals prevent all writes; a commit failure stops
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/types.rs:197:        refusals: Vec<PatchRefusal>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/types.rs:233:/// Resolved operations and path-resolution refusals in one parsed patch.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/types.rs:238:    /// Resolution refusals; unresolvable paths retain their raw patch spelling.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs/src/units/u107b/types.rs:239:    pub refusals: Vec<PatchRefusal>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/action-cards/src/units/u011a/service.rs:403:    /// Await the kind's reconciliation. Returns a refusal when reconciliation
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/action-cards/src/units/u011a/service.rs:438:            && let Some(refusal) = self.reconciled(&agent, kind, &proposal, DISMISS).await
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/action-cards/src/units/u011a/service.rs:440:            return refusal;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/action-cards/src/units/u011a/service.rs:488:        if let Some(refusal) = self.reconciled(&agent, &kind, &proposal, verb).await {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/action-cards/src/units/u011a/service.rs:489:            return refusal;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/runtime.rs:847:            match admit_command_attachments(&*store, submitted_attachments, |receipt_id| {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/runtime.rs:848:                resolver.as_ref().and_then(|r| r(&*agent, receipt_id))
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/runtime.rs:955:        let CommandSubmitAttachment::File { receipt_id } = attachment else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/runtime.rs:958:        if files.contains_key(receipt_id) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/runtime.rs:961:        let Some(file) = resolve_file_receipt(receipt_id) else {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/runtime.rs:967:        files.insert(receipt_id.clone(), file);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/runtime.rs:1001:            CommandSubmitAttachment::File { receipt_id } => {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/runtime.rs:1003:                    attachment: files[receipt_id].clone(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/tests.rs:410:        receipt_id: "r1".into(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/tests.rs:444:        receipt_id: "r1".into(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/tests.rs:512:            receipt_id: "r1".into(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/tests.rs:549:        receipt_id: "unknown".into(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/types.rs:114:        receipt_id: String,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/interaction/commands/src/units/u007c/types.rs:262:            receipt_id: "r1".into(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs:747:    refusal: Option<LlmFailure>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs:1015:                    if reason == "refusal" {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs:1021:                        self.refusal = Some(LlmFailure::new(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs:1049:                if let Some(failure) = self.refusal.clone() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/host.rs:44:    /// This build's semantic version, reported in catalog refusals.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/host.rs:209:            connection.catalog.refusals.get(model),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/host.rs:231:                connection.catalog.refusals.get(&options.model),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/host.rs:271:                connection.catalog.refusals.get(&model),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/listed_catalog.rs:70:    pub refusals: HashMap<String, CatalogRefusal>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/listed_catalog.rs:339:            refusals: HashMap::new(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/listed_catalog.rs:347:    let mut refusals: HashMap<String, CatalogRefusal> = HashMap::new();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/listed_catalog.rs:350:        if let Some(refusal) = gate_of(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/listed_catalog.rs:356:            refusals.insert(entry.id.clone(), refusal);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/listed_catalog.rs:363:                refusals.insert(entry.id.clone(), CatalogRefusal::Unsupported);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/listed_catalog.rs:416:        refusals,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/listed_catalog.rs:441:    refusal: Option<&CatalogRefusal>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/listed_catalog.rs:444:    match refusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/translate.rs:219:/// Build the failure for a `refusal` stop, keeping the provider's explanation.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/translate.rs:220:fn refusal(details: Option<&Value>) -> LlmError {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/translate.rs:251:    /// Error thrown after `chunks` are yielded, used for billed refusals.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/translate.rs:275:    refusal: Option<LlmError>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/translate.rs:387:                if delta.get("stop_reason").and_then(Value::as_str) == Some("refusal") {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/translate.rs:388:                    self.refusal = Some(refusal(delta.get("stop_details")));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/llm/llm-deepseek/src/units/u087b/translate.rs:400:                if let Some(error) = &self.refusal {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/preset/agent-preset-registry/src/units/u103b/composition.rs:170:/// refusal makes the row conditional rather than guessing.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/schedule/schedule/src/units/u024a/management.rs:38:/// Stable refusal text for a target Session that a delegated child owns.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/schedule/schedule/src/units/u024a/management.rs:404:/// Stable refusal vocabulary of `schedule/input-invalid` remote errors: the
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/schedule/schedule/src/units/u024c/rrule.rs:4://! syntax, density and time-zone refusal reasons, the COUNT/UNTIL combination
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/schedule/schedule/src/units/u024c/types.rs:828:/// Non-mutating optimistic-revision refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/schedule/schedule/src/units/u024c/types.rs:857:/// Non-mutating refusal: one execution already owns this task's admission slot.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/schedule/schedule/src/units/u024c/types.rs:870:/// Task state after a manual delivery, or a non-mutating miss or refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/schedule/tool-schedule/src/units/u026a/types.rs:584:/// Non-mutating optimistic-revision refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/sdk/client/src/units/u011b/client.rs:1237:    /// Handler refusal/failure with diagnostic text.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-catalog/src/units/u030c/format.rs:271:fn refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-catalog/src/units/u030c/format.rs:362:            refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-catalog/src/units/u030c/format.rs:384:                refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-catalog/src/units/u030c/format.rs:598:                    refusal(migration.name(), migration.from_version(), error, "Session")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-catalog/src/units/u030c/format.rs:654:            refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-catalog/src/units/u030c/format.rs:681:            refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-catalog/src/units/u030c/format.rs:707:            refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:25:fn refusal(message: impl Into<String>) -> SessionFormatError {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:257:        return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:1357:        return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:1369:        return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:1413:            return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:1436:        return Err(refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:1569:            return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:1589:        return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:1618:        .ok_or_else(|| refusal("assistant attempt lacks chunks"))?;
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:1719:        return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:1732:        return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:1955:        return Err(refusal(format!("{label} must be an array")));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:1973:        .ok_or_else(|| refusal(format!("{label} targets consumed assistant/chunk {value}")))
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/common.rs:12:pub fn refusal(message: impl Into<String>) -> SessionFormatError {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/content.rs:3:use super::common::{event_seq, event_type, format_error, refusal};
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/content.rs:137:                        return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/facts.rs:3:use super::common::{count, format_error, refusal};
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/facts.rs:14:        return Err(refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/facts.rs:51:        return Err(refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/facts.rs:56:        return Err(refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/facts.rs:92:        return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/facts.rs:104:        return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/tool_role.rs:3:use super::common::{event_seq, event_type, format_error, refusal};
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/tool_role.rs:30:        return Err(refusal(format!(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format/src/units/u034a/mod.rs:162:/// Construct the unsupported-migration refusal distinguished by the catalog.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format/src/units/u034a/mod.rs:171:fn throw_unsupported_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format/src/units/u034a/mod.rs:474:            throw_unsupported_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format/src/units/u034a/mod.rs:496:                throw_unsupported_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format/src/units/u034a/mod.rs:558:                    throw_unsupported_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format/src/units/u034a/mod.rs:642:            throw_unsupported_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-format/src/units/u034a/mod.rs:667:                    throw_unsupported_refusal(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/codec.rs:20:    SessionPersistenceError, session_format_version_refusal, validate_create_header,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/codec.rs:165:            session_format_version_refusal(id, version),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/codec.rs:414:        // Owned V4 structural refusals precede recoverable-tail suppression.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:6://! listings, and legacy-layout / encoding-mismatch refusals. Historical logs
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:21:    session_format_version_refusal, validate_create_header, validate_stored_events,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:1079:    // filesystem refusal is not ownership evidence and must keep its io diagnostic.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:1662:                    session_format_version_refusal(id.as_str(), selected.source_version),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:2132:                session_format_version_refusal(id.as_str(), selected.source_version),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:2569:                    // The oracle raises this integrity refusal outside its
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:2620:                    session_format_version_refusal(physical_id, stored_version)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:3550:        let root = tempdir("future-refusal");
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-jsonl/src/units/u020c/storage.rs:316:        // Closed-handle refusal precedes argument validation.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-sqlite/src/codec.rs:10:    SessionPersistenceError, session_format_version_refusal, validate_create_header,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-sqlite/src/codec.rs:36:                session_format_version_refusal(id.as_deref().unwrap_or("<unknown>"), actual),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-sqlite/src/units/u027c/sqlite.rs:1300:    /// Apply the common stored-event refusal rules before adopting a decoded window.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence-sqlite/src/units/u027c/sqlite.rs:1633:    /// savepoints isolate refusals while preserving arrival order.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/contract.rs:6:use crate::errors::{SessionLocation, SessionPersistenceError, session_format_version_refusal};
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/contract.rs:37:            session_format_version_refusal(id, version),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/contract.rs:178:    fn enforces_contiguous_append_and_direction_aware_version_refusal() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/contract.rs:194:        let newer = session_format_version_refusal("s1", 5);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/contract.rs:196:        let older = session_format_version_refusal("s1", 2);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/errors.rs:1://! Stable errors and refusal diagnostics shared across Session persistence backends.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/errors.rs:82:/// Direction-aware refusal text for a stored session whose format version this
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/errors.rs:84:pub fn session_format_version_refusal(id: &str, version: u64) -> String {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/lib.rs:17:pub use errors::{SessionLocation, SessionPersistenceError, session_format_version_refusal};
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/units/u034c/handle_contract.rs:7://!   [`SessionPersistenceError::HandleClosed`], and that refusal precedes all
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/units/u034c/handle_contract.rs:10://!   [`SessionPersistenceError::ReadOnly`], after the closed-handle refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/units/u034c/handle_contract.rs:23:/// Backend-composed handle state implementing the seam's refusal ordering and
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/units/u034c/handle_contract.rs:59:    /// Whether `close` has begun. Closed-handle refusals key off this flag,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/units/u034c/handle_contract.rs:71:    /// Refuse `operation` when the handle is closed. This refusal precedes
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/units/u034c/handle_contract.rs:143:    fn closed_refusal_precedes_read_only_refusal() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/units/u034c/materialize.rs:42:/// so the lossless-JSON refusal can only fire for numeric-range loss in
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/units/u034c/mod.rs:6://!   format-version refusal (crate support module [`crate::errors`],
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/units/u034c/mod.rs:13://!   (closed-handle refusal precedence, read-only mutation refusal, and the
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-persistence/src/units/u034c/mod.rs:37:pub use crate::errors::{SessionLocation, SessionPersistenceError, session_format_version_refusal};
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/session-telemetry-otel/src/units/u036a/otlp.rs:348:    // connection refusal/reset, DNS, and unreachable-host failures carry these
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/shell/pwsh-sandbox/src/units/u109b/mod.rs:890:     * `danger-full-access` bypasses the provider entirely. A spawn refusal
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/shell/pwsh-sandbox/src/units/u109b/mod.rs:1421:    fn attributable_runner_spawn_refusal_is_sandbox_unavailable() {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/subagent/subagent-codex/src/units/u041b/types.rs:54:            Self::Refusal => "refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/subagent/subagent/src/units/u021a/manager.rs:100:    /// the source's `runMaintenance` ownership refusal, not an error.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/subagent/subagent/src/units/u021a/out_of_process.rs:73:        // closest dependency-free approximation and preserves refusal of mode-600 dirs.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/subagent/subagent/src/units/u021a/types.rs:127:            Self::Refusal => "refusal",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/subagent/subagent/src/units/u021a/types.rs:140:            "refusal" => Self::Refusal,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/subagent/subagent/src/units/u021c/manager.rs:327:        Some("blocked") => SubagentStopReason::refusal(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/subagent/subagent/src/units/u021d/types.rs:546:    pub const REFUSAL: &'static str = "refusal";
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/subagent/subagent/src/units/u021d/types.rs:560:    pub fn refusal() -> Self {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/subprocess/subprocess-local/src/units/u104a/shell_activity.rs:136:/// readonly-hook refusal, busy evidence through PS0, and trap invalidation.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/test-support/llm-mock-server/src/units/u081b/cli.rs:59:    /// Whether the original sequence requested a true pre-listen refusal phase.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/ui-prelude/src/composer_view.rs:204:                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/util/time/src/units/u078b/recurrence.rs:66:/// A parsed recurrence or its validation refusal.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/migration/ts2rust/X05-settings-catalog-memory-e2e/functions.generated.rs:295:pub fn refusals_credential_rejected(message: serde_json::Value) -> serde_json::Value {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/migration/ts2rust/X05-settings-catalog-memory-e2e/functions.generated.rs:301:pub fn refusals_gateway_internal(message: serde_json::Value) -> serde_json::Value {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/migration/ts2rust/X05-settings-catalog-memory-e2e/functions.generated.rs:307:pub fn refusals_settings_conflict(message: serde_json::Value) -> serde_json::Value {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/migration/ts2rust/X05-settings-catalog-memory-e2e/functions.generated.rs:313:pub fn refusals_settings_rejected(message: serde_json::Value) -> serde_json::Value {

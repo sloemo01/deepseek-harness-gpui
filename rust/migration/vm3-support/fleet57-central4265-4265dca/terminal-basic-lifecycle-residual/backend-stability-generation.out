@@ -1,0 +1,11 @@
+{
+  "async fn terminal_environment": true,
+  "async fn terminal_shells": true,
+  "async fn terminal_list": true,
+  "async fn terminal_create": true,
+  "async fn terminal_rename": true,
+  "async fn terminal_close": true,
+  "fn terminal_watch_stream": true,
+  "fn terminal_retain_stream": true,
+  "async fn terminal_attach_stream": true
+}

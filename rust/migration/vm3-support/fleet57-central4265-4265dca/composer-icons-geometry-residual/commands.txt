@@ -1,0 +1,31 @@
+# Exact command log (artifact path abbreviated as $ART; all source reads used exact commits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/composer-icons-geometry-residual
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %cI %s'
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust
+python3 $ART/validate_static.py > $ART/static-validate.log 2>&1
+# validate_static.py internally uses only:
+#   git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<path>
+#   git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:<path>
+#   git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "observe_control_row\|ControlRowObserver::observe" 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "on_mouse_down\|MouseButton::Left" 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "InputBarSlot::Plan" 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "compact: false" 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "reduced_motion\|CursorStyle::Progress\|cursor.*progress" 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/Cargo.lock
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/web/src/browser_app.rs rust/crates/client/web/src/browser_shell.css rust/crates/client/ui-core/src/chat/browser_transcript.rs rust/crates/client/ui-approval/src/browser.rs
+# runtime lock/probe attempt (no app launch occurred for this lane):
+python3 $ART/runtime_validate.py
+# runtime_validate.py verifies manifest hashes first and waits for mkdir lock /tmp/dsh57-runtime-lock; it never acquired the lock before exact-candidate cross-lane visual evidence was sufficient.
+ffmpeg -y -loglevel error -i /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-base-light/light-use-composer.png -vf "crop=380:120:960:610,scale=1140:360:flags=neighbor" $ART/corroborating-crops/memory-light-composer-model-row-crop.png
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/runtime-smoke-version-preview/screenshots/10c-after-continue-click-center.png $ART/corroborating-crops/exact-candidate-hero-center.png
+ffmpeg -y -loglevel error -i /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/runtime-smoke-version-preview/screenshots/10c-after-continue-click-center.png -vf "crop=760:115:215:275,scale=1520:230:flags=neighbor" $ART/corroborating-crops/exact-candidate-hero-workspace-mode-rows.png
+ffmpeg -y -loglevel error -i /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/runtime-smoke-version-preview/screenshots/10c-after-continue-click-center.png -vf "crop=830:155:215:360,scale=1660:310:flags=neighbor" $ART/corroborating-crops/exact-candidate-hero-composer-control-row.png
+python3 $ART/finalize.py
+# Auxiliary artifact generation used small Python scripts embedded in the shell to hash exact git objects, compare focused regions, classify central delta files, verify binaries, checksum oracle screenshots, and assemble matrix/result JSON. No cargo builds, dependency installs, test suites, product-source edits, commits, pushes, branch switches, or PR operations were run.

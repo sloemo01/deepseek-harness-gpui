@@ -1,0 +1,14 @@
+{
+  "identity": "static-source-identity.json",
+  "candidate_counts": {
+    "fleet45": 134,
+    "fleet53": 177,
+    "fleet54": 177,
+    "fleet55": 177,
+    "fleet56": 177,
+    "candidate": 176
+  },
+  "heap_grep_rc": 1,
+  "desktop_grep_rc": 1,
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

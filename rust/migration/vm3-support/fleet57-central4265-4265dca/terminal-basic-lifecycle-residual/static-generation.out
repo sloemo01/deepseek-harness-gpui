@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-11-29T13:45:47.280108Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "core_files_byte_identical_to_fleet56": true,
+  "functions": {
+    "fn open_terminal": true,
+    "fn terminal_key": true,
+    "fn close_key_in_layout": true,
+    "fn apply_terminal_roster": true,
+    "fn ensure_terminal_watch": true,
+    "fn sync_terminal_retention": true
+  },
+  "oracle_checks": {
+    "shells_default_first_insertion_map": true,
+    "attach_finally_broadcasts_release": true,
+    "host_list_insertion_map_values": true,
+    "agent_capacity_single_thread_before_await": true,
+    "watch_finally_removes_listener": true,
+    "client_retries_failed_inventory": true,
+    "client_coalesces_creation_loading": true,
+    "dispose_awaits_detaching": true,
+    "sidebar_new_terminal_replaces_tab": true,
+    "sidebar_missing_terminal_recovery": true,
+    "sidebar_xterm_encodes_input": true,
+    "sidebar_close_handler_chain": true
+  },
+  "defect_checks_present": {
+    "shell_discovery_btreemap_sorted": true,
+    "drop_release_broadcast_absent": true,
+    "host_hashmap_order": true,
+    "capacity_atomicity": true,
+    "watch_listener_cleanup_absent": true,
+    "client_retry_cached_failure": true,
+    "fresh_startup_coalescing_absent": true,
+    "new_terminal_does_not_replace_ended": true,
+    "missing_terminal_empty_state_absent": true,
+    "agent_roster_removal_bypasses_close_handler": true,
+    "keyboard_paste_xterm_parity_absent": true,
+    "selection_copy_absent": true,
+    "attach_detach_after_output_loop": true
+  }
+}

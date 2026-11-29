@@ -1,0 +1,91 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "started_at": "2026-11-29T14:05:57.748830Z",
+  "finished_at": "2026-11-29T14:09:12.335766Z",
+  "runtime_status": "completed",
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet57-runtime/dsh",
+    "manifest": "/Users/devin/dsh-fleet57-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T14:05:57.748543Z",
+    "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "commit_matches": true,
+    "built_at": "2026-11-29T13:44:49.602918+00:00",
+    "mtime_utc": "2026-11-29T13:44:49.457772Z",
+    "size": 60634464,
+    "size_matches": true,
+    "sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+    "sha256_matches": true
+  },
+  "runtime_lock": {
+    "path": "/tmp/dsh57-runtime-lock",
+    "acquired": true,
+    "acquired_at": "2026-11-29T14:08:57.511942Z",
+    "waited_seconds": 179.76334691047668,
+    "owner": "lane=bash-foreground-env-cwd pid=34398",
+    "released_by_probe": true,
+    "foreign_lock_was_not_stolen": true
+  },
+  "launch": {
+    "at": "2026-11-29T14:08:57.512961Z",
+    "argv": [
+      "/Users/devin/dsh-fleet57-runtime/dsh",
+      "desktop-host",
+      "/Users/devin/dsh-central-baea",
+      "<lane-temp-profile>"
+    ],
+    "pid": 35623,
+    "cwd": "/tmp/dsh57-bashprobe-t7un0xg_/workspace"
+  },
+  "ready_at": "2026-11-29T14:09:10.173467Z",
+  "collection_finished_at": "2026-11-29T14:09:12.189059Z",
+  "screenshot_time": null,
+  "screenshot_note": "headless desktop-host RPC probe; no GUI driven",
+  "terminal_event_observed": true,
+  "tool_events": {
+    "bash_call_count": 1,
+    "tool_result_count": 1,
+    "bash_inputs": [
+      {
+        "command": "python3 -c 'print(\"X\"*2100,end=\"\")'; printf '\\nMARKERS\\nPWD='; pwd; printf '\\nDSH_ENV_BEGIN\\n'; env | grep '^DSH_' | sort; printf 'DSH_ENV_END\\n'",
+        "description": "Probe shell environment and truncation"
+      }
+    ]
+  },
+  "schema_checks": {
+    "runtime_schema_present": true,
+    "top_level_additionalProperties_present": false,
+    "timeoutMs_description": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+    "timeout_promote_oracle_exact": true,
+    "run_in_background_present": true,
+    "run_in_background_oracle_exact": true
+  },
+  "checks": {
+    "bash_exactly_once": true,
+    "stdout_truncation_notice_present": true,
+    "truncation_notice_unavailable": true,
+    "spill_path_present_in_notice": false,
+    "pwd_raw": "/private/tmp/dsh57-bashprobe-t7un0xg_/workspace",
+    "pwd_matches_launch_workspace_after_macos_private_tmp_canonicalization": true,
+    "dsh_vars": {
+      "DSH_HOME": "/tmp/dsh57-bashprobe-t7un0xg_/home",
+      "DSH_SESSION_ID": "session-f8e9ab57-9c59-42f5-875b-456d6cad7220",
+      "DSH_SHELL": "1"
+    },
+    "has_DSH_HOME": true,
+    "has_DSH_SHELL": true,
+    "has_DSH_SESSION_ID": true,
+    "has_DSH_PROFILE": false,
+    "has_DSH_PROFILE_DIR": false,
+    "has_DSH_INSTALL_DIR": false,
+    "has_DSH_NODE_EXECUTABLE": false
+  },
+  "defect_evidence": {
+    "BASH-ENV-BUILTINS": "runtime-confirmed-missing",
+    "BASH-SPILL-LOSS": "runtime-confirmed-unavailable",
+    "BASH-TIMEOUT-SCHEMA-TEXT": "runtime-confirms-request-schema-subitems-fixed"
+  },
+  "errors": [],
+  "credential_preflight": "nvidia-credential-preflight.json status 200",
+  "temp_cleanup": "/tmp/dsh57-bashprobe-t7un0xg_ removed after probe; no lane product process remains"
+}

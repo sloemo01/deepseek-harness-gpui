@@ -1,0 +1,142 @@
+[
+  {
+    "row": "BG-00",
+    "surface": "desktop/GPUI composition seam",
+    "result": "pass-runtime",
+    "defect": null,
+    "note": "controlled desktop-host admitted 41 tools including bash/job_output/job_list/job_kill; remoteConnection additions did not break the seam"
+  },
+  {
+    "row": "BG-00R",
+    "surface": "runtime tool admission (production headless)",
+    "result": "fail-runtime",
+    "defect": "HEADLESS-PROFILE-TOOLS-ABSENT",
+    "note": "fresh exact-binary headless request/header has no tools key; zero tool events; assistant says no bash tool access"
+  },
+  {
+    "row": "BG-00D",
+    "surface": "runtime tool admission (controlled desktop-host)",
+    "result": "pass-runtime",
+    "defect": null,
+    "note": "session/create HTTP 200 and request/header contained bash, job_output, job_list, job_kill"
+  },
+  {
+    "row": "BG-00J",
+    "surface": "background job admission/owner liveness",
+    "result": "fail-runtime",
+    "defect": "JOBS-OWNER-REGISTRY-CAPTURE",
+    "note": "both background bash starts failed JOB_OWNER_NOT_LIVE; no job ids"
+  },
+  {
+    "row": "BG-01",
+    "surface": "run_in_background schema/output schema",
+    "result": "fail-runtime+static-changed",
+    "defect": "BASH-SCHEMA-RESIDUAL-MISMATCH",
+    "note": "runtime confirms exact timeout/background copy and open advertised root; static residual exitCode integer mismatch and closed executor validation"
+  },
+  {
+    "row": "BG-02",
+    "surface": "background start acknowledgement",
+    "result": "fail-static-runtime-blocked-by-owner",
+    "defect": "BASH-BG-ACK-TEXT",
+    "note": "owner failure prevented job creation; exact renderer mismatch remains"
+  },
+  {
+    "row": "BG-03",
+    "surface": "registration/owner/output pump/durable records",
+    "result": "fail-runtime",
+    "defect": "JOBS-OWNER-REGISTRY-CAPTURE",
+    "note": "no registration/pump path reached because owner admission fails"
+  },
+  {
+    "row": "BG-04",
+    "surface": "consuming output cursor mechanics",
+    "result": "pass-static-runtime-blocked-by-owner",
+    "defect": null,
+    "note": "basic cursor mechanics exist in exact source; dynamic output unavailable because no jobs start"
+  },
+  {
+    "row": "BG-05",
+    "surface": "job_output concurrency",
+    "result": "fail-runtime+static",
+    "defect": "JOBS-OUTPUT-CONCURRENCY",
+    "note": "adjacent job-control calls were emitted before results, consistent with unsafe consuming job_output concurrency"
+  },
+  {
+    "row": "BG-06",
+    "surface": "wait release/exactly-once settlement",
+    "result": "fail-static-runtime-blocked-by-owner",
+    "defect": "JOBS-WAITER-LEAK",
+    "note": "no job exists to wait on; exact drop-before-cleanup mismatch remains"
+  },
+  {
+    "row": "BG-07",
+    "surface": "error identity/kill propagation",
+    "result": "fail-runtime+static",
+    "defect": "JOBS-ERROR-IDENTITY",
+    "note": "unknown-job job_output/job_kill results have generic text and error:null; no JOB_NOT_FOUND identity"
+  },
+  {
+    "row": "BG-08",
+    "surface": "completion notices",
+    "result": "fail-static-runtime-blocked-by-owner",
+    "defect": "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "note": "no jobs complete because none start; exact busy/idle mismatch remains"
+  },
+  {
+    "row": "BG-09",
+    "surface": "timeout promotion",
+    "result": "pass-static",
+    "defect": null,
+    "note": "job-backed foreground wait/promotion exists and schema copy now reflects it"
+  },
+  {
+    "row": "BG-10",
+    "surface": "kill reaches process",
+    "result": "pass-static-runtime-blocked-by-owner",
+    "defect": null,
+    "note": "cancel hook reaches shared execution kill path in exact source; dynamic process job never started"
+  },
+  {
+    "row": "BG-11",
+    "surface": "SIGTERM\u2192SIGKILL escalation",
+    "result": "fail-static-runtime-blocked-by-owner",
+    "defect": "PROC-KILL-ESCALATION",
+    "note": "exact subprocess source immediately SIGKILLs process group; no SIGTERM/grace"
+  },
+  {
+    "row": "BG-12",
+    "surface": "process-tree termination",
+    "result": "pass-static-with-residual-runtime-negative-control",
+    "defect": "PROC-KILL-ESCALATION",
+    "note": "Unix process group creation/signaling exists; ps negative control was empty only because job never started"
+  },
+  {
+    "row": "BG-13",
+    "surface": "terminal outcome detail",
+    "result": "pass-static",
+    "defect": null,
+    "note": "exit code including zero and signal detail exist in exact source"
+  },
+  {
+    "row": "BG-14",
+    "surface": "spill paths/truncation notices",
+    "result": "fail-static-runtime-blocked-by-owner",
+    "defect": "BASH-SPILL-LOSS",
+    "note": "bash spill paths hard-code absent/None"
+  },
+  {
+    "row": "BG-15",
+    "surface": "cwd projection",
+    "result": "fail-static-runtime-blocked-by-owner",
+    "defect": "BASH-CWD-PROJECTION",
+    "note": "uses immutable header/workspace cwd rather than workingDirectory.ensure"
+  },
+  {
+    "row": "BG-16",
+    "surface": "managed shell environment",
+    "result": "fail-static-runtime-blocked-by-owner",
+    "defect": "BASH-ENV-BUILTINS",
+    "note": "profile and node executable facts hard-code None"
+  }
+]

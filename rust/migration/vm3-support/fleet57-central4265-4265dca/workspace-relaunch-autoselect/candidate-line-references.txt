@@ -1,0 +1,51 @@
+exact checkout HEAD: 4265dcaee0524760e053106a80a1dab890e3831f
+
+--- main.rs startup/storage/install refs ---
+1786:fn install_session_runtime(
+1802:            runtime.error = Some("Unable to retain session".into());
+1828:        runtime.active_session_blank = if workspace_hint.is_some() {
+2261:fn recent_workspace_id(
+2288:async fn connect_workspace_session(
+10709:                connect_workspace_session(sessions.clone(), workspaces, workspace_id, None).await;
+10714:                        install_session_runtime(
+10848:                    .or_else(|| recent_workspace_id(&workspace_snapshot.items, &session_list))
+10856:                        workspaces.initialize_default(None).await
+10870:                connect_workspace_session(sessions.clone(), workspaces, target, agent_preset).await;
+10875:                        install_session_runtime(
+11532:                        install_session_runtime(
+11960:                install_session_runtime(runtime_entity, sessions, terminals, session_id, None, cx)
+12018:                        install_session_runtime(
+21372:                                            launch::instance_directory().join("terminal-client.json"),
+21381:                                        for _ in 0..16 {
+21398:                                            let initialized = workspaces.initialize_default(None).await;
+21404:                                        let target = recent_workspace_id(&snapshot.items, &session_list);
+21406:                                            let hint = connect_workspace_session(
+21513:                                        install_session_runtime(
+21878:                runtime.active_session_blank = Some(true);
+
+--- manual row selection refs ---
+1786:fn install_session_runtime(
+10714:                        install_session_runtime(
+10875:                        install_session_runtime(
+11264:            self.select_workspace_session(session_id, cx);
+11532:                        install_session_runtime(
+11669:                self.select_workspace_session(&session, cx);
+11942:    fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {
+11960:                install_session_runtime(runtime_entity, sessions, terminals, session_id, None, cx)
+12018:                        install_session_runtime(
+21513:                                        install_session_runtime(
+
+--- navigation storage symbols ---
+21:pub struct MainSelection {
+25:    pub subagent_address: Option<String>,
+47:    pub subagent_address: Option<String>,
+212:            subagent_address: explicit_address,
+216:            subagent_address: reference.subagent_address.clone(),
+235:    pub fn reusable_blank(
+272:            session_id: Self::reusable_blank(workspace, list, archived, agent_preset.as_deref()),
+293:    pub async fn restore_blank(
+327:    pub fn restoration_plan(
+332:        if let Some(address) = &self.selection.subagent_address {
+475:    fn reusable_blank_requires_membership_path_archive_and_preset_compatibility() {
+495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)
+500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(

@@ -1,0 +1,13 @@
+diff --git a/rust/apps/web/src/webhost/remote_mux.rs b/rust/apps/web/src/webhost/remote_mux.rs
+index da627b995..4fd69fd7f 100644
+--- a/rust/apps/web/src/webhost/remote_mux.rs
++++ b/rust/apps/web/src/webhost/remote_mux.rs
+@@ -255,7 +255,7 @@ mod integration_tests {
+         socket
+             .write_all(
+                 format!(
+-                    "GET /connect?token={token} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
++                    "GET /connect?token={token}&interactions=answer HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
+                 )
+                 .as_bytes(),
+             )

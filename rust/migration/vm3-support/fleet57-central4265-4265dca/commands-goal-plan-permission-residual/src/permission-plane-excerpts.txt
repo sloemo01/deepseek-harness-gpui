@@ -1,0 +1,107 @@
+--- rust/apps/web/src/permission_plane.rs:115-220
+   115	        let state: PermissionProjectionState =
+   116	            serde_json::from_value(state.clone()).expect("validated permissions state");
+   117	        Some(
+   118	            serde_json::to_value(wire_view(self.0.derive(&state.knobs())))
+   119	                .expect("serializable permission view"),
+   120	        )
+   121	    }
+   122	}
+   123	
+   124	struct PermissionCommand {
+   125	    service: Arc<PermissionPresetService>,
+   126	    approval: Arc<ApprovalService>,
+   127	    projections: Arc<SessionProjectionRuntime>,
+   128	    agents: LiveAgentRegistry,
+   129	}
+   130	
+   131	#[async_trait]
+   132	impl CommandHandler for PermissionCommand {
+   133	    async fn invoke(
+   134	        &self,
+   135	        invocation: CommandInvocation,
+   136	    ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>> {
+   137	        let id = SessionId::from(invocation.agent.scope_key().as_str());
+   138	        let agent = self
+   139	            .agents
+   140	            .get(&id)
+   141	            .ok_or_else(|| std::io::Error::other("permission command target is not live"))?;
+   142	        let session = LivePermissionSession::new(agent.session(), self.projections.clone());
+   143	        let agent: Arc<dyn ApprovalAgent> = agent;
+   144	        let mut approval_result = Ok(());
+   145	        let outcome =
+   146	            self.service
+   147	                .handle_permission_command(&session, &invocation.raw_input, |policy| {
+   148	                    let policy = match policy {
+   149	                        ApprovalPolicy::Ask => LiveApprovalPolicy::Ask,
+   150	                        ApprovalPolicy::Never => LiveApprovalPolicy::Never,
+   151	                    };
+   152	                    approval_result = self.approval.set_policy(&agent, policy);
+   153	                })?;
+   154	        approval_result.map_err(|error| std::io::Error::other(error.to_string()))?;
+   155	        Ok(match outcome {
+   156	            CommandOutcome::Success(text) => CommandResult::Success {
+   157	                text: Some(text),
+   158	                source_event_seq: None,
+   159	            },
+   160	            CommandOutcome::Error(text) => CommandResult::Error { text },
+   161	        })
+   162	    }
+   163	}
+   164	
+   165	pub(crate) struct PermissionPlane {
+   166	    service: Arc<PermissionPresetService>,
+   167	    _command: CommandRegistration,
+   168	}
+   169	
+   170	impl PermissionPlane {
+   171	    pub(crate) fn install(
+   172	        service: Arc<PermissionPresetService>,
+   173	        approval: Arc<ApprovalService>,
+   174	        projections: &Arc<SessionProjectionRuntime>,
+   175	        commands: &Arc<CommandRuntime>,
+   176	        agents: LiveAgentRegistry,
+   177	    ) -> Result<Self, String> {
+   178	        projections.register_projection(Arc::new(PermissionProjection(service.clone())))?;
+   179	        let existing = agents
+   180	            .list()
+   181	            .into_iter()
+   182	            .map(|agent| {
+   183	                Arc::new(LivePermissionSession::new(
+   184	                    agent.session(),
+   185	                    projections.clone(),
+   186	                )) as Arc<dyn PermissionSession>
+   187	            })
+   188	            .collect::<Vec<_>>();
+   189	        service
+   190	            .activate(&existing)
+   191	            .map_err(|error| error.to_string())?;
+   192	        let command = commands
+   193	            .register(
+   194	                CommandDefinition {
+   195	                    definition_id: Some(CommandDefinitionId::new(PERMISSION_COMMAND_DEFINITION_ID)),
+   196	                    name: PERMISSION_COMMAND_NAME.to_owned(),
+   197	                    description: "Switch the permission preset (sandbox mode + approval policy)"
+   198	                        .to_owned(),
+   199	                    input: Some(CommandInputDescriptor {
+   200	                        hint: "<preset>".to_owned(),
+   201	                        attachments: None,
+   202	                    }),
+   203	                    record_input: None,
+   204	                    handler: Arc::new(PermissionCommand {
+   205	                        service: service.clone(),
+   206	                        approval,
+   207	                        projections: projections.clone(),
+   208	                        agents,
+   209	                    }),
+   210	                },
+   211	                None,
+   212	            )
+   213	            .map_err(|error| error.to_string())?;
+   214	        Ok(Self {
+   215	            service,
+   216	            _command: command,
+   217	        })
+   218	    }
+   219	
+   220	    pub(crate) fn seed(&self, id: &SessionId) -> Result<Vec<SessionEventView>, String> {

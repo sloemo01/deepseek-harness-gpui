@@ -1,0 +1,191 @@
+# oracle /Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/remote-events.ts
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 72-125
+    72	   */
+    73	  constructor(
+    74	    private readonly ownerCtx: Context,
+    75	    private readonly connection: ConnectionHandle,
+    76	    private readonly openStream: RemoteEventStreamOpener,
+    77	  ) {
+    78	    this.unregisterGeneration = connection.registerGenerationSource(this.runGeneration)
+    79	  }
+    80	
+    81	  /**
+    82	   * Register one typed Remote Event listener in its calling fiber.
+    83	   * @param callerCtx - fiber Context owning the registration.
+    84	   * @param event - selected forwarded event.
+    85	   * @param listener - listener derived from that event's declaration.
+    86	   * @returns disposer for this exact registration.
+    87	   */
+    88	  subscribe<Event extends TypertRemoteEvent>(
+    89	    callerCtx: Context,
+    90	    event: Event,
+    91	    listener: TypertClientEventListener<Event>,
+    92	  ): () => void {
+    93	    const dispose = privateEvents(callerCtx).on(
+    94	      this.eventKey(event),
+    95	      listener as RemoteEventListener,
+    96	    )
+    97	    return () => { dispose() }
+    98	  }
+    99	
+   100	  /** Withdraw the generation source and wait for active listener work to quiesce. */
+   101	  async dispose(): Promise<void> {
+   102	    this.unregisterGeneration()
+   103	    await Promise.allSettled([this.activeGeneration])
+   104	  }
+   105	
+   106	  /** Track the current generation so plugin disposal waits for listener work to stop. */
+   107	  private readonly runGeneration: ConnectionGenerationSource = (signal, ready) => {
+   108	    const tracked = this.pumpEvents(signal, ready).finally(() => {
+   109	      if (this.activeGeneration === tracked) this.activeGeneration = undefined
+   110	    })
+   111	    this.activeGeneration = tracked
+   112	    return tracked
+   113	  }
+   114	
+   115	  /** Deliver one notification through Cordis while containing listener failures. */
+   116	  private deliver(frame: RemoteEventEmitFrame): void {
+   117	    void privateEvents(this.ownerCtx)
+   118	      .parallel(this.eventKey(frame.event), ...frame.args)
+   119	      .catch((error: unknown) => { this.reportError(frame.event, error) })
+   120	  }
+   121	
+   122	  /** Run one Connection generation over the forwarded-event logical stream. */
+   123	  private async pumpEvents(
+   124	    signal: AbortSignal,
+   125	    ready: (host: ConnectionHostInfo) => void,
+
+# lines 130-260
+   130	    const active = new Map<string, AbortController>()
+   131	    const tasks = new Set<Promise<void>>()
+   132	    const source = this.openStream(
+   133	      REMOTE_EVENT_STREAM_ENDPOINT,
+   134	      REMOTE_EVENT_STREAM_PAYLOAD,
+   135	      generationSignal,
+   136	    )
+   137	    let streamFailed = false
+   138	    let streamError: unknown
+   139	    try {
+   140	      for await (const value of source) {
+   141	        if (clientId === undefined) {
+   142	          const opening = parseRemoteEventReady(value)
+   143	          clientId = opening.clientId
+   144	          ready(opening.host)
+   145	          continue
+   146	        }
+   147	        const frame = parseRemoteEventFrame(value)
+   148	        if (frame.type === 'cancel') {
+   149	          active.get(frame.eventId)?.abort(new Error('client api: Remote event was cancelled by the Host'))
+   150	          continue
+   151	        }
+   152	        if (frame.type === 'emit') {
+   153	          this.deliver(frame)
+   154	          continue
+   155	        }
+   156	        const controller = new AbortController()
+   157	        active.set(frame.eventId, controller)
+   158	        const deliverySignal = AbortSignal.any([generationSignal, controller.signal])
+   159	        const task = this.answer(frame, clientId, deliverySignal)
+   160	          .catch((error: unknown) => {
+   161	            if (!deliverySignal.aborted) failed.abort(error)
+   162	          })
+   163	          .finally(() => {
+   164	            active.delete(frame.eventId)
+   165	            tasks.delete(task)
+   166	          })
+   167	        tasks.add(task)
+   168	      }
+   169	    } catch (error) {
+   170	      streamFailed = true
+   171	      streamError = error
+   172	    } finally {
+   173	      for (const controller of active.values()) {
+   174	        controller.abort(new Error('client api: Remote event generation ended'))
+   175	      }
+   176	      await Promise.allSettled(tasks)
+   177	    }
+   178	    if (failed.signal.aborted) {
+   179	      throw toError(failed.signal.reason, 'client api: Remote event result delivery failed')
+   180	    }
+   181	    if (signal.aborted) return
+   182	    if (streamFailed) throw streamError
+   183	    throw new Error('client api: forwarded Remote event stream ended unexpectedly')
+   184	  }
+   185	
+   186	  private async answer(
+   187	    frame: RemoteEventInvocationFrame,
+   188	    clientId: RemoteEventClientId,
+   189	    signal: AbortSignal,
+   190	  ): Promise<void> {
+   191	    const adapter = this.ownerCtx.typert.contexts.getClient('agent')
+   192	    let resolved: Context | TypertOwnedValue<Context> | undefined
+   193	    try {
+   194	      resolved = adapter?.resolve(frame.agentId)
+   195	    } catch (error) {
+   196	      this.reportError(frame.event, error)
+   197	    }
+   198	    const owned = isTypertOwnedValue(resolved) ? resolved : undefined
+   199	    try {
+   200	      const target = isTypertOwnedValue(resolved) ? resolved.value : resolved
+   201	      let outcome: RemoteEventReplyOutcome = { kind: 'next' }
+   202	      if (target !== undefined) {
+   203	        try {
+   204	          outcome = await this.dispatchWaterfall(target, frame, signal)
+   205	        } catch (error) {
+   206	          if (signal.aborted) return
+   207	          outcome = { kind: 'rejected', error: projectRemoteEventRejection(error) }
+   208	        }
+   209	      }
+   210	      if (signal.aborted) return
+   211	      const result: RemoteEventResult = {
+   212	        clientId,
+   213	        eventId: frame.eventId,
+   214	        outcome: outcome.kind === 'result' && outcome.value === undefined
+   215	          ? { kind: 'result' }
+   216	          : outcome,
+   217	      }
+   218	      const response = await this.connection.rpc.call(
+   219	        '/api',
+   220	        REMOTE_EVENT_RESULT_ENDPOINT,
+   221	        { args: result },
+   222	        signal,
+   223	      )
+   224	      if (!response.ok) throw new Error(response.error.message)
+   225	    } finally {
+   226	      owned?.[Symbol.dispose]()
+   227	    }
+   228	  }
+   229	
+   230	  private async dispatchWaterfall(
+   231	    target: Context,
+   232	    frame: RemoteEventInvocationFrame,
+   233	    signal: AbortSignal,
+   234	  ): Promise<RemoteEventReplyOutcome> {
+   235	    const request = {
+   236	      ...frame.request,
+   237	      agent: target,
+   238	      signal,
+   239	    }
+   240	    // Cancellation reaches the handler, whose Context remains owned until it settles.
+   241	    const value = await privateEvents(target).waterfall(
+   242	      target,
+   243	      this.eventKey(frame.event),
+   244	      request,
+   245	      () => Promise.resolve(REMOTE_EVENT_NEXT),
+   246	    )
+   247	    if (value !== REMOTE_EVENT_NEXT && value !== undefined && !isRemoteJsonValue(value)) {
+   248	      throw new TypeError('Remote event listener result is not lossless JSON data')
+   249	    }
+   250	    return value === REMOTE_EVENT_NEXT
+   251	      ? { kind: 'next' }
+   252	      : { kind: 'result', value }
+   253	  }
+   254	
+   255	  private eventKey(event: string): string {
+   256	    return `${this.eventPrefix}${event}`
+   257	  }
+   258	
+   259	  private reportError(event: string, error: unknown): void {
+   260	    console.error(`client api: Remote event ${JSON.stringify(event)} listener threw:`, error)

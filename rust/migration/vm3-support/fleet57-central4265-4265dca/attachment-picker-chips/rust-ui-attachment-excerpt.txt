@@ -1,0 +1,212 @@
+Exact candidate 4265dcaee0524760e053106a80a1dab890e3831f excerpt: rust/crates/client/ui-attachment/src/units/u146a/view.rs
+
+### preview focus open/close lines 313-336
+   313	    fn open(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+   314	        if self
+   315	            .items
+   316	            .iter()
+   317	            .any(|item| item.id == id && item.original.is_some())
+   318	        {
+   319	            self.return_focus = window.focused(cx);
+   320	            self.surface.open_preview(id);
+   321	            window.focus(&self.preview_focus);
+   322	            cx.notify();
+   323	        }
+   324	    }
+   325	
+   326	    fn restore_focus(&mut self, window: &mut Window) {
+   327	        if let Some(focus) = self.return_focus.take() {
+   328	            window.focus(&focus);
+   329	        }
+   330	    }
+   331	
+   332	    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+   333	        self.surface.close_preview();
+   334	        self.restore_focus(window);
+   335	        cx.notify();
+   336	    }
+
+### chip retry/refusal rendering branch lines 650-713
+   650	            let bar_color = p.alias_brand_primary;
+   651	            let bar: AnyElement = match progress.filter(|value| value.is_finite()) {
+   652	                // `progressBar[style]` disables the animation; the bar grows from
+   653	                // the track's left edge clamped to [0, 100%].
+   654	                Some(value) => div()
+   655	                    .h_full()
+   656	                    .w(relative(value.clamp(0., 1.)))
+   657	                    .rounded(px(1.))
+   658	                    .bg(bar_color)
+   659	                    .into_any_element(),
+   660	                None => {
+   661	                    let id: ElementId =
+   662	                        ElementId::Name(format!("upload-progress-{}", item.id).into());
+   663	                    // FileCard has no reduced-motion rule for its progress bar;
+   664	                    // the composer image rule stills the animation (`animation: none`).
+   665	                    let animate = !item.image || !self.reduced_motion;
+   666	                    indeterminate_progress_bar(
+   667	                        id,
+   668	                        progress_bar_spec(track_width),
+   669	                        animate,
+   670	                        bar_color.into(),
+   671	                    )
+   672	                }
+   673	            };
+   674	            frame = frame.child(
+   675	                div()
+   676	                    .absolute()
+   677	                    .left(px(horizontal))
+   678	                    .right(px(horizontal))
+   679	                    .bottom(px(bottom))
+   680	                    .h(px(2.))
+   681	                    .relative()
+   682	                    .overflow_hidden()
+   683	                    .rounded(px(1.))
+   684	                    .bg(p.specific_file_upload_track)
+   685	                    .child(bar),
+   686	            );
+   687	        }
+   688	        if (retry && item.image) || open {
+   689	            let label = if retry {
+   690	                self.label("file.retry", name)
+   691	            } else {
+   692	                message(self.locale, "image.openOriginal").into()
+   693	            };
+   694	            let action_id = item.id.clone();
+   695	            frame =
+   696	                interactive(frame, label, cx).on_click(cx.listener(move |this, _, window, cx| {
+   697	                    if retry {
+   698	                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+   699	                    } else {
+   700	                        this.open(action_id.clone(), window, cx);
+   701	                    }
+   702	                }));
+   703	        } else if refused && composer {
+   704	            frame = interactive(
+   705	                frame,
+   706	                item.refusal
+   707	                    .clone()
+   708	                    .unwrap_or_else(|| message(self.locale, "file.uploadFailed").to_owned())
+   709	                    .into(),
+   710	                cx,
+   711	            )
+   712	            .cursor_default();
+   713	        }
+
+### chip removal control lines 720-763
+   720	            .child(frame);
+   721	        if composer {
+   722	            let remove_id = item.id.clone();
+   723	            let label = self.label(
+   724	                if item.image {
+   725	                    "image.remove"
+   726	                } else {
+   727	                    "file.remove"
+   728	                },
+   729	                name,
+   730	            );
+   731	            let remove_offset = if item.image { 4. } else { 6. };
+   732	            container = container.child(
+   733	                interactive(
+   734	                    div()
+   735	                        .id("remove-attachment")
+   736	                        .absolute()
+   737	                        .top(px(remove_offset))
+   738	                        .right(px(remove_offset))
+   739	                        .size(px(18.))
+   740	                        .flex()
+   741	                        .items_center()
+   742	                        .justify_center()
+   743	                        .rounded_full()
+   744	                        .bg(if failed {
+   745	                            p.alias_state_error_primary
+   746	                        } else {
+   747	                            p.alias_button_contrast_fill
+   748	                        })
+   749	                        .text_color(if failed {
+   750	                            p.alias_label_on_color
+   751	                        } else {
+   752	                            p.alias_label_primary_inverted
+   753	                        })
+   754	                        .opacity(if failed { 1. } else { 0. })
+   755	                        .group_hover(group, |button| button.opacity(1.))
+   756	                        .child(icon("close-fill").size(12.)),
+   757	                    label,
+   758	                    cx,
+   759	                )
+   760	                .on_click(cx.listener(move |_, _, _, cx| {
+   761	                    cx.emit(AttachmentEvent::Remove(remove_id.clone()))
+   762	                })),
+   763	            );
+
+### lightbox keyboard/focus implementation lines 1391-1460
+  1391	            let preview = div()
+  1392	                .id("attachment-preview")
+  1393	                .relative()
+  1394	                .w(viewport.width)
+  1395	                .h(viewport.height)
+  1396	                .flex()
+  1397	                .items_center()
+  1398	                .justify_center()
+  1399	                .track_focus(&self.preview_focus)
+  1400	                .bg(p.alias_bg_mask_1)
+  1401	                .block_mouse_except_scroll()
+  1402	                .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)))
+  1403	                .on_key_down(cx.listener(|this, key: &KeyDownEvent, window, cx| {
+  1404	                    if key.keystroke.key == "escape" {
+  1405	                        this.close(window, cx);
+  1406	                        cx.stop_propagation();
+  1407	                    }
+  1408	                }))
+  1409	                .child(
+  1410	                    div()
+  1411	                        .id("original-image")
+  1412	                        // The stage insets the preview by 40px a side; the image
+  1413	                        // letterboxes inside with `object-fit: contain`, capped at
+  1414	                        // the oracle's 1600px max width.
+  1415	                        .flex()
+  1416	                        .items_center()
+  1417	                        .justify_center()
+  1418	                        .p(px(40.))
+  1419	                        .size_full()
+  1420	                        .on_click(|_, _, cx| cx.stop_propagation())
+  1421	                        .child(
+  1422	                            img(source)
+  1423	                                // `max-width: min(100%, 1600px)` / `max-height: 100%`
+  1424	                                // inside the stage's 40px padding.
+  1425	                                .max_w(px((f32::from(viewport.width) - 80.).max(0.).min(1600.)))
+  1426	                                .max_h(px((f32::from(viewport.height) - 80.).max(0.)))
+  1427	                                .object_fit(ObjectFit::Contain)
+  1428	                                .rounded(px(12.))
+  1429	                                .bg(p.specific_input_major)
+  1430	                                .shadow(
+  1431	                                    cx.theme()
+  1432	                                        .elevation_prominent(p.alias_border_l2_darkmode_thin),
+  1433	                                ),
+  1434	                        ),
+  1435	                )
+  1436	                .child(
+  1437	                    interactive(
+  1438	                        div()
+  1439	                            .id("close-attachment-preview")
+  1440	                            .absolute()
+  1441	                            .top(px(20.))
+  1442	                            .right(px(20.))
+  1443	                            .size(px(36.))
+  1444	                            .rounded_full()
+  1445	                            .flex()
+  1446	                            .items_center()
+  1447	                            .justify_center()
+  1448	                            .border(px(0.5))
+  1449	                            .border_color(p.alias_border_l2_darkmode_thin)
+  1450	                            .bg(p.specific_input_major)
+  1451	                            .text_color(p.alias_label_primary)
+  1452	                            .child(icon("close-outline").size(16.)),
+  1453	                        message(self.locale, "image.closePreview").into(),
+  1454	                        cx,
+  1455	                    )
+  1456	                    .on_click(cx.listener(|this, _, window, cx| {
+  1457	                        this.close(window, cx);
+  1458	                        cx.stop_propagation();
+  1459	                    })),
+  1460	                );
+

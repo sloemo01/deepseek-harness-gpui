@@ -1,0 +1,11 @@
+# Exact candidate production wiring grep
+-- ComposerFileIntake in rust/apps/dsh-gpui/src
+NO MATCHES
+-- PasteEvent in rust/apps/dsh-gpui/src
+NO MATCHES
+-- classify_file_intake in rust/apps/dsh-gpui/src
+NO MATCHES
+-- drag_enter( in rust/apps/dsh-gpui/src
+NO MATCHES
+-- drop_items( in rust/apps/dsh-gpui/src
+NO MATCHES

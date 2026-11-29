@@ -1,0 +1,61 @@
+{
+  "analyzed_at": "2026-11-29T14:01:56.106458Z",
+  "click_inside_pale_control": true,
+  "click_matching_components": [
+    {
+      "bbox": [
+        1084,
+        748,
+        1115,
+        779
+      ],
+      "center": [
+        1099.5,
+        763.6016042780749
+      ],
+      "count": 748
+    }
+  ],
+  "click_rgb": [
+    179,
+    200,
+    245
+  ],
+  "click_screen": [
+    1258,
+    960
+  ],
+  "click_window_relative": [
+    1098,
+    770
+  ],
+  "height": 820,
+  "image": "03-after-queue-submit-streaming.png",
+  "pale_blue_control_components": [
+    {
+      "bbox": [
+        1084,
+        748,
+        1115,
+        779
+      ],
+      "center": [
+        1099.5,
+        763.6016042780749
+      ],
+      "count": 748
+    }
+  ],
+  "saturated_active_stop_detection": {
+    "circular": [],
+    "components": [],
+    "height": 820,
+    "width": 1280
+  },
+  "visual_reading": "image shows live integer output streaming while the only circular composer control is a pale upward-arrow send circle, not the saturated square stop control; the following screenshot visibly advances the integer stream after the click",
+  "width": 1280,
+  "window_origin": [
+    160,
+    190
+  ]
+}

@@ -1,0 +1,49 @@
+  9561	        }
+  9562	    }
+  9563	
+  9564	    fn escape_key_down(
+  9565	        &mut self,
+  9566	        event: &KeyDownEvent,
+  9567	        window: &mut Window,
+  9568	        cx: &mut Context<Self>,
+  9569	    ) {
+  9570	        if gpui_key_identity(&event.keystroke).code == "Escape" {
+  9571	            self.close_drawer_surface(window, cx);
+  9572	            cx.stop_propagation();
+  9573	        }
+  9574	    }
+  9575	
+  9576	    fn begin_settings_open(&mut self, cx: &mut Context<Self>) {
+
+ 10662	        self.close_drawer_surface(window, cx);
+ 10663	    }
+ 10664	
+ 10665	    fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+ 10666	        if self.terminal_shell_menu_open {
+ 10667	            self.close_terminal_shell_menu();
+ 10668	            cx.notify();
+ 10669	            return;
+ 10670	        }
+ 10671	        if self.settings_state.open {
+ 10672	            self.settings_state.close();
+ 10673	            cx.notify();
+ 10674	            return;
+ 10675	        }
+ 10676	        if self.sidebar_state.more_open {
+ 10677	            self.sidebar_state.more_open = false;
+ 10678	            window.focus(&self.sidebar_more_focus.anchor);
+ 10679	            cx.notify();
+ 10680	            return;
+ 10681	        }
+ 10682	        if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+ 10683	            == SidebarPresentation::Drawer
+ 10684	        {
+ 10685	            self.sidebar_open = false;
+ 10686	            self.sidebar_state.collapsed = true;
+ 10687	            cx.notify();
+ 10688	        }
+ 10689	    }
+ 10690	
+ 10691	    fn start_workspace_session(&mut self, workspace_id: String, cx: &mut Context<Self>) {
+ 10692	        let (sessions, workspaces, terminals) = {
+ 10693	            let runtime = self.runtime.read(cx);

@@ -1,0 +1,27 @@
+# Principal exact commands and validation commands for fleet57 tool-rows-residual
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/tool-rows-residual
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/tool-rows-residual/validate_static.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/tool-rows-residual/build_matrix.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/tool-rows-residual/scripts/runtime_interaction.py
+
+# Exact-source inspection examples used by validate_static.py; mutable checkout content was not used for Rust evidence
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 4265dcaee0524760e053106a80a1dab890e3831f^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-tool/src/units/u127a/render.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-tool/src/units/u127a/cards.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'render_chat\|render_chat_node\|process_group\|ChatProjection' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-core/src/chat/browser_transcript.rs
+git -C /Users/devin/repos/deepseek-harness-gpui log --format='%h %s' 71192adb8480ad4c6102f808a241edc620829e61..4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh-gpui /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %z %m %Sm' /Users/devin/dsh-fleet57-runtime/dsh-gpui /tmp/dshcentralrel-target/release/dsh-gpui
+
+# Runtime serialization
+mkdir /tmp/dsh57-runtime-lock   # attempted only by scripts/runtime_interaction.py; never stolen
+# owner/pid files are written inside the lock only after acquisition; process tree SIGTERM/SIGKILL then lock removal; /tmp/dsh57-tool-rows-runtime deleted

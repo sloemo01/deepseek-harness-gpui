@@ -1,0 +1,6 @@
+--- packages/client/ui-conversation/src/client/apply.ts:262-266 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   262	  const stop = (sessionId: SessionId): void => {
+   263	    scopedConversation(sessions, sessionId).cancel().catch((_error: unknown) => {
+   264	      // Stop failure is published through Session promptError.
+   265	    })
+   266	  }

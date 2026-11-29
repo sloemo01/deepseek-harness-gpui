@@ -1,0 +1,13 @@
+{
+  "lane": "prompt-error-cancel-surface",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "checks": [
+    {"id": "object-layer-publishes-prompt-error-on-cancel", "status": "pass", "ref": "rust/crates/api/session-controller/src/units/u003/session.rs:608-633"},
+    {"id": "app-reads-prompt-error", "status": "fail", "evidence": "zero grep hits in rust/apps at exact candidate"},
+    {"id": "composer-projection-carries-prompt-error", "status": "fail", "ref": "rust/apps/dsh-gpui/src/main.rs:929-957"},
+    {"id": "composer-facts-wire-toast", "status": "fail", "ref": "rust/apps/dsh-gpui/src/main.rs:18925-18926 notice: None, toast: None"},
+    {"id": "cancel-failure-stays-off-transcript", "status": "fail", "ref": "rust/apps/dsh-gpui/src/main.rs:13532-13544 + 19935-19940 Row::Error"},
+    {"id": "toast-copy-order-message-code", "status": "fail", "ref": "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129 renders code: message"},
+    {"id": "oracle-parity-overall", "status": "fail", "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71,123-141; apply.ts:262-265"}
+  ]
+}

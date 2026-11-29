@@ -1,0 +1,22 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh/src/runtime_boot.rs | nl -ba | sed -n 388,408p
+   388	/// Read the materializer's small stdout envelope, then load the complete boot
+   389	/// report from its durable file. macOS can deliver only the first 64 KiB of a
+   390	/// single long Node stdout line to `Command::output`, so the package inventory
+   391	/// itself must never depend on that byte stream.
+   392	fn legacy_payload_report(stdout: &str) -> Result<serde_json::Value> {
+   393	    let line = stdout
+   394	        .lines()
+   395	        .rev()
+   396	        .find(|line| !line.trim().is_empty())
+   397	        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+   398	    let envelope: serde_json::Value = serde_json::from_str(line)
+   399	        .with_context(|| format!("parse legacy payload materializer envelope {line:?}"))?;
+   400	    let report_path = envelope
+   401	        .get("report")
+   402	        .and_then(serde_json::Value::as_str)
+   403	        .ok_or_else(|| anyhow!("legacy payload materializer envelope has no report path"))?;
+   404	    let report_text = std::fs::read_to_string(report_path)
+   405	        .with_context(|| format!("read legacy payload materializer report {report_path}"))?;
+   406	    serde_json::from_str(&report_text)
+   407	        .with_context(|| format!("parse legacy payload materializer report {report_path}"))
+   408	}

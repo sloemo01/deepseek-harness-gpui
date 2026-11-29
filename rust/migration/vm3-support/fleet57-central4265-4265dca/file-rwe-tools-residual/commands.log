@@ -1,0 +1,24 @@
+# fleet57 file-rwe-tools-residual command/evidence provenance (all times UTC)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/file-rwe-tools-residual
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+# verified manifest candidate_commit 4265dcaee0524760e053106a80a1dab890e3831f, built_at 2026-11-29T13:44:49.602918+00:00
+# sha256/size verification is machine-recorded in binary-verification.json (verified_at 2026-11-29T13:48:52.101877Z)
+
+python3 runtime_probe.py > runtime-probe.stdout.log 2> runtime-probe.stderr.log; echo $? > runtime-probe.exitcode
+# environment bound NVIDIA_NIM_API_KEY and DEEPSEEK_API_KEY as secret references without writing values to disk
+# probe acquired /tmp/dsh57-runtime-lock at 2026-11-29T13:45:42.362089Z, launched exact dsh at 2026-11-29T13:45:42.368151Z, ready 2026-11-29T13:45:58.219352Z, finished 2026-11-29T13:52:00.543148Z, exit 0
+
+python3 static_validate.py > static_validate.stdout.json 2> static_validate.stderr.log
+# adapted fleet56 mechanical checker only for commit/path; corrected interpretation is static-review.json
+
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<path>
+# used for every candidate excerpt in candidate-rwe-excerpts.txt; no mutable parent-branch source was inspected for candidate facts
+
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates rust/apps
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/cordis/src/js_bridge/node_worker.rs rust/apps/dsh/src/desktop_remote.rs rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+
+# post-processing: removed session-events-all-pages.json duplicate polling aggregate; compacted duplicate polling bodies in runtime-evidence.jsonl; redacted transient web token in host.stderr.log; removed __pycache__; temp /tmp/dsh57-rwe-u6fhheyv was deleted by probe.

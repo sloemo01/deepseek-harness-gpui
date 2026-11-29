@@ -1,0 +1,15 @@
+{
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "binary_exists": true,
+  "binary_mtime_epoch": 1795959889.5000708,
+  "binary_mtime_local": "2026-11-29T05:44:49.500071",
+  "binary_path": "/Users/devin/dsh-fleet57-runtime/dsh-gpui",
+  "binary_sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+  "candidate_commit_matches": true,
+  "manifest_candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "manifest_mtime": "2026-11-29T13:44:49.500071+00:00",
+  "manifest_present": true,
+  "manifest_sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+  "sha256_matches": true,
+  "verified_at": "2026-11-29T13:49:28.386671Z"
+}

@@ -1,0 +1,112 @@
+     1	# The dsh-headless bundle patch: one-shot task mode directly over dsh-base.
+     2	# It mounts no Host, HTTP server, Web runtime, or browser plugin. An ordinary
+     3	# provider plugin injects `cmdlineArgs`, parses the task positional
+     4	# (`dsh --profile headless "<task>"`), Session identity, permission and output
+     5	# options, and this app's --help, then the direct driver creates a fresh Agent, or adopts
+     6	# the exact Session the flag names, through the core registry and prints its
+     7	# durable result.
+     8	
+     9	- id: system-prompt
+    10	  config:
+    11	    personaPrefix: >-
+    12	      You are a coding agent powered by the {{model}} model.
+    13	
+    14	- insert:
+    15	    - id: headless-startup
+    16	      name: '@deepseek-ai/dsh-headless/startup'
+    17	
+    18	    # Reads its task and run options from the ordinary headlessStartup provider.
+    19	    - id: headless-runner
+    20	      name: '@deepseek-ai/dsh-headless'
+    21	      inject: [headlessStartup]
+    22	      config:
+    23	        task: !!js ctx.headlessStartup.task
+    24	        sessionId: !!js ctx.headlessStartup.sessionId
+    25	        json: !!js ctx.headlessStartup.json
+    26	
+    27	# Replacing config retains the base mode/root defaults while adding the CLI grants.
+    28	- id: sandbox-policy
+    29	  inject: [headlessStartup]
+    30	  config:
+    31	    mode: !!js process.env.DSH_PERMISSION_MODE ?? 'workspace-write'
+    32	    workspaceRoot: !!js process.cwd()
+    33	    additionalWritableRoots: !!js ctx.headlessStartup.additionalWritableRoots
+    34	
+    35	- id: hmr
+    36	  disabled: true
+    37	
+    38	# One-shot jobs use launch-time credentials instead of the interactive store.
+    39	- id: credentials
+    40	  disabled: true
+    41	
+    42	- id: authorization
+    43	  disabled: true
+    44	
+    45	- id: deepseek-account
+    46	  disabled: true
+    88	    # The transport-independent default for Agents created by entry points.
+    89	    # Settings may supply a saved selection; consumers read it at creation time.
+    90	    - id: agent-default-model
+    91	      name: '@deepseek-ai/dsh-agent-default-model'
+    92	      config:
+    93	        provider: deepseek-official
+    94	        model: deepseek-flash
+    95	
+    96	    - id: jobs
+    97	      name: '@deepseek-ai/dsh-jobs-local'
+    98	
+    99	    - id: llm-retry
+   100	      name: '@deepseek-ai/dsh-llm-retry'
+   245	    # sessions pin workspace-write + ask through the permission service below.
+   246	    - id: sandbox
+   247	      name: '@deepseek-ai/dsh-sandbox-local'
+   248	
+   249	    - id: sandbox-policy
+   250	      name: '@deepseek-ai/dsh-sandbox-policy'
+   251	      config:
+   252	        mode: !!js process.env.DSH_PERMISSION_MODE ?? 'workspace-write'
+   253	        workspaceRoot: !!js process.cwd()
+   254	
+   255	    - id: bash-sandbox
+   256	      name: '@deepseek-ai/dsh-bash-sandbox'
+   257	      disabled: !!js process.platform === 'win32'
+   258	      config:
+   259	        timeoutMs: 60000
+   260	
+   261	    - id: pwsh-sandbox
+   262	      name: '@deepseek-ai/dsh-pwsh-sandbox'
+   263	      disabled: !!js process.platform !== 'win32'
+   264	
+   265	    - id: approval
+   266	      name: '@deepseek-ai/dsh-user-approval'
+   267	      config:
+   268	        policy: !!js "(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'"
+   269	
+   270	    - id: permission
+   271	      name: '@deepseek-ai/dsh-permission-presets'
+   272	      config:
+   273	        presets:
+   274	          read-only:
+   275	            sandbox: read-only
+   276	            approval: ask
+   277	          workspace-write:
+   278	            sandbox: workspace-write
+   279	            approval: ask
+   280	          danger-full-access:
+   281	            sandbox: danger-full-access
+   282	            approval: never
+   283	
+   284	    - id: shell-env
+   285	      name: '@deepseek-ai/dsh-shell-env'
+   286	
+   287	    - id: tool-bash
+   288	      name: '@deepseek-ai/dsh-tool-bash'
+   289	      disabled: !!js process.platform === 'win32'
+   290	
+   291	    - id: tool-pwsh
+   292	      name: '@deepseek-ai/dsh-tool-pwsh'
+   293	      disabled: !!js process.platform !== 'win32'
+   294	
+   295	    - id: tool-jobs
+   296	      name: '@deepseek-ai/dsh-tool-jobs'
+   297	

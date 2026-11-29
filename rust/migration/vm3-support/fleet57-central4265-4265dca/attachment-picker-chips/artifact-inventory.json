@@ -1,0 +1,209 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/attachment-picker-chips",
+  "file_count": 41,
+  "files": [
+    {
+      "bytes": 2010,
+      "path": "binary-verification.json",
+      "sha256": "0b578eed52e629d1c6e85ddb2528666d2f050d8df8a7cd4bde345c94ed5c73d9"
+    },
+    {
+      "bytes": 795,
+      "path": "build-manifest-copy.json",
+      "sha256": "75590e1baaf727875b5cfe751b43d0f8b151d44185c74ab05cce7d36bb0f52a1"
+    },
+    {
+      "bytes": 334,
+      "path": "candidate-negative-grep.txt",
+      "sha256": "fd4f20db4b71cf16bdab4da4d153e690a8690e5acc368d34eb4442f39f9a84a0"
+    },
+    {
+      "bytes": 2029,
+      "path": "commands-list-response-shared-fleet56-baseline.json",
+      "sha256": "a13a450a0065ab12c3166f36bad6b8415d02127a2fbbd67ae3d5755560b60e07"
+    },
+    {
+      "bytes": 2180,
+      "path": "commands.txt",
+      "sha256": "3ab3b2f4e17c058ac10e9005ad85c78aa1b80e0a20b954d416141ae7e9e0d04d"
+    },
+    {
+      "bytes": 24892,
+      "path": "defects.json",
+      "sha256": "3dc74a1b142d06c59f14911c187fcefdf1f2dca819daba919803df42558656d1"
+    },
+    {
+      "bytes": 1621,
+      "path": "diff-lane-term-analysis.json",
+      "sha256": "bd6f01f28b525e507ccc3c071abb1001f717d6b0bc5e9699ce0a98288f9fec0b"
+    },
+    {
+      "bytes": 13261,
+      "path": "evidence.md",
+      "sha256": "70efa3848b228a60e210cfba20078ced1453711883e435262880a541562c668e"
+    },
+    {
+      "bytes": 6804,
+      "path": "exact-source-identity.json",
+      "sha256": "2adcb85dd98814ca91b7db7b2caef9a6f5a464ada99286eeb13883774b129cd6"
+    },
+    {
+      "bytes": 0,
+      "path": "extract-command.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3947,
+      "path": "extract_exact_sources.sh",
+      "sha256": "6c2bf375561fbc373897b7de499594079f8b326dd8e8e3d70e5bca08973d7401"
+    },
+    {
+      "bytes": 734,
+      "path": "find-window.swift",
+      "sha256": "bacf32470e4ba270bb519e26be1f3d951c0b5212ae0bb337e10ae97436db1285"
+    },
+    {
+      "bytes": 957,
+      "path": "fleet56-to-candidate-attachment-term-diff-lines.txt",
+      "sha256": "82b1b068de312a14e3d0ae5fbed8c11bccb06503a5f78a0f36f3ae1d8e4a1235"
+    },
+    {
+      "bytes": 0,
+      "path": "logs/run_runtime.driver.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3508,
+      "path": "macgui.py",
+      "sha256": "a52b022338f25909941d6645b89a493269e7379e55cdebdb79acff1faf839b71"
+    },
+    {
+      "bytes": 9728,
+      "path": "mechanical-comparison.json",
+      "sha256": "2e2a790362bca4d7c7739b6ed26a7d8283edd687c98e2fa8d9b2500bf75c8e91"
+    },
+    {
+      "bytes": 25405,
+      "path": "oracle-attachment-excerpts.txt",
+      "sha256": "17e53e66a33ad1e2fd4f076221b6d30237b75c6910a31493d3dfd2fe42f46e84"
+    },
+    {
+      "bytes": 4123,
+      "path": "oracle-picker-access-excerpts.txt",
+      "sha256": "aa1cc8e304bcc62807ba440f4aecbb9d6e2e143de2dbf53bc2b05968bd51c196"
+    },
+    {
+      "bytes": 2618,
+      "path": "oracle-stability.json",
+      "sha256": "3582de43e2de68e761f627bed4f00ba9bf479978fd7c98fb37159f2ba1138630"
+    },
+    {
+      "bytes": 6457,
+      "path": "pass-fail-matrix.json",
+      "sha256": "095e80436fa5e99d959c0cd4a649701b64a501540c30d943c3f077ebbe4806db"
+    },
+    {
+      "bytes": 597,
+      "path": "relevant-diff-fleet56-to-candidate.patch",
+      "sha256": "260ba0ad34d0c59f776a64f380b8c66660afc21c730d63eaad8f72651e1957f9"
+    },
+    {
+      "bytes": 1366,
+      "path": "relevant-diff-name-status.txt",
+      "sha256": "4678e370944373140d72a3916e1180eef42250f22ffb6bfdae9c4f5c8960be09"
+    },
+    {
+      "bytes": 1899,
+      "path": "result.json",
+      "sha256": "e99dfa55622db35eb940c727fe193031ae81262185273e4353a24e85cf42c5dc"
+    },
+    {
+      "bytes": 18031,
+      "path": "run_runtime.py",
+      "sha256": "8de3bc9af4335f02058916ff77aae251f8cf318770a1f38994ea0fc8234bd86f"
+    },
+    {
+      "bytes": 4043,
+      "path": "runtime-results.json",
+      "sha256": "c79629743370d66236b79c4fe4e91b4eda670fdef30c2b22dcf4f23da5e43952"
+    },
+    {
+      "bytes": 14960,
+      "path": "rust-command-picker-excerpts.txt",
+      "sha256": "53c5a92f114d7ee33732253eea478bca7af1cff4358904dc07d77034f606c163"
+    },
+    {
+      "bytes": 2123,
+      "path": "rust-external-drop-excerpt.txt",
+      "sha256": "a01a8d2e39185c78e9a099a29dc3bf8d1d01f48b43ed88613cce1c96098bb372"
+    },
+    {
+      "bytes": 4623,
+      "path": "rust-file-upload-client-excerpt.txt",
+      "sha256": "a152c1b14461890d7c4749b805806f70c3d8b7217ebbd7365d31eca5076580b2"
+    },
+    {
+      "bytes": 6108,
+      "path": "rust-input-bar-excerpt.txt",
+      "sha256": "b0afb10cb6ff9b477558672b5c0278d306704c6463f9f427649a566836d1a973"
+    },
+    {
+      "bytes": 37565,
+      "path": "rust-main-attachment-excerpt.txt",
+      "sha256": "b74537e86e2ecd4f36055f747498291a9493907de3784256c3bcdc4128d8872c"
+    },
+    {
+      "bytes": 2852,
+      "path": "rust-path-classifier-excerpt.txt",
+      "sha256": "6c1197fbee9e213a8aca078d6b8375b504cba4631b56eeff90babbfca1a9c6b6"
+    },
+    {
+      "bytes": 2889,
+      "path": "rust-picker-face-usage.txt",
+      "sha256": "43b87c5483019c0a9bb892c160d49ff1435796d0d7c18208d11ccbdb1267e7ae"
+    },
+    {
+      "bytes": 6255,
+      "path": "rust-service-queue-excerpt.txt",
+      "sha256": "c15ffd3f942b8a63d15f6a4f54f11f59bc6c644007906bf093fb468e261aa045"
+    },
+    {
+      "bytes": 10106,
+      "path": "rust-ui-attachment-excerpt.txt",
+      "sha256": "8b85d88143fff100dd5364faf2c1069223c0519e0b691392c2802aec662bd808"
+    },
+    {
+      "bytes": 3862,
+      "path": "rust-unused-picker-face-excerpt.txt",
+      "sha256": "572185986fa8cd3baf45f9334af6573a9224e4da33d0e0b73b043fad05a6ff25"
+    },
+    {
+      "bytes": 4506,
+      "path": "rust-upload-admission-excerpt.txt",
+      "sha256": "151ce1b402c83dc1203835b5144833a8b2cf10990c7a05c7db1abd8b17195700"
+    },
+    {
+      "bytes": 3123,
+      "path": "rust-upload-host-excerpt.txt",
+      "sha256": "819236e3ff85e4dd47c38e5062c8f11097bf9c58e71b3fbe91bba173653a9d6b"
+    },
+    {
+      "bytes": 577,
+      "path": "seed-settings.json",
+      "sha256": "2317dd36b45efd2b7ab88d3f1154785fcdc1716175a1b73c83eaf4fb0334c3fc"
+    },
+    {
+      "bytes": 50,
+      "path": "static-compare-command.log",
+      "sha256": "c7d93a24813427b83decdabf46151f0deed92b727f3f9682523143ad325ec62b"
+    },
+    {
+      "bytes": 7292,
+      "path": "static_compare.py",
+      "sha256": "9ded2023d3142b73cc9ac97d0c2613b7d282d64a634549e0308656fd58a84e21"
+    }
+  ],
+  "generated_utc": "2026-11-29T14:00:57.357992Z",
+  "oversize_files_over_2mb": [],
+  "payload_bytes_excluding_inventory": 244230
+}

@@ -1,0 +1,132 @@
+{
+  "generated_at": "2026-11-29T13:54:20.866115Z",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 5,
+  "defects": [
+    {
+      "id": "BASH-CWD-PROJECTION",
+      "severity": "critical",
+      "classification": "residual",
+      "fleet45_overlap": "residual: same integration omission as fleet45-fleet56; exact candidate reinspected. sandbox_factories.rs changed for schema text only, not cwd integration.",
+      "surface": "foreground bash cwd fallback/current projection/ensure",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:36",
+        "packages/shell/tool-bash/src/index.ts:176-183",
+        "packages/shell/tool-bash/src/index.ts:534-535",
+        "packages/session/working-directory/src/index.ts:155-189"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:697-708",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1363-1376",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1984-1990",
+        "rust/crates/core/agent/src/live.rs:468-471",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:714-717",
+        "rust/crates/bundle/base/oracle/cordis.patch.yml:170-171,287-289"
+      ],
+      "expected": "bash injects workingDirectory, awaits workingDirectory.ensure(agent,signal) before resolving workdir, and resolves relative workdir against the committed current projection; ensure validates existence and recovers/commits the original directory when the current one disappears.",
+      "actual": "the native production bash factory requires only tools/shell/systemPrompt/shellEnv/sandboxPolicy and contains no workingDirectory/working_directory reference. It derives cwd from agent.header().cwd or policy.workspace_root; agent.header() is explicitly documented as the immutable session header snapshot. The working-directory row exists only as a legacy admission/service and is not consumed by this execution path.",
+      "reproduction": "create a session in /tmp/a, use the Host working-directory operation to move it to /tmp/b (durable working-directory/change), then run bash pwd with no workdir. Oracle prints /tmp/b; candidate remains anchored at /tmp/a. Delete the current directory: oracle ensure validates/recovers before spawn; candidate never runs that validation.",
+      "fleet56_overlap": "residual: decisive behavior unchanged at exact candidate; file blob changed only in unrelated sandbox-policy fact publishing and Bash schema construction."
+    },
+    {
+      "id": "BASH-ENV-BUILTINS",
+      "severity": "major",
+      "classification": "residual",
+      "fleet45_overlap": "residual: candidate still passes profile: None and node_executable: None",
+      "surface": "foreground bash managed environment facts",
+      "oracle_refs": [
+        "packages/shell/shell-env/src/index.ts:164-200",
+        "packages/shell/tool-bash/src/index.ts:536"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1991-1998",
+        "rust/crates/shell/shell-env/src/units/u114a/mod.rs:141-150",
+        "rust/crates/shell/shell-env/src/units/u114a/mod.rs:334-362",
+        "rust/crates/boot/app-boot/src/units/u093b/profile_context.rs:21-42",
+        "rust/apps/dsh/src/runtime_boot.rs:518-535"
+      ],
+      "expected": "DSH_HOME, DSH_SHELL=1, DSH_SESSION_ID, profile name/dir/install-dir facts, and the Node executable fact when applicable are supplied, then valid contributor overlays are applied.",
+      "actual": "Rust shell-env can represent all facts and the launcher supplies a profile context provider, but bash execution constructs ExecutionFacts with only session_id and hard-codes profile and node_executable to None. Home/shell/session facts are present; profile/install/Node facts are absent.",
+      "reproduction": "in a launched profile run bash: env | grep '^DSH_' | sort. Oracle includes DSH_PROFILE, DSH_PROFILE_DIR, DSH_INSTALL_DIR and normally DSH_NODE_EXECUTABLE; candidate omits them while retaining DSH_HOME/DSH_SHELL/DSH_SESSION_ID.",
+      "fleet56_overlap": "residual: decisive lines are unchanged at exact candidate."
+    },
+    {
+      "id": "BASH-SPILL-LOSS",
+      "severity": "critical",
+      "classification": "residual",
+      "fleet45_overlap": "residual: spill-capable bash-local remains disconnected from production; production bash-sandbox/subprocess blobs are byte-identical to fleet56",
+      "surface": "foreground bash truncation complete-output spill",
+      "oracle_refs": [
+        "packages/subprocess/subprocess/src/types.ts:21-29",
+        "packages/subprocess/subprocess/src/types.ts:38-52",
+        "packages/subprocess/subprocess/src/types.ts:123-132",
+        "packages/shell/bash-local/src/index.ts:37-63",
+        "packages/shell/bash-local/src/index.ts:100-106",
+        "packages/shell/bash-local/src/index.ts:157-166",
+        "packages/shell/bash-local/src/index.ts:370-382",
+        "packages/shell/tool-bash/src/render.ts:11-15"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:953-976",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1064-1080",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1439-1458",
+        "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs:663-681",
+        "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs:1295-1299",
+        "rust/crates/subprocess/subprocess/src/execution.rs:60-65",
+        "rust/crates/subprocess/subprocess/src/execution.rs:73-106",
+        "rust/crates/shell/bash-local/src/units/u110b/process.rs:74-113",
+        "rust/crates/shell/bash-local/src/units/u110b/process.rs:123-136"
+      ],
+      "expected": "bash-local requests collect mode with spill.maxBytes for both streams; truncation keeps the bounded in-memory tail and reports a complete-stream spillPath when available.",
+      "actual": "production mounts SandboxBashExecutor. Its CollectedOutput and integrated OutputRead have no spill path, final collection emits only text/truncated, NormalizedShellResult::from_bash hard-codes stdout_spill/stderr_spill to None, and job output projection hard-codes spill_path None. The renderer can print a spill path and bash-local implements spill, yet bash-local is not the production executor mounted by the base/native rows.",
+      "reproduction": "run foreground bash producing more than maxOutputBytes (default 64,000; a 2,048-byte config override also demonstrates it) on stdout or stderr. Oracle renders [output truncated; full output: <path>] with a complete spill file; candidate renders [output truncated; full output: (unavailable)] and no complete stream is recoverable.",
+      "fleet56_overlap": "residual: decisive production blobs are byte-identical to fleet56; only unrelated request-schema construction changed."
+    },
+    {
+      "id": "BASH-TIMEOUT-SCHEMA-TEXT",
+      "severity": "major",
+      "classification": "residual-narrowed/partially-fixed",
+      "fleet45_overlap": "changed at fleet57 candidate: timeout and run_in_background request descriptions now match oracle in the corresponding compositions, but output-schema integer/null and dynamic registration mismatches remain",
+      "surface": "bash timeout/run_in_background/output schema oracle text",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:426-435",
+        "packages/shell/tool-bash/src/index.ts:449-520",
+        "packages/shell/tool-bash/src/index.ts:583-601"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:784-834",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:849-905",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:2160-2186",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:2252-2305",
+        "rust/crates/boot/app-boot/src/units/u093a/mod.rs:475-502"
+      ],
+      "expected": "with promoteOnTimeout true (default) and jobs composed, timeoutMs says expiry moves the command to a background job instead of being killed; without that composition it says the command is killed. The schema advertises run_in_background according to composition/registration and follows jobs load/unload; exitCode is integer|null.",
+      "actual": "the request-schema text is now oracle-matching and run_in_background is omitted in the initial no-jobs shape; the model-facing parameter object also omits top-level additionalProperties like the oracle. However the registration still captures jobs once at plugin apply rather than dynamically unregistering/re-registering as jobs unload/load, and foreground output exitCode remains number|null rather than integer|null.",
+      "reproduction": "inspect the bash tool output schema: exitCode oneOf uses type number at sandbox_factories.rs:857 versus oracle integer at index.ts:474. For dynamic behavior, unload/disable the jobs service after tool-bash has applied: oracle replaces the job-backed registration with the foreground-only one; candidate keeps the single registration created at apply time.",
+      "fleet56_overlap": "partially fixed/narrowed: exact fleet56->candidate diff adds promote-aware timeout_description, Bash-specific background_description, conditional run_in_background removal, reconstruction without model-visible additionalProperties, and a boot test pinning the new strings; residual output type/dynamic registration defects remain."
+    },
+    {
+      "id": "BASH-NULL-EXIT-TEXT",
+      "severity": "major",
+      "classification": "residual",
+      "fleet45_overlap": "residual: first reported as new in fleet44, residual through fleet56, still unchanged at 4265dcae",
+      "surface": "foreground bash oracle text for null exitCode",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/render.ts:52-61",
+        "packages/shell/tool-bash/src/index.ts:365-381",
+        "packages/shell/tool-bash/tests/tools.spec.ts:971",
+        "packages/shell/tool-bash/tests/background.spec.ts:395"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1082-1194",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1755-1784"
+      ],
+      "expected": "null exitCode interpolates literally as [exit code: null]; preparation timeout is production-reachable in the job-backed path and returns exitCode null/signal null/timedOut true.",
+      "actual": "the candidate checks as_i64() != Some(0), then renders unwrap_or_default(), so null becomes [exit code: 0], falsely reporting success for a process that never exited.",
+      "reproduction": "pure input {kind:\"foreground\",exitCode:null,signal:null,timedOut:true,timeoutMs:100,stdout/stderr empty}: oracle emits [timed out after 100ms] then [exit code: null]; candidate emits [timed out after 100ms] then [exit code: 0]. See null-exit-oracle-diff.txt.",
+      "fleet56_overlap": "residual: exact null-rendering lines unchanged semantically at candidate."
+    }
+  ],
+  "exact_revalidation_note": "fleet56 immediate baseline was not copied blindly: all five defects were rechecked against exact candidate blobs and the TypeScript oracle. The fleet56->candidate sandbox_factories.rs diff is limited for this lane to request-schema construction plus unrelated sandboxPolicyDefaults publication; cwd/env/spill/null-exit decisive behavior remains unchanged."
+}

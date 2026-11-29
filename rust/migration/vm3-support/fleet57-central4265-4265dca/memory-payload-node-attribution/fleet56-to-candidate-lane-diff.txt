@@ -1,0 +1,139 @@
+command: git diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- lane-relevant files
+ rust/apps/dsh/src/runtime_boot.rs                  |  8 ++-
+ .../boot/app-boot/src/units/u093a/inventory.rs     |  4 --
+ rust/crates/cordis/src/js_bridge/node_worker.rs    | 59 +++++++++++++++++++++-
+ 3 files changed, 65 insertions(+), 6 deletions(-)
+
+command: git diff --unified=3 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- lane-relevant files
+diff --git a/rust/apps/dsh/src/runtime_boot.rs b/rust/apps/dsh/src/runtime_boot.rs
+index 995b657a8..0bfba3b6b 100644
+--- a/rust/apps/dsh/src/runtime_boot.rs
++++ b/rust/apps/dsh/src/runtime_boot.rs
+@@ -603,7 +603,13 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+             .runtime
+             .get::<HarnessCredentialService>("credentials"),
+     ) {
+-        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents, Some(credentials));
++        install_agent_plane_bridge(
++            &node_bridge,
++            (*agents).clone(),
++            subagents,
++            Some(credentials),
++            booted.runtime.get("sandboxPolicy"),
++        );
+     }
+     warnings.extend(
+         booted
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/inventory.rs b/rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+index 230740606..3609c66c0 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/inventory.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+@@ -87,10 +87,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
+         name: "@deepseek-ai/dsh-client-product-analytics",
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+-    LegacyAdmission {
+-        name: "@deepseek-ai/dsh-client-remote-connection",
+-        reason: "first-party product compatibility admission pending native factory implementation",
+-    },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-resources",
+         reason: "first-party product compatibility admission pending native factory implementation",
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index 54c746ff4..b65bc63a4 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -983,6 +983,17 @@ impl JsBridge for NodeJsBridge {
+         // budget from the captured timeoutMs facet where available, bounded
+         // well above the oracle default tool budget.
+         let timeout = Duration::from_secs(300);
++        let policy_owner = self.host_service_handler.lock()
++            .expect("host service handler poisoned").clone();
++        let sandbox_policy = if let Some(owner) = policy_owner {
++            let agent = facts.agent.as_ref();
++            owner.call("sandboxPolicy/toolSnapshot", json!({
++                "agentId": agent.and_then(|agent| agent.get("id")),
++                "scopeKey": agent.and_then(|agent| agent.get("scopeKey")),
++            })).await.ok().flatten()
++        } else {
++            None
++        };
+         if let Some(host) = host {
+             self.invocation_hosts
+                 .lock()
+@@ -998,6 +1009,7 @@ impl JsBridge for NodeJsBridge {
+                     "kind": "execute",
+                     "args": args,
+                     "exec": facts,
++                    "sandboxPolicy": sandbox_policy,
+                 }),
+                 timeout,
+             )
+@@ -5133,6 +5145,28 @@ function installBridgeProjections(scope, scopeServices) {
+     bridgeBindHost = startupHost;
+   }
+   const names = scope?.serviceNames ?? [];
++  if (names.includes('sandboxPolicy') && scope?.services?.sandboxPolicyDefaults !== undefined) {
++    const defaults = scope.services.sandboxPolicyDefaults;
++    serviceRegistry.sandboxPolicy = {
++      __bridgeProjection: 'sandboxPolicy',
++      defaultMode: defaults.mode,
++      workspaceRoot: defaults.workspaceRoot,
++      additionalWritableRoots: defaults.additionalWritableRoots,
++      resolve({ session, mode } = {}) {
++        const policy = session === undefined ? defaults : invocationContext.getStore()?.sandboxPolicy;
++        if (policy == null || (session !== undefined && policy.sessionId !== session.id)) {
++          throw new Error('native sandbox policy snapshot unavailable for the calling session');
++        }
++        return {
++          mode: mode ?? policy.mode,
++          workspaceRoot: policy.workspaceRoot,
++          additionalWritableRoots: [...policy.additionalWritableRoots],
++          ...(session === undefined ? {} : { sessionId: policy.sessionId }),
++        };
++      },
++    };
++    serviceOwners.set('sandboxPolicy', 'bridge-projection');
++  }
+   if (names.includes('tools') && serviceRegistry.tools === undefined) {
+     serviceRegistry.tools = makeToolsProjection();
+     serviceOwners.set('tools', 'bridge-projection');
+@@ -6429,7 +6463,7 @@ async function handleInvoke(params) {
+       execShim.agent = agent;
+       const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+       const result = await invocationContext.run(
+-        { invocationId, exec: execShim, workingDirectory },
++        { invocationId, exec: execShim, workingDirectory, sandboxPolicy: params.sandboxPolicy },
+         () => definition.execute(args, execShim),
+       );
+       return {
+@@ -7816,6 +7850,29 @@ try {
+   agentFiber.assertActive();
+   const session = applySessionEventsToMirror('agent-fiber-test', { sessionCwd: '/session/workspace' });
+   if (session.header.cwd !== '/session/workspace') throw new Error('native session cwd was not mirrored');
++  const defaults = { mode: 'read-only', workspaceRoot: '/default', additionalWritableRoots: [] };
++  installBridgeProjections({
++    serviceNames: ['sandboxPolicy'],
++    services: { sandboxPolicyDefaults: defaults },
++  });
++  const sandbox = serviceRegistry.sandboxPolicy;
++  const standing = { mode: 'workspace-write', workspaceRoot: '/session/workspace',
++    additionalWritableRoots: ['/granted'], sessionId: session.id };
++  await invocationContext.run({ sandboxPolicy: standing }, async () => {
++    await Promise.resolve();
++    if (!sameJson(sandbox.resolve({ session }), standing)
++        || sandbox.resolve({ session, mode: 'danger-full-access' }).mode !== 'danger-full-access'
++        || sandbox.resolve({ session }).mode !== 'workspace-write'
++        || !sameJson(sandbox.resolve(), defaults)) {
++      throw new Error('the per-call sandbox policy must not mutate the standing policy');
++    }
++    try {
++      sandbox.resolve({ session: { id: 'different-session' } });
++      throw new Error('another session received the per-call policy');
++    } catch (error) {
++      if (error.message !== 'native sandbox policy snapshot unavailable for the calling session') throw error;
++    }
++  });
+   mirrorSessionFacts('agent-fiber-test', { delegationDepth: 1 });
+   if (session.header.cwd !== '/session/workspace') throw new Error('mirrored session cwd was lost');
+   if (session.header.delegationDepth !== 1 || mirrorAgent('agent-fiber-test').options === undefined) {

@@ -1,0 +1,191 @@
+diff --git a/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs b/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+index dc00e4ca3..ede3480e2 100644
+--- a/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
++++ b/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+@@ -1,14 +1,17 @@
+ //! Assistant reasoning disclosure from `ReasoningRow.tsx`.
+ 
+-use dsh_ui_prelude::gpui::{
+-    AnyElement, App, ElementId, IntoElement, ParentElement, Styled, div, px,
++use dsh_client_ui_primitives::units::u130c::{
++    MarkdownCodeLabels, MarkdownLabels, MarkdownRenderOptions, MarkdownVariant, markdown_document,
+ };
++use dsh_client_ui_primitives::units::u131a::CodeToolbarLabels;
++use dsh_ui_prelude::gpui::prelude::*;
++use dsh_ui_prelude::gpui::{AnyElement, App, ElementId, div, px};
+ use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+ 
+ use crate::units::u115a::format::reasoning_text;
+ use crate::units::u115a::locale::t;
+-use crate::units::u115a::markdown_view::markdown_document;
+ use crate::units::u116b::controls::{RowCallback, action_control};
++use crate::units::u126a::markdown::markdown_labels;
+ 
+ /// First physical line, without trimming.
+ pub fn first_line(text: &str) -> &str {
+@@ -104,6 +107,14 @@ pub struct ReasoningRowModel {
+     pub preview: bool,
+ }
+ 
++fn leading_glyph(expanded: bool) -> &'static str {
++    if expanded {
++        "chevron-up-outline"
++    } else {
++        "think-outline"
++    }
++}
++
+ /// Apply the exact preparation, hidden-signature, summary, and preview rules.
+ pub fn reasoning_row_model(
+     raw_text: impl Into<String>,
+@@ -154,18 +165,54 @@ pub fn render_reasoning_row(
+     // DisclosureRow chrome: 24px+delta row, secondary-tier title at 24px+delta
+     // line height (`DisclosureRow.module.css` `.row`/`.title`).
+     let delta = cx.theme().typography.delta();
++    let group = format!("reasoning-row-{key}");
++    let icon_size = 14.0 + delta;
++    let mut leading = div()
++        .relative()
++        .flex()
++        .flex_none()
++        .items_center()
++        .justify_center()
++        .size(px(16.0 + delta))
++        .child(
++            div()
++                .when(!model.expanded, |element| {
++                    element.group_hover(group.clone(), |style| style.opacity(0.0))
++                })
++                .child(icon(leading_glyph(model.expanded)).size(icon_size)),
++        );
++    if !model.expanded {
++        leading = leading.child(
++            div()
++                .absolute()
++                .inset_0()
++                .flex()
++                .items_center()
++                .justify_center()
++                .opacity(0.0)
++                .group_hover(group.clone(), |style| style.opacity(1.0))
++                .child(icon("chevron-down-outline").size(icon_size)),
++        );
++    }
+     let mut header = div()
++        .group(group.clone())
+         .flex()
+         .flex_row()
+         .items_center()
+-        .gap(px(6.0))
++        .min_w_0()
+         .h(px(24.0 + delta))
+         .overflow_hidden()
+         .text_size(px(cx.theme().typography.secondary_size()))
+         .line_height(px(24.0 + delta))
+         .text_color(header_color)
+-        .child(div().flex_none().child(icon("think-outline").size(14.0)))
+-        .child(t(locale, "message.think"));
++        .hover(|style| style.text_color(palette.alias_label_secondary))
++        .child(leading)
++        .child(
++            div()
++                .flex_none()
++                .ml(px(6.0))
++                .child(t(locale, "message.think")),
++        );
+     if model.preview {
+         header = header
+             .child(
+@@ -180,43 +227,45 @@ pub fn render_reasoning_row(
+                 div()
+                     .flex_1()
+                     .min_w_0()
+-                    .overflow_hidden()
+-                    .whitespace_nowrap()
++                    .truncate()
++                    .line_height(px(7.0 + cx.theme().typography.secondary_size()))
+                     .text_color(palette.alias_label_tertiary)
+-                    .child(
+-                        div()
+-                            .overflow_hidden()
+-                            .text_ellipsis()
+-                            .when(model.running, |element| {
+-                                element.text_color(palette.alias_label_shimmer)
+-                            })
+-                            .child(model.summary.clone()),
+-                    ),
++                    .when(model.running, |element| {
++                        element.text_color(palette.alias_label_shimmer)
++                    })
++                    .child(model.summary.clone()),
+             );
+     }
+-    let header = action_control(
+-        ElementId::Name(format!("reasoning-row-{key}").into()),
+-        header,
+-        toggle,
+-        cx,
+-    );
++    let header = action_control(ElementId::Name(group.into()), header, toggle, cx);
+     let mut root = div().flex().flex_col().min_w_0().child(header);
+     if !model.expanded {
+         root = root.h(px(24.0 + delta));
+     }
+     if model.expanded {
+-        let body = expanded_body.unwrap_or_else(|| markdown_document(&model.text, None, cx));
+-        root = root.child(
+-            div()
+-                .min_w_0()
+-                .pt(px(4.0))
+-                .pb(px(4.0))
+-                .pl(px(22.0))
+-                .text_size(px(13.0))
+-                .line_height(px(20.0))
+-                .text_color(palette.alias_label_secondary)
+-                .child(body),
+-        );
++        let body = expanded_body.unwrap_or_else(|| {
++            let labels = markdown_labels(locale);
++            markdown_document(
++                &model.text,
++                &MarkdownRenderOptions {
++                    variant: MarkdownVariant::Compact,
++                    labels: Some(MarkdownLabels {
++                        code: MarkdownCodeLabels {
++                            copy_label: labels.code.copy_label,
++                            copied_label: labels.code.copied_label,
++                            toolbar_labels: Some(CodeToolbarLabels {
++                                code_label: labels.code.toolbar_labels.code_label,
++                                wrap_label: labels.code.toolbar_labels.wrap_label,
++                                unwrap_label: labels.code.toolbar_labels.unwrap_label,
++                            }),
++                        },
++                        footnotes: labels.footnotes,
++                    }),
++                    ..Default::default()
++                },
++                cx,
++            )
++        });
++        root = root.child(div().min_w_0().pl(px(22.0 + delta)).child(body));
+     }
+     root.into_any_element()
+ }
+@@ -257,4 +306,17 @@ mod tests {
+         let hidden = reasoning_row_model("<signature>secret", true, false, true);
+         assert!(hidden.hidden);
+     }
++
++    #[test]
++    fn settled_reasoning_discloses_the_body_instead_of_the_preview() {
++        let text = "Read the file with **Read**.\nThen reply with DONE.";
++        let collapsed = reasoning_row_model(text, false, false, true);
++        assert!(collapsed.preview);
++        assert_eq!(collapsed.summary, "Read the file with Read.");
++        assert_eq!(leading_glyph(collapsed.expanded), "think-outline");
++        let expanded = reasoning_row_model(text, false, true, true);
++        assert!(!expanded.preview);
++        assert_eq!(expanded.text, text);
++        assert_eq!(leading_glyph(expanded.expanded), "chevron-up-outline");
++    }
+ }

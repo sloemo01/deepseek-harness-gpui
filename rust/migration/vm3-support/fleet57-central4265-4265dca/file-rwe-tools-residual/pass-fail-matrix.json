@@ -1,0 +1,113 @@
+{
+  "generated_at": "2026-11-29T14:00:36.899878Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "rows": [
+    {
+      "check": "binary manifest exact candidate, sha256, size, mtime",
+      "result": "pass",
+      "evidence": "binary-verification.json exact_match=true for dsh and dsh-gpui"
+    },
+    {
+      "check": "static inspection uses exact candidate git-show source",
+      "result": "pass",
+      "evidence": "candidate-rwe-excerpts.txt; static-review.json; candidate-vs-fleet56-file-hashes.json"
+    },
+    {
+      "check": "production read/write/edit tools present in request/header",
+      "result": "pass",
+      "evidence": "runtime-wire-schemas.json"
+    },
+    {
+      "check": "write/edit sandbox escalation schema matches oracle",
+      "result": "pass-fixed",
+      "defect": "fleet56 RWE-NEW-01 fixed",
+      "evidence": "runtime write/edit schemas include sandbox_permissions+justification, exact enum and descriptions"
+    },
+    {
+      "check": "ordinary write/edit execution and durable filesystem effect",
+      "result": "pass-fixed",
+      "defect": "fleet56 RWE-NEW-04 fixed",
+      "evidence": "successful write/edit/overwrite seq 23/38/43; probe_file_exists=true; filesystem_effect_matches=true"
+    },
+    {
+      "check": "write/edit validation of justification without sandbox_permissions",
+      "result": "pass-decision-fail-representation",
+      "evidence": "seq 18/33/76 reject justification-only calls (correct decision), but text/error identity are bridge-wrapped rather than oracle SandboxEscalationError/SANDBOX_ESCALATION_INVALID_ARGUMENT",
+      "defect": "RWE-NEW-05"
+    },
+    {
+      "check": "write/edit oracle HarnessError identity and model-facing error text survive durable results",
+      "result": "fail",
+      "defect": "RWE-NEW-05",
+      "evidence": "runtime seq 18/33/76 have JS bridge transport prefix and JS_TOOL_INVOCATION_FAILED; oracle pipeline.ts:669-705,732-738 preserves SandboxEscalationError/SANDBOX_ESCALATION_INVALID_ARGUMENT"
+    },
+    {
+      "check": "read/write/edit system-prompt guidance reaches durable/model-facing prompt",
+      "result": "fail",
+      "defect": "RWE-04",
+      "evidence": "runtime first system seq 7 content_count=0 sections=[] text_length=0; desktop composition statically excludes full profile systemPrompt"
+    },
+    {
+      "check": "read/write/edit presentationMeta survives into durable tool/result meta",
+      "result": "fail",
+      "defect": "RWE-03",
+      "evidence": "runtime rwe_result_meta_values all null, has_any_rwe_presentation_meta=false"
+    },
+    {
+      "check": "read/write/edit presenter callbacks survive mirror",
+      "result": "fail-static-mechanical",
+      "defect": "RWE-03",
+      "evidence": "js_mirror.rs:311-312 hardcodes present_call/present_result None"
+    },
+    {
+      "check": "read isConcurrencySafe survives mirror",
+      "result": "fail-static-mechanical",
+      "defect": "RWE-NEW-02",
+      "evidence": "oracle read.ts:137; js_mirror.rs:310 hardcodes None"
+    },
+    {
+      "check": "read execution for existing files",
+      "result": "pass",
+      "evidence": "runtime probe/capped/big reads successful"
+    },
+    {
+      "check": "large-file streaming behavior",
+      "result": "pass",
+      "defect": "fleet45 RWE-01 externally fixed",
+      "evidence": "runtime big_read_result success; no FS_TOO_LARGE; exact continuation footer"
+    },
+    {
+      "check": "byte-cap footer behavior",
+      "result": "pass",
+      "defect": "fleet45 RWE-02 externally fixed",
+      "evidence": "runtime capped_read_result has_output_capped_footer=true and exact tail"
+    },
+    {
+      "check": "astral UTF-16 boundary behavior",
+      "result": "fail",
+      "defect": "RWE-NEW-03 / fleet45 RWE-07 residual",
+      "evidence": "runtime astral timeout after 300s; static node_worker.rs:303-315,7351-7358 + serde_json lone-surrogate rejection"
+    },
+    {
+      "check": "outside-workspace write denial without escalation",
+      "result": "inconclusive-probe-limitation",
+      "evidence": "model first supplied invalid justification-only arguments, then requested danger-full-access; approval/asked seq 81 was emitted but the headless probe has no approval answerer, so the write remained pending. outside_file_exists=false at collection time"
+    },
+    {
+      "check": "escalation approval path is reached",
+      "result": "pass-changed",
+      "evidence": "approval/asked seq 81 for write danger-full-access, demonstrating sandbox policy resolution/approval flow rather than fleet56 methodless ctx.sandboxPolicy failure"
+    },
+    {
+      "check": "standard preset apply_patch exposure matches oracle",
+      "result": "fail-adjacent-not-counted",
+      "defect": "RWE-ADJ-01",
+      "evidence": "candidate standard.patch.yml:30 true vs oracle standard.patch.yml:31 false; runtime wire includes apply_patch"
+    },
+    {
+      "check": "runtime process tree shutdown, temp cleanup, lock release",
+      "result": "pass",
+      "evidence": "runtime-summary shutdown_returncode=0; /tmp/dsh57-rwe-u6fhheyv removed; lock subsequently owned by another lane"
+    }
+  ]
+}

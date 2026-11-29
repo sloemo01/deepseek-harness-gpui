@@ -1,0 +1,27 @@
+ rust/crates/client/web/src/browser_app.rs | 103 ++++++++++++++++++++++++------
+ 1 file changed, 83 insertions(+), 20 deletions(-)
+
+--- focused Escape/stop/native diff ---
+
+--- browser_app Escape/catalog hunks only ---
+diff --git a/rust/crates/client/web/src/browser_app.rs b/rust/crates/client/web/src/browser_app.rs
+@@ -211,16 +211,19 @@ fn mail_read_icon(size: u32) -> impl IntoView {
+@@ -1634,16 +1637,24 @@ fn detect_locale() -> String {
+@@ -2938,20 +2949,30 @@ fn wire_content_text(content: &Value) -> String {
+@@ -2973,17 +2994,17 @@ fn preserve_systemic_surface_rows(
+@@ -3002,17 +3023,17 @@ fn preserve_systemic_surface_rows(
+@@ -3072,17 +3093,16 @@ fn preserve_systemic_surface_rows(
+@@ -4381,16 +4401,17 @@ async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
+@@ -4452,16 +4473,17 @@ async fn retry_failed_turn(state: ShellState) {
+@@ -6908,16 +6930,17 @@ fn question_call_hidden(state: ShellState, call_id: &str) -> bool {
+@@ -6936,20 +6959,25 @@ enum ProcessRenderItem {
+@@ -6970,16 +6998,22 @@ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessR
+@@ -7001,17 +7035,19 @@ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessR
+@@ -7030,17 +7066,17 @@ fn process_activity_icon(kind: ProcessActivity) -> AnyView {
+@@ -7731,28 +7767,30 @@ fn BrowserChatRowView(
+@@ -7776,17 +7814,17 @@ fn BrowserChatRowView(
+@@ -7812,16 +7850,40 @@ fn BrowserChatRowView(
+@@ -9975,51 +10037,53 @@ fn continue_question_flow(state: ShellState, event_id: String) {
+@@ -10035,17 +10099,16 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction)
+@@ -10054,21 +10117,20 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction)
+@@ -15666,17 +15728,18 @@ fn BrowserApp() -> impl IntoView {

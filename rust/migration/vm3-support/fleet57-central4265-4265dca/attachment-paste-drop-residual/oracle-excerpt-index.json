@@ -1,0 +1,119 @@
+[
+  {
+    "file": "oracle-excerpts/oracle-keymap-paste.txt",
+    "source": "packages/client/ui-conversation/src/client/input/editor/keymap.ts",
+    "lines": [
+      330,
+      365
+    ],
+    "sha256": "cfc501d7eb56770e1c9b433b7a82e2595a16db0ce37332ed3d4354c10170e137"
+  },
+  {
+    "file": "oracle-excerpts/oracle-file-intake.txt",
+    "source": "packages/client/ui-conversation/src/client/input/file-intake.ts",
+    "lines": [
+      1,
+      110
+    ],
+    "sha256": "fc942ba9f4a4b3b2cee96113077d0aecf4fe287aa8542fab897a95fb4e06b338"
+  },
+  {
+    "file": "oracle-excerpts/oracle-drop-events.txt",
+    "source": "packages/client/ui-attachment/src/client/drop-events.ts",
+    "lines": [
+      1,
+      105
+    ],
+    "sha256": "fb6bd6100adf141ce7f91e791c556a467945d0fbec4a3297a240c9bd6f05d9b9"
+  },
+  {
+    "file": "oracle-excerpts/oracle-composer-attachments.txt",
+    "source": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+    "lines": [
+      35,
+      115
+    ],
+    "sha256": "f8e0304249ae8215660357803443fc325a8d4bbb285ef11c011f7790f3cb3325"
+  },
+  {
+    "file": "oracle-excerpts/oracle-apply-classification.txt",
+    "source": "packages/client/ui-conversation/src/client/apply.ts",
+    "lines": [
+      490,
+      545
+    ],
+    "sha256": "5a192b3993bc5f21cc785609f0c9ebdee8c1f129d539261d2035de4a77ac23a1"
+  },
+  {
+    "file": "oracle-excerpts/oracle-attachment-rail.txt",
+    "source": "packages/client/ui-attachment/src/AttachmentRail.tsx",
+    "lines": [
+      90,
+      130
+    ],
+    "sha256": "4cbf3b19c29da89781e6fd8126956cadd1ccd66612b8256584c7faae1ca09ee7"
+  },
+  {
+    "file": "oracle-excerpts/oracle-inputbar-upload-copy.txt",
+    "source": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+    "lines": [
+      105,
+      130
+    ],
+    "sha256": "837beb04331d984b525928a4738050def2ebb493ede4607df1cf5a25cd8e59d2"
+  },
+  {
+    "file": "oracle-excerpts/oracle-inputbar-drop-gate.txt",
+    "source": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+    "lines": [
+      240,
+      285
+    ],
+    "sha256": "7d4f31fbeda5864730a9a0f0803a58f3b7eb13bed4116e0eeb03d8701cf0cc25"
+  },
+  {
+    "file": "oracle-excerpts/oracle-service-echo.txt",
+    "source": "packages/client/ui-conversation/src/client/service.ts",
+    "lines": [
+      250,
+      285
+    ],
+    "sha256": "7c2c0d5b3d943f903e7d914ee0889d633460d561a4efdca3f24c07a9357768b9"
+  },
+  {
+    "file": "oracle-excerpts/oracle-service-refusal.txt",
+    "source": "packages/client/ui-conversation/src/client/service.ts",
+    "lines": [
+      395,
+      435
+    ],
+    "sha256": "14374e5a59e7d89b13a88871993fc0185fe1fedfc326deec9e29fb92cc446eed"
+  },
+  {
+    "file": "oracle-excerpts/oracle-file-store.txt",
+    "source": "packages/attachment/attachment-local/src/file-store.ts",
+    "lines": [
+      85,
+      145
+    ],
+    "sha256": "b2a874c7b4762d53197dd9d00751088fe2e2e85398d696d5a36b648f32df1f92"
+  },
+  {
+    "file": "oracle-excerpts/oracle-store-save.txt",
+    "source": "packages/attachment/attachment-local/src/store.ts",
+    "lines": [
+      145,
+      230
+    ],
+    "sha256": "47d0434ff3030a224e2243cd7cac09d4950bac96511665cf04539ad159ad21f3"
+  },
+  {
+    "file": "oracle-excerpts/oracle-store-dedup.txt",
+    "source": "packages/attachment/attachment-local/src/store.ts",
+    "lines": [
+      265,
+      385
+    ],
+    "sha256": "f279f106484903c4855b5a0e3e4816a4c47d168d186eb48f4f344b74fcae8ab6"
+  }
+]

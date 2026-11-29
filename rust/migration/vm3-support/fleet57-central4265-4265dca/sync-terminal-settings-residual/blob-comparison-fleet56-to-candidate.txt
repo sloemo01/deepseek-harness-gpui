@@ -1,0 +1,17 @@
+SAME rust/apps/dsh-gpui/src/remote.rs fleet56=228669a9eda7456c candidate=228669a9eda7456c bytes=67113
+SAME rust/apps/dsh-gpui/src/main.rs fleet56=b257e3dfda079b45 candidate=b257e3dfda079b45 bytes=949916
+SAME rust/apps/dsh-gpui/src/questions.rs fleet56=c53cc2fa9d43bb0a candidate=c53cc2fa9d43bb0a bytes=5367
+SAME rust/apps/dsh-gpui/src/models_settings.rs fleet56=98fc1828def9a005 candidate=98fc1828def9a005 bytes=128678
+SAME rust/apps/dsh-gpui/src/models_host.rs fleet56=334e3ccf5396bbfd candidate=334e3ccf5396bbfd bytes=19127
+SAME rust/crates/api/session-controller/src/units/u003/session.rs fleet56=1e0c24f9ddd399d0 candidate=1e0c24f9ddd399d0 bytes=71212
+SAME rust/crates/api/session-controller/src/units/u003/manager.rs fleet56=1d8a43446eba10ea candidate=1d8a43446eba10ea bytes=45332
+SAME rust/crates/api/session-controller/src/units/u003/assistant_stream.rs fleet56=e5d66b4c4104f398 candidate=e5d66b4c4104f398 bytes=13909
+SAME rust/crates/api/session-controller/src/units/u003/wire.rs fleet56=06b217146521aa80 candidate=06b217146521aa80 bytes=34029
+SAME rust/crates/api/terminal-controller/src/units/u004c/model.rs fleet56=80771a0fe376d53b candidate=80771a0fe376d53b bytes=43877
+SAME rust/crates/api/terminal-controller/src/units/u004b/terminal.rs fleet56=9fae55f55260b4a6 candidate=9fae55f55260b4a6 bytes=41220
+SAME rust/crates/client/ui-core/src/interaction.rs fleet56=27c3262e79f5f261 candidate=27c3262e79f5f261 bytes=51075
+SAME rust/crates/client/ui-model-selection/src/units/u142b/mod.rs fleet56=5ad1aa31d9bed67c candidate=5ad1aa31d9bed67c bytes=138891
+DIFF rust/crates/client/web/src/browser_app.rs fleet56=79125791334fb0bf candidate=6f2057fab24a4107 bytes=771916
+DIFF rust/crates/api/session-controller/src/units/u002/projection_publication.rs fleet56=8b42e740b0e0486d candidate=d79cca84ea689811 bytes=21500
+DIFF rust/apps/dsh/src/desktop_remote.rs fleet56=f6f87d86da3dedf9 candidate=effd6d0409215da7 bytes=113816
+DIFF rust/crates/boot/app-boot/src/units/u093a/remote_connection.rs fleet56=missing candidate=8d7cc8653047a1ac bytes=6389

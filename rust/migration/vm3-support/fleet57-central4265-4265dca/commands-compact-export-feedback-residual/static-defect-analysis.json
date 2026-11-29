@@ -1,0 +1,172 @@
+{
+  "generated_at": "2026-11-29T13:50:13.861803Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "supplemental_excerpts": [
+    {
+      "file": "candidate-browser-unmatched-copy.txt",
+      "path": "rust/crates/client/web/src/browser_app.rs",
+      "start": 4134,
+      "end": 4182,
+      "sha256": "97dafa5e82aa2ae5e93357153a0eef21e554dc80b9f012b0e188795c1789355c"
+    },
+    {
+      "file": "candidate-worker-command-invocation.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 6483,
+      "end": 6508,
+      "sha256": "04125de5db52acbfb1b67dcc41d2bf5fdd0315686fea1cab8b6a50eb8957671d"
+    },
+    {
+      "file": "candidate-worker-response-buffering.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 6523,
+      "end": 6548,
+      "sha256": "6eb9dae4373bba2350a2ba9c5ff1c7c4dff613af4afc8ef7b421f339a6b6640e"
+    },
+    {
+      "file": "candidate-host-webserver-route-buffering.txt",
+      "path": "rust/crates/host/src/lib.rs",
+      "start": 332,
+      "end": 384,
+      "sha256": "86cec8dcfd11fe8808b62d3458c68c3a1c68a242858573c68803564e421ac56f"
+    },
+    {
+      "file": "candidate-desktop-admission-private-cookie.txt",
+      "path": "rust/crates/host/src/authentication.rs",
+      "start": 114,
+      "end": 139,
+      "sha256": "e77fe43727dd660b17511e5c0d1431ad98e7cc894039a86049d03eb592ab3314"
+    },
+    {
+      "file": "candidate-desktop-composition-no-desktop-auth-plugin.txt",
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "start": 169,
+      "end": 170,
+      "sha256": "c27c75e531056b51485e135710b3c274c9e2d8dceeb7d21f04c7394db77161cf"
+    },
+    {
+      "file": "candidate-oracle-desktop-auth-composition.txt",
+      "path": "apps/desktop-host/src/index.ts",
+      "start": 153,
+      "end": 168,
+      "sha256": "ed5719af7a819e93a79df28b5dd2071b8d935469301196e6ae8020d9f1c8612a"
+    }
+  ],
+  "mechanical_line_anchors": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fn execute_command_line": [
+        12134
+      ],
+      "session.command(line).await": [
+        12147
+      ],
+      "Downloads/dsh-session-log.json": [
+        20364
+      ],
+      "std::fs::write(path": [
+        20366
+      ]
+    },
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      "pub async fn command": [
+        652,
+        660
+      ],
+      "map(|value| value.is_some())": [
+        669
+      ]
+    },
+    "rust/crates/client/web/src/browser_app.rs": {
+      "async fn execute_slash_command": [
+        4136
+      ],
+      "Unknown or unavailable slash command": [
+        4174
+      ]
+    },
+    "rust/crates/client/ui-commands/src/units/u144b/surface.rs": {
+      "pub fn admit_outcome": [
+        607
+      ],
+      "unknown or malformed command": [
+        614,
+        1288
+      ]
+    },
+    "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs": {
+      "let agent = Value::Object": [
+        76
+      ],
+      "session\".to_owned()": [
+        83
+      ],
+      "invoke_command": [
+        102
+      ]
+    },
+    "rust/crates/cordis/src/js_bridge/node_worker.rs": {
+      "async function handleInvokeCommand": [
+        6483
+      ],
+      "agent: commandFacts.agent": [
+        6499
+      ],
+      "await response.arrayBuffer()": [
+        4675,
+        6539
+      ],
+      "bodyBase64": [
+        6537,
+        6540,
+        6546,
+        7010,
+        7055,
+        7065
+      ]
+    },
+    "rust/crates/session-query/session-log-export/src/units/u030b/client.rs": {
+      "pub struct SessionLogExportController": [
+        73
+      ],
+      "pub async fn copy_markdown": [
+        101
+      ]
+    },
+    "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs": {
+      "SESSION_LOG_FILENAME": [
+        7,
+        221,
+        314
+      ],
+      "pub fn write_zip": [
+        250
+      ],
+      "let mut out = Vec::new()": [
+        251
+      ]
+    },
+    "rust/apps/dsh/src/desktop.rs": {
+      "DesktopAdmission::new": [
+        169
+      ],
+      "with_webserver": [
+        289
+      ]
+    },
+    "rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs": {
+      "pub struct DesktopAuthenticationProvider": [
+        96
+      ],
+      "pub fn apply": [
+        189
+      ]
+    }
+  },
+  "static_conclusions": {
+    "gpui_unmatched_drop": "Session.command returns RemoteResult<bool> by reducing value to value.is_some(); execute_command_line ignores the boolean success value, so unmatched admission produces no user-visible oracle error.",
+    "browser_unmatched_copy": "browser fallback is non-oracle `Unknown or unavailable slash command`, whereas oracle and native ui-command mapper use `unknown or malformed command: <line>`.",
+    "export_hook": "oracle client listens to command/executed and calls controller.download; candidate GPUI execute path does not publish acknowledgement, browser execute path only refreshes, and native SessionLogExportController has copy_markdown but no download method.",
+    "archive_transfer": "web route responses cross the JS bridge only after response.arrayBuffer() and bodyBase64; Host also buffers request/response bodies. Native write_zip is an in-memory uncompressed Vec with hard-coded session.v2.jsonl, unlike streamed DEFLATE current-generation oracle archive.",
+    "desktop_authentication": "oracle desktop-host explicitly applies DesktopAuthentication then authenticates its startup credential. Candidate desktop constructs DesktopAdmission for native unary RPC only; no ctx.plugin/apply of DesktopAuthentication is present in desktop composition, so plugin webserver routes lack that owner provider."
+  }
+}

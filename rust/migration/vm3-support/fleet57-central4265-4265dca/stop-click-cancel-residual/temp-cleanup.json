@@ -1,0 +1,8 @@
+{
+  "cleaned_at": "2026-11-29T14:04:45.481824Z",
+  "method": "rm -rf /tmp/dsh57-stop-click-cancel-residual after confirming no dsh-gpui/dsh-fleet57-runtime process remained",
+  "note": "The residue was isolated profile/payload cache state under this lane temp scope; it was never copied into artifacts.",
+  "path": "/tmp/dsh57-stop-click-cancel-residual",
+  "post_cleanup_absent": true,
+  "pre_cleanup_size": "682M (observed with du -sh before deletion)"
+}

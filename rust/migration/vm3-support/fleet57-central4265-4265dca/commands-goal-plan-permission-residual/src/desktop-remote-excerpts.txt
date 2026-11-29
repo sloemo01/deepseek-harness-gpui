@@ -1,0 +1,79 @@
+--- rust/apps/dsh/src/desktop_remote.rs:680-710
+   680	
+   681	struct AgentPresetListEndpoint {
+   682	    registry: Arc<AgentPresetRegistry>,
+   683	}
+   684	
+   685	#[async_trait]
+   686	impl RemoteEndpoint for AgentPresetListEndpoint {
+   687	    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+   688	        empty_arguments("agentPresets/list", &payload)?;
+   689	        serde_json::to_value(self.registry.remote_export_list().await)
+   690	            .map(Some)
+   691	            .map_err(|error| RemoteFailure {
+   692	                code: "agent-preset/invalid".into(),
+   693	                message: error.to_string(),
+   694	                details: Default::default(),
+   695	            })
+   696	    }
+   697	}
+   698	
+   699	struct AgentPresetReadEndpoint {
+   700	    registry: Arc<AgentPresetRegistry>,
+   701	}
+   702	
+   703	#[async_trait]
+   704	impl RemoteEndpoint for AgentPresetReadEndpoint {
+   705	    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+   706	        let args = payload
+   707	            .as_ref()
+   708	            .and_then(|payload| payload.get("args"))
+   709	            .and_then(Value::as_object);
+   710	        let id = args
+--- rust/apps/dsh/src/desktop_remote.rs:850-895
+   850	            command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+   851	            profile_settings: profile
+   852	                .as_ref()
+   853	                .and_then(|profile| profile.provider_settings.clone())
+   854	                .map(|forms| {
+   855	                    (
+   856	                        crate::settings_profile::PROVIDER_NAMESPACES,
+   857	                        Arc::new(forms)
+   858	                            as Arc<
+   859	                                dyn dsh_api_settings_controller::units::u006b::SettingsFormsPort,
+   860	                            >,
+   861	                    )
+   862	                }),
+   863	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   864	        },
+   865	    )
+   866	    .await
+   867	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   868	    if let Some(manager) = plugin_manager {
+   869	        backend.install_plugin_manager(manager);
+   870	    }
+   871	    let events = profile
+   872	        .as_ref()
+   873	        .and_then(|profile| profile.event_broker.clone())
+   874	        .unwrap_or_default();
+   875	    backend.install_settings_event_broker(events.clone());
+   876	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   877	        backend.clone(),
+   878	        llm_runtime,
+   879	        default_model,
+   880	    );
+   881	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   882	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   883	
+   884	    if let Some(registry) = agent_presets {
+   885	        register(
+   886	            router,
+   887	            "agentPresets/list",
+   888	            Arc::new(AgentPresetListEndpoint {
+   889	                registry: registry.clone(),
+   890	            }),
+   891	        )?;
+   892	        register(
+   893	            router,
+   894	            "agentPresets/read",
+   895	            Arc::new(AgentPresetReadEndpoint { registry }),

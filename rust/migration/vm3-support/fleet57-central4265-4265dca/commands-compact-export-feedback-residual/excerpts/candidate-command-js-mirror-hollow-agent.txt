@@ -1,0 +1,28 @@
+71:         let scope_identity = invocation.agent.scope_key().as_str().to_owned();
+72:         // `CommandAgent` deliberately exposes only scoped identity and the log
+73:         // sink across migration lanes. The identity string is the session-scoped
+74:         // identity used by production adapters, so project it in every oracle
+75:         // position legacy plugins read (`agent.sessionId` and `agent.session.id`).
+76:         let agent = Value::Object(serde_json::Map::from_iter([
+77:             ("id".to_owned(), Value::String(scope_identity.clone())),
+78:             (
+79:                 "sessionId".to_owned(),
+80:                 Value::String(scope_identity.clone()),
+81:             ),
+82:             (
+83:                 "session".to_owned(),
+84:                 Value::Object(serde_json::Map::from_iter([(
+85:                     "id".to_owned(),
+86:                     Value::String(scope_identity),
+87:                 )])),
+88:             ),
+89:         ]));
+90:         let attachments = serde_json::to_value(&invocation.attachments).map_err(|error| {
+91:             command_error(format!("command attachments cannot serialize: {error}"))
+92:         })?;
+93:         let facts = JsCommandInvocationFacts {
+94:             command_id: invocation.command_id.as_str().to_owned(),
+95:             raw_input: invocation.raw_input.clone(),
+96:             attachments,
+97:             agent,
+98:         };

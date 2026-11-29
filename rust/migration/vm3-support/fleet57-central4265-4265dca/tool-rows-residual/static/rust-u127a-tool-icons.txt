@@ -1,0 +1,10 @@
+    63	fn icon_name(variant: ToolRowVariant) -> &'static str {
+    64	    match variant {
+    65	        ToolRowVariant::Search => "search-outline",
+    66	        ToolRowVariant::Read => "browse-outline",
+    67	        ToolRowVariant::Bash => "api-outline",
+    68	        ToolRowVariant::Write | ToolRowVariant::Edit => "edit-outline",
+    69	        ToolRowVariant::Code => "code-outline",
+    70	        ToolRowVariant::Others => "sparkle",
+    71	    }
+    72	}

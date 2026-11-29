@@ -1,0 +1,36 @@
+Unified diff hunk headers for changed terminal-relevant files (zero-context):
+
+main.rs
+
+
+backend.rs
+
+
+Terminal-region overlap analysis:
+{
+  "main_terminal_regions": [
+    {
+      "region": [
+        13580,
+        14275
+      ],
+      "overlapping_hunks": []
+    },
+    {
+      "region": [
+        15870,
+        16020
+      ],
+      "overlapping_hunks": []
+    }
+  ],
+  "backend_terminal_regions": [
+    {
+      "region": [
+        3538,
+        3685
+      ],
+      "overlapping_hunks": []
+    }
+  ]
+}

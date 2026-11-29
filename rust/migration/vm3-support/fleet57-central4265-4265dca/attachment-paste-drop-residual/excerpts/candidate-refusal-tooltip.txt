@@ -1,0 +1,20 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f
+# rust/crates/client/ui-attachment/src/units/u146a/view.rs:1228-1245
+1228:             .text_size(px(12.))
+1229:             .bg(p.alias_tooltip_bg)
+1230:             .text_color(p.alias_tooltip_label)
+1231:             .child(self.0.clone())
+1232:     }
+1233: }
+1234: 
+1235: fn interactive(button: Stateful<Div>, label: SharedString, cx: &App) -> Stateful<Div> {
+1236:     button
+1237:         .focusable()
+1238:         .tab_index(0)
+1239:         .focus_ring_inset(cx)
+1240:         .focus(|button| button.opacity(1.))
+1241:         .cursor_pointer()
+1242:         .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
+1243: }
+1244: 
+1245: impl Render for AttachmentView {

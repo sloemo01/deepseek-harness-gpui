@@ -1,0 +1,46 @@
+   270	            Some((_, c)) => folded.push(c.to_ascii_lowercase()),
+   271	            None => return None,
+   272	        }
+   273	    }
+   274	    if folded != "edit" {
+   275	        return None;
+   276	    }
+   277	    match chars.next() {
+   278	        Some((_, c)) if c.is_whitespace() => {
+   279	            // The first four characters are ASCII, so the rest starts at byte 4.
+   280	            Some(&input[4..])
+   281	        }
+   282	        _ => None,
+   283	    }
+   284	}
+   285	
+   286	/// Parse only the grammar owned by `/goal`; arbitrary other input is an objective.
+   287	///
+   288	/// `raw_input` is the verbatim text after the command name, exactly as the
+   289	/// command runtime's `parseCommand` split provides it.
+   290	pub fn parse_goal_command(raw_input: &str) -> GoalCommand {
+   291	    let input = raw_input.trim();
+   292	    if input.is_empty() {
+   293	        return GoalCommand::Show;
+   294	    }
+   295	    if is_control(input, "clear") {
+   296	        return GoalCommand::Clear;
+   297	    }
+   298	    if is_control(input, "pause") {
+   299	        return GoalCommand::Pause;
+   300	    }
+   301	    if is_control(input, "resume") {
+   302	        return GoalCommand::Resume;
+   303	    }
+   304	    if is_control(input, "edit") {
+   305	        return GoalCommand::InvalidEdit;
+   306	    }
+   307	    if let Some(rest) = edit_rest(input) {
+   308	        return GoalCommand::Edit {
+   309	            objective: rest.trim().to_owned(),
+   310	        };
+   311	    }
+   312	    GoalCommand::Create {
+   313	        objective: input.to_owned(),
+   314	    }
+   315	}

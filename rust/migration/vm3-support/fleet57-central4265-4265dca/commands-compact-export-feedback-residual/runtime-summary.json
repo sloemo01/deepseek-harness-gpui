@@ -1,0 +1,108 @@
+{
+  "status": "fail",
+  "binary_facts": {
+    "path": "/Users/devin/dsh-fleet57-runtime/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet57-runtime/build-manifest.json",
+    "manifest_candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "manifest_validation_head": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "manifest_built_at": "2026-11-29T13:44:49.602918+00:00",
+    "manifest_dsh_sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+    "actual_sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+    "actual_size": 60634464,
+    "actual_mtime_epoch": 1795959889.4577725,
+    "verified_exact_manifest_match": true
+  },
+  "launch_at": "2026-11-29T13:52:02.387660Z",
+  "ready_at": "2026-11-29T13:52:19.731024Z",
+  "session_create_status": 200,
+  "command_cases": {
+    "compact-bare": {
+      "http_status": 200,
+      "result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-876bcc21-1",
+          "result": {
+            "kind": "error",
+            "text": "Compaction is unavailable because this process has an active compaction, or the agent is not idle."
+          }
+        }
+      },
+      "transport_exception": null
+    },
+    "export-bare": {
+      "http_status": 200,
+      "result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-876bcc21-2",
+          "result": {
+            "kind": "success",
+            "text": "Session log download requested."
+          }
+        }
+      },
+      "transport_exception": null
+    },
+    "export-args": {
+      "http_status": 200,
+      "result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-876bcc21-3",
+          "result": {
+            "kind": "error",
+            "text": "The Web /export command does not accept a path."
+          }
+        }
+      },
+      "transport_exception": null
+    },
+    "feedback-empty": {
+      "http_status": 200,
+      "result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-876bcc21-4",
+          "result": {
+            "kind": "error",
+            "text": "Feedback text is required. Usage: /feedback <text>"
+          }
+        }
+      },
+      "transport_exception": null
+    },
+    "feedback-text": {
+      "http_status": 200,
+      "result": {
+        "ok": false,
+        "error": {
+          "code": "commands/execute-failed",
+          "message": "JS bridge transport error: command invocation failed: session.append is not a function",
+          "details": {}
+        }
+      },
+      "transport_exception": null
+    },
+    "unmatched": {
+      "http_status": 200,
+      "result": {
+        "ok": true,
+        "value": null
+      },
+      "transport_exception": null
+    }
+  },
+  "commands_list_names": [
+    "export",
+    "feedback",
+    "permission"
+  ],
+  "feedback_event_kinds": [],
+  "export_head_status": 401,
+  "export_get_status": 401,
+  "export_zip_entries": [],
+  "session_id_redacted": true,
+  "shutdown_returncode": 0,
+  "finished_at": "2026-11-29T13:52:19.859570Z"
+}

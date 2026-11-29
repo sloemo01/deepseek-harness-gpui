@@ -1,0 +1,566 @@
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index b8a2b4afa..476e1bda6 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -1,57 +1,58 @@
+ //! Desktop Host Remote endpoint bridge.
+ //!
+ //! The GPUI shell speaks the canonical Connection protocol: unary envelopes at
+ //! `/api/<endpoint>` and logical streams at `/api/remote.mux`. This module binds
+ //! both carriers to the native Typert dispatcher instead of leaving the desktop
+ //! supervisor's `/health` transport without application endpoints.
+ 
+ use std::collections::{HashMap, VecDeque};
+ use std::path::Path;
+ use std::sync::{Arc, Mutex};
+ 
+ use dsh_credentials_authorization::units::u005b::{
+     AuthorizationError, AuthorizationInteraction, AuthorizationNotice, AuthorizationPrompt,
+     AuthorizationService, AuthorizationStatus,
+ };
+ use dsh_credentials_credentials::units::u007a::CredentialKey;
+ 
+ use crate::runtime_boot::PermissionPresetComposition;
+ use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRuntime};
+ use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+ use dsh_api_gateway::units::u001::protocol::REMOTE_EVENT_RESULT_ENDPOINT;
+ use dsh_api_gateway::units::u001::types::{
+     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
+ };
+ use dsh_api_remotes::units::u010b::events::{
+     AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
+ };
++use dsh_boot_app_boot::units::u093a::RemoteConnectionService;
+ use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
+ use dsh_core_agent::LiveAgentRegistry;
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+ use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+ use dsh_interaction_commands::units::u007c::CommandRuntime;
+ use dsh_interaction_permission_presets::units::u006b::{
+     ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
+     PermissionPresetsConfigFile, PermissionSession, SandboxMode,
+ };
+ use dsh_interaction_user_approval::units::u009c::ApprovalService;
+ use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+ use dsh_prelude::async_trait;
+ use dsh_prelude::serde_json::{Value, json};
+ use dsh_preset_agent_preset_registry::units::u103b::Registry as AgentPresetRegistry;
+ 
+ struct GatewayEndpoint {
+     endpoint: String,
+     gateway: Arc<TypertGatewayRuntime>,
+ }
+ 
+ fn positional_args(endpoint: &str, args: &[Value]) -> Result<Value, RemoteFailure> {
+     let names: &[&str] = match endpoint {
+         "settings/update" => &["ns", "patch", "expectedRevision"],
+         "settings/replace" => &["ns", "section", "expectedRevision"],
+         "settings/mutate" => &["ns", "ops", "expectedRevision"],
+         "credentials/describe" => &["refs"],
+         "credentials/set" => &["ref", "value"],
+         "credentials/unset" => &["ref"],
+         "llm/discoverModels" => &["settingsNs", "request"],
+@@ -167,60 +168,111 @@ impl RemoteEndpoint for PluginManagerEndpoint {
+             .map_err(|failure| RemoteFailure {
+                 code: failure.code,
+                 message: failure.message,
+                 details: failure.details,
+             })
+     }
+ }
+ 
+ /// Expose the exact oracle `pluginManager` Remote namespace of the booted
+ /// profile on the desktop Host router. A profile without the plugin-manager
+ /// service simply serves no such endpoints, matching the oracle where an
+ /// absent service has no Remote surface.
+ pub fn install_plugin_manager_remote(
+     router: &mut RpcRouter,
+     namespace: Arc<PluginManagerRemoteNamespace>,
+ ) -> anyhow::Result<()> {
+     for method in PluginManagerRemoteNamespace::METHODS {
+         let endpoint: &'static str = Box::leak(format!("pluginManager/{method}").into_boxed_str());
+         register(
+             router,
+             endpoint,
+             Arc::new(PluginManagerEndpoint {
+                 method,
+                 namespace: namespace.clone(),
+             }),
+         )?;
+     }
+     Ok(())
+ }
+ 
++enum RemoteConnectionMethod {
++    Status,
++    PairingRequests,
++}
++
++struct RemoteConnectionEndpoint {
++    service: Arc<RemoteConnectionService>,
++    method: RemoteConnectionMethod,
++}
++
++#[async_trait]
++impl RemoteEndpoint for RemoteConnectionEndpoint {
++    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
++        match self.method {
++            RemoteConnectionMethod::Status => {
++                let id = match payload.as_ref().and_then(|payload| payload.pointer("/args/id")) {
++                    None | Some(Value::Null) => None,
++                    Some(Value::String(id)) => Some(id.as_str()),
++                    Some(_) => return Err(RemoteFailure {
++                        code: "gateway/invalid-arguments".into(),
++                        message: "remoteConnection/status expects id to be a string or null".into(),
++                        details: Default::default(),
++                    }),
++                };
++                self.service.status(id).map(Some).map_err(|error| RemoteFailure {
++                    code: "remote-connection/deployment".into(),
++                    message: error.to_string(),
++                    details: Default::default(),
++                })
++            }
++            RemoteConnectionMethod::PairingRequests => Ok(Some(self.service.pairing_requests())),
++        }
++    }
++}
++
++pub(crate) fn install_remote_connection(
++    router: &mut RpcRouter,
++    service: Arc<RemoteConnectionService>,
++) -> anyhow::Result<()> {
++    for (endpoint, method) in [
++        ("remoteConnection/status", RemoteConnectionMethod::Status),
++        ("remoteConnection/pairingRequests", RemoteConnectionMethod::PairingRequests),
++    ] {
++        register(router, endpoint, Arc::new(RemoteConnectionEndpoint {
++            service: service.clone(),
++            method,
++        }))?;
++    }
++    Ok(())
++}
++
+ fn register(
+     router: &mut RpcRouter,
+     endpoint: &str,
+     target: Arc<dyn RemoteEndpoint>,
+ ) -> anyhow::Result<()> {
+     router
+         .register(endpoint, target)
+         .map_err(|error| anyhow::anyhow!("desktop host Remote registration failed: {error}"))
+ }
+ 
+ const AUTHORIZATION_MAX_ACTIVE: usize = 8;
+ const AUTHORIZATION_MAX_ATTEMPTS: usize = 16;
+ const AUTHORIZATION_MAX_NOTICES: usize = 16;
+ const AUTHORIZATION_TEXT_LIMIT: usize = 4096;
+ 
+ fn authorization_failure(code: &str, message: impl Into<String>) -> RemoteFailure {
+     RemoteFailure {
+         code: format!("authorization/{code}"),
+         message: message.into(),
+         details: Default::default(),
+     }
+ }
+ 
+ fn bounded_authorization_text(value: &str) -> String {
+     value.chars().take(AUTHORIZATION_TEXT_LIMIT).collect()
+ }
+ 
+ fn bounded_notice(notice: AuthorizationNotice) -> AuthorizationNotice {
+     AuthorizationNotice {
+         message: bounded_authorization_text(&notice.message),
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/inventory.rs b/rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+index 230740606..3609c66c0 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/inventory.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+@@ -60,64 +60,60 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-api-workspace-files",
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-attachment-local",
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-cli-account",
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-file-upload",
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-hmr",
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-locale",
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-product-analytics",
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+-    LegacyAdmission {
+-        name: "@deepseek-ai/dsh-client-remote-connection",
+-        reason: "first-party product compatibility admission pending native factory implementation",
+-    },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-resources",
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-shortcuts",
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-ui-account-notifications",
+         reason: "web client module compatibility admission pending native frontend composition",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-ui-action-cards",
+         reason: "web client module compatibility admission pending native frontend composition",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-ui-agent-preset",
+         reason: "web client module compatibility admission pending native frontend composition",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-ui-agent-team",
+         reason: "web client module compatibility admission pending native frontend composition",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-ui-approval",
+         reason: "web client module compatibility admission pending native frontend composition",
+     },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-ui-attachment",
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index 54c746ff4..b65bc63a4 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -956,75 +956,87 @@ impl JsBridge for NodeJsBridge {
+         serde_json::from_value(response.result).map_err(|err| JsBridgeError::RuntimeTransport {
+             message: format!("malformed agent pre-step response: {err}"),
+         })
+     }
+ 
+     async fn set_web_app_url(&self, url: &str) -> Result<(), JsBridgeError> {
+         let response = self.call_worker("setWebAppUrl", json!({ "url": url })).await?;
+         if !response.ok {
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: response.error.map_or_else(
+                     || "Web App URL projection failed".to_owned(),
+                     |error| error.message,
+                 ),
+             });
+         }
+         Ok(())
+     }
+ 
+     async fn invoke_tool(
+         &self,
+         callback_id: &str,
+         invocation_id: &str,
+         args: Value,
+         facts: JsToolExecFacts,
+         host: Option<Arc<dyn JsToolInvocationHost>>,
+     ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
+         // Tool bodies legitimately outrun the control-plane timeout; size the
+         // budget from the captured timeoutMs facet where available, bounded
+         // well above the oracle default tool budget.
+         let timeout = Duration::from_secs(300);
++        let policy_owner = self.host_service_handler.lock()
++            .expect("host service handler poisoned").clone();
++        let sandbox_policy = if let Some(owner) = policy_owner {
++            let agent = facts.agent.as_ref();
++            owner.call("sandboxPolicy/toolSnapshot", json!({
++                "agentId": agent.and_then(|agent| agent.get("id")),
++                "scopeKey": agent.and_then(|agent| agent.get("scopeKey")),
++            })).await.ok().flatten()
++        } else {
++            None
++        };
+         if let Some(host) = host {
+             self.invocation_hosts
+                 .lock()
+                 .await
+                 .insert(invocation_id.to_owned(), host);
+         }
+         let response = self
+             .call_worker_with_timeout(
+                 "invoke",
+                 json!({
+                     "callbackId": callback_id,
+                     "invocationId": invocation_id,
+                     "kind": "execute",
+                     "args": args,
+                     "exec": facts,
++                    "sandboxPolicy": sandbox_policy,
+                 }),
+                 timeout,
+             )
+             .await;
+         self.invocation_hosts.lock().await.remove(invocation_id);
+         let response = response?;
+ 
+         if !response.ok {
+             let err = response.error.unwrap_or(WorkerError {
+                 kind: "invoke".to_owned(),
+                 message: "unknown tool invocation failure".to_owned(),
+                 stack: None,
+                 specifier: None,
+             });
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: format!("tool invocation failed: {}", err.message),
+             });
+         }
+ 
+         serde_json::from_value::<JsToolInvokeOutcome>(response.result).map_err(|err| {
+             JsBridgeError::RuntimeTransport {
+                 message: format!("malformed invoke response: {err}"),
+             }
+         })
+     }
+ 
+     async fn invoke_cordis_inspect(
+         &self,
+         invocation_id: &str,
+         request: Value,
+@@ -5106,60 +5118,82 @@ function getWorkerRootContext() {
+     loader: makeBridgeLoaderProjection(),
+     logger: rootLogger,
+     events: workerEvents,
+     registry: undefined,
+     baseUrl: '',
+     get(name) {
+       return lookupScopedService(root, name);
+     },
+     extend(meta) { return extendCordisContext(this, meta); },
+     isolate(name, label) { return isolateCordisContext(this, name, label); },
+     intercept(name, config) { return interceptCordisContext(this, name, config); },
+     emit(event, ...args) {
+       workerEvents.emit(event, ...args);
+       notifyHost(event, args);
+     },
+   });
+   root.registry = makeRegistryService(() => root);
+   root[CORDIS_ROOT_SYMBOL] = root;
+   root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);
+   root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
+   workerRootContext = root;
+   return root;
+ }
+ 
+ function installBridgeProjections(scope, scopeServices) {
+   const startupHost = scope?.services?.webStartup?.host;
+   if (typeof startupHost === 'string' && startupHost.length > 0) {
+     bridgeBindHost = startupHost;
+   }
+   const names = scope?.serviceNames ?? [];
++  if (names.includes('sandboxPolicy') && scope?.services?.sandboxPolicyDefaults !== undefined) {
++    const defaults = scope.services.sandboxPolicyDefaults;
++    serviceRegistry.sandboxPolicy = {
++      __bridgeProjection: 'sandboxPolicy',
++      defaultMode: defaults.mode,
++      workspaceRoot: defaults.workspaceRoot,
++      additionalWritableRoots: defaults.additionalWritableRoots,
++      resolve({ session, mode } = {}) {
++        const policy = session === undefined ? defaults : invocationContext.getStore()?.sandboxPolicy;
++        if (policy == null || (session !== undefined && policy.sessionId !== session.id)) {
++          throw new Error('native sandbox policy snapshot unavailable for the calling session');
++        }
++        return {
++          mode: mode ?? policy.mode,
++          workspaceRoot: policy.workspaceRoot,
++          additionalWritableRoots: [...policy.additionalWritableRoots],
++          ...(session === undefined ? {} : { sessionId: policy.sessionId }),
++        };
++      },
++    };
++    serviceOwners.set('sandboxPolicy', 'bridge-projection');
++  }
+   if (names.includes('tools') && serviceRegistry.tools === undefined) {
+     serviceRegistry.tools = makeToolsProjection();
+     serviceOwners.set('tools', 'bridge-projection');
+   }
+   if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+     serviceRegistry.systemPrompt = makeSystemPromptProjection();
+     serviceOwners.set('systemPrompt', 'bridge-projection');
+   }
+   if (names.includes('commands') && serviceRegistry.commands === undefined) {
+     serviceRegistry.commands = makeCommandsProjection();
+     serviceOwners.set('commands', 'bridge-projection');
+   }
+   if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+     serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+     serviceOwners.set('sessionProjections', 'bridge-projection');
+   }
+   if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+     serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+     serviceOwners.set('workingDirectory', 'bridge-projection');
+   }
+   if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+     serviceRegistry.connection = makeConnectionProjection();
+     serviceOwners.set('connection', 'bridge-projection');
+   }
+   if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+     serviceRegistry['connection.authentication'] = {};
+     serviceOwners.set('connection.authentication', 'bridge-projection');
+   }
+   if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+     serviceRegistry.webServer = makeWebServerProjection(scope);
+@@ -6402,61 +6436,61 @@ async function handleInvoke(params) {
+   });
+   delete execShim.sessionId;
+   delete execShim.cwd;
+   const invokeBody = async () => {
+     try {
+       const agentFacts = facts.agent ?? undefined;
+       let agent;
+       if (agentFacts && typeof agentFacts === 'object') {
+         const sessionFacts = agentFacts.session ?? {};
+         if (serviceOwners.get('agents') === 'bridge-projection' && agentFacts.scopeKey) {
+           const live = await hostServiceCall('agents/resolveToolAgent', {
+             agentId: agentFacts.id,
+             scopeKey: agentFacts.scopeKey,
+           });
+           if (!live) throw new Error('the calling agent is no longer live');
+           applyAgentFacts(live);
+           agent = mirrorAgent(live.id);
+           agent.session.id = sessionFacts.id;
+           agent.session.workingDirectory = sessionFacts.workingDirectory;
+           agent.session.header.id = sessionFacts.header?.id;
+         } else {
+           const session = Object.assign({}, sessionFacts);
+           agent = Object.assign({}, agentFacts, { session });
+         }
+         agent.session.requestHeader = () => sessionFacts.requestHeader ?? null;
+       }
+       controller.signal.throwIfAborted();
+       execShim.agent = agent;
+       const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+       const result = await invocationContext.run(
+-        { invocationId, exec: execShim, workingDirectory },
++        { invocationId, exec: execShim, workingDirectory, sandboxPolicy: params.sandboxPolicy },
+         () => definition.execute(args, execShim),
+       );
+       return {
+         value: sanitizeJson(result),
+         deferredContexts,
+         concludesTurn,
+       };
+     } finally {
+       if (invocationId) {
+         activeInvocations.delete(invocationId);
+       }
+     }
+   };
+   return await invokeBody();
+ }
+ 
+ async function handleInvokeCommand(params) {
+   const { callbackId, invocationId, facts } = params;
+   const record = commandCallbacks.get(callbackId);
+   if (!record || record.activation?.active === false) {
+     throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+   }
+   const { definition } = record;
+   if (typeof definition.handler !== 'function') {
+     throw new Error(`command callback ${callbackId} has no handler`);
+   }
+   const controller = new AbortController();
+   if (invocationId) activeInvocations.set(invocationId, controller);
+   try {
+     const commandFacts = facts ?? {};
+@@ -7789,60 +7823,83 @@ try {
+   if (section?.text !== 'reference prompt' || section?.retire !== undefined) {
+     throw new Error('file-reference prompt did not follow read availability');
+   }
+   removeRead();
+   const agents = makeAgentsProjection();
+   const removeSearch = serviceRegistry.tools.register({ name: 'web_search' }, {
+     when: async ({ agent, modelSelection }) => {
+       await Promise.resolve();
+       const initiator = agents.currentInitiator();
+       return initiator === agent && initiator.session.requestContext()?.provider === modelSelection.provider
+         && modelSelection.provider === 'ready-route';
+     },
+   });
+   const tools = serviceRegistry.tools;
+   const other = mirrorAgent('other-readiness-test');
+   if (!sameJson(await tools.resolveRoute(announced, { provider: 'unready-route' }), ['web_search'])
+       || tools.has('web_search', announced)
+       || (await tools.resolveRoute(other, { provider: 'ready-route' })).length !== 0
+       || !tools.has('web_search', other)
+       || tools.has('web_search', announced)
+       || (await tools.resolveRoute(announced, { provider: 'ready-route' })).length !== 0
+       || !tools.has('web_search', announced)
+       || agents.currentInitiator() !== undefined) {
+     throw new Error('conditional tools must follow each agent’s selected route');
+   }
+   removeSearch();
+   const agentFiber = mirrorAgent('agent-fiber-test').ctx.fiber;
+   agentFiber.assertActive();
+   const session = applySessionEventsToMirror('agent-fiber-test', { sessionCwd: '/session/workspace' });
+   if (session.header.cwd !== '/session/workspace') throw new Error('native session cwd was not mirrored');
++  const defaults = { mode: 'read-only', workspaceRoot: '/default', additionalWritableRoots: [] };
++  installBridgeProjections({
++    serviceNames: ['sandboxPolicy'],
++    services: { sandboxPolicyDefaults: defaults },
++  });
++  const sandbox = serviceRegistry.sandboxPolicy;
++  const standing = { mode: 'workspace-write', workspaceRoot: '/session/workspace',
++    additionalWritableRoots: ['/granted'], sessionId: session.id };
++  await invocationContext.run({ sandboxPolicy: standing }, async () => {
++    await Promise.resolve();
++    if (!sameJson(sandbox.resolve({ session }), standing)
++        || sandbox.resolve({ session, mode: 'danger-full-access' }).mode !== 'danger-full-access'
++        || sandbox.resolve({ session }).mode !== 'workspace-write'
++        || !sameJson(sandbox.resolve(), defaults)) {
++      throw new Error('the per-call sandbox policy must not mutate the standing policy');
++    }
++    try {
++      sandbox.resolve({ session: { id: 'different-session' } });
++      throw new Error('another session received the per-call policy');
++    } catch (error) {
++      if (error.message !== 'native sandbox policy snapshot unavailable for the calling session') throw error;
++    }
++  });
+   mirrorSessionFacts('agent-fiber-test', { delegationDepth: 1 });
+   if (session.header.cwd !== '/session/workspace') throw new Error('mirrored session cwd was lost');
+   if (session.header.delegationDepth !== 1 || mirrorAgent('agent-fiber-test').options === undefined) {
+     throw new Error('delegation depth must be readable from the agent mirror');
+   }
+   applyAgentSnapshot([{ id: 'agent-fiber-test' }, { id: 'child-fiber-test', isSubagent: true }]);
+   applySubagentSnapshot({ children: [{
+     childId: 'child-fiber-test', parentId: 'agent-fiber-test', rootId: 'agent-fiber-test',
+   }] });
+   const subagents = makeSubagentsProjection();
+   if (subagents.namesOf(mirrorAgent('agent-fiber-test')).self !== 'lead'
+       || !sameJson(subagents.namesOf(mirrorAgent('child-fiber-test')), { self: 'child-fiber-test', parent: 'lead' })) {
+     throw new Error('subagent names must be resolved synchronously from the mirror');
+   }
+   const snapshot = { providers: [{ name: 'spawn', capabilities: { depthLimit: true } }], maxActive: 8, maxDepth: 1 };
+   applySubagentSnapshot(snapshot);
+   const provider = subagents.getProvider('spawn');
+   applySubagentSnapshot(JSON.parse(JSON.stringify(snapshot)));
+   if (provider === undefined || provider !== subagents.getProvider('spawn')
+       || subagents.resolveMaxDepth() !== 1 || subagents.resolveMaxDepth('provider-managed') !== undefined
+       || subagents.maxActiveSubagents !== 8) {
+     throw new Error('subagent providers must retain their identity across mirror updates');
+   }
+   applySubagentSnapshot({});
+   applyAgentSnapshot([]);
+   if ((await sectionsFor(announced)).length !== 0 || disposedAgent === undefined) {
+     throw new Error('the removed agent must dispose its prompt and publish its disposal');
+   }
+   stopCreated();
+   stopDisposed();

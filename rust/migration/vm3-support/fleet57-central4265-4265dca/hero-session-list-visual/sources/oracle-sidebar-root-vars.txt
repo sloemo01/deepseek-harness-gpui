@@ -1,0 +1,20 @@
+     1	/* Sidebar column: vertical stack, padding 8/6, sidebar
+     2	   fill and desktop divider painted by the layout column. Collapse is a
+     3	   slide + crossfade, not a morph: the content holds its frozen expanded
+     4	   layout (inline width set by the component) and fades in place (.fading)
+     5	   while the sliding column (AppFrame grid tracks) clips it; the rail layout
+     6	   (.collapsed) only applies after the fade settles, so nothing reflows
+     7	   mid-slide. */
+     8	
+     9	.root {
+    10	  --dsh-sidebar-inline-padding: 8px;
+    11	  --dsh-sidebar-row-padding: 12px;
+    12	  --dsh-sidebar-label-gap: 6px;
+    13	  --dsh-sidebar-paint-inset: 3px;
+    14	  display: flex;
+    15	  flex-direction: column;
+    16	  height: 100%;
+    17	  padding: 6px var(--dsh-sidebar-inline-padding);
+    18	  box-sizing: border-box;
+    19	  background: var(--dsw-specific-sidebar-fill);
+    20	  color: var(--dsw-alias-label-primary);

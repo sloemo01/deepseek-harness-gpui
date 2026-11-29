@@ -1,0 +1,55 @@
+# Exact commands and command templates used by lane memory-base-light
+# Static inspection (executed through Python subprocesses; transcript in static-command-transcript.txt)
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/cli/src/profile_resolution.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/cli/src/profile_resolution.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/cli/src/profile_resolution.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/cli/src/legacy-payload-materializer.mjs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/migration/validation/memory-rss-harness/src/lib.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/migration/validation/README.md
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/cli rust/migration/validation rust/apps/gpui
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+rg -i -n 'memory.*rss' apps packages docs scripts  # oracle repo
+rg -i -n 'rss.*memory' apps packages docs scripts  # oracle repo
+rg -i -n '150 MiB' apps packages docs scripts      # oracle repo
+rg -i -n 'process-tree RSS' apps packages docs scripts # oracle repo
+
+# Binary verification
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+ls -l /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+
+# Runtime serialization/launch. lock-runner.py acquires mkdir lock /tmp/dsh57-runtime-lock before executing:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-base-light/lock-runner.py
+# lock-runner then executes:
+bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-base-light/run-validation.sh
+# run-validation starts this sampler with isolated HOME=/tmp/dsh57-memlight-profile/home:
+env HOME=/tmp/dsh57-memlight-profile/home python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-base-light/memory_gate.py \
+  --shell /Users/devin/dsh-fleet57-runtime/dsh-gpui --host /Users/devin/dsh-fleet57-runtime/dsh \
+  --instance /tmp/dsh57-memlight-profile/instance \
+  --startup-secs 30 --warmup-secs 3 --measure-secs 30 --light-use-secs 30 \
+  --out /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-base-light/measure-raw.json
+# memory_gate launches exactly:
+/Users/devin/dsh-fleet57-runtime/dsh-gpui
+# with DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh57-memlight-profile/instance, DSH_DESKTOP_HOST=/Users/devin/dsh-fleet57-runtime/dsh,
+# DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh-central-baea, DSH_REPORT_JS_RESIDENCY=1, DSH_TRACE_JS_ACTIVATIONS=1.
+
+# Light-use input/screenshot commands (coordinates in run-validation.sh)
+/tmp/dsh57-memlight-ui-driver hover-grid 300 250 1350 930 7 12
+/tmp/dsh57-memlight-ui-driver click 640 850
+/tmp/dsh57-memlight-ui-driver type "hello memory validation light use probe"
+screencapture -x /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-base-light/light-use-composer.png
+/tmp/dsh57-memlight-ui-driver click 220 400
+/tmp/dsh57-memlight-ui-driver click 220 300
+/tmp/dsh57-memlight-ui-driver click 1360 230
+/tmp/dsh57-memlight-ui-driver hover-grid 300 250 1350 930 7 12
+screencapture -x /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-base-light/light-use-end.png
+
+# Analysis/finalization
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-base-light/analyze_memory.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-base-light
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-base-light/finalize.py
+
+# Controller/lock incident disclosure (not part of measurement):
+# the first lane waiter had already acquired /tmp/dsh57-runtime-lock when a retry-controller cleanup was attempted.
+# The duplicate waiter and C spinner were killed; the already-running measurement continued under lane ownership.
+# After memory_gate.py reported process-tree teardown complete, the lane manually removed only its own owner/pid files and rmdir'ed the lock.

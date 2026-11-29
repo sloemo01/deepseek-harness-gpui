@@ -1,0 +1,79 @@
+336	  /** Current semantic document, stable until its content revision changes. */
+337	  get draftSnapshot(): DraftSnapshot {
+338	    if (this.draftSnapshotCache?.revision === this.rev) return this.draftSnapshotCache.value
+339	    const value = snapshotDraft(
+340	      this.projection.clipboardText, this.projection.occurrences, this.projection.command?.token, this.projection.quotes,
+341	    )
+342	    this.draftSnapshotCache = { revision: this.rev, value }
+343	    return value
+344	  }
+345	
+346	  /** Persist the latest document without changing the editor or binding a writer. */
+347	  persistCurrentDraft(): void {
+348	    this.persistDraft?.(this.draftSnapshot)
+349	  }
+721	  /**
+722	   * Bind the Conversation store writer without importing or saving content.
+723	   * @param write - semantic draft writer; persistCurrentDraft flushes the initial value.
+724	   * @returns the unbind disposer.
+725	   */
+726	  bindDraftPersistence(write: (draft: DraftSnapshot) => void): () => void {
+727	    this.persistDraft = write
+728	    return () => {
+729	      if (this.persistDraft === write) this.persistDraft = undefined
+730	    }
+731	  }
+801	  /**
+802	   * Execute the commit-draft effect: clear the committed content (retaining
+803	   * a pure typed-during-flight suffix when the snapshot allows) and cut the
+804	   * undo history so sent content cannot resurrect.
+805	   */
+806	  private commitDraft(retainSuffixOf: string | null): void {
+807	    this.draftEditor.clearCommittedDraft((clip) => {
+808	      if (retainSuffixOf !== null && clip !== retainSuffixOf && clip.startsWith(retainSuffixOf)) {
+809	        return retainSuffixOf.length
+810	      }
+811	      return null
+812	    })
+813	    this.draftEditor.clearHistory()
+814	  }
+911	  /**
+912	   * The submit transaction: claim.submit against the session scope; ok maps
+913	   * from the outcome kind. An accepting claim receives the serialized draft
+914	   * attachments, which are cleared and released only on a success outcome; a
+915	   * failure (serialize, transport, or handler error) keeps draft and attachments
+916	   * for correction.
+917	   */
+918	  private beginSubmit(attempt: SubmitAttempt, claim: CommandClaim, args: string): void {
+919	    const attachmentIds = claim.attachments === true ? attempt.attachmentIds : []
+920	    Promise.resolve()
+921	      .then(async () => {
+922	        const attachments = attachmentIds.length > 0 ? await this.deps.commandAttachments.serialize(attachmentIds) : []
+923	        // Serialization may outlive the attempt (large files, session
+924	        // teardown); a dead attempt must not reach the Host executor.
+925	        if (this.dead(attempt)) return undefined
+926	        return claim.submit(args, this.deps.actx, attachments)
+927	      })
+928	      .then(
+929	        (outcome) => {
+930	          if (outcome === undefined || this.dead(attempt)) return
+931	          if (outcome.kind === 'success' && attachmentIds.length > 0) {
+932	            const submitted = new Set(attachmentIds)
+933	            this.attachmentIds = this.attachmentIds.filter(id => !submitted.has(id))
+934	            this.deps.commandAttachments.release(attachmentIds)
+935	          }
+936	          this.dispatchRun(({
+937	            type: 'submit-settled', attempt, ok: outcome.kind === 'success',
+938	            command: this.projection.command, outcome,
+939	            ...(outcome.kind === 'error' && outcome.text === undefined ? { message: 'command failed' } : {}),
+940	          }))
+941	        },
+942	        (error: unknown) => {
+943	          if (this.dead(attempt)) return
+944	          const message = error instanceof Error ? error.message : String(error)
+945	          this.dispatchRun(({
+946	            type: 'submit-settled', attempt, ok: false,
+947	            command: this.projection.command, message,
+948	          }))
+949	        },
+950	      )

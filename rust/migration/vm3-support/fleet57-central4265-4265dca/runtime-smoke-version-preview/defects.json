@@ -1,0 +1,127 @@
+[
+  {
+    "actual": "Directly re-reached at central4265. The initial settled modal has no detectable primary Continue control; after explicit mouse-wheel scrolling the same detector finds the primary button. Exact candidate source is byte-identical to fleet56 for welcome_view.rs and still uses a 600px card with an internal overflow-y-scroll child.",
+    "evidence": [
+      "screenshots/04-settled-preview-modal.png",
+      "screenshots/09-after-modal-scroll.png",
+      "runtime-behavior-analysis.json",
+      "excerpts/rust-welcome-view-110-330.txt",
+      "excerpts/oracle-WelcomeNotice.tsx.txt",
+      "static-analysis.json"
+    ],
+    "expected": "Oracle renders both newline-separated welcomeBody paragraphs and the primary Continue button inside width min(600px,100%); at 1280x820 the complete notice is initially visible without scrolling.",
+    "fleet45_overlap": "residual",
+    "id": "RSVP-001",
+    "oracle_refs": [
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75",
+      "packages/client/ui-settings-models/src/client/locales.ts:168-171",
+      "packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-14"
+    ],
+    "reproduction": [
+      "Use the exact manifest-verified dsh-gpui binary and a fresh isolated unacknowledged profile with freshly materialized payload.",
+      "Launch from the exact central-baea checkout and wait for backend Ready plus the Preview Notice.",
+      "At the initial settled 1280x820 window, inspect the modal before scrolling: the second paragraph and Continue are clipped. Scroll inside the modal: they become visible."
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-293",
+      "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325"
+    ],
+    "severity": "high",
+    "title": "Preview notice initially clips the second paragraph and Continue button at the oracle default 1280x820 geometry"
+  },
+  {
+    "actual": "Directly revalidated at central4265. Escape and backdrop click do not dismiss the modal, but pressing Enter changes the underlying shell sidebar (objective pixel probes at x=80/150 move from sidebar dark to masked content colors) while the modal remains present. Exact source still has zero shell WelcomeNotice.is_visible uses and shortcut_modal omits the welcome notice.",
+    "evidence": [
+      "screenshots/04-settled-preview-modal.png",
+      "screenshots/05-after-escape.png",
+      "screenshots/06-after-backdrop-click.png",
+      "screenshots/07-after-tab.png",
+      "screenshots/08-after-enter.png",
+      "runtime-behavior-analysis.json",
+      "logs/runtime-actions.jsonl",
+      "excerpts/rust-main-shortcut-modal.txt",
+      "excerpts/rust-welcome-view-110-330.txt",
+      "excerpts/oracle-OnboardingModal.tsx.txt",
+      "excerpts/oracle-useModalLayer.ts.txt",
+      "static-analysis.json"
+    ],
+    "expected": "Oracle OnboardingModal marks the application root inert while mounted and useModalLayer owns Escape/Tab traversal, keeping keyboard interaction inside the blocking dialog until Continue is activated.",
+    "fleet45_overlap": "residual",
+    "id": "RSVP-002",
+    "oracle_refs": [
+      "packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50",
+      "packages/client/ui-primitives/src/useModalLayer.ts:73-95",
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:59-75"
+    ],
+    "reproduction": [
+      "Open the unacknowledged Preview Notice as in RSVP-001.",
+      "Press Escape and click outside the dialog; the modal correctly remains.",
+      "Press Tab, then Enter. Observe that Continue is not activated and the underlying left rail collapses while the modal remains."
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-101",
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:150-190",
+      "rust/apps/dsh-gpui/src/main.rs:9343-9348"
+    ],
+    "severity": "high",
+    "title": "Blocking preview modal does not implement the oracle keyboard-focus/inert-underlay contract"
+  },
+  {
+    "actual": "Exact candidate rust/apps/dsh-gpui/src/main.rs:8653 constructs WelcomeOverlay with reduce_motion: false unconditionally; welcome_view.rs:300-314 therefore always takes the opacity animation path. The implicated files are byte-identical to fleet56.",
+    "evidence": [
+      "rust-refs.txt",
+      "excerpts/rust-main-welcome-mount.txt",
+      "excerpts/rust-welcome-view-110-330.txt",
+      "excerpts/oracle-Modal-reduced-motion.css.txt",
+      "static-analysis.json"
+    ],
+    "expected": "Oracle ui-primitives Modal.module.css:55-57 removes mask/dialog animation under prefers-reduced-motion: reduce. The Rust unit integration contract requires the system reduced-motion setting.",
+    "fleet45_overlap": "residual",
+    "id": "RSVP-003",
+    "oracle_refs": [
+      "packages/client/ui-primitives/src/Modal.module.css:55-57"
+    ],
+    "reproduction": [
+      "Enable the operating-system Reduce Motion preference.",
+      "Launch an unacknowledged first-run profile and open the Preview Notice.",
+      "Observe or inspect the enter opacity animation; exact source guarantees the non-reduced path because reduce_motion is hardcoded false."
+    ],
+    "rust_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:8653",
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:300-314",
+      "rust/crates/client/ui-settings-models/src/units/u155c/README.md:10"
+    ],
+    "severity": "medium",
+    "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false"
+  },
+  {
+    "actual": "Exact candidate compatibility.rs reads DSH_RUNTIME_VERSION and uses any non-empty value. Runtime probe with DSH_RUNTIME_VERSION=9.9.9-oracle-mismatch-probe printed the override instead of 0.2.3-alpha.2. Ordinary unset-environment output is correct, so this is an environment-dependent oracle mismatch. compatibility.rs is byte-identical to fleet56, so this is a newly measured oracle-edge mismatch rather than a central4265 regression.",
+    "evidence": [
+      "logs/dsh-version-runtime-env-override.stdout",
+      "logs/dsh-version-runtime-env-override.stderr",
+      "runtime-summary.json",
+      "runtime-behavior-analysis.json",
+      "excerpts/rust-runtime-version-env.txt",
+      "excerpts/oracle-getDshRuntimeVersion.txt",
+      "static-analysis.json"
+    ],
+    "expected": "TypeScript oracle getDshRuntimeVersion reads only packages/boot/app-boot/package.json and validates that manifest version; the process environment cannot change dsh --version output.",
+    "fleet45_overlap": "new",
+    "id": "RSVP-006",
+    "oracle_refs": [
+      "packages/boot/app-boot/src/plugin-compatibility.ts:38-51",
+      "apps/cli/src/bin.ts:26-29",
+      "apps/cli/src/args.ts:146-155"
+    ],
+    "reproduction": [
+      "Run DSH_RUNTIME_VERSION=9.9.9-oracle-mismatch-probe /Users/devin/dsh-fleet57-runtime/dsh --version.",
+      "Compare stdout with oracle behavior: the oracle package-manifest source would still print 0.2.3-alpha.2."
+    ],
+    "rust_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:184-189",
+      "rust/apps/dsh/src/main.rs:49-51"
+    ],
+    "severity": "low",
+    "title": "dsh --version honors a DSH_RUNTIME_VERSION environment override that the oracle version source does not read"
+  }
+]

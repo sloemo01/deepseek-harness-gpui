@@ -1,0 +1,28 @@
+{
+  "generated_at": "2026-11-29T13:52:18.601697Z",
+  "baseline_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "files": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet56_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "candidate_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "identical": true,
+      "bytes": 949916
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/workspace/navigation.rs",
+      "fleet56_sha256": "7a153f3ea6ade26f255565e68d603f2c0cc4d8ddec0cf71ada4e772050f923e5",
+      "candidate_sha256": "7a153f3ea6ade26f255565e68d603f2c0cc4d8ddec0cf71ada4e772050f923e5",
+      "identical": true,
+      "bytes": 18445
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/terminal.rs",
+      "fleet56_sha256": "dea1cb83d37f235093abff2e9ba5fff89ed9e959ffd0d1a3fdf4d6ec1806e9ba",
+      "candidate_sha256": "dea1cb83d37f235093abff2e9ba5fff89ed9e959ffd0d1a3fdf4d6ec1806e9ba",
+      "identical": true,
+      "bytes": 23921
+    }
+  ]
+}

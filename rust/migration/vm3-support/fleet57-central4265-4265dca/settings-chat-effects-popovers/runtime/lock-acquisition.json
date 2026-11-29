@@ -1,0 +1,8 @@
+{
+ "acquired": false,
+ "terminated_at": "2026-11-29T13:58:31Z",
+ "reason": "lock continuously occupied by other fleet lanes; probe terminated before acquisition",
+ "final_owner_observed": "lane=choose-workspace-picker fleet57 pid=20870 token=1795960561349338000\nacquired=2026-11-29T13:58:22.878897Z\n",
+ "attempts": "one mkdir attempt per second since probe start; exact count not emitted because process was terminated while sleeping",
+ "pid": 94229
+}

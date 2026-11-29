@@ -1,0 +1,6 @@
+{
+  "screenshot_taken": false,
+  "screenshot_time": null,
+  "reason": "Integrated GUI screenshot not needed for negative sidebar-presentation findings: exact candidate rust/apps/dsh-gpui/src/main.rs is byte-identical to fleet56 and static integration absence scans directly prove missing recovery/xterm/selection/replacement/close-handler integration. Host wire runtime used verified dsh binary.",
+  "file": "screenshots/NOT-RUN.txt"
+}

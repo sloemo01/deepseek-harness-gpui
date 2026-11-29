@@ -1,0 +1,12 @@
+cleanup utc=2026-11-29T13:52:55Z
+temp extraction exists?
+no
+runtime temp exists?
+no
+gpui repo status short:
+oracle repo status short:
+artifact disk usage:
+260K	/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-search-locale-residual
+
+final validation artifact update utc=2026-11-29T13:56:00.060457Z
+no temp extraction/runtime state recreated after cleanup

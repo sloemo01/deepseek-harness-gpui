@@ -1,0 +1,129 @@
+diff --git a/rust/apps/dsh/src/runtime_boot.rs b/rust/apps/dsh/src/runtime_boot.rs
+index 995b657a8..0bfba3b6b 100644
+--- a/rust/apps/dsh/src/runtime_boot.rs
++++ b/rust/apps/dsh/src/runtime_boot.rs
+@@ -603,7 +603,13 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+             .runtime
+             .get::<HarnessCredentialService>("credentials"),
+     ) {
+-        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents, Some(credentials));
++        install_agent_plane_bridge(
++            &node_bridge,
++            (*agents).clone(),
++            subagents,
++            Some(credentials),
++            booted.runtime.get("sandboxPolicy"),
++        );
+     }
+     warnings.extend(
+         booted
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/factories.rs b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+index 765706086..117811446 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+@@ -1754,6 +1754,10 @@ pub fn register_core_factories(registry: &mut Registry) {
+         "@deepseek-ai/dsh-web-app",
+         Arc::new(WebRuntimeFactory(["webServer".into()])),
+     );
++    registry.register_default(
++        "@deepseek-ai/dsh-client-remote-connection",
++        Arc::new(super::remote_connection::RemoteConnectionFactory::new()),
++    );
+     registry.register_default(
+         "@deepseek-ai/dsh-client-modules",
+         Arc::new(ClientModulesFactory),
+@@ -1820,6 +1824,11 @@ mod tests {
+                     "printUrl": false
+                 }
+             }),
++            json!({
++                "id": "remote-connection",
++                "name": "@deepseek-ai/dsh-client-remote-connection",
++                "config": { "pollIntervalMs": 750 }
++            }),
+             json!({
+                 "id": "modules",
+                 "name": "@deepseek-ai/dsh-client-modules"
+@@ -1863,6 +1872,7 @@ mod tests {
+             &[
+                 "webserver".into(),
+                 "web-runtime".into(),
++                "remote-connection".into(),
+                 "modules".into(),
+                 "connection".into(),
+                 "credentials-local".into(),
+@@ -1902,6 +1912,17 @@ mod tests {
+             .runtime
+             .get::<WebServer>("webServer")
+             .expect("webServer service mounted");
++        webserver.set_listened_port(3081);
++        let remote = booted
++            .runtime
++            .get::<super::super::RemoteConnectionService>("remoteConnection")
++            .expect("remoteConnection service mounted");
++        let status = remote.status(None).expect("deployment is available after bind");
++        assert_eq!(status["url"], "http://127.0.0.1:3081/");
++        assert_eq!(status["availability"], "unreachable-host");
++        assert_eq!(status["ticket"], "none");
++        assert_eq!(status["pollIntervalMs"], 750);
++        assert_eq!(remote.pairing_requests(), json!({"requests": [], "pollIntervalMs": 2000}));
+         let guard = webserver
+             .register(dsh_host_webserver::units::u007c::WebResourceRoute {
+                 kind: dsh_host_webserver::units::u007c::WebRouteKind::Exact,
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/inventory.rs b/rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+index 230740606..3609c66c0 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/inventory.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+@@ -87,10 +87,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
+         name: "@deepseek-ai/dsh-client-product-analytics",
+         reason: "first-party product compatibility admission pending native factory implementation",
+     },
+-    LegacyAdmission {
+-        name: "@deepseek-ai/dsh-client-remote-connection",
+-        reason: "first-party product compatibility admission pending native factory implementation",
+-    },
+     LegacyAdmission {
+         name: "@deepseek-ai/dsh-client-resources",
+         reason: "first-party product compatibility admission pending native factory implementation",
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/mod.rs b/rust/crates/boot/app-boot/src/units/u093a/mod.rs
+index fcb4f1e5f..9a7843f7a 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/mod.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/mod.rs
+@@ -17,6 +17,7 @@ pub mod inventory;
+ pub mod jobs_factories;
+ mod persistence;
+ mod presets;
++mod remote_connection;
+ mod sandbox_factories;
+ #[path = "boot.rs"]
+ pub mod startup;
+@@ -36,6 +37,7 @@ pub use inventory::{
+     legacy_admission,
+ };
+ pub use persistence::register_persistence_backends;
++pub use remote_connection::RemoteConnectionService;
+ pub use presets::{
+     LoaderPresetMounter, prepare_preset_entries, register_preset_declarations, register_presets,
+ };
+@@ -478,6 +480,21 @@ mod boot_tests {
+             .runtime
+             .get::<ToolRegistry>("tools")
+             .expect("tools service");
++        let bash = tools
++            .definitions(None)
++            .into_iter()
++            .find(|tool| tool.name == "bash")
++            .expect("registered Bash tool");
++        assert!(!bash.parameters.contains_key("additionalProperties"));
++        let properties = &bash.parameters["properties"];
++        assert_eq!(
++            properties["timeoutMs"]["description"],
++            "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed."
++        );
++        assert_eq!(
++            properties["run_in_background"]["description"],
++            "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies."
++        );
+         let result = tools
+             .execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                 "background-call",

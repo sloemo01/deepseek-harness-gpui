@@ -1,0 +1,77 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "fleet56_baseline_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "generated_at": "2026-11-29T13:48:19Z",
+  "main_blocks": {
+    "application_bind_keys_array": {
+      "candidate_sha256": "367cbc0c6ba9e05d6a6afa4948fb0c42c6fa9829a7eaf07a1c4e8badd2534e43",
+      "candidate_start_line": 21275,
+      "fleet56_sha256": "367cbc0c6ba9e05d6a6afa4948fb0c42c6fa9829a7eaf07a1c4e8badd2534e43",
+      "identical": true
+    },
+    "browser_fallback_through_complete_guide": {
+      "candidate_sha256": "abdfcf630cdd6c8256fa9b823d6a7d91cb1e58c3e39193541ee49bf0a4ef99c2",
+      "candidate_start_line": 16159,
+      "fleet56_sha256": "abdfcf630cdd6c8256fa9b823d6a7d91cb1e58c3e39193541ee49bf0a4ef99c2",
+      "identical": true
+    },
+    "integrated_terminal_render_before_files": {
+      "candidate_sha256": "c7603f45730a203b6ce48c8d7c9024310421e048935851f9ebf3f6e427d85907",
+      "candidate_start_line": 15775,
+      "fleet56_sha256": "c7603f45730a203b6ce48c8d7c9024310421e048935851f9ebf3f6e427d85907",
+      "identical": true
+    },
+    "open_dock_through_open_browser": {
+      "candidate_sha256": "db745cf981e370d9585a66c67070445df4b76c073731de3fac4a4f73f78545f7",
+      "candidate_start_line": 13896,
+      "fleet56_sha256": "db745cf981e370d9585a66c67070445df4b76c073731de3fac4a4f73f78545f7",
+      "identical": true
+    },
+    "separate_web_shell_browser_guide_row": {
+      "candidate_sha256": "c91d522c66f6743eed0451c00d896cfaffb1d1a688d4e2cc327f620ae8fb291e",
+      "candidate_start_line": 13758,
+      "fleet56_sha256": "c91d522c66f6743eed0451c00d896cfaffb1d1a688d4e2cc327f620ae8fb291e",
+      "identical": true
+    },
+    "shell_key_bindings_function": {
+      "candidate_sha256": "33e9d30ac5033003fc7f44f59460ada22cc1f80979bf70eeb455fa480f837e59",
+      "candidate_start_line": 21210,
+      "fleet56_sha256": "33e9d30ac5033003fc7f44f59460ada22cc1f80979bf70eeb455fa480f837e59",
+      "identical": true
+    }
+  },
+  "support_file_blobs": {
+    "rust/crates/api/terminal-controller/src/units/u004c/client.rs": {
+      "candidate_blob": "54df1c0f96160ec41eb0e3319e0446f7fa2a4bad",
+      "identical": true
+    },
+    "rust/crates/api/terminal-controller/src/units/u004c/model.rs": {
+      "candidate_blob": "2386c0e1cadc295ba92fb035c9ca73c140035971",
+      "identical": true
+    },
+    "rust/crates/client/ui-core/src/layout/mod.rs": {
+      "candidate_blob": "18f1751df2235e0579e87bf4f4594ede264d44a0",
+      "identical": true
+    },
+    "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs": {
+      "candidate_blob": "f7455d8c2046c6bae4fdef910b7c73e84dd4821c",
+      "identical": true
+    },
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs": {
+      "candidate_blob": "1a81e4ac1d5e8060c2b3bba909eae41d282fec01",
+      "identical": true
+    },
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs": {
+      "candidate_blob": "df9ea01f6d82298f17e9ec704fe03b16196dcae8",
+      "identical": true
+    },
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs": {
+      "candidate_blob": "7d42be1df42f615c0f7a2d3528ad9efef3c948c7",
+      "identical": true
+    },
+    "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs": {
+      "candidate_blob": "53ff00d44fb6b4498f71cb1689354c5a2643fbfc",
+      "identical": true
+    }
+  }
+}

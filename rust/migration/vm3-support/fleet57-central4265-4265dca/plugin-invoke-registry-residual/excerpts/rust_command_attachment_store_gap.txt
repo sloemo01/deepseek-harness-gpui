@@ -1,0 +1,118 @@
+--- exact candidate rust/apps/web/src/backend.rs lines 2615-2627
+ 2615	        };
+ 2616	        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+ 2617	            credentials.provider.clone(),
+ 2618	        ));
+ 2619	        let attachments = crate::command_plane::open_attachment_store(state_root);
+ 2620	        let standalone_tooling = profile.as_ref().map(|(profile, _)| {
+ 2621	            Ok::<_, String>(ProfileTooling {
+ 2622	                tools: profile.get::<ToolRegistry>("tools").ok_or("web profile has no tools service")?,
+ 2623	                presets: profile.get("agentPresets").ok_or("web profile has no agentPresets service")?,
+ 2624	                agents: runtime.agents(),
+ 2625	            })
+ 2626	        }).transpose()?;
+ 2627	        let (tool_registry, live_presets, builtin_tool_registrations) =
+--- exact candidate rust/apps/web/src/backend.rs lines 2755-2769
+ 2755	            projection_session_ids,
+ 2756	            session_create_lock: AsyncMutex::new(()),
+ 2757	            command_serving: SyncMutex::new(None),
+ 2758	            skills: crate::skills::BrowserSkills::new()?,
+ 2759	            command_runtime: options
+ 2760	                .command_runtime
+ 2761	                .or(profile_commands)
+ 2762	                .unwrap_or_default(),
+ 2763	            plugin_manager: SyncMutex::new(plugin_manager),
+ 2764	            agent_host,
+ 2765	            agent_presets: live_presets,
+ 2766	            profile_llm,
+ 2767	            default_model,
+ 2768	            default_model_service,
+ 2769	            model_registry,
+--- exact candidate rust/apps/web/src/command_plane.rs lines 860-878
+  860	/// Open the canonical local attachment store below the harness state root,
+  861	/// exactly as the oracle's attachment-local plugin roots at `DSH_HOME`.
+  862	pub fn open_attachment_store(state_root: &std::path::Path) -> Arc<dyn AttachmentStore> {
+  863	    Arc::new(
+  864	        dsh_attachment_attachment_local::units::u009b::canonical_store::LocalAttachmentStore::open(
+  865	            state_root,
+  866	        ),
+  867	    )
+  868	}
+  869	
+  870	/// Production services shared between the backend and the command plane: one
+  871	/// late-bound host handle plus the composed model route.
+  872	pub struct CommandPlaneShared {
+  873	    pub host: Arc<OnceLock<LiveAgentHost>>,
+  874	    /// Settings-backed default-model authority shared with the command plane.
+  875	    /// Keeping this one Arc lets catalog reads observe selections saved in the
+  876	    /// background without caching a second model value.
+  877	    pub default_model: Arc<SettingsDefaultModel>,
+  878	}
+--- exact candidate rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 572-596
+  572	            .collect();
+  573	        Self {
+  574	            state: Arc::new(RwLock::new(RegistryState {
+  575	                global: Layer {
+  576	                    commands: HashMap::new(),
+  577	                },
+  578	                scoped: HashMap::new(),
+  579	                file_receipt_resolver: None,
+  580	                attachment_store: None,
+  581	            })),
+  582	            command_seq: AtomicU64::new(0),
+  583	            instance_token,
+  584	            listeners: Arc::new(Mutex::new(Vec::new())),
+  585	            next_listener_id: AtomicU64::new(0),
+  586	        }
+  587	    }
+  588	
+  589	    /// Install or remove the deployment attachment store, mirroring the
+  590	    /// optional `attachments` service composition.
+  591	    pub fn set_attachment_store(&self, store: Option<Arc<dyn CommandAttachmentStore>>) {
+  592	        self.state
+  593	            .write()
+  594	            .expect("commands registry poisoned")
+  595	            .attachment_store = store;
+  596	    }
+--- exact candidate rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 589-609
+  589	    /// Install or remove the deployment attachment store, mirroring the
+  590	    /// optional `attachments` service composition.
+  591	    pub fn set_attachment_store(&self, store: Option<Arc<dyn CommandAttachmentStore>>) {
+  592	        self.state
+  593	            .write()
+  594	            .expect("commands registry poisoned")
+  595	            .attachment_store = store;
+  596	    }
+  597	
+  598	    /// Observe registry mutations. Observer failures are contained and cannot
+  599	    /// veto the mutation. Returns the exact disposer.
+  600	    pub fn on_change(&self, callback: ChangeCallback) -> ChangeListenerRegistration {
+  601	        let id = self.next_listener_id.fetch_add(1, Ordering::Relaxed);
+  602	        self.listeners
+  603	            .lock()
+  604	            .expect("commands listeners poisoned")
+  605	            .push((id, callback));
+  606	        ChangeListenerRegistration {
+  607	            listeners: Arc::downgrade(&self.listeners),
+  608	            id,
+  609	        }
+--- exact candidate rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 827-845
+  827	                    .expect("commands registry poisoned")
+  828	                    .attachment_store
+  829	                    .clone()
+  830	            };
+  831	            let Some(store) = store else {
+  832	                return settle(CommandResult::Error {
+  833	                    text: format!(
+  834	                        "/{}: attachments are unavailable because no attachment store is composed",
+  835	                        parsed.name
+  836	                    ),
+  837	                })
+  838	                .map(Some);
+  839	            };
+  840	            let resolver = {
+  841	                self.state
+  842	                    .read()
+  843	                    .expect("commands registry poisoned")
+  844	                    .file_receipt_resolver
+  845	                    .clone()

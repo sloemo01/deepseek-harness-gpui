@@ -1,0 +1,1 @@
+$ git diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/crates/client/ui-permission-presets rust/crates/client/ui-conversation

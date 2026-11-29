@@ -1,0 +1,19 @@
+{
+  "generated_at": "2026-11-29T14:06:37.201272Z",
+  "lock_exists": true,
+  "owner": "lane=right-sidebar-panels-residual\npid=33374\nacquired_at=2026-11-29T14:05:08Z\n",
+  "pid": "33374",
+  "pid_alive": true,
+  "runner_stdout_tail": [
+    "{\"status\": \"waiting-for-lock\", \"owner\": \"lane=plugin-install-activate-residual pid=31487 token=1795961085559226000 acquired=2026-11-29T14:04:45.559411Z\\n\"}",
+    "{\"status\": \"waiting-for-lock\", \"owner\": \"lane=right-sidebar-panels-residual\\npid=33374\\nacquired_at=2026-11-29T14:05:08Z\\n\"}",
+    "{\"status\": \"waiting-for-lock\", \"owner\": \"lane=right-sidebar-panels-residual\\npid=33374\\nacquired_at=2026-11-29T14:05:08Z\\n\"}",
+    "{\"status\": \"waiting-for-lock\", \"owner\": \"lane=right-sidebar-panels-residual\\npid=33374\\nacquired_at=2026-11-29T14:05:08Z\\n\"}"
+  ],
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "foreign_lock_touched": false,
+  "product_process_launched": false,
+  "pid_ps": "33374 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/right-sidebar-panels-residual/driver/outer_run.py",
+  "superseded": "yes: this file is only a pre-acquisition contention snapshot. The lane subsequently acquired the lock at 2026-11-29T14:06:44.193541Z and completed runtime; see runtime-probe-run.json and runtime-summary.json.",
+  "final_runtime_status": "completed"
+}

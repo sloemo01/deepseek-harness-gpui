@@ -1,0 +1,180 @@
+ 19755	            let width = conv::chat_content_width(column);
+ 19756	            let mut terminal_rows =
+ 19757	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 19758	            for row in &mut terminal_rows {
+ 19759	                if let Row::TurnStatus { seq, .. } = row {
+ 19760	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 19761	                }
+ 19762	            }
+ 19763	            let browser_rows = browser_rows_tail_within(
+ 19764	                &snapshot,
+ 19765	                chat_language,
+ 19766	                self.transcript_limits.max_item_bytes,
+ 19767	                self.transcript_limits.max_items,
+ 19768	                self.transcript_limits.max_bytes,
+ 19769	            );
+ 19770	            let mut base_rows = browser_rows;
+ 19771	            base_rows.extend(terminal_rows);
+ 19772	            base_rows.sort_by_key(Row::seq);
+ 19773	            if !turn_statuses.is_empty() {
+ 19774	                let session = compaction_session
+ 19775	                    .as_ref()
+ 19776	                    .map_or("offline", |session| session.as_str());
+ 19777	                base_rows = completed_process_rows(
+ 19778	                    base_rows,
+ 19779	                    &turn_statuses,
+ 19780	                    session,
+ 19781	                    &self.process_open_rows.borrow(),
+ 19782	                    chat_locale,
+ 19783	                );
+ 19784	            }
+ 19785	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 19786	            if live_open_state == Some(api::OpenState::Loading)
+ 19787	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 19788	            {
+ 19789	                transcript_rows.insert(
+ 19790	                    0,
+ 19791	                    Row::Notice {
+ 19792	                        seq: 0,
+ 19793	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 19794	                    },
+ 19795	                );
+ 19796	            }
+ 19797	            if session_running || running_turn_start_ms.is_some() {
+ 19798	                transcript_rows.push(Row::RunningStatus {
+ 19799	                    start_time_ms: running_turn_start_ms,
+ 19800	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 19801	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 19802	                });
+ 19803	            }
+ 19804	            retain_rows_tail_within(
+ 19805	                &mut transcript_rows,
+ 19806	                self.transcript_limits.max_items,
+ 19807	                self.transcript_limits.max_bytes,
+ 19808	            );
+ 19809	            let transcript_session_key_for_skills = compaction_session
+ 19810	                .as_ref()
+ 19811	                .map(|session| session.as_str().to_owned())
+ 19812	                .unwrap_or_else(|| "offline".to_owned());
+ 19813	            let mut active_skill_keys = BTreeSet::new();
+ 19814	            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+ 19815	            for row in &transcript_rows {
+
+ 19987	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+ 19988	                let turn_tail_interaction;
+ 19989	                let system_prompt_interaction;
+ 19990	                let process_interaction;
+ 19991	                let row = if index < chat_row_count {
+ 19992	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+ 19993	                        let key = format!("{transcript_session_key}:{seq}");
+ 19994	                        let open = shell_entity
+ 19995	                            .read(cx)
+ 19996	                            .system_prompt_open_rows
+ 19997	                            .borrow()
+ 19998	                            .contains(&key);
+ 19999	                        let entity = shell_entity.clone();
+ 20000	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20001	                            let _ = entity.update(cx, |this, cx| {
+ 20002	                                let mut rows = this.system_prompt_open_rows.borrow_mut();
+ 20003	                                if !rows.insert(key.clone()) {
+ 20004	                                    rows.remove(&key);
+ 20005	                                }
+ 20006	                                while rows.len() > 128 {
+ 20007	                                    let Some(oldest) = rows.iter().next().cloned() else {
+ 20008	                                        break;
+ 20009	                                    };
+ 20010	                                    rows.remove(&oldest);
+ 20011	                                }
+ 20012	                                drop(rows);
+ 20013	                                cx.notify();
+ 20014	                            });
+ 20015	                        })
+ 20016	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20017	                        system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
+ 20018	                    } else {
+ 20019	                        system_prompt_interaction = None;
+ 20020	                    }
+ 20021	                    let process_key = match &transcript_rows[index] {
+ 20022	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 20023	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 20024	                        Row::Process { seq, .. } => Some(format!("group:{seq}")),
+ 20025	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 20026	                        _ => None,
+ 20027	                    };
+ 20028	                    if let Some(identity) = process_key {
+ 20029	                        let key = format!("{transcript_session_key}:{identity}");
+ 20030	                        let open = shell_entity
+ 20031	                            .read(cx)
+ 20032	                            .process_open_rows
+ 20033	                            .borrow()
+ 20034	                            .contains(&key);
+ 20035	                        let entity = shell_entity.clone();
+ 20036	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20037	                            let _ = entity.update(cx, |this, cx| {
+ 20038	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20039	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20040	                                    rows.remove(index);
+ 20041	                                } else {
+ 20042	                                    rows.push_back(key.clone());
+ 20043	                                }
+ 20044	                                while rows.len() > 128 {
+ 20045	                                    rows.pop_front();
+ 20046	                                }
+ 20047	                                drop(rows);
+ 20048	                                cx.notify();
+ 20049	                            });
+ 20050	                        })
+ 20051	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20052	                        let inspect = match &transcript_rows[index] {
+ 20053	                            Row::Tool { call_id, .. } => {
+ 20054	                                let call_id = call_id.clone();
+ 20055	                                let entity = shell_entity.clone();
+ 20056	                                Some(Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20057	                                    let _ = entity.update(cx, |this, cx| {
+ 20058	                                        this.open_trajectory_inspect(call_id.clone(), cx);
+ 20059	                                    });
+ 20060	                                }) as dsh_client_ui_chat::units::u116b::controls::RowCallback)
+ 20061	                            }
+ 20062	                            _ => None,
+ 20063	                        };
+ 20064	                        process_interaction = Some(ProcessRowInteraction { open, toggle, inspect });
+ 20065	                    } else {
+ 20066	                        process_interaction = None;
+ 20067	                    }
+ 20068	                    if let Row::TurnTail {
+ 20069	                        data,
+ 20070	                        has_later_chat_node,
+
+ 20171	                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
+ 20172	                            &transcript_rows[index]
+ 20173	                        {
+ 20174	                            let call_id = data.call_id.clone();
+ 20175	                            let copied = shell_entity
+ 20176	                                .read(cx)
+ 20177	                                .copied_question_replies
+ 20178	                                .contains_key(&call_id);
+ 20179	                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
+ 20180	                                data, chat_locale,
+ 20181	                            );
+ 20182	                            let entity = shell_entity.downgrade();
+ 20183	                            Some(QuestionReplyInteraction {
+ 20184	                                copied,
+ 20185	                                copy: Rc::new(move |_, cx| {
+ 20186	                                    let _ = entity.update(cx, |this, cx| {
+ 20187	                                        this.copy_question_reply(&call_id, &text, cx);
+ 20188	                                    });
+ 20189	                                }),
+ 20190	                            })
+ 20191	                        } else {
+ 20192	                            None
+ 20193	                        };
+ 20194	                        render_row_with_interactions(
+ 20195	                            &transcript_rows[index],
+ 20196	                            compaction_bindings[index].as_ref(),
+ 20197	                            turn_tail_interaction.as_ref(),
+ 20198	                            system_prompt_interaction.as_ref(),
+ 20199	                            process_interaction.as_ref(),
+ 20200	                            question_reply_interaction.as_ref(),
+ 20201	                            cx,
+ 20202	                        )
+ 20203	                    }

@@ -1,0 +1,26 @@
+114:     /// Admits exactly one owner Peer: the shell holding the startup credential.
+115:     pub struct DesktopAdmission {
+116:         secret: DesktopSecret,
+117:         peer: PeerId,
+118:     }
+119: 
+120:     impl DesktopAdmission {
+121:         pub fn new(secret: DesktopSecret, peer: PeerId) -> Self {
+122:             Self { secret, peer }
+123:         }
+124:     }
+125: 
+126:     impl Admission for DesktopAdmission {
+127:         fn admit(&self, headers: &HeaderMap, _: &Method, _: &Uri) -> Result<PeerId, Rejection> {
+128:             let mut cookies = headers.get_all(header::COOKIE).iter();
+129:             let (Some(cookie), None) = (cookies.next(), cookies.next()) else {
+130:                 return Err(Rejection::Unauthorized);
+131:             };
+132:             cookie
+133:                 .to_str()
+134:                 .ok()
+135:                 .filter(|cookie| self.secret.matches_cookie_header(cookie))
+136:                 .map(|_| self.peer.clone())
+137:                 .ok_or(Rejection::Unauthorized)
+138:         }
+139:     }

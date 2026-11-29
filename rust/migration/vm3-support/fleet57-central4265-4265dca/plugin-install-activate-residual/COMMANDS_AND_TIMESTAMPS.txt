@@ -1,0 +1,57 @@
+fleet57 plugin-install-activate-residual exact commands and timestamps (UTC)
+
+2026-11-29T13:44:56Z — created artifact directory and checked runtime manifest:
+  mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/plugin-install-activate-residual"
+  ls -la "/Users/devin/dsh-fleet57-runtime/build-manifest.json"
+  date -u +%Y-%m-%dT%H:%M:%SZ
+
+2026-11-29T13:44:56Z..13:45:30Z — read fleet56 baseline inventory only (not as current proof):
+  find "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/plugin-install-activate-residual" -maxdepth 2 -type f -print
+  cat ".../fleet56-central7119-71192ad/plugin-install-activate-residual/evidence.md"
+  cat ".../fleet56-central7119-71192ad/plugin-install-activate-residual/result.json"
+  cat ".../fleet56-central7119-71192ad/plugin-install-activate-residual/pass-fail-matrix.json"
+
+2026-11-29T13:45Z..13:52Z — exact-object candidate/oracle inspection, never the mutable parent branch. Representative exact commands:
+  cd "/Users/devin/repos/deepseek-harness-gpui" && git cat-file -t 4265dcaee0524760e053106a80a1dab890e3831f
+  cd "/Users/devin/repos/deepseek-harness-gpui" && git log -1 --format='%H %cI %s' 4265dcaee0524760e053106a80a1dab890e3831f
+  cd "/Users/devin/repos/deepseek-harness-gpui" && git log -1 --format='%H %cI %s' 71192adb8480ad4c6102f808a241edc620829e61
+  cd "/Users/devin/repos/deepseek-harness" && git rev-parse HEAD
+  cd "/Users/devin/repos/deepseek-harness-gpui" && git diff --name-status 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/plugin_manager.rs rust/crates/boot/plugin-manager rust/crates/boot/app-boot rust/apps/dsh/src/runtime_boot.rs rust/crates/client/ui-plugin-manager rust/crates/util/official-bundles/src/units/u072b/mod.rs
+  cd "/Users/devin/repos/deepseek-harness-gpui" && git diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/boot/app-boot/src/units/u093a/inventory.rs rust/crates/boot/app-boot/src/units/u093a/mod.rs rust/apps/dsh/src/runtime_boot.rs
+  cd "/Users/devin/repos/deepseek-harness-gpui" && for f in <12 defect-surface files>; do git rev-parse -q --verify "71192adb...:$f"; git rev-parse -q --verify "4265dcae...:$f"; done
+  cd "/Users/devin/repos/deepseek-harness-gpui" && git grep -n -e plugin_market -e PluginMarket -e plugin-market 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client/ui-plugin-manager
+  cd "/Users/devin/repos/deepseek-harness-gpui" && git grep -n -e PLUGIN_MANAGER_INSTALL_LOG_EVENT -e on_output -e applying -e 'fn cancel_install' -e 'keys().last' -e refresh_packages -e PLUGIN_MANAGER_UPDATE_STATE_EVENT -e choose_git_transport -e activate_new_bundles -e ChangeApplication::Overridden -e ManagementRequired -e refreshPackages 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs rust/crates/boot/plugin-manager/src/units/u094c/operations.rs rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs
+  cd "/Users/devin/repos/deepseek-harness-gpui" && git grep -n -e '@deepseek-ai/dsh-hmr' -e HMR_SERVICE -e 'dsh_boot_hmr' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/boot/app-boot/src/units/u093a rust/apps/dsh/src/runtime_boot.rs rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+  cd "/Users/devin/repos/deepseek-harness-gpui" && git grep -n -e 'read-aloud-bundle' -e 'client-ui-connectors' 4265dcaee0524760e053106a80a1dab890e3831f -- .
+  cd "/Users/devin/repos/deepseek-harness" && git grep -n -e 'read-aloud-bundle' -e 'client-ui-connectors' 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 -- .
+
+2026-11-29T13:52:32Z — binary freshness verification embedded in static_validate.py:
+  python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/plugin-install-activate-residual/static_validate.py"
+  The script read /Users/devin/dsh-fleet57-runtime/build-manifest.json and recomputed sha256/size for /Users/devin/dsh-fleet57-runtime/dsh and dsh-gpui. Output: binary-verification.json. Both matched exactly; manifest built_at 2026-11-29T13:44:49.602918+00:00.
+
+2026-11-29T13:54:18Z — matrix generation:
+  python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/plugin-install-activate-residual/build_matrix.py"
+
+2026-11-29T13:54:20Z — drift excerpt preservation:
+  cd "/Users/devin/repos/deepseek-harness-gpui" && git diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/boot/app-boot/src/units/u093a/inventory.rs rust/crates/boot/app-boot/src/units/u093a/mod.rs rust/apps/dsh/src/runtime_boot.rs > "<artifact>/fleet56-to-candidate-drift.diff.txt"
+
+Runtime serialization command (background waiter, atomic mkdir only; no lock stealing):
+  python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/plugin-install-activate-residual/acquire_and_run.py"
+  This writes runtime-lock-wait.log and, only after acquiring /tmp/dsh57-runtime-lock, executes:
+  python3 "<artifact>/run_runtime_validation.py"
+  which generates and runs runtime_validate57.py adapted from the fleet56 probe for exact commit 4265dcaee0524760e053106a80a1dab890e3831f and /Users/devin/dsh-fleet57-runtime/dsh.
+
+Artifact discipline note: no binaries, node_modules, payload caches, .tmp extraction trees, target dirs, or large runtime state were copied into this directory. Only JSON/text logs and small exact source excerpts are present.
+
+2026-11-29T14:04:45.559639Z — this lane acquired /tmp/dsh57-runtime-lock atomically (owner token 1795961085559226000) and executed:
+  python3 "<artifact>/run_runtime_validation.py"
+  which generated/runtime_validate57.py and launched only manifest-verified /Users/devin/dsh-fleet57-runtime/dsh.
+
+Runtime timestamps recorded by the probe:
+  host_a launch 2026-11-29T14:04:45.870262Z; ready 2026-11-29T14:05:01.850311Z
+  host_b launch 2026-11-29T14:05:02.251102Z; ready 2026-11-29T14:05:04.063045Z
+  runtime finished 2026-11-29T14:05:04.202677Z; validation_exit=2 logged 2026-11-29T14:05:08.930962Z; lock released immediately afterward.
+  No screenshots were taken because this lane validates Remote endpoint/persistence behavior rather than GUI pixels (screenshot_time intentionally empty).
+
+2026-11-29T14:06:06Z — final composition:
+  python3 "<artifact>/finalize.py"

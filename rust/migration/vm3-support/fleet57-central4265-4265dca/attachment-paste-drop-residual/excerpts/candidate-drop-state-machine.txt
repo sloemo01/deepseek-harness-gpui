@@ -1,0 +1,45 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f
+# rust/crates/client/ui-attachment/src/units/u146a/view.rs:224-266
+224:         self.locale = locale;
+225:         self.accepting = accepting;
+226:         self.limits = limits;
+227:         cx.notify();
+228:     }
+229: 
+230:     pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+231:         let recognized = self.surface.enter(drag, over_composer);
+232:         if recognized {
+233:             cx.notify();
+234:         }
+235:         recognized
+236:     }
+237: 
+238:     pub fn drag_leave(
+239:         &mut self,
+240:         drag: Drag,
+241:         over_composer: bool,
+242:         left_window: bool,
+243:         cx: &mut Context<Self>,
+244:     ) {
+245:         self.surface.leave(drag, over_composer, left_window);
+246:         cx.notify();
+247:     }
+248: 
+249:     pub fn drop_items<T>(
+250:         &mut self,
+251:         drag: Drag,
+252:         over_composer: bool,
+253:         external: Vec<Dropped<T>>,
+254:         internal: Option<T>,
+255:         cx: &mut Context<Self>,
+256:     ) -> Intake<T> {
+257:         let result = self
+258:             .surface
+259:             .intake(drag, over_composer, self.accepting, external, internal);
+260:         if matches!(result, Intake::Handled(_)) {
+261:             cx.notify();
+262:         }
+263:         result
+264:     }
+265: 
+266:     /// Forward the platform reduced-motion preference used by `pageBehavior()`.

@@ -1,0 +1,2 @@
+{"action": "inspect", "alive": false, "owner": "", "pidtxt": "32197", "utc": "2026-11-29T14:04:17Z"}
+{"action": "removed_dead_unowned_lock", "alive": false, "pidtxt": "32197", "utc": "2026-11-29T14:04:17Z"}

@@ -1,0 +1,510 @@
+-- rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:165-228 at 4265dcaee0524760e053106a80a1dab890e3831f
+   165	    fn perform(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
+   166	        if self.pending.is_some() {
+   167	            return;
+   168	        }
+   169	        let mutation = match action {
+   170	            Action::Toggle => {
+   171	                if !self.choices().is_some_and(|choices| choices.writable) {
+   172	                    return;
+   173	                }
+   174	                if self.confirmation.is_some() {
+   175	                    return;
+   176	                }
+   177	                self.highlighted = None;
+   178	                self.open = !self.open;
+   179	                if self.open {
+   180	                    window.focus(&self.focus);
+   181	                }
+   182	                None
+   183	            }
+   184	            Action::Pick(id) => {
+   185	                if self.confirmation.is_some() {
+   186	                    return;
+   187	                }
+   188	                self.open = false;
+   189	                let Some(choices) = self.choices() else {
+   190	                    return;
+   191	                };
+   192	                match choices.choose(&id) {
+   193	                    Choice::Confirm(gate) => {
+   194	                        self.confirmation = Some((id, gate, false));
+   195	                        window.focus(&self.focus);
+   196	                        None
+   197	                    }
+   198	                    _ => choices.mutation(&id, None),
+   199	                }
+   200	            }
+   201	            Action::Acknowledge => {
+   202	                if let Some((_, _, checked)) = &mut self.confirmation {
+   203	                    *checked = !*checked;
+   204	                }
+   205	                None
+   206	            }
+   207	            Action::Confirm => {
+   208	                let Some((id, gate, true)) = &self.confirmation else {
+   209	                    return;
+   210	                };
+   211	                let mutation = self
+   212	                    .choices()
+   213	                    .and_then(|choices| choices.mutation(id, Some(*gate)));
+   214	                self.confirmation = None;
+   215	                mutation
+   216	            }
+   217	            Action::Dismiss => {
+   218	                self.open = false;
+   219	                self.confirmation = None;
+   220	                window.focus(&self.focus);
+   221	                None
+   222	            }
+   223	        };
+   224	        if let Some(mutation) = mutation {
+   225	            self.pending = Some(mutation.clone());
+   226	            cx.emit(mutation);
+   227	        }
+   228	        cx.notify();
+
+-- rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:231-293 at 4265dcaee0524760e053106a80a1dab890e3831f
+   231	    fn control(
+   232	        &self,
+   233	        body: Div,
+   234	        id: impl Into<ElementId>,
+   235	        action: Action,
+   236	        disabled: bool,
+   237	        cx: &mut Context<Self>,
+   238	    ) -> Stateful<Div> {
+   239	        let p = cx.theme().palette;
+   240	        let control = body.id(id);
+   241	        if disabled {
+   242	            return control.text_color(p.alias_label_dimmed);
+   243	        }
+   244	        let click = action.clone();
+   245	        control
+   246	            .focusable()
+   247	            .tab_index(0)
+   248	            .cursor_pointer()
+   249	            .focus_ring_inset(cx)
+   250	            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+   251	            .active(move |style| style.bg(p.alias_interactive_bg_active))
+   252	            .on_click(
+   253	                cx.listener(move |this, _, window, cx| this.perform(click.clone(), window, cx)),
+   254	            )
+   255	            .on_key_down(cx.listener(move |this, key: &KeyDownEvent, window, cx| {
+   256	                if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
+   257	                    cx.stop_propagation();
+   258	                    this.perform(action.clone(), window, cx);
+   259	                }
+   260	            }))
+   261	    }
+   262	    fn modal_action(
+   263	        &self,
+   264	        body: Div,
+   265	        id: impl Into<ElementId>,
+   266	        action: Action,
+   267	        disabled: bool,
+   268	        hover: Hsla,
+   269	        active: Hsla,
+   270	        cx: &mut Context<Self>,
+   271	    ) -> Stateful<Div> {
+   272	        let control = body.id(id);
+   273	        if disabled {
+   274	            return control.opacity(0.4);
+   275	        }
+   276	        let click = action.clone();
+   277	        control
+   278	            .focusable()
+   279	            .tab_index(0)
+   280	            .cursor_pointer()
+   281	            .focus_ring_inset(cx)
+   282	            .hover(move |style| style.bg(hover))
+   283	            .active(move |style| style.bg(active))
+   284	            .on_click(
+   285	                cx.listener(move |this, _, window, cx| this.perform(click.clone(), window, cx)),
+   286	            )
+   287	            .on_key_down(cx.listener(move |this, key: &KeyDownEvent, window, cx| {
+   288	                if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
+   289	                    cx.stop_propagation();
+   290	                    this.perform(action.clone(), window, cx);
+   291	                }
+   292	            }))
+   293	    }
+
+-- rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:300-432 at 4265dcaee0524760e053106a80a1dab890e3831f
+   300	        let menu_shadow = theme.elevation_prominent(p.alias_border_l1);
+   301	        let modal_shadow = theme.elevation_prominent(p.alias_border_l4);
+   302	        let Some(choices) = self.choices() else {
+   303	            if !matches!(self.surface, Surface::Settings { .. }) {
+   304	                return div();
+   305	            }
+   306	            // The settings row keeps its title and description chrome while the
+   307	            // catalog is loading or the default is not advertised; only the
+   308	            // control fallback carries the state copy.
+   309	            let fallback = self.t(if self.catalog.is_none() {
+   310	                "loading"
+   311	            } else {
+   312	                "unavailable"
+   313	            });
+   314	            return div()
+   315	                .flex()
+   316	                .justify_between()
+   317	                .items_center()
+   318	                .gap(px(8.))
+   319	                .py(px(16.))
+   320	                .border_b(px(0.5))
+   321	                .border_color(p.alias_border_l2)
+   322	                .child(
+   323	                    div()
+   324	                        .flex_1()
+   325	                        .min_w_0()
+   326	                        .flex()
+   327	                        .flex_col()
+   328	                        .gap(px(4.))
+   329	                        .pr(px(48.))
+   330	                        .child(
+   331	                            truncated(self.t("title"))
+   332	                                .text_size(px(14.))
+   333	                                .line_height(px(22.))
+   334	                                .text_color(p.alias_label_primary),
+   335	                        )
+   336	                        .child(
+   337	                            truncated(self.t("description"))
+   338	                                .text_color(p.alias_label_tertiary)
+   339	                                .text_size(px(12.))
+   340	                                .line_height(px(18.)),
+   341	                        ),
+   342	                )
+   343	                .child(
+   344	                    div()
+   345	                        .flex()
+   346	                        .h(px(36.))
+   347	                        .items_center()
+   348	                        .gap(px(12.))
+   349	                        .px(px(14.))
+   350	                        .rounded(px(12.))
+   351	                        .bg(p.alias_bg_module_platform)
+   352	                        .text_size(px(14.))
+   353	                        .line_height(px(22.))
+   354	                        .text_color(p.alias_label_dimmed)
+   355	                        .child(fallback)
+   356	                        .child(icon("chevron-down-outline").size(14.)),
+   357	                );
+   358	        };
+   359	        // A pending session submission supplies only the trigger label while
+   360	        // the picked value remains advertised; settings use authoritative
+   361	        // revisioned state and never optimistically relabel.
+   362	        let selected = if matches!(self.surface, Surface::Session { .. }) {
+   363	            self.pending
+   364	                .as_ref()
+   365	                .filter(|pending| session_catalog_contains(self.catalog.as_ref(), &pending.preset))
+   366	                .map_or(choices.current(), |pending| pending.preset.as_str())
+   367	        } else {
+   368	            choices.current()
+   369	        };
+   370	        let options = choices.options();
+   371	        let initial = Preset {
+   372	            value: selected.into(),
+   373	            name: selected.into(),
+   374	            description: None,
+   375	        };
+   376	        let current = options
+   377	            .iter()
+   378	            .find(|preset| preset.value == selected)
+   379	            .unwrap_or(&initial);
+   380	        let trigger_description = if matches!(self.surface, Surface::Session { .. }) {
+   381	            if current.value == AUTO_REVIEW {
+   382	                Some(self.t("auto.description").to_owned())
+   383	            } else {
+   384	                current.description.clone()
+   385	            }
+   386	        } else {
+   387	            None
+   388	        };
+   389	        let trigger_glyph = permission_glyph(
+   390	            &current.value,
+   391	            PermissionGlyphSurface::Trigger,
+   392	            16.,
+   393	            p.alias_label_secondary.into(),
+   394	        );
+   395	        let has_trigger_glyph = trigger_glyph.is_some();
+   396	        let compact = matches!(self.surface, Surface::Session { compact: true, .. });
+   397	        let trigger = if matches!(self.surface, Surface::Settings { .. }) {
+   398	            // Settings `.selector` pill: taller module-platform control with
+   399	            // symmetric padding and no permission glyph.
+   400	            div()
+   401	                .flex()
+   402	                .h(px(36.))
+   403	                .min_w_0()
+   404	                .items_center()
+   405	                .gap(px(12.))
+   406	                .px(px(14.))
+   407	                .rounded(px(12.))
+   408	                .bg(p.alias_bg_module_platform)
+   409	                .text_size(px(14.))
+   410	                .line_height(px(22.))
+   411	                .text_color(p.alias_label_primary)
+   412	                .child(truncated(self.label(current)))
+   413	                .child(icon("chevron-down-outline").size(14.))
+   414	        } else {
+   415	            div()
+   416	                .flex()
+   417	                .h(px(28.))
+   418	                .max_w(px(220.))
+   419	                .min_w_0()
+   420	                .items_center()
+   421	                .gap(px(4.))
+   422	                .pl(px(12.))
+   423	                .pr(px(4.))
+   424	                .rounded(px(8.))
+   425	                .text_size(px(13.))
+   426	                .line_height(px(20.))
+   427	                .font_weight(FontWeight::MEDIUM)
+   428	                .text_color(p.alias_label_secondary)
+   429	                .children(trigger_glyph)
+   430	                .when(!has_trigger_glyph || !compact, |row| {
+   431	                    row.child(truncated(self.label(current)))
+   432	                })
+
+-- rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:593-835 at 4265dcaee0524760e053106a80a1dab890e3831f
+   593	        if let Some((_, gate, checked)) = self.confirmation {
+   594	            let prefix = gate.translation_prefix();
+   595	            let viewport = window.viewport_size();
+   596	            let overlay_width = f32::from(viewport.width);
+   597	            let overlay_height = f32::from(viewport.height);
+   598	            let card_max_width = (overlay_width - 48.).max(0.);
+   599	            let card_max_height = (overlay_height - 48.).max(0.);
+   600	            let transparent = dsh_ui_prelude::gpui::transparent_black();
+   601	            let checkbox = self.modal_action(
+   602	                div()
+   603	                    .flex()
+   604	                    .items_start()
+   605	                    .gap(px(6.))
+   606	                    .mt(px(16.))
+   607	                    .text_size(px(14.))
+   608	                    .line_height(px(20.))
+   609	                    .text_color(p.alias_label_secondary)
+   610	                    .child(
+   611	                        div()
+   612	                            .size(px(14.))
+   613	                            .mt(px(3.))
+   614	                            .flex_none()
+   615	                            .flex()
+   616	                            .items_center()
+   617	                            .justify_center()
+   618	                            .border(px(0.5))
+   619	                            .border_color(if checked {
+   620	                                p.alias_button_primary_fill
+   621	                            } else {
+   622	                                p.alias_border_l4
+   623	                            })
+   624	                            .rounded(px(4.))
+   625	                            .bg(if checked {
+   626	                                p.alias_button_primary_fill
+   627	                            } else {
+   628	                                p.alias_bg_layer_1
+   629	                            })
+   630	                            .when(checked, |box_| {
+   631	                                box_.child(
+   632	                                    div()
+   633	                                        .text_color(p.alias_label_primary_foreground)
+   634	                                        .child(icon("check-outline").size(12.)),
+   635	                                )
+   636	                            }),
+   637	                    )
+   638	                    .child(self.t(&format!("{prefix}.acknowledge"))),
+   639	                "permission-acknowledge",
+   640	                Action::Acknowledge,
+   641	                !choices.writable,
+   642	                transparent,
+   643	                transparent,
+   644	                cx,
+   645	            );
+   646	            let cancel = self.modal_action(
+   647	                div()
+   648	                    .flex()
+   649	                    .h(px(36.))
+   650	                    .min_w(px(72.))
+   651	                    .items_center()
+   652	                    .justify_center()
+   653	                    .gap(px(4.))
+   654	                    .px(px(14.))
+   655	                    .rounded(px(12.))
+   656	                    .border(px(0.5))
+   657	                    .border_color(p.alias_border_l3)
+   658	                    .text_size(px(14.))
+   659	                    .line_height(px(22.))
+   660	                    .text_color(p.alias_label_primary)
+   661	                    .child(self.t("confirm.cancel")),
+   662	                "permission-cancel",
+   663	                Action::Dismiss,
+   664	                false,
+   665	                p.alias_interactive_bg_hover.into(),
+   666	                p.alias_interactive_bg_active.into(),
+   667	                cx,
+   668	            );
+   669	            let enable = self.modal_action(
+   670	                div()
+   671	                    .flex()
+   672	                    .h(px(36.))
+   673	                    .min_w(px(136.))
+   674	                    .items_center()
+   675	                    .justify_center()
+   676	                    .gap(px(4.))
+   677	                    .px(px(14.))
+   678	                    .rounded(px(12.))
+   679	                    .bg(p.alias_button_primary_fill)
+   680	                    .text_size(px(14.))
+   681	                    .line_height(px(22.))
+   682	                    .text_color(p.alias_label_primary_foreground)
+   683	                    .child(self.t(&format!("{prefix}.enable"))),
+   684	                "permission-enable",
+   685	                Action::Confirm,
+   686	                !checked || !choices.writable,
+   687	                p.alias_button_primary_hover.into(),
+   688	                p.alias_button_primary_hover.into(),
+   689	                cx,
+   690	            );
+   691	            let card = div()
+   692	                .id("permission-risk-dialog")
+   693	                .w(px(440.))
+   694	                .max_w(px(card_max_width))
+   695	                .max_h(px(card_max_height))
+   696	                .overflow_hidden()
+   697	                .rounded(px(28.))
+   698	                .bg(p.alias_bg_layer_2)
+   699	                .shadow(modal_shadow)
+   700	                .flex()
+   701	                .flex_col()
+   702	                .gap(px(20.))
+   703	                .pb(px(24.))
+   704	                .occlude()
+   705	                .on_click(|_, _, cx| cx.stop_propagation())
+   706	                .child(
+   707	                    div()
+   708	                        .flex()
+   709	                        .flex_col()
+   710	                        .child(
+   711	                            div()
+   712	                                .flex()
+   713	                                .items_center()
+   714	                                .justify_between()
+   715	                                .gap(px(8.))
+   716	                                .pt(px(22.))
+   717	                                .px(px(24.))
+   718	                                .pb(px(12.))
+   719	                                .child(
+   720	                                    div()
+   721	                                        .flex()
+   722	                                        .items_start()
+   723	                                        .gap(px(8.))
+   724	                                        .text_size(px(16.))
+   725	                                        .line_height(px(24.))
+   726	                                        .font_weight(FontWeight::MEDIUM)
+   727	                                        .text_color(p.alias_label_primary)
+   728	                                        .child(
+   729	                                            div()
+   730	                                                .flex_none()
+   731	                                                .pt(px(3.))
+   732	                                                .text_color(p.alias_state_warn_primary)
+   733	                                                .child(icon("warning-outline").size(18.)),
+   734	                                        )
+   735	                                        .child(self.t(&format!("{prefix}.title"))),
+   736	                                )
+   737	                                .child(
+   738	                                    self.control(
+   739	                                        div()
+   740	                                            .size(px(28.))
+   741	                                            .flex_none()
+   742	                                            .flex()
+   743	                                            .items_center()
+   744	                                            .justify_center()
+   745	                                            .rounded(px(8.))
+   746	                                            .text_color(p.alias_label_secondary)
+   747	                                            .child(icon("close-outline").size(14.)),
+   748	                                        "permission-close",
+   749	                                        Action::Dismiss,
+   750	                                        false,
+   751	                                        cx,
+   752	                                    ),
+   753	                                ),
+   754	                        )
+   755	                        .child(
+   756	                            div()
+   757	                                .flex()
+   758	                                .flex_col()
+   759	                                .min_w_0()
+   760	                                .px(px(24.))
+   761	                                .child(
+   762	                                    div()
+   763	                                        .text_size(px(14.))
+   764	                                        .line_height(px(22.))
+   765	                                        .text_color(p.alias_label_secondary)
+   766	                                        .child(self.t(&format!("{prefix}.description"))),
+   767	                                )
+   768	                                .child(checkbox),
+   769	                        ),
+   770	                )
+   771	                .child(
+   772	                    div()
+   773	                        .flex()
+   774	                        .items_center()
+   775	                        .justify_end()
+   776	                        .gap(px(8.))
+   777	                        .px(px(24.))
+   778	                        .child(cancel)
+   779	                        .child(enable),
+   780	                );
+   781	            let overlay = div()
+   782	                .id("permission-risk-overlay")
+   783	                .relative()
+   784	                .w(px(overlay_width))
+   785	                .h(px(overlay_height))
+   786	                .flex()
+   787	                .items_center()
+   788	                .justify_center()
+   789	                .p(px(24.))
+   790	                .bg(p.alias_bg_mask_1)
+   791	                .occlude()
+   792	                .on_click(cx.listener(|this, _, window, cx| {
+   793	                    this.perform(Action::Dismiss, window, cx);
+   794	                }))
+   795	                .child(card);
+   796	            shell = shell.child(
+   797	                deferred(anchored().position(point(px(0.), px(0.))).child(overlay))
+   798	                    .with_priority(1000),
+   799	            );
+   800	        }
+   801	        let row = div().child(shell);
+   802	        if matches!(self.surface, Surface::Settings { .. }) {
+   803	            div()
+   804	                .flex()
+   805	                .justify_between()
+   806	                .items_center()
+   807	                .gap(px(8.))
+   808	                .py(px(16.))
+   809	                .border_b(px(0.5))
+   810	                .border_color(p.alias_border_l2)
+   811	                .child(
+   812	                    div()
+   813	                        .flex_1()
+   814	                        .min_w_0()
+   815	                        .flex()
+   816	                        .flex_col()
+   817	                        .gap(px(4.))
+   818	                        .pr(px(48.))
+   819	                        .child(
+   820	                            truncated(self.t("title"))
+   821	                                .text_size(px(14.))
+   822	                                .line_height(px(22.))
+   823	                                .text_color(p.alias_label_primary),
+   824	                        )
+   825	                        .child(
+   826	                            truncated(self.t("description"))
+   827	                                .text_color(p.alias_label_tertiary)
+   828	                                .text_size(px(12.))
+   829	                                .line_height(px(18.)),
+   830	                        ),
+   831	                )
+   832	                .child(row)
+   833	        } else {
+   834	            row
+   835	        }

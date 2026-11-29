@@ -1,0 +1,6 @@
+{
+  "status": "blocked",
+  "reason": "runtime lock held",
+  "owner": "lane=hero-session-list-visual pid=32468 token=1795960969091097000\nacquired=2026-11-29T14:04:17.853806Z\n",
+  "utc": "2026-11-29T14:04:43.246381Z"
+}

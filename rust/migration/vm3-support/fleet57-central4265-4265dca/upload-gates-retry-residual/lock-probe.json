@@ -1,0 +1,33 @@
+{
+  "lock": "/tmp/dsh57-runtime-lock",
+  "probe_at": "2026-11-29T13:46:25.881975Z",
+  "lane": "upload-gates-retry-residual",
+  "pid": 94573,
+  "acquired": false,
+  "owner": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n",
+  "entries": [
+    "owner",
+    "pid"
+  ],
+  "additional_observations": [
+    {
+      "probe_at": "2026-11-29T13:47:12.695207Z",
+      "attempt": "atomic mkdir",
+      "lane": "upload-gates-retry-residual",
+      "pid": 750,
+      "acquired": false,
+      "error": "FileExistsError",
+      "owner_after": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n"
+    },
+    {
+      "probe_at": "2026-11-29T13:49:28.184197Z",
+      "attempt": "atomic mkdir",
+      "lane": "upload-gates-retry-residual",
+      "pid": 75702,
+      "acquired": false,
+      "error": "FileExistsError",
+      "owner_after": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n"
+    }
+  ],
+  "action": "no launch; no lock removal"
+}

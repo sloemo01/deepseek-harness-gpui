@@ -1,0 +1,33 @@
+{
+  "endpoint": "pluginManager/listPlugins",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "b-relaunch_plugins",
+    "method": "pluginManager/listPlugins",
+    "payload": {
+      "args": {}
+    }
+  },
+  "started_at": "2026-11-29T14:05:04.090267Z",
+  "finished_at": "2026-11-29T14:05:04.090676Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "377",
+    "date": "Sun, 29 Nov 2026 14:05:04 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"b-relaunch_plugins\",\"result\":{\"ok\":false,\"error\":{\"code\":\"plugin-manager/operation-error\",\"message\":\"listPlugins: dsh: cannot resolve profile bundle \\\"@deepseek-ai/dsh-base\\\" from the dsh installation or /tmp/dsh57-plugin-runtime-fa0es7q9/project; run 'dsh plugin --profile project install' if its dependency is not installed\",\"details\":{}}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "b-relaunch_plugins",
+    "result": {
+      "ok": false,
+      "error": {
+        "code": "plugin-manager/operation-error",
+        "message": "listPlugins: dsh: cannot resolve profile bundle \"@deepseek-ai/dsh-base\" from the dsh installation or /tmp/dsh57-plugin-runtime-fa0es7q9/project; run 'dsh plugin --profile project install' if its dependency is not installed",
+        "details": {}
+      }
+    }
+  }
+}

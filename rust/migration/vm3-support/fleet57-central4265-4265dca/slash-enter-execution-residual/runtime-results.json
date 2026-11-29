@@ -1,0 +1,32 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+    "candidate_commit_matches": true,
+    "manifest_mtime": "2026-11-29T13:44:49.457772+00:00",
+    "manifest_sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+    "manifest_size": 60634464,
+    "mtime_epoch": 1795959889.4577725,
+    "mtime_local": "2026-11-29T05:44:49.457772",
+    "path": "/Users/devin/dsh-fleet57-runtime/dsh",
+    "sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+    "sha256_matches": true,
+    "size": 60634464,
+    "size_matches": true
+  },
+  "finished_utc": "2026-11-29T13:51:36.961951Z",
+  "lock_observations": [
+    {
+      "action": "runtime_lock_observed",
+      "owner": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n",
+      "utc": "2026-11-29T13:47:34.278614Z"
+    }
+  ],
+  "lock_ownership": "never acquired by this lane; no dsh/dsh-gui/app process was launched; no screenshot was taken",
+  "lock_path": "/tmp/dsh57-runtime-lock",
+  "lock_wait": "approximately 240 seconds; probe was terminated while still waiting because static exact-source evidence is decisive and the lane runtime budget expired",
+  "probe_kind": "desktop-host-unary-command-plane",
+  "probe_script_launch_utc": "2026-11-29T13:47:34Z (stdout/stderr file creation timestamp; resolution 1s)",
+  "runtime_status": "blocked-shared-runtime-lock-active-no-process-launched",
+  "started_utc": "2026-11-29T13:47:34Z",
+  "temp_cleanup": "/tmp/dsh57-slash-enter-runtime removed after probe termination"
+}

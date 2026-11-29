@@ -1,0 +1,71 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "status": "fail",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fleet56_baseline_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/bash-jobs-lifecycle-residual",
+  "defect_count": 12,
+  "defect_ids": [
+    "HEADLESS-PROFILE-TOOLS-ABSENT",
+    "JOBS-OWNER-REGISTRY-CAPTURE",
+    "BASH-SCHEMA-RESIDUAL-MISMATCH",
+    "BASH-BG-ACK-TEXT",
+    "BASH-CWD-PROJECTION",
+    "BASH-ENV-BUILTINS",
+    "BASH-SPILL-LOSS",
+    "JOBS-OUTPUT-CONCURRENCY",
+    "JOBS-WAITER-LEAK",
+    "JOBS-ERROR-IDENTITY",
+    "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "PROC-KILL-ESCALATION"
+  ],
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "binary_verification": "manifest exact; dsh and dsh-gpui sha256/size matched at 2026-11-29T13:46:15.352337Z",
+  "runtime": {
+    "status": "completed",
+    "lock_acquired_at": "2026-11-29T14:06:44.193541Z",
+    "lock_released_at": "2026-11-29T14:08:30.470237Z",
+    "headless_launch_at": "2026-11-29T14:06:44.194103Z",
+    "headless_exit_at": "2026-11-29T14:07:54.288015Z",
+    "desktop_probe_launch_at": "2026-11-29T14:07:56.630318Z",
+    "desktop_probe_exit_at": "2026-11-29T14:08:30.465857Z",
+    "production_headless": {
+      "session_id": "session-5cd2bac7-e90f-4184-8167-883151b453b0",
+      "request_header_has_tools_key": false,
+      "tool_call_events": 0,
+      "tool_result_events": 0,
+      "final_assistant_text": "I don\u2019t have access to a bash tool in this environment, so I couldn\u2019t run the command or obtain a tool result."
+    },
+    "controlled_desktop": {
+      "session_id": "session-c8ebfc66-9c7a-4bd0-ac8a-0ac6c901656c",
+      "tool_count": 41,
+      "required_tools_present": {
+        "bash": true,
+        "job_output": true,
+        "job_list": true,
+        "job_kill": true
+      },
+      "background_start_owner_not_live_count": 2,
+      "completion_notice_count": 0,
+      "unknown_job_results_count": 4,
+      "process_tree_probe": {
+        "at": "2026-11-29T14:08:27.494506Z",
+        "ps_sleep_987654": ""
+      }
+    },
+    "screenshot_time": null,
+    "screenshot_note": "No GUI screenshot was produced; lane evidence is durable/session JSON, request headers, tool results, logs, and process state."
+  },
+  "schema_change": "changed/partially fixed: exact timeout and run_in_background descriptions plus open advertised parameter root confirmed at runtime; residual exitCode integer mismatch and closed executor-side validation remain",
+  "fleet45_overlap_counts": {
+    "residual": 9,
+    "fixed-with-residual-successor": 2,
+    "fixed": 3,
+    "new": 0,
+    "stale": 0
+  },
+  "summary": "Fail: fresh runtime confirms production headless exposes no tools and controlled desktop background-job starts fail JOB_OWNER_NOT_LIVE; schema is partially fixed but 12 lifecycle defects remain counted.",
+  "matrix_file": "matrix.json",
+  "evidence_file": "evidence.md"
+}

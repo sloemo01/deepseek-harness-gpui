@@ -1,0 +1,39 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "command": "git diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/api/session-controller/src/units/u002/composer.rs rust/crates/api/session-controller/src/units/u002/mod.rs rust/crates/api/session-controller/src/units/u002/projection_publication.rs",
+  "files": [
+    {
+      "byte_identical_to_fleet56": true,
+      "candidate_lines": 2865,
+      "candidate_object": "9ec739e710503c2fbc5a7745af71a2581d96ba32",
+      "candidate_sha256": "94fd1f28c46f2624bfc764d6ffdff09f03e40667acaf5369ce93fc1da46a5173",
+      "fleet56_lines": 2865,
+      "fleet56_object": "9ec739e710503c2fbc5a7745af71a2581d96ba32",
+      "fleet56_sha256": "94fd1f28c46f2624bfc764d6ffdff09f03e40667acaf5369ce93fc1da46a5173",
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs"
+    },
+    {
+      "byte_identical_to_fleet56": true,
+      "candidate_lines": 31,
+      "candidate_object": "8679cf066976d6473c603f69736cf880ce2bd629",
+      "candidate_sha256": "5b446563ae6aaf4526ebd20223cd04da3f492fb907eb3fa27c73feafb9775d23",
+      "fleet56_lines": 31,
+      "fleet56_object": "8679cf066976d6473c603f69736cf880ce2bd629",
+      "fleet56_sha256": "5b446563ae6aaf4526ebd20223cd04da3f492fb907eb3fa27c73feafb9775d23",
+      "path": "rust/crates/api/session-controller/src/units/u002/mod.rs"
+    },
+    {
+      "byte_identical_to_fleet56": false,
+      "candidate_lines": 581,
+      "candidate_object": "6a8ae2ec857b226d702ec6daf08e78a920fd16ae",
+      "candidate_sha256": "d79cca84ea6898115f9d3bad67fd1b66a4c6706a04eea32fa22fab34cd94d452",
+      "fleet56_lines": 580,
+      "fleet56_object": "4b0750c85500f182e143280bf1cabda45e6a2230",
+      "fleet56_sha256": "8b42e740b0e0486d08760c0885d04c8d0c840504411864cbd5a261425eb22d27",
+      "path": "rust/crates/api/session-controller/src/units/u002/projection_publication.rs"
+    }
+  ],
+  "generated_at": "2026-11-29T13:51:09.826971Z",
+  "immediate_baseline_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "interpretation": "u002 composer.rs and mod.rs are byte-identical to fleet56. projection_publication.rs changes only a test expectation list by adding title; no prompt acceptance, echo retirement, upload ownership, or serialization control flow changes."
+}

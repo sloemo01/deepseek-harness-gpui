@@ -1,0 +1,13 @@
+Exact candidate source references (commit 4265dcaee0524760e053106a80a1dab890e3831f):
+- rust/apps/dsh-gpui/src/main.rs:8646-8663 constructs WelcomeNotice/WelcomeOverlay; line 8653 still hardcodes reduce_motion: false.
+- rust/apps/dsh-gpui/src/main.rs:8795-8807 gates coordinate_settings_onboarding on runtime.sessions.is_some_and(...) before evaluating list phase/blank hero.
+- rust/apps/dsh-gpui/src/main.rs:20960-20968 mounts the onboarding entity above shell content; no separate shell root-inert integration is present.
+- rust/apps/dsh-gpui/src/main.rs:21398-21435 initializes the default Workspace/creates or connects a Session before runtime.sessions is installed.
+- rust/apps/dsh-gpui/src/main.rs:9343-9348 shortcut_modal reports account overlay/settings only, not welcome-notice.
+- rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-101 defines is_visible(); main.rs has zero is_visible() uses.
+- rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:150-190 handles Tab/Enter/Space/Escape/scroll keys locally and stops propagation.
+- rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-330 implements the 600px scrolling card, exact copy slots, mask, occlusion, and animation.
+- rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325 contains the exact English Preview Notice literals.
+- rust/apps/dsh/src/config.rs:272 recognizes -V/--version before the app boundary.
+- rust/apps/dsh/src/main.rs:50 prints dsh_runtime_version().
+- rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:184-189 implements dsh_runtime_version; unlike the oracle manifest read, it accepts any non-empty DSH_RUNTIME_VERSION environment override.

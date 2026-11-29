@@ -1,0 +1,8 @@
+{"observed_at":"2026-11-29T13:45:42Z","owner":"file-rwe-tools-residual","pid":91684,"event":"owner_acquired_before_this_lane_runtime_attempt"}
+{"observed_at":"2026-11-29T13:46:28Z","owner":"file-rwe-tools-residual","pid":91684,"event":"this_lane_binary_verified_and_lock_wait_started"}
+{"observed_at":"2026-11-29T13:52:02Z","owner":"file-rwe-tools-residual","pid":91684,"event":"owner_released_according_to_its_runtime_evidence"}
+{"observed_at":"2026-11-29T13:52:02Z","owner":"commands-compact-export-feedback-residual","pid":94060,"event":"another_lane_acquired_lock_before_this_lane"}
+{"observed_at":"2026-11-29T13:52:22Z","owner":"memory-payload-node-attribution","pid":52060,"event":"another_lane_acquired_lock_before_this_lane"}
+{"observed_at":"2026-11-29T13:55:02Z","owner":"workspace-relaunch-autoselect-rpc","pid":87784,"event":"another_lane_acquired_lock_before_this_lane"}
+{"observed_at":"2026-11-29T13:56:28Z","owner":"workspace-relaunch-autoselect-rpc","pid":87784,"event":"this_lane_lock_wait_timed_out_after_600_seconds; no_process_launched"}
+{"observed_at":"2026-11-29T13:57:58Z","owner":"memory-base-light","pid":20398,"event":"post_timeout_observation_lock_still_contended_by_other_lanes"}

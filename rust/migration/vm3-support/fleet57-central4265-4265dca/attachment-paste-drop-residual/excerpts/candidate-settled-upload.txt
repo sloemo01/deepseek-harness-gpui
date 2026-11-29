@@ -1,0 +1,27 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f
+# rust/apps/dsh-gpui/src/main.rs:7178-7202
+7178:             "composer-attachment/settled" => {
+7179:                 if let Ok(value) = event.result {
+7180:                     let id = value.get("id").and_then(Value::as_str).unwrap_or("");
+7181:                     if let Some(attachment) = self
+7182:                         .composer_attachments
+7183:                         .iter_mut()
+7184:                         .find(|attachment| attachment.id == id)
+7185:                     {
+7186:                         attachment.uploading = false;
+7187:                         attachment.progress = None;
+7188:                         if let Some(receipt) = value.get("receiptId").and_then(Value::as_str) {
+7189:                             attachment.receipt_id = Some(receipt.to_owned());
+7190:                             attachment.failure = None;
+7191:                         } else {
+7192:                             attachment.failure = value
+7193:                                 .get("error")
+7194:                                 .and_then(Value::as_str)
+7195:                                 .map(str::to_owned)
+7196:                                 .or_else(|| Some("Upload failed".to_owned()));
+7197:                         }
+7198:                     }
+7199:                     self.sync_composer_attachment_view(cx);
+7200:                 }
+7201:             }
+7202:             "settings/describe" => self.finish_settings_describe(

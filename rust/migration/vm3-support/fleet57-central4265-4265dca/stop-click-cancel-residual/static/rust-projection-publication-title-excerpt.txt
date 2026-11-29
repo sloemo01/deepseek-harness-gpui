@@ -1,0 +1,46 @@
+   455	            cwd: None,
+   456	            parent_session: None,
+   457	            origin: None,
+   458	            delegation_depth: None,
+   459	            agent_preset: None,
+   460	        }
+   461	    }
+   462	
+   463	    fn input(kind: &str, data: Value) -> SessionEventInput {
+   464	        SessionEventInput {
+   465	            kind: kind.to_owned(),
+   466	            data,
+   467	            surface_op: Some(json!("append")),
+   468	            source_event_seqs: None,
+   469	            ignorable: None,
+   470	            time: Some(2_000),
+   471	        }
+   472	    }
+   473	
+   474	    #[test]
+   475	    fn shipped_composition_registers_all_publication_folds() {
+   476	        let runtime = SessionProjectionRuntime::new();
+   477	        let keys = register_shipped_projection_units(runtime.as_ref()).expect("register");
+   478	        assert_eq!(
+   479	            keys,
+   480	            vec![
+   481	                "workingDirectory",
+   482	                "todos",
+   483	                "turnOutline",
+   484	                "sessionStats",
+   485	                "timeline",
+   486	                "tokenMeasurement",
+   487	                "tokenUsage",
+   488	                "contextPressure",
+   489	                "contextBreakdown",
+   490	                "sessionListMetadata",
+   491	                "title",
+   492	                "modelSelection"
+   493	            ]
+   494	        );
+   495	    }
+   496	
+   497	    #[test]
+   498	    fn control_baseline_and_frames_publish_registered_projection_values() {
+   499	        let runtime = SessionProjectionRuntime::new();
+   500	        register_shipped_projection_units(runtime.as_ref()).expect("register");

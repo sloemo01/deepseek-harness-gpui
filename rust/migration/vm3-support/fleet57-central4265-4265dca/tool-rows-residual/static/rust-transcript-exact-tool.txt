@@ -1,0 +1,50 @@
+  1638	fn exact_tool_block(
+  1639	    seq: u64,
+  1640	    call_id: &str,
+  1641	    name: &str,
+  1642	    phase: &str,
+  1643	    args_raw: &str,
+  1644	    result_content: &[serde_json::Value],
+  1645	    is_error: bool,
+  1646	    metadata: Option<&str>,
+  1647	) -> ExactToolCallBlock {
+  1648	    let durable_seq = (seq / 1024) as i64;
+  1649	    if phase == "result" {
+  1650	        ExactToolCallBlock::Result(ToolResultNode {
+  1651	            kind: "tool-result".into(),
+  1652	            seq: durable_seq,
+  1653	            time: durable_seq,
+  1654	            call_id: call_id.into(),
+  1655	            parent_call_id: None,
+  1656	            name: name.into(),
+  1657	            args: ToolArgs::from_text(args_raw),
+  1658	            call: Some(ToolCallHead {
+  1659	                name: name.into(),
+  1660	                args_raw: args_raw.into(),
+  1661	            }),
+  1662	            call_time: Some(durable_seq),
+  1663	            content: result_content
+  1664	                .iter()
+  1665	                .filter_map(ToolContentBlock::from_value)
+  1666	                .collect(),
+  1667	            is_error,
+  1668	            error: exact_error_from_metadata(metadata),
+  1669	            meta: exact_meta_from_metadata(metadata),
+  1670	            sub_calls: Vec::new(),
+  1671	        })
+  1672	    } else {
+  1673	        ExactToolCallBlock::Running(RunningToolCall {
+  1674	            phase: if phase == "preparing" {
+  1675	                RunningPhase::Preparing
+  1676	            } else {
+  1677	                RunningPhase::Start
+  1678	            },
+  1679	            call_id: call_id.into(),
+  1680	            parent_call_id: None,
+  1681	            name: name.into(),
+  1682	            args: ToolArgs::streaming(args_raw),
+  1683	            args_raw: Some(args_raw.into()),
+  1684	            sub_calls: Vec::new(),
+  1685	        })
+  1686	    }
+  1687	}

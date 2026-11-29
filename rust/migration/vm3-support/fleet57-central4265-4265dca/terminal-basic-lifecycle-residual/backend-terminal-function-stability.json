@@ -1,0 +1,80 @@
+{
+  "generated_at": "2026-11-29T13:57:49.055536Z",
+  "path": "rust/apps/web/src/backend.rs",
+  "old_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "functions": {
+    "async fn terminal_environment": {
+      "fleet56_sha256": "7713b7fac5f19dada3988f6aa6fb480b82caf27e81fc8eb14c8c380cebf647b4",
+      "candidate_sha256": "7713b7fac5f19dada3988f6aa6fb480b82caf27e81fc8eb14c8c380cebf647b4",
+      "byte_identical_after_line_shift": true,
+      "fleet56_lines": 11,
+      "candidate_lines": 11,
+      "candidate_start_line": 3539
+    },
+    "async fn terminal_shells": {
+      "fleet56_sha256": "037b03a753855aad10e7c82d31c2e4d6cd01db2e5fbaef3666f291a6a5d8caf3",
+      "candidate_sha256": "037b03a753855aad10e7c82d31c2e4d6cd01db2e5fbaef3666f291a6a5d8caf3",
+      "byte_identical_after_line_shift": true,
+      "fleet56_lines": 10,
+      "candidate_lines": 10,
+      "candidate_start_line": 3551
+    },
+    "async fn terminal_list": {
+      "fleet56_sha256": "fa4aec9a5b7b178ff2e76a2d664a9d17c178d5dc12ba5720544686672e03d7e4",
+      "candidate_sha256": "fa4aec9a5b7b178ff2e76a2d664a9d17c178d5dc12ba5720544686672e03d7e4",
+      "byte_identical_after_line_shift": true,
+      "fleet56_lines": 3,
+      "candidate_lines": 3,
+      "candidate_start_line": 3562
+    },
+    "async fn terminal_create": {
+      "fleet56_sha256": "4e4bc50ce01bb66f4376e4ef0386852b38e9f519e65baeb6aae0e78b30b07b37",
+      "candidate_sha256": "4e4bc50ce01bb66f4376e4ef0386852b38e9f519e65baeb6aae0e78b30b07b37",
+      "byte_identical_after_line_shift": true,
+      "fleet56_lines": 13,
+      "candidate_lines": 13,
+      "candidate_start_line": 3566
+    },
+    "async fn terminal_rename": {
+      "fleet56_sha256": "3c7c38467a9d468fd9da451b08703354abfa951b024e38de7a6e59fc25f4938a",
+      "candidate_sha256": "3c7c38467a9d468fd9da451b08703354abfa951b024e38de7a6e59fc25f4938a",
+      "byte_identical_after_line_shift": true,
+      "fleet56_lines": 11,
+      "candidate_lines": 11,
+      "candidate_start_line": 3580
+    },
+    "async fn terminal_close": {
+      "fleet56_sha256": "037b8ae2945c580c9e76c102b35e8ef05705ddecadb0add1a3a49956ade1c095",
+      "candidate_sha256": "037b8ae2945c580c9e76c102b35e8ef05705ddecadb0add1a3a49956ade1c095",
+      "byte_identical_after_line_shift": true,
+      "fleet56_lines": 7,
+      "candidate_lines": 7,
+      "candidate_start_line": 3592
+    },
+    "fn terminal_watch_stream": {
+      "fleet56_sha256": "c49dc5197e7946d149efc5a4cc2d467bf25df5a6aa6d6fe94a1ab5de9fe32331",
+      "candidate_sha256": "c49dc5197e7946d149efc5a4cc2d467bf25df5a6aa6d6fe94a1ab5de9fe32331",
+      "byte_identical_after_line_shift": true,
+      "fleet56_lines": 14,
+      "candidate_lines": 14,
+      "candidate_start_line": 3600
+    },
+    "fn terminal_retain_stream": {
+      "fleet56_sha256": "aeadec1df19127a3463ab3f957d4b7d922cd8d10784600f4fe40387f5e01e391",
+      "candidate_sha256": "aeadec1df19127a3463ab3f957d4b7d922cd8d10784600f4fe40387f5e01e391",
+      "byte_identical_after_line_shift": true,
+      "fleet56_lines": 20,
+      "candidate_lines": 20,
+      "candidate_start_line": 3615
+    },
+    "async fn terminal_attach_stream": {
+      "fleet56_sha256": "705975cf55b35da8fb696122910b6a939ed6f775da27c70f08da02a3ad47bf4e",
+      "candidate_sha256": "705975cf55b35da8fb696122910b6a939ed6f775da27c70f08da02a3ad47bf4e",
+      "byte_identical_after_line_shift": true,
+      "fleet56_lines": 58,
+      "candidate_lines": 58,
+      "candidate_start_line": 3636
+    }
+  }
+}

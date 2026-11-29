@@ -1,0 +1,71 @@
+632:                                cx.emit(AttachmentEvent::Retry(retry_id.clone()));
+633:                            },
+634:                        ))
+635:                    } else {
+636:                        body
+637:                    }
+638:                });
+639:        }
+640:        if let Upload::Loading(progress) = item.upload {
+641:            let horizontal = if item.image { 8. } else { 12. };
+642:            let bottom = if item.image { 6. } else { 5. };
+643:            // File cards are fixed at 240px and composer image tiles at 64px, so
+644:            // the track width is a constant of the variant (CSS `left`/`right`).
+645:            let track_width = if item.image {
+646:                64. - 2. * 8.
+647:            } else {
+648:                240. - 2. * 12.
+649:            };
+650:            let bar_color = p.alias_brand_primary;
+651:            let bar: AnyElement = match progress.filter(|value| value.is_finite()) {
+652:                // `progressBar[style]` disables the animation; the bar grows from
+653:                // the track's left edge clamped to [0, 100%].
+654:                Some(value) => div()
+655:                    .h_full()
+656:                    .w(relative(value.clamp(0., 1.)))
+657:                    .rounded(px(1.))
+658:                    .bg(bar_color)
+659:                    .into_any_element(),
+660:                None => {
+661:                    let id: ElementId =
+662:                        ElementId::Name(format!("upload-progress-{}", item.id).into());
+663:                    // FileCard has no reduced-motion rule for its progress bar;
+664:                    // the composer image rule stills the animation (`animation: none`).
+665:                    let animate = !item.image || !self.reduced_motion;
+666:                    indeterminate_progress_bar(
+667:                        id,
+668:                        progress_bar_spec(track_width),
+669:                        animate,
+670:                        bar_color.into(),
+671:                    )
+672:                }
+673:            };
+674:            frame = frame.child(
+675:                div()
+676:                    .absolute()
+677:                    .left(px(horizontal))
+678:                    .right(px(horizontal))
+679:                    .bottom(px(bottom))
+680:                    .h(px(2.))
+681:                    .relative()
+682:                    .overflow_hidden()
+683:                    .rounded(px(1.))
+684:                    .bg(p.specific_file_upload_track)
+685:                    .child(bar),
+686:            );
+687:        }
+688:        if (retry && item.image) || open {
+689:            let label = if retry {
+690:                self.label("file.retry", name)
+691:            } else {
+692:                message(self.locale, "image.openOriginal").into()
+693:            };
+694:            let action_id = item.id.clone();
+695:            frame =
+696:                interactive(frame, label, cx).on_click(cx.listener(move |this, _, window, cx| {
+697:                    if retry {
+698:                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+699:                    } else {
+700:                        this.open(action_id.clone(), window, cx);
+701:                    }
+702:                }));

@@ -1,0 +1,344 @@
+Exact candidate 4265dcaee0524760e053106a80a1dab890e3831f; extracted through git show at 2026-11-29T13:50:24.698075Z
+
+### rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:70-84 — usage output token conversion
+70:             tool_ms: value.tool_ms,
+71:             ttft_ms: value.ttft_ms,
+72:             ttft_steps: value.ttft_steps,
+73:             decode_ms: value.decode_ms,
+74:             decode_tokens: value.decode_tokens,
+75:         }
+76:     }
+77: }
+78: 
+79: fn usage_output_tokens(usage: Option<&Value>) -> Option<u64> {
+80:     let value = usage?.get("outputTokens")?.as_f64()?;
+81:     (value.is_finite() && value >= 0.0).then_some(value as u64)
+82: }
+83: 
+84: /// Fold assistant and tool-result nodes into window-scoped display totals.
+
+### rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:193-239 — browser-row fallback accounting
+193: /// Browser-shell fallback over the same settled window rows the shell renders.
+194: /// Live rows are excluded because the oracle fold reads the settled legacy
+195: /// node window; durable whole-log values still come from `sessionStats`.
+196: pub fn derive_stats_from_browser_rows(rows: &[BrowserTranscriptRow]) -> WindowStats {
+197:     fn tool_wall_ms(call: &crate::browser::BrowserToolCall) -> u64 {
+198:         let mut total = 0u64;
+199:         if let (Some(result_time), Some(call_time)) = (call.result_time, call.call_time) {
+200:             total += nonnegative_ms(result_time - call_time);
+201:         }
+202:         for child in &call.sub_calls {
+203:             total += tool_wall_ms(child);
+204:         }
+205:         total
+206:     }
+207: 
+208:     let mut turns = BTreeSet::new();
+209:     let mut stats = WindowStats::default();
+210:     for row in rows {
+211:         match row {
+212:             BrowserTranscriptRow::Assistant(row) if row.status != "running" => {
+213:                 turns.insert(row.turn);
+214:                 stats.steps += 1;
+215:                 if let Some(timing) = row.timing {
+216:                     if let Some(start) = timing.step_start_time {
+217:                         stats.llm_ms += nonnegative_ms(timing.completed_time - start);
+218:                     }
+219:                     if let (Some(start), Some(first)) =
+220:                         (timing.step_start_time, timing.first_token_time)
+221:                     {
+222:                         stats.ttft_ms += nonnegative_ms(first - start);
+223:                         stats.ttft_steps += 1;
+224:                         if let Some(output_tokens) = usage_output_tokens(row.usage.as_ref()) {
+225:                             stats.decode_ms += nonnegative_ms(timing.completed_time - first);
+226:                             stats.decode_tokens += output_tokens;
+227:                         }
+228:                     }
+229:                 }
+230:             }
+231:             BrowserTranscriptRow::Tool(row) => {
+232:                 stats.tool_ms += tool_wall_ms(&row.call);
+233:             }
+234:             _ => {}
+235:         }
+236:     }
+237:     stats.turns = turns.len() as u64;
+238:     stats
+239: }
+
+### rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:554-590 — stats gesture reducer
+554: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+555: pub enum StatsPillGesture {
+556:     Toggle(StatId),
+557:     Close(StatId),
+558:     CloseAll,
+559: }
+560: 
+561: /// Shell reducer for click, outside-pointer, Escape, and mode transitions.
+562: pub fn apply_stats_pill_gesture(state: &mut ComposerStatsOpen, gesture: StatsPillGesture) {
+563:     match gesture {
+564:         StatsPillGesture::Toggle(stat) => {
+565:             let next = !match stat {
+566:                 StatId::Activity => state.activity,
+567:                 StatId::Usage => state.usage,
+568:             };
+569:             state.activity = false;
+570:             state.usage = false;
+571:             match stat {
+572:                 StatId::Activity => state.activity = next,
+573:                 StatId::Usage => state.usage = next,
+574:             }
+575:         }
+576:         StatsPillGesture::Close(StatId::Activity) => state.activity = false,
+577:         StatsPillGesture::Close(StatId::Usage) => state.usage = false,
+578:         StatsPillGesture::CloseAll => *state = ComposerStatsOpen::default(),
+579:     }
+580: }
+581: 
+582: pub type StatsPillDispatch = Rc<dyn Fn(StatsPillGesture, &mut Window, &mut App)>;
+583: 
+584: struct StatPillTooltip(SharedString);
+585: 
+586: impl Render for StatPillTooltip {
+587:     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+588:         let p = cx.theme().palette;
+589:         div()
+590:             .px(px(7.0))
+
+### rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:695-705 — panel-only outside close
+695:         .bg(p.specific_menu)
+696:         .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+697:         .text_size(px(12.0))
+698:         .line_height(px(18.0))
+699:         .text_color(p.alias_label_secondary)
+700:         .child(title)
+701:         .child(div().h(px(0.5)).mb(px(10.0)).bg(p.alias_border_l1))
+702:         .child(div().flex().flex_col().children(rows))
+703:         .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx))
+704:         .into_any_element();
+705:     deferred(panel).into_any_element()
+
+### rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:780-791 — trigger plain toggle and local Escape
+780:             .focus_ring(cx)
+781:             .hover(move |style| {
+782:                 style
+783:                     .bg(p.alias_interactive_bg_hover)
+784:                     .text_color(p.alias_label_secondary)
+785:             })
+786:             .on_click(move |_, window, cx| click(StatsPillGesture::Toggle(stat), window, cx))
+787:             .on_key_down(move |event, window, cx| {
+788:                 if event.keystroke.key == "escape" {
+789:                     escape(StatsPillGesture::Close(stat), window, cx);
+790:                 }
+791:             });
+
+### rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:27-43 — context occupancy
+27:     pub percent: u64,
+28:     pub used_tokens: u64,
+29:     pub context_window: u64,
+30: }
+31: 
+32: /// Resolve bounded display occupancy from independently updated pressure fields.
+33: pub fn context_occupancy(pressure: Option<ContextPressureProjection>) -> Option<ContextOccupancy> {
+34:     let pressure = pressure?;
+35:     let used_tokens = pressure.projected_tokens.or(pressure.pressure_tokens)?;
+36:     let context_window = pressure.context_window?;
+37:     let percent = if context_window == 0 {
+38:         100
+39:     } else {
+40:         ((used_tokens as f64 / context_window as f64) * 100.0).round() as u64
+41:     };
+42:     Some(ContextOccupancy {
+43:         percent: percent.min(100),
+
+### rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:315-329 — context trigger plain toggle/local Escape
+315:         } else {
+316:             palette.alias_label_tertiary
+317:         })
+318:         .when(state.open, |style| {
+319:             style.bg(palette.alias_interactive_bg_hover)
+320:         })
+321:         .text_size(px(metrics::TRIGGER_FONT_SIZE))
+322:         .line_height(px(metrics::TRIGGER_LINE_HEIGHT))
+323:         .whitespace_nowrap()
+324:         .on_click(move |_, window, cx| toggle(ContextMeterGesture::Toggle, window, cx))
+325:         .on_key_down(move |event, window, cx| {
+326:             if event.keystroke.key == "escape" {
+327:                 close(ContextMeterGesture::Close, window, cx);
+328:             }
+329:         })
+
+### rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:470-480 — context panel-only outside close
+470:             .rounded(px(metrics::PANEL_RADIUS))
+471:             .border(px(0.5))
+472:             .border_color(palette.alias_border_l2)
+473:             .bg(palette.specific_menu)
+474:             .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
+475:             .text_size(px(metrics::PANEL_FONT_SIZE))
+476:             .line_height(px(metrics::PANEL_LINE_HEIGHT))
+477:             .text_color(palette.alias_label_secondary)
+478:             .children(panel_children)
+479:             .on_mouse_down_out(move |_, window, cx| close(ContextMeterGesture::Close, window, cx));
+480:         root = root.child(deferred(panel));
+
+### rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1194-1203 — inputbar context close dispatch
+1194:             let entity = cx.entity();
+1195:             let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+1196:                 let _ = entity.update(cx, |this, cx| {
+1197:                     match gesture {
+1198:                         ContextMeterGesture::Toggle => this.context_meter.toggle(),
+1199:                         ContextMeterGesture::Close => this.context_meter.close(),
+1200:                     }
+1201:                     cx.notify();
+1202:                 });
+1203:             });
+
+### rust/apps/dsh-gpui/src/main.rs:7638-7645 — dead shell stats Escape method
+7638:     fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+7639:         if event.keystroke.key == "escape"
+7640:             && self.composer_stats_open != ComposerStatsOpen::default()
+7641:         {
+7642:             self.composer_stats_open = ComposerStatsOpen::default();
+7643:             cx.notify();
+7644:         }
+7645:     }
+
+### rust/apps/dsh-gpui/src/main.rs:9564-9574 — root Escape closes drawers only
+9564:     fn escape_key_down(
+9565:         &mut self,
+9566:         event: &KeyDownEvent,
+9567:         window: &mut Window,
+9568:         cx: &mut Context<Self>,
+9569:     ) {
+9570:         if gpui_key_identity(&event.keystroke).code == "Escape" {
+9571:             self.close_drawer_surface(window, cx);
+9572:             cx.stop_propagation();
+9573:         }
+9574:     }
+
+### rust/apps/dsh-gpui/src/main.rs:18841-18848 — production stats fallback selection
+18841:         let stats: WindowStats = projections
+18842:             .session_stats
+18843:             .map(Into::into)
+18844:             .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+18845:         let activity = (!hero && session_present)
+18846:             .then(|| activity_pill_model(stats, performance_mode, locale))
+18847:             .flatten();
+18848:         let usage = (!hero && session_present)
+
+### rust/crates/llm/llm/src/chat_completions/stream.rs:76-101 — provider usage cache decomposition
+76:         let wire = UsageWire::deserialize(deserializer)?;
+77:         let details = wire.prompt_tokens_details.unwrap_or_default();
+78:         let cache_read = details
+79:             .cached_tokens
+80:             .or(wire.prompt_cache_hit_tokens)
+81:             .or(wire.cached_tokens)
+82:             .unwrap_or(0);
+83:         let cache_write = details.cache_write_tokens.unwrap_or(0);
+84:         let input = wire
+85:             .prompt_tokens
+86:             .unwrap_or(0)
+87:             .saturating_sub(cache_read)
+88:             .saturating_sub(cache_write);
+89:         let output = wire.completion_tokens.unwrap_or(0);
+90:         Ok(Self {
+91:             input_tokens: input,
+92:             output_tokens: output,
+93:             total_tokens: Some(
+94:                 input
+95:                     .saturating_add(output)
+96:                     .saturating_add(cache_read)
+97:                     .saturating_add(cache_write),
+98:             ),
+99:             cache_read_tokens: cache_read,
+100:             cache_write_tokens: cache_write,
+101:         })
+
+### rust/crates/api/session-controller/src/units/u002/composer.rs:2023-2034 — composer preserves cache buckets
+2023:                     Ok(ChatEvent::Usage(usage)) => vec![Ok(StreamChunk::Usage {
+2024:                         usage: dsh_core_agent_loop::TokenUsage {
+2025:                             input_tokens: usage.input_tokens,
+2026:                             output_tokens: usage.output_tokens,
+2027:                             total_tokens: usage.total_tokens,
+2028:                             cache_read_tokens: (usage.cache_read_tokens > 0)
+2029:                                 .then_some(usage.cache_read_tokens),
+2030:                             cache_write_tokens: (usage.cache_write_tokens > 0)
+2031:                                 .then_some(usage.cache_write_tokens),
+2032:                             reasoning_tokens: None,
+2033:                         },
+2034:                     })],
+
+### rust/crates/llm/llm-pi-ai/src/units/u084b/plugin.rs:249-258 — pi-ai preserves cache buckets
+249:                     Ok(ChatEvent::Usage(usage)) => StreamChunk::Usage {
+250:                         usage: TokenUsage {
+251:                             input_tokens: usage.input_tokens as f64,
+252:                             output_tokens: usage.output_tokens as f64,
+253:                             total_tokens: usage.total_tokens.map(|value| value as f64),
+254:                             cache_read_tokens: (usage.cache_read_tokens > 0)
+255:                                 .then_some(usage.cache_read_tokens as f64),
+256:                             cache_write_tokens: (usage.cache_write_tokens > 0)
+257:                                 .then_some(usage.cache_write_tokens as f64),
+258:                             reasoning_tokens: None,
+
+### rust/crates/core/agent-loop/src/driver.rs:347-350 — record request context call
+347:             session
+348:                 .record_request_context(&effective, model.context_window())
+349:                 .await
+350:                 .map_err(|failure| session_error("record request context", failure))?;
+
+### rust/crates/api/session-controller/src/units/u002/composer.rs:1404-1422 — request context write
+1404:     async fn record_request_context(
+1405:         &self,
+1406:         route: &ModelRoute,
+1407:         context_window: Option<u64>,
+1408:     ) -> Result<(), Failure> {
+1409:         let context = RequestContext {
+1410:             provider: route.provider.clone(),
+1411:             model: route.model.clone(),
+1412:             context_window,
+1413:             system_prompt_update: None,
+1414:         };
+1415:         let session = self.agent.session();
+1416:         if session.request_context().map_err(session_failure)?.as_ref() == Some(&context) {
+1417:             return Ok(());
+1418:         }
+1419:         self.agent
+1420:             .append_event("request/context", json!(context))
+1421:             .map_err(session_failure)?;
+1422:         Ok(())
+
+### rust/crates/core/session/src/units/u023b/types.rs:415-421 — request context serde shape
+415: pub struct RequestContext {
+416:     pub provider: String,
+417:     pub model: String,
+418:     #[serde(default, skip_serializing_if = "Option::is_none")]
+419:     pub context_window: Option<u64>,
+420:     #[serde(default, skip_serializing_if = "Option::is_none")]
+421:     pub system_prompt_update: Option<SystemPromptUpdate>,
+
+### rust/apps/dsh-gpui/src/main.rs:10665-10689 — close_drawer_surface drawer-only body
+10665:     fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+10666:         if self.terminal_shell_menu_open {
+10667:             self.close_terminal_shell_menu();
+10668:             cx.notify();
+10669:             return;
+10670:         }
+10671:         if self.settings_state.open {
+10672:             self.settings_state.close();
+10673:             cx.notify();
+10674:             return;
+10675:         }
+10676:         if self.sidebar_state.more_open {
+10677:             self.sidebar_state.more_open = false;
+10678:             window.focus(&self.sidebar_more_focus.anchor);
+10679:             cx.notify();
+10680:             return;
+10681:         }
+10682:         if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+10683:             == SidebarPresentation::Drawer
+10684:         {
+10685:             self.sidebar_open = false;
+10686:             self.sidebar_state.collapsed = true;
+10687:             cx.notify();
+10688:         }
+10689:     }

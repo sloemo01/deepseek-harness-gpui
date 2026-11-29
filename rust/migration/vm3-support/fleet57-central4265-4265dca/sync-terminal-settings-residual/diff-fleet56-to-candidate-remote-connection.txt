@@ -1,0 +1,495 @@
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index b8a2b4afa..476e1bda6 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -20,16 +20,17 @@ use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRu
+ use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+ use dsh_api_gateway::units::u001::protocol::REMOTE_EVENT_RESULT_ENDPOINT;
+ use dsh_api_gateway::units::u001::types::{
+     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
+ };
+ use dsh_api_remotes::units::u010b::events::{
+     AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
+ };
++use dsh_boot_app_boot::units::u093a::RemoteConnectionService;
+ use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
+ use dsh_core_agent::LiveAgentRegistry;
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+ use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+ use dsh_interaction_commands::units::u007c::CommandRuntime;
+ use dsh_interaction_permission_presets::units::u006b::{
+     ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
+@@ -189,16 +190,67 @@ pub fn install_plugin_manager_remote(
+                 method,
+                 namespace: namespace.clone(),
+             }),
+         )?;
+     }
+     Ok(())
+ }
+ 
++enum RemoteConnectionMethod {
++    Status,
++    PairingRequests,
++}
++
++struct RemoteConnectionEndpoint {
++    service: Arc<RemoteConnectionService>,
++    method: RemoteConnectionMethod,
++}
++
++#[async_trait]
++impl RemoteEndpoint for RemoteConnectionEndpoint {
++    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
++        match self.method {
++            RemoteConnectionMethod::Status => {
++                let id = match payload.as_ref().and_then(|payload| payload.pointer("/args/id")) {
++                    None | Some(Value::Null) => None,
++                    Some(Value::String(id)) => Some(id.as_str()),
++                    Some(_) => return Err(RemoteFailure {
++                        code: "gateway/invalid-arguments".into(),
++                        message: "remoteConnection/status expects id to be a string or null".into(),
++                        details: Default::default(),
++                    }),
++                };
++                self.service.status(id).map(Some).map_err(|error| RemoteFailure {
++                    code: "remote-connection/deployment".into(),
++                    message: error.to_string(),
++                    details: Default::default(),
++                })
++            }
++            RemoteConnectionMethod::PairingRequests => Ok(Some(self.service.pairing_requests())),
++        }
++    }
++}
++
++pub(crate) fn install_remote_connection(
++    router: &mut RpcRouter,
++    service: Arc<RemoteConnectionService>,
++) -> anyhow::Result<()> {
++    for (endpoint, method) in [
++        ("remoteConnection/status", RemoteConnectionMethod::Status),
++        ("remoteConnection/pairingRequests", RemoteConnectionMethod::PairingRequests),
++    ] {
++        register(router, endpoint, Arc::new(RemoteConnectionEndpoint {
++            service: service.clone(),
++            method,
++        }))?;
++    }
++    Ok(())
++}
++
+ fn register(
+     router: &mut RpcRouter,
+     endpoint: &str,
+     target: Arc<dyn RemoteEndpoint>,
+ ) -> anyhow::Result<()> {
+     router
+         .register(endpoint, target)
+         .map_err(|error| anyhow::anyhow!("desktop host Remote registration failed: {error}"))
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+index 537129127..93594be99 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+@@ -1,14 +1,15 @@
+ use super::subagent_service::NativeSubagentService;
+ use dsh_cordis::js_bridge::NodeJsBridge;
+ use dsh_core_agent::LiveAgentRegistry;
+ use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
+ use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
+ use dsh_prelude::tokio;
++use dsh_sandbox_sandbox_policy::units::u106c::service::{ComposedSandboxPolicy, SandboxPolicyService};
+ use std::sync::Arc;
+ 
+ /// Mirrorable facts for one live agent. `parentSessionId`/`cwd` are the
+ /// session-header facts plugin code reads synchronously in the oracle.
+ fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::Value {
+     let header = agent.header();
+     dsh_prelude::serde_json::json!({
+         "id": agent.id().to_string(),
+@@ -27,16 +28,26 @@ fn agent_roster_facts(registry: &LiveAgentRegistry) -> Vec<dsh_prelude::serde_js
+ /// Native owner of the worker's agent-plane and subagent-plane projection
+ /// operations. Every operation re-resolves exact live identity facts against
+ /// the canonical registries, so a serialized worker reference carries
+ /// authority only while the oracle's exact-live rule would.
+ struct JsAgentPlaneServiceHandler {
+     agents: LiveAgentRegistry,
+     subagents: Arc<NativeSubagentService>,
+     credentials: Option<Arc<HarnessCredentialService>>,
++    sandbox_policy: Option<Arc<SandboxPolicyService>>,
++}
++
++pub(super) fn sandbox_policy_facts(policy: ComposedSandboxPolicy) -> dsh_prelude::serde_json::Value {
++    dsh_prelude::serde_json::json!({
++        "mode": policy.mode.as_str(),
++        "workspaceRoot": policy.workspace_root,
++        "additionalWritableRoots": policy.additional_writable_roots,
++        "sessionId": policy.session_id,
++    })
+ }
+ 
+ fn param_str<'a>(params: &'a dsh_prelude::serde_json::Value, key: &str) -> Option<&'a str> {
+     params
+         .get(key)
+         .and_then(dsh_prelude::serde_json::Value::as_str)
+ }
+ 
+@@ -52,16 +63,31 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler
+             return Ok(Some(json!({
+                 "agents": agent_roster_facts(&self.agents),
+                 "subagents": self.subagents.mirror_snapshot(),
+             })));
+         }
+         if service.strip_prefix("credentials/").is_some() {
+             return self.call_credentials(service, params).await;
+         }
++        if service == "sandboxPolicy/toolSnapshot" {
++            let Some(policy) = &self.sandbox_policy else {
++                return Ok(None);
++            };
++            let agent = match param_str(&params, "agentId") {
++                Some(id) => Some(
++                    self.agents.get(&dsh_core::ids::SessionId::from(id.to_owned()))
++                        .filter(|agent| !agent.is_disposed()
++                            && param_str(&params, "scopeKey") == Some(agent.scope_key().id().to_string().as_str()))
++                        .ok_or_else(|| "sandbox policy requires the exact live agent".to_owned())?,
++                ),
++                None => None,
++            };
++            return Ok(Some(sandbox_policy_facts(policy.resolve(agent.as_ref(), None)?)));
++        }
+         let Some(method) = service.strip_prefix("subagents/") else {
+             return self.call_agents(service, params).await;
+         };
+         let result: Value = match method {
+             "startActivation" => {
+                 let spec = params.get("spec").cloned().unwrap_or(Value::Null);
+                 let parent_id = spec
+                     .get("parent")
+@@ -326,21 +352,23 @@ impl JsAgentPlaneServiceHandler {
+ /// Install the agent-plane bridge owner and mirror maintenance: worker
+ /// projections pull one hydration snapshot per activation scope and receive a
+ /// full replacement snapshot on every canonical registry mutation.
+ pub fn install_agent_plane_bridge(
+     node_bridge: &Arc<NodeJsBridge>,
+     agents: LiveAgentRegistry,
+     subagents: Arc<NativeSubagentService>,
+     credentials: Option<Arc<HarnessCredentialService>>,
++    sandbox_policy: Option<Arc<SandboxPolicyService>>,
+ ) {
+     node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
+         agents: agents.clone(),
+         subagents: subagents.clone(),
+         credentials,
++        sandbox_policy,
+     })));
+     let initial_agents = agent_roster_facts(&agents);
+     let initial_subagents = subagents.mirror_snapshot();
+     let bridge = node_bridge.clone();
+     tokio::spawn(async move {
+         bridge
+             .push_event(
+                 "agents/snapshot",
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/factories.rs b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+index 765706086..117811446 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+@@ -1749,16 +1749,20 @@ pub fn register_core_factories(registry: &mut Registry) {
+     registry.register_default(
+         "@deepseek-ai/dsh-host-webserver",
+         Arc::new(WebServerFactory),
+     );
+     registry.register_default(
+         "@deepseek-ai/dsh-web-app",
+         Arc::new(WebRuntimeFactory(["webServer".into()])),
+     );
++    registry.register_default(
++        "@deepseek-ai/dsh-client-remote-connection",
++        Arc::new(super::remote_connection::RemoteConnectionFactory::new()),
++    );
+     registry.register_default(
+         "@deepseek-ai/dsh-client-modules",
+         Arc::new(ClientModulesFactory),
+     );
+     registry.register_default(
+         "@deepseek-ai/dsh-client-connection",
+         Arc::new(ConnectionFactory),
+     );
+@@ -1815,16 +1819,21 @@ mod tests {
+                 "inject": ["webStartup"],
+                 "config": {
+                     "publicUrl": null,
+                     "surfaceContext": true,
+                     "openBrowser": false,
+                     "printUrl": false
+                 }
+             }),
++            json!({
++                "id": "remote-connection",
++                "name": "@deepseek-ai/dsh-client-remote-connection",
++                "config": { "pollIntervalMs": 750 }
++            }),
+             json!({
+                 "id": "modules",
+                 "name": "@deepseek-ai/dsh-client-modules"
+             }),
+             json!({
+                 "id": "connection",
+                 "name": "@deepseek-ai/dsh-client-connection",
+                 "inject": ["webStartup"],
+@@ -1858,16 +1867,17 @@ mod tests {
+             &Registry::default(),
+             Arc::new(DisabledJsBridge::new()),
+             &environment,
+             root.path(),
+             root.path(),
+             &[
+                 "webserver".into(),
+                 "web-runtime".into(),
++                "remote-connection".into(),
+                 "modules".into(),
+                 "connection".into(),
+                 "credentials-local".into(),
+                 "authentication-token".into(),
+             ],
+             &[&StartupProvider],
+         )
+         .await
+@@ -1897,16 +1907,27 @@ mod tests {
+         assert!(!startup_config.open_browser);
+         assert!(!startup_config.print_url);
+         assert!(startup_config.surface_context);
+         assert_eq!(startup_config.public_url, None);
+         let webserver = booted
+             .runtime
+             .get::<WebServer>("webServer")
+             .expect("webServer service mounted");
++        webserver.set_listened_port(3081);
++        let remote = booted
++            .runtime
++            .get::<super::super::RemoteConnectionService>("remoteConnection")
++            .expect("remoteConnection service mounted");
++        let status = remote.status(None).expect("deployment is available after bind");
++        assert_eq!(status["url"], "http://127.0.0.1:3081/");
++        assert_eq!(status["availability"], "unreachable-host");
++        assert_eq!(status["ticket"], "none");
++        assert_eq!(status["pollIntervalMs"], 750);
++        assert_eq!(remote.pairing_requests(), json!({"requests": [], "pollIntervalMs": 2000}));
+         let guard = webserver
+             .register(dsh_host_webserver::units::u007c::WebResourceRoute {
+                 kind: dsh_host_webserver::units::u007c::WebRouteKind::Exact,
+                 path: "/protected".into(),
+                 resource: dsh_host_webserver::units::u007c::resource(|_, _| async {
+                     dsh_host_webserver::units::u007c::WebResponse::new(200, b"ok".to_vec())
+                 }),
+                 auth: dsh_host_webserver::units::u007c::WebAuthenticationRule::Fixed(
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/remote_connection.rs b/rust/crates/boot/app-boot/src/units/u093a/remote_connection.rs
+new file mode 100644
+index 000000000..b0d2c8fd2
+--- /dev/null
++++ b/rust/crates/boot/app-boot/src/units/u093a/remote_connection.rs
+@@ -0,0 +1,203 @@
++use std::sync::{Arc, Mutex};
++
++use dsh_client_remote_connection::units::u134a::{LoginTickets, PairingLimits, PairingRequests};
++use dsh_cordis::{Context, Plugin};
++use dsh_host_webserver::units::u007c::{
++    WebAdmission, WebAuthPolicy, WebAuthRequest, WebAuthenticationRule, WebServer, WebTransport,
++};
++use dsh_prelude::{
++    anyhow::{Result, anyhow, ensure},
++    async_trait,
++};
++use dsh_vendor_loader::units::u101b::NativeFactory;
++use serde::Deserialize;
++use serde_json::{Value, json};
++use url::{Host, Position, Url};
++
++use super::WebAppService;
++
++pub(super) struct RemoteConnectionFactory([String; 2]);
++
++impl RemoteConnectionFactory {
++    pub(super) fn new() -> Self {
++        Self(["webServer".into(), "webApp".into()])
++    }
++}
++
++impl NativeFactory for RemoteConnectionFactory {
++    fn required_services(&self) -> &[String] {
++        &self.0
++    }
++
++    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
++        let config: Config = if config.is_null() {
++            Config::default()
++        } else {
++            serde_json::from_value(config)?
++        };
++        ensure!(
++            (100..=i32::MAX as u64).contains(&config.poll_interval_ms),
++            "invalid remote-connection pollIntervalMs",
++        );
++        let limits = config.pairing;
++        ensure!(
++            (1..=i32::MAX as u64).contains(&limits.poll_interval_ms)
++                && (limits.poll_interval_ms + 1..=i32::MAX as u64).contains(&limits.request_ttl_ms)
++                && limits.max_requests > 0
++                && limits.request_interval_ms > 0,
++            "invalid remote-connection pairing limits",
++        );
++        Ok(Arc::new(RemoteConnectionPlugin(config)))
++    }
++}
++
++#[derive(Deserialize)]
++#[serde(rename_all = "camelCase", default)]
++struct Config {
++    poll_interval_ms: u64,
++    pairing: PairingConfig,
++}
++
++impl Default for Config {
++    fn default() -> Self {
++        Self {
++            poll_interval_ms: 1_000,
++            pairing: PairingConfig::default(),
++        }
++    }
++}
++
++#[derive(Clone, Copy, Deserialize)]
++#[serde(rename_all = "camelCase", default)]
++struct PairingConfig {
++    request_ttl_ms: u64,
++    max_requests: usize,
++    request_interval_ms: u64,
++    poll_interval_ms: u64,
++}
++
++impl Default for PairingConfig {
++    fn default() -> Self {
++        Self {
++            request_ttl_ms: 300_000,
++            max_requests: 32,
++            request_interval_ms: 1_000,
++            poll_interval_ms: 2_000,
++        }
++    }
++}
++
++struct RemoteConnectionPlugin(Config);
++
++#[async_trait]
++impl Plugin for RemoteConnectionPlugin {
++    fn name(&self) -> &'static str {
++        "remote-connection"
++    }
++
++    async fn apply(&self, ctx: &Context) -> Result<()> {
++        let webserver = ctx
++            .get::<WebServer>("webServer")
++            .ok_or_else(|| anyhow!("remote-connection requires webServer"))?;
++        let web_app = ctx
++            .get::<WebAppService>("webApp")
++            .ok_or_else(|| anyhow!("remote-connection requires webApp"))?;
++        let limits = self.0.pairing;
++        ctx.provide(
++            "remoteConnection",
++            Arc::new(RemoteConnectionService {
++                webserver,
++                web_app,
++                poll_interval_ms: self.0.poll_interval_ms,
++                pairing_poll_interval_ms: limits.poll_interval_ms,
++                tickets: Mutex::new(LoginTickets::default()),
++                pairing: Mutex::new(PairingRequests::new(PairingLimits {
++                    request_ttl_ms: limits.request_ttl_ms,
++                    max_requests: limits.max_requests,
++                    request_interval_ms: limits.request_interval_ms,
++                    poll_interval_ms: limits.poll_interval_ms,
++                })),
++            }),
++        )?;
++        Ok(())
++    }
++}
++
++pub struct RemoteConnectionService {
++    webserver: Arc<WebServer>,
++    web_app: Arc<WebAppService>,
++    poll_interval_ms: u64,
++    pairing_poll_interval_ms: u64,
++    tickets: Mutex<LoginTickets>,
++    pairing: Mutex<PairingRequests>,
++}
++
++impl RemoteConnectionService {
++    pub fn status(&self, id: Option<&str>) -> Result<Value> {
++        let root = self
++            .web_app
++            .advertised_url()
++            .map_err(|error| anyhow!("{error}"))?;
++        let root = Url::parse(&root)?;
++        let (availability, login_url_allowed) = deployment(&self.webserver, &root);
++        let ticket = self
++            .tickets
++            .lock()
++            .expect("remote login tickets lock poisoned")
++            .state(id);
++        Ok(json!({
++            "url": root.as_str(),
++            "availability": availability,
++            "loginUrlAllowed": login_url_allowed,
++            "ticket": ticket,
++            "pollIntervalMs": self.poll_interval_ms,
++        }))
++    }
++
++    pub fn pairing_requests(&self) -> Value {
++        let requests = self
++            .pairing
++            .lock()
++            .expect("pairing requests lock poisoned")
++            .list();
++        json!({"requests": requests, "pollIntervalMs": self.pairing_poll_interval_ms})
++    }
++}
++
++fn deployment(webserver: &WebServer, root: &Url) -> (&'static str, bool) {
++    let host = root.host();
++    if matches!(
++        &host,
++        Some(Host::Domain(name)) if name.ends_with(".localhost")
++    ) || matches!(&host, Some(Host::Ipv4(ip)) if ip.is_unspecified())
++        || matches!(&host, Some(Host::Ipv6(ip)) if ip.is_unspecified())
++    {
++        return ("unreachable-host", false);
++    }
++    let admission = webserver.authorize(
++        &WebAuthRequest {
++            method: Some("GET".into()),
++            url: root.as_str().into(),
++            transport: WebTransport::Http,
++            headers: vec![
++                (
++                    "host".into(),
++                    root[Position::BeforeHost..Position::AfterPort].into(),
++                ),
++                ("origin".into(), root.origin().ascii_serialization()),
++            ],
++            signal: None,
++            socket_destroyed: false,
++        },
++        &WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
++    );
++    let allowed = matches!(admission, WebAdmission::Allow { .. });
++    let availability = match host {
++        Some(Host::Domain("localhost")) => "unreachable-host",
++        Some(Host::Ipv4(ip)) if ip.is_loopback() => "unreachable-host",
++        Some(Host::Ipv6(ip)) if ip.is_loopback() => "unreachable-host",
++        _ if allowed => "available",
++        _ => "untrusted-host",
++    };
++    (availability, allowed)
++}

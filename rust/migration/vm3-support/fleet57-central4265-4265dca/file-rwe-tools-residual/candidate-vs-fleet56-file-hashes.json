@@ -1,0 +1,93 @@
+{
+  "rust/crates/cordis/src/js_bridge/node_worker.rs": {
+    "fleet56_sha256": "92f125b54b75566357baee400ad9d4b4de95f1c8e76025b5c826135cd81d8664",
+    "candidate_sha256": "612dbe4d80dc352a50a4fbcd6a81906e409beb9f0d72d682253d1ced32d57bc9",
+    "byte_identical": false,
+    "old_lines": 8552,
+    "new_lines": 8609
+  },
+  "rust/crates/cordis/src/js_bridge/mod.rs": {
+    "fleet56_sha256": "6431f8ef4ab85609886efdfeceaaf6676776bf471b9c9e44bb8f0049b7c62ef2",
+    "candidate_sha256": "6431f8ef4ab85609886efdfeceaaf6676776bf471b9c9e44bb8f0049b7c62ef2",
+    "byte_identical": true,
+    "old_lines": 2841,
+    "new_lines": 2841
+  },
+  "rust/crates/core/tools/src/units/u022a/js_mirror.rs": {
+    "fleet56_sha256": "18b88c4ebf0052e4602ca36c3a16511192b4db495ae2883b3f1ee847ac2ce4da",
+    "candidate_sha256": "18b88c4ebf0052e4602ca36c3a16511192b4db495ae2883b3f1ee847ac2ce4da",
+    "byte_identical": true,
+    "old_lines": 1106,
+    "new_lines": 1106
+  },
+  "rust/crates/core/tools/src/units/u022b/pipeline.rs": {
+    "fleet56_sha256": "699b5c58de97af99864de96fc2de502c55375d97a99cd25fa57e4352de6d60ad",
+    "candidate_sha256": "699b5c58de97af99864de96fc2de502c55375d97a99cd25fa57e4352de6d60ad",
+    "byte_identical": true,
+    "old_lines": 1329,
+    "new_lines": 1329
+  },
+  "rust/crates/api/session-controller/src/units/u002/composer.rs": {
+    "fleet56_sha256": "94fd1f28c46f2624bfc764d6ffdff09f03e40667acaf5369ce93fc1da46a5173",
+    "candidate_sha256": "94fd1f28c46f2624bfc764d6ffdff09f03e40667acaf5369ce93fc1da46a5173",
+    "byte_identical": true,
+    "old_lines": 2865,
+    "new_lines": 2865
+  },
+  "rust/apps/dsh/src/desktop_remote.rs": {
+    "fleet56_sha256": "f6f87d86da3dedf944687a6d8c4f33b50ea156d44f24dff678f43e3eb67e2a47",
+    "candidate_sha256": "effd6d0409215da72e59d391ac9914ad1eae0f107cc7ff042392b0f6f6548862",
+    "byte_identical": false,
+    "old_lines": 2907,
+    "new_lines": 2959
+  },
+  "rust/apps/web/src/backend.rs": {
+    "fleet56_sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+    "candidate_sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+    "byte_identical": true,
+    "old_lines": 10666,
+    "new_lines": 10666
+  },
+  "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs": {
+    "fleet56_sha256": "fbb588ae2ecac4ee9445d11f0e2e249139db38f25ebe70437d1a6f038090fdb0",
+    "candidate_sha256": "6cd94b97bc11a6960f8ce6da75ee038f13345ceab4699f32d596796585772d4e",
+    "byte_identical": false,
+    "old_lines": 2298,
+    "new_lines": 2328
+  },
+  "rust/crates/client/ui-tool/src/units/u127a/cards.rs": {
+    "fleet56_sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+    "candidate_sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+    "byte_identical": true,
+    "old_lines": 1297,
+    "new_lines": 1297
+  },
+  "rust/crates/client/ui-tool/src/units/u127b/cards.rs": {
+    "fleet56_sha256": "044a45f293c591fb7dd58e56abcfbc57eab0985a8562032afa47b05f5983f25c",
+    "candidate_sha256": "044a45f293c591fb7dd58e56abcfbc57eab0985a8562032afa47b05f5983f25c",
+    "byte_identical": true,
+    "old_lines": 712,
+    "new_lines": 712
+  },
+  "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml": {
+    "fleet56_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+    "candidate_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+    "byte_identical": true,
+    "old_lines": 138,
+    "new_lines": 138
+  },
+  "rust/crates/bundle/base/oracle/cordis.patch.yml": {
+    "fleet56_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+    "candidate_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+    "byte_identical": true,
+    "old_lines": 564,
+    "new_lines": 564
+  },
+  "rust/Cargo.lock": {
+    "fleet56_sha256": "94dfd9c009117294c85bedeb613a17db9534ee203e403f8e319a5b680d38d2d6",
+    "candidate_sha256": "c8081278cb36e02f05ca3c88b397f42ae0fa4228ce2634902ed4c020e7a6ae5e",
+    "byte_identical": false,
+    "old_lines": 15177,
+    "new_lines": 15178
+  }
+}

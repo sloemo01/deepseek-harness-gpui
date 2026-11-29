@@ -1,0 +1,21 @@
+# Commands/evidence chronology (validation-only; no source edits, commits, pushes, or branch switches)
+# Times UTC.
+
+2026-11-29T13:45-ish  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/upload-gates-retry-residual
+2026-11-29T13:45-ish  cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+2026-11-29T13:46:06  python3 collect_static.py
+  - internally used: git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<path>
+  - internally used: git -C /Users/devin/repos/deepseek-harness-gpui diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+  - internally used: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_for_paths|pick_files|bind_file_picker|bindFilePicker|FilePickerFace' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src rust/crates/client/ui-conversation/src
+  - internally verified sha256/size/mtime of /Users/devin/dsh-fleet57-runtime/dsh and dsh-gpui against build-manifest.json
+2026-11-29T13:46-ish  git -C /Users/devin/repos/deepseek-harness-gpui diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh/src/desktop_remote.rs > desktop-remote-fleet56-to-candidate.diff
+2026-11-29T13:46-ish  git -C /Users/devin/repos/deepseek-harness-gpui diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs > inputbar-fleet56-to-candidate.diff
+2026-11-29T13:46-ish  git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f > diffstat-fleet56-to-candidate.txt
+2026-11-29T13:46-ish  git -C /Users/devin/repos/deepseek-harness rev-parse HEAD; git status --short | wc -l  # oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96, clean count 0
+2026-11-29T13:46:25  python3 atomic os.mkdir('/tmp/dsh57-runtime-lock') probe; failed FileExistsError; owner file-rwe-tools-residual pid 91684; no launch/no removal
+2026-11-29T13:47:12  python3 atomic os.mkdir('/tmp/dsh57-runtime-lock') probe; failed FileExistsError; owner file-rwe-tools-residual pid 91684; no launch/no removal
+2026-11-29T13:49:28  python3 atomic os.mkdir('/tmp/dsh57-runtime-lock') probe; failed FileExistsError; owner file-rwe-tools-residual pid 91684; no launch/no removal
+2026-11-29T13:49-ish  python3 generate_report.py
+2026-11-29T13:50-ish  git -C /Users/devin/repos/deepseek-harness-gpui diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/api/session-controller/src/units/u002/composer.rs rust/crates/api/session-controller/src/units/u002/mod.rs rust/crates/api/session-controller/src/units/u002/projection_publication.rs > u002-session-controller-fleet56-to-candidate.diff
+2026-11-29T13:50-ish  python3 u002 object/hash comparison > u002-session-controller-checks.json
+2026-11-29T13:50-ish  python3 post-update evidence/defects/result with u002 finding and refresh artifact-hashes.json

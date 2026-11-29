@@ -1,0 +1,12 @@
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:4599:    usage_open_turns: BTreeSet<u32>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:6226:            usage_open_turns: BTreeSet::new(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:10767:        self.usage_open_turns.clear();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:11944:        self.usage_open_turns.clear();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:19961:            let usage_open_turns = self.usage_open_turns.clone();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20121:                                    if !this.usage_open_turns.insert(turn) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20122:                                        this.usage_open_turns.remove(&turn);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20124:                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20126:                                            this.usage_open_turns.iter().next().copied()
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20128:                                        this.usage_open_turns.remove(&oldest);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20151:                                usage_open: usage_open_turns.contains(&turn),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20563:                self.usage_open_turns.clear();

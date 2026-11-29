@@ -1,0 +1,72 @@
+Exact candidate 4265dcaee0524760e053106a80a1dab890e3831f implemented-but-GPUI-bypassed path classifier
+
+===== rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565-630 =====
+   565	pub fn classify_file_intake(
+   566	    files: &[HostFile],
+   567	    directories: &BTreeSet<String>,
+   568	    bridge: Option<&dyn HostPathBridge>,
+   569	) -> Result<FileIntakePlan, FileIntakeRejection> {
+   570	    let mut uploads = Vec::new();
+   571	    let mut references = Vec::new();
+   572	    for file in files {
+   573	        let directory = directories.contains(&file.id);
+   574	        if bridge.is_none() && directory {
+   575	            return Err(FileIntakeRejection::DirectoryDesktopOnly);
+   576	        }
+   577	        let path = bridge
+   578	            .map(|bridge| bridge.path_for(file))
+   579	            .unwrap_or_default();
+   580	        if directory && path.is_empty() {
+   581	            return Err(FileIntakeRejection::PathUnavailable);
+   582	        }
+   583	        if path.is_empty() || (!directory && is_image_media_type(&file.media_type)) {
+   584	            uploads.push(file.clone());
+   585	            continue;
+   586	        }
+   587	        let mention_path = if directory {
+   588	            format!("{path}/")
+   589	        } else {
+   590	            path.clone()
+   591	        };
+   592	        let Some(mention) = format_completed_file_mention(&mention_path) else {
+   593	            return Err(FileIntakeRejection::PathUnsupported);
+   594	        };
+   595	        let title = workspace_title_of(&path);
+   596	        let label = if title.is_empty() {
+   597	            file.name.as_str()
+   598	        } else {
+   599	            title
+   600	        };
+   601	        references.push(PlannedFileReference {
+   602	            mention,
+   603	            label: if directory {
+   604	                format!("{label}/")
+   605	            } else {
+   606	                label.to_string()
+   607	            },
+   608	            directory,
+   609	        });
+   610	    }
+   611	    Ok(FileIntakePlan {
+   612	        uploads,
+   613	        references,
+   614	    })
+   615	}
+   616	
+   617	impl PlannedFileReference {
+   618	    pub fn reference_insert(&self) -> crate::units::u117a::draft_editor::ReferenceInsert {
+   619	        crate::units::u117a::draft_editor::ReferenceInsert {
+   620	            source: "reference".into(),
+   621	            ref_id: self.mention.clone(),
+   622	            label: self.label.clone(),
+   623	            appearance: Some(if self.directory {
+   624	                ReferenceAppearance::Folder
+   625	            } else {
+   626	                ReferenceAppearance::File
+   627	            }),
+   628	            clipboard_text: self.mention.clone(),
+   629	        }
+   630	    }
+
+Committed-tree grep for classify_file_intake in dsh-gpui:
+(no hits)

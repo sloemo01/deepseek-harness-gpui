@@ -1,0 +1,286 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "defect_count": 15,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:218-250"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "candidate uses key.len() == 1; Rust String::len is bytes, so é is 2 bytes and 空 is 3. No key_char/IME path reaches the search editor. Exact hit at view.rs:246.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D1",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:363-374"
+      ],
+      "reproduction": "Open Files search and type 空 or é. The query remains unchanged; clipboard paste may work but direct typing/IME does not.",
+      "severity": "high",
+      "summary": "Non-ASCII and IME search input is rejected by a byte-length key gate"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9719-9786",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:771-806",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:240-242"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "integration-wiring-scan.json has zero set_search_omissions calls in main.rs; the view/controller support is dead in the shell. Fleet57 exact-candidate scan finds zero host calls for the required state setters.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D2",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:120-140",
+        "packages/client/ui-sidebar-files/src/client/face.ts:520-538"
+      ],
+      "reproduction": "Search for text present only in a hidden/excluded/ignored path while its filter is active. Oracle explains the omission; candidate shows only No matches.",
+      "severity": "medium",
+      "summary": "Empty-search filter explanations never reach the integrated UI"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:615-622",
+        "rust/apps/dsh-gpui/src/main.rs:9719-9786",
+        "rust/apps/dsh-gpui/src/main.rs:9988-10040"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "candidate executes truncated |= result.truncated || result.incomplete and never calls set_search_incomplete; view.rs:1006-1008 is unreachable in integration. Fleet57 exact-candidate scan finds zero host calls for the required state setters.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D3",
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:116-120",
+        "packages/client/ui-sidebar-files/src/client/face.ts:535-537",
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:136-140"
+      ],
+      "reproduction": "Create enough files to exceed the listing/file cap, run a search, and compare separate truncation/incomplete notes in oracle with only truncation in candidate.",
+      "severity": "medium",
+      "summary": "Incomplete search is folded into truncation and never surfaced distinctly"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:10024-10030",
+        "rust/apps/dsh-gpui/src/main.rs:16107-16115",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:743-769"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "scan errors are assigned to workspace_error and rendered raw; zero set_search_failure calls and no RetrySearch handling in the only files subscription. Fleet57 exact-candidate scan finds zero host calls for the required state setters.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D4",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:151-160"
+      ],
+      "reproduction": "Force a workspace search backend failure. Oracle shows localized search.failed plus retry; candidate renders the raw error and supplies no retry control.",
+      "severity": "medium",
+      "summary": "No localized integrated search failure surface or retry; raw backend error is rendered"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13930-13933",
+        "rust/apps/dsh-gpui/src/main.rs:9849-9853"
+      ],
+      "classification": "residual-changed",
+      "evidence": "Files dock title is literal \"Files\" instead of localized type.label; watch-cap status is literal English. Fleet45 mutation-menu literals remain absent because the context menu now uses localized open-in-app actions, and dead file-operation strings are not active evidence. Exact hits at main.rs:13932 and main.rs:9849; legacy mutation-menu literals absent.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D5",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/definition.tsx:24-32"
+      ],
+      "reproduction": "Switch UI locale away from English and open the Files dock; the tab title remains English. Exceed 256 watch targets to expose the English status.",
+      "severity": "medium",
+      "summary": "Hardcoded English workspace-files copy remains in active UI"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:932-999",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:213-224",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:486-516"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "integration-wiring-scan.json has zero set_directory_state calls; candidate scan returns one aggregate and aborts on first directory error. Fleet57 exact-candidate scan finds zero host calls for the required state setters.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D6",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:276-299",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:89-120"
+      ],
+      "reproduction": "Expand multiple directories where one is empty/hidden-only/truncated/failing. Oracle annotates each directory level; candidate cannot because states are never populated.",
+      "severity": "medium",
+      "summary": "Per-directory loading/failure/truncation notes are absent in integration"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11105-11162",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "unresolved target maps to workspace=None, but no render path uses the noWorkspace key; rendered-key-scan.json marks it not detected as renderable.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D7",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FilesBody.tsx:60-72"
+      ],
+      "reproduction": "Open Files for a session/target with no workspace directory. Oracle renders localized noWorkspace guidance; candidate renders an empty/default files surface.",
+      "severity": "low-medium",
+      "summary": "noWorkspace state is absent"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:686-690",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:990-1000",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:623-663"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "oracle counts all Host matches including directories; candidate counts only rows whose kind is File and reuses that for truncation.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D8",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538"
+      ],
+      "reproduction": "Search a term matching both directories and files. Oracle count includes matched directories; candidate status undercounts.",
+      "severity": "low",
+      "summary": "Search result-count semantics diverge by excluding matched directories"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs:947-980"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "candidate tries [locale,en,zh] for every locale and sequentially replaces arguments; oracle follows declared fallback chains and one regex interpolation pass. Current complete dictionaries keep this latent.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D9",
+      "oracle_refs": [
+        "packages/client/locale/src/client/index.ts:156-164",
+        "packages/client/locale/src/client/index.ts:470-478",
+        "packages/client/locale/src/client/index.ts:583-585"
+      ],
+      "reproduction": "Introduce or simulate a missing non-zh/non-en key or replacement text containing another placeholder; fallback/interpolation differs from oracle.",
+      "severity": "low-latent",
+      "summary": "Locale fallback chain and interpolation semantics diverge"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:842-860"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "oracle indents the nested row box itself through a nested ul; candidate flattens rows, indents only inner left padding, and lets the rounded fill start at the unindented row origin.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D10",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:219-238",
+        "packages/client/ui-sidebar-files/src/client/FileTree.module.css:1-12"
+      ],
+      "reproduction": "Expand nested directories and hover/select a child row. The candidate fill spans into the ancestor gutter instead of starting at the nested row indentation.",
+      "severity": "medium",
+      "summary": "Nested row hover/selection fill geometry is wrong"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:64-112"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "unicode-order-highlight-probe.json: oracle order [ä,é,e,file2,file10,z,中] vs candidate transcription [e,file2,file10,z,ä,é,中]. ASCII numeric file2/file10 ordering remains fixed.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D11",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:141"
+      ],
+      "reproduction": "Place ä.txt, é.txt, e.txt, file2.txt, file10.txt, z.txt, 中.txt in one directory and compare sibling order with the oracle.",
+      "severity": "low-medium",
+      "summary": "Sibling ordering is not oracle Unicode natural collation"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:38-40",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:426-441",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:518-564",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:576-622"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "candidate hardcodes 500/20000, hand-walks directories, treats symlinks as file leaves, applies only literal root .gitignore entries with admitted nested/negation/glob gaps, merges incomplete into truncated, and lacks oracle process/timeout semantics. ripgrep-symlink-probe.json confirms rg omits a symlink leaf. Fleet57 exact-candidate scan finds no ripgrep spawn and the same manual walker.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D12",
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:72-120",
+        "packages/api/workspace-files/src/index.ts:218-229"
+      ],
+      "reproduction": "Use symlinks, nested or negated .gitignore rules, or a tree beyond caps; compare oracle rg-backed results/cancellation/truncation with candidate output.",
+      "severity": "high",
+      "summary": "Backend search semantics are not the oracle ripgrep contract"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:691-714",
+        "rust/apps/dsh-gpui/src/main.rs:9988-10040"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "view has a pending branch, but integration-wiring-scan.json has zero set_search_pending calls around the 150ms debounce/search. Fleet57 exact-candidate scan finds zero host calls for the required state setters.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D13",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:394-403",
+        "packages/client/ui-sidebar-files/src/client/store.ts:446-457"
+      ],
+      "reproduction": "Type a query on a large tree and observe during the 150ms debounce/scan. Oracle exposes pending/aria-busy; candidate never sets the pending state.",
+      "severity": "low-medium",
+      "summary": "Search-pending status is never wired"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:114-132",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:899-929"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "candidate records byte offsets in a lowercased string then slices the original. unicode-order-highlight-probe.json: İx.txt + query i yields range [0,1], inside the original two-byte İ and panic_if_sliced=true.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D14",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/search-tree.ts:64-74"
+      ],
+      "reproduction": "Create İx.txt, search i, and expand/render the match. Candidate byte slicing is invalid at a UTF-8 boundary; oracle regexp ranges are valid string ranges.",
+      "severity": "high",
+      "summary": "Unicode case-expansion highlight ranges can mis-highlight or panic"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9883-9937",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:741-742",
+        "rust/apps/dsh-gpui/src/main.rs:9788-9790"
+      ],
+      "classification": "residual-changed",
+      "evidence": "refresh sets root_loading true and the view chooses loading instead of existing rows. The old every-two-second polling trigger remains absent; watch/manual refresh still replaces settled rows. Exact hits at main.rs:9896/9908 and view.rs:741; no two-second timer hit.",
+      "fleet57_revalidation": "Independently revalidated at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. source-identity.json shows every workspace-files/search/locale/row-geometry source file in this lane is byte-identical to the fleet56 baseline candidate; the scan was nevertheless regenerated from git-show extraction at 4265dcae. integration-wiring-scan.json confirms the same zero host state wiring and active literals at the exact candidate.",
+      "id": "D15",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/store.ts:75-85",
+        "packages/client/ui-sidebar-files/src/client/store.ts:326-336",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:89-92"
+      ],
+      "reproduction": "Populate the tree, then click Reload or modify a watched file. During refresh candidate replaces rows with loading rather than retaining them as oracle refreshing state does.",
+      "severity": "low-medium",
+      "summary": "Refresh loading replaces settled rows; polling trigger remains fixed"
+    }
+  ],
+  "fixed_complete_fleet45_defects": [],
+  "fixed_narrow_portions": [
+    "ASCII numeric file2/file10 portion of D11",
+    "file mutation-menu literal portion of D5",
+    "two-second polling trigger portion of D15"
+  ],
+  "fleet54_baseline_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "fleet56_baseline_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "generated_at": "2026-11-29T13:49:42.273019Z",
+  "new_defects": [],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "scan_conclusions": {
+    "directory_state_wired": false,
+    "hardcoded_files_tab_present": true,
+    "legacy_file_mutation_menu_literals_present": false,
+    "manual_walker_not_ripgrep": true,
+    "periodic_two_second_polling_present": false,
+    "retry_search_wired": false,
+    "search_state_host_integration_present": false
+  },
+  "stale_fleet45_evidence": [
+    "uncalled workspace_panel literals remain non-active evidence",
+    "uncalled file-operation literals remain non-active evidence",
+    "raw-key fallback is not reachable for currently renderable keys because all dictionaries are complete"
+  ]
+}

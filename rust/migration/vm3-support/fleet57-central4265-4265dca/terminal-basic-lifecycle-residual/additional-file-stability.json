@@ -1,0 +1,22 @@
+{
+  "generated_at": "2026-11-29T13:47:10.192305Z",
+  "old_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "files": {
+    "rust/crates/api/gateway/src/units/u001/stream_server.rs": {
+      "fleet56_blob": "4673ce343c9decaf3b39adb62e7814cc7d2a0a38",
+      "candidate_blob": "4673ce343c9decaf3b39adb62e7814cc7d2a0a38",
+      "byte_identical": true
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet56_blob": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+      "candidate_blob": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+      "byte_identical": true
+    },
+    "rust/apps/web/src/backend.rs": {
+      "fleet56_blob": "d1c21a5aa7031d64e836b0ea13483a69a13a39e3",
+      "candidate_blob": "d1c21a5aa7031d64e836b0ea13483a69a13a39e3",
+      "byte_identical": true
+    }
+  }
+}

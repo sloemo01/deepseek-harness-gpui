@@ -1,0 +1,13 @@
+# exact candidate grep proof
+$ git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs | grep -n -E ...
+13628:            self.terminal_sidebar.close(&guide_key);
+13896:    fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+13922:            self.terminal_sidebar.close(&guide_key);
+16382:                vec!["⌥", "⌘", "P"]
+16392:                        .id("guide-entry-files-workspace")
+16451:                    .id("terminal-guide-entry")
+16483:                .id("guide-entry-more-tools")
+16535:                let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+
+# guide-entry-browser count
+0

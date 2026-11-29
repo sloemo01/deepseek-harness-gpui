@@ -1,0 +1,16 @@
+{
+  "observed_at": "2026-11-29T14:02:45.811931Z",
+  "lock_exists": true,
+  "files": {
+    "owner": "lane=runtime-smoke-version-preview\npid=32197\nacquired_at=2026-11-29T14:02:34Z\n",
+    "pid": "32197\n"
+  },
+  "pid_processes": {
+    "32197": {
+      "ps_exit": 0,
+      "stdout": "32197 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/runtime-smoke-version-preview/run_validation_prelocked.py",
+      "stderr": ""
+    }
+  },
+  "lane_policy": "foreign lock was not removed or stolen even when malformed/stale-looking; lane runtime runner continued cooperative waiting"
+}

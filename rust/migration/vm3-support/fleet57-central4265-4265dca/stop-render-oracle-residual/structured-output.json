@@ -1,0 +1,9 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "summary": "Static exact-candidate validation against the TypeScript oracle found 6 residual defects: both stop seats use the inexact stop-fill glyph rather than the oracle's x3/y3 10x10 rx3 rect; shared/free prompt/cancel access denials are hardwired false and cannot hide Send/Stop; stop tooltips lack stopKeys keycaps/joined accessible naming; composer stop/primary controls lack button focus, Enter/Space activation, aria-label, and aria-busy semantics; Esc Esc response.stop remains disconnected; mouse-down focus preservation remains regressed. Pure primaryStops/interruptible/primaryDisabled/show_primary expressions still mechanically match the oracle after owner-fact projection. Lane-decisive files are byte-identical to fleet56; post-fleet56 central changes do not affect them. No runtime launch was needed because the defects are source-decisive; exact fresh binaries were hash/size verified but unused.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/stop-render-oracle-residual",
+  "defect_count": 6,
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00"
+}

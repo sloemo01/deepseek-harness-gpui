@@ -1,0 +1,181 @@
+{
+  "checks": [
+    {
+      "check": "exact candidate source readable through git show",
+      "result": "pass",
+      "evidence": "all candidate extractions use git show 4265dcaee0524760e053106a80a1dab890e3831f"
+    },
+    {
+      "check": "base tool-fs composition matches oracle byte-for-byte",
+      "result": "pass",
+      "evidence": {
+        "candidate_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+        "oracle_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+        "candidate_ref": "rust/crates/bundle/base/oracle/cordis.patch.yml:302-306",
+        "oracle_ref": "packages/bundle/base/cordis.patch.yml:302-306"
+      }
+    },
+    {
+      "check": "fs-sandbox composition matches oracle byte-for-byte",
+      "result": "pass",
+      "evidence": {
+        "candidate_ref": "rust/crates/bundle/base/oracle/cordis.patch.yml:551-554",
+        "oracle_ref": "packages/bundle/base/cordis.patch.yml:551-554"
+      }
+    },
+    {
+      "check": "JS tool capture omits presentationMeta/presenters/isConcurrencySafe",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "capture_line": 3144,
+        "omitted_in_capture_block": [
+          "presentationMeta",
+          "presentCall",
+          "presentResult",
+          "isConcurrencySafe"
+        ],
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:3131-3142",
+        "oracle_ref": "packages/core/tools/src/schema.ts:568-574,590-594,614-630"
+      },
+      "defect": "RWE-03/RWE-NEW-02"
+    },
+    {
+      "check": "Rust JsToolCapture struct has no presentation/presenter/concurrency fields",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "omitted_in_struct": [
+          "presentation_meta",
+          "present_call",
+          "present_result",
+          "is_concurrency_safe"
+        ],
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/mod.rs:421-442"
+      },
+      "defect": "RWE-03/RWE-NEW-02"
+    },
+    {
+      "check": "native JS mirror hardcodes presentation_meta/presenters/is_concurrency_safe absent",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "mirror_presentation_meta_none_line": 305,
+        "candidate_ref": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:296-313"
+      },
+      "defect": "RWE-03/RWE-NEW-02"
+    },
+    {
+      "check": "durable pipeline writes result.meta only when presentation_meta projector exists",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "candidate_ref": "rust/crates/core/tools/src/units/u022b/pipeline.rs:909-919"
+      },
+      "defect": "RWE-03"
+    },
+    {
+      "check": "worker stdout drops serde_json-unparsable frames silently",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "serde_parse_ok_line": 309,
+        "continue_line": 314,
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:303-315"
+      },
+      "defect": "RWE-NEW-03"
+    },
+    {
+      "check": "worker serializes bridge responses with JavaScript JSON.stringify",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "json_stringify_line": 7351,
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:7322"
+      },
+      "defect": "RWE-NEW-03"
+    },
+    {
+      "check": "ctx.sandboxPolicy can fall through to methodless empty object",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "serviceNames_empty_object_line": 5280,
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:5237-5247",
+        "oracle_ref": "packages/fs/fs-sandbox/src/index.ts:55-67"
+      },
+      "defect": "RWE-NEW-04"
+    },
+    {
+      "check": "oracle read/write/edit system prompt sections exist",
+      "result": "pass",
+      "evidence": {
+        "oracle_refs": [
+          "packages/fs/tool-fs/src/read.ts:69-76",
+          "packages/fs/tool-fs/src/write.ts:63-72",
+          "packages/fs/tool-fs/src/edit.ts:77-84"
+        ]
+      }
+    },
+    {
+      "check": "candidate composer has worker/native system-prompt merge plumbing",
+      "result": "pass",
+      "evidence": {
+        "candidate_ref": "rust/crates/api/session-controller/src/units/u002/composer.rs:952,1047-1097"
+      }
+    },
+    {
+      "check": "oracle write/edit sandbox schema fields expected",
+      "result": "pass",
+      "evidence": {
+        "oracle_refs": [
+          "packages/fs/tool-fs/src/write.ts:84",
+          "packages/fs/tool-fs/src/edit.ts:98",
+          "packages/fs/tool-fs/src/sandbox.ts:60-72"
+        ]
+      },
+      "defect": "RWE-NEW-01"
+    },
+    {
+      "check": "standard preset apply_patch exposure matches oracle",
+      "result": "fail-adjacent-not-counted",
+      "evidence": {
+        "candidate_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+        "oracle_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+        "candidate_ref": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:27-30",
+        "oracle_ref": "packages/bundle/web-app/presets/standard.patch.yml:27-31"
+      },
+      "defect": "RWE-ADJ-01"
+    },
+    {
+      "check": "oracle read truncation intentionally UTF-16 substring preserving lone surrogates",
+      "result": "pass",
+      "evidence": {
+        "oracle_refs": [
+          "packages/fs/tool-fs/src/read-render.ts:69-70",
+          "packages/fs/tool-fs/src/read-render.ts:141-144"
+        ]
+      },
+      "defect": "RWE-NEW-03"
+    },
+    {
+      "check": "desktop host backend composition supplies profile_tooling but no full profile runtime",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "open_with_options_none": true,
+        "profile_branch_attaches_prompt_and_bridge": true,
+        "desktop_uses_open_with_options": true,
+        "candidate_refs": [
+          "rust/apps/dsh/src/desktop_remote.rs:792-812",
+          "rust/apps/web/src/backend.rs:2462-2473,2681-2688"
+        ]
+      },
+      "defect": "RWE-04"
+    },
+    {
+      "check": "sandbox-policy is a native production factory outside the JS worker",
+      "result": "pass",
+      "evidence": {
+        "candidate_refs": [
+          "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:317-323,668-674"
+        ],
+        "note": "the worker projection list at node_worker.rs:5135-5202 has no sandboxPolicy method projection, so serviceNames fallback at 5246 yields {}"
+      },
+      "defect": "RWE-NEW-04"
+    }
+  ],
+  "conclusion_count": 5
+}

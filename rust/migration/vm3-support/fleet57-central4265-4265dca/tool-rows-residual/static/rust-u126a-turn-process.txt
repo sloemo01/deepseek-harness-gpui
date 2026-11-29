@@ -1,0 +1,96 @@
+   160	/// Footer visibility, collapse affordance, stopped/failed/worked label and exact
+   161	/// one-second-minimum duration rule.
+   162	pub fn turn_process_footer_content(
+   163	    input: &TurnProcessPresentation<'_>,
+   164	    locale: Locale,
+   165	) -> Option<TurnProcessFooterContent> {
+   166	    closed_turn_footer_content(
+   167	        input.turn_status,
+   168	        input.end_reason,
+   169	        input.start_time_ms,
+   170	        input.end_time_ms,
+   171	        input.foldable && input.has_content && !input.always_open,
+   172	        locale,
+   173	    )
+   174	}
+   175	
+   176	/// Compatibility plain-text form of [`turn_process_footer_content`].
+   177	pub fn turn_process_footer_text(
+   178	    input: &TurnProcessPresentation<'_>,
+   179	    locale: Locale,
+   180	) -> Option<(String, bool)> {
+   181	    let content = turn_process_footer_content(input, locale)?;
+   182	    Some((content.text(), content.can_collapse))
+   183	}
+
+   320	/// Native completed-Turn footer. The disclosure body is supplied by the parent
+   321	/// process projection; this row owns exact chrome, duration copy and generation-aware
+   322	/// affordance only.
+   323	pub fn render_turn_process_footer(
+   324	    input: &TurnProcessPresentation<'_>,
+   325	    open: bool,
+   326	    on_toggle: Option<UiAction>,
+   327	    locale: Locale,
+   328	    cx: &App,
+   329	) -> AnyElement {
+   330	    let Some(content) = turn_process_footer_content(input, locale) else {
+   331	        return div().into_any_element();
+   332	    };
+   333	    let p = cx.theme().palette;
+   334	    let label = div()
+   335	        .flex()
+   336	        .flex_row()
+   337	        .items_center()
+   338	        .min_w_0()
+   339	        .overflow_hidden()
+   340	        .whitespace_nowrap()
+   341	        .text_ellipsis()
+   342	        .child(crate::units::u115a::transcript::duration_label_styled_text(
+   343	            &content.label,
+   344	            &content.duration_parts,
+   345	            p.alias_label_tertiary.into(),
+   346	            cx,
+   347	        ));
+   348	    let delta = cx.theme().typography.delta();
+   349	    let mut row = div()
+   350	        .flex()
+   351	        .flex_row()
+   352	        .items_center()
+   353	        .h_full()
+   354	        .text_size(px(cx.theme().typography.content_font_size))
+   355	        .line_height(px(24.0 + delta))
+   356	        .text_color(p.alias_label_tertiary)
+   357	        .child(label);
+   358	    if content.can_collapse {
+   359	        // The oracle keeps one chevron-down asset and rotates it 180° while open.
+   360	        let chevron = dsh_ui_prelude::gpui::svg()
+   361	            .path(dsh_ui_prelude::icons::icon_asset_path(
+   362	                "chevron-down-outline",
+   363	                dsh_ui_prelude::icons::IconWeight::Regular,
+   364	            ))
+   365	            .size(px(14.0))
+   366	            .text_color(p.alias_label_tertiary)
+   367	            .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+   368	                dsh_ui_prelude::gpui::radians(if open { std::f32::consts::PI } else { 0.0 }),
+   369	            ));
+   370	        row = row.child(div().flex_none().ml(px(4.0)).child(chevron));
+   371	    }
+   372	    let row: AnyElement = if content.can_collapse {
+   373	        if let Some(action) = on_toggle {
+   374	            row.hover(move |style| style.text_color(p.alias_label_secondary))
+   375	                .id("turn-process-footer")
+   376	                .cursor_pointer()
+   377	                .focusable()
+   378	                .tab_index(0)
+   379	                .on_click(move |_, window, cx| action(window, cx))
+   380	                .into_any_element()
+   381	        } else {
+   382	            row.into_any_element()
+   383	        }
+   384	    } else {
+   385	        row.into_any_element()
+   386	    };
+   387	    div()
+   388	        .w_full()
+   389	        .h(px(33.0 + delta))
+   390	        .pb(px(8.0))

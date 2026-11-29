@@ -1,0 +1,91 @@
+13438	            })
+13439	            .collect();
+13440	        let prompt_mode = composer_prompt_mode(input_mode);
+13441	        let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+13442	        let on_accept: api::session::AcceptCallback = Arc::new(move || {
+13443	            let _ = accept_tx.send(());
+13444	        });
+13445	        let submission = self.runtime.update(cx, |runtime, _| {
+13446	            runtime.begin_text_submission(
+13447	                body,
+13448	                prompt_mode,
+13449	                echo_attachments,
+13450	                attachment_parts,
+13451	                Some(on_accept),
+13452	            )
+13453	        });
+13454	        let Some(submission) = submission else {
+13455	            cx.notify();
+13456	            return;
+13457	        };
+13458	        self.composer_submitting = true;
+13459	        self.composer_submit_gate.set(false);
+13460	        cx.notify();
+13461	        let runtime_entity = self.runtime.clone();
+13462	        let composer = self.composer.clone();
+13463	        let runtime_handle = self.runtime_handle.clone();
+13464	        cx.spawn(async move |this, cx| {
+13465	            let generation = submission.generation;
+13466	            let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+13467	            runtime_handle.spawn(async move {
+13468	                let (completion_tx, completion_rx) =
+13469	                    tokio::sync::oneshot::channel::<api::RemoteResult<api::SessionPromptValue>>();
+13470	                tokio::spawn(async move {
+13471	                    let _ = completion_tx.send(submit_composer_prompt(&submission).await);
+13472	                });
+13473	                let outcome = tokio::select! {
+13474	                    completed = completion_rx => match completed {
+13475	                        Ok(result) => ComposerAdmission::Completed(result),
+13476	                        Err(_) => ComposerAdmission::TransportDropped,
+13477	                    },
+13478	                    accepted = accept_rx.recv() => match accepted {
+13479	                        Some(()) => ComposerAdmission::Accepted,
+13480	                        None => ComposerAdmission::AcceptChannelClosed,
+13481	                    },
+13482	                };
+13483	                let _ = done_tx.send(outcome);
+13484	            });
+13485	            let outcome = done_rx.await.unwrap_or(ComposerAdmission::TransportDropped);
+13486	            let mut admitted = matches!(&outcome, ComposerAdmission::Accepted);
+13487	            let mut failure = None;
+13488	            match &outcome {
+13489	                ComposerAdmission::Completed(result) => match result {
+13490	                    Ok(value) => admitted = value.accepted,
+13491	                    Err(error) => failure = Some(error.to_string()),
+13492	                },
+13493	                ComposerAdmission::AcceptChannelClosed => {
+13494	                    failure = Some("Host prompt admission closed before acceptance".to_owned());
+13495	                }
+13496	                ComposerAdmission::TransportDropped => {
+13497	                    failure = Some("Host prompt admission ended without a result".to_owned());
+13498	                }
+13499	                ComposerAdmission::Accepted => {}
+13500	            }
+13501	            if !admitted && failure.is_none() {
+13502	                failure = Some("Host prompt admission was not accepted".to_owned());
+13503	            }
+13504	            if let Some(message) = failure {
+13505	                let _ = runtime_entity.update(cx, |runtime, cx| {
+13506	                    if runtime.owns_session_generation(generation) {
+13507	                        runtime.error = Some(message);
+13508	                        cx.notify();
+13509	                    }
+13510	                });
+13511	            }
+13512	            let _ = this.update(cx, |this, cx| {
+13513	                this.composer_submitting = false;
+13514	                this.composer_submit_gate.set(true);
+13515	                if admitted && this.composer_draft_text(cx) == draft_text {
+13516	                    this.clear_ready_composer_attachments(cx);
+13517	                    this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
+13518	                    composer.update(cx, |bar, cx| {
+13519	                        bar.editor().update(cx, |input, cx| {
+13520	                            input.set_draft(Draft::new(""), cx);
+13521	                        });
+13522	                    });
+13523	                }
+13524	                cx.notify();
+13525	            });
+13526	        })
+13527	        .detach();
+13528	    }

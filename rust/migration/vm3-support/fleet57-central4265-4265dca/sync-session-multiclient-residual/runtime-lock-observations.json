@@ -1,0 +1,34 @@
+{
+  "started_at": "2026-11-29T13:47:27Z",
+  "lock": "/tmp/dsh57-runtime-lock",
+  "policy": "atomic mkdir only; never steal/remove another owner",
+  "samples": [
+    {
+      "time": "2026-11-29T13:47:27Z",
+      "exists": true,
+      "owner": "lane=file-rwe-tools-residual",
+      "pid": "91684",
+      "owner_process": "91684 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python",
+      "mkdir_probe": "busy"
+    },
+    {
+      "time": "2026-11-29T13:47:30Z",
+      "exists": true,
+      "owner": "lane=file-rwe-tools-residual",
+      "pid": "91684",
+      "owner_process": "91684 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python",
+      "mkdir_probe": "busy"
+    },
+    {
+      "time": "2026-11-29T13:47:33Z",
+      "exists": true,
+      "owner": "lane=file-rwe-tools-residual",
+      "pid": "91684",
+      "owner_process": "91684 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python",
+      "mkdir_probe": "busy"
+    }
+  ],
+  "acquired": false,
+  "finished_at": "2026-11-29T13:47:33Z",
+  "decision": "runtime not launched; lock remained owned by another fleet57 lane during probe window"
+}

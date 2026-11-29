@@ -1,0 +1,12 @@
+{
+  "lock_acquired": false,
+  "note": "No dsh/dsh-gpui process was launched because the mandated mkdir lock was owned by another fleet57 lane.",
+  "observations": [
+    {
+      "observed_at": "2026-11-29T13:46:29.989800Z",
+      "owner": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n"
+    }
+  ],
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "started_utc": "2026-11-29T13:46:29.962869Z"
+}

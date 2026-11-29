@@ -1,0 +1,126 @@
+{
+  "samples": 101,
+  "tree": {
+    "first_kb": 37024,
+    "last_kb": 379904,
+    "peak_kb": 991488,
+    "peak_at": "2026-11-29T13:52:32.966147Z",
+    "peak_processes": [
+      {
+        "pid": 66949,
+        "ppid": 66943,
+        "rss_kb": 85104,
+        "class": "dsh-gpui"
+      },
+      {
+        "pid": 66988,
+        "ppid": 66949,
+        "rss_kb": 15536,
+        "class": "dsh-host"
+      },
+      {
+        "pid": 66997,
+        "ppid": 66988,
+        "rss_kb": 209520,
+        "class": "node-materializer"
+      },
+      {
+        "pid": 67314,
+        "ppid": 66997,
+        "rss_kb": 681328,
+        "class": "npm-install"
+      }
+    ],
+    "final45_growth_kb": 16
+  },
+  "classes": {
+    "dsh-gpui": {
+      "first_kb": 37024,
+      "last_kb": 97024,
+      "peak_kb": 97072,
+      "pid_count": 1,
+      "pids": [
+        66949
+      ]
+    },
+    "node-materializer": {
+      "first_kb": 115168,
+      "last_kb": 469232,
+      "peak_kb": 469232,
+      "pid_count": 1,
+      "pids": [
+        66997
+      ]
+    },
+    "dsh-host": {
+      "first_kb": 15536,
+      "last_kb": 72768,
+      "peak_kb": 72768,
+      "pid_count": 1,
+      "pids": [
+        66988
+      ]
+    },
+    "npm-install": {
+      "first_kb": 86384,
+      "last_kb": 618816,
+      "peak_kb": 681328,
+      "pid_count": 1,
+      "pids": [
+        67314
+      ]
+    },
+    "node-worker": {
+      "first_kb": 111504,
+      "last_kb": 210112,
+      "peak_kb": 210128,
+      "pid_count": 1,
+      "pids": [
+        70666
+      ]
+    },
+    "other": {
+      "first_kb": null,
+      "last_kb": null,
+      "peak_kb": 0,
+      "pid_count": 1,
+      "pids": [
+        70893
+      ]
+    }
+  },
+  "node_related": {
+    "node-worker": {
+      "pid_count": 1,
+      "pids": [
+        70666
+      ],
+      "peak_kb": 210128,
+      "last_kb": 210112
+    },
+    "node-materializer": {
+      "pid_count": 1,
+      "pids": [
+        66997
+      ],
+      "peak_kb": 469232,
+      "last_kb": 469232
+    },
+    "npm-install": {
+      "pid_count": 1,
+      "pids": [
+        67314
+      ],
+      "peak_kb": 681328,
+      "last_kb": 618816
+    }
+  },
+  "worker_restart_observation": {
+    "node_worker_pid_count": 1,
+    "node_worker_pids": [
+      70666
+    ],
+    "simultaneous_node_worker_peak": 1,
+    "simultaneous_node_related_peak": 2
+  }
+}

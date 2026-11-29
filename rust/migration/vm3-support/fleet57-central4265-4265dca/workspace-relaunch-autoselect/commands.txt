@@ -1,0 +1,26 @@
+# exact commands / operations for this lane
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-relaunch-autoselect
+
+# copied only small fleet56 validation helpers/templates into the artifact dir:
+# macgui.py, find-window.swift, seed-settings.json, static_analysis_extract.py,
+# relaunch_runtime_rpc.py, then rewrote fleet56 constants/paths/prompts to fleet57.
+# No product source was copied or edited.
+
+# exact binary freshness verification
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+stat -f '%Sm %z %N' /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+
+# exact-source static extraction/comparison
+python3 static_analysis_extract.py
+# plus read-only grep/sed/git-show inspection in /Users/devin/dsh-central-baea
+# and git object reads in /Users/devin/repos/deepseek-harness-gpui; no checkout mutation.
+
+# final serialized runtime measurement (two earlier waiting invocations were stopped before lock acquisition/process launch)
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-relaunch-autoselect/relaunch_runtime_rpc.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-relaunch-autoselect/logs/runtime-driver.stdout.log \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-relaunch-autoselect/logs/runtime-driver.stderr.log
+
+# artifact synthesis
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-relaunch-autoselect/synthesize_results.py

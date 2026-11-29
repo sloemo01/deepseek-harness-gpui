@@ -1,0 +1,192 @@
+# git show 4265dcae...:u116b/reasoning.rs lines 140-285
+        hidden,
+        summary,
+        preview,
+    }
+}
+
+/// Render the reasoning disclosure. `expanded_body` is the already-composed
+/// reasoning body slot; when absent and the row is expanded, the unit falls
+/// back to the package's native Markdown projection of the prepared text.
+pub fn render_reasoning_row(
+    key: &str,
+    model: &ReasoningRowModel,
+    _text_interaction_source: bool,
+    expanded_body: Option<AnyElement>,
+    toggle: RowCallback,
+    locale: Locale,
+    cx: &App,
+) -> AnyElement {
+    if model.hidden {
+        return div().into_any_element();
+    }
+    let palette = cx.theme().palette;
+    // `DisclosureRow.module.css` keeps one tertiary row color in every state;
+    // the running state reads through the shimmer rather than a hue change.
+    let header_color = palette.alias_label_tertiary;
+    // DisclosureRow chrome: 24px+delta row, secondary-tier title at 24px+delta
+    // line height (`DisclosureRow.module.css` `.row`/`.title`).
+    let delta = cx.theme().typography.delta();
+    let group = format!("reasoning-row-{key}");
+    let icon_size = 14.0 + delta;
+    let mut leading = div()
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(16.0 + delta))
+        .child(
+            div()
+                .when(!model.expanded, |element| {
+                    element.group_hover(group.clone(), |style| style.opacity(0.0))
+                })
+                .child(icon(leading_glyph(model.expanded)).size(icon_size)),
+        );
+    if !model.expanded {
+        leading = leading.child(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .opacity(0.0)
+                .group_hover(group.clone(), |style| style.opacity(1.0))
+                .child(icon("chevron-down-outline").size(icon_size)),
+        );
+    }
+    let mut header = div()
+        .group(group.clone())
+        .flex()
+        .flex_row()
+        .items_center()
+        .min_w_0()
+        .h(px(24.0 + delta))
+        .overflow_hidden()
+        .text_size(px(cx.theme().typography.secondary_size()))
+        .line_height(px(24.0 + delta))
+        .text_color(header_color)
+        .hover(|style| style.text_color(palette.alias_label_secondary))
+        .child(leading)
+        .child(
+            div()
+                .flex_none()
+                .ml(px(6.0))
+                .child(t(locale, "message.think")),
+        );
+    if model.preview {
+        header = header
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(2.0))
+                    .mx(px(8.0))
+                    .rounded(px(1.0))
+                    .bg(palette.alias_label_caption),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .line_height(px(7.0 + cx.theme().typography.secondary_size()))
+                    .text_color(palette.alias_label_tertiary)
+                    .when(model.running, |element| {
+                        element.text_color(palette.alias_label_shimmer)
+                    })
+                    .child(model.summary.clone()),
+            );
+    }
+    let header = action_control(ElementId::Name(group.into()), header, toggle, cx);
+    let mut root = div().flex().flex_col().min_w_0().child(header);
+    if !model.expanded {
+        root = root.h(px(24.0 + delta));
+    }
+    if model.expanded {
+        let body = expanded_body.unwrap_or_else(|| {
+            let labels = markdown_labels(locale);
+            markdown_document(
+                &model.text,
+                &MarkdownRenderOptions {
+                    variant: MarkdownVariant::Compact,
+                    labels: Some(MarkdownLabels {
+                        code: MarkdownCodeLabels {
+                            copy_label: labels.code.copy_label,
+                            copied_label: labels.code.copied_label,
+                            toolbar_labels: Some(CodeToolbarLabels {
+                                code_label: labels.code.toolbar_labels.code_label,
+                                wrap_label: labels.code.toolbar_labels.wrap_label,
+                                unwrap_label: labels.code.toolbar_labels.unwrap_label,
+                            }),
+                        },
+                        footnotes: labels.footnotes,
+                    }),
+                    ..Default::default()
+                },
+                cx,
+            )
+        });
+        root = root.child(div().min_w_0().pl(px(22.0 + delta)).child(body));
+    }
+    root.into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_line_is_physical() {
+        assert_eq!(first_line("abc\ndef"), "abc");
+        assert_eq!(first_line("abc"), "abc");
+        assert_eq!(first_line("\nabc"), "");
+    }
+
+    #[test]
+    fn streaming_preview_uses_latest_completed_paragraph() {
+
+# transcript.rs:1710-1720
+    seq: u64,
+    text: &str,
+    language: &str,
+    interaction: Option<&ProcessRowInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
+    let open = interaction.is_some_and(|state| state.open);
+    let noop: RowCallback = Rc::new(|_, _| {});
+    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+    let model = reasoning_row_model(text, false, open, true);
+    let locale = Locale::from_tag(language).unwrap_or_default();
+    render_reasoning_row(
+        &format!("flat-{seq}"),
+        &model,
+        false,
+        None,
+
+# main.rs now_ms render (19790-19805) + completed_process_rows signature (1268-1276)
+                    0,
+                    Row::Notice {
+                        seq: 0,
+                        text: chat_t(chat_locale, "chat.loadingHistory"),
+                    },
+                );
+            }
+            if session_running || running_turn_start_ms.is_some() {
+                transcript_rows.push(Row::RunningStatus {
+                    start_time_ms: running_turn_start_ms,
+                    now_ms: chrono::Utc::now().timestamp_millis(),
+                    holding: !session_running && running_turn_start_ms.is_some(),
+                });
+            }
+            retain_rows_tail_within(
+                &mut transcript_rows,
+
+fn completed_process_rows(
+    rows: Vec<Row>,
+    turns: &[CompletedTurnEvidence],
+    session: &str,
+    open: &VecDeque<String>,
+    locale: Locale,
+) -> Vec<Row> {
+    let mut visible = Vec::new();

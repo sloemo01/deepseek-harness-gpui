@@ -1,0 +1,159 @@
+{
+  "all_match_oracle": false,
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "comparisons": [
+    {
+      "area": "search input",
+      "candidate": "manual keydown editor accepts only key.len()==1 UTF-8 byte length and has no key_char use in this path",
+      "candidate_evidence": {
+        "byte_gate_line": 246,
+        "search_key_char_line": null
+      },
+      "matches_oracle": false,
+      "oracle": "native type=search input uses onChange event.target.value, so Unicode/IME text enters through browser input semantics",
+      "oracle_evidence": {
+        "onchange_line": 373,
+        "type_search_line": 366
+      }
+    },
+    {
+      "area": "sibling ordering",
+      "candidate": "first lowercase char plus custom numeric chunking; probe order e,file2,file10,z,\u00e4,\u00e9,\u4e2d",
+      "candidate_evidence": {
+        "lowercase_cmp_line": 104
+      },
+      "matches_oracle": false,
+      "oracle": "Intl.Collator(undefined,{numeric:true,sensitivity:base})",
+      "oracle_evidence": {
+        "collator_line": 141
+      }
+    },
+    {
+      "area": "row geometry",
+      "candidate": "all rows are flattened; only inner left padding uses depth while rounded hover/selection fill starts at the unindented row origin",
+      "candidate_evidence": {
+        "flat_padding_line": 849,
+        "row_rounded_line": 851,
+        "selected_fill_line": 854
+      },
+      "matches_oracle": false,
+      "oracle": "nested children are a nested ul.level; .level .level indents the child row box by calc(16px + 6px)",
+      "oracle_evidence": {
+        "nested_css_line": 9,
+        "nested_ul_line": 237,
+        "padding_line": 10
+      }
+    },
+    {
+      "area": "search count",
+      "candidate": "count filters row.kind == EntryKind::File only",
+      "candidate_evidence": {
+        "file_filter_line": 688
+      },
+      "matches_oracle": false,
+      "oracle": "count is answer.value.matches.length, including directory matches emitted by Host search",
+      "oracle_evidence": {
+        "count_line": 535
+      }
+    },
+    {
+      "area": "search pending",
+      "candidate": "set_search_pending never called in host integration",
+      "candidate_evidence": {
+        "host_calls": 0
+      },
+      "matches_oracle": false,
+      "oracle": "actions.searching(paneId) exposes pending and aria-busy",
+      "oracle_evidence": {
+        "aria_busy_line": 403,
+        "searching_line": 522
+      }
+    },
+    {
+      "area": "search empty explanation",
+      "candidate": "set_search_omissions never called in host integration",
+      "candidate_evidence": {
+        "host_calls": 0
+      },
+      "matches_oracle": false,
+      "oracle": "SearchNotes computes emptyHint from hidden/excluded/ignored filters and renders localized hint tooltip",
+      "oracle_evidence": {
+        "emptyhint_line": 121,
+        "hint_tooltip_line": 129
+      }
+    },
+    {
+      "area": "search incomplete",
+      "candidate": "backend merges incomplete into truncated and host never calls set_search_incomplete",
+      "candidate_evidence": {
+        "host_calls": 0,
+        "merge_line": 622
+      },
+      "matches_oracle": false,
+      "oracle": "incomplete is preserved separately and rendered as search.incomplete",
+      "oracle_evidence": {
+        "incomplete_note_line": 139,
+        "incomplete_result_line": 536
+      }
+    },
+    {
+      "area": "search failure retry",
+      "candidate": "host assigns raw workspace_error, never calls set_search_failure, and has no RetrySearch handling",
+      "candidate_evidence": {
+        "failure_calls": 0,
+        "raw_error_line": 16107,
+        "retry_search_hits": 0
+      },
+      "matches_oracle": false,
+      "oracle": "SearchFailure renders localized failure and retrySearch",
+      "oracle_evidence": {
+        "localized_failure_line": 158,
+        "retry_button_line": 159,
+        "retry_invocation_line": 410
+      }
+    },
+    {
+      "area": "no workspace",
+      "candidate": "noWorkspace key absent from render integration",
+      "candidate_evidence": {
+        "main_hits": 0
+      },
+      "matches_oracle": false,
+      "oracle": "FilesBody renders noWorkspace guidance when there is no workspace",
+      "oracle_evidence": {
+        "no_workspace_line": 67
+      }
+    },
+    {
+      "area": "backend contract",
+      "candidate": "manual recursive walker with literal root gitignore filtering, symlink leaves, no ripgrep spawn",
+      "candidate_evidence": {
+        "ripgrep_spawn_hits": 0,
+        "walker_line": 518
+      },
+      "matches_oracle": false,
+      "oracle": "packaged ripgrep --files --sort=path --null with hidden/gitignore/exclusion options, timeout, caps, incomplete semantics",
+      "oracle_evidence": {
+        "rg_line": 79,
+        "spawn_line": 77
+      }
+    },
+    {
+      "area": "locale fallback/interpolation",
+      "candidate": "fixed [locale,en,zh] chain and sequential result.replace for each parameter",
+      "candidate_evidence": {
+        "chain_line": 948,
+        "replace_line": 978
+      },
+      "matches_oracle": false,
+      "oracle": "declared fallback chain and one regex replacement pass leaving unknown placeholders intact",
+      "oracle_evidence": {
+        "fallback_line": 471,
+        "regex_line": 476
+      }
+    }
+  ],
+  "generated_at": "2026-11-29T13:55:00.611667Z",
+  "method": "mechanical source pattern extraction: candidate via git show exact commit; oracle at recorded clean oracle commit",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

@@ -1,0 +1,126 @@
+[
+  {
+    "surface": "booted-profile JS ctx.tools.register mirroring into production model registry",
+    "result": "pass",
+    "evidence": "factories.rs mounts JS_TOOL_MIRROR; desktop extracts booted ToolRegistry and backend profile tooling consumes it",
+    "fleet56": "pass retained",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "mirrored tool live Agent projection",
+    "result": "pass",
+    "evidence": "node_worker.rs resolves agents/resolveToolAgent and uses mirrorAgent for scoped live tool invocations",
+    "fleet56": "pass retained",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "mirrored tool deferContext/concludeTurn effects",
+    "result": "fail",
+    "defect": "F57-PIR-D5",
+    "evidence": "worker returns deferredContexts/concludesTurn; native mirror returns only outcome.value",
+    "fleet56": "residual",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "mirrored tool registration options/function facets",
+    "result": "fail",
+    "defect": "F57-PIR-D6",
+    "evidence": "capture omits options.when; native mirror hard-codes presentation/project/finalize/concurrency/present facets None",
+    "fleet56": "residual",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "commands/list production catalog reflects booted registry",
+    "result": "pass-static",
+    "evidence": "desktop extracts booted commands service; backend uses options/profile command_runtime rather than constructing a detached registry",
+    "fleet56": "fixed F54-PIR-D2",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "commands/execute production endpoint",
+    "result": "pass-registration-static",
+    "evidence": "backend registers cancellable commands/execute and execute_slash_command resolves the live agent",
+    "fleet56": "fixed F54-PIR-D1",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "mirrored command live Agent authority",
+    "result": "fail",
+    "defect": "F57-PIR-D2",
+    "evidence": "mirror synthesizes plain id/session object; worker passes it directly; no resolveCommandAgent/mirrorAgent path",
+    "fleet56": "residual",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "runtime_confirmation": "not rerun in fleet57 because runtime lock stayed contended; exact static evidence remains"
+  },
+  {
+    "surface": "plugin_manager model tool registration",
+    "result": "pass-registration",
+    "evidence": "desktop runtime_boot.rs and web dsh-web.rs register PluginManagerToolNativeFactory",
+    "fleet56": "pass retained",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "plugin_manager authorization/approval behavior",
+    "result": "fail",
+    "defect": "F57-PIR-D1",
+    "evidence": "PluginManagerAuthorization grep confined to tools.rs; missing service returns APPROVAL_UNAVAILABLE before even list actions",
+    "fleet56": "residual",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "pluginManager/* UI remote namespace",
+    "result": "pass",
+    "evidence": "15 Rust METHODS exactly match oracle @Remote order",
+    "fleet56": "pass retained",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "Standard profile command/plugin composition source",
+    "result": "fail",
+    "defect": "F57-PIR-D4",
+    "evidence": "candidate embedded standard.patch.yml sets applyPatch true unlike oracle false",
+    "fleet56": "residual",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "chat command lifecycle state mapping",
+    "result": "partial-pass",
+    "evidence": "u115a maps running/ok/error and extracts multiline body",
+    "fleet56": "partial pass retained",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "chat command multiline body disclosure/visual parity",
+    "result": "fail",
+    "defect": "F57-PIR-D3",
+    "evidence": "u126a oracle-shaped renderer is unreferenced; live u115a always prints body without disclosure/icon/shimmer semantics",
+    "fleet56": "residual",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "command attachment admission/store integration",
+    "result": "fail",
+    "defect": "F57-PIR-D7",
+    "evidence": "production grep finds no set_attachment_store/register_file_receipt_resolver wiring; runtime default attachment_store remains None",
+    "fleet56": "residual",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "runtime_confirmation": "not rerun in fleet57 because runtime lock stayed contended; exact static evidence remains"
+  },
+  {
+    "surface": "post-activation JS tool/command live registration mirroring",
+    "result": "fail",
+    "defect": "F57-PIR-D8",
+    "evidence": "capture arrays serialize once at activation completion; no tools/register or commands/register post-commit host call exists",
+    "fleet56": "residual",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f"
+  },
+  {
+    "surface": "first post-create command catalog completeness",
+    "result": "fail-static-runtime-pending",
+    "defect": "F57-PIR-D9",
+    "evidence": "session/create persists/flushed header and returns without live Agent creation; commands/list reads live preset scope only",
+    "fleet56": "residual, mechanism clarified",
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "runtime_confirmation": "not rerun in fleet57 because runtime lock stayed contended; exact static evidence remains"
+  }
+]

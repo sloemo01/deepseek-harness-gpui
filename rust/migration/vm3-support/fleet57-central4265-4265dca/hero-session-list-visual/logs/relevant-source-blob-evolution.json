@@ -1,0 +1,42 @@
+{
+  "rust/apps/dsh-gpui/src/main.rs": {
+    "candidate_blob": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+    "prior_blob": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+    "unchanged_from_fleet56_baseline": true
+  },
+  "rust/crates/client/ui-agent-preset/src/units/u154a/style.rs": {
+    "candidate_blob": "5d31c418e3be972d8ba428fafd68fedf84bd7a2b",
+    "prior_blob": "5d31c418e3be972d8ba428fafd68fedf84bd7a2b",
+    "unchanged_from_fleet56_baseline": true
+  },
+  "rust/crates/client/ui-agent-preset/src/units/u154a/views.rs": {
+    "candidate_blob": "fed9f06f05730a969f327dc4c39b444656acd534",
+    "prior_blob": "fed9f06f05730a969f327dc4c39b444656acd534",
+    "unchanged_from_fleet56_baseline": true
+  },
+  "rust/crates/client/ui-conversation/src/units/u117c/hero.rs": {
+    "candidate_blob": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+    "prior_blob": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+    "unchanged_from_fleet56_baseline": true
+  },
+  "rust/crates/client/ui-conversation/src/units/u117c/styles.rs": {
+    "candidate_blob": "66a6e5876bf77e98782fd44f07be7d4a5369e825",
+    "prior_blob": "66a6e5876bf77e98782fd44f07be7d4a5369e825",
+    "unchanged_from_fleet56_baseline": true
+  },
+  "rust/crates/client/ui-core/src/layout/metrics.rs": {
+    "candidate_blob": "8d85331f1dc0623627ca4f1c7a9f1312285569ab",
+    "prior_blob": "8d85331f1dc0623627ca4f1c7a9f1312285569ab",
+    "unchanged_from_fleet56_baseline": true
+  },
+  "rust/crates/client/ui-workspace/src/units/u163a/locales.rs": {
+    "candidate_blob": "3a892bbd4526c3e41197886e93deae707f86836b",
+    "prior_blob": "3a892bbd4526c3e41197886e93deae707f86836b",
+    "unchanged_from_fleet56_baseline": true
+  },
+  "rust/crates/client/ui-workspace/src/units/u165c/view.rs": {
+    "candidate_blob": "cd08d0ce1d0138d73a76ee8ac199e155eeeb4aad",
+    "prior_blob": "cd08d0ce1d0138d73a76ee8ac199e155eeeb4aad",
+    "unchanged_from_fleet56_baseline": true
+  }
+}

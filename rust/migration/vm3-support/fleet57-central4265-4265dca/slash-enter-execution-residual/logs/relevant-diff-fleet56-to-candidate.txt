@@ -1,0 +1,234 @@
+# diff stat fleet56 baseline -> fleet57 candidate, restricted relevant files
+ rust/apps/dsh/src/desktop.rs                       |  7 ++-
+ rust/apps/dsh/src/desktop_remote.rs                | 52 ++++++++++++++++++++++
+ .../boot/app-boot/src/units/u093a/factories.rs     | 21 +++++++++
+ 3 files changed, 79 insertions(+), 1 deletion(-)
+
+# focused diff same paths
+diff --git a/rust/apps/dsh/src/desktop.rs b/rust/apps/dsh/src/desktop.rs
+index 80c9dd4e5..cb43189c6 100644
+--- a/rust/apps/dsh/src/desktop.rs
++++ b/rust/apps/dsh/src/desktop.rs
+@@ -1,16 +1,18 @@
+ //! `dsh desktop-host`: the Host child supervised by the native desktop shell.
+ //! Oracle: `apps/desktop-host/src/index.ts` and its `authentication.ts`.
+ //!
+ //! The production protocol stays external: the shell reaches this Host only
+ //! over its owned loopback HTTP listener, authenticated by the private
+ //! credential received on the inherited control socket.
+ 
+-use crate::desktop_remote::{install_authorization_remote, install_desktop_remote};
++use crate::desktop_remote::{
++    install_authorization_remote, install_desktop_remote, install_remote_connection,
++};
+ use crate::runtime_boot::{
+     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
+ };
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+ use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_host::{
+     HostOptions, HostState,
+     authentication::DesktopAdmission,
+@@ -179,16 +181,19 @@ pub async fn run(
+     let permission_presets = runtime.permission_presets.clone();
+     let plugin_manager = runtime
+         .booted
+         .runtime
+         .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+         dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+     );
+     let gateway = match async {
++        if let Some(remote_connection) = runtime.booted.runtime.get("remoteConnection") {
++            install_remote_connection(&mut router, remote_connection)?;
++        }
+         let tools = runtime
+             .booted
+             .runtime
+             .get::<ToolRegistry>("tools")
+             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+         let agents = runtime
+             .booted
+             .runtime
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index b8a2b4afa..476e1bda6 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -20,16 +20,17 @@ use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRu
+ use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+ use dsh_api_gateway::units::u001::protocol::REMOTE_EVENT_RESULT_ENDPOINT;
+ use dsh_api_gateway::units::u001::types::{
+     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
+ };
+ use dsh_api_remotes::units::u010b::events::{
+     AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
+ };
++use dsh_boot_app_boot::units::u093a::RemoteConnectionService;
+ use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
+ use dsh_core_agent::LiveAgentRegistry;
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+ use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+ use dsh_interaction_commands::units::u007c::CommandRuntime;
+ use dsh_interaction_permission_presets::units::u006b::{
+     ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
+@@ -189,16 +190,67 @@ pub fn install_plugin_manager_remote(
+                 method,
+                 namespace: namespace.clone(),
+             }),
+         )?;
+     }
+     Ok(())
+ }
+ 
++enum RemoteConnectionMethod {
++    Status,
++    PairingRequests,
++}
++
++struct RemoteConnectionEndpoint {
++    service: Arc<RemoteConnectionService>,
++    method: RemoteConnectionMethod,
++}
++
++#[async_trait]
++impl RemoteEndpoint for RemoteConnectionEndpoint {
++    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
++        match self.method {
++            RemoteConnectionMethod::Status => {
++                let id = match payload.as_ref().and_then(|payload| payload.pointer("/args/id")) {
++                    None | Some(Value::Null) => None,
++                    Some(Value::String(id)) => Some(id.as_str()),
++                    Some(_) => return Err(RemoteFailure {
++                        code: "gateway/invalid-arguments".into(),
++                        message: "remoteConnection/status expects id to be a string or null".into(),
++                        details: Default::default(),
++                    }),
++                };
++                self.service.status(id).map(Some).map_err(|error| RemoteFailure {
++                    code: "remote-connection/deployment".into(),
++                    message: error.to_string(),
++                    details: Default::default(),
++                })
++            }
++            RemoteConnectionMethod::PairingRequests => Ok(Some(self.service.pairing_requests())),
++        }
++    }
++}
++
++pub(crate) fn install_remote_connection(
++    router: &mut RpcRouter,
++    service: Arc<RemoteConnectionService>,
++) -> anyhow::Result<()> {
++    for (endpoint, method) in [
++        ("remoteConnection/status", RemoteConnectionMethod::Status),
++        ("remoteConnection/pairingRequests", RemoteConnectionMethod::PairingRequests),
++    ] {
++        register(router, endpoint, Arc::new(RemoteConnectionEndpoint {
++            service: service.clone(),
++            method,
++        }))?;
++    }
++    Ok(())
++}
++
+ fn register(
+     router: &mut RpcRouter,
+     endpoint: &str,
+     target: Arc<dyn RemoteEndpoint>,
+ ) -> anyhow::Result<()> {
+     router
+         .register(endpoint, target)
+         .map_err(|error| anyhow::anyhow!("desktop host Remote registration failed: {error}"))
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/factories.rs b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+index 765706086..117811446 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+@@ -1749,16 +1749,20 @@ pub fn register_core_factories(registry: &mut Registry) {
+     registry.register_default(
+         "@deepseek-ai/dsh-host-webserver",
+         Arc::new(WebServerFactory),
+     );
+     registry.register_default(
+         "@deepseek-ai/dsh-web-app",
+         Arc::new(WebRuntimeFactory(["webServer".into()])),
+     );
++    registry.register_default(
++        "@deepseek-ai/dsh-client-remote-connection",
++        Arc::new(super::remote_connection::RemoteConnectionFactory::new()),
++    );
+     registry.register_default(
+         "@deepseek-ai/dsh-client-modules",
+         Arc::new(ClientModulesFactory),
+     );
+     registry.register_default(
+         "@deepseek-ai/dsh-client-connection",
+         Arc::new(ConnectionFactory),
+     );
+@@ -1815,16 +1819,21 @@ mod tests {
+                 "inject": ["webStartup"],
+                 "config": {
+                     "publicUrl": null,
+                     "surfaceContext": true,
+                     "openBrowser": false,
+                     "printUrl": false
+                 }
+             }),
++            json!({
++                "id": "remote-connection",
++                "name": "@deepseek-ai/dsh-client-remote-connection",
++                "config": { "pollIntervalMs": 750 }
++            }),
+             json!({
+                 "id": "modules",
+                 "name": "@deepseek-ai/dsh-client-modules"
+             }),
+             json!({
+                 "id": "connection",
+                 "name": "@deepseek-ai/dsh-client-connection",
+                 "inject": ["webStartup"],
+@@ -1858,16 +1867,17 @@ mod tests {
+             &Registry::default(),
+             Arc::new(DisabledJsBridge::new()),
+             &environment,
+             root.path(),
+             root.path(),
+             &[
+                 "webserver".into(),
+                 "web-runtime".into(),
++                "remote-connection".into(),
+                 "modules".into(),
+                 "connection".into(),
+                 "credentials-local".into(),
+                 "authentication-token".into(),
+             ],
+             &[&StartupProvider],
+         )
+         .await
+@@ -1897,16 +1907,27 @@ mod tests {
+         assert!(!startup_config.open_browser);
+         assert!(!startup_config.print_url);
+         assert!(startup_config.surface_context);
+         assert_eq!(startup_config.public_url, None);
+         let webserver = booted
+             .runtime
+             .get::<WebServer>("webServer")
+             .expect("webServer service mounted");
++        webserver.set_listened_port(3081);
++        let remote = booted
++            .runtime
++            .get::<super::super::RemoteConnectionService>("remoteConnection")
++            .expect("remoteConnection service mounted");
++        let status = remote.status(None).expect("deployment is available after bind");
++        assert_eq!(status["url"], "http://127.0.0.1:3081/");
++        assert_eq!(status["availability"], "unreachable-host");
++        assert_eq!(status["ticket"], "none");
++        assert_eq!(status["pollIntervalMs"], 750);
++        assert_eq!(remote.pairing_requests(), json!({"requests": [], "pollIntervalMs": 2000}));
+         let guard = webserver
+             .register(dsh_host_webserver::units::u007c::WebResourceRoute {
+                 kind: dsh_host_webserver::units::u007c::WebRouteKind::Exact,
+                 path: "/protected".into(),
+                 resource: dsh_host_webserver::units::u007c::resource(|_, _| async {
+                     dsh_host_webserver::units::u007c::WebResponse::new(200, b"ok".to_vec())
+                 }),
+                 auth: dsh_host_webserver::units::u007c::WebAuthenticationRule::Fixed(

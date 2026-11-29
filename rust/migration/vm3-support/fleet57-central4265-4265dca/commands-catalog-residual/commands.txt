@@ -1,0 +1,13 @@
+# Exact commands executed by this lane (all artifact paths are under this directory)
+date -u +%Y-%m-%dT%H:%M:%SZ
+python3 static_validate.py > static_validate.stdout.json 2> static_validate.stderr.log
+python3 - <<'PY'
+# binary-verification/build-manifest-copy generator; exact script preserved in shell history output artifact binary-verification.json
+PY
+python3 run_when_locked.py
+# run_when_locked.py serializes on /tmp/dsh57-runtime-lock, then internally executes:
+python3 validate_runtime.py
+# validate_runtime.py launches:
+/Users/devin/dsh-fleet57-runtime/dsh desktop-host /Users/devin/dsh-central-baea <lane-temp-project>
+# then POSTs /api/session/create and /api/commands/list exactly as recorded in runtime-evidence.jsonl
+python3 finalize.py > finalize.stdout.json 2> finalize.stderr.log

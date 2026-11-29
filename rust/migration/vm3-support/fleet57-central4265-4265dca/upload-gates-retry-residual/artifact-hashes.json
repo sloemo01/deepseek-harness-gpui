@@ -1,0 +1,281 @@
+{
+  "generated_at": "2026-11-29T13:51:45.062590Z",
+  "hashes": {
+    "binary-verification.json": {
+      "sha256": "50b7d62f10eb1d7359162937303558d7cf7075dedeef545d5e7d17056078ca86",
+      "size": 1975
+    },
+    "build-manifest-copy.json": {
+      "sha256": "75590e1baaf727875b5cfe751b43d0f8b151d44185c74ab05cce7d36bb0f52a1",
+      "size": 795
+    },
+    "collect_static.py": {
+      "sha256": "da20e70cea30b0d7b214dd851e86624eac5fce76362c1b2d581592dd7befd3dc",
+      "size": 23273
+    },
+    "commands.log": {
+      "sha256": "80013fc71b3e69864b2c065eb18c0858099500583520348d0c27100e7960522a",
+      "size": 3129
+    },
+    "defects.json": {
+      "sha256": "7ffba444087ab930447ebf837ec25893fc842d112b6ba4b6f885e9a10bbcc641",
+      "size": 28736
+    },
+    "desktop-remote-fleet56-to-candidate.diff": {
+      "sha256": "dbed89132ab2469189dd8d8fdf67a5739a9875d6bbd949647017bf8846734c14",
+      "size": 2710
+    },
+    "diffstat-fleet56-to-candidate.txt": {
+      "sha256": "e66a3c731ef275eefea5e7458222135f38c30c6ce12599eae51567b9a82c7c15",
+      "size": 1748
+    },
+    "evidence.md": {
+      "sha256": "c4f1adc9520a501205a66acc52fe6ef43b4e7166f7868e8b9dffb1b6720de227",
+      "size": 11038
+    },
+    "excerpts/oracle-apply-file-action-296-315.ts": {
+      "sha256": "f8537630d5cd985435fdb1e1ad1873d1bbe0d3ce9f66304f2371eb25db3e713f",
+      "size": 852
+    },
+    "excerpts/oracle-apply-move-draft-365-392.ts": {
+      "sha256": "0b7310157f6632d4acf1319dba3c5aeb202e6989d7bd56d945048626c6262809",
+      "size": 1509
+    },
+    "excerpts/oracle-apply-subagent-image-upload-520-532.ts": {
+      "sha256": "8132ec5f36d2fb6a5d4f365839c5a61679706df692b145604ee20aa255646887",
+      "size": 791
+    },
+    "excerpts/oracle-file-upload-byte-limit-309-340.ts": {
+      "sha256": "dd773fa10e19b7b838d027beb61bed3d744a8e1d60303babd07be712ff561707",
+      "size": 1107
+    },
+    "excerpts/oracle-file-upload-host-staging-subagent-254-291.ts": {
+      "sha256": "245161899e61504da312d1b2ee718f10ed202e533393a0deecbda2246d97efb6",
+      "size": 1556
+    },
+    "excerpts/oracle-file-upload-http-gates-23-72.ts": {
+      "sha256": "2b99ec885a40cde095326bea86e781d5f1b1e8f5597f83fea744c36af96e03ba",
+      "size": 1951
+    },
+    "excerpts/oracle-file-upload-prompt-binding-rollback-198-224.ts": {
+      "sha256": "155770be19125d036b17e0fe6da53de88976861e989abe9c41faa4f73804ffc9",
+      "size": 1226
+    },
+    "excerpts/oracle-input-facade-picker-730-765.ts": {
+      "sha256": "0d5ac4da86c5f225377e7a57241d767adc8ba6d4ad6fbebc0d8b8efa5566917b",
+      "size": 1161
+    },
+    "excerpts/oracle-inputbar-access-55-70.tsx": {
+      "sha256": "2b8652ccc7996f0945db1505f06e142ad9294e1790227f3a2afb039768cec759",
+      "size": 1081
+    },
+    "excerpts/oracle-inputbar-intake-gates-240-305.tsx": {
+      "sha256": "7bad93c80bcd92f86082110c466aa18e4c376f6fc45a89b1d7068fba68fd084b",
+      "size": 3714
+    },
+    "excerpts/oracle-inputbar-picker-button-515-532.tsx": {
+      "sha256": "7010bd457f33a9f1bf90280f5932cc8e0e44c9a36797cadb4762e00af82f4bd0",
+      "size": 821
+    },
+    "excerpts/oracle-remote-access-owner-allow-195-205.ts": {
+      "sha256": "cce109f1fe8f45695035c70c4922db1394be6d10b8cab13e563d234bf4ee092b",
+      "size": 762
+    },
+    "excerpts/oracle-service-dispose-185-205.ts": {
+      "sha256": "9a86eb8e59cb279c20f3743797781a1a04e8e745560daa7e0e44bf9c2316d6a9",
+      "size": 1172
+    },
+    "excerpts/oracle-service-release-drop-rebind-512-545.ts": {
+      "sha256": "406197d48e32c7b7fc5917ae4fb1bc3b7c429d97307996c51d9a125bb75f29a6",
+      "size": 1455
+    },
+    "excerpts/oracle-service-upload-acceptance-245-320.ts": {
+      "sha256": "6270e7543df79d33ebb0408877f3a2d76add7f22e194eff625e207d59053a2ca",
+      "size": 4252
+    },
+    "excerpts/oracle-service-upload-progress-queue-382-460.ts": {
+      "sha256": "8558a1e64433b6ac06a06561361ec20b2dec122c83bb2e94de00ed859c3cb844",
+      "size": 3993
+    },
+    "excerpts/rust-apply-cross-session-move-rebind-464-510.txt": {
+      "sha256": "5d1443851c29ba8de7f7b50424da885cf5bd75f5a8a9203db0e0b2e94f1b37c2",
+      "size": 1936
+    },
+    "excerpts/rust-attachment-retry-control-342-370.txt": {
+      "sha256": "4afb5c432bf4191c29cf5aabd0c623335e849681f2dabbdfc3ad84ed2a04bea8",
+      "size": 1571
+    },
+    "excerpts/rust-attachment-retry-events-632-702.txt": {
+      "sha256": "7c76f74831841f27aede23808d996fb6fca60174c96e301189f4fcc7ae744a8e",
+      "size": 3292
+    },
+    "excerpts/rust-dsh-desktop-remote-owner-principal-110-124.txt": {
+      "sha256": "a83306702091767cddbd7a53978b1e6446b553800d322b4e06900d048d77bcaf",
+      "size": 557
+    },
+    "excerpts/rust-gpui-launch-local-desktop-host-180-210.txt": {
+      "sha256": "c8684ab686ad072d41455654fdb14f5d18affb7cc6d4c8f891ecbf121b5aa68b",
+      "size": 1123
+    },
+    "excerpts/rust-hub-picker-and-send-session-controller-468-520.txt": {
+      "sha256": "236cd63eb6497d0e68f19e24d5e660d42d174769feca400198f6d61420c25348",
+      "size": 2098
+    },
+    "excerpts/rust-inputbar-derived-drop-gate-152-248.txt": {
+      "sha256": "b7a7de093f9ac664d13e36676a02b56231f9577bf4eab4202385638a13a68fa6",
+      "size": 3884
+    },
+    "excerpts/rust-inputbar-intake-limits-320-385.txt": {
+      "sha256": "1e966ee713eea4b1895df11948d777616c6126adcb064183cc9198babdf05a35",
+      "size": 2317
+    },
+    "excerpts/rust-main-access-facts-18911-18927.txt": {
+      "sha256": "f78d846a1ed48d473dd1de88e2192924a913fc085bf7577c43362df364de3e45",
+      "size": 1061
+    },
+    "excerpts/rust-main-command-catalog-execution-12129-12157.txt": {
+      "sha256": "617a67fd6e6e1afbc0b65163a4d78518b223b04d2cf90c6449f6902813700a15",
+      "size": 1146
+    },
+    "excerpts/rust-main-command-pick-candidate-12227-12248.txt": {
+      "sha256": "fa7e99e62534754343fff9e62f5219218f7228500652e6f01f1c1164eef21c06",
+      "size": 1006
+    },
+    "excerpts/rust-main-hero-external-drop-19733-19743.txt": {
+      "sha256": "9e7638e0f66be555e82e544bc90b6cc37432731483c9635e046093ae2a76edcb",
+      "size": 765
+    },
+    "excerpts/rust-main-native-upload-intake-13052-13176.txt": {
+      "sha256": "4f2a941b9bf7b55722d5b325719cb72e865ef7f97c8bd34d7924fa4170691077",
+      "size": 5327
+    },
+    "excerpts/rust-main-native-upload-start-remove-retry-clear-13178-13306.txt": {
+      "sha256": "3fde1af385096051eec57e25f9cf5c41eeee48a5f66cd8ee0de1203ba78b42da",
+      "size": 5458
+    },
+    "excerpts/rust-main-progress-settled-id-only-7153-7203.txt": {
+      "sha256": "c965038a225e1608993561dfd9270e6d26f6173ac3ad0b7d0a9df1cb93d5ef44",
+      "size": 2704
+    },
+    "excerpts/rust-main-reconcile-session-clears-attachments-12970-12985.txt": {
+      "sha256": "aa99f221220b7d4ea78045bfa203edc4043406b2ab3d0bed1157c46576bbc05b",
+      "size": 663
+    },
+    "excerpts/rust-main-session-external-drop-20292-20302.txt": {
+      "sha256": "0364e344802762a25c7b7188aa603adabd3026eeae080ceba4a408d18549e55a",
+      "size": 766
+    },
+    "excerpts/rust-main-submission-registration-serialization-1655-1756.txt": {
+      "sha256": "4d19a3ec5a65927ac978f42a82921ae867cdcb75a905cd11b07c75e39e73a534",
+      "size": 3804
+    },
+    "excerpts/rust-main-submit-acceptance-13385-13548.txt": {
+      "sha256": "48674503b0e7e4628f4394bab8200ecb08f24d4e080f7db6f1210ecdf115893e",
+      "size": 7928
+    },
+    "excerpts/rust-main-upload-cancellation-none-1423-1483.txt": {
+      "sha256": "240d0a489fd8b7523ba081da3ab02e907444c77bac47489b01c2d348e4aadf75",
+      "size": 2583
+    },
+    "excerpts/rust-remote-access-owner-bypass-264-314.txt": {
+      "sha256": "1788c71ab73b29ddb8cc7b5aa7d44e7027f20bab90f528c59c92a56ea7622ffa",
+      "size": 2282
+    },
+    "excerpts/rust-service-create-dispose-queue-680-798.txt": {
+      "sha256": "e95370b08f6043b2982befe1ec6a2b77126ec3e56ec0dbcbb9b5269c97b5b6d3",
+      "size": 4113
+    },
+    "excerpts/rust-service-send-nonready-image-483-520.txt": {
+      "sha256": "31eebf8336d3021bce71aa186de1f18845f98a9126b9ff384a159438dfe6d969",
+      "size": 1611
+    },
+    "excerpts/rust-service-upload-progress-settlement-800-905.txt": {
+      "sha256": "534486c6fd582b3182b3b15017fd3b410e4beea506faadb46c239cc21bae6f93",
+      "size": 4372
+    },
+    "excerpts/rust-session-begin-submission-410-455.txt": {
+      "sha256": "56bc87734f0bf93f03f0ad3c40dc37028a658ab2b8d1433c0046e64d01f57bb2",
+      "size": 1870
+    },
+    "excerpts/rust-session-on-retire-callback-1660-1685.txt": {
+      "sha256": "71bf6a9e9d152301afcaba9a35dabe004f66ccd0c65a59c3ba5cb7056bb59f6f",
+      "size": 1033
+    },
+    "excerpts/rust-session-submission-handle-abandon-140-180.txt": {
+      "sha256": "87fbfa8deed40b2c4f9a7970309e2eb399a10743edea149fe20016885297dbde",
+      "size": 1203
+    },
+    "excerpts/rust-upload-host-byte-limit-350-362.txt": {
+      "sha256": "f6d5abe7bd24b1d27c48a177b9e3b0d3501297d78814d679304a20266936eaf6",
+      "size": 566
+    },
+    "excerpts/rust-upload-host-rollback-160-225.txt": {
+      "sha256": "cb2a27ce1355905aa0d0476cf7fbad492ac658c271d20294754af20282757b4a",
+      "size": 2075
+    },
+    "excerpts/rust-upload-host-session-binding-31-75.txt": {
+      "sha256": "3eea88e057f75c12affa247d49c7ae5ad01eeb4f6ddb688091ec5c4a1d5b887e",
+      "size": 1620
+    },
+    "excerpts/rust-upload-host-subagent-refusal-570-585.txt": {
+      "sha256": "389e8f86311c5c5e2329e5af312c1ce7545ab0320be122a16588540f92e2690d",
+      "size": 599
+    },
+    "excerpts/rust-upload-http-gates-75-110.txt": {
+      "sha256": "0becc37607e51b0908ba780314822a5ad7996c3f53de20b855b9691d115966b5",
+      "size": 1306
+    },
+    "excerpts/rust-upload-http-no-store-160-170.txt": {
+      "sha256": "1b74e56bf77e2e9fb345d8848e6c2055fd2faddce6834c4c4bad6cd9975f2e75",
+      "size": 341
+    },
+    "generate_report.py": {
+      "sha256": "bfba308bb7df9fa30dd6a3660a17e5d5d3993caec6c9e17c45397c310d586467",
+      "size": 18702
+    },
+    "inputbar-fleet56-to-candidate.diff": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    "lock-probe.json": {
+      "sha256": "13e6565b4977a0862504a4f81903fd41f4f599c9a90b8ad0aa99968f172ccd5f",
+      "size": 1028
+    },
+    "logs/file-picker-search.txt": {
+      "sha256": "77db2d7345daa5c2b121bc64652559e2c45adf1fdc076357e8dcdf5092a447de",
+      "size": 2449
+    },
+    "main-diff-fleet56-to-candidate.patch": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    "oracle-mechanical-checks.json": {
+      "sha256": "bc2e728258445f56c000ab3222d42a6cd0b4b72ea199ad9acd728c376f2ae0e4",
+      "size": 3633
+    },
+    "pass-fail-matrix.json": {
+      "sha256": "e9913489ff937715d4bb3211ce9285baa33ab234af38e77fa1ad3190a1141f60",
+      "size": 7602
+    },
+    "result.json": {
+      "sha256": "e2a240ae486fb8d99632bf4f26ff0c252e598e72855df5057573f890697b6653",
+      "size": 4027
+    },
+    "runtime-summary.json": {
+      "sha256": "a06478fa74eec431b57d8e949c3db4d1f7f109c5658d53f643261839aa778bd3",
+      "size": 2009
+    },
+    "static-mechanical-checks.json": {
+      "sha256": "f068a6bc071b7af61924f8ada850c4a3e610baee372960ea5cc9b7b4a70b0769",
+      "size": 16820
+    },
+    "u002-session-controller-checks.json": {
+      "sha256": "5750a798a1e40cf8079fff6753d77e46e71dcdba7dfc1cdef39aa5768019c131",
+      "size": 2325
+    },
+    "u002-session-controller-fleet56-to-candidate.diff": {
+      "sha256": "260ba0ad34d0c59f776a64f380b8c66660afc21c730d63eaad8f72651e1957f9",
+      "size": 597
+    }
+  }
+}

@@ -1,0 +1,6 @@
+  2493	
+  2494	/// Create a `Radian` from a raw value
+  2495	pub fn radians(value: f32) -> Radians {
+  2496	    Radians(value)
+  2497	}
+  2498	

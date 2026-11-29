@@ -1,0 +1,11 @@
+160:    };
+161:
+162:    let mut headers = BTreeMap::new();
+163:    headers.insert(
+164:        "content-type".to_owned(),
+165:        "application/json; charset=utf-8".to_owned(),
+166:    );
+167:    headers.insert("cache-control".to_owned(), "no-store".to_owned());
+168:    UploadHttpResponse {
+169:        status: 200,
+170:        headers,

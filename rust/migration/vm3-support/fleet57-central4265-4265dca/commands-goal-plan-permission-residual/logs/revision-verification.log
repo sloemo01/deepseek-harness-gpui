@@ -1,0 +1,6 @@
+checked_at=2026-11-29T13:50:45Z
+commit
+candidate=4265dcaee0524760e053106a80a1dab890e3831f
+subject=Expect the shipped session title projection
+oracle=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle_subject=Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2

@@ -1,0 +1,153 @@
+{
+  "lane": "streaming-autoscroll-residual",
+  "status": "fail",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/streaming-autoscroll-residual",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "generated_at": "2026-11-29T13:52:00+00:00",
+  "defect_count": 6,
+  "defects": [
+    {
+      "id": "SA-1",
+      "title": "streaming reasoning running state is dropped",
+      "severity": "major",
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:105-109",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:597",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1714",
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:120-144"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:106-107",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-72"
+      ],
+      "reproduction": "Start a turn whose assistant emits reasoning while row.status is running. Row::Reasoning carries no status; the production adapter hard-codes running=false at transcript.rs:1714; the summary uses settled first-line chrome instead of the running latest-completed-paragraph/shimmer behavior. Byte-identical to fleet56 candidate."
+    },
+    {
+      "id": "SA-2",
+      "title": "assistant streaming state is ignored in production rendering",
+      "severity": "major",
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:103",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:593",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2024-2035"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:86-90,149",
+        "packages/client/ui-primitives/src/markdown/MarkdownText.tsx:63-90,189-217"
+      ],
+      "reproduction": "Stream Markdown text. Row::Assistant carries streaming=true, but the render match arm discards it and reparses the complete source through markdown_document; incremental frozen-block cache and streaming chrome differ from oracle. Byte-identical to fleet56 candidate."
+    },
+    {
+      "id": "SA-3",
+      "title": "row-count reset destroys released reader anchor and re-pins bottom",
+      "severity": "major",
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19952-19954",
+        "gpui-0.2.2/src/elements/list.rs:244-255"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:100-108",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1702-1726"
+      ],
+      "reproduction": "Scroll up during streaming, then wait for any row-count change (reasoning-to-text transition, tool row, reply bubble). The shell calls ListState::reset; gpui clears logical_scroll_top to None, which bottom-aligned lists interpret as bottom pinned, yanking the reader to the tail."
+    },
+    {
+      "id": "SA-5",
+      "title": "pin release lacks oracle 25 px tolerance",
+      "severity": "major",
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "gpui-0.2.2/src/elements/list.rs:509-522",
+        "rust/apps/dsh-gpui/src/main.rs:19976-19987"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:7,277",
+        "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:63-67"
+      ],
+      "reproduction": "From exact bottom, scroll upward by less than or equal to the oracle tolerance (25 px including the +1 conversion) but not exactly zero. Oracle remains followingTail; gpui writes Some(ListOffset) because new_scroll_top != scroll_max, permanently releasing bottom ownership."
+    },
+    {
+      "id": "SA-6",
+      "title": "Back-to-bottom visibility underreports release",
+      "severity": "major",
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19979-19987",
+        "rust/apps/dsh-gpui/src/main.rs:20250-20281"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx:306-317"
+      ],
+      "reproduction": "Scroll beyond the oracle release threshold while the final row remains partly visible. Tail ownership is released, but visible_range.end still equals count, so transcript_scrolled_up stays false and no affordance appears; oracle shows it for every !followingTail."
+    },
+    {
+      "id": "SA-7",
+      "title": "Back-to-bottom click does not restore bottom-owned following",
+      "severity": "major",
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20266-20273",
+        "gpui-0.2.2/src/elements/list.rs:360-389"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:193-197",
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:83-88",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1958-1989"
+      ],
+      "reproduction": "Click the affordance during streaming, then allow the same row to grow. The click calls scroll_to_reveal_item, which always stores Some(offset), then hides the button; it never restores gpui's bottom-pin sentinel None, so continued growth can strand the reader again."
+    }
+  ],
+  "classification_summary": {
+    "SA-1": "residual",
+    "SA-2": "residual",
+    "SA-3": "residual",
+    "SA-4": "fixed-in-presence-only",
+    "SA-5": "residual",
+    "SA-6": "residual",
+    "SA-7": "residual"
+  },
+  "static_passes": [
+    {
+      "id": "SA-4",
+      "status": "fixed-presence-only",
+      "summary": "Circular chevron Back-to-bottom control exists at main.rs:20250-20281, but SA-6/SA-7 mean its state semantics are not oracle parity."
+    },
+    {
+      "id": "P1",
+      "status": "pass-negative-space",
+      "summary": "No integration of the richer ChatReading/ScrollFollow/render_chat architecture; main.rs still uses transcript_scrolled_up plus raw gpui ListState."
+    },
+    {
+      "id": "DELTA",
+      "status": "changed-but-not-decisive",
+      "summary": "71192adb..4265dcae diff for rust/crates/client/ui-chat and rust/apps/dsh-gpui/src/main.rs is EMPTY (zero lines). browser_transcript.rs gained only a seq-tiebreak ordering for turn vs turn-error rows. gpui crate pinned at 0.2.2 unchanged. All post-fleet56 candidate work is irrelevant to this lane's decisive operations."
+    }
+  ],
+  "runtime": {
+    "binary_hashes_match_manifest": true,
+    "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+    "launch_time": null,
+    "screenshot_time": null,
+    "screenshots": [],
+    "lock_present": true,
+    "lock_owner": "lane=file-rwe-tools-residual pid=91684 acquired_at=2026-11-29T13:45:42Z",
+    "status": "not-launched-static-decisive"
+  },
+  "summary": "Fail by exact-candidate static oracle comparison at 4265dcae: all six fleet56 streaming/scroll defects remain residual. The decisive files (ui-chat transcript.rs/reasoning.rs, dsh-gpui main.rs) are byte-identical to the fleet56 candidate -- git diff 71192adb..4265dcae produces zero lines for both paths -- and the gpui crate dependency is unchanged at 0.2.2. Re-confirmed at exact candidate line numbers: reasoning running hard-coded false (transcript.rs:1714), assistant streaming discarded in render arm (transcript.rs:2024-2035), ListState::reset on row-count change re-pinning bottom (main.rs:19952-19954), exact-equality pin release without the oracle 25px tolerance (gpui list.rs:509-522), Back-to-bottom visibility requiring visible_range.end < count (main.rs:19979-19987), and click using scroll_to_reveal_item without restoring the bottom-pin sentinel (main.rs:20266-20273). Fleet57 binary hashes match the exact-candidate manifest; runtime not launched because static evidence is decisive and the serialized runtime lock was held by another lane.",
+  "supporting_machine_evidence": {
+    "evidence": "evidence.md",
+    "matrix": "pass-fail-matrix.json"
+  }
+}

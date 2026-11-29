@@ -1,0 +1,2 @@
+mutable parent checkout HEAD at inspection time; candidate facts used git show 4265dcaee0524760e053106a80a1dab890e3831f only
+HEAD=57a22bc1c9747bb065bf72aa8a7435697f503641

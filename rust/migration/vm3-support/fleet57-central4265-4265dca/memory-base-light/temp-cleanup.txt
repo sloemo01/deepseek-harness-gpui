@@ -1,0 +1,6 @@
+cleanup_at_utc=2026-11-29T13:59:11Z
+isolated_profile_present=no
+ui_driver_present=no
+lockspin_present=no
+remaining_owned_processes=0 (measured pids 20725/20729/21339/20736/20808 absent; concurrent foreign lane processes are not owned by this measurement)
+current_lock_owner=lane=stop-click-cancel-residual;pid=25299;acquired_at=2026-11-29T13:58:57.468325Z;

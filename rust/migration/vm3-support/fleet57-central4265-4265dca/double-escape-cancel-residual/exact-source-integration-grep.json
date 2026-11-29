@@ -1,0 +1,114 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "created_at": "2026-11-29T13:54:13.287409Z",
+  "interpretation": {
+    "fixed_stop_shortcut_callers": "none; only the definition at u121a/apply.rs:395 exists",
+    "native_main_integration": "no occurrence of any integration identifier in rust/apps/dsh-gpui/src/main.rs",
+    "u121c_production_callers": "none; StopSequence/EscapeShortcut occurrences are inside orphan u121c files/tests only"
+  },
+  "method": "git grep -nE at exact commit over rust/apps and rust/crates/client",
+  "patterns": {
+    "EscapeShortcut": [
+      {
+        "line": 75,
+        "path": "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+        "text": "pub struct EscapeShortcut {"
+      },
+      {
+        "line": 80,
+        "path": "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+        "text": "impl EscapeShortcut {"
+      },
+      {
+        "line": 162,
+        "path": "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+        "text": "        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));"
+      }
+    ],
+    "StopSequence": [
+      {
+        "line": 10,
+        "path": "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+        "text": "use super::stop::{StopSequence, StopTarget};"
+      },
+      {
+        "line": 76,
+        "path": "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+        "text": "    sequence: StopSequence,"
+      },
+      {
+        "line": 84,
+        "path": "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+        "text": "            sequence: StopSequence::new(Arc::new(move || interval_ms), Arc::new(|| {})),"
+      },
+      {
+        "line": 30,
+        "path": "rust/crates/client/ui-conversation/src/units/u121c/stop.rs",
+        "text": "pub struct StopSequence {"
+      },
+      {
+        "line": 36,
+        "path": "rust/crates/client/ui-conversation/src/units/u121c/stop.rs",
+        "text": "impl StopSequence {"
+      },
+      {
+        "line": 150,
+        "path": "rust/crates/client/ui-conversation/src/units/u121c/stop.rs",
+        "text": "        let sequence = StopSequence::new("
+      },
+      {
+        "line": 174,
+        "path": "rust/crates/client/ui-conversation/src/units/u121c/stop.rs",
+        "text": "        let sequence = StopSequence::new("
+      },
+      {
+        "line": 188,
+        "path": "rust/crates/client/ui-conversation/src/units/u121c/stop.rs",
+        "text": "        let sequence = StopSequence::new(Arc::new(|| 100), Arc::new(|| {}));"
+      }
+    ],
+    "cancel_active_session": [],
+    "fixed_stop_shortcut": [
+      {
+        "line": 395,
+        "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+        "text": "pub fn fixed_stop_shortcut() -> FixedShortcutSpec {"
+      }
+    ],
+    "observe_fixed_input": [],
+    "response\\.stop": [
+      {
+        "line": 397,
+        "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+        "text": "        id: \"response.stop\","
+      },
+      {
+        "line": 59,
+        "path": "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs",
+        "text": "/// `response.stop` stays after the other fixed input actions."
+      },
+      {
+        "line": 62,
+        "path": "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs",
+        "text": "        id == \"response.stop\","
+      },
+      {
+        "line": 8639,
+        "path": "rust/crates/client/web/src/browser_app.rs",
+        "text": "                    (\"response.stop\", \"conversation\", \"input.stop\", \"Esc Esc\"),"
+      }
+    ],
+    "stop_sequence_ms": [
+      {
+        "line": 27,
+        "path": "rust/crates/client/shortcuts/src/units/u144a/mod.rs",
+        "text": "    pub stop_sequence_ms: u32,"
+      },
+      {
+        "line": 33,
+        "path": "rust/crates/client/shortcuts/src/units/u144a/mod.rs",
+        "text": "            stop_sequence_ms: 500,"
+      }
+    ]
+  }
+}

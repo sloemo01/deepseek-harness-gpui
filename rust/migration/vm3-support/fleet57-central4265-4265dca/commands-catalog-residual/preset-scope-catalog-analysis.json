@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-11-29T13:51:07.547588Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "observation": "static scoped-membership path and endpoint implementation are byte-identical to fleet56 in the decisive files; prior fleet56 runtime observed exactly the three globally composed commands and missed exactly the three commands declared inside agent-preset plugin rows. Fresh runtime measurement remains the authoritative confirmation once serialized lock is acquired.",
+  "prior_fleet56_actual_names": [
+    "export",
+    "feedback",
+    "permission"
+  ],
+  "prior_fleet56_missing_preset_scoped_commands": [
+    "compact",
+    "goal",
+    "plan"
+  ],
+  "oracle_preset_rows": {
+    "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml": "command-goal lines 46-47, plan-mode lines 56-57, command-compact lines 80-81",
+    "rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml": "command-goal lines 43-44, plan-mode lines 53-54, command-compact lines 77-78",
+    "rust/crates/bundle/web-app/oracle/cordis.patch.yml": "global host-plane rows command-goal/plan-mode/command-compact disabled at lines 597-617 so presets own those commands"
+  },
+  "candidate_scoped_capture_path": [
+    "rust/crates/boot/app-boot/src/units/u093a/presets.rs:269-280 creates a preset routing scope and activates preset plugin rows in a scoped loader realm",
+    "rust/crates/cordis/src/js_bridge/node_worker.rs:3252 reads activation.commandScope as routingKey and line 3269 captures it",
+    "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:149 mirrors captures into CommandRuntime under ScopeKey::preset(routing_key)",
+    "rust/apps/web/src/backend.rs:2901 maps the live agent external scope to a preset generation key",
+    "rust/apps/web/src/backend.rs:5685-5698 commands/list calls list_with_preset for the live agent"
+  ],
+  "decisive_file_fleet56_comparison": "fleet56-to-fleet57-relevant-file-comparison.json: backend.rs, command runtime, js mirror, types, presets, bundle patches byte-identical; desktop/factories/node_worker diffs are remote-connection/sandbox seams outside command registration/listing",
+  "references": {
+    "preset_mount": {
+      "routing_scope_created": 269,
+      "routing_key": 270,
+      "scoped_activation": 280
+    },
+    "worker_capture": {
+      "routing_key_read": 3252,
+      "scoped_registration_store": 3261,
+      "capture_push": 3269
+    },
+    "mirror": {
+      "scoped_register": 149
+    },
+    "backend_scope": {
+      "generation_lookup": 2901,
+      "endpoint_list": 5697
+    }
+  }
+}

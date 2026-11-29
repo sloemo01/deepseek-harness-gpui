@@ -1,0 +1,10 @@
+{
+  "candidate_block": "19721:                                 .child(workspace_chip)\n19722:                                 .when_some(self.workspace_picker.clone(), |row, picker| {\n19723:                                     row.child(\n19724:                                         div().absolute().top(px(30.0)).left(px(20.0)).child(picker),\n19725:                                     )\n19726:                                 }),\n19727:                         )\n",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "candidate_sha256": "876a60a9071be441cf376b175db39696a45a34e63ed511b38b375e17a386ca58",
+  "generated_at": "2026-11-29T13:49:07.117590Z",
+  "prior_block": "19721:                                 .child(workspace_chip)\n19722:                                 .when_some(self.workspace_picker.clone(), |row, picker| {\n19723:                                     row.child(\n19724:                                         div().absolute().top(px(30.0)).left(px(20.0)).child(picker),\n19725:                                     )\n19726:                                 }),\n19727:                         )\n",
+  "prior_fleet56_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "prior_sha256": "876a60a9071be441cf376b175db39696a45a34e63ed511b38b375e17a386ca58",
+  "unchanged_from_fleet56": true
+}

@@ -1,0 +1,54 @@
+{
+  "blank_reused_on_round2": true,
+  "durable_target_log": {
+    "contains_probe": true,
+    "event_lines": 16,
+    "sha256": "da4705ebb4a2d4275c4645451a2def8eaa1f9acb93237b99a75e09c3fc79782d",
+    "size": 13425
+  },
+  "generated_at": "2026-11-29T13:58:35.676676Z",
+  "lock_acquired_at": "2026-11-29T13:55:02.816572Z",
+  "lock_held_seconds": 54.168,
+  "lock_released_at": "2026-11-29T13:55:56.984973Z",
+  "manual_nonblank_selection_round2": {
+    "click_utc": "2026-11-29T13:55:45.437804Z",
+    "screenshot_sha256": "a99b053ca2a673a846b02008d3b586091ae07b2bcdd892cd360d486f57865006",
+    "screenshot_utc": "2026-11-29T13:55:53.323013Z",
+    "seconds_after_click": 7.885,
+    "visual_observation": "correct session chrome/title fleet57 relaunch probe row, Standard mode, Chat/Trajectory tabs and docked composer are visible; transcript visibly contains the persisted user bubble \"fleet57 relaunch hydration probe alpha\" plus a Failed row"
+  },
+  "round1_blank_session": "session-0f46b5e1-1c83-40fd-96f4-ebb4190c9229",
+  "round1_manual_nonblank_selection": {
+    "click_coordinate": {
+      "rx": 0.105,
+      "ry": 0.458,
+      "x": 294,
+      "y": 566
+    },
+    "click_utc": "2026-11-29T13:55:30.122887Z",
+    "screenshot_sha256": "a99b053ca2a673a846b02008d3b586091ae07b2bcdd892cd360d486f57865006",
+    "screenshot_utc": "2026-11-29T13:55:33.453869Z",
+    "seconds_after_click": 3.331,
+    "visual_observation": "correct session chrome/title fleet57 relaunch probe row, Standard mode, Chat/Trajectory tabs and docked composer are visible; transcript visibly contains the persisted user bubble \"fleet57 relaunch hydration probe alpha\" plus a Failed row"
+  },
+  "round1_selection_file_exists_3s_after_correct_nonblank_click_before_quit": false,
+  "round1_session_count": 2,
+  "round1_write_evidence_scope": "selection file was checked 3.331s after the correct row click and immediately before quit; no separate post-quit check was needed for the oracle contract because replaceMain writes synchronously, and exact static scan shows no writer at all",
+  "round2_seeded": {
+    "byte_identical": true,
+    "early_seconds_after_backend_ready": 2.394,
+    "early_sha256": "6e16f9c4e6fb0474fd36a6dd2d644beeab9e8d8dcbabcf9a74ae2beaa5fe2e3b",
+    "settled_seconds_after_backend_ready": 9.677,
+    "settled_sha256": "6e16f9c4e6fb0474fd36a6dd2d644beeab9e8d8dcbabcf9a74ae2beaa5fe2e3b",
+    "visual_observation": "both frames keep the hero New Session composer for workspace-target active; the saved fleet57 relaunch probe row remains visible in the sidebar but is not the active session"
+  },
+  "round2_session_count": 2,
+  "runtime_state_removed": true,
+  "runtime_wait_note": "driver initially waited behind file-rwe-tools-residual and memory-payload-node-attribution; it acquired the shared mkdir lock only after those owners released it, and no existing lock was removed or stolen",
+  "seeded_selection_exact_oracle_shape": {
+    "dsh.sessions.current": "{\"sessionId\":\"session-4ba06c79-0915-492d-b6a3-258a6c86b6a0\"}"
+  },
+  "target_session": "session-4ba06c79-0915-492d-b6a3-258a6c86b6a0",
+  "visible_hydration_changed_vs_fleet54": "fixed/pass again at fleet57 for the seeded persisted user message: correct manual row selection visibly hydrated the durable probe text; round1 did so in 3.331 seconds and round2 in 7.885 seconds",
+  "workspace": "89cbfb8f-fb29-4376-856d-19c0a59626be"
+}

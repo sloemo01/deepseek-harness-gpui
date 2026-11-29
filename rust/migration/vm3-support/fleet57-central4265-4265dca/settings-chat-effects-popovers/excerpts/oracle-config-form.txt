@@ -1,0 +1,27 @@
+-- packages/client/ui-settings/src/client/config-form.ts:120-145 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   120	    return this.mutate([{ op: 'unset', path: [field] }])
+   121	  }
+   122	
+   123	  /**
+   124	   * Queue one atomic namespace mutation; see {@link ConfigForm.mutate}.
+   125	   * @param ops - ordered field operations copied when queued.
+   126	   * @param expectedRevision - optional fixed revision read by the domain editor.
+   127	   * @returns whether the Host accepted the mutation, after any recovery read.
+   128	   */
+   129	  mutate(ops: readonly SettingsPathOpView[], expectedRevision?: number): Promise<boolean> {
+   130	    const ownedOps = structuredClone(ops) as SettingsPathOpView[]
+   131	    const generation = ++this.writeGeneration
+   132	    return this.enqueue(async () => {
+   133	      const revision = expectedRevision ?? this.pendingRevision ?? this.getSnapshot().revision
+   134	      const response = await this.ctx.remote.settings.mutate(this.spec.namespace, ownedOps, revision)
+   135	      if (!response.ok) {
+   136	        await this.recover(generation)
+   137	        return false
+   138	      }
+   139	      if (this.disposed) return true
+   140	      if (generation === this.writeGeneration) {
+   141	        this.pendingRevision = undefined
+   142	        this.mirror.acceptView(response.value)
+   143	      } else {
+   144	        this.pendingRevision = response.value.revision
+   145	      }

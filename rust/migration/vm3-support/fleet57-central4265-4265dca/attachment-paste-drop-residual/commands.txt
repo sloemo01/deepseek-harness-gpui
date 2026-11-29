@@ -1,0 +1,16 @@
+# Exact commands/scripts used by lane attachment-paste-drop-residual (fleet57 central4265)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/attachment-paste-drop-residual
+ls -la /Users/devin/dsh-fleet57-runtime && cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui > binary-shasum.txt
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui > binary-stat.txt
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 4265dcaee0524760e053106a80a1dab890e3831f^{commit}
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation rust/crates/client/ui-attachment rust/crates/attachment rust/crates/client/file-upload rust/crates/ui-prelude/src/composer_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'ComposerFileIntake|PasteEvent|classify_file_intake|drag_enter\(|drop_items\(|read_from_clipboard|ExternalPaths|receipt_id|refusal|stillUploading|uploadFailed|publish_object|delta_y == 0' 4265dcaee0524760e053106a80a1dab890e3831f -- 'rust/**/*.rs' > candidate-line-scan.txt
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -F <term> 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src  # for ComposerFileIntake, PasteEvent, classify_file_intake, drag_enter(, drop_items(; all NO MATCHES
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f > fleet56-to-candidate-all-files.txt
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=0 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f | grep -E '^[+-][^+-]' | grep -i -E 'attachment|paste|drop|upload|receipt|refusal|file.intake|composer.attachment' > fleet56-to-candidate-attachment-term-diff-lines.txt
+python3 /tmp/extract_attach57.py  # exact-candidate git-show extraction and oracle HEAD extraction; script content was ephemeral, outputs are excerpt-index.json/oracle-excerpt-index.json and excerpts/
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/attachment-paste-drop-residual/runtime_paste_probe.py  # exited 3: shared runtime lock active; no process launched
+if [ -d /tmp/dsh57-runtime-lock ]; then cat /tmp/dsh57-runtime-lock/owner; fi
+python3 /tmp/build_attach57_artifacts.py  # wrote defects.json, pass-fail-matrix.json, oracle-mechanical-comparison.json

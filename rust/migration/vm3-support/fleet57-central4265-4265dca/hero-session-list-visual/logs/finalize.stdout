@@ -1,0 +1,6 @@
+{
+  "defect_count": 10,
+  "passes": 8,
+  "failures": 10,
+  "result": "fail"
+}

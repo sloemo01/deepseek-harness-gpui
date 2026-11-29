@@ -1,0 +1,118 @@
+{
+  "backend_ready_detected_at": "2026-11-29T13:59:14.094951Z",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "binary_mtimes_utc": {
+    "dsh": "2026-11-29T13:44:49.457772Z",
+    "dsh-gpui": "2026-11-29T13:44:49.500071Z"
+  },
+  "binary_paths": {
+    "dsh": "/Users/devin/dsh-fleet57-runtime/dsh",
+    "dsh-gpui": "/Users/devin/dsh-fleet57-runtime/dsh-gpui"
+  },
+  "binary_sha256_exact": true,
+  "binary_size_exact": true,
+  "binary_verified_at": "2026-11-29T13:58:39.590129Z",
+  "durable_outcome": {
+    "assistant_interrupted": false,
+    "queue_insert_seq": 16,
+    "queue_removed": false,
+    "queued_user_message_observed": false,
+    "seconds_from_stop_click_to_final_collection_without_turn_end": 8.526,
+    "turn2_started": false,
+    "turn_end_count": 0,
+    "turn_end_reasons": [],
+    "turn_start_count": 1
+  },
+  "event_times_utc": {
+    "final_collection": "2026-11-29T13:59:28.910026Z",
+    "queued_insert": "2026-11-29T13:59:19.584000Z",
+    "turn1_end": null,
+    "turn1_start": "2026-11-29T13:59:18.690000Z"
+  },
+  "interference": "no other lane process tree interfered; runtime lock was held for the entire GUI interaction and released after process-tree kill. A same-lane auxiliary lock wrapper never acquired the lock or launched an app and is documented in runtime-driver-exitcode-analysis.json.",
+  "launch_time": "2026-11-29T13:58:57.469402Z",
+  "lock_acquired_at": "2026-11-29T13:58:57.468529Z",
+  "lock_path": "/tmp/dsh57-runtime-lock",
+  "lock_released_at": "2026-11-29T13:59:30.135756Z",
+  "lock_wait_started_after_binary_verification": "2026-11-29T13:58:39.590129Z",
+  "measurement_collection_note": "final_collection is the first pre-kill measurement logged before runtime_done/kill_tree; a later finally-pass collection only confirms durable state after teardown",
+  "process_id": 25866,
+  "process_tree_killed": true,
+  "runtime_marker": {
+    "event_type_counts": {
+      "agent/inbox/spliced": 3,
+      "approval/policy": 1,
+      "permission/preset": 1,
+      "request/context": 1,
+      "request/header": 1,
+      "sandbox/mode": 1,
+      "session": 1,
+      "session/title": 3,
+      "session/title-llm-request": 2,
+      "step/start": 1,
+      "system/message": 1,
+      "turn/start": 1,
+      "user/message": 1
+    },
+    "exact_binary_sha256_admission": true,
+    "request_context_data": {
+      "model": "nvidia/nemotron-3.5-bolt-e4b",
+      "provider": "nvidia-nim"
+    },
+    "request_context_seq": 11
+  },
+  "screenshot_times": {
+    "01-initial.png": "2026-11-29T13:59:17.986070Z",
+    "02-streaming-before-queue.png": "2026-11-29T13:59:19.011292Z",
+    "03-after-queue-submit-streaming.png": "2026-11-29T13:59:19.974391Z",
+    "04-immediately-after-stop-click.png": "2026-11-29T13:59:21.475570Z",
+    "05-after-cancel-settle.png": "2026-11-29T13:59:25.539251Z",
+    "06-after-second-stop-or-inert-click.png": "2026-11-29T13:59:26.225122Z",
+    "07-final-ui-reset.png": "2026-11-29T13:59:28.489490Z"
+  },
+  "stop_click": {
+    "action": "click",
+    "label": "primary-square-stop-fallback",
+    "rx": 0.858,
+    "ry": 0.939,
+    "utc": "2026-11-29T13:59:20.383926Z",
+    "x": 1258,
+    "y": 960
+  },
+  "stop_click_window_relative": [
+    1098,
+    770
+  ],
+  "temp_cleanup": "/tmp/dsh57-stop-click-cancel-residual removed; post-run manual cleanup recorded in temp-cleanup.json",
+  "ui_reset": "not reached: turn 1 was never cancelled and the queued turn never started; final screenshots remain in the uncleared active-turn state",
+  "valid_measurement": true,
+  "visible_control": {
+    "click_inside_pale_control": true,
+    "click_pixel_rgb": [
+      179,
+      200,
+      245
+    ],
+    "pale_blue_control_component": {
+      "bbox": [
+        1084,
+        748,
+        1115,
+        779
+      ],
+      "center": [
+        1099.5,
+        763.6016042780749
+      ],
+      "count": 748
+    },
+    "saturated_active_stop_circular_count": 0,
+    "saturated_active_stop_detection": {
+      "circular": [],
+      "components": [],
+      "height": 820,
+      "width": 1280
+    },
+    "visual_reading": "image shows live integer output streaming while the only circular composer control is a pale upward-arrow send circle, not the saturated square stop control; the following screenshot visibly advances the integer stream after the click"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "lane": "sync-session-multiclient-residual",
+  "status": "fail",
+  "summary": "fail: 3 residual defects at exact candidate 4265dcae. Exact git-object inspection and mechanical oracle comparison rechecked the post-fleet56 tree rather than copying fleet56 conclusions. SMC-001 duplicate follow publication, SMC-002 cold/live projection token aliasing, SMC-005 control-generation repair ordering, SMC-006 session/events page access, SMC-007 title projection registration, and SMC-008 normalization/invalid-title shape remain fixed. Still residual: native session/follow has no supervised reconnect/failure notification and restart reuses a poisoned stop channel (SMC-003); native control reconnect can deadlock through clear -> mark_dirty -> project_list -> list_snapshot mutex reentry (SMC-004); shipped session/rename bypasses SessionTitleService ownership/supersession (SMC-008). Runtime probes were not run because /tmp/dsh57-runtime-lock remained owned by another fleet57 lane; no stale binary was used.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/sync-session-multiclient-residual",
+  "defect_count": 3,
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "binary_built_at": ""
+}

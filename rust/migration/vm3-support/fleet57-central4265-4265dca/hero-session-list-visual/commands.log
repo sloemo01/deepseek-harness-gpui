@@ -1,0 +1,26 @@
+# Exact command/evidence trail for lane hero-session-list-visual (fleet57 central 4265dcae)
+# All candidate source inspection used git show/diff against exact commit 4265dcaee0524760e053106a80a1dab890e3831f in /Users/devin/repos/deepseek-harness-gpui.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/hero-session-list-visual
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %ci %s' 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui log --format='%H %ci %s' --reverse 71192adb8480ad4c6102f808a241edc620829e61..4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u165c/view.rs rust/crates/client/ui-conversation/src/units/u117c rust/crates/client/ui-agent-preset/src/units/u154a rust/crates/client/ui-core/src/layout/metrics.rs
+
+python3 static_validate.py
+# static_validate.py invokes git show <candidate>:<path> for candidate blobs, reads oracle files from /Users/devin/repos/deepseek-harness at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96, and writes logs/static-mechanical-checks.json plus numbered source excerpts under sources/.
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/hero-session-list-visual/runtime_validate.py
+# runtime_validate.py verifies both binary hashes against build-manifest.json, then waits for mkdir lock /tmp/dsh57-runtime-lock before seeding/launching /Users/devin/dsh-fleet57-runtime/dsh-gpui. It writes owner/pid inside the lock while held, captures screenshots, kills its process tree, removes the lock, and removes /tmp/dsh57-hero-session-list-visual-runtime.
+
+# Runtime iteration note: a first 14:04Z runtime pass completed but the hover card intercepted the post-hover row click, so the context-row coordinate missed. Its raw result/screenshots were preserved as logs/runtime-results-first-hovercard-coordinate-miss.json and screenshots/first-miss-*. The runtime script was corrected to move away for 0.8s before clicking the row, then rerun under a newly acquired lock at 14:08Z. All final numbered screenshots are from the corrected 14:08Z run.
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/hero-session-list-visual && for f in 01z-sidebar-resting.png 02-sidebar-hover-workspace-row.png 03-sidebar-hover-pinned-row.png 05-sidebar-resting-after-selection.png 06-sidebar-session-context-menu.png 07-sidebar-workspace-context-menu.png; do ffmpeg -y -loglevel error -i "screenshots/$f" -vf scale=iw*2:ih*2:flags=neighbor "screenshots/zoom-$f"; done
+python3 analyze_runtime_visual.py
+python3 finalize_results.py
+python3 write_evidence.py

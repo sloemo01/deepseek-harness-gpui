@@ -1,0 +1,18 @@
+checked_at=2026-11-29T13:49:14Z
+lock_path=/tmp/dsh57-runtime-lock
+status=foreign_owned
+lane=file-rwe-tools-residual
+pid=91684
+acquired_at=2026-11-29T13:45:42.362089Z
+owner_pid=91684
+  PID ELAPSED COMMAND
+91684   03:32 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/file-rwe-tools-residual/runtime_probe.py
+
+rechecked_at=2026-11-29T13:54:29Z
+status=foreign_owned
+lane=double-escape-cancel-residual
+pid=68656
+acquired_at=2026-11-29T13:54:27.591438Z
+owner_pid=
+waiter pid 19601 start 2026-11-29T13:55:30Z
+waiter_stopped_without_acquisition=2026-11-29T13:57:28Z; no runtime process launched

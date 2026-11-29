@@ -1,0 +1,139 @@
+--- rust/apps/cli/src/profile_resolution.rs:24-41
+24: pub fn prepare_profile_resolution(
+25:     composition: &Composition,
+26:     install_directory: &Path,
+27:     home: &Path,
+28:     registry: &mut Registry,
+29: ) -> Result<ProfileResolution> {
+30:     let mut legacy_entry_names = BTreeSet::new();
+31:     collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+32:     let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+33:     tracing::info!(
+34:         legacy_entries = legacy_entries.len(),
+35:         "profile boot: materializing legacy payload"
+36:     );
+37:     let materialized = materialize_legacy_payload(install_directory, home, &legacy_entries)?;
+38:     tracing::info!(
+39:         packages = materialized.as_ref().map_or(0, |payload| payload.packages.len()),
+40:         "profile boot: legacy payload settled"
+41:     );
+
+--- rust/apps/cli/src/profile_resolution.rs:65-73
+65:     let resolution_loader = write_resolution_loader(home, &resolution)?;
+66:     let mut bridge_config = bridge_config_with_loader(Some(&resolution_loader));
+67:     bridge_config.config_eval_anchor = materialized.as_ref().map(|payload| payload.root.join("package.json"));
+68:     let bridge = Arc::new(NodeJsBridge::new(bridge_config));
+69:     registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
+70:         install_directory: install_directory.to_path_buf(),
+71:         profile_directory: composition.directory.clone(),
+72:         packages,
+73:     }));
+
+--- rust/apps/cli/src/profile_resolution.rs:275-316
+275: fn materialize_legacy_payload(
+276:     install_directory: &Path,
+277:     home: &Path,
+278:     entries: &[String],
+279: ) -> Result<Option<MaterializedPayload>> {
+280:     if entries.is_empty()
+281:         || !install_directory.join("packages").is_dir()
+282:         || !install_directory.join("vendor").is_dir()
+283:     {
+284:         return Ok(None);
+285:     }
+286:     let output_parent = home.join("legacy-plugin-payload");
+287:     std::fs::create_dir_all(&output_parent)
+288:         .with_context(|| format!("create {}", output_parent.display()))?;
+289:     let _lock = legacy_payload_lock(&output_parent)?;
+290:     let script_path = output_parent.join("legacy-payload-materializer.mjs");
+291:     std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
+292:         .with_context(|| format!("write {}", script_path.display()))?;
+293:     let installation_package =
+294:         std::fs::read_to_string(install_directory.join("apps/cli/package.json"))
+295:             .ok()
+296:             .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+297:             .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
+298:             .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
+299:     let config = serde_json::json!({
+300:         "sourceRoot": install_directory,
+301:         "outputParent": output_parent,
+302:         "entries": entries,
+303:         "installationPackage": installation_package,
+304:     });
+305:     let config_path = output_parent.join("legacy-payload-materializer.config.json");
+306:     std::fs::write(&config_path, serde_json::to_vec(&config)?)
+307:         .with_context(|| format!("write {}", config_path.display()))?;
+308:     let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+309:         .filter(|value| !value.is_empty())
+310:         .map(PathBuf::from)
+311:         .unwrap_or_else(|| PathBuf::from("node"));
+312:     let output = Command::new(&node)
+313:         .arg(&script_path)
+314:         .arg(&config_path)
+315:         .output()
+316:         .with_context(|| format!("spawn {}", node.display()))?;
+
+--- rust/apps/cli/src/legacy-payload-materializer.mjs:136-147
+136: function ensureTypescript() {
+137:   const toolsDir = path.join(outputParent, '.build-tools');
+138:   const moduleDir = path.join(toolsDir, 'node_modules/typescript');
+139:   if (!fs.existsSync(path.join(moduleDir, 'package.json'))) {
+140:     fs.mkdirSync(toolsDir, { recursive: true });
+141:     fs.writeFileSync(path.join(toolsDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+142:     const rootManifest = readJson(path.join(sourceRoot, 'package.json'));
+143:     const typescriptSpec = lockedVersion('.', 'typescript') || rootManifest.devDependencies?.typescript || rootManifest.dependencies?.typescript || '6.0.3';
+144:     const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+145:     run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescriptSpec}`], { cwd: toolsDir });
+146:   }
+147:   return createRequire(import.meta.url)(moduleDir);
+
+--- rust/apps/cli/src/legacy-payload-materializer.mjs:383-389
+383: try {
+384:   fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+385:   const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+386:   const installs = [...externalInstalls.entries()].map(([dep, version]) => `${dep}@${version}`);
+387:   if (installs.length) {
+388:     run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...installs], { cwd: tmpDir });
+389:   }
+
+--- rust/migration/validation/memory-rss-harness/src/lib.rs:1-30
+1: //! Whole-app RSS measurement gate for the native GPUI desktop product.
+2: //!
+3: //! The harness launches the real `dsh-gpui` shell with its real `dsh` Host in
+4: //! an isolated profile, samples the externally visible process-tree RSS with
+5: //! `ps`, waits for backend readiness, measures quiescent growth, and checks
+6: //! that the owned tree exits. It intentionally uses process boundaries rather
+7: //! than in-process heap estimates: the 150 MiB product budget is whole-app RSS.
+8: 
+9: use std::collections::{BTreeSet, HashMap};
+10: use std::fs;
+11: use std::io;
+12: use std::path::{Path, PathBuf};
+13: use std::process::{Child, Command, Stdio};
+14: use std::thread::sleep;
+15: use std::time::{Duration, Instant};
+16: 
+17: pub const DEFAULT_TOTAL_RSS_BUDGET_MIB: f64 = 150.0;
+18: pub const DEFAULT_QUIESCENT_GROWTH_BUDGET_MIB: f64 = 16.0;
+19: 
+20: #[derive(Clone, Debug)]
+21: pub struct GateConfig {
+22:     pub shell_binary: PathBuf,
+23:     pub host_binary: PathBuf,
+24:     pub instance_dir: PathBuf,
+25:     pub startup_timeout: Duration,
+26:     pub warmup: Duration,
+27:     pub measurement: Duration,
+28:     pub total_budget_mib: f64,
+29:     pub growth_budget_mib: f64,
+30:     pub allow_debug: bool,
+
+--- rust/migration/validation/README.md:30-37
+30: ## Whole-app memory RSS gate
+31: 
+32: `memory-rss-harness` launches the real `dsh-gpui` shell and `dsh` Host in an
+33: isolated desktop profile, waits for Host readiness, samples the complete
+34: process tree with `ps`, enforces the 150 MiB base/light-use whole-app RSS
+35: budget and a bounded quiescent-growth budget, then verifies process-tree
+36: cleanup. Release binaries are required by default because the product budget
+37: is a release-build contract.

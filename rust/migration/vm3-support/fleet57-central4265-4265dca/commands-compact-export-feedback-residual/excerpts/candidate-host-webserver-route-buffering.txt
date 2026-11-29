@@ -1,0 +1,53 @@
+332:     pub(crate) async fn serve_webserver_route(state: Arc<HostState>, request: Request) -> Response {
+333:         let Some(webserver) = state.webserver.clone() else {
+334:             return axum::http::StatusCode::NOT_FOUND.into_response();
+335:         };
+336:         if is_upgrade_request(request.headers()) {
+337:             return handle_webserver_upgrade(webserver, request).await;
+338:         }
+339:         let (parts, body) = request.into_parts();
+340:         let target = parts
+341:             .uri
+342:             .path_and_query()
+343:             .map(|value| value.as_str().to_owned())
+344:             .unwrap_or_else(|| parts.uri.path().to_owned());
+345:         // Oracle: the request target resolves against a placeholder origin;
+346:         // the client's authority stays only in the `host` header.
+347:         let url = format!("http://x{target}");
+348:         let mut headers = Vec::new();
+349:         for (name, value) in &parts.headers {
+350:             let Ok(value) = value.to_str() else {
+351:                 continue;
+352:             };
+353:             headers.push((name.as_str().to_owned(), value.to_owned()));
+354:         }
+355:         let body = match axum::body::to_bytes(body, 64 * 1024 * 1024).await {
+356:             Ok(bytes) => bytes.to_vec(),
+357:             Err(_) => return axum::http::StatusCode::BAD_REQUEST.into_response(),
+358:         };
+359:         let response = webserver
+360:             .serve_http(dsh_host_webserver::units::u007c::WebResourceRequest {
+361:                 method: parts.method.as_str().to_owned(),
+362:                 url,
+363:                 headers,
+364:                 body,
+365:                 signal: None,
+366:             remote_addr: None,
+367:             local_addr: None,
+368:             })
+369:             .await;
+370:         let status = axum::http::StatusCode::from_u16(response.status)
+371:             .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR);
+372:         let mut builder = Response::builder().status(status);
+373:         for (name, value) in response.headers {
+374:             if let (Ok(name), Ok(value)) = (
+375:                 axum::http::HeaderName::try_from(name.as_str()),
+376:                 axum::http::HeaderValue::from_str(&value),
+377:             ) {
+378:                 builder = builder.header(name, value);
+379:             }
+380:         }
+381:         builder
+382:             .body(axum::body::Body::from(response.body))
+383:             .unwrap_or_else(|_| axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response())
+384:     }

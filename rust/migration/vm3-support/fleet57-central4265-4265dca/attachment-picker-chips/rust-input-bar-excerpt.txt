@@ -1,0 +1,155 @@
+Exact candidate 4265dcaee0524760e053106a80a1dab890e3831f excerpt: rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+
+### derived input facts and unused can_accept_drop lines 220-247
+   220	        disabled,
+   221	        locked,
+   222	        model_seat_locked,
+   223	        machine_busy,
+   224	        sending,
+   225	        workspace_trigger,
+   226	        editor_disabled,
+   227	        editable,
+   228	        steering_available,
+   229	        can_steer_queue,
+   230	        primary_stops,
+   231	        primary_retries,
+   232	        primary_disabled,
+   233	        interruptible,
+   234	        primary_submit_mode,
+   235	        plain_message_draft,
+   236	        primary_label_key,
+   237	        show_primary: !(if primary_stops {
+   238	            facts.cancel_denied
+   239	        } else {
+   240	            facts.prompt_denied
+   241	        }),
+   242	        can_accept_drop: !facts.upload_denied
+   243	            && facts.file_intake_available
+   244	            && (!facts.subagent || facts.continuable_subagent)
+   245	            && !locked
+   246	            && !machine_busy,
+   247	    }
+
+### intake rejection and unused attachment_error_text helper lines 295-415
+   295	/// Host-advertised image limits used by intake pre-check and error copy.
+   296	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   297	pub struct ImageAttachmentLimits {
+   298	    pub media_types: &'static [&'static str],
+   299	    pub max_images_per_message: usize,
+   300	    pub max_image_bytes: u64,
+   301	    pub max_message_image_bytes: u64,
+   302	    pub max_image_dimension: u32,
+   303	}
+   304	
+   305	/// File metadata available before native intake.
+   306	#[derive(Clone, Debug, PartialEq, Eq)]
+   307	pub struct IntakeFile {
+   308	    pub media_type: String,
+   309	    pub bytes: u64,
+   310	    pub directory: bool,
+   311	}
+   312	
+   313	pub fn is_image_media_type(value: &str) -> bool {
+   314	    matches!(
+   315	        value,
+   316	        "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+   317	    )
+   318	}
+   319	
+   320	/// `imageSizeText`: integral MiB has no decimal; fractional MiB keeps one.
+   321	pub fn image_size_text(bytes: u64) -> String {
+   322	    let mb = bytes as f64 / (1024.0 * 1024.0);
+   323	    if mb.fract() == 0.0 {
+   324	        format!("{}MB", mb as u64)
+   325	    } else {
+   326	        format!("{mb:.1}MB")
+   327	    }
+   328	}
+   329	
+   330	/// Refuse a would-be image-limit-breaking batch as a whole and return its copy key/args.
+   331	pub fn intake_rejection(
+   332	    language: &str,
+   333	    files: &[IntakeFile],
+   334	    existing_image_count: usize,
+   335	    existing_image_bytes: u64,
+   336	    continuable_child: bool,
+   337	    limits: Option<ImageAttachmentLimits>,
+   338	) -> Option<String> {
+   339	    if continuable_child
+   340	        && files
+   341	            .iter()
+   342	            .any(|file| file.directory || !is_image_media_type(&file.media_type))
+   343	    {
+   344	        return Some(l10n::t(language, "image.unsupportedType", &[]));
+   345	    }
+   346	    let limits = limits?;
+   347	    let images = files
+   348	        .iter()
+   349	        .filter(|file| limits.media_types.contains(&file.media_type.as_str()))
+   350	        .collect::<Vec<_>>();
+   351	    if existing_image_count + images.len() > limits.max_images_per_message {
+   352	        return Some(l10n::t(
+   353	            language,
+   354	            "image.tooMany",
+   355	            &[("count", &limits.max_images_per_message.to_string())],
+   356	        ));
+   357	    }
+   358	    if images
+   359	        .iter()
+   360	        .any(|file| file.bytes > limits.max_image_bytes)
+   361	    {
+   362	        return Some(l10n::t(
+   363	            language,
+   364	            "image.fileTooLarge",
+   365	            &[("size", &image_size_text(limits.max_image_bytes))],
+   366	        ));
+   367	    }
+   368	    let total = existing_image_bytes + images.iter().map(|file| file.bytes).sum::<u64>();
+   369	    if total > limits.max_message_image_bytes {
+   370	        return Some(l10n::t(
+   371	            language,
+   372	            "image.totalTooLarge",
+   373	            &[("size", &image_size_text(limits.max_message_image_bytes))],
+   374	        ));
+   375	    }
+   376	    None
+   377	}
+   378	
+   379	/// Localized host attachment rejection copy (`attachmentErrorText`).
+   380	pub fn attachment_error_text(
+   381	    language: &str,
+   382	    reason: &str,
+   383	    limits: Option<ImageAttachmentLimits>,
+   384	) -> String {
+   385	    match reason {
+   386	        "MODEL_DOES_NOT_SUPPORT_IMAGES" => l10n::t(language, "image.modelUnsupported", &[]),
+   387	        "FILE_NOT_STAGED" => l10n::t(language, "file.notStaged", &[]),
+   388	        "IMAGE_TOO_MANY_PIXELS" => l10n::t(language, "image.tooManyPixels", &[]),
+   389	        "IMAGE_DIMENSION_TOO_LARGE" if limits.is_some() => l10n::t(
+   390	            language,
+   391	            "image.dimensionTooLarge",
+   392	            &[("size", &limits.unwrap().max_image_dimension.to_string())],
+   393	        ),
+   394	        "INVALID_IMAGE" | "IMAGE_TYPE_MISMATCH" => l10n::t(language, "image.unsupportedType", &[]),
+   395	        "TOO_MANY_IMAGES" if limits.is_some() => l10n::t(
+   396	            language,
+   397	            "image.tooMany",
+   398	            &[("count", &limits.unwrap().max_images_per_message.to_string())],
+   399	        ),
+   400	        "IMAGE_TOO_LARGE" if limits.is_some() => l10n::t(
+   401	            language,
+   402	            "image.fileTooLarge",
+   403	            &[("size", &image_size_text(limits.unwrap().max_image_bytes))],
+   404	        ),
+   405	        "IMAGES_TOO_LARGE" if limits.is_some() => l10n::t(
+   406	            language,
+   407	            "image.totalTooLarge",
+   408	            &[(
+   409	                "size",
+   410	                &image_size_text(limits.unwrap().max_message_image_bytes),
+   411	            )],
+   412	        ),
+   413	        _ => l10n::t(language, "image.sendFailed", &[("reason", reason)]),
+   414	    }
+   415	}
+

@@ -1,0 +1,32 @@
+{
+  "files": [
+    {
+      "bytes": 91304,
+      "path": "oracle-hero-composer-4b399c39.png",
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+    },
+    {
+      "bytes": 14934,
+      "path": "oracle-crops/oracle-hero-composer-crop.png",
+      "sha256": "7ae419a3c34effac951dd8d63b574435690ab33f3e3c67e039e96e565f810d11"
+    },
+    {
+      "bytes": 18290,
+      "path": "oracle-crops/oracle-hero-control-row-crop.png",
+      "sha256": "24634a89a6f7d06b0f7ca35a7c2d72746621b92417c3ea2853dbc22b77c86446"
+    },
+    {
+      "bytes": 10975,
+      "path": "oracle-crops/oracle-hero-workspace-row-crop.png",
+      "sha256": "c1eb0dc7f784f8a6b7ec7fb7a6f624339f21404c21780a6f8a501d2858838709"
+    },
+    {
+      "bytes": 4642,
+      "path": "oracle-crops/oracle-model-trigger-normal-width-crop.png",
+      "sha256": "a789abdbbabefb5c165c6b45cf037214bb3e0a0ada073de0943751411ff514b6"
+    }
+  ],
+  "generated_at": "2026-11-29T13:53:53.838485Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "source": "copied byte-for-byte from fleet56 lane oracle evidence; oracle commit HEAD verified unchanged at 4b399c39"
+}

@@ -1,0 +1,154 @@
+{
+  "assistant_missing_step_start": {
+    "ttftMs": null,
+    "decodeMs": 3000,
+    "outputTokens": 60
+  },
+  "assistant_with_step_start": {
+    "ttftMs": 800,
+    "decodeMs": 3000,
+    "outputTokens": 60
+  },
+  "cache": [
+    {
+      "cache": 986,
+      "uncached": 14,
+      "result": "99"
+    },
+    {
+      "cache": 991,
+      "uncached": 9,
+      "result": "99"
+    },
+    {
+      "cache": 9949,
+      "uncached": 51,
+      "result": "99"
+    },
+    {
+      "cache": 995,
+      "uncached": 5,
+      "result": "99.5"
+    },
+    {
+      "cache": 9994,
+      "uncached": 6,
+      "result": "99.9"
+    },
+    {
+      "cache": 9995,
+      "uncached": 5,
+      "result": "99.95"
+    },
+    {
+      "cache": 19991,
+      "uncached": 9,
+      "result": "99.96"
+    },
+    {
+      "cache": 19997,
+      "uncached": 3,
+      "result": "99.99"
+    },
+    {
+      "cache": 19999,
+      "uncached": 1,
+      "result": "99.995"
+    },
+    {
+      "cache": 39999,
+      "uncached": 1,
+      "result": "99.998"
+    },
+    {
+      "cache": 9007199254740990,
+      "uncached": 1,
+      "result": "99.99999999999999"
+    },
+    {
+      "cache": 10000,
+      "uncached": 0,
+      "result": "100"
+    }
+  ],
+  "tokens": [
+    {
+      "value": 517,
+      "compact": "517",
+      "exact": "517"
+    },
+    {
+      "value": 12240,
+      "compact": "12.2K",
+      "exact": "12,240"
+    },
+    {
+      "value": 517000,
+      "compact": "517K",
+      "exact": "517,000"
+    },
+    {
+      "value": 1230000,
+      "compact": "1.2M",
+      "exact": "1,230,000"
+    }
+  ],
+  "context": [
+    {
+      "input": {
+        "pressureTokens": 32000,
+        "projectedTokens": 6000,
+        "contextWindow": 128000
+      },
+      "result": {
+        "percent": 5,
+        "usedTokens": 6000,
+        "contextWindow": 128000
+      }
+    },
+    {
+      "input": {
+        "pressureTokens": 32000,
+        "contextWindow": 128000
+      },
+      "result": {
+        "percent": 25,
+        "usedTokens": 32000,
+        "contextWindow": 128000
+      }
+    },
+    {
+      "input": {
+        "pressureTokens": 300000,
+        "contextWindow": 128000
+      },
+      "result": {
+        "percent": 100,
+        "usedTokens": 300000,
+        "contextWindow": 128000
+      }
+    },
+    {
+      "input": {
+        "pressureTokens": 0,
+        "contextWindow": 128000
+      },
+      "result": {
+        "percent": 0,
+        "usedTokens": 0,
+        "contextWindow": 128000
+      }
+    },
+    {
+      "input": {
+        "pressureTokens": 0,
+        "contextWindow": 0
+      },
+      "result": {
+        "percent": "NaN",
+        "usedTokens": 0,
+        "contextWindow": 0
+      }
+    }
+  ]
+}

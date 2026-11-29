@@ -1,0 +1,6 @@
+{
+  "status": "fail",
+  "defect_count": 1,
+  "exact": false,
+  "summary": "Fresh exact-candidate runtime `commands/list` returned HTTP 200 with `result.ok=true` (no 404), but exact oracle equality is `false`: actual names are `['export', 'feedback', 'permission']`; preset-scoped `compact`, `goal`, and `plan` are missing."
+}

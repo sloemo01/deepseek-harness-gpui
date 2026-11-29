@@ -1,0 +1,206 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/boot/app-boot/src/units/u093a/remote_connection.rs
+
+# lines 1-210
+     1	use std::sync::{Arc, Mutex};
+     2	
+     3	use dsh_client_remote_connection::units::u134a::{LoginTickets, PairingLimits, PairingRequests};
+     4	use dsh_cordis::{Context, Plugin};
+     5	use dsh_host_webserver::units::u007c::{
+     6	    WebAdmission, WebAuthPolicy, WebAuthRequest, WebAuthenticationRule, WebServer, WebTransport,
+     7	};
+     8	use dsh_prelude::{
+     9	    anyhow::{Result, anyhow, ensure},
+    10	    async_trait,
+    11	};
+    12	use dsh_vendor_loader::units::u101b::NativeFactory;
+    13	use serde::Deserialize;
+    14	use serde_json::{Value, json};
+    15	use url::{Host, Position, Url};
+    16	
+    17	use super::WebAppService;
+    18	
+    19	pub(super) struct RemoteConnectionFactory([String; 2]);
+    20	
+    21	impl RemoteConnectionFactory {
+    22	    pub(super) fn new() -> Self {
+    23	        Self(["webServer".into(), "webApp".into()])
+    24	    }
+    25	}
+    26	
+    27	impl NativeFactory for RemoteConnectionFactory {
+    28	    fn required_services(&self) -> &[String] {
+    29	        &self.0
+    30	    }
+    31	
+    32	    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+    33	        let config: Config = if config.is_null() {
+    34	            Config::default()
+    35	        } else {
+    36	            serde_json::from_value(config)?
+    37	        };
+    38	        ensure!(
+    39	            (100..=i32::MAX as u64).contains(&config.poll_interval_ms),
+    40	            "invalid remote-connection pollIntervalMs",
+    41	        );
+    42	        let limits = config.pairing;
+    43	        ensure!(
+    44	            (1..=i32::MAX as u64).contains(&limits.poll_interval_ms)
+    45	                && (limits.poll_interval_ms + 1..=i32::MAX as u64).contains(&limits.request_ttl_ms)
+    46	                && limits.max_requests > 0
+    47	                && limits.request_interval_ms > 0,
+    48	            "invalid remote-connection pairing limits",
+    49	        );
+    50	        Ok(Arc::new(RemoteConnectionPlugin(config)))
+    51	    }
+    52	}
+    53	
+    54	#[derive(Deserialize)]
+    55	#[serde(rename_all = "camelCase", default)]
+    56	struct Config {
+    57	    poll_interval_ms: u64,
+    58	    pairing: PairingConfig,
+    59	}
+    60	
+    61	impl Default for Config {
+    62	    fn default() -> Self {
+    63	        Self {
+    64	            poll_interval_ms: 1_000,
+    65	            pairing: PairingConfig::default(),
+    66	        }
+    67	    }
+    68	}
+    69	
+    70	#[derive(Clone, Copy, Deserialize)]
+    71	#[serde(rename_all = "camelCase", default)]
+    72	struct PairingConfig {
+    73	    request_ttl_ms: u64,
+    74	    max_requests: usize,
+    75	    request_interval_ms: u64,
+    76	    poll_interval_ms: u64,
+    77	}
+    78	
+    79	impl Default for PairingConfig {
+    80	    fn default() -> Self {
+    81	        Self {
+    82	            request_ttl_ms: 300_000,
+    83	            max_requests: 32,
+    84	            request_interval_ms: 1_000,
+    85	            poll_interval_ms: 2_000,
+    86	        }
+    87	    }
+    88	}
+    89	
+    90	struct RemoteConnectionPlugin(Config);
+    91	
+    92	#[async_trait]
+    93	impl Plugin for RemoteConnectionPlugin {
+    94	    fn name(&self) -> &'static str {
+    95	        "remote-connection"
+    96	    }
+    97	
+    98	    async fn apply(&self, ctx: &Context) -> Result<()> {
+    99	        let webserver = ctx
+   100	            .get::<WebServer>("webServer")
+   101	            .ok_or_else(|| anyhow!("remote-connection requires webServer"))?;
+   102	        let web_app = ctx
+   103	            .get::<WebAppService>("webApp")
+   104	            .ok_or_else(|| anyhow!("remote-connection requires webApp"))?;
+   105	        let limits = self.0.pairing;
+   106	        ctx.provide(
+   107	            "remoteConnection",
+   108	            Arc::new(RemoteConnectionService {
+   109	                webserver,
+   110	                web_app,
+   111	                poll_interval_ms: self.0.poll_interval_ms,
+   112	                pairing_poll_interval_ms: limits.poll_interval_ms,
+   113	                tickets: Mutex::new(LoginTickets::default()),
+   114	                pairing: Mutex::new(PairingRequests::new(PairingLimits {
+   115	                    request_ttl_ms: limits.request_ttl_ms,
+   116	                    max_requests: limits.max_requests,
+   117	                    request_interval_ms: limits.request_interval_ms,
+   118	                    poll_interval_ms: limits.poll_interval_ms,
+   119	                })),
+   120	            }),
+   121	        )?;
+   122	        Ok(())
+   123	    }
+   124	}
+   125	
+   126	pub struct RemoteConnectionService {
+   127	    webserver: Arc<WebServer>,
+   128	    web_app: Arc<WebAppService>,
+   129	    poll_interval_ms: u64,
+   130	    pairing_poll_interval_ms: u64,
+   131	    tickets: Mutex<LoginTickets>,
+   132	    pairing: Mutex<PairingRequests>,
+   133	}
+   134	
+   135	impl RemoteConnectionService {
+   136	    pub fn status(&self, id: Option<&str>) -> Result<Value> {
+   137	        let root = self
+   138	            .web_app
+   139	            .advertised_url()
+   140	            .map_err(|error| anyhow!("{error}"))?;
+   141	        let root = Url::parse(&root)?;
+   142	        let (availability, login_url_allowed) = deployment(&self.webserver, &root);
+   143	        let ticket = self
+   144	            .tickets
+   145	            .lock()
+   146	            .expect("remote login tickets lock poisoned")
+   147	            .state(id);
+   148	        Ok(json!({
+   149	            "url": root.as_str(),
+   150	            "availability": availability,
+   151	            "loginUrlAllowed": login_url_allowed,
+   152	            "ticket": ticket,
+   153	            "pollIntervalMs": self.poll_interval_ms,
+   154	        }))
+   155	    }
+   156	
+   157	    pub fn pairing_requests(&self) -> Value {
+   158	        let requests = self
+   159	            .pairing
+   160	            .lock()
+   161	            .expect("pairing requests lock poisoned")
+   162	            .list();
+   163	        json!({"requests": requests, "pollIntervalMs": self.pairing_poll_interval_ms})
+   164	    }
+   165	}
+   166	
+   167	fn deployment(webserver: &WebServer, root: &Url) -> (&'static str, bool) {
+   168	    let host = root.host();
+   169	    if matches!(
+   170	        &host,
+   171	        Some(Host::Domain(name)) if name.ends_with(".localhost")
+   172	    ) || matches!(&host, Some(Host::Ipv4(ip)) if ip.is_unspecified())
+   173	        || matches!(&host, Some(Host::Ipv6(ip)) if ip.is_unspecified())
+   174	    {
+   175	        return ("unreachable-host", false);
+   176	    }
+   177	    let admission = webserver.authorize(
+   178	        &WebAuthRequest {
+   179	            method: Some("GET".into()),
+   180	            url: root.as_str().into(),
+   181	            transport: WebTransport::Http,
+   182	            headers: vec![
+   183	                (
+   184	                    "host".into(),
+   185	                    root[Position::BeforeHost..Position::AfterPort].into(),
+   186	                ),
+   187	                ("origin".into(), root.origin().ascii_serialization()),
+   188	            ],
+   189	            signal: None,
+   190	            socket_destroyed: false,
+   191	        },
+   192	        &WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+   193	    );
+   194	    let allowed = matches!(admission, WebAdmission::Allow { .. });
+   195	    let availability = match host {
+   196	        Some(Host::Domain("localhost")) => "unreachable-host",
+   197	        Some(Host::Ipv4(ip)) if ip.is_loopback() => "unreachable-host",
+   198	        Some(Host::Ipv6(ip)) if ip.is_loopback() => "unreachable-host",
+   199	        _ if allowed => "available",
+   200	        _ => "untrusted-host",
+   201	    };
+   202	    (availability, allowed)
+   203	}

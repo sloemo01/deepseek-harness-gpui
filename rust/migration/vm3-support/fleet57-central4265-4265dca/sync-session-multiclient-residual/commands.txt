@@ -1,0 +1,14 @@
+# Commands/actions executed by this lane (all validation-only)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/sync-session-multiclient-residual
+cp fleet56.../static_validate.py fleet57.../static_validate.py   # then mechanically replaced commit/prior/artifact paths only
+cp fleet56.../runtime_validate.py fleet57.../runtime_validate.py # then mechanically replaced fleet56/artifact/binary/tmp paths only
+python3 fleet57.../static_validate.py > fleet57.../static-validate.stdout 2> fleet57.../static-validate.stderr
+python3 - <<'PY'  # sha256/size/mtime verification of /Users/devin/dsh-fleet57-runtime/{dsh,dsh-gpui} against /Users/devin/dsh-fleet57-runtime/build-manifest.json; wrote binary-verification.json/txt
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%cI%n%s' 4265dcaee0524760e053106a80a1dab890e3831f > candidate-commit.txt
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- > fleet56-to-candidate-name-status.txt
+git -C /Users/devin/repos/deepseek-harness-gpui diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/api/session-controller/src/units/u002/projection_publication.rs | sed -n '1,220p'
+python3 - <<'PY'  # generated oracle-excerpts.txt through git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+python3 - <<'PY'  # generated supplementary-exact-excerpts.txt through git show 4265dcaee0524760e053106a80a1dab890e3831f:<path>
+python3 - <<'PY'  # atomic mkdir probes of /tmp/dsh57-runtime-lock; wrote runtime-lock-observations.json; never acquired and never removed another owner
+python3 - <<'PY'  # assembled result.json, structured-output.json, evidence.md, commands.txt
+# No product source edited; no commit/push/PR; no checkout branch switch; no binary/product process launched; no temp runtime tree created.

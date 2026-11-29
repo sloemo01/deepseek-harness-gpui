@@ -1,0 +1,77 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-relaunch-autoselect",
+  "artifacts": {
+    "binary_verification": "binary-verification.txt",
+    "commands": "commands.txt",
+    "evidence": "evidence.md",
+    "file_identity": "relevant-file-identity.json",
+    "key_screenshots": [
+      "screenshots/11-round1-unseeded-settled.png",
+      "screenshots/15-round2-seeded-settled.png",
+      "screenshots/16-round2-manual-nonblank-hydration.png"
+    ],
+    "matrix": "pass-fail-matrix.json",
+    "runtime_actions": "logs/runtime-rpc-actions.jsonl",
+    "runtime_key_events": "logs/runtime-rpc-key-events.json",
+    "runtime_observations": "runtime-observations.json",
+    "runtime_summary": "runtime-rpc-summary.json",
+    "static_analysis": "static-analysis.json"
+  },
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "binary_verified": true,
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "classifications": {
+    "cancellation_retry_subagent_affinity_projection_default_failure": "residual-static-oracle-mismatches",
+    "forced_blank_loading_phase": "residual-latent-static-fail",
+    "new_post_fleet56_lane_defects": "none-identified",
+    "persisted_selection_restore": "residual-critical-regression-fail",
+    "persisted_selection_write": "residual-critical-regression-fail",
+    "ungrouped_history_unrequested_create": "residual-static-oracle-mismatch",
+    "visible_hydration": "fixed-pass-for-seeded-user-message",
+    "workspace_blank_reuse": "changed-partial-nondefect"
+  },
+  "created_blank_session": "session-0f46b5e1-1c83-40fd-96f4-ebb4190c9229",
+  "defect_count": 10,
+  "generated_at": "2026-11-29T14:00:54.795991Z",
+  "key_findings": [
+    "Exact oracle-shaped dsh.sessions.current selecting session-4ba06c79-0915-492d-b6a3-258a6c86b6a0 existed before round2, but screenshots 14/15 at +2.394s/+9.677s are byte-identical sha256 6e16f9c4e6fb0474fd36a6dd2d644beeab9e8d8dcbabcf9a74ae2beaa5fe2e3b and keep the hero New Session composer active rather than the saved row.",
+    "Round1 correct-row click at (0.105,0.458) visibly selected and hydrated the target in 3.331s, yet client-local-storage.json still did not exist immediately before quit; exact production grep confirms no dsh.sessions.current/client-local-storage write/read path exists under rust/apps or rust/crates.",
+    "Visible hydration passes: target log had 16 events, contains_probe=true, sha256 da4705ebb4a2d4275c4645451a2def8eaa1f9acb93237b99a75e09c3fc79782d; screenshots 12/16 visibly contain the persisted user bubble fleet57 relaunch hydration probe alpha plus a Failed row.",
+    "Round1 produced blank session-0f46b5e1-1c83-40fd-96f4-ebb4190c9229; round2 reused it (session count stayed 2), confirming blank reuse but not selection restoration.",
+    "Whole lane-relevant files rust/apps/dsh-gpui/src/main.rs, rust/apps/dsh-gpui/src/terminal.rs, and rust/crates/client/ui-core/src/workspace/navigation.rs are byte-identical to fleet56; no shipped caller uses restoration_plan/UiWorkspaceNavigator. Post-fleet56 commits did not wire this lane."
+  ],
+  "lane": "workspace-relaunch-autoselect",
+  "notes": [
+    "Unlike fleet56, the round1 probe deliberately clicked the correct nonblank row, strengthening the synchronous selection-write runtime check; exact static absence remains decisive.",
+    "The driver waited for the shared lock behind other lanes and released it before exit; no lock was stolen and runtime state was removed.",
+    "Visible hydration pass is scoped to the deterministic seeded persisted user-message probe; it does not imply selection restoration or all transcript projections are correct.",
+    "The state file named logs/round1-after-quit-rpc-state.json is historically named but is captured immediately before quit; this scope is explicit in evidence."
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_state_removed": true,
+  "runtime_status": "runtime-complete",
+  "runtime_timestamps": {
+    "finished_at": "2026-11-29T13:55:56.984303Z",
+    "lock_acquired_at": "2026-11-29T13:55:02.816572Z",
+    "lock_released_at": "2026-11-29T13:55:56.984973Z",
+    "round1_backend_ready_at": "2026-11-29T13:55:27.430128Z",
+    "round1_launched_at": "2026-11-29T13:55:25.686711Z",
+    "round2_backend_ready_at": "2026-11-29T13:55:35.587788Z",
+    "round2_launched_at": "2026-11-29T13:55:33.845356Z",
+    "screenshots": {
+      "screenshots/10-round1-unseeded-ready.png": "2026-11-29T13:55:27.674984Z",
+      "screenshots/11-round1-unseeded-settled.png": "2026-11-29T13:55:29.964177Z",
+      "screenshots/12-round1-manual-nonblank-hydration.png": "2026-11-29T13:55:33.453869Z",
+      "screenshots/13-round2-seeded-at-ready.png": "2026-11-29T13:55:36.515220Z",
+      "screenshots/14-round2-seeded-early.png": "2026-11-29T13:55:37.981646Z",
+      "screenshots/15-round2-seeded-settled.png": "2026-11-29T13:55:45.264521Z",
+      "screenshots/16-round2-manual-nonblank-hydration.png": "2026-11-29T13:55:53.323013Z"
+    },
+    "started_at": "2026-11-29T13:53:55.652942Z"
+  },
+  "status": "fail",
+  "summary": "FAIL at exact central 4265dcae. Fresh hash-matched runtime proves the exact oracle-shaped dsh.sessions.current file is still ignored on relaunch: screenshots at backend-ready +2.394s/+9.677s are byte-identical sha256 6e16f9c4e6fb0474fd36a6dd2d644beeab9e8d8dcbabcf9a74ae2beaa5fe2e3b and keep hero New Session active rather than the saved row. No production Rust selection persistence exists; a correct round1 nonblank-row click visibly hydrated the target yet left client-local-storage.json absent before quit. Visible hydration remains fixed/passing in this probe: the durable target log had 16 events and contained the probe, and correct manual row selection visibly showed the persisted user bubble fleet57 relaunch hydration probe alpha plus a Failed row in both rounds. Exact mechanical source comparison shows the whole GPUI main/terminal and ui-core navigation files are byte-identical to fleet56; post-fleet56 commits did not wire this lane. 10 counted residual defects remain; round2 reused the round1 blank, a partial non-fix.",
+  "target_session": "session-4ba06c79-0915-492d-b6a3-258a6c86b6a0",
+  "workspace": "89cbfb8f-fb29-4376-856d-19c0a59626be"
+}

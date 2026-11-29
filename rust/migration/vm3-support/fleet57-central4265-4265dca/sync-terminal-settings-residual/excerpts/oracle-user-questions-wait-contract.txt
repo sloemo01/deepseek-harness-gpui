@@ -1,0 +1,27 @@
+# oracle /Users/devin/repos/deepseek-harness/packages/interaction/user-questions/src/types.ts
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 147-169
+   147	  /** Questions to display. */
+   148	  questions: AskUserQuestionItem[]
+   149	  /** Agent identity projected to the corresponding Client Context in transit. */
+   150	  agent?: Agent
+   151	  /** Cancellation lifetime of the pending request. */
+   152	  signal?: AbortSignal
+   153	  /**
+   154	   * Tool call the Client card is keyed by. Timed answerers attach to the
+   155	   * business wait stream before starting their local countdown.
+   156	   */
+   157	  wait?: {
+   158	    /** Tool call the Client card is keyed by. */
+   159	    callId: ToolCallId
+   160	    /** True for a foreground wait that requires a Client claim; absent for indefinite waits. */
+   161	    timed?: boolean
+   162	  }
+   163	}
+   164	
+   165	declare module '@deepseek-ai/cordis' {
+   166	  interface Events {
+   167	    /**
+   168	     * Ask composed answerers for structured user input. Return an answer to
+   169	     * claim the request or call `next()` to delegate. Scope-filtered dispatch

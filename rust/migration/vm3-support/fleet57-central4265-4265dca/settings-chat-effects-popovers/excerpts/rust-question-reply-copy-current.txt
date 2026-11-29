@@ -1,0 +1,114 @@
+-- rust/crates/client/ui-user-questions/src/units/u123b/view.rs:1000-1115 at 4265dcaee0524760e053106a80a1dab890e3831f
+  1000	        .map(|time| {
+  1001	            time.with_timezone(&dsh_prelude::chrono::Local)
+  1002	                .format("%H:%M")
+  1003	                .to_string()
+  1004	        })
+  1005	        .unwrap_or_default()
+  1006	}
+  1007	
+  1008	/// Settled question batch rendered in the right-aligned user-message position.
+  1009	pub fn question_reply_bubble(
+  1010	    data: &QuestionReplyData,
+  1011	    locale: Locale,
+  1012	    copied: bool,
+  1013	    copy: UiAction,
+  1014	    cx: &App,
+  1015	) -> AnyElement {
+  1016	    let p = cx.theme().palette;
+  1017	    let mut content = div().flex().flex_col().gap(px(12.0));
+  1018	    if data.questions.is_empty() {
+  1019	        content = content.child(div().child(data.text.clone()));
+  1020	    } else {
+  1021	        for question in &data.questions {
+  1022	            let values = reply_answer_values(data, &question.id);
+  1023	            content = content.child(
+  1024	                div()
+  1025	                    .flex()
+  1026	                    .flex_col()
+  1027	                    .child(
+  1028	                        div()
+  1029	                            .flex()
+  1030	                            .flex_col()
+  1031	                            .gap(px(3.0))
+  1032	                            .text_color(p.alias_label_secondary)
+  1033	                            .children(
+  1034	                                question
+  1035	                                    .header
+  1036	                                    .as_ref()
+  1037	                                    .filter(|header| *header != &question.question)
+  1038	                                    .map(|header| {
+  1039	                                        div()
+  1040	                                            .text_size(px(13.0))
+  1041	                                            .child(header.clone())
+  1042	                                            .into_any_element()
+  1043	                                    }),
+  1044	                            )
+  1045	                            .child(div().child(question.question.clone())),
+  1046	                    )
+  1047	                    .child(div().mt(px(4.0)).child(if values.is_empty() {
+  1048	                        translate(locale, "reply.skipped").to_owned()
+  1049	                    } else {
+  1050	                        values.join(", ")
+  1051	                    })),
+  1052	            );
+  1053	        }
+  1054	    }
+  1055	    div()
+  1056	        .id(gpui::SharedString::from(format!(
+  1057	            "question-reply:{}",
+  1058	            data.call_id
+  1059	        )))
+  1060	        .flex()
+  1061	        .flex_col()
+  1062	        .items_end()
+  1063	        .gap(px(6.0))
+  1064	        .child(
+  1065	            div().max_w(px(525.0)).min_w(px(0.0)).child(
+  1066	                div()
+  1067	                    .rounded(px(radius::XL))
+  1068	                    .bg(p.specific_bubble)
+  1069	                    .text_color(p.alias_label_primary)
+  1070	                    .text_size(px(14.0))
+  1071	                    .line_height(px(22.0))
+  1072	                    .px(px(16.0))
+  1073	                    .py(px(10.0))
+  1074	                    .child(content),
+  1075	            ),
+  1076	        )
+  1077	        .child(
+  1078	            div()
+  1079	                .flex()
+  1080	                .items_center()
+  1081	                .gap(px(8.0))
+  1082	                .h(px(28.0))
+  1083	                .pr(px(4.0))
+  1084	                .text_color(p.alias_label_tertiary)
+  1085	                .child(
+  1086	                    div()
+  1087	                        .pr(px(4.0))
+  1088	                        .text_size(px(13.0))
+  1089	                        .line_height(px(24.0))
+  1090	                        .child(reply_time_text(data.time)),
+  1091	                )
+  1092	                .child(icon_button(
+  1093	                    "question-reply-copy",
+  1094	                    translate_common(locale, if copied { "copied" } else { "copy" }).to_owned(),
+  1095	                    if copied {
+  1096	                        "check-outline"
+  1097	                    } else {
+  1098	                        "copy-outline"
+  1099	                    },
+  1100	                    15.0,
+  1101	                    false,
+  1102	                    copy,
+  1103	                    cx,
+  1104	                )),
+  1105	        )
+  1106	        .into_any_element()
+  1107	}
+  1108	
+  1109	/// Clipboard projection convenience for adapters wiring the reply copy button.
+  1110	pub fn question_reply_clipboard(data: &QuestionReplyData, locale: Locale) -> String {
+  1111	    reply_clipboard_text(data, locale)
+  1112	}

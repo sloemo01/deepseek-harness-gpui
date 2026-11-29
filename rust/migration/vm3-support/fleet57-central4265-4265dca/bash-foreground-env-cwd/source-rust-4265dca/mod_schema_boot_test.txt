@@ -1,0 +1,29 @@
+--- boot test pins oracle-matching timeout/run_in_background request schema lines 475-502 ---
+   475	            booted.active,
+   476	            booted.activations,
+   477	            booted.warnings
+   478	        );
+   479	        let tools = booted
+   480	            .runtime
+   481	            .get::<ToolRegistry>("tools")
+   482	            .expect("tools service");
+   483	        let bash = tools
+   484	            .definitions(None)
+   485	            .into_iter()
+   486	            .find(|tool| tool.name == "bash")
+   487	            .expect("registered Bash tool");
+   488	        assert!(!bash.parameters.contains_key("additionalProperties"));
+   489	        let properties = &bash.parameters["properties"];
+   490	        assert_eq!(
+   491	            properties["timeoutMs"]["description"],
+   492	            "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed."
+   493	        );
+   494	        assert_eq!(
+   495	            properties["run_in_background"]["description"],
+   496	            "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies."
+   497	        );
+   498	        let result = tools
+   499	            .execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
+   500	                "background-call",
+   501	                "bash",
+   502	                json!({

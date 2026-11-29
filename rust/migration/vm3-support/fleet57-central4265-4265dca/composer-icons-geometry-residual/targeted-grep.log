@@ -1,0 +1,16 @@
+# targeted exact-candidate git grep evidence
+candidate=4265dcaee0524760e053106a80a1dab890e3831f
+## observe_control_row under rust/apps/dsh-gpui and rust/crates/client
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125b/mod.rs:44:    main_panel_phase, observe_control_row, progress_label, repair_safari_textarea_layout,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:395:pub fn observe_control_row(initial: &ControlRowMeasurement) -> ControlRowObserver {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:396:    ControlRowObserver::observe(initial)
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:634:        let mut observer = observe_control_row(&narrow);
+## on_mouse_down/MouseButton::Left in input_bar
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:930:                card.on_mouse_down(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:931:                    dsh_ui_prelude::gpui::MouseButton::Left,
+## InputBarSlot::Plan exact occurrences
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:997:            self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx)
+## compact:false in main
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:5933:                    compact: false,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:6751:                    compact: false,
+## reduced/progress tokens in input_bar

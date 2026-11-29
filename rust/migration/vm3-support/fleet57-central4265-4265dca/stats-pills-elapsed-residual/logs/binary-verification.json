@@ -1,0 +1,13 @@
+{
+  "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "candidate_matches": true,
+  "manifest_mtime": "2026-11-29T13:44:49.500071+00:00",
+  "mtime_ns": 1795959849784785123,
+  "sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+  "sha256_matches": true,
+  "size_bytes": 60595840,
+  "size_matches": true,
+  "verified_at": "2026-11-29T13:46:28.523907Z"
+}

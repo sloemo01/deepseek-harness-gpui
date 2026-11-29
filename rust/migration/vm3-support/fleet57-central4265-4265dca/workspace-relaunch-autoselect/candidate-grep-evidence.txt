@@ -1,0 +1,18 @@
+production selection-key grep (empty output means no match):
+
+
+navigator references:
+rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {
+rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {
+rust/crates/client/ui-core/src/workspace/navigation.rs:327:    pub fn restoration_plan(
+rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)
+rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(
+
+storage grep:
+rust/apps/dsh-gpui/src/terminal.rs:36:pub struct FileKeyValueStorage {
+rust/apps/dsh-gpui/src/terminal.rs:41:impl FileKeyValueStorage {
+rust/apps/dsh-gpui/src/terminal.rs:65:impl KeyValueStorage for FileKeyValueStorage {
+rust/apps/dsh-gpui/src/terminal.rs:478:        let storage = FileKeyValueStorage::new(&path);
+rust/apps/dsh-gpui/src/terminal.rs:481:        let storage = FileKeyValueStorage::new(&path);
+rust/apps/dsh-gpui/src/main.rs:21371:                                        let terminal_storage = terminal::FileKeyValueStorage::new(
+rust/apps/dsh-gpui/src/main.rs:21372:                                            launch::instance_directory().join("terminal-client.json"),

@@ -1,0 +1,48 @@
+-- packages/client/ui-theme/src/styles/gradient-shadow-text.css:57-64 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    57	  --dsh-content-font-delta: calc(var(--dsh-content-font-size, 14px) - 14px);
+    58	  --dsh-content-font-size-secondary: min(calc(var(--dsh-content-font-size, 14px) - 1px), max(13px, calc(var(--dsh-content-font-size, 14px) - 2px)));
+    59	  --dsh-content-font-delta-secondary: calc(var(--dsh-content-font-size-secondary) - 13px);
+    60	  /* Code size setting (--dsh-code-font-size, integer px 10–16, default 11)
+    61	     is the code-block size; inline code and the small tool variant move by
+    62	     the same increment. */
+    63	  --dsh-code-font-delta: calc(var(--dsh-code-font-size, 11px) - 11px);
+    64	
+
+-- packages/client/ui-theme/src/styles/gradient-shadow-text.css:90-104 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    90	  --dsw-font-markdown-h4-font-size: var(--dsh-content-font-size, 14px);
+    91	  --dsw-font-markdown-h4-font-style: normal;
+    92	
+    93	  --dsw-font-markdown-base: var(--dsh-content-font-size, 14px) / calc(24px + var(--dsh-content-font-delta)) var(--dsw-font-family);
+    94	  --dsw-font-markdown-base-font-family: var(--dsw-font-family);
+    95	  --dsw-font-markdown-base-font-weight: 400;
+    96	  --dsw-font-markdown-base-line-height: calc(24px + var(--dsh-content-font-delta));
+    97	  --dsw-font-markdown-base-font-size: var(--dsh-content-font-size, 14px);
+    98	  --dsw-font-markdown-base-font-style: normal;
+    99	
+   100	  --dsw-font-markdown-base-strong: 600 var(--dsh-content-font-size, 14px) / calc(24px + var(--dsh-content-font-delta)) var(--dsw-font-family);
+   101	  --dsw-font-markdown-base-strong-font-family: var(--dsw-font-family);
+   102	  --dsw-font-markdown-base-strong-font-weight: 600;
+   103	  --dsw-font-markdown-base-strong-line-height: calc(24px + var(--dsh-content-font-delta));
+   104	  --dsw-font-markdown-base-strong-font-size: var(--dsh-content-font-size, 14px);
+
+-- packages/client/ui-theme/src/styles/gradient-shadow-text.css:163-182 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   163	  --dsw-font-markdown-code: calc(12px + var(--dsh-code-font-delta)) / calc(19px + var(--dsh-code-font-delta)) var(--ds-font-family-code);
+   164	  --dsw-font-markdown-code-font-family: var(--ds-font-family-code);
+   165	  --dsw-font-markdown-code-font-weight: 400;
+   166	  --dsw-font-markdown-code-line-height: calc(19px + var(--dsh-code-font-delta));
+   167	  --dsw-font-markdown-code-font-size: calc(12px + var(--dsh-code-font-delta));
+   168	  --dsw-font-markdown-code-font-style: normal;
+   169	
+   170	  --dsw-font-markdown-code-block: var(--dsh-code-font-size, 11px) / calc(19px + var(--dsh-code-font-delta)) var(--ds-font-family-code);
+   171	  --dsw-font-markdown-code-block-font-family: var(--ds-font-family-code);
+   172	  --dsw-font-markdown-code-block-font-weight: 400;
+   173	  --dsw-font-markdown-code-block-line-height: calc(19px + var(--dsh-code-font-delta));
+   174	  --dsw-font-markdown-code-block-font-size: var(--dsh-code-font-size, 11px);
+   175	  --dsw-font-markdown-code-block-font-style: normal;
+   176	
+   177	  /* 手工补充（非插件导出）：tool row 展开卡片内的小号 code 字体。 */
+   178	  --dsw-font-markdown-code-block-small: var(--dsh-code-font-size, 11px) / calc(16px + var(--dsh-code-font-delta)) var(--ds-font-family-code);
+   179	  --dsw-font-markdown-code-block-small-font-family: var(--ds-font-family-code);
+   180	  --dsw-font-markdown-code-block-small-font-weight: 400;
+   181	  --dsw-font-markdown-code-block-small-line-height: calc(16px + var(--dsh-code-font-delta));
+   182	  --dsw-font-markdown-code-block-small-font-size: var(--dsh-code-font-size, 11px);

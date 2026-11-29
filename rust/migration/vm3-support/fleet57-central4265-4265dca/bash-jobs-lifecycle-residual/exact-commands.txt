@@ -1,0 +1,24 @@
+# exact command shapes and actual fleet57 runtime invocations; NVIDIA_NIM_API_KEY was bound through the host secret mechanism and never written in plaintext
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/bash-jobs-lifecycle-residual
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+ls -l /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 4265dcaee0524760e053106a80a1dab890e3831f^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs rust/crates/jobs/tool-jobs/src/units/u037b rust/crates/jobs/jobs-local/src/units/u039c/registry.rs rust/crates/subprocess/subprocess-local/src/local.rs rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs rust/crates/api/session-controller/src/units/u002/composer.rs rust/crates/bundle/headless/src/units/u103a/runner.rs rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=80 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/bash-jobs-lifecycle-residual/static_validate.py
+# exact static extraction pattern: git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<candidate-source-path>
+# oracle extraction: read-only files under /Users/devin/repos/deepseek-harness at commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# runtime serialization: repeated non-stealing atomic mkdir /tmp/dsh57-runtime-lock until this lane acquired it at 2026-11-29T14:06:44.193541Z
+NVIDIA_NIM_API_KEY=<secret> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/bash-jobs-lifecycle-residual/runtime_probe_runner.py
+# actual production-headless command executed by that runner (cwd /Users/devin):
+DSH_HOME=/tmp/dsh57-jobs-headless-home-6jusdesz NVIDIA_NIM_API_KEY=<secret> /Users/devin/dsh-fleet57-runtime/dsh --profile headless --patch /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/bash-jobs-lifecycle-residual/nvidia-model-kimi.patch.yml --json --approval-policy never 'Use the bash tool exactly once to run exactly this command: printf runtime-bash-ok. Do not answer from memory. Then report the tool result exactly.'
+zstd -dc /tmp/dsh57-jobs-headless-home-6jusdesz/sessions/--Users-devin--/session-5cd2bac7-e90f-4184-8167-883151b453b0/session.v4.jsonl.zstd > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/bash-jobs-lifecycle-residual/session-5cd2bac7-e90f-4184-8167-883151b453b0-decompressed.jsonl
+# actual controlled-desktop child invocation inside the same lock (cwd /tmp/dsh57-jobs-desktop-d81q3l4p/workspace):
+NVIDIA_NIM_API_KEY=<secret> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/bash-jobs-lifecycle-residual/desktop_lifecycle_probe.py
+DSH_HOME=/tmp/dsh57-jobs-desktop-d81q3l4p/home DSH_BROWSER_MODEL=nvidia/nemotron-3.5-bolt-e4b DSH_BROWSER_MODEL_PROVIDER=nvidia-nim NVIDIA_NIM_API_KEY=<secret> /Users/devin/dsh-fleet57-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh57-jobs-desktop-d81q3l4p/home/profiles/desktop
+# JSON-RPC endpoints driven by desktop_lifecycle_probe.py: session/create, session/prompt, repeated session/events; exact request/response bodies are in desktop-lifecycle-result.json
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/bash-jobs-lifecycle-residual/postprocess_runtime.py
+# runtime temporary homes/workspaces were deleted by the probe scripts after bounded artifact extraction; lock released at 2026-11-29T14:08:30.470237Z
+# runner restarts before acquisition are documented in runtime-runner-restart-note.txt; no product process was launched outside the lock

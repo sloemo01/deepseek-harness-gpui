@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-11-29T13:50:00Z",
+  "generation_key": "d1d6fde956ba7769e3b77646",
+  "source_seed_observed": "/private/tmp/dsh57-rwe-u6fhheyv/home/legacy-plugin-payload/d1d6fde956ba7769e3b77646",
+  "lane_temp_seed": "/tmp/dsh57-terminal-basic-lifecycle-payload-seed/d1d6fde956ba7769e3b77646",
+  "method": "APFS cp -Rc clonefile seed, then host_supervisor symlinked node_modules/package metadata into lane DSH_HOME and rewrote marker root/package dirs",
+  "payload_cache_copied_into_artifacts": false,
+  "temp_seed_removed_at": "2026-11-29T14:00:19Z",
+  "source_seed_marker_summary": {
+    "scannedFiles": 1306,
+    "compiledFiles": 2612,
+    "packages": 614,
+    "missing": 0,
+    "externals": 59
+  }
+}

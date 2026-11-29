@@ -1,0 +1,68 @@
+diff --git a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+index 7da5b602d..fcd7ac2e0 100644
+--- a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
++++ b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+@@ -80,6 +80,11 @@ pub struct ProcessRowInteraction {
+     pub inspect: Option<RowCallback>,
+ }
+ 
++pub struct QuestionReplyInteraction {
++    pub copied: bool,
++    pub copy: RowCallback,
++}
++
+ #[derive(Clone, Debug, PartialEq)]
+ pub enum Row {
+     User {
+@@ -1353,12 +1358,13 @@ pub fn render_row_with_interactions(
+     turn_tail: Option<&TurnTailInteraction>,
+     system_prompt: Option<&SystemPromptInteraction>,
+     process: Option<&ProcessRowInteraction>,
++    question_reply: Option<&QuestionReplyInteraction>,
+     cx: &App,
+ ) -> gpui::AnyElement {
+     if let Row::Compaction { .. } = row {
+         return render_compaction_row(row, compaction, cx);
+     }
+-    render_row_impl(row, turn_tail, system_prompt, process, cx)
++    render_row_impl(row, turn_tail, system_prompt, process, question_reply, cx)
+ }
+ 
+ /// Render one row with an optional shell compaction opener. [`render_row`]
+@@ -1368,7 +1374,7 @@ pub fn render_row_with_compaction(
+     binding: Option<&CompactionRowBinding>,
+     cx: &App,
+ ) -> gpui::AnyElement {
+-    render_row_with_interactions(row, binding, None, None, None, cx)
++    render_row_with_interactions(row, binding, None, None, None, None, cx)
+ }
+ 
+ /// Project only the tail that fits the shell residency budget.
+@@ -1880,7 +1886,7 @@ pub fn render_row(
+     interaction: Option<&TurnTailInteraction>,
+     cx: &App,
+ ) -> gpui::AnyElement {
+-    render_row_impl(row, interaction, None, None, cx)
++    render_row_impl(row, interaction, None, None, None, cx)
+ }
+ 
+ fn render_row_impl(
+@@ -1888,12 +1894,18 @@ fn render_row_impl(
+     interaction: Option<&TurnTailInteraction>,
+     system_prompt: Option<&SystemPromptInteraction>,
+     process: Option<&ProcessRowInteraction>,
++    question_reply: Option<&QuestionReplyInteraction>,
+     cx: &App,
+ ) -> gpui::AnyElement {
+     let c = cx.theme().palette;
+     match row {
+         Row::QuestionReply { data, .. } => {
+             let locale = render_locale(cx);
++            if let Some(interaction) = question_reply {
++                return question_reply_bubble(
++                    data, locale, interaction.copied, interaction.copy.clone(), cx,
++                );
++            }
+             let text = question_reply_clipboard(data, locale);
+             question_reply_bubble(
+                 data,

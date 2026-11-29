@@ -1,0 +1,17 @@
+{
+  "defect_count": 4,
+  "final_lock": {
+    "checked_at": "2026-11-29T13:51:42.352491Z",
+    "decision": "lock directory is owned by another lane; this lane never steals it",
+    "entries": [
+      "owner",
+      "pid"
+    ],
+    "owner_raw_utf8": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n",
+    "path": "/tmp/dsh57-runtime-lock",
+    "pid_process_alive": true,
+    "pid_raw_utf8": "91684\n",
+    "present": true
+  },
+  "written": "2026-11-29T13:51:42.354871Z"
+}

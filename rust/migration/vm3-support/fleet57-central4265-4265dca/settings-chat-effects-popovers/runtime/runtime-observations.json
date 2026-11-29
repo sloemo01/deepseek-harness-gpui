@@ -1,0 +1,18 @@
+{
+ "generated_at": "2026-11-29T13:58:31Z",
+ "runtime_status": "blocked_before_launch_by_serialization_lock",
+ "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+ "launch_at": null,
+ "screenshot_time": null,
+ "backend_ready": null,
+ "screenshots": [],
+ "lock": "/tmp/dsh57-runtime-lock",
+ "lock_policy": "probe used mkdir-only acquisition and never stole or removed another lane lock; bounded wait was terminated before acquisition because the lock remained continuously occupied by other fleet lanes",
+ "final_owner_observed": "lane=choose-workspace-picker fleet57 pid=20870 token=1795960561349338000\nacquired=2026-11-29T13:58:22.878897Z\n",
+ "probe_pid": 94229,
+ "probe_terminated_before_launch": true,
+ "cleanup": {
+  "temporary_profile_removed": true,
+  "no_dsh_process_launched_by_this_lane": true
+ }
+}

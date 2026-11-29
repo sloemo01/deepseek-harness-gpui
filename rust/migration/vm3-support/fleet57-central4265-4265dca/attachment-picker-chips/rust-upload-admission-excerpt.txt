@@ -1,0 +1,90 @@
+Exact candidate 4265dcaee0524760e053106a80a1dab890e3831f excerpt: rust/crates/api/session-controller/src/units/u002/commands.rs
+
+### prompt admission and receipt binding lines 584-669
+   584	        let admission = resolve_prompt_file_receipts(&request.content, |receipt_id| {
+   585	            self.file_uploads.resolve(&agent.id(), receipt_id)
+   586	        })?;
+   587	        let has_image = admission
+   588	            .content
+   589	            .iter()
+   590	            .any(|part| part.get("type").and_then(Value::as_str) == Some("image"));
+   591	        let admit = || async {
+   592	            if self.has_prompt_request(&*agent, &request.request_id) {
+   593	                return Ok(SessionPromptValue { accepted: true });
+   594	            }
+   595	            if has_image {
+   596	                if let Some(current) = agent.current_model() {
+   597	                    let model = self
+   598	                        .llm
+   599	                        .resolve_model_info(&current.provider, &current.model)
+   600	                        .await
+   601	                        .map_err(|message| {
+   602	                            RemoteError::new(
+   603	                                "session/agent-busy",
+   604	                                "prompt rejected",
+   605	                                json!({ "reason": message }),
+   606	                            )
+   607	                        })?;
+   608	                    if model.input_modalities.as_ref().is_some_and(|modalities| {
+   609	                        !modalities.iter().any(|modality| modality == "image")
+   610	                    }) {
+   611	                        return Err(RemoteError::new(
+   612	                            "session/attachment-invalid",
+   613	                            format!("Model \"{}\" does not support image input.", current.model),
+   614	                            json!({ "reason": "MODEL_DOES_NOT_SUPPORT_IMAGES" }),
+   615	                        ));
+   616	                    }
+   617	                }
+   618	            }
+   619	            let content = self
+   620	                .attachments
+   621	                .admit_prompt_content(admission.content.clone())
+   622	                .await
+   623	                .map_err(|error| {
+   624	                    RemoteError::new(
+   625	                        "session/attachment-invalid",
+   626	                        error.message,
+   627	                        json!({ "reason": error.code }),
+   628	                    )
+   629	                })?;
+   630	            if self.has_prompt_request(&*agent, &request.request_id) {
+   631	                return Ok(SessionPromptValue { accepted: true });
+   632	            }
+   633	            if self.resolver.live_agent(&agent.id()).is_none() {
+   634	                return Err(RemoteError::new(
+   635	                    "session/not-found",
+   636	                    format!(
+   637	                        "session \"{}\" was disposed during prompt admission",
+   638	                        agent.id()
+   639	                    ),
+   640	                    json!({ "sessionId": agent.id() }),
+   641	                ));
+   642	            }
+   643	            let message = create_user_message(content, source.clone());
+   644	            let binding = self.file_uploads.bind_prompt(
+   645	                &agent.id(),
+   646	                admission.receipt_ids.clone(),
+   647	                &request.request_id,
+   648	            );
+   649	            let delivery = if request.mode == PromptMode::Steer {
+   650	                agent.steer(message)
+   651	            } else {
+   652	                agent.followup(message)
+   653	            };
+   654	            match delivery {
+   655	                Ok(()) => {
+   656	                    binding.commit();
+   657	                    Ok(SessionPromptValue { accepted: true })
+   658	                }
+   659	                Err(reason) => {
+   660	                    drop(binding);
+   661	                    if self.has_prompt_request(&*agent, &request.request_id) {
+   662	                        Ok(SessionPromptValue { accepted: true })
+   663	                    } else {
+   664	                        Err(RemoteError::new(
+   665	                            "session/agent-busy",
+   666	                            "prompt rejected",
+   667	                            json!({ "reason": reason }),
+   668	                        ))
+   669	                    }
+

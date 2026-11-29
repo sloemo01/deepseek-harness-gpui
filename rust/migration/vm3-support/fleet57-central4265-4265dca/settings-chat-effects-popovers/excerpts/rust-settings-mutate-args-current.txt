@@ -1,0 +1,33 @@
+-- rust/apps/dsh-gpui/src/main.rs:3311-3342 at 4265dcaee0524760e053106a80a1dab890e3831f
+  3311	
+  3312	/// Generated `settings/mutate` arguments. Optional revisions are absent from
+  3313	/// the object, matching the oracle's `undefined` wire semantics exactly.
+  3314	pub(crate) fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {
+  3315	    let mut args = json!({ "ns": ns, "ops": ops });
+  3316	    if let Some(revision) = expected_revision {
+  3317	        args["expectedRevision"] = json!(revision);
+  3318	    }
+  3319	    args
+  3320	}
+  3321	
+  3322	fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
+  3323	    settings_mutate_args(
+  3324	        "permission",
+  3325	        json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]),
+  3326	        mutation.settings_revision,
+  3327	    )
+  3328	}
+  3329	
+  3330	async fn host_event_generation(
+  3331	    bridge: &HostBridge,
+  3332	    events: &mpsc::Sender<HostEvent>,
+  3333	    invalidation_pending: &Arc<AtomicBool>,
+  3334	    settings_invalidation_pending: &Arc<AtomicBool>,
+  3335	) -> Result<(), HostRpcError> {
+  3336	    use tokio_tungstenite::tungstenite::Message;
+  3337	
+  3338	    let backend = bridge
+  3339	        .backend
+  3340	        .clone()
+  3341	        .ok_or_else(|| HostRpcError::transport("desktop backend is unavailable"))?;
+  3342	    let (base_url, cookie) = host_ready_metadata(&backend).await?;

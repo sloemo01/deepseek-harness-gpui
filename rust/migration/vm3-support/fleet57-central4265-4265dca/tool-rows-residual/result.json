@@ -1,0 +1,14 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/tool-rows-residual",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "defect_count": 14,
+  "evidence": "evidence.md",
+  "generated_at": "2026-11-29T13:54:21.353345Z",
+  "lane": "tool-rows-residual",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "runtime_status": "blocked-lock-contention-no-launch-static-verdict-conclusive",
+  "status": "fail",
+  "summary": "Exact central 4265dcae fails tool/activity-row oracle parity: all 14 fleet56 defects remain residual. Every native GPUI tool-row lane implementation file is byte-identical to fleet56 71192adb, and exact 4265dcae mechanical predicates still show flattened nested rows, discarded nested identity, missing hover chevron/running shimmer, whole-row error coloring, mutable expansion keys, absent oracle process/activity composition, no inner disclosure reset, explicit-null/nonzero terminal mishandling, missing single-file/Auto Review suppression, and input-starved ask rows. The post-fleet56 Web/tool-schema/session changes do not touch the GPUI row implementation; runtime interaction was blocked by lock contention, but exact-source evidence is conclusive."
+}

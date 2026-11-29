@@ -1,0 +1,56 @@
+{
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_at": "2026-11-29T14:08:32Z",
+  "geometry_note": "window x=160,width=1280; captured right track x=864..1440, exactly 576px = 45%; solver constants/mechanism mechanically match oracle",
+  "lane": "right-sidebar-panels-residual",
+  "method": "direct visual inspection of fresh exact-candidate screenshots plus machine coordinates/hashes; fleet56 artifacts were used only as prior baseline references",
+  "observed_right_sidebar_track": "x=864..1440 in screenshot coordinates for x=160,width=1280",
+  "observed_right_sidebar_width_css_px": 576,
+  "runtime_capture_times": {
+    "primary_backend_ready": "2026-11-29T14:05:25Z",
+    "primary_cmd_t": "2026-11-29T14:06:01Z",
+    "primary_echo": "2026-11-29T14:06:00Z",
+    "primary_guide": "2026-11-29T14:05:43Z",
+    "primary_launch": "2026-11-29T14:05:09Z",
+    "quick_backend_ready": "2026-11-29T14:06:23Z",
+    "quick_cmd_t_after_5s": "2026-11-29T14:06:39Z",
+    "quick_first_terminal": "2026-11-29T14:06:34Z",
+    "quick_guide": "2026-11-29T14:06:31Z",
+    "quick_launch": "2026-11-29T14:06:07Z",
+    "quick_more": "2026-11-29T14:06:32Z"
+  },
+  "screenshot_hashes": {
+    "01-start-guide.png": "6e82af15d865f35c9fc90b17fe159d350f03071a7bf18293790125d921fc9ef1",
+    "01b-guide-cards-zoom.png": "241d62b5638edabcc54a22dedbec42f27db8dfd793dd2578141e6ca7003fd61f",
+    "02-more-tools-menu.png": "2b878034b87a774192f9dce7fe3a145a2146d3b3a55667b43f1363ae00d03891",
+    "02a-more-menu-right576.png": "1991f4895d4c820ce58b15b816f8262edc3f4921d2bbde717ab6a5d8681796f4",
+    "03a-shell-menu-right576.png": "4ed8ef7bebf775b22332a2455013d8808a94dcc36c0bab51bf75550f764dd10d",
+    "06a-terminal-blank-right576.png": "718d51b582647525b920b852bc28628cade7429f56ea439052ce4b234f3e2cd8",
+    "07a-shell-echo-right576.png": "93d07b06de54454c24b5bcb1afa0362fabd6c8b9c439bc7ed05770b62bfb0622",
+    "08a-cmd-t-readonly-right576.png": "18358a9ae6980b8bcb6946ad18c85ae5c079b837fe08c81c0beb133e9e933e57",
+    "10a-quick-start-guide-right576.png": "6ae6966523cceabd5d860bdce8b54b89ca8eba295a47fb6a0f2a7b3a2a3189a0",
+    "11a-quick-more-menu-right576.png": "1991f4895d4c820ce58b15b816f8262edc3f4921d2bbde717ab6a5d8681796f4",
+    "12a-quick-first-terminal-right576.png": "ece52734ca7c3136f5ac5f29e0649df95c6b5c5465a4194958ba8697b852b922",
+    "13a-quick-cmd-t-blank-right576.png": "718d51b582647525b920b852bc28628cade7429f56ea439052ce4b234f3e2cd8"
+  },
+  "shell_chooser_pass": true,
+  "term_paint_row_result": "pass",
+  "terminal_defect_classification": "residual (changed/narrowed: persistent five-second blank not reproduced; transient missing loading state and input/history loss persist)",
+  "terminal_defect_notes": "Exact-candidate runtime is improved but still defective. The fleet56 persistent five-second blank terminal symptom did not reproduce: both the shell-chooser-first primary path (06a) and shortcut-only quick path (13a) show a read-only banner and bash-5.3 prompt after five seconds. Nevertheless, 12a shows the first shortcut-created terminal entirely blank at 1.5 seconds with no oracle loading/creating/connecting status, and after Take control plus typing echo RSP57_SHELL_OK, 07a shows only the output and a fresh bash prompt; it omits both the typed command line and the pre-existing initial prompt history despite the oracle attach contract yielding a serialized screen baseline. Cmd-T still creates bash rather than Browser. Integrated terminal/render and controller files are byte-identical to fleet56, so the changed blank timing is a runtime behavioral improvement rather than a right-sidebar source fix.",
+  "visual_inspection": {
+    "cmd_t": "08a-cmd-t-readonly-right576.png shows a third bash tab after Cmd-T rather than Browser. Its viewport is blank at 1.2 seconds; the quick probe independently shows two bash tabs after Cmd-T. No Browser UI appears.",
+    "geometry": "At window x=160,width=1280 the captured right-sidebar crop begins at x=864 and is exactly 576 CSS px wide, matching RIGHTBAR_DEFAULT_RATIO 0.45. Guide capsules/columns are centered with the expected spacing and trailing lift, although safe-center overflow remains a static mismatch.",
+    "more_menu_quick": "11a-quick-more-menu-right576.png is an unobstructed fresh candidate capture after clicking More tools. It shows only Browse other plugins and Create your plugin; there are no Browser/terminal/custom tool entries and no pin rows. The primary-run crop 02a is byte-identical to this fresh quick crop.",
+    "shell_echo": "07a-shell-echo-right576.png shows output RSP57_SHELL_OK and a bash-5.3 prompt after clicking Take control/focusing/typing, but it does not show the typed command line echo RSP57_SHELL_OK or the pre-existing initial prompt history; the screen begins with the command output.",
+    "shell_menu": "03a-shell-menu-right576.png shows bash and zsh rows, bash checked, in a small menu anchored to the New terminal card.",
+    "start_guide": "10a-quick-start-guide-right576.png and 01b-guide-cards-zoom.png are fresh candidate captures showing exactly three vertically adjacent guide cards: Workspace files, New terminal, and More tools. No Browser card exists. The Workspace files chip visibly shows option+command+P.",
+    "terminal_quick_blank": "12a-quick-first-terminal-right576.png shows the first Ctrl-backquote terminal blank at 1.5 seconds with no loading/creating status. However, 13a-quick-cmd-t-blank-right576.png shows two bash tabs, a read-only banner, and a bash-5.3 prompt five seconds after Cmd-T created the second tab. Thus the fleet56 persistent five-second blank symptom did not reproduce in either fresh fleet57 probe, while the transient blank/missing loading state at 1.5 seconds remains.",
+    "terminal_second_after_five_seconds": "06a-terminal-blank-right576.png is not blank at 4265dcae: after Ctrl-backquote and a five-second wait it shows two bash tabs, a read-only banner with Take control, and a bash-5.3 prompt/cursor."
+  },
+  "window_metrics_after_open": {
+    "height": 820,
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

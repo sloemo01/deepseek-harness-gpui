@@ -1,0 +1,94 @@
+[
+  {
+    "check": "primaryStops derivation",
+    "oracle_expression": "running && subagent === null && !sending && (empty || blocked !== undefined)",
+    "candidate_expression": "facts.running && !facts.subagent && !sending && (empty || facts.blocked)",
+    "mechanical_projection_mapping": {
+      "running": "facts.running",
+      "subagent === null": "!facts.subagent",
+      "!sending": "!sending",
+      "empty": "empty",
+      "blocked !== undefined": "facts.blocked (boolean owner projection of blocked presence)"
+    },
+    "result": "exact-after-declared-projection-mapping",
+    "source_exact_substrings_present": {
+      "oracle": {
+        "running && subagent === null && !sending && (empty || blocked !== undefined)": true
+      },
+      "candidate": {
+        "facts.running && !facts.subagent && !sending && (empty || facts.blocked)": true
+      }
+    },
+    "source_exact_substrings_all_present": true
+  },
+  {
+    "check": "interruptible independent-stop derivation",
+    "oracle_expression": "running && (continuable || (sending && subagent === null))",
+    "candidate_expression": "facts.running && (facts.continuable_subagent || (sending && !facts.subagent))",
+    "mechanical_projection_mapping": {
+      "running": "facts.running",
+      "continuable": "facts.continuable_subagent",
+      "sending": "sending",
+      "subagent === null": "!facts.subagent"
+    },
+    "result": "exact-after-declared-projection-mapping",
+    "source_exact_substrings_present": {
+      "oracle": {
+        "running && (continuable || (sending && subagent === null))": true
+      },
+      "candidate": {
+        "facts.running && (facts.continuable_subagent || (sending && !facts.subagent))": true
+      }
+    },
+    "source_exact_substrings_all_present": true
+  },
+  {
+    "check": "primaryDisabled stop availability",
+    "oracle_expression": "primaryStops ? stopAction === undefined : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending; stopAction = cancelDenied ? undefined : stop",
+    "candidate_expression": "if primary_stops { facts.cancel_denied } else { (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending }",
+    "mechanical_projection_mapping": {
+      "primaryStops": "primary_stops",
+      "stopAction === undefined": "facts.cancel_denied (through oracle stopAction definition)",
+      "primaryRetries": "primary_retries",
+      "machineBusy": "machine_busy",
+      "uploadsPending": "facts.uploads_pending"
+    },
+    "result": "exact-after-declared-projection-mapping; caveat: owner never projects true access denial",
+    "source_exact_substrings_present": {
+      "oracle": {
+        "const stopAction = cancelDenied ? undefined : stop": true,
+        "const primaryDisabled = primaryStops ? stopAction === undefined": true,
+        ": (!primaryRetries && empty) || disabled || machineBusy || uploadsPending": true
+      },
+      "candidate": {
+        "let primary_disabled = if primary_stops {": true,
+        "facts.cancel_denied": true,
+        "(!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending": true
+      }
+    },
+    "source_exact_substrings_all_present": true
+  },
+  {
+    "check": "show_primary access hiding shape",
+    "oracle_expression": "(primaryStops ? cancelDenied : promptDenied) ? null : <primary control>",
+    "candidate_expression": "show_primary: !(if primary_stops { facts.cancel_denied } else { facts.prompt_denied })",
+    "mechanical_projection_mapping": {
+      "primaryStops": "primary_stops",
+      "cancelDenied": "facts.cancel_denied",
+      "promptDenied": "facts.prompt_denied",
+      "oracle null when denied": "negated show_primary boolean"
+    },
+    "result": "exact-after-declared-projection-mapping; caveat: owner hardwires both denial facts false",
+    "source_exact_substrings_present": {
+      "oracle": {
+        "{(primaryStops ? cancelDenied : promptDenied) ? null : (": true
+      },
+      "candidate": {
+        "show_primary: !(if primary_stops {": true,
+        "facts.cancel_denied": true,
+        "facts.prompt_denied": true
+      }
+    },
+    "source_exact_substrings_all_present": true
+  }
+]

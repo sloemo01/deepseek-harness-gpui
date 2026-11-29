@@ -1,0 +1,253 @@
+     1	//! Completed-turn token usage pill and accounting dialog.
+     2	
+     3	use dsh_ui_prelude::gpui::prelude::*;
+     4	use dsh_ui_prelude::gpui::{self, AnyElement, App, ElementId, FontWeight, IntoElement, div, px};
+     5	use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+     6	
+     7	use crate::units::u115a::format::{format_cache_hit_percent, format_exact_tokens, format_tokens};
+     8	use crate::units::u115a::locale::{t, t_with};
+     9	use crate::units::u115a::model::TurnTokenUsage;
+    10	use crate::units::u116b::controls::{RowCallback, action_control};
+    11	
+    12	pub fn format_compact_count(value: u64, locale: Locale) -> String {
+    13	    t_with(
+    14	        locale,
+    15	        "message.turnUsage.count",
+    16	        &[("count", format_tokens(value, locale))],
+    17	    )
+    18	}
+    19	
+    20	pub fn format_exact_count(value: u64, locale: Locale) -> String {
+    21	    t_with(
+    22	        locale,
+    23	        "message.turnUsage.count",
+    24	        &[("count", format_exact_tokens(value, locale))],
+    25	    )
+    26	}
+    27	
+    28	/// One row in the usage details grid.
+    29	#[derive(Clone, Debug, PartialEq, Eq)]
+    30	pub struct TurnUsageDetailRow {
+    31	    pub label: String,
+    32	    pub value: String,
+    33	    /// Output-only reasoning suffix, separately colored like the oracle's nested span.
+    34	    pub reasoning_suffix: String,
+    35	    pub route: bool,
+    36	}
+    37	
+    38	/// Exact optional-fact projection used by the dialog. Optional buckets remain
+    39	/// absent when any contributing request omitted them; nothing is invented.
+    40	pub fn turn_usage_detail_rows(usage: &TurnTokenUsage, locale: Locale) -> Vec<TurnUsageDetailRow> {
+    41	    let mut rows = Vec::new();
+    42	    let routes = usage
+    43	        .routes
+    44	        .as_ref()
+    45	        .map(|routes| {
+    46	            routes
+    47	                .iter()
+    48	                .map(|route| format!("{}/{}", route.provider, route.model))
+    49	                .collect::<Vec<_>>()
+    50	                .join(", ")
+    51	        })
+    52	        .unwrap_or_default();
+    53	    if !routes.is_empty() {
+    54	        rows.push(TurnUsageDetailRow {
+    55	            label: t(locale, "message.turnUsage.model"),
+    56	            value: routes,
+    57	            route: true,
+    58	            reasoning_suffix: String::new(),
+    59	        });
+    60	    }
+    61	    if let Some(cache_read) = usage.cache_read_tokens {
+    62	        let prompt_tokens = usage.total_tokens.saturating_sub(usage.output_tokens);
+    63	        if let Some(percent) = format_cache_hit_percent(cache_read, prompt_tokens, 1) {
+    64	            rows.push(TurnUsageDetailRow {
+    65	                label: t(locale, "message.turnUsage.cacheHit"),
+    66	                value: format!("{percent}%"),
+    67	                route: false,
+    68	                reasoning_suffix: String::new(),
+    69	            });
+    70	        }
+    71	    }
+    72	    rows.push(TurnUsageDetailRow {
+    73	        label: t(locale, "message.turnUsage.input"),
+    74	        value: format_exact_count(usage.uncached_input_tokens, locale),
+    75	        route: false,
+    76	        reasoning_suffix: String::new(),
+    77	    });
+    78	    if let Some(cache_read) = usage.cache_read_tokens {
+    79	        rows.push(TurnUsageDetailRow {
+    80	            label: t(locale, "message.turnUsage.cacheRead"),
+    81	            value: format_exact_count(cache_read, locale),
+    82	            route: false,
+    83	            reasoning_suffix: String::new(),
+    84	        });
+    85	    }
+    86	    if let Some(cache_write) = usage.cache_write_tokens {
+    87	        rows.push(TurnUsageDetailRow {
+    88	            label: t(locale, "message.turnUsage.cacheWrite"),
+    89	            value: format_exact_count(cache_write, locale),
+    90	            route: false,
+    91	            reasoning_suffix: String::new(),
+    92	        });
+    93	    }
+    94	    let output = format_exact_count(usage.output_tokens, locale);
+    95	    let reasoning_suffix = usage
+    96	        .reasoning_tokens
+    97	        .map_or_else(String::new, |reasoning| {
+    98	            t_with(
+    99	                locale,
+   100	                "message.turnUsage.reasoning",
+   101	                &[("tokens", format_exact_count(reasoning, locale))],
+   102	            )
+   103	        });
+   104	    rows.push(TurnUsageDetailRow {
+   105	        label: t(locale, "message.turnUsage.output"),
+   106	        value: output,
+   107	        route: false,
+   108	        reasoning_suffix,
+   109	    });
+   110	    rows
+   111	}
+   112	
+   113	fn usage_dialog(usage: &TurnTokenUsage, locale: Locale, cx: &App) -> AnyElement {
+   114	    let palette = cx.theme().palette;
+   115	    div()
+   116	        .flex()
+   117	        .flex_col()
+   118	        .min_w(px(300.0))
+   119	        .max_w(px(440.0))
+   120	        .p(px(16.0))
+   121	        .rounded(px(12.0))
+   122	        .bg(palette.specific_menu)
+   123	        .text_size(px(12.0))
+   124	        .line_height(px(18.0))
+   125	        .text_color(palette.alias_label_secondary)
+   126	        .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
+   127	        .child(
+   128	            div()
+   129	                .flex()
+   130	                .flex_row()
+   131	                .justify_between()
+   132	                .gap(px(16.0))
+   133	                .mb(px(8.0))
+   134	                .font_weight(FontWeight::MEDIUM)
+   135	                .text_color(palette.alias_label_primary)
+   136	                .child(
+   137	                    div()
+   138	                        .flex()
+   139	                        .flex_row()
+   140	                        .items_center()
+   141	                        .gap(px(6.0))
+   142	                        .min_w_0()
+   143	                        .child(icon("database-outline").size(14.0))
+   144	                        .child(t(locale, "message.turnUsage.title")),
+   145	                )
+   146	                .child(format_exact_count(usage.total_tokens, locale)),
+   147	        )
+   148	        .child(div().h(px(0.5)).mb(px(10.0)).bg(palette.alias_border_l2))
+   149	        .child(
+   150	            div().flex().flex_col().gap(px(6.0)).children(
+   151	                turn_usage_detail_rows(usage, locale)
+   152	                    .into_iter()
+   153	                    .map(|row| {
+   154	                        div()
+   155	                            .flex()
+   156	                            .flex_row()
+   157	                            .justify_between()
+   158	                            .gap(px(16.0))
+   159	                            .min_w_0()
+   160	                            .child(
+   161	                                div()
+   162	                                    .flex_none()
+   163	                                    .min_w(px(76.0))
+   164	                                    .text_color(palette.alias_label_tertiary)
+   165	                                    .child(row.label),
+   166	                            )
+   167	                            .child({
+   168	                                let mut value = div()
+   169	                                    .flex_1()
+   170	                                    .min_w_0()
+   171	                                    .flex()
+   172	                                    .flex_row()
+   173	                                    .items_baseline()
+   174	                                    .when(!row.route, |element| element.justify_end())
+   175	                                    .text_color(palette.alias_label_secondary)
+   176	                                    .child(row.value);
+   177	                                if !row.reasoning_suffix.is_empty() {
+   178	                                    value = value.child(
+   179	                                        div()
+   180	                                            .flex_none()
+   181	                                            .whitespace_nowrap()
+   182	                                            .text_color(palette.alias_label_tertiary)
+   183	                                            .child(row.reasoning_suffix),
+   184	                                    );
+   185	                                }
+   186	                                value
+   187	                            })
+   188	                            .into_any_element()
+   189	                    }),
+   190	            ),
+   191	        )
+   192	        .into_any_element()
+   193	}
+   194	
+   195	/// Render the Turn-usage trigger and, when open, a deferred panel positioned
+   196	/// above it. Escape/outside dismissal is owned by the integrating shell focus
+   197	/// layer; the pure open state and details projection live here.
+   198	pub fn render_turn_usage_panel(
+   199	    key: &str,
+   200	    usage: &TurnTokenUsage,
+   201	    open: bool,
+   202	    toggle: RowCallback,
+   203	    locale: Locale,
+   204	    cx: &App,
+   205	) -> AnyElement {
+   206	    let palette = cx.theme().palette;
+   207	    let total = format_compact_count(usage.total_tokens, locale);
+   208	    let trigger = action_control(
+   209	        ElementId::Name(format!("turn-usage-{key}").into()),
+   210	        div()
+   211	            .flex()
+   212	            .flex_row()
+   213	            .items_center()
+   214	            .gap(px(4.0))
+   215	            .min_w_0()
+   216	            .h(px(28.0))
+   217	            .px(px(8.0))
+   218	            .py(px(6.0))
+   219	            .rounded(px(6.0))
+   220	            .text_size(px(12.0))
+   221	            .line_height(px(24.0))
+   222	            .text_color(palette.alias_label_tertiary)
+   223	            .when(open, |element| {
+   224	                element.bg(palette.alias_interactive_bg_hover)
+   225	            })
+   226	            .child(div().flex_none().child(icon("database-outline").size(15.0)))
+   227	            .child(
+   228	                div()
+   229	                    .min_w_0()
+   230	                    .overflow_hidden()
+   231	                    .text_ellipsis()
+   232	                    .whitespace_nowrap()
+   233	                    .child(t_with(
+   234	                        locale,
+   235	                        "message.turnUsage.consumed",
+   236	                        &[("total", total)],
+   237	                    )),
+   238	            ),
+   239	        toggle,
+   240	        cx,
+   241	    )
+   242	    .hover(move |style| style.bg(palette.alias_interactive_bg_hover));
+   243	    let mut root = div().relative().flex().flex_row().min_w_0().child(trigger);
+   244	    if open {
+   245	        let panel = div()
+   246	            .absolute()
+   247	            .bottom(px(36.0))
+   248	            .left(px(0.0))
+   249	            .child(usage_dialog(usage, locale, cx));
+   250	        root = root.child(gpui::deferred(panel).with_priority(1));
+   251	    }
+   252	    root.into_any_element()
+   253	}

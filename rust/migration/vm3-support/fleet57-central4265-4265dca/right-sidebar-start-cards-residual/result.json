@@ -1,0 +1,73 @@
+{
+  "binary_built_at": "",
+  "binary_manifest_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "binary_preflight_verified_at": "2026-11-29T13:46:51Z",
+  "candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "defect_count": 4,
+  "defects": [
+    {
+      "classification": "residual",
+      "id": "D1-browser-card-missing",
+      "proof": "exact immutable static source",
+      "severity": "user-visible order/content mismatch",
+      "summary": "Start guide fixed cards are Workspace files -> New terminal -> More tools; Browser order-30 card is absent despite existing Browser locale copy and oracle registration."
+    },
+    {
+      "classification": "residual",
+      "id": "D2-shortcut-chip-hardcoded-web-binding",
+      "proof": "exact immutable static source",
+      "severity": "user-visible incorrect shortcut",
+      "summary": "Workspace files chip is hardcoded ⌥⌘P on macOS rather than live shortcut catalog desktop default ⌘P."
+    },
+    {
+      "classification": "residual",
+      "id": "D3-unsafe-overflow-centering",
+      "proof": "exact immutable static source",
+      "severity": "overflow geometry mismatch",
+      "summary": "Guide uses plain .justify_center() at rust/apps/dsh-gpui/src/main.rs:16179 rather than oracle justify-content: safe center."
+    },
+    {
+      "classification": "residual",
+      "id": "D4-existing-files-page-leaves-guide-open",
+      "proof": "exact immutable static control flow",
+      "severity": "navigation state mismatch",
+      "summary": "open_dock_page returns early for an existing Files/Browser page at main.rs:13908 before guide-close logic at main.rs:13922."
+    }
+  ],
+  "fixed_or_passing_scope": [
+    "Workspace files localized title/description are wired through files_copy guide.title/guide.description",
+    "New terminal custom card directly follows Workspace files and includes the oracle-owned shell menu pattern",
+    "card width/max-width/min-height/padding/gap/border/radius/icon-box numerics match oracle for cards that exist",
+    "guide column gap/padding/vertical scrolling/hero/trailing 10% lift numerics match oracle except safe-centering defect",
+    "More tools card/menu placement and empty overflow entries are byte-identical to fleet56; Browser cannot be supplied by that overflow"
+  ],
+  "generated_at": "2026-11-29T13:54:00Z",
+  "lane": "right-sidebar-start-cards-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "prior_fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "prior_fleet55_candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "prior_fleet56_candidate": "71192adb8480ad4c6102f808a241edc620829e61",
+  "runtime_confirmation": {
+    "status": "blocked_before_launch_by_runtime_serialization_lock",
+    "never_acquired_lock": true,
+    "never_launched_candidate": true,
+    "lock_owner_at_abandon": "memory-payload-node-attribution pid 52060 acquired 2026-11-29T13:52:22Z",
+    "note": "No fleet56 runtime screenshot is used as current proof; conclusions are exact immutable-source comparisons."
+  },
+  "runtime_screenshots": {},
+  "runtime_times": {
+    "binary_manifest_built_at": "2026-11-29T13:44:49.602918+00:00",
+    "binary_preflight_verified_at": "2026-11-29T13:46:51Z",
+    "runtime_waiter_started_at": "2026-11-29T13:46:12Z",
+    "runtime_abandoned_at": "2026-11-29T13:53:04Z",
+    "launch_at": "",
+    "lock_acquired_at": "",
+    "lock_released_at": "",
+    "start_guide_screenshot_at": ""
+  },
+  "static_proof": "static-analysis.json",
+  "status": "fail",
+  "summary": "FAIL: exact candidate 4265dcae still composes only Workspace files -> New terminal -> More tools. Browser order-30 card remains absent, Workspace files shortcut remains hardcoded ⌥⌘P instead of live desktop-macOS ⌘P, guide overflow centering remains unsafe plain justify_center, and existing Files/Browser page reveal still returns before guide-close logic. All four fleet45/fleet56 scoped defects are residual; no scoped fix or regression was found. The complete guide composition and relevant scoped source regions are byte-identical to fleet56 candidate 71192adb. Runtime GUI confirmation was blocked before launch by the fleet serialization lock, so no runtime screenshot is used as proof."
+}

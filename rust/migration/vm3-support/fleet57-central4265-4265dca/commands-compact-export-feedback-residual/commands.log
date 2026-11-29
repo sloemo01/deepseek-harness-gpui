@@ -1,0 +1,12 @@
+started 94060 at 2026-11-29T13:46:17Z
+2026-11-29T13:48:16Z copied manifest and verified sha256/size for dsh/dsh-gpui before launch
+2026-11-29T13:50:13Z generated supplemental exact static excerpts/static-defect-analysis.json from git show candidate objects
+2026-11-29T13:53:19Z python3 finalize.py
+2026-11-29T13:46:01Z python3 collect_static.py  # exact git show 4265dcaee0524760e053106a80a1dab890e3831f:<path>; mechanical oracle comparison; no checkout mutation
+2026-11-29T13:46:17Z nohup python3 run_when_lock_free.py  # waited for /tmp/dsh57-runtime-lock without stealing, then python3 validate_runtime.py
+2026-11-29T13:48:16Z shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui; stat -f '%N size=%z mtime=%Sm' ...; copied build-manifest.json to build-manifest-copy.json
+2026-11-29T13:50:13Z python3 supplemental exact-excerpt generator (in commands.log; source reads only through git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<path>)
+2026-11-29T13:52:02Z validate_runtime launch argv: /Users/devin/dsh-fleet57-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh57-cef-residual-mxvg8wlr/project (private fd-3 control channel; isolated home/workspace deleted)
+2026-11-29T13:52:19Z HTTP probes: POST /api/commands/list, /api/commands/execute for /compact, /export, /export anywhere, blank/nonempty /feedback, unmatched command; POST /api/session/events; HEAD+GET /api/session.export?sessionId=<live>&includeDescendants=true using desktop private cookie; token sign-in then HEAD+GET using ordinary browser cookie. Bodies are in *-response.json and export-route observations.
+2026-11-29T13:52:19Z control-plane shutdown {"type":"shutdown"}; process rc 0; lock released at 13:52:22Z after measurement serialization handoff.
+2026-11-29T13:53:19Z python3 finalize.py > finalize.stdout.json 2> finalize.stderr.log

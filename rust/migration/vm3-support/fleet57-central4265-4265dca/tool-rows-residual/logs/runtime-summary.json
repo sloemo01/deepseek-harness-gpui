@@ -1,0 +1,11 @@
+{
+  "backend_ready": false,
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "exit": null,
+  "launched_at": null,
+  "lock": "/tmp/dsh57-runtime-lock",
+  "note": "runtime interaction aborted after shared lock remained owned by other fleet57 lanes; this lane never acquired the lock, never launched dsh-gpui, and did not steal the lock. Exact-source mechanical evidence is conclusive.",
+  "observed_at": "2026-11-29T13:54:16.261284Z",
+  "screenshots": [],
+  "status": "blocked-lock-contention-no-launch-static-verdict-conclusive"
+}

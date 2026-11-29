@@ -1,0 +1,27 @@
+# Lane command log supplement
+Recorded at 2026-11-29T13:50:06Z. `commands.txt` contains the exact argv/cwd/ran_at entries executed by `static_validate.py`; this supplement records the lane-level shell operations used to create/adapt/run that validator and independently inspect freshness.
+
+```sh
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/stop-render-oracle-residual"
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui ls-tree --name-only 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -i -E 'stopKeys|stop_key|aria|tooltip|primary|stop' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'struct InputBar\|enum InputBar\|InputBarProps\|stopKeys\|stop_keys' 4265dcaee0524760e053106a80a1dab890e3831f -- rust
+rg -n "shortcutKeys=\{stopKeys\}|primaryStops|aria-label=\{primaryLabel\}" /Users/devin/repos/deepseek-harness/packages /Users/devin/repos/deepseek-harness/apps
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/stop-render-oracle-residual/result.json
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/stop-render-oracle-residual/evidence.md
+python3 - <<'PY'
+# compared git blob hashes for lane-relevant paths at fleet56 71192adb8480ad4c6102f808a241edc620829e61
+# versus exact fleet57 candidate 4265dcaee0524760e053106a80a1dab890e3831f
+PY
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain=v1 --untracked-files=no -- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx packages/client/ui-conversation/src/client/apply.ts packages/client/ui-primitives/src/Tooltip.tsx packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n '"response\.stop"' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/web/src/browser_app.rs rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'fixed_stop_shortcut\|EscapeShortcut\|response\.stop' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client/ui-conversation rust/crates/client/ui-shortcuts
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/stop-render-oracle-residual/adapt_static_validate.py"
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/stop-render-oracle-residual/static_validate.py"
+wc -c "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/stop-render-oracle-residual/relevant-diff-fleet56-to-candidate.txt"
+```
+
+Runtime serialization note: no `dsh`, `dsh-gpui`, or GUI process was launched; therefore `/tmp/dsh57-runtime-lock` was never acquired and no process tree required cleanup. No cargo builds, test suites, dependency installs, extra worktrees, branch switches, product-source edits, commits, pushes, or PRs were performed.

@@ -1,0 +1,8 @@
+{
+  "acquired": false,
+  "path": "/tmp/dsh57-runtime-lock",
+  "at": "2026-11-29T13:52:34.201231Z",
+  "attempts": 12059,
+  "last_owner": "lane=memory-payload-node-attribution\npid=52060\nacquired=2026-11-29T13:52:22Z\n",
+  "waited_seconds": 300
+}

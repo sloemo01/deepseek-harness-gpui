@@ -1,0 +1,5 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E prompt_error|promptError|PromptErrorToastMachine|prompt_error_text 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps
+exit: 1
+stdout:
+
+stderr:

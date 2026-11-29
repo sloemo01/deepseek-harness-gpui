@@ -1,0 +1,20 @@
+{
+  "artifact_size_bytes": 363846,
+  "build-manifest-copy.json": "exists",
+  "build_matrix.py": "exists",
+  "commands.txt": "exists",
+  "evidence.md": "exists",
+  "finalize_report.py": "exists",
+  "large_files": [],
+  "logs/binary-verification.json": "json-ok",
+  "logs/runtime-summary.json": "json-ok",
+  "pass-fail-matrix.json": "json-ok",
+  "result.json": "json-ok",
+  "runtime_driver_running": false,
+  "static/exact-feature-checks.json": "json-ok",
+  "static/fleet56-to-candidate-lane-hash-comparison.json": "json-ok",
+  "static/oracle-feature-checks.json": "json-ok",
+  "static/static-checks.json": "json-ok",
+  "tmp_exists": false,
+  "validate_static.py": "exists"
+}

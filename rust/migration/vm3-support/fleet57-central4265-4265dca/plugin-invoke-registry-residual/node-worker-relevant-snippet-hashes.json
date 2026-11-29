@@ -1,0 +1,37 @@
+[
+  {
+    "snippet": "handleInvokeCommand",
+    "byte_identical": true,
+    "fleet56_sha256": "65167705552e2bc873e41fae455ba26f4057b9e6b16348a3fe4ba432393e8c94",
+    "fleet57_sha256": "65167705552e2bc873e41fae455ba26f4057b9e6b16348a3fe4ba432393e8c94",
+    "fleet57_excerpt": "async function handleInvokeCommand(params) {\n  const { callbackId, invocationId, facts } = params;\n  const record = commandCallbacks.get(callbackId);\n  if (!record || record.activation?.active === false) {\n    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);\n  }\n  const { definition } = record;\n  if (typeof definition.handler !== 'function') {\n    throw new Error(`command callback ${callbackId} has no handler`);\n  }\n  const controller = new AbortController();\n  if (invocationId) activeInvocations.set(invocationId, controller);\n  try {\n    const commandFacts = facts ?? {};\n    const invocation = {\n      commandId: commandFacts.commandId,\n      agent: commandFacts.agent,\n      rawInput: commandFacts.rawInput ?? '',\n      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),\n      signal: controller.signal,\n    };\n    const result = await activationContext.run(record.activation, () => definition.handler(invocation));\n    return sanitizeJson(result);\n  } finally {\n    if (invocationId) activeInvocations.delete(invocationId);\n  }\n}\n\n"
+  },
+  {
+    "snippet": "toolRegistrationCapture",
+    "byte_identical": true,
+    "fleet56_sha256": "1a9e6f20120a240bde623078b50308cb60b3f67d2fd6d408354aa03ad30ed099",
+    "fleet57_sha256": "1a9e6f20120a240bde623078b50308cb60b3f67d2fd6d408354aa03ad30ed099",
+    "fleet57_excerpt": "        activation.toolCaptures.push({\n          callbackId,\n          routingKey: key,\n          name: definition.name,\n          description: typeof definition.description === 'string' ? definition.description : '',\n          parameters: sanitizeJson(definition.parameters ?? {}),\n          outputSchema: sanitizeJson(definition.output?.schema ?? {}),\n          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,\n          deferLoading: definition.deferLoading === true ? true : undefined,\n          hasRender: typeof definition.output?.render === 'function',\n        });\n        activation.disposers.push(dispose);\n      }"
+  },
+  {
+    "snippet": "commandRegistrationCapture",
+    "byte_identical": true,
+    "fleet56_sha256": "fdf5b5dc220ea3c2c148d07f21f7e2f5779d645077d21994d2e5faeb482bb19e",
+    "fleet57_sha256": "fdf5b5dc220ea3c2c148d07f21f7e2f5779d645077d21994d2e5faeb482bb19e",
+    "fleet57_excerpt": "        activation.commandCaptures.push({\n          callbackId,\n          routingKey,\n          definitionId: typeof definition.definitionId === 'string' ? definition.definitionId : undefined,\n          name: definition.name,\n          description: definition.description,\n          input: sanitizeJson(definition.input),\n          recordInput: definition.recordInput === false ? false : undefined,\n        });\n        activation.disposers.push(dispose);\n      }\n      return dispose;\n    },"
+  },
+  {
+    "snippet": "activationResultCaptureSerialization",
+    "byte_identical": true,
+    "fleet56_sha256": "03af12af7df384a46d3cfa059cd842d776be40865bbde579660ab87370163c3b",
+    "fleet57_sha256": "03af12af7df384a46d3cfa059cd842d776be40865bbde579660ab87370163c3b",
+    "fleet57_excerpt": "        toolCaptures: activation.toolCaptures,\n        commandCaptures: activation.commandCaptures,\n        promptSectionCaptures: activation.promptSectionCaptures,\n        webRouteCaptures: activation.webRouteCaptures,"
+  },
+  {
+    "snippet": "deferredEffectReturn",
+    "byte_identical": true,
+    "fleet56_sha256": "a64ecb5d78a7963a47eb05503eee59d2fdadba97eee6ee5b14a5f78184ba27fd",
+    "fleet57_sha256": "a64ecb5d78a7963a47eb05503eee59d2fdadba97eee6ee5b14a5f78184ba27fd",
+    "fleet57_excerpt": "      return {\n        value: sanitizeJson(result),\n        deferredContexts,\n        concludesTurn,\n      };"
+  }
+]

@@ -1,0 +1,22 @@
+{
+  "backdrop_screenshot_at": "2026-11-29T14:03:00.665702Z",
+  "backend_ready_detected_at": "2026-11-29T14:02:54.978949Z",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "binary_mtime_dsh": "2026-11-29T13:44:49.457772+00:00",
+  "binary_mtime_dsh_gpui": "2026-11-29T13:44:49.500071+00:00",
+  "cli_probe_at": "2026-11-29T14:02:35.591078Z",
+  "continue_click_at": "2026-11-29T14:03:06.092195Z",
+  "enter_screenshot_at": "2026-11-29T14:03:03.422053Z",
+  "escape_screenshot_at": "2026-11-29T14:02:59.583178Z",
+  "final_screenshot_at": "2026-11-29T14:03:09.855828Z",
+  "finished_at": "2026-11-29T14:03:14.674463Z",
+  "first_window_screenshot_at": "2026-11-29T14:02:36.100637Z",
+  "gui_launched_at": "2026-11-29T14:02:35.624746Z",
+  "lock_acquired_at": "2026-11-29T14:02:35.459191Z",
+  "lock_released_at": "2026-11-29T14:03:14.674478Z",
+  "post_continue_screenshot_at": "2026-11-29T14:03:07.966558Z",
+  "runtime_state_removed": true,
+  "scrolled_modal_screenshot_at": "2026-11-29T14:03:05.472796Z",
+  "settled_modal_screenshot_at": "2026-11-29T14:02:58.067395Z",
+  "tab_screenshot_at": "2026-11-29T14:03:01.451301Z"
+}

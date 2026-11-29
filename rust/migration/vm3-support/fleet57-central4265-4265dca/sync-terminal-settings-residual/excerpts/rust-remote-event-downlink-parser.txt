@@ -1,0 +1,87 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/interaction.rs
+
+# lines 49-132
+    49	/// Validate one frame of the gateway-internal `$events` stream exactly as the
+    50	/// TypeScript `parseRemoteEventFrame` does. Malformed frames are rejected, not
+    51	/// interpreted partially.
+    52	pub fn parse_remote_event_downlink(value: &Value) -> Result<RemoteEventDownlink, String> {
+    53	    let record = object(value).ok_or_else(|| "invalid remote event frame".to_owned())?;
+    54	    match record.get("type").and_then(Value::as_str) {
+    55	        Some("ready")
+    56	            if exact_keys(record, &["type", "clientId", "host"])
+    57	                && non_empty_string(record.get("clientId")).is_some()
+    58	                && object(record.get("host").unwrap_or(&Value::Null)).is_some_and(|host| {
+    59	                    exact_keys(host, &["home"])
+    60	                        && host.get("home").and_then(Value::as_str).is_some()
+    61	                }) =>
+    62	        {
+    63	            Ok(RemoteEventDownlink::Ready {
+    64	                client_id: non_empty_string(record.get("clientId")).expect("checked"),
+    65	            })
+    66	        }
+    67	        Some("cancel")
+    68	            if exact_keys(record, &["type", "eventId"])
+    69	                && non_empty_string(record.get("eventId")).is_some() =>
+    70	        {
+    71	            Ok(RemoteEventDownlink::Cancel {
+    72	                event_id: non_empty_string(record.get("eventId")).expect("checked"),
+    73	            })
+    74	        }
+    75	        Some("emit")
+    76	            if exact_keys(record, &["type", "event", "args"])
+    77	                && non_empty_string(record.get("event")).is_some()
+    78	                && record.get("args").is_some_and(Value::is_array) =>
+    79	        {
+    80	            Ok(RemoteEventDownlink::Emit {
+    81	                event: non_empty_string(record.get("event")).expect("checked"),
+    82	                args: record
+    83	                    .get("args")
+    84	                    .and_then(Value::as_array)
+    85	                    .cloned()
+    86	                    .unwrap_or_default(),
+    87	            })
+    88	        }
+    89	        Some("waterfall")
+    90	            if exact_keys(record, &["type", "event", "eventId", "agentId", "request"])
+    91	                && non_empty_string(record.get("event")).is_some()
+    92	                && non_empty_string(record.get("eventId")).is_some()
+    93	                && non_empty_string(record.get("agentId")).is_some()
+    94	                && object(record.get("request").unwrap_or(&Value::Null)).is_some_and(
+    95	                    |request| !request.contains_key("agent") && !request.contains_key("signal"),
+    96	                ) =>
+    97	        {
+    98	            Ok(RemoteEventDownlink::Waterfall(RemoteEventInvocation {
+    99	                event: non_empty_string(record.get("event")).expect("checked"),
+   100	                event_id: non_empty_string(record.get("eventId")).expect("checked"),
+   101	                agent_id: non_empty_string(record.get("agentId")).expect("checked"),
+   102	                request: record.get("request").cloned().unwrap_or(Value::Null),
+   103	            }))
+   104	        }
+   105	        _ => Err("invalid remote event frame".to_owned()),
+   106	    }
+   107	}
+   108	
+   109	/// Build the unary `$events/result` args object. `value` is absent exactly
+   110	/// when a listener returned `undefined`; interaction answers always carry one.
+   111	pub fn remote_event_result_args(client_id: &str, event_id: &str, value: Value) -> Value {
+   112	    json!({
+   113	        "clientId": client_id,
+   114	        "eventId": event_id,
+   115	        "outcome": {"kind":"result","value":value},
+   116	    })
+   117	}
+   118	
+   119	/// Build a wire-preserved listener rejection used by question cancellation
+   120	/// and local foreground timeout.
+   121	pub fn remote_event_rejection_args(
+   122	    client_id: &str,
+   123	    event_id: &str,
+   124	    code: &str,
+   125	    message: &str,
+   126	) -> Value {
+   127	    json!({
+   128	        "clientId": client_id,
+   129	        "eventId": event_id,
+   130	        "outcome": {"kind":"rejected","error":{"name":"UserQuestionError","message":message,"code":code}},
+   131	    })
+   132	}

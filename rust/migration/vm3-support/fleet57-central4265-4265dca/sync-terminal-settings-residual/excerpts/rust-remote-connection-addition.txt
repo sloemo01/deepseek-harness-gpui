@@ -1,0 +1,62 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh/src/desktop_remote.rs
+
+# lines 188-246
+   188	            endpoint,
+   189	            Arc::new(PluginManagerEndpoint {
+   190	                method,
+   191	                namespace: namespace.clone(),
+   192	            }),
+   193	        )?;
+   194	    }
+   195	    Ok(())
+   196	}
+   197	
+   198	enum RemoteConnectionMethod {
+   199	    Status,
+   200	    PairingRequests,
+   201	}
+   202	
+   203	struct RemoteConnectionEndpoint {
+   204	    service: Arc<RemoteConnectionService>,
+   205	    method: RemoteConnectionMethod,
+   206	}
+   207	
+   208	#[async_trait]
+   209	impl RemoteEndpoint for RemoteConnectionEndpoint {
+   210	    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+   211	        match self.method {
+   212	            RemoteConnectionMethod::Status => {
+   213	                let id = match payload.as_ref().and_then(|payload| payload.pointer("/args/id")) {
+   214	                    None | Some(Value::Null) => None,
+   215	                    Some(Value::String(id)) => Some(id.as_str()),
+   216	                    Some(_) => return Err(RemoteFailure {
+   217	                        code: "gateway/invalid-arguments".into(),
+   218	                        message: "remoteConnection/status expects id to be a string or null".into(),
+   219	                        details: Default::default(),
+   220	                    }),
+   221	                };
+   222	                self.service.status(id).map(Some).map_err(|error| RemoteFailure {
+   223	                    code: "remote-connection/deployment".into(),
+   224	                    message: error.to_string(),
+   225	                    details: Default::default(),
+   226	                })
+   227	            }
+   228	            RemoteConnectionMethod::PairingRequests => Ok(Some(self.service.pairing_requests())),
+   229	        }
+   230	    }
+   231	}
+   232	
+   233	pub(crate) fn install_remote_connection(
+   234	    router: &mut RpcRouter,
+   235	    service: Arc<RemoteConnectionService>,
+   236	) -> anyhow::Result<()> {
+   237	    for (endpoint, method) in [
+   238	        ("remoteConnection/status", RemoteConnectionMethod::Status),
+   239	        ("remoteConnection/pairingRequests", RemoteConnectionMethod::PairingRequests),
+   240	    ] {
+   241	        register(router, endpoint, Arc::new(RemoteConnectionEndpoint {
+   242	            service: service.clone(),
+   243	            method,
+   244	        }))?;
+   245	    }
+   246	    Ok(())

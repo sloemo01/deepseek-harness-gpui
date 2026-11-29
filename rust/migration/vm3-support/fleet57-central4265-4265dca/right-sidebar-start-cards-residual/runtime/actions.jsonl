@@ -1,0 +1,1 @@
+{"utc": "2026-11-29T13:53:04Z", "action": "runtime_abandoned_before_launch", "reason": "runtime lock /tmp/dsh57-runtime-lock remained owned by other fleet57 lanes; this lane never acquired the lock, never launched dsh/dsh-gpui, and did not use stale binaries"}

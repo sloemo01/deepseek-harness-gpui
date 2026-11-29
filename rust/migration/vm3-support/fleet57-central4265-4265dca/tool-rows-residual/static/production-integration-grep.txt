@@ -1,0 +1,46 @@
+## git grep -n 'render_chat' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'render_chat_node' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'process_group' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'ChatProjection' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'transcriptView' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:5857:                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:7549:            self.setting("ui-chat", "transcriptView")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:7662:            self.setting("ui-chat", "transcriptView")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:8544:                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+
+## git grep -n 'collapseTiming' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:5859:                        ("collapseTiming", timing.as_str())
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:7554:            .setting("ui-chat", "collapseTiming")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:7667:            .setting("ui-chat", "collapseTiming")
+
+## git grep -n 'foldedReplies' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:5862:                        ("foldedReplies", replies.as_str())
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:7559:            .setting("ui-chat", "foldedReplies")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:7672:            .setting("ui-chat", "foldedReplies")
+
+## git grep -n 'format!("tool:' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20023:                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+
+## git grep -n 'StepGrouping' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'has_content' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'copied_question_replies' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:4601:    copied_question_replies: HashMap<String, Task<()>>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:6228:            copied_question_replies: HashMap::new(),
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:10769:        self.copied_question_replies.clear();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:11946:        self.copied_question_replies.clear();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:19234:        if self.copied_question_replies.contains_key(call_id) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:19243:                this.copied_question_replies.remove(&key);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:19247:        self.copied_question_replies.insert(call_id.to_owned(), timer);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20177:                                .copied_question_replies
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20565:                self.copied_question_replies.clear();
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:21954:            assert!(shell.copied_question_replies.contains_key("ask-1"));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:21969:            assert_eq!(shell.copied_question_replies.len(), 2);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:21975:            assert!(!shell.copied_question_replies.contains_key("ask-1"));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:21976:            assert!(shell.copied_question_replies.contains_key("ask-2"));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:21980:        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));

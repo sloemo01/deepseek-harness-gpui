@@ -1,0 +1,115 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-search-locale-residual",
+  "artifact_files": [
+    "binary-verification.txt",
+    "commands.jsonl",
+    "commands.log",
+    "compare_locale_dictionaries.cjs",
+    "defects.json",
+    "evidence.md",
+    "integration-wiring-scan.json",
+    "logs/runtime-actions.jsonl",
+    "logs/runtime-preflight.json",
+    "logs/runtime-results.json",
+    "logs/runtime-runner.stdout.log",
+    "macgui.py",
+    "oracle-mechanical-comparison.json",
+    "pass-fail-matrix.json",
+    "probe_unicode_order_highlight.py",
+    "rendered-key-scan.json",
+    "repository-and-cleanup-status.txt",
+    "ripgrep-symlink-probe.json",
+    "runtime-lock-status.txt",
+    "runtime_workspace_files.py",
+    "scan_integration.py",
+    "scan_rendered_keys.py",
+    "screenshots/STATUS.json",
+    "seed-settings.json",
+    "sidebar-files-locale-diff.json",
+    "source-excerpts.txt",
+    "source-identity.json",
+    "unicode-order-highlight-probe.json",
+    "result.json"
+  ],
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "cleanup": {
+    "completed_at": "2026-11-29T13:52:55Z",
+    "removed_temp": [
+      "/tmp/dsh57-wsl-src"
+    ],
+    "runtime_temp": "/tmp/dsh57-workspace-search-locale-residual-runtime absent/removed; runtime never launched"
+  },
+  "constraints": {
+    "branch_switch": false,
+    "cargo_builds": false,
+    "commits": false,
+    "dependency_installs": false,
+    "extra_worktrees": false,
+    "large_runtime_state_copied": false,
+    "product_source_modified": false,
+    "prs": false,
+    "pushes": false
+  },
+  "defect_count": 15,
+  "fixed_fleet45_defects": [],
+  "lane": "workspace-search-locale-residual",
+  "new_defects": [],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "partially_fixed_or_changed_fleet45_defects": [
+    "D5",
+    "D15"
+  ],
+  "passes": [
+    "exact-candidate static source inspection; mutable checkout not used",
+    "all lane-relevant candidate source files byte-compared against fleet56 baseline and scans regenerated at 4265dcae",
+    "oracle-mechanical-comparison.json mechanically compares input, ordering, geometry, counts, states, backend, and locale semantics against the TS/React oracle",
+    "runtime manifest candidate_commit exact and both binary hashes/sizes match",
+    "all 8 sidebarFiles dictionaries byte-for-byte oracle-equivalent: 424 entries per side, zero diffs",
+    "no currently renderable file-search locale key missing; raw-key fallback unreachable for renderable keys",
+    "ASCII numeric file2-before-file10 narrow portion remains fixed",
+    "old mutation-menu literals remain absent",
+    "periodic two-second polling trigger remains absent"
+  ],
+  "residual_fleet45_defects": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10",
+    "D11",
+    "D12",
+    "D13",
+    "D14",
+    "D15"
+  ],
+  "runtime": {
+    "binary_mtime_verified_at": "2026-11-29T13:47:03Z",
+    "launch_timestamp": "",
+    "manifest_binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+    "manifest_candidate_exact": true,
+    "observation_files": [
+      "runtime-lock-status.txt",
+      "logs/runtime-actions.jsonl",
+      "logs/runtime-results.json",
+      "logs/runtime-preflight.json"
+    ],
+    "reason": "/tmp/dsh57-runtime-lock was owned by live fleet57 lanes for the full 180-second acquisition window (13:47:10Z-13:50:11Z); lock never acquired, no process launched",
+    "screenshot_timestamp": "",
+    "status": "blocked_before_launch"
+  },
+  "stale_fleet45_evidence": [
+    "uncalled workspace_panel/file-operation literals remain non-active evidence",
+    "active mutation-menu literals absent after localized open-in-app menu rewrite",
+    "periodic two-second polling trigger absent"
+  ],
+  "status": "fail",
+  "summary": "FAIL: all 15 workspace-search/locale/row-geometry defects remain residual at exact candidate 4265dcae (D5 and D15 changed/partially fixed only relative to fleet45). Lane-relevant Rust sources are byte-identical to fleet56 baseline but were independently re-scanned from git-show extraction. Locale dictionaries are oracle-identical and no renderable raw key is missing, but Unicode input, empty-hint/incomplete/failure/pending integration, noWorkspace, result counts, fallback semantics, nested row fill geometry, Unicode collation/highlighting, ripgrep backend parity, directory states, hardcoded English copy, and refresh row replacement remain defective. Runtime was blocked by serialized lock contention before launch; no screenshots.",
+  "validated_at": "2026-11-29T13:56:00.060457Z"
+}

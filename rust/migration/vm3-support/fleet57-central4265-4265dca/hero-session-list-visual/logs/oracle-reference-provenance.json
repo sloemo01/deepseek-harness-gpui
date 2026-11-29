@@ -1,0 +1,21 @@
+{
+  "recorded_at": "2026-11-29T13:55:51.569896Z",
+  "references": [
+    {
+      "bytes": 91304,
+      "copied_from_prior_baseline_artifact": "fleet56-central7119-71192ad/hero-session-list-visual/screenshots/oracle-reference-workspace-row.png",
+      "file": "screenshots/oracle-reference-workspace-row.png",
+      "note": "Oracle TypeScript/React visual reference; candidate-independent and reused only as oracle evidence, not as candidate proof.",
+      "oracle_checkout_reverified_at_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+    },
+    {
+      "bytes": 10975,
+      "copied_from_prior_baseline_artifact": "fleet56-central7119-71192ad/hero-session-list-visual/screenshots/oracle-hero-workspace-row-crop.png",
+      "file": "screenshots/oracle-hero-workspace-row-crop.png",
+      "note": "Oracle TypeScript/React visual reference; candidate-independent and reused only as oracle evidence, not as candidate proof.",
+      "oracle_checkout_reverified_at_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "c1eb0dc7f784f8a6b7ec7fb7a6f624339f21404c21780a6f8a501d2858838709"
+    }
+  ]
+}

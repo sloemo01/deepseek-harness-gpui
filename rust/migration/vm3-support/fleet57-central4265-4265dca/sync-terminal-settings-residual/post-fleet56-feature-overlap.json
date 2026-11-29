@@ -1,0 +1,256 @@
+{
+  "baseline": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "changed_files": [
+    "packages/subagent/tool-subagent/src/index.ts",
+    "packages/subagent/tool-subagent/tests/tool-subagent.spec.ts",
+    "rust/Cargo.lock",
+    "rust/apps/dsh/src/desktop.rs",
+    "rust/apps/dsh/src/desktop_remote.rs",
+    "rust/apps/dsh/src/runtime_boot.rs",
+    "rust/apps/web/src/bin/dsh-web-build.rs",
+    "rust/apps/web/src/bin/dsh-web.rs",
+    "rust/apps/web/src/webhost/remote_mux.rs",
+    "rust/crates/api/session-controller/src/units/u002/projection_publication.rs",
+    "rust/crates/boot/app-boot/Cargo.toml",
+    "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs",
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+    "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+    "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+    "rust/crates/boot/app-boot/src/units/u093a/remote_connection.rs",
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+    "rust/crates/boot/app-boot/src/units/u093a/subagent_service.rs",
+    "rust/crates/client/remote-connection/Cargo.toml",
+    "rust/crates/client/remote-connection/src/units/mod.rs",
+    "rust/crates/client/remote-connection/src/units/u134a/mod.rs",
+    "rust/crates/client/ui-approval/src/browser.rs",
+    "rust/crates/client/ui-core/src/chat/browser_transcript.rs",
+    "rust/crates/client/web/src/browser_app.rs",
+    "rust/crates/client/web/src/browser_shell.css",
+    "rust/crates/cordis/src/js_bridge/node_worker.rs",
+    "rust/crates/util/workspace-path/src/units/u076c/mod.rs"
+  ],
+  "repair_terms": [
+    "session/follow",
+    "buffer_older",
+    "resetGeneration",
+    "resetConnected",
+    "attachWait",
+    "userQuestions/attachWait",
+    "terminal/attach",
+    "terminal/watch",
+    "approval/request",
+    "settings/document-updated",
+    "connection/reset",
+    "remote.mux"
+  ],
+  "rows": [
+    {
+      "path": "rust/Cargo.lock",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "repair_term_hits": [
+        {
+          "term": "terminal/attach",
+          "lines": [
+            2404,
+            2412,
+            2418,
+            2419,
+            2420,
+            2422,
+            2423,
+            2465
+          ],
+          "count": 8
+        },
+        {
+          "term": "settings/document-updated",
+          "lines": [
+            1569,
+            1621
+          ],
+          "count": 2
+        },
+        {
+          "term": "remote.mux",
+          "lines": [
+            4,
+            821,
+            2094,
+            2220,
+            2393
+          ],
+          "count": 5
+        }
+      ]
+    },
+    {
+      "path": "rust/apps/dsh/src/runtime_boot.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/apps/web/src/bin/dsh-web-build.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/apps/web/src/bin/dsh-web.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/apps/web/src/webhost/remote_mux.rs",
+      "repair_term_hits": [
+        {
+          "term": "remote.mux",
+          "lines": [
+            97,
+            282
+          ],
+          "count": 2
+        }
+      ]
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/projection_publication.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/boot/app-boot/Cargo.toml",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+      "repair_term_hits": [
+        {
+          "term": "approval/request",
+          "lines": [
+            1029,
+            1100
+          ],
+          "count": 2
+        }
+      ]
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/remote_connection.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/subagent_service.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/client/remote-connection/Cargo.toml",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/client/remote-connection/src/units/mod.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/client/remote-connection/src/units/u134a/mod.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/client/ui-approval/src/browser.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/chat/browser_transcript.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/client/web/src/browser_app.rs",
+      "repair_term_hits": [
+        {
+          "term": "session/follow",
+          "lines": [
+            4012,
+            4028,
+            4038,
+            4057
+          ],
+          "count": 4
+        },
+        {
+          "term": "attachWait",
+          "lines": [
+            3380
+          ],
+          "count": 1
+        },
+        {
+          "term": "userQuestions/attachWait",
+          "lines": [
+            3380
+          ],
+          "count": 1
+        },
+        {
+          "term": "terminal/attach",
+          "lines": [
+            13265
+          ],
+          "count": 1
+        },
+        {
+          "term": "approval/request",
+          "lines": [
+            3435
+          ],
+          "count": 1
+        },
+        {
+          "term": "settings/document-updated",
+          "lines": [
+            3829
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "rust/crates/client/web/src/browser_shell.css",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "repair_term_hits": [
+        {
+          "term": "approval/request",
+          "lines": [
+            1436,
+            4830
+          ],
+          "count": 2
+        }
+      ]
+    },
+    {
+      "path": "rust/crates/util/workspace-path/src/units/u076c/mod.rs",
+      "repair_term_hits": []
+    }
+  ]
+}

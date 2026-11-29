@@ -1,0 +1,15 @@
+{
+  "lane": "streaming-autoscroll-residual",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "matrix": [
+    {"id": "SA-1", "check": "reasoning running state threaded to row model", "result": "fail", "classification": "residual", "evidence": "transcript.rs:1714 running hard-coded false; Row::Reasoning has no status field"},
+    {"id": "SA-2", "check": "assistant streaming incremental rendering", "result": "fail", "classification": "residual", "evidence": "transcript.rs:2024-2035 render arm discards streaming field"},
+    {"id": "SA-3", "check": "row-count reset preserves released reader anchor", "result": "fail", "classification": "residual", "evidence": "main.rs:19952-19954 ListState::reset clears logical_scroll_top to None (bottom pin)"},
+    {"id": "SA-4", "check": "back-to-bottom affordance exists", "result": "pass-presence-only", "classification": "fixed-in-presence-only", "evidence": "main.rs:20250-20281 circular chevron control exists; semantics non-parity"},
+    {"id": "SA-5", "check": "pin release has oracle 25px tolerance", "result": "fail", "classification": "residual", "evidence": "gpui-0.2.2 list.rs:509-522 exact-equality scroll_max test only"},
+    {"id": "SA-6", "check": "back-to-bottom visibility for every released tail", "result": "fail", "classification": "residual", "evidence": "main.rs:19979-19987 requires visible_range.end < count"},
+    {"id": "SA-7", "check": "back-to-bottom click restores bottom-owned following", "result": "fail", "classification": "residual", "evidence": "main.rs:20266-20273 scroll_to_reveal_item stores Some(offset), never restores None sentinel"},
+    {"id": "P1", "check": "no integration of ChatReading/ScrollFollow architecture in production shell", "result": "pass-negative-space", "classification": "unchanged", "evidence": "main.rs still uses transcript_scrolled_up + raw gpui ListState; zero diff vs 71192adb"},
+    {"id": "DELTA", "check": "post-fleet56 candidate changes touch decisive files", "result": "pass-negative-space", "classification": "changed-but-not-decisive", "evidence": "git diff 71192adb..4265dcae empty for ui-chat and dsh-gpui/main.rs; browser_transcript.rs tiebreak-only"}
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "lane": "sync-session-multiclient-residual",
+  "status": "fail",
+  "created_at": "2026-11-29T13:49:31Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "prior_fleet56_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "summary": "fail: 3 residual defects at exact candidate 4265dcae. Exact git-object inspection and mechanical oracle comparison rechecked the post-fleet56 tree rather than copying fleet56 conclusions. SMC-001 duplicate follow publication, SMC-002 cold/live projection token aliasing, SMC-005 control-generation repair ordering, SMC-006 session/events page access, SMC-007 title projection registration, and SMC-008 normalization/invalid-title shape remain fixed. Still residual: native session/follow has no supervised reconnect/failure notification and restart reuses a poisoned stop channel (SMC-003); native control reconnect can deadlock through clear -> mark_dirty -> project_list -> list_snapshot mutex reentry (SMC-004); shipped session/rename bypasses SessionTitleService ownership/supersession (SMC-008). Runtime probes were not run because /tmp/dsh57-runtime-lock remained owned by another fleet57 lane; no stale binary was used.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/sync-session-multiclient-residual",
+  "defect_count": 3,
+  "binary_built_at": "",
+  "runtime": {
+    "status": "not-launched-static-decisive-lock-contended",
+    "manifest_path": "/Users/devin/dsh-fleet57-runtime/build-manifest.json",
+    "manifest_candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "manifest_commit_exact": true,
+    "manifest_built_at": "2026-11-29T13:44:49.602918+00:00",
+    "binary_hashes_match_manifest": true,
+    "binary_verified_at": "2026-11-29T13:46:51Z",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "lock": "/tmp/dsh57-runtime-lock was owned by lane=file-rwe-tools-residual during three atomic mkdir probes between 13:47:27Z and 13:47:33Z. This lane never acquired, never stole, and launched no product process.",
+    "ui": "No GUI/web runtime was driven. The three counted defects and fixed scope are deterministic exact-source validations; screenshots not applicable."
+  },
+  "defects": [
+    {
+      "id": "SMC-003",
+      "fleet45_overlap": "residual",
+      "fleet56_overlap": "residual-unchanged-implicated-files-byte-identical",
+      "severity": "major",
+      "status": "confirmed-static",
+      "surface": "native desktop session/follow reconnect",
+      "title": "Native follow has no carrier-loss supervision/failure callback, and explicit restart is poisoned",
+      "oracle": "packages/api/gateway/src/client/remote-stream.ts:34-69 reopens logical streams across physical carrier generations and lines 64-69 restart only the current generation; packages/api/gateway/src/client/journal-stream.ts:222-225 exposes restart; packages/api/session-controller/src/client/sessions/session.ts:755-763 wires the failure callback.",
+      "candidate_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:21375-21380 production startup constructs ClientSessions from native_session_remotes and starts NativeSessionControl; main.rs retains the control/runtime objects; remote.rs:1816 installs NativeSessionEventStreamFactory.",
+        "rust/apps/dsh-gpui/src/remote.rs:875-888 open spawns one follow task; remote.rs:857-864 treats carrier disconnect as terminal.",
+        "remote.rs:687,698,953 stores StreamFailureListener, but exact-candidate search finds no `(self.failed)` invocation (`failed_invocations: []`).",
+        "remote.rs:900-927 restart sends true on the immutable shared stop channel at line 903, creates then discards a fresh channel at lines 904-909, and passes `self.stop.subscribe()` to the replacement at line 916; the replacement inherits stop=true.",
+        "restart is reachable from rust/crates/api/session-controller/src/units/u003/session.rs:824 and 1313."
+      ],
+      "reproduction": "Open a native desktop session follow, drop/restart the Host websocket for session/follow, then commit events from web. No supervisor reopens the logical stream or invokes the failure callback. Triggering journal restart (older-page invalidation or assistant rebaseline) starts a replacement whose first incoming snapshot is discarded because the inherited stop token is already true.",
+      "impact": "Native desktop silently stops receiving durable/session events while web clients continue; explicit recovery cannot consume a fresh opening snapshot.",
+      "classification": "fleet45/fleet56 residual; remote.rs/main.rs/session-controller files are byte-identical to fleet56, and exact-candidate production reachability was rechecked."
+    },
+    {
+      "id": "SMC-004",
+      "fleet45_overlap": "residual",
+      "fleet56_overlap": "residual-unchanged-implicated-files-byte-identical",
+      "severity": "critical",
+      "status": "confirmed-static",
+      "surface": "native desktop session/control reconnect projection reset",
+      "title": "Control reconnect still holds the non-reentrant manager mutex across synchronous projection-clear listeners",
+      "oracle": "packages/api/session-controller/src/client/sessions/manager.ts:737-751 clears/reloads state in JavaScript without a non-reentrant mutex held across callbacks.",
+      "candidate_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/manager.rs:880-900 handle_connected holds the state MutexGuard while calling store.clear at line 884.",
+        "u003/projections.rs:222-243 clear synchronously invokes listeners after rows are removed.",
+        "manager.rs:396-412 the projection-store listener calls manager.mark_dirty; manager.rs:150-162 mark_dirty synchronously invokes manager listeners.",
+        "u003/service.rs:310-313 shipped ClientSessions subscribes project_list; service.rs:768-770 project_list calls manager.list_snapshot.",
+        "manager.rs:717-731 list_snapshot rebuilds through build_list_snapshot after mark_dirty clears the cache; manager.rs:909-910 reenters the same non-reentrant state mutex.",
+        "rust/apps/dsh-gpui/src/main.rs:21377-21380 starts this NativeSessionControl in production startup."
+      ],
+      "reproduction": "Populate at least one projection key in native desktop, drop the control websocket, and let the reconnect loop call handle_connected. The first store.clear publishes synchronously; the shipped ClientSessions listener chain attempts manager-state reentry before the new baseline and deadlocks the control task.",
+      "impact": "Desktop session control/projection synchronization can freeze permanently on reconnect while web clients continue.",
+      "classification": "fleet45/fleet56 residual; implicated manager/projections/service/remote blobs are byte-identical to fleet56 and exact-candidate reachability was rechecked."
+    },
+    {
+      "id": "SMC-008",
+      "fleet45_overlap": "residual",
+      "fleet56_overlap": "residual-unchanged-implicated-files-byte-identical",
+      "severity": "major",
+      "status": "confirmed-static",
+      "surface": "web/desktop Host session/rename ownership",
+      "title": "session/rename is normalized but still bypasses the composed session-title service owner",
+      "oracle": "packages/api/session-controller/src/commands.ts:197-221 delegates rename to sessionTitle; packages/session/session-title/src/index.ts:398-429 verifies exact live-session ownership, normalizes, supersedes in-flight automatic generation, and appends through the owner; normalize.ts:21-31,53-61 defines normalization.",
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:5751-5757 binds the shipped Remote endpoint directly to backend.session_rename.",
+        "backend.rs:4523-4547 normalizes and directly append_events at line 4546; mechanical body inspection finds no ServiceTitleFacade/SessionTitleService/titles.rename use.",
+        "The composed owner is active: backend.rs:2660-2668 constructs ServiceTitleFacade and backend.rs:2697-2711 passes Some(titles) into command_plane_services; title_plane.rs:498-557 registers the first-prompt provider and attaches title drivers to live agents.",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:396-415 delegates through titles.rename; title_plane.rs:572-594 implements that facade using SessionTitleService.rename.",
+        "SessionTitleService.rename at rust/crates/session/session-title/src/units/u037c/mod.rs:432-458 checks live ownership and calls supersede; supersede aborts active provider work at mod.rs:582-600. The direct Host path performs neither."
+      ],
+      "reproduction": "Start automatic provider title generation for a first prompt, then rename the session while generation is in flight through session/rename. Because the shipped endpoint appends directly instead of calling SessionTitleService.rename, the active provider revision is not aborted or made stale and may append its generated title after the user-pinned rename.",
+      "impact": "A user-pinned title can be overwritten by stale automatic generation; rename ownership semantics differ between web/desktop Host and the oracle command plane.",
+      "classification": "fleet45/fleet56 residual; normalization and invalid-title failure shape remain fixed, but owner/supersession bypass remains at exact candidate. The post-fleet56 title-projection commit only changed a test expectation and did not alter backend/title_plane/session-title product code."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "probe": "binary freshness / exact candidate",
+      "result": "pass",
+      "evidence": "manifest candidate exact; sha256/size match for dsh and dsh-gpui in binary-verification.json"
+    },
+    {
+      "probe": "serialized runtime lock",
+      "result": "blocked/not acquired",
+      "evidence": "runtime-lock-observations.json; atomic mkdir probes busy under lane=file-rwe-tools-residual; no owner stolen"
+    },
+    {
+      "probe": "runtime multi-client prompt/event/title/projection probes",
+      "result": "not run",
+      "evidence": "lock contention; no stale binary used; no launch/screenshot timestamps exist"
+    },
+    {
+      "probe": "follow exactly-once publication",
+      "result": "pass statically",
+      "evidence": "single authoritative observer publication and lag failure in exact candidate source"
+    },
+    {
+      "probe": "ordinary same-process projection labels",
+      "result": "pass statically",
+      "evidence": "live reverse lookup plus shared token allocation"
+    },
+    {
+      "probe": "cold/live projection ownership after restart",
+      "result": "pass statically",
+      "evidence": "backend cold facades and live attachments allocate through one monotonic owner; regression test present"
+    },
+    {
+      "probe": "native control reconnect generation ordering",
+      "result": "pass statically for ordering; overall reconnect fails by SMC-004",
+      "evidence": "handle_connected precedes baseline but deadlocks in projection clear chain"
+    },
+    {
+      "probe": "session/events page access",
+      "result": "pass statically",
+      "evidence": "Host endpoint and native pager both present"
+    },
+    {
+      "probe": "title/titleInput registration",
+      "result": "pass statically",
+      "evidence": "install_title_plane registers both definitions; post-fleet56 projection publication expectation includes title"
+    },
+    {
+      "probe": "rename normalization and invalid-title shape",
+      "result": "pass statically",
+      "evidence": "normalize_session_title plus regression test"
+    },
+    {
+      "probe": "rename owner supersession",
+      "result": "fail",
+      "evidence": "SMC-008 direct endpoint bypasses SessionTitleService.rename/supersede despite composed owner"
+    },
+    {
+      "probe": "native follow reconnect supervision/restart",
+      "result": "fail",
+      "evidence": "SMC-003 single terminal task, no failure callback, poisoned restart stop channel"
+    },
+    {
+      "probe": "native control reconnect projection clear",
+      "result": "fail",
+      "evidence": "SMC-004 non-reentrant mutex reentry chain through synchronous listeners"
+    }
+  ],
+  "fixed_scope": {
+    "SMC-001": "fixed-static \u2014 backend.rs:3099-3125 object-guarded live observer; 3392-3405 no manual echo of provisional inputs; 4750-4765 subscription before opening read; 4901/4918 lagged broadcast fails stream.",
+    "SMC-002": "fixed-static \u2014 integration.rs:194-195 shared allocate_facade_token; live attach line 265; backend cold facade line 2959; no independent backend AtomicU64 counter; regression test backend.rs:8550.",
+    "SMC-005": "fixed-static \u2014 remote.rs:1689-1704 reconnecting control generation; handle_connected before baseline at 1736.",
+    "SMC-006": "fixed-static \u2014 backend.rs:5771 registers unary session/events; remote.rs:100 and 735 native pager consumes it.",
+    "SMC-007": "fixed-static \u2014 integration.rs:248 ready title unit; title_plane.rs:504/507 registers title and titleInput; backend.rs:2660/2711 composes/passes owner; post-fleet56 projection_publication test now expects title.",
+    "SMC-008 normalization subcheck": "fixed-static \u2014 backend.rs:4523-4547 calls normalize_session_title with shipped 80-byte budget and returns oracle invalid-title failure shape; regression test backend.rs:6727-6747."
+  },
+  "artifacts": {
+    "static-results.json": "machine-readable exact-candidate facts, fleet56 blob comparison, oracle anchors, derived booleans, verdicts",
+    "candidate-static-excerpts.txt": "line-numbered git-show excerpts at exact candidate",
+    "supplementary-exact-excerpts.txt": "fuller exact line ranges for restart, rename, mutex chain, and owner composition",
+    "oracle-excerpts.txt": "line-numbered TypeScript oracle excerpts at oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "fleet56-to-candidate-name-status.txt": "exact changed-path list; no implicated synchronization/title/follow/control product files changed",
+    "binary-verification.json": "sha256/size/mtime comparison against build-manifest.json",
+    "runtime-lock-observations.json": "serialization evidence and non-acquisition timeline",
+    "runtime_validate.py": "prepared exact runtime probe adapted to fleet57 binary/lock; not executed because lock never acquired",
+    "commands.txt": "commands used",
+    "candidate-commit.txt": "exact commit object id/date/subject used for all git show static reads",
+    "runtime-lock-status.txt": "explicit non-acquisition note",
+    "fleet56-diff-analysis.txt": "mechanical proof no implicated file changed and projection-publication change is test-only",
+    "projection-publication-fleet56-to-candidate.diff": "exact diff for the nearby session-controller test expectation change"
+  }
+}

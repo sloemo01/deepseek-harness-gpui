@@ -1,0 +1,107 @@
+{
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "defect_count": 10,
+  "defects": [
+    {
+      "classification": "residual",
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "RSP-001",
+      "fleet54_overlap": "RSP54-001",
+      "fleet55_overlap": "RSP55-001",
+      "id": "RSP56-001",
+      "severity": "critical",
+      "title": "Browser remains inaccessible from the integrated right-sidebar guide and shortcuts"
+    },
+    {
+      "classification": "residual",
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "RSP-002",
+      "fleet54_overlap": "RSP54-002",
+      "fleet55_overlap": "RSP55-002",
+      "id": "RSP56-002",
+      "severity": "critical",
+      "title": "Rust Browser has no real native web-content carrier or load-completion path"
+    },
+    {
+      "classification": "residual",
+      "fleet45_disposition": "not applicable",
+      "fleet45_overlap": "none direct; first split out as RSP54-003",
+      "fleet54_overlap": "RSP54-003",
+      "fleet55_overlap": "RSP55-003",
+      "id": "RSP56-003",
+      "severity": "major",
+      "title": "More tools menu has no tool entries or pin customization rows"
+    },
+    {
+      "classification": "residual",
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "RSP-003",
+      "fleet54_overlap": "RSP54-004",
+      "fleet55_overlap": "RSP55-004",
+      "id": "RSP56-004",
+      "severity": "major",
+      "title": "Missing terminal recovery state is implemented but not integrated"
+    },
+    {
+      "classification": "residual",
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "RSP-004",
+      "fleet54_overlap": "RSP54-005",
+      "fleet55_overlap": "RSP55-005",
+      "id": "RSP56-005",
+      "severity": "major",
+      "title": "Unknown sidebar tab kinds fall through to the Start guide instead of tab.unavailable"
+    },
+    {
+      "classification": "residual",
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "GEO-002",
+      "fleet54_overlap": "RSP54-006",
+      "fleet55_overlap": "RSP55-006",
+      "id": "RSP56-006",
+      "severity": "major",
+      "title": "Workspace-files/Browser shortcut semantics diverge from the oracle and visible shortcut chip"
+    },
+    {
+      "classification": "residual",
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "GEO-003",
+      "fleet54_overlap": "RSP54-007",
+      "fleet55_overlap": "RSP55-007",
+      "id": "RSP56-007",
+      "severity": "medium",
+      "title": "Guide vertical overflow does not implement safe centering"
+    },
+    {
+      "classification": "residual",
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "GEO-004",
+      "fleet54_overlap": "RSP54-008",
+      "fleet55_overlap": "RSP55-008",
+      "id": "RSP56-008",
+      "severity": "medium",
+      "title": "Revealing an existing Files page from the guide leaves the source guide open and deduplicates across panes"
+    },
+    {
+      "classification": "residual (path/timing-dependent: shortcut-path blankness reproduced; input/history loss persists)",
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "TERM-001",
+      "fleet54_overlap": "RSP54-009",
+      "fleet55_overlap": "RSP55-009",
+      "id": "RSP56-009",
+      "severity": "major",
+      "title": "Fresh terminal startup remains blank on the shortcut path and attachment lifecycle still loses shell input/history"
+    },
+    {
+      "classification": "residual",
+      "fleet45_disposition": "not applicable",
+      "fleet45_overlap": "none direct; first split out as RSP54-010",
+      "fleet54_overlap": "RSP54-010",
+      "fleet55_overlap": "RSP55-010",
+      "id": "RSP56-010",
+      "severity": "medium",
+      "title": "Browser cannot support multiple simultaneous pages despite oracle multiple=true"
+    }
+  ],
+  "source": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/right-sidebar-panels-residual/result.json"
+}

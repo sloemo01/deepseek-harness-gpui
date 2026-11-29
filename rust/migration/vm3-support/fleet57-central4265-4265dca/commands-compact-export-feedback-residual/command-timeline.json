@@ -1,0 +1,60 @@
+{
+  "generated_at": "2026-11-29T13:55:55.698557Z",
+  "commands": [
+    {
+      "at": "2026-11-29T13:46:01Z",
+      "command": "python3 collect_static.py",
+      "purpose": "exact static/oracle comparison using git show 4265dcaee0524760e053106a80a1dab890e3831f:<path>"
+    },
+    {
+      "at": "2026-11-29T13:46:17Z",
+      "command": "nohup python3 run_when_lock_free.py > runner.nohup.log 2>&1 &",
+      "purpose": "serialize runtime behind mkdir /tmp/dsh57-runtime-lock without stealing"
+    },
+    {
+      "at": "2026-11-29T13:48:15.956458Z",
+      "command": "shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui",
+      "purpose": "binary freshness"
+    },
+    {
+      "at": "2026-11-29T13:48:15.956458Z",
+      "command": "stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui",
+      "purpose": "binary mtime/size freshness"
+    },
+    {
+      "at": "2026-11-29T13:50:13.861803Z",
+      "command": "python3 <supplemental exact-excerpt generator> # every source read was git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<path>",
+      "purpose": "supplemental exact anchors"
+    },
+    {
+      "at": "2026-11-29T13:52:02.387660Z",
+      "command": "/Users/devin/dsh-fleet57-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh57-cef-residual-mxvg8wlr/project",
+      "purpose": "exact candidate runtime; fd-3 control channel and isolated home/workspace"
+    },
+    {
+      "at": "2026-11-29T13:52:19.731105Z",
+      "command": "POST /api/commands/list; POST /api/commands/execute for /compact, /export, /export anywhere, /feedback   , /feedback fleet57 validation feedback, /cef57-unmatched-command; POST /api/session/events",
+      "purpose": "command execution and durable-event probes"
+    },
+    {
+      "at": "2026-11-29T13:52:19.750977Z",
+      "command": "HEAD then GET /api/session.export?sessionId=<live-session>&includeDescendants=true with desktop private cookie",
+      "purpose": "desktop owner export route probe"
+    },
+    {
+      "at": "2026-11-29T13:52:19.752261Z",
+      "command": "GET /?token=<redacted-runtime-token>, then HEAD/GET the same export route with minted ordinary browser cookie",
+      "purpose": "authenticated browser export route probe"
+    },
+    {
+      "at": "2026-11-29T13:52:19.758203Z",
+      "command": "control-plane write {\"type\":\"shutdown\"}",
+      "purpose": "production shutdown"
+    },
+    {
+      "at": "2026-11-29T13:53:19Z",
+      "command": "python3 finalize.py > finalize.stdout.json 2> finalize.stderr.log",
+      "purpose": "derive defects, matrix, result, evidence"
+    }
+  ]
+}

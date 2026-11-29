@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-11-29T14:00:19.570670Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "previous_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 19,
+  "byte_identical_core_surfaces": {
+    "manager": true,
+    "gpui": true,
+    "operations": true,
+    "catalog": true
+  },
+  "notes": [
+    "All defect entries were re-measured against exact git objects at the candidate; fleet56 artifacts were used only as the baseline defect inventory.",
+    "app-boot/runtime drift was inspected: it is remote-connection, Bash-schema test, agent-plane sandbox, and subagent-service work; no hmr/Hmr factory or plugin-manager behavior changed."
+  ]
+}

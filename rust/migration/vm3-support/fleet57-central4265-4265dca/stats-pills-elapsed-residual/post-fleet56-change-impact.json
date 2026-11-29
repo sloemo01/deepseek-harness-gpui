@@ -1,0 +1,26 @@
+{
+  "generated_at": "2026-11-29T13:51:07.276840Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "purpose": "Determine whether post-fleet56 central changes alter this native GPUI StatsPills/ContextMeter lane despite lane files being byte-identical.",
+  "observations": [
+    {
+      "post_fleet56_change": "Web failed-turn context/error ordering/layout in rust/crates/client/ui-core/src/chat/browser_transcript.rs and rust/crates/client/web/src/browser_app.rs",
+      "lane_impact": "none for native GPUI StatsPills fallback",
+      "evidence": "stats_pills.rs imports BrowserTranscriptRow from crate::browser at line 24; rust/crates/client/ui-chat/src/browser.rs is byte-identical to fleet56 and defines the BrowserTranscriptRow shape consumed by derive_stats_from_browser_rows. ui-core BrowserChatRow/project_browser_transcript is consumed by rust/crates/client/web, not by the GPUI stats fallback."
+    },
+    {
+      "post_fleet56_change": "native desktop remote connection status/pairing, sandbox approvals, session title projection, subagent tool description changes",
+      "lane_impact": "none observed in lane dependency closure",
+      "evidence": "Overall diffstat lists no changes to stats_pills.rs, context_meter.rs, input_bar.rs, ui-chat browser/transcript rows, session-stats projection, or native cache/context accounting files; all are byte-identical in fleet56-to-candidate-blob-comparison.json."
+    }
+  ],
+  "exact_imports": {
+    "stats_pills_import_line": 24,
+    "browser_transcript_row_definition_line": 435,
+    "web_project_browser_transcript_import_lines": [
+      20,
+      3114
+    ]
+  },
+  "conclusion": "The post-fleet56 diff is real but does not reach the native StatsPills/ContextMeter lane dependency closure; therefore byte-identical lane evidence is a valid exact-candidate comparison, not a blind copy."
+}

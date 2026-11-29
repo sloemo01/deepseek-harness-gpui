@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-11-29T13:50:24.448993Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "symbols": {
+    "ToggleAt": {
+      "stats_pills_lines": [],
+      "context_meter_lines": [],
+      "controls_lines": [],
+      "main_lines": []
+    },
+    "CloseOutside": {
+      "stats_pills_lines": [],
+      "context_meter_lines": [],
+      "controls_lines": [],
+      "main_lines": []
+    },
+    "suppressed_toggle": {
+      "stats_pills_lines": [],
+      "context_meter_lines": [],
+      "controls_lines": [],
+      "main_lines": []
+    },
+    "click_mouse_down_position": {
+      "stats_pills_lines": [],
+      "context_meter_lines": [],
+      "controls_lines": [],
+      "main_lines": []
+    },
+    "begin_pointer_sequence": {
+      "stats_pills_lines": [],
+      "context_meter_lines": [],
+      "controls_lines": [],
+      "main_lines": []
+    }
+  },
+  "close_stats_popover_on_escape_lines": [
+    7638
+  ],
+  "escape_key_down_lines": [
+    9564,
+    20696
+  ],
+  "derive_stats_from_browser_rows_main_lines": [
+    18844
+  ],
+  "conclusion": "No same-position suppression reducer exists; close_stats_popover_on_escape has only its definition line and no call site."
+}

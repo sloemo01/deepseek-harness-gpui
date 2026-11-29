@@ -1,0 +1,8 @@
+# exact commands
+sha256 verification: shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+static extraction: python3 generate_static.py
+  (internally: git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<path>)
+runtime measurement: ./run_measurement_locked.sh
+runner invokes: python3 measure_memory.py --shell /Users/devin/dsh-fleet57-runtime/dsh-gpui --artifact /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-payload-node-attribution --isolated /tmp/dsh57-memory-payload-node-attribution-profile --duration 105 --interval 1
+analysis: python3 analyze_memory.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/memory-payload-node-attribution
+result/evidence assembly: python3 generate_result.py

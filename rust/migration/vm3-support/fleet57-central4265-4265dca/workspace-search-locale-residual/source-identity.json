@@ -1,0 +1,51 @@
+{
+  "baseline_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "conclusion": "all workspace file search/locale/row geometry source files are byte-identical to the immediate fleet56 baseline candidate; scans were nevertheless regenerated at fleet57 candidate",
+  "files": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate_bytes": 949916,
+      "candidate_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "fleet56_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "identical_to_fleet56_candidate": true
+    },
+    "rust/apps/dsh-gpui/src/workspace_files.rs": {
+      "candidate_bytes": 40790,
+      "candidate_sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "fleet56_sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "identical_to_fleet56_candidate": true
+    },
+    "rust/crates/api/workspace-files/src/units/u008b/mod.rs": {
+      "candidate_bytes": 17039,
+      "candidate_sha256": "359531f35c6c735b3e27b85bf90ecc436b4d32a4abf20990972e79ad82b38bef",
+      "fleet56_sha256": "359531f35c6c735b3e27b85bf90ecc436b4d32a4abf20990972e79ad82b38bef",
+      "identical_to_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs": {
+      "candidate_bytes": 15476,
+      "candidate_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "fleet56_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "identical_to_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs": {
+      "candidate_bytes": 38384,
+      "candidate_sha256": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff",
+      "fleet56_sha256": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff",
+      "identical_to_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs": {
+      "candidate_bytes": 14581,
+      "candidate_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "fleet56_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "identical_to_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs": {
+      "candidate_bytes": 40307,
+      "candidate_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "fleet56_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "identical_to_fleet56_candidate": true
+    }
+  },
+  "generated_at": "2026-11-29T13:48:16.163483Z",
+  "method": "git show exact commits in /Users/devin/repos/deepseek-harness-gpui; mutable working tree not used"
+}

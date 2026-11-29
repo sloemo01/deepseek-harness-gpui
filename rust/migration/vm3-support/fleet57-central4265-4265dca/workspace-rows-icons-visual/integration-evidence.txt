@@ -1,0 +1,24 @@
+candidate commit metadata
+commit=4265dcaee0524760e053106a80a1dab890e3831f
+committer_date=2026-11-29 05:34:36 -0800
+subject=Expect the shipped session title projection
+
+oracle commit
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+candidate integration grep
+--- use dsh_client_ui_workspace::units::u165c
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:334:use dsh_client_ui_workspace::units::u165c::ordering::{
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:338:use dsh_client_ui_workspace::units::u165c::{
+--- workspace_browser: Entity<WorkspaceBrowser>
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:4539:    workspace_browser: Entity<WorkspaceBrowser>,
+--- WorkspaceBrowser::new
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:5133:        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+--- cx.subscribe(&workspace_browser
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:5187:        let workspace_events = cx.subscribe(&workspace_browser, |this, _, event, cx| {
+--- fn handle_workspace_browser_event
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:11662:    fn handle_workspace_browser_event(
+--- .child(self.workspace_browser.clone())
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:14999:                                .child(self.workspace_browser.clone()),
+--- self.workspace_browser.update
+4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:20545:            self.workspace_browser.update(cx, |browser, cx| {

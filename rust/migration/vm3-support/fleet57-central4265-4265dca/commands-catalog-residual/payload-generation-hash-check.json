@@ -1,0 +1,24 @@
+{
+  "entries_source": "current fleet57 memory-payload-node-attribution payload-summary.json materializer_config entries (exact candidate runtime composition)",
+  "entry_count": 171,
+  "returncode": 0,
+  "stdout": "{\"hashOnly\":true,\"generationKey\":\"d1d6fde956ba7769e3b77646\",\"entries\":171,\"scannedFiles\":1306,\"packages\":351,\"externals\":59}\n",
+  "stderr": "",
+  "note": "hash-only exact candidate materializer logic; exits before package copying/dependency installation",
+  "report": {
+    "hashOnly": true,
+    "generationKey": "d1d6fde956ba7769e3b77646",
+    "entries": 171,
+    "scannedFiles": 1306,
+    "packages": 351,
+    "externals": 59
+  },
+  "prior_stale_172_entry_check": {
+    "hashOnly": true,
+    "generationKey": "34295a0b0c6ff5abc88a76d1",
+    "entries": 172,
+    "scannedFiles": 1306,
+    "packages": 351,
+    "externals": 59
+  }
+}

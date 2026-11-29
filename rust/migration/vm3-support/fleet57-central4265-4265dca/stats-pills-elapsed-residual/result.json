@@ -1,0 +1,21 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "status": "fail",
+  "summary": "FAIL: exact candidate 4265dcae still has 6 counted StatsPills/ContextMeter defects (14 pass/6 fail/4 warning). Four residual fallback/ContextMeter defects and two post-fleet45 StatsPill popover regressions remain; labels, locale copy, duration/token/cache-hit formatting, normal context occupancy, durable sessionStats projection rows, and native cache/context input paths pass. Runtime status blocked-runtime-lock; counted verdict is proven by exact candidate source plus executable oracle/mechanical comparisons.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/stats-pills-elapsed-residual",
+  "defect_count": 6,
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "runtime_status": "blocked-runtime-lock",
+  "binary_sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+  "binary_verified_at": "2026-11-29T13:49:01.859501Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "matrix_summary": {
+    "pass": 14,
+    "fail": 6,
+    "warning": 4,
+    "counted_defects": 6
+  },
+  "runtime_launched": false,
+  "generated_at": "2026-11-29T13:56:43.184016Z"
+}

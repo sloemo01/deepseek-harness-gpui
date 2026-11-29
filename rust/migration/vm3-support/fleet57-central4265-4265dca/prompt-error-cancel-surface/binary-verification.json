@@ -1,0 +1,13 @@
+{
+  "manifest": "/Users/devin/dsh-fleet57-runtime/build-manifest.json",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "built_at": "2026-11-29T13:44:49.602918+00:00",
+  "dsh_gpui_sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+  "dsh_gpui_sha256_matches_manifest": true,
+  "dsh_size_matches_manifest": true,
+  "source_checkout": "/Users/devin/dsh-central-baea",
+  "source_checkout_head": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "verified_at": "2026-11-29T13:50:00Z",
+  "runtime_launched": false,
+  "runtime_note": "serialized lock /tmp/dsh57-runtime-lock held by foreign lane file-rwe-tools-residual (pid 91684) during measurement window; never stolen. Verdict is structural: hardcoded notice/toast None plus zero prompt_error reads in rust/apps make the composer toast impossible and the transcript misroute unconditional, so runtime execution cannot alter the classification."
+}

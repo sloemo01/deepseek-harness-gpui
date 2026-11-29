@@ -1,0 +1,10 @@
+{
+ "generated_at": "2026-11-29T14:00:39Z",
+ "note": "logs/generate-static.stdout.json is the raw output of the copied static generator. Its permission_error_appended boolean is a brittle whitespace probe and is not the lane conclusion; exact line-bearing source in excerpts/rust-main-scoped-current.txt lines 17863-17901 proves errors are appended below the picker, and static/defect-probes.json is the authoritative interpreted probe set.",
+ "authoritative_files": [
+  "static/defect-probes.json",
+  "excerpts/rust-main-scoped-current.txt",
+  "row-order.json",
+  "copy-diff-summary.json"
+ ]
+}

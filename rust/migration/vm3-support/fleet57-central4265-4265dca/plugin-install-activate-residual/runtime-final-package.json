@@ -1,0 +1,14 @@
+{
+  "name": "dsh-profile-desktop",
+  "private": true,
+  "dependencies": {
+    "@fleet57-validation/empty-bundle": "link:/tmp/dsh57-plugin-runtime-fa0es7q9/fixture-bundle"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-web-app"
+      ]
+    }
+  }
+}

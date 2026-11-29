@@ -1,0 +1,191 @@
+[
+  {
+    "file": "excerpts/candidate-composer-paste.txt",
+    "source": "rust/crates/ui-prelude/src/composer_view.rs",
+    "lines": [
+      190,
+      214
+    ],
+    "sha256": "f68427e5e911bc806c0cce86e76e09f2a837956d9e5096f8102cc66c45fa0d11"
+  },
+  {
+    "file": "excerpts/candidate-file-intake-router.txt",
+    "source": "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs",
+    "lines": [
+      21,
+      164
+    ],
+    "sha256": "a27813a9822884ceac7d45a80cf96b8994c18cc2baea4c9aeb03fe802d80eebf"
+  },
+  {
+    "file": "excerpts/candidate-native-attachment-struct.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      1354,
+      1390
+    ],
+    "sha256": "caa8a7fe6ba326576cdc1ea6f97315dedad49b7ff9100865c1149662203f101e"
+  },
+  {
+    "file": "excerpts/candidate-upload-error-map.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      1468,
+      1486
+    ],
+    "sha256": "59a0a7e487db33e410781d6c5073417d9f01705bdf2794315ba0ca799a45fbae"
+  },
+  {
+    "file": "excerpts/candidate-settled-upload.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      7178,
+      7202
+    ],
+    "sha256": "068daf3914efb7fa92289be6de2832f6e95c988ca72d78a3302357b08b1c0940"
+  },
+  {
+    "file": "excerpts/candidate-sync-projection.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      12988,
+      13015
+    ],
+    "sha256": "7a7ad56e7df55ff0dfb3a870d0b645307c4ecffda8b0a0b77f3991aceb4d7500"
+  },
+  {
+    "file": "excerpts/candidate-intake-paths.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      13047,
+      13170
+    ],
+    "sha256": "b1df700b3982ceaffff98faaf6c12b37663cce9fd3d9c220f405527ac9e2229c"
+  },
+  {
+    "file": "excerpts/candidate-submit-echo.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      13270,
+      13445
+    ],
+    "sha256": "740323c80a566b4fbcd5a3554cc743a288dd5aaf69404266cc931d90dc45bdac"
+  },
+  {
+    "file": "excerpts/candidate-external-paths-primary.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      19725,
+      19745
+    ],
+    "sha256": "993530325f277d6d62bb80c40da6ff892deecb5f76092986289b077e50044b6e"
+  },
+  {
+    "file": "excerpts/candidate-external-paths-secondary.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      20284,
+      20305
+    ],
+    "sha256": "734630f19b996c35e311f5b18ee723fc323dcc9c3afd3af6b1833ef41e75989e"
+  },
+  {
+    "file": "excerpts/candidate-classify-file-intake.txt",
+    "source": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+    "lines": [
+      560,
+      632
+    ],
+    "sha256": "bfb9677acb5664e3b662045c272756a75b6701f9622e9beed917ba346881e10c"
+  },
+  {
+    "file": "excerpts/candidate-inputbar-can-accept.txt",
+    "source": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "lines": [
+      115,
+      130
+    ],
+    "sha256": "075e662606a8a797d5fb3775438d87586eb52ea0a7823f48f2156da2a857c2bc"
+  },
+  {
+    "file": "excerpts/candidate-inputbar-gate.txt",
+    "source": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "lines": [
+      238,
+      250
+    ],
+    "sha256": "41e3d20d0e7b8f6d121cb5087fa1f1dcee3afc876f4d478d1208211261ae3c99"
+  },
+  {
+    "file": "excerpts/candidate-drop-state-machine.txt",
+    "source": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+    "lines": [
+      224,
+      266
+    ],
+    "sha256": "f4dd8162da07c4afb26e79a93fb215f918c7c527d781bc6dbd10f5e774bfb0f5"
+  },
+  {
+    "file": "excerpts/candidate-refusal-consume.txt",
+    "source": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+    "lines": [
+      696,
+      716
+    ],
+    "sha256": "c8651345b0e01169471d9884e66cc5e1ddc35c21954351aa1e53f7f2b5fe8f1d"
+  },
+  {
+    "file": "excerpts/candidate-refusal-tooltip.txt",
+    "source": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+    "lines": [
+      1228,
+      1245
+    ],
+    "sha256": "8bad1ce4a8cdae914b2a4d5d0972aba22a1bf66655d4a5efe573bce2099c2c5f"
+  },
+  {
+    "file": "excerpts/candidate-rail-wheel.txt",
+    "source": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+    "lines": [
+      1284,
+      1314
+    ],
+    "sha256": "e21b435a49016502c013be19bf731e02c2b6dcfa5430ba0647f16e7eb8748e3e"
+  },
+  {
+    "file": "excerpts/candidate-wheel-helper.txt",
+    "source": "rust/crates/client/ui-attachment/src/units/u146a/mod.rs",
+    "lines": [
+      477,
+      503
+    ],
+    "sha256": "a6e3de9308c968d4fb37d308672968172618eec245f4bd9c567778d381afb63e"
+  },
+  {
+    "file": "excerpts/canonical-publish-sync.txt",
+    "source": "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs",
+    "lines": [
+      105,
+      202
+    ],
+    "sha256": "5698711c2da23a70773f23dc95a74d4b6a7e9a346d5bd6f8918e4881c0d28203"
+  },
+  {
+    "file": "excerpts/canonical-image-general-publish.txt",
+    "source": "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs",
+    "lines": [
+      640,
+      680
+    ],
+    "sha256": "69604701d22720592b587b6712810c2703a9699e0a99488f6d3ef071e55c042b"
+  },
+  {
+    "file": "excerpts/candidate-upload-receipt-type.txt",
+    "source": "rust/crates/client/file-upload/src/units/u167a/types.rs",
+    "lines": [
+      158,
+      178
+    ],
+    "sha256": "5842d43c18ab5dfd9979c329fb253b7aa08b77604ec73c465276d310fd6ffbed"
+  }
+]

@@ -1,0 +1,27 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f
+# rust/crates/ui-prelude/src/composer_view.rs:190-214
+190:                 }
+191:                 "c" | "x" if shortcut && !mods.alt && !mods.shift => {
+192:                     let selection = self.draft.selection();
+193:                     if !selection.is_empty() {
+194:                         cx.write_to_clipboard(ClipboardItem::new_string(
+195:                             self.draft.text()[selection].to_owned(),
+196:                         ));
+197:                         if key == "x" {
+198:                             changed = self.draft.delete(Motion::Left);
+199:                         }
+200:                     }
+201:                     false
+202:                 }
+203:                 "v" if shortcut && !mods.alt && !mods.shift => {
+204:                     if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+205:                         changed = self.draft.insert(&text);
+206:                     }
+207:                     false
+208:                 }
+209:                 _ => return,
+210:             };
+211:             if !vertical {
+212:                 self.edited(changed, cx);
+213:             }
+214:         }

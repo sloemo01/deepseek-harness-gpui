@@ -1,0 +1,3 @@
+rust-u165c-view.rs artifact_sha256=97b1e1f7c72e6ffc484606a331943095ebaa5601758085aaa0c46a3b2ba8d3c7
+rust-generated-icons.rs artifact_sha256=ccf31e4be17ed35a4104b6968865ba08796777dc9ed2e3c19db814b888c2f4f2
+rust-u163b-styles.rs artifact_sha256=298e55d4f8038ee2400f44e6a3fb9326a5e9d8087e527ee78ca9f041b8d9d3ad

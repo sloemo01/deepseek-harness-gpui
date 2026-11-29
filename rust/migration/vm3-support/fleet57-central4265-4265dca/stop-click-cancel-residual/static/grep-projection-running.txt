@@ -1,0 +1,10 @@
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs:774:            && (target != "next-turn" || agent.status() != "running")
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/composer.rs:2648:    /// Drain the queued tail inside the running phase admitted by `drive`.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/list.rs:124:    pub running: bool,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/list.rs:178:            running: facts.running,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/list.rs:392:        running: false,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/live.rs:300:            AgentRuntimeStatus::Running => "running",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/projection_publication.rs:215:/// canonical registry. Ownership of agent/running facts and cold cache reads
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/state.rs:32:    } else if state.running {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/wire.rs:165:    pub running: bool,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/wire.rs:820:    pub running: bool,

@@ -1,0 +1,21 @@
+35: use std::{io, path::PathBuf, process::ExitCode, sync::Arc};
+36: use tokio::sync::oneshot;
+37: 
+38: #[tokio::main]
+39: async fn main() -> anyhow::Result<ExitCode> {
+40:     match config::parse(std::env::args().skip(1))? {
+41:         config::Command::Help => {
+42:             print!("{}", dsh_help(&dsh_runtime_version()));
+43:             Ok(ExitCode::SUCCESS)
+44:         }
+45:         config::Command::PluginHelp => {
+46:             print!("{}", config::PLUGIN_HELP);
+47:             Ok(ExitCode::SUCCESS)
+48:         }
+49:         config::Command::Version => {
+50:             println!("{}", dsh_runtime_version());
+51:             Ok(ExitCode::SUCCESS)
+52:         }
+53:         config::Command::Serve {
+54:             profile,
+55:             args,

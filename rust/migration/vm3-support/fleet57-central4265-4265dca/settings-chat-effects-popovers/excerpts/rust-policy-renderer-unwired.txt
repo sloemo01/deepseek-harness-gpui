@@ -1,0 +1,77 @@
+-- rust/crates/client/ui-chat/src/units/u115a/view.rs:151-181 at 4265dcaee0524760e053106a80a1dab890e3831f
+   151	pub struct ChatChrome {
+   152	    pub running: bool,
+   153	    pub running_since_ms: Option<i64>,
+   154	    pub now_ms: i64,
+   155	    pub following_tail: bool,
+   156	    pub active_turn: Option<u32>,
+   157	    pub navigator: TurnNavigatorChrome,
+   158	    pub history_state: HistoryChrome,
+   159	    pub file_open_error: Option<FileOpenError>,
+   160	    pub presentation: ChatPresentationPolicy,
+   161	    pub store: ChatStoreState,
+   162	}
+   163	
+   164	impl Default for ChatChrome {
+   165	    fn default() -> Self {
+   166	        Self {
+   167	            running: false,
+   168	            running_since_ms: None,
+   169	            now_ms: 0,
+   170	            following_tail: true,
+   171	            active_turn: None,
+   172	            navigator: TurnNavigatorChrome::default(),
+   173	            history_state: HistoryChrome::Start,
+   174	            file_open_error: None,
+   175	            presentation: presentation_policy_for(
+   176	                TranscriptViewMode::Detailed,
+   177	                CollapseTiming::Completion,
+   178	                FoldedReplies::All,
+   179	            ),
+   180	            store: ChatStoreState::default(),
+   181	        }
+
+-- rust/crates/client/ui-chat/src/units/u115a/view.rs:1803-1845 at 4265dcaee0524760e053106a80a1dab890e3831f
+  1803	pub fn render_chat(
+  1804	    projection: &ChatProjection,
+  1805	    chrome: &ChatChrome,
+  1806	    dispatch: &ChatDispatch,
+  1807	    cx: &App,
+  1808	) -> AnyElement {
+  1809	    let mut flow = div().flex().flex_col().gap(px(4.0)).min_w_0();
+  1810	    flow = flow.child(history_control(chrome.history_state, dispatch, cx));
+  1811	    for entry in &projection.entries {
+  1812	        match entry {
+  1813	            RenderEntry::Node { key, group_part } => {
+  1814	                if let Some(node) = projection.nodes.get(key) {
+  1815	                    flow = flow.child(
+  1816	                        div()
+  1817	                            .id(dsh_ui_prelude::gpui::ElementId::Name(
+  1818	                                format!("chat-row-{key}").into(),
+  1819	                            ))
+  1820	                            .min_w_0()
+  1821	                            .children(render_visible_node(
+  1822	                                projection,
+  1823	                                chrome,
+  1824	                                node,
+  1825	                                group_part.as_deref(),
+  1826	                                dispatch,
+  1827	                                cx,
+  1828	                            )),
+  1829	                    );
+  1830	                }
+  1831	            }
+  1832	            RenderEntry::Group { key } => {
+  1833	                if let Some(group) = projection.groups.get(key) {
+  1834	                    let open = chrome.store.process_group_open(&group.key);
+  1835	                    if group.members.first().and_then(|member| {
+  1836	                        projection.nodes.get(&member.key).map(|node| {
+  1837	                            process_member_hidden(
+  1838	                                projection,
+  1839	                                chrome,
+  1840	                                node,
+  1841	                                member.group_part.as_deref(),
+  1842	                            )
+  1843	                        })
+  1844	                    }) == Some(true)
+  1845	                    {

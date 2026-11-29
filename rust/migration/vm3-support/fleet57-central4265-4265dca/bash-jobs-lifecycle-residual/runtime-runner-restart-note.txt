@@ -1,0 +1,3 @@
+2026-11-29T14:00Z: initial waiting runner (pid 12361) was stopped before it ever acquired the lock; its 900s wait timeout was extended to 1800s. No dsh process had been launched by it and no foreign lock was touched.
+2026-11-29T14:05Z: waiting runner pid 30204 was stopped before acquiring the lock or launching any dsh process; no foreign lock/process was touched.
+2026-11-29T14:06:44Z: restarted runner acquired /tmp/dsh57-runtime-lock as pid 33556; runtime completed and the lock was released at 2026-11-29T14:08:30.470237Z.

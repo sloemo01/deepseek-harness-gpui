@@ -1,0 +1,285 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/interaction/commands/src/units/u007c/js_mirror.rs rust/crates/interaction/commands/src/units/u007c/runtime.rs rust/crates/cordis/src/js_bridge/node_worker.rs rust/crates/core/tools/src/units/u022a/js_mirror.rs rust/crates/boot/plugin-manager/src/units/u094c/tools.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u126a/commands.rs rust/crates/bundle/web-app/oracle/presets/standard.patch.yml rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop.rs rust/crates/boot/app-boot/src/units/u093a/factories.rs
+
+diff --git a/rust/apps/dsh/src/desktop.rs b/rust/apps/dsh/src/desktop.rs
+index 80c9dd4e5..cb43189c6 100644
+--- a/rust/apps/dsh/src/desktop.rs
++++ b/rust/apps/dsh/src/desktop.rs
+@@ -1,16 +1,18 @@
+ //! `dsh desktop-host`: the Host child supervised by the native desktop shell.
+ //! Oracle: `apps/desktop-host/src/index.ts` and its `authentication.ts`.
+ //!
+ //! The production protocol stays external: the shell reaches this Host only
+ //! over its owned loopback HTTP listener, authenticated by the private
+ //! credential received on the inherited control socket.
+ 
+-use crate::desktop_remote::{install_authorization_remote, install_desktop_remote};
++use crate::desktop_remote::{
++    install_authorization_remote, install_desktop_remote, install_remote_connection,
++};
+ use crate::runtime_boot::{
+     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
+ };
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+ use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_host::{
+     HostOptions, HostState,
+     authentication::DesktopAdmission,
+@@ -179,16 +181,19 @@ pub async fn run(
+     let permission_presets = runtime.permission_presets.clone();
+     let plugin_manager = runtime
+         .booted
+         .runtime
+         .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+         dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+     );
+     let gateway = match async {
++        if let Some(remote_connection) = runtime.booted.runtime.get("remoteConnection") {
++            install_remote_connection(&mut router, remote_connection)?;
++        }
+         let tools = runtime
+             .booted
+             .runtime
+             .get::<ToolRegistry>("tools")
+             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+         let agents = runtime
+             .booted
+             .runtime
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/factories.rs b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+index 765706086..117811446 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+@@ -1749,16 +1749,20 @@ pub fn register_core_factories(registry: &mut Registry) {
+     registry.register_default(
+         "@deepseek-ai/dsh-host-webserver",
+         Arc::new(WebServerFactory),
+     );
+     registry.register_default(
+         "@deepseek-ai/dsh-web-app",
+         Arc::new(WebRuntimeFactory(["webServer".into()])),
+     );
++    registry.register_default(
++        "@deepseek-ai/dsh-client-remote-connection",
++        Arc::new(super::remote_connection::RemoteConnectionFactory::new()),
++    );
+     registry.register_default(
+         "@deepseek-ai/dsh-client-modules",
+         Arc::new(ClientModulesFactory),
+     );
+     registry.register_default(
+         "@deepseek-ai/dsh-client-connection",
+         Arc::new(ConnectionFactory),
+     );
+@@ -1815,16 +1819,21 @@ mod tests {
+                 "inject": ["webStartup"],
+                 "config": {
+                     "publicUrl": null,
+                     "surfaceContext": true,
+                     "openBrowser": false,
+                     "printUrl": false
+                 }
+             }),
++            json!({
++                "id": "remote-connection",
++                "name": "@deepseek-ai/dsh-client-remote-connection",
++                "config": { "pollIntervalMs": 750 }
++            }),
+             json!({
+                 "id": "modules",
+                 "name": "@deepseek-ai/dsh-client-modules"
+             }),
+             json!({
+                 "id": "connection",
+                 "name": "@deepseek-ai/dsh-client-connection",
+                 "inject": ["webStartup"],
+@@ -1858,16 +1867,17 @@ mod tests {
+             &Registry::default(),
+             Arc::new(DisabledJsBridge::new()),
+             &environment,
+             root.path(),
+             root.path(),
+             &[
+                 "webserver".into(),
+                 "web-runtime".into(),
++                "remote-connection".into(),
+                 "modules".into(),
+                 "connection".into(),
+                 "credentials-local".into(),
+                 "authentication-token".into(),
+             ],
+             &[&StartupProvider],
+         )
+         .await
+@@ -1897,16 +1907,27 @@ mod tests {
+         assert!(!startup_config.open_browser);
+         assert!(!startup_config.print_url);
+         assert!(startup_config.surface_context);
+         assert_eq!(startup_config.public_url, None);
+         let webserver = booted
+             .runtime
+             .get::<WebServer>("webServer")
+             .expect("webServer service mounted");
++        webserver.set_listened_port(3081);
++        let remote = booted
++            .runtime
++            .get::<super::super::RemoteConnectionService>("remoteConnection")
++            .expect("remoteConnection service mounted");
++        let status = remote.status(None).expect("deployment is available after bind");
++        assert_eq!(status["url"], "http://127.0.0.1:3081/");
++        assert_eq!(status["availability"], "unreachable-host");
++        assert_eq!(status["ticket"], "none");
++        assert_eq!(status["pollIntervalMs"], 750);
++        assert_eq!(remote.pairing_requests(), json!({"requests": [], "pollIntervalMs": 2000}));
+         let guard = webserver
+             .register(dsh_host_webserver::units::u007c::WebResourceRoute {
+                 kind: dsh_host_webserver::units::u007c::WebRouteKind::Exact,
+                 path: "/protected".into(),
+                 resource: dsh_host_webserver::units::u007c::resource(|_, _| async {
+                     dsh_host_webserver::units::u007c::WebResponse::new(200, b"ok".to_vec())
+                 }),
+                 auth: dsh_host_webserver::units::u007c::WebAuthenticationRule::Fixed(
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index 54c746ff4..b65bc63a4 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -978,31 +978,43 @@ impl JsBridge for NodeJsBridge {
+         args: Value,
+         facts: JsToolExecFacts,
+         host: Option<Arc<dyn JsToolInvocationHost>>,
+     ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
+         // Tool bodies legitimately outrun the control-plane timeout; size the
+         // budget from the captured timeoutMs facet where available, bounded
+         // well above the oracle default tool budget.
+         let timeout = Duration::from_secs(300);
++        let policy_owner = self.host_service_handler.lock()
++            .expect("host service handler poisoned").clone();
++        let sandbox_policy = if let Some(owner) = policy_owner {
++            let agent = facts.agent.as_ref();
++            owner.call("sandboxPolicy/toolSnapshot", json!({
++                "agentId": agent.and_then(|agent| agent.get("id")),
++                "scopeKey": agent.and_then(|agent| agent.get("scopeKey")),
++            })).await.ok().flatten()
++        } else {
++            None
++        };
+         if let Some(host) = host {
+             self.invocation_hosts
+                 .lock()
+                 .await
+                 .insert(invocation_id.to_owned(), host);
+         }
+         let response = self
+             .call_worker_with_timeout(
+                 "invoke",
+                 json!({
+                     "callbackId": callback_id,
+                     "invocationId": invocation_id,
+                     "kind": "execute",
+                     "args": args,
+                     "exec": facts,
++                    "sandboxPolicy": sandbox_policy,
+                 }),
+                 timeout,
+             )
+             .await;
+         self.invocation_hosts.lock().await.remove(invocation_id);
+         let response = response?;
+ 
+         if !response.ok {
+@@ -5128,16 +5140,38 @@ function getWorkerRootContext() {
+ }
+ 
+ function installBridgeProjections(scope, scopeServices) {
+   const startupHost = scope?.services?.webStartup?.host;
+   if (typeof startupHost === 'string' && startupHost.length > 0) {
+     bridgeBindHost = startupHost;
+   }
+   const names = scope?.serviceNames ?? [];
++  if (names.includes('sandboxPolicy') && scope?.services?.sandboxPolicyDefaults !== undefined) {
++    const defaults = scope.services.sandboxPolicyDefaults;
++    serviceRegistry.sandboxPolicy = {
++      __bridgeProjection: 'sandboxPolicy',
++      defaultMode: defaults.mode,
++      workspaceRoot: defaults.workspaceRoot,
++      additionalWritableRoots: defaults.additionalWritableRoots,
++      resolve({ session, mode } = {}) {
++        const policy = session === undefined ? defaults : invocationContext.getStore()?.sandboxPolicy;
++        if (policy == null || (session !== undefined && policy.sessionId !== session.id)) {
++          throw new Error('native sandbox policy snapshot unavailable for the calling session');
++        }
++        return {
++          mode: mode ?? policy.mode,
++          workspaceRoot: policy.workspaceRoot,
++          additionalWritableRoots: [...policy.additionalWritableRoots],
++          ...(session === undefined ? {} : { sessionId: policy.sessionId }),
++        };
++      },
++    };
++    serviceOwners.set('sandboxPolicy', 'bridge-projection');
++  }
+   if (names.includes('tools') && serviceRegistry.tools === undefined) {
+     serviceRegistry.tools = makeToolsProjection();
+     serviceOwners.set('tools', 'bridge-projection');
+   }
+   if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+     serviceRegistry.systemPrompt = makeSystemPromptProjection();
+     serviceOwners.set('systemPrompt', 'bridge-projection');
+   }
+@@ -6424,17 +6458,17 @@ async function handleInvoke(params) {
+           agent = Object.assign({}, agentFacts, { session });
+         }
+         agent.session.requestHeader = () => sessionFacts.requestHeader ?? null;
+       }
+       controller.signal.throwIfAborted();
+       execShim.agent = agent;
+       const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+       const result = await invocationContext.run(
+-        { invocationId, exec: execShim, workingDirectory },
++        { invocationId, exec: execShim, workingDirectory, sandboxPolicy: params.sandboxPolicy },
+         () => definition.execute(args, execShim),
+       );
+       return {
+         value: sanitizeJson(result),
+         deferredContexts,
+         concludesTurn,
+       };
+     } finally {
+@@ -7811,16 +7845,39 @@ try {
+       || agents.currentInitiator() !== undefined) {
+     throw new Error('conditional tools must follow each agent’s selected route');
+   }
+   removeSearch();
+   const agentFiber = mirrorAgent('agent-fiber-test').ctx.fiber;
+   agentFiber.assertActive();
+   const session = applySessionEventsToMirror('agent-fiber-test', { sessionCwd: '/session/workspace' });
+   if (session.header.cwd !== '/session/workspace') throw new Error('native session cwd was not mirrored');
++  const defaults = { mode: 'read-only', workspaceRoot: '/default', additionalWritableRoots: [] };
++  installBridgeProjections({
++    serviceNames: ['sandboxPolicy'],
++    services: { sandboxPolicyDefaults: defaults },
++  });
++  const sandbox = serviceRegistry.sandboxPolicy;
++  const standing = { mode: 'workspace-write', workspaceRoot: '/session/workspace',
++    additionalWritableRoots: ['/granted'], sessionId: session.id };
++  await invocationContext.run({ sandboxPolicy: standing }, async () => {
++    await Promise.resolve();
++    if (!sameJson(sandbox.resolve({ session }), standing)
++        || sandbox.resolve({ session, mode: 'danger-full-access' }).mode !== 'danger-full-access'
++        || sandbox.resolve({ session }).mode !== 'workspace-write'
++        || !sameJson(sandbox.resolve(), defaults)) {
++      throw new Error('the per-call sandbox policy must not mutate the standing policy');
++    }
++    try {
++      sandbox.resolve({ session: { id: 'different-session' } });
++      throw new Error('another session received the per-call policy');
++    } catch (error) {
++      if (error.message !== 'native sandbox policy snapshot unavailable for the calling session') throw error;
++    }
++  });
+   mirrorSessionFacts('agent-fiber-test', { delegationDepth: 1 });
+   if (session.header.cwd !== '/session/workspace') throw new Error('mirrored session cwd was lost');
+   if (session.header.delegationDepth !== 1 || mirrorAgent('agent-fiber-test').options === undefined) {
+     throw new Error('delegation depth must be readable from the agent mirror');
+   }
+   applyAgentSnapshot([{ id: 'agent-fiber-test' }, { id: 'child-fiber-test', isSubagent: true }]);
+   applySubagentSnapshot({ children: [{
+     childId: 'child-fiber-test', parentId: 'agent-fiber-test', rootId: 'agent-fiber-test',

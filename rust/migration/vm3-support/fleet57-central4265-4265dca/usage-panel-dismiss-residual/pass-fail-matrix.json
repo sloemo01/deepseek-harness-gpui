@@ -1,0 +1,88 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "rows": [
+    {
+      "behavior": "Detail row set/order/content: optional routes, cache hit, input, cache read/write, output/reasoning suffix",
+      "evidence": "oracle TurnUsagePanel.tsx:68-104; candidate usage.rs:40-111,113-197",
+      "runtime": "not run",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Compact/exact token formatting and cache-hit rounding without false 100%",
+      "evidence": "oracle token-format.ts:9-98; candidate ui-core/chat/format.rs:8-123",
+      "runtime": "not run",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Usage action appears only after turn closing data",
+      "evidence": "oracle TurnTailNodeView.tsx:47-50,74-76; candidate turn_tail.rs:157-174",
+      "runtime": "not run",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Usage action appears only in detailed performance mode and when token usage exists",
+      "evidence": "oracle TurnTailNodeView.tsx:31,74-76; candidate turn_tail.rs:161-174 and rust/apps/dsh-gpui/src/main.rs:19955-19961",
+      "runtime": "not run",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Trigger activates on completed click, not mouse-down; press-drag-release-away does not toggle",
+      "evidence": "oracle TurnUsagePanel.tsx:42-48; candidate controls.rs:29-35 has on_click and no on_mouse_down",
+      "runtime": "not run",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Same-trigger click toggles an open panel closed",
+      "evidence": "candidate rust/apps/dsh-gpui/src/main.rs:20117-20134 insert/remove toggle mirrors oracle TurnUsagePanel.tsx:47",
+      "runtime": "not run",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Outside pointerdown/click dismisses panel",
+      "defect": "UP57-D1",
+      "evidence": "no candidate outside handler or usage clear in shell mouse path",
+      "runtime": "not run",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Plain unmodified Escape dismisses panel",
+      "defect": "UP57-D2",
+      "evidence": "Escape path has no usage_open_turns mutation",
+      "runtime": "not run",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Sibling mouse/keyboard activation leaves exactly one usage panel open",
+      "defect": "UP57-D3",
+      "evidence": "multi-member BTreeSet toggle never clears siblings",
+      "runtime": "not run",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Panel clamps/flips within viewport and scrolls long content",
+      "defect": "UP57-D4",
+      "evidence": "candidate fixed bottom/left only; no max height, overflow scroll, or fallback",
+      "runtime": "not run",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Clicking inside the open panel does not itself dismiss it",
+      "evidence": "no usage dismissal is wired to panel clicks; shell mouse down only closes language menu",
+      "runtime": "not run",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Session selection/replacement clears stale usage panels",
+      "evidence": "exact-candidate main.rs lines 10767,11944,20563 clear usage_open_turns on session replacement/selection; first anchor rust/apps/dsh-gpui/src/main.rs:10767",
+      "runtime": "not run",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Fresh-binary GUI interaction probe",
+      "evidence": "no runtime process launched: exact immutable source wiring is decisive for failure; lock was absent at the initial check and final ownership is recorded in runtime-lock-final.json",
+      "runtime": "not run",
+      "verdict": "not run"
+    }
+  ],
+  "written_at": "2026-11-29T13:51:42.354871Z"
+}

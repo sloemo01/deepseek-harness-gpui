@@ -1,0 +1,81 @@
+{
+ "generated_at": "2026-11-29T13:47:17Z",
+ "greps": [
+  {
+   "pattern": "popupSelect",
+   "returncode": 1,
+   "matches": [],
+   "command": "git grep -n -E popupSelect 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  },
+  {
+   "pattern": "command\\.decorate",
+   "returncode": 1,
+   "matches": [],
+   "command": "git grep -n -E command\\.decorate 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  },
+  {
+   "pattern": "markdown_document\\(text, None",
+   "returncode": 0,
+   "matches": [
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2030:            .child(markdown_document(text, None, cx))"
+   ],
+   "command": "git grep -n -E markdown_document\\(text, None 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  },
+  {
+   "pattern": "compact: false",
+   "returncode": 0,
+   "matches": [
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:5933:                    compact: false,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:6751:                    compact: false,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u116c/turn_trigger.rs:124:        compact: false,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u126a/turn_trigger.rs:131:        compact: false,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:363:            compact: false,"
+   ],
+   "command": "git grep -n -E compact: false 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  },
+  {
+   "pattern": "split\\(','\\)",
+   "returncode": 0,
+   "matches": [
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs:7845:            .split(',')"
+   ],
+   "command": "git grep -n -E split\\(','\\) 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  },
+  {
+   "pattern": "ChatPresentationPolicy",
+   "returncode": 0,
+   "matches": [
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:29:    ChatPresentationPolicy, CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:160:    pub presentation: ChatPresentationPolicy,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:569:    policy: &ChatPresentationPolicy,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1023:    policy: &ChatPresentationPolicy,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1093:    policy: &ChatPresentationPolicy,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1407:    policy: &ChatPresentationPolicy,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1448:    policy: &ChatPresentationPolicy,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u116a/client_index.rs:31:pub use crate::units::u116a::presentation_policy::ChatPresentationPolicy;",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:9:    ChatPresentationPolicy, StepGrouping, presentation_policy_for,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:37:impl ObservableSnapshot<ChatPresentationPolicy> for DerivedPresentationPolicy {",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:38:    fn get_snapshot(&self) -> ChatPresentationPolicy {",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u120c/slots.rs:21:use crate::units::u115a::settings::{ChatPresentationPolicy, PerformanceUsageMode};",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u120c/slots.rs:509:    pub presentation: ObservableSnapshot<ChatPresentationPolicy>,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u120c/slots.rs:559:    pub presentation: ObservableSnapshot<ChatPresentationPolicy>,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u120c/slots.rs:576:    pub presentation: ObservableSnapshot<ChatPresentationPolicy>,"
+   ],
+   "command": "git grep -n -E ChatPresentationPolicy 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  },
+  {
+   "pattern": "presentation_policy_for",
+   "returncode": 0,
+   "matches": [
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:30:    StepGrouping, TranscriptViewMode, presentation_policy_for,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:175:            presentation: presentation_policy_for(",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1461:        &presentation_policy_for(",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:2205:        let policy = presentation_policy_for(",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs:2233:        let policy = presentation_policy_for(",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:9:    ChatPresentationPolicy, StepGrouping, presentation_policy_for,",
+    "4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:39:        presentation_policy_for("
+   ],
+   "command": "git grep -n -E presentation_policy_for 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  }
+ ]
+}

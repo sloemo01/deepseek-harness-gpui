@@ -1,0 +1,8 @@
+2026-11-29T13:46:21.952714Z python3 driver/validate_current_static.py > static-driver.stdout.log 2> static-driver.stderr.log
+2026-11-29T13:46:26Z python3 driver/validate_supplemental_static.py > supplemental-driver.stdout.log 2> supplemental-driver.stderr.log
+2026-11-29T13:51:33.289965Z exact candidate extraction used git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<path>; exact grep commands embedded in mechanical-grep.txt
+2026-11-29T13:51:33.289965Z oracle comparison read /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-29T13:51:33.289965Z sha256/stat verification of /tmp/dshcentralrel-target/release/dsh and dsh-gpui; see logs/binary-verification.json
+2026-11-29T13:51:33.289965Z runtime wrapper started and is waiting for /tmp/dsh57-runtime-lock because another fleet57 lane owns it; no unserialized process launch attempted
+2026-11-29T13:55:12.314740Z runtime wrapper attempts terminated before lock acquisition; see runtime-lock-attempts.json; no lane runtime process remains
+2026-11-29T13:56Z git status --porcelain=v1 in both research checkouts produced no output; /Users/devin/dsh-central-baea rev-parse HEAD=4265dcaee0524760e053106a80a1dab890e3831f

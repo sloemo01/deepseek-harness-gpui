@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "install_session_runtime": true,
+    "recent_workspace_id": true,
+    "connect_workspace_session": true
+  },
+  "startup": true,
+  "nav": true,
+  "selection_grep_len": 0
+}

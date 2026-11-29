@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-11-29T13:55:12.314740Z",
+  "required_lock": "/tmp/dsh57-runtime-lock",
+  "attempts": [
+    {
+      "started_approx": "2026-11-29T13:46:35Z",
+      "observed_owner": "file-rwe-tools-residual pid 91684 acquired 2026-11-29T13:45:42Z",
+      "ended": "terminated before acquisition after continued ownership"
+    },
+    {
+      "started_approx": "2026-11-29T13:52:40Z",
+      "observed_owners": [
+        "memory-payload-node-attribution pid 52060 acquired 2026-11-29T13:52:22Z",
+        "double-escape-cancel-residual pid 68656 acquired 2026-11-29T13:54:27Z"
+      ],
+      "ended": "terminated before acquisition at 2026-11-29T13:55Z; no lane process launched"
+    }
+  ],
+  "lock_never_acquired_by_this_lane": true,
+  "runtime_measurement_performed": false,
+  "reason": "continuous ownership by other fleet57 lanes; lane honored serialization and did not steal lock or launch unserialized processes",
+  "postcheck": "pgrep found no plugin-invoke-registry-residual runtime/wrapper processes after termination"
+}

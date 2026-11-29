@@ -1,0 +1,23 @@
+# Exact commands represented by validate_static.py (run 2026-11-29T13:45:28.251514Z)
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u116b/usage.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u116b/controls.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-core/src/chat/format.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n usage_open_turns 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui   # implemented in Python as streaming sha256
+stat /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui             # implemented in Python as pathlib.stat
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+if [ -d /tmp/dsh57-runtime-lock ]; then cat /tmp/dsh57-runtime-lock/owner /tmp/dsh57-runtime-lock/pid; fi
+python3 validate_static.py
+
+# Additional exact command forms executed by this lane
+python3 compare_baseline.py
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f > overall-diff-stat-71192-4265.txt
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u116b rust/crates/client/ui-core/src/chat/format.rs rust/crates/client/ui-chat/src/units/u115a/view.rs > relevant-diff-stat-71192-4265.txt
+python3 write_results.py > write_results.stdout.json 2> write_results.stderr.log
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n usage_open_turns 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps rust/crates > product-usage-open-turns-grep.txt
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n usage_open_turns 4265dcaee0524760e053106a80a1dab890e3831f -- rust > repo-wide-usage-open-turns-grep.txt

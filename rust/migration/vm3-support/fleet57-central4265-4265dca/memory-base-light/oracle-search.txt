@@ -1,0 +1,22 @@
+oracle memory/rss benchmark search
+oracle repo head
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+$ rg -i -n 'memory.*rss' apps packages docs scripts
+packages/schedule/schedule/tests/delete-inactive.perf.ts:160:    const rss = process.memoryUsage().rss / (1024 * 1024)
+packages/experimental/cua-macos/native/tests/observation_benchmark.py:376:               "memory": "One full baseline and current observation retained per case; no RSS claim; 32 MiB frame cap",
+packages/experimental/cua-macos/native/tests/text_input_benchmark.py:279:                               "memory": "1 MiB request and 32 MiB response caps; bounded fixture event history; no RSS measurement",
+packages/api/session-controller/tests/image-read.perf.ts:126:function memory(): { heapUsedBytes: number; rssBytes: number; peakRssBytes: number } {
+packages/api/session-controller/tests/image-read.perf.ts:334:    memory: 'GC after setup and after all image responses; Session and all base64 responses remain reachable. Process peak RSS includes fixture creation. No retained-memory budget.',
+
+matches=5
+$ rg -i -n 'rss.*memory' apps packages docs scripts
+packages/schedule/schedule/tests/delete-inactive.perf.ts:160:    const rss = process.memoryUsage().rss / (1024 * 1024)
+packages/api/session-controller/tests/image-read.perf.ts:334:    memory: 'GC after setup and after all image responses; Session and all base64 responses remain reachable. Process peak RSS includes fixture creation. No retained-memory budget.',
+
+matches=2
+$ rg -i -n '150 MiB' apps packages docs scripts
+
+matches=0
+$ rg -i -n 'process-tree RSS' apps packages docs scripts
+
+matches=0

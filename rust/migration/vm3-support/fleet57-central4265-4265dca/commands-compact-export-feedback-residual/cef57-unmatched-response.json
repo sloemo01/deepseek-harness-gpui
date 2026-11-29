@@ -1,0 +1,33 @@
+{
+  "endpoint": "commands/execute",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "cef57-unmatched",
+    "method": "commands/execute",
+    "payload": {
+      "args": {
+        "agentId": "session-85d26fe2-ebaf-4140-8a3e-ea87a088d3ae",
+        "line": "/cef57-unmatched-command",
+        "submittedAttachments": []
+      }
+    }
+  },
+  "started_at": "2026-11-29T13:52:19.749273Z",
+  "finished_at": "2026-11-29T13:52:19.749618Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "86",
+    "date": "Sun, 29 Nov 2026 13:52:19 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"cef57-unmatched\",\"result\":{\"ok\":true,\"value\":null}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "cef57-unmatched",
+    "result": {
+      "ok": true,
+      "value": null
+    }
+  }
+}

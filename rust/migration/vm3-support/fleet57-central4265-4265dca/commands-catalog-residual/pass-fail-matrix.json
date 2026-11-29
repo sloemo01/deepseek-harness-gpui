@@ -1,0 +1,79 @@
+[
+  {
+    "surface": "Binary freshness",
+    "expected": "manifest candidate exact and sha256/size match for dsh/dsh-gpui; runtime source root exact clean candidate",
+    "actual": "built_at=2026-11-29T13:44:49.602918+00:00; source HEAD=4265dcaee0524760e053106a80a1dab890e3831f; clean=True",
+    "status": "pass",
+    "evidence": "binary-verification.json; build-manifest-copy.json"
+  },
+  {
+    "surface": "Oracle catalog metadata",
+    "expected": "exact six name-sorted registrations compact/export/feedback/goal/permission/plan with oracle input normalization",
+    "actual": "oracle_repo_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96; exact six validated",
+    "status": "pass",
+    "evidence": "oracle-catalog.expected.json; oracle-source-excerpts.txt; static-analysis.json oracle_references"
+  },
+  {
+    "surface": "Embedded oracle payloads",
+    "expected": "candidate embedded TS payload sources byte-identical to oracle for six plugins, registry, and bundle patches",
+    "actual": "9/9 byte-identical",
+    "status": "pass",
+    "evidence": "candidate-oracle-file-comparison.json"
+  },
+  {
+    "surface": "Candidate descriptor sort/wire shape",
+    "expected": "name sorting and camelCase optional-field omission mirror oracle",
+    "actual": "CommandRuntime.list_with_preset sorts by name; optional descriptor/input fields omit absent values",
+    "status": "pass",
+    "evidence": "candidate-source-excerpts.txt; static-analysis.json rust_references"
+  },
+  {
+    "surface": "commands/list no-404 control flow",
+    "expected": "dispatcher implements commands/list and desktop router derives routes from dispatcher inventory",
+    "actual": "endpoint implemented at rust/apps/web/src/backend.rs:5685-5698; inventory-derived route registration at rust/apps/dsh/src/desktop_remote.rs:933-941; host 404 only when endpoint absent",
+    "status": "pass",
+    "evidence": "static-analysis.json; candidate-source-excerpts.txt"
+  },
+  {
+    "surface": "fleet54 disconnected registry seam",
+    "expected": "desktop extracts booted profile commands service and injects it into BrowserBackend; endpoint reads that live registry",
+    "actual": "exact candidate has extraction at rust/apps/dsh/src/desktop.rs:203-204, rust/apps/dsh/src/desktop_remote.rs:813 carries the profile runtime and line 850 injects it, backend selection at rust/apps/web/src/backend.rs:2760-2762, endpoint read at rust/apps/web/src/backend.rs:5685-5698",
+    "status": "pass",
+    "evidence": "static-analysis.json; fleet56-to-fleet57-relevant-file-comparison.json; candidate-source-excerpts.txt"
+  },
+  {
+    "surface": "session/create prerequisite",
+    "expected": "HTTP 2xx result.ok=true live session",
+    "actual": "status=200; result_ok=True; id_source=session/create",
+    "status": "pass",
+    "evidence": "session-create-response.json; runtime-summary.json"
+  },
+  {
+    "surface": "commands/list runtime no-404",
+    "expected": "fresh runtime status is not 404 (ideally HTTP 200)",
+    "actual": "status=200",
+    "status": "pass",
+    "evidence": "commands-list-response.json; commands-list-comparison.json"
+  },
+  {
+    "surface": "commands/list exact six-command catalog",
+    "expected": "decoded result.value exactly equals oracle-catalog.expected.json",
+    "actual": "equal=False; actual_names=['export', 'feedback', 'permission']; missing=['compact', 'goal', 'plan']; unexpected=[]",
+    "status": "fail",
+    "evidence": "commands-list-comparison.json; commands-list-response.json"
+  },
+  {
+    "surface": "commands/list ordering",
+    "expected": "rows exactly name-sorted compact/export/feedback/goal/permission/plan",
+    "actual": "actual_names=['export', 'feedback', 'permission']",
+    "status": "fail",
+    "evidence": "commands-list-comparison.json"
+  },
+  {
+    "surface": "commands/list metadata",
+    "expected": "definitionId/description/input metadata exactly matches oracle, with attachments present only when true",
+    "actual": "exact metadata equality is false; missing=['compact', 'goal', 'plan']; present rows exactly match oracle per commands-list-row-comparison.json",
+    "status": "fail",
+    "evidence": "commands-list-comparison.json; commands-list-row-comparison.json; oracle-catalog.expected.json"
+  }
+]

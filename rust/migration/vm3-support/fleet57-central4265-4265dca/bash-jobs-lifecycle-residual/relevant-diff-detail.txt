@@ -1,0 +1,1134 @@
+diff --git a/rust/apps/dsh/src/desktop.rs b/rust/apps/dsh/src/desktop.rs
+index 80c9dd4e5..cb43189c6 100644
+--- a/rust/apps/dsh/src/desktop.rs
++++ b/rust/apps/dsh/src/desktop.rs
+@@ -1,88 +1,90 @@
+ //! `dsh desktop-host`: the Host child supervised by the native desktop shell.
+ //! Oracle: `apps/desktop-host/src/index.ts` and its `authentication.ts`.
+ //!
+ //! The production protocol stays external: the shell reaches this Host only
+ //! over its owned loopback HTTP listener, authenticated by the private
+ //! credential received on the inherited control socket.
+ 
+-use crate::desktop_remote::{install_authorization_remote, install_desktop_remote};
++use crate::desktop_remote::{
++    install_authorization_remote, install_desktop_remote, install_remote_connection,
++};
+ use crate::runtime_boot::{
+     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
+ };
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+ use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_host::{
+     HostOptions, HostState,
+     authentication::DesktopAdmission,
+     control::{self, HostEvent, ShellMessage},
+     rpc::RpcRouter,
+     serve_until,
+     shutdown::{PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
+ };
+ use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+ use std::path::PathBuf;
+ use std::{process::ExitCode, sync::Arc};
+ use tokio::{
+     io::BufReader,
+     net::unix::{OwnedReadHalf, OwnedWriteHalf},
+     sync::{Mutex, oneshot},
+ };
+ use uuid::Uuid;
+ 
+ const DESKTOP_PEER: &str = "desktop-owner";
+ 
+ struct Events(Mutex<OwnedWriteHalf>);
+ 
+ impl Events {
+     async fn send(&self, event: HostEvent) -> Result<(), control::FrameError> {
+         control::write_frame(&mut *self.0.lock().await, &event.encode()).await
+     }
+ }
+ 
+ fn boot_options(
+     runtime_dir: Option<PathBuf>,
+     project_dir: Option<PathBuf>,
+ ) -> anyhow::Result<RuntimeBootOptions> {
+     let home = harness_home(None)?;
+     let install_directory = runtime_dir.unwrap_or_else(discover_install_directory);
+     let profile_directory = project_dir.unwrap_or_else(|| home.join("profiles").join("desktop"));
+     Ok(RuntimeBootOptions {
+         // The Desktop surface embeds the Web application with browser handoff
+         // disabled and an owned ephemeral loopback listener.
+         args: vec![
+             "--no-open".into(),
+             "--host".into(),
+             "127.0.0.1".into(),
+             "--port".into(),
+             "0".into(),
+         ],
+         cwd: profile_directory.clone(),
+         home,
+         install_directory,
+         overlays: Vec::new(),
+         required_entries: None,
+         profile_directory: Some(profile_directory),
+         profile_name: "desktop".into(),
+     })
+ }
+ 
+ async fn finish_interrupted_boot(
+     boot: tokio::task::JoinHandle<anyhow::Result<RuntimeBoot>>,
+     events: &Events,
+     trigger: Trigger,
+ ) -> anyhow::Result<ExitCode> {
+     // A dropped boot future can leave a partially mounted Cordis runtime owned
+     // by the loader. Startup is always allowed to settle, then unwound.
+     let outcome = boot.await;
+     let error = match outcome {
+         Ok(Ok(runtime)) => {
+             runtime.shutdown().await;
+             None
+         }
+         Ok(Err(error)) => Some(error),
+         Err(error) => Some(anyhow::anyhow!("profile boot task failed to join: {error}")),
+     };
+     if matches!(trigger, Trigger::Natural(0)) {
+         let _ = events.send(HostEvent::ShutdownComplete).await;
+     }
+     match error {
+@@ -107,160 +109,163 @@ async fn wait_for_boot(
+                 let outcome = joined.map_err(|error| anyhow::anyhow!("profile boot task failed to join: {error}"))?;
+                 return Ok(Ok(outcome?));
+             }
+             code = signals.wait() => Some(Trigger::Signal(code)),
+             message = next_message(reader) => match message {
+                 Ok(Some(ShellMessage::Shutdown)) => Some(Trigger::Natural(0)),
+                 Ok(None) | Err(_) => Some(Trigger::Natural(1)),
+                 Ok(Some(_)) => None,
+             },
+         };
+         if let Some(trigger) = interrupted {
+             return Ok(Err(finish_interrupted_boot(boot, events, trigger).await?));
+         }
+     }
+ }
+ 
+ pub async fn run(
+     signals: crate::Signals,
+     runtime_dir: Option<PathBuf>,
+     project_dir: Option<PathBuf>,
+ ) -> anyhow::Result<ExitCode> {
+     // SAFETY: the desktop shell installs a socket we own at this fd; nothing
+     // else in this process uses it.
+     let stream = unsafe { control::transport::adopt(control::transport::CHILD_CONTROL_FD) }
+         .map_err(|error| anyhow::anyhow!("desktop control channel is unavailable: {error}"))?;
+     let (read, write) = stream.into_split();
+     let events = Arc::new(Events(Mutex::new(write)));
+     let mut reader = BufReader::new(read);
+     events
+         .send(HostEvent::Starting {
+             run_id: Uuid::new_v4(),
+         })
+         .await?;
+     let secret = match next_message(&mut reader).await? {
+         Some(ShellMessage::DesktopAuth(secret)) => secret,
+         Some(ShellMessage::Shutdown) => {
+             events.send(HostEvent::ShutdownComplete).await?;
+             return Ok(ExitCode::SUCCESS);
+         }
+         _ => return Ok(ExitCode::SUCCESS),
+     };
+ 
+     let mut signals = signals;
+     let options = boot_options(runtime_dir, project_dir)?;
+     let backend_state_root = options
+         .profile_directory
+         .as_ref()
+         .map(|directory| directory.join("desktop-backend"))
+         .unwrap_or_else(|| options.home.join("desktop-backend"));
+     let launched_through_ssh = crate::startup_surface::process_launched_through_ssh();
+     let boot = tokio::spawn(boot_profile(options));
+     let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
+         Ok(runtime) => runtime,
+         Err(code) => return Ok(code),
+     };
+     for warning in &runtime.warnings {
+         tracing::warn!("{warning}");
+     }
+     runtime.log_composition_diff();
+ 
+     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+     let mut router = RpcRouter::new(Arc::new(admission));
+     let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+     let default_model = runtime
+         .booted
+         .runtime
+         .get::<AgentDefaultModelConfig>("agentDefaultModel");
+     let agent_presets =
+         runtime
+             .booted
+             .runtime
+             .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+     let permission_presets = runtime.permission_presets.clone();
+     let plugin_manager = runtime
+         .booted
+         .runtime
+         .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+         dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+     );
+     let gateway = match async {
++        if let Some(remote_connection) = runtime.booted.runtime.get("remoteConnection") {
++            install_remote_connection(&mut router, remote_connection)?;
++        }
+         let tools = runtime
+             .booted
+             .runtime
+             .get::<ToolRegistry>("tools")
+             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+         let agents = runtime
+             .booted
+             .runtime
+             .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+         let commands = runtime.booted.runtime
+             .get::<dsh_interaction_commands::units::u007c::CommandRuntime>("commands")
+             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide commands"))?;
+         let approval = runtime.booted.runtime.get("approval");
+         let event_broker = runtime
+             .booted
+             .runtime
+             .get::<dsh_api_gateway::TypertGateway>("typertGateway")
+             .map(|gateway| gateway.remote_event_broker());
+         install_desktop_remote(
+             &mut router,
+             &backend_state_root,
+             llm_runtime,
+             default_model,
+             agent_presets,
+             permission_presets,
+             plugin_manager,
+             Some(crate::desktop_remote::DesktopProfileRuntime {
+                 tools,
+                 agents: (*agents).clone(),
+                 commands,
+                 approval,
+                 event_broker,
+                 provider_settings: runtime.provider_settings.clone(),
+             }),
+         )
+         .await
+     }
+     .await
+     {
+         Ok(gateway) => gateway,
+         Err(error) => {
+             runtime.mark_transport_failed();
+             let message = format!("dsh desktop host Remote composition failed: {error:#}");
+             runtime.shutdown().await;
+             events
+                 .send(HostEvent::Fatal {
+                     message,
+                     diagnostic: None,
+                 })
+                 .await?;
+             return Ok(ExitCode::FAILURE);
+         }
+     };
+     if let Some(authorization) = runtime
+         .booted
+         .runtime
+         .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+         "authorization",
+     ) && let Err(error) = install_authorization_remote(&mut router, authorization)
+     {
+         runtime.mark_transport_failed();
+         let message = format!("dsh desktop host authorization composition failed: {error:#}");
+         runtime.shutdown().await;
+         events
+             .send(HostEvent::Fatal {
+                 message,
+                 diagnostic: None,
+             })
+             .await?;
+         return Ok(ExitCode::FAILURE);
+     }
+     // The booted profile owns the plugin-manager service; the Host exposes its
+     // exact oracle Remote namespace and forwards its Cordis lifecycle events to
+     // subscribed clients before the transport opens.
+     let plugin_composition =
+         compose_plugin_manager_surface(&mut router, &mut runtime, &gateway).await;
+     if let Err(error) = plugin_composition {
+         runtime.mark_transport_failed();
+         let message = format!("dsh desktop host plugin-manager composition failed: {error:#}");
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index b8a2b4afa..476e1bda6 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -1,107 +1,108 @@
+ //! Desktop Host Remote endpoint bridge.
+ //!
+ //! The GPUI shell speaks the canonical Connection protocol: unary envelopes at
+ //! `/api/<endpoint>` and logical streams at `/api/remote.mux`. This module binds
+ //! both carriers to the native Typert dispatcher instead of leaving the desktop
+ //! supervisor's `/health` transport without application endpoints.
+ 
+ use std::collections::{HashMap, VecDeque};
+ use std::path::Path;
+ use std::sync::{Arc, Mutex};
+ 
+ use dsh_credentials_authorization::units::u005b::{
+     AuthorizationError, AuthorizationInteraction, AuthorizationNotice, AuthorizationPrompt,
+     AuthorizationService, AuthorizationStatus,
+ };
+ use dsh_credentials_credentials::units::u007a::CredentialKey;
+ 
+ use crate::runtime_boot::PermissionPresetComposition;
+ use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRuntime};
+ use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+ use dsh_api_gateway::units::u001::protocol::REMOTE_EVENT_RESULT_ENDPOINT;
+ use dsh_api_gateway::units::u001::types::{
+     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
+ };
+ use dsh_api_remotes::units::u010b::events::{
+     AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
+ };
++use dsh_boot_app_boot::units::u093a::RemoteConnectionService;
+ use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
+ use dsh_core_agent::LiveAgentRegistry;
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+ use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+ use dsh_interaction_commands::units::u007c::CommandRuntime;
+ use dsh_interaction_permission_presets::units::u006b::{
+     ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
+     PermissionPresetsConfigFile, PermissionSession, SandboxMode,
+ };
+ use dsh_interaction_user_approval::units::u009c::ApprovalService;
+ use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+ use dsh_prelude::async_trait;
+ use dsh_prelude::serde_json::{Value, json};
+ use dsh_preset_agent_preset_registry::units::u103b::Registry as AgentPresetRegistry;
+ 
+ struct GatewayEndpoint {
+     endpoint: String,
+     gateway: Arc<TypertGatewayRuntime>,
+ }
+ 
+ fn positional_args(endpoint: &str, args: &[Value]) -> Result<Value, RemoteFailure> {
+     let names: &[&str] = match endpoint {
+         "settings/update" => &["ns", "patch", "expectedRevision"],
+         "settings/replace" => &["ns", "section", "expectedRevision"],
+         "settings/mutate" => &["ns", "ops", "expectedRevision"],
+         "credentials/describe" => &["refs"],
+         "credentials/set" => &["ref", "value"],
+         "credentials/unset" => &["ref"],
+         "llm/discoverModels" => &["settingsNs", "request"],
+         "pluginManager/readBundleDetail" => &["name", "language", "options"],
+         "pluginManager/setVersionExemption" => {
+             &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"]
+         }
+         "pluginManager/inspect" | "pluginManager/installBundle" => &["spec", "options"],
+         "pluginManager/listVersions" => &["name", "options"],
+         "pluginManager/updateBundle" => &["name", "version", "options"],
+         "pluginManager/setPluginEnabled" => &["id", "enabled"],
+         "pluginManager/setBundleEnabled" => &["name", "enabled"],
+         "pluginManager/waitForInstall" | "pluginManager/cancelInstall" => &["requestId"],
+         "pluginManager/removeBundle" => &["name"],
+         _ => &[],
+     };
+     if args.len() > names.len() {
+         return Err(RemoteFailure {
+             code: "gateway/arguments-invalid".into(),
+             message: format!(
+                 "typert gateway: {endpoint}: positional call has {} arguments, expected at most {}",
+                 args.len(),
+                 names.len()
+             ),
+             details: Default::default(),
+         });
+     }
+     let mut object = dsh_prelude::serde_json::Map::new();
+     for (index, value) in args.iter().enumerate() {
+         if let Some(name) = names.get(index) {
+             object.insert((*name).to_owned(), value.clone());
+         }
+     }
+     Ok(Value::Object(object))
+ }
+ 
+ #[async_trait]
+ impl RemoteEndpoint for GatewayEndpoint {
+     async fn call(&self, invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+         let payload = payload.ok_or_else(|| RemoteFailure {
+             code: "gateway/arguments-invalid".into(),
+             message: format!("typert gateway: {}: missing RPC payload", self.endpoint),
+             details: Default::default(),
+         })?;
+         let payload = match payload.get("args") {
+             Some(Value::Array(args)) => json!({"args": positional_args(&self.endpoint, args)?}),
+             _ => payload,
+         };
+         let signal = CancelToken::new();
+         let peer_id = invocation.peer.as_str().to_owned();
+         // One bounded forwarding task per in-flight unary call is the RAII
+         // bridge between the Host invocation lifetime and the oracle Remote
+         // cancellation signal. It is always aborted when the call returns, so
+@@ -117,160 +118,211 @@ impl RemoteEndpoint for GatewayEndpoint {
+                 kind: PrincipalKind::Owner,
+                 id: None,
+             },
+             Interactions::Answer,
+             CancelToken::new(),
+         );
+         let result = self
+             .gateway
+             .invoke_carrier(&self.endpoint, &payload, peer, signal)
+             .await;
+         cancellation_task.abort();
+         match result {
+             Ok(CarrierUnaryResult::Value { value, attachments }) if attachments.is_empty() => {
+                 Ok(Some(value))
+             }
+             Ok(CarrierUnaryResult::Value { .. }) => Err(RemoteFailure {
+                 code: "gateway/internal".into(),
+                 message: "binary Remote results require a byte-capable carrier".into(),
+                 details: Default::default(),
+             }),
+             Ok(CarrierUnaryResult::Absent) => Ok(None),
+             Err(failure) => Err(RemoteFailure {
+                 code: failure.code,
+                 message: failure.message,
+                 details: failure.details,
+             }),
+         }
+     }
+ }
+ 
+ /// Unary bridge from one `pluginManager/<method>` endpoint to the booted
+ /// profile's plugin-manager service. The shell addresses methods with the
+ /// oracle's named-argument object inside the canonical unary envelope.
+ struct PluginManagerEndpoint {
+     method: &'static str,
+     namespace: Arc<PluginManagerRemoteNamespace>,
+ }
+ 
+ #[async_trait]
+ impl RemoteEndpoint for PluginManagerEndpoint {
+     async fn call(&self, invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+         let _ = invocation;
+         let args = payload
+             .as_ref()
+             .and_then(|payload| payload.get("args").cloned())
+             .unwrap_or_else(|| json!({}));
+         self.namespace
+             .invoke(self.method, args)
+             .await
+             .map(Some)
+             .map_err(|failure| RemoteFailure {
+                 code: failure.code,
+                 message: failure.message,
+                 details: failure.details,
+             })
+     }
+ }
+ 
+ /// Expose the exact oracle `pluginManager` Remote namespace of the booted
+ /// profile on the desktop Host router. A profile without the plugin-manager
+ /// service simply serves no such endpoints, matching the oracle where an
+ /// absent service has no Remote surface.
+ pub fn install_plugin_manager_remote(
+     router: &mut RpcRouter,
+     namespace: Arc<PluginManagerRemoteNamespace>,
+ ) -> anyhow::Result<()> {
+     for method in PluginManagerRemoteNamespace::METHODS {
+         let endpoint: &'static str = Box::leak(format!("pluginManager/{method}").into_boxed_str());
+         register(
+             router,
+             endpoint,
+             Arc::new(PluginManagerEndpoint {
+                 method,
+                 namespace: namespace.clone(),
+             }),
+         )?;
+     }
+     Ok(())
+ }
+ 
++enum RemoteConnectionMethod {
++    Status,
++    PairingRequests,
++}
++
++struct RemoteConnectionEndpoint {
++    service: Arc<RemoteConnectionService>,
++    method: RemoteConnectionMethod,
++}
++
++#[async_trait]
++impl RemoteEndpoint for RemoteConnectionEndpoint {
++    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
++        match self.method {
++            RemoteConnectionMethod::Status => {
++                let id = match payload.as_ref().and_then(|payload| payload.pointer("/args/id")) {
++                    None | Some(Value::Null) => None,
++                    Some(Value::String(id)) => Some(id.as_str()),
++                    Some(_) => return Err(RemoteFailure {
++                        code: "gateway/invalid-arguments".into(),
++                        message: "remoteConnection/status expects id to be a string or null".into(),
++                        details: Default::default(),
++                    }),
++                };
++                self.service.status(id).map(Some).map_err(|error| RemoteFailure {
++                    code: "remote-connection/deployment".into(),
++                    message: error.to_string(),
++                    details: Default::default(),
++                })
++            }
++            RemoteConnectionMethod::PairingRequests => Ok(Some(self.service.pairing_requests())),
++        }
++    }
++}
++
++pub(crate) fn install_remote_connection(
++    router: &mut RpcRouter,
++    service: Arc<RemoteConnectionService>,
++) -> anyhow::Result<()> {
++    for (endpoint, method) in [
++        ("remoteConnection/status", RemoteConnectionMethod::Status),
++        ("remoteConnection/pairingRequests", RemoteConnectionMethod::PairingRequests),
++    ] {
++        register(router, endpoint, Arc::new(RemoteConnectionEndpoint {
++            service: service.clone(),
++            method,
++        }))?;
++    }
++    Ok(())
++}
++
+ fn register(
+     router: &mut RpcRouter,
+     endpoint: &str,
+     target: Arc<dyn RemoteEndpoint>,
+ ) -> anyhow::Result<()> {
+     router
+         .register(endpoint, target)
+         .map_err(|error| anyhow::anyhow!("desktop host Remote registration failed: {error}"))
+ }
+ 
+ const AUTHORIZATION_MAX_ACTIVE: usize = 8;
+ const AUTHORIZATION_MAX_ATTEMPTS: usize = 16;
+ const AUTHORIZATION_MAX_NOTICES: usize = 16;
+ const AUTHORIZATION_TEXT_LIMIT: usize = 4096;
+ 
+ fn authorization_failure(code: &str, message: impl Into<String>) -> RemoteFailure {
+     RemoteFailure {
+         code: format!("authorization/{code}"),
+         message: message.into(),
+         details: Default::default(),
+     }
+ }
+ 
+ fn bounded_authorization_text(value: &str) -> String {
+     value.chars().take(AUTHORIZATION_TEXT_LIMIT).collect()
+ }
+ 
+ fn bounded_notice(notice: AuthorizationNotice) -> AuthorizationNotice {
+     AuthorizationNotice {
+         message: bounded_authorization_text(&notice.message),
+         url: notice.url.as_deref().map(bounded_authorization_text),
+         code: notice.code.as_deref().map(bounded_authorization_text),
+     }
+ }
+ 
+ struct PendingAuthorizationPrompt {
+     prompt: AuthorizationPrompt,
+     answer: tokio::sync::oneshot::Sender<Result<String, AuthorizationError>>,
+ }
+ 
+ enum AuthorizationTerminal {
+     Authorized,
+     Cancelled,
+     Failed { code: String, message: String },
+ }
+ 
+ struct HostedAuthorizationAttempt {
+     key: CredentialKey,
+     method: String,
+     notices: VecDeque<AuthorizationNotice>,
+     prompt: Option<PendingAuthorizationPrompt>,
+     terminal: Option<AuthorizationTerminal>,
+ }
+ 
+ #[derive(Default)]
+ struct AuthorizationAttempts {
+     attempts: Mutex<HashMap<String, HostedAuthorizationAttempt>>,
+ }
+ 
+ impl AuthorizationAttempts {
+     fn prune(attempts: &mut HashMap<String, HostedAuthorizationAttempt>) {
+         while attempts.len() >= AUTHORIZATION_MAX_ATTEMPTS {
+             let finished = attempts
+                 .iter()
+                 .find_map(|(id, attempt)| attempt.terminal.is_some().then(|| id.clone()));
+             let Some(id) = finished else {
+                 break;
+             };
+             attempts.remove(&id);
+         }
+     }
+ 
+     fn finish(&self, attempt_id: &str, terminal: AuthorizationTerminal) {
+         if let Some(attempt) = self
+             .attempts
+             .lock()
+             .expect("authorization attempts poisoned")
+             .get_mut(attempt_id)
+         {
+             attempt.prompt = None;
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+index 98fbe2b38..92171bf61 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+@@ -244,160 +244,165 @@ impl Plugin for SandboxLocalPlugin {
+ }
+ 
+ struct SandboxLocalFactory;
+ 
+ impl NativeFactory for SandboxLocalFactory {
+     fn required_services(&self) -> &[String] {
+         &[]
+     }
+ 
+     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+         let runner_command = config
+             .get("runnerCommand")
+             .and_then(Value::as_array)
+             .map(|values| {
+                 values
+                     .iter()
+                     .filter_map(Value::as_str)
+                     .map(OsString::from)
+                     .collect::<Vec<_>>()
+             })
+             .unwrap_or_default();
+         let runner_failure_signatures = config
+             .get("runnerFailureSignatures")
+             .and_then(Value::as_array)
+             .map(|values| {
+                 values
+                     .iter()
+                     .filter_map(Value::as_str)
+                     .map(str::to_owned)
+                     .collect::<Vec<_>>()
+             })
+             .unwrap_or_default();
+         let probe_timeout_ms = config
+             .get("probeTimeoutMs")
+             .and_then(Value::as_f64)
+             .unwrap_or(5_000.0);
+         let provider = LocalSandboxProvider::new(LocalSandboxConfig {
+             runner_command,
+             runner_failure_signatures,
+             probe_timeout_ms,
+         })
+         .map_err(dsh_prelude::anyhow::Error::msg)?;
+         Ok(Arc::new(SandboxLocalPlugin {
+             provider: Arc::new(provider),
+         }))
+     }
+ }
+ 
+ struct SandboxPolicyPlugin {
+     default_mode: SandboxMode,
+     workspace_root: PathBuf,
+     additional_writable_roots: Vec<PathBuf>,
+ }
+ 
+ #[async_trait]
+ impl Plugin for SandboxPolicyPlugin {
+     fn name(&self) -> &'static str {
+         "sandbox-policy"
+     }
+ 
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+         let projections = ctx
+             .get::<SessionProjectionRuntime>("sessionProjectionRuntime")
+             .ok_or_else(|| {
+                 anyhow!("sandbox-policy: missing required service sessionProjections")
+             })?;
+         projections
+             .register(sandbox_mode_projection_definition())
+             .map_err(dsh_prelude::anyhow::Error::msg)?;
+         let projection_registry = projections.registry().clone();
+         ctx.effect(move || async move {
+             projection_registry.release(SANDBOX_MODE_PROJECTION_KEY);
+         })?;
+         let service = Arc::new(SandboxPolicyService::new(
+             self.default_mode,
+             self.workspace_root.clone(),
+             self.additional_writable_roots.clone(),
+             projections,
+         )?);
+         ctx.provide("sandboxPolicy", service.clone())?;
++        ctx.provide("sandboxPolicyDefaults", Arc::new(dsh_cordis::js_bridge::JsServiceValue(
++            super::agent_plane_bridge::sandbox_policy_facts(
++                service.resolve(None, None).map_err(dsh_prelude::anyhow::Error::msg)?,
++            ),
++        )))?;
+         let system_prompt = ctx
+             .get::<SystemPrompt>("systemPrompt")
+             .ok_or_else(|| anyhow!("sandbox-policy: missing required service systemPrompt"))?;
+         system_prompt
+             .context(
+                 ctx,
+                 None,
+                 PromptContext {
+                     name: "sandbox:policy".into(),
+                     order: SANDBOX_POLICY_CONTEXT_ORDER,
+                     text: ContributionText::Dynamic(Arc::new(move |_context| {
+                         // Oracle behavior for an agentless assembly is empty text. The Rust
+                         // assembly context does not yet expose the agent object, so this
+                         // contribution deliberately does not invent a deployment fallback;
+                         // wiring that object is owned by the system-prompt integration seam.
+                         Ok(String::new())
+                     })),
+                     interpolate: Some(false),
+                     required: None,
+                 },
+             )
+             .map_err(|error| anyhow!(error.to_string()))?;
+         Ok(())
+     }
+ }
+ 
+ struct SandboxPolicyFactory([String; 2]);
+ 
+ impl NativeFactory for SandboxPolicyFactory {
+     fn required_services(&self) -> &[String] {
+         &self.0
+     }
+ 
+     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+         let mode = mode_from_value(config.get("mode"))?;
+         let workspace_root = config
+             .get("workspaceRoot")
+             .and_then(Value::as_str)
+             .map(PathBuf::from)
+             .unwrap_or(std::env::current_dir()?);
+         let mut additional = Vec::new();
+         if let Some(values) = config
+             .get("additionalWritableRoots")
+             .and_then(Value::as_array)
+         {
+             for value in values {
+                 let Some(root) = value.as_str() else {
+                     return Err(anyhow!(
+                         "sandbox-policy: additionalWritableRoots entries must be strings"
+                     ));
+                 };
+                 additional.push(PathBuf::from(root));
+             }
+         }
+         Ok(Arc::new(SandboxPolicyPlugin {
+             default_mode: mode,
+             workspace_root,
+             additional_writable_roots: additional,
+         }))
+     }
+ }
+ 
+ struct ShellEnvPlugin {
+     service: Arc<ShellEnvironment>,
+ }
+ 
+ #[async_trait]
+ impl Plugin for ShellEnvPlugin {
+     fn name(&self) -> &'static str {
+         "shell-env"
+     }
+ 
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+         ctx.provide("shellEnv", self.service.clone())?;
+         Ok(())
+     }
+ }
+ 
+ struct ShellEnvFactory;
+ 
+@@ -699,186 +704,195 @@ pub fn register_sandbox_factories(registry: &mut Registry) {
+                 "systemPrompt".into(),
+                 "shellEnv".into(),
+                 "sandboxPolicy".into(),
+             ],
+         }),
+     );
+     registry.register_default(
+         "@deepseek-ai/dsh-tool-pwsh",
+         Arc::new(ShellToolFactory {
+             kind: ShellToolKind::Pwsh,
+             required: [
+                 "tools".into(),
+                 "shell".into(),
+                 "systemPrompt".into(),
+                 "shellEnv".into(),
+                 "sandboxPolicy".into(),
+             ],
+         }),
+     );
+ }
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ enum ShellToolKind {
+     Bash,
+     Pwsh,
+ }
+ 
+ impl ShellToolKind {
+     fn tool_name(self) -> &'static str {
+         match self {
+             Self::Bash => "bash",
+             Self::Pwsh => "pwsh",
+         }
+     }
+ 
+     fn subject(self) -> &'static str {
+         match self {
+             Self::Bash => "command",
+             Self::Pwsh => "command",
+         }
+     }
+ }
+ 
+ /// JavaScript `trim` whitespace: the exact Unicode set `String.prototype.trim`
+ /// strips, which excludes characters Rust's `char::is_whitespace` treats as
+ /// whitespace (such as NEL U+0085). Mirrors the sandbox crate's crate-private
+ /// helper for the bash escalation-argument normalization.
+ fn is_javascript_trim_whitespace(c: char) -> bool {
+     matches!(
+         c,
+         '\t' | '\n' | '\u{000b}'
+             | '\u{000c}'
+             | '\r'
+             | '\u{0020}'
+             | '\u{00a0}'
+             | '\u{1680}'
+             | '\u{2000}'..='\u{200a}'
+             | '\u{2028}'
+             | '\u{2029}'
+             | '\u{202f}'
+             | '\u{205f}'
+             | '\u{3000}'
+             | '\u{feff}'
+     )
+ }
+ 
+ fn javascript_trim(value: &str) -> &str {
+     value.trim_matches(is_javascript_trim_whitespace)
+ }
+ 
+ fn shell_tool_description(kind: ShellToolKind) -> String {
+     let shell = match kind {
+         ShellToolKind::Bash => "bash",
+         ShellToolKind::Pwsh => "pwsh",
+     };
+     format!(
+         "Execute a {shell} command (`{shell} -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with `${{VAR:?}}`. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way."
+     )
+ }
+ 
+-fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
++fn shell_parameters(kind: ShellToolKind, promote: bool) -> Map<String, Value> {
+     let command_name = kind.tool_name();
++    let timeout_description = if promote {
++        "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed."
++    } else {
++        "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
++    };
++    let background_description = match kind {
++        ShellToolKind::Bash => "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.",
++        ShellToolKind::Pwsh => "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it.",
++    };
+     json!({
+         "type": "object",
+         "additionalProperties": false,
+         "required": ["description", "command"],
+         "properties": {
+             "description": {
+                 "type": "string",
+                 "description": "Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: \"ls\" → \"List files in current directory\"; \"git status\" → \"Show working tree status\"; \"npm install\" → \"Install package dependencies\"."
+             },
+             "command": {
+                 "type": "string",
+                 "description": format!("The {command_name} command to execute.")
+             },
+             "timeoutMs": {
+                 "type": "number",
+-                "description": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
++                "description": timeout_description
+             },
+             "workdir": {
+                 "type": "string",
+                 "description": "Working directory for this command. Defaults to the session workspace; a relative path is resolved against it."
+             },
+             "run_in_background": {
+                 "type": "boolean",
+-                "description": "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it."
++                "description": background_description
+             },
+             "sandbox_permissions": {
+                 "type": "string",
+                 "enum": ["workspace-write", "danger-full-access"],
+                 "description": dsh_sandbox_sandbox::units::u110b::sandbox_permissions_description(kind.subject())
+             },
+             "justification": {
+                 "type": "string",
+                 "description": "Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. Use the language of the user’s current request."
+             }
+         }
+     })
+     .as_object()
+     .expect("shell parameters object")
+     .clone()
+ }
+ 
+ fn stream_schema() -> Value {
+     json!({
+         "type": "object",
+         "additionalProperties": false,
+         "required": ["text", "truncated"],
+         "properties": {
+             "text": { "type": "string" },
+             "truncated": { "type": "boolean" },
+             "spillPath": { "type": "string" }
+         }
+     })
+ }
+ 
+ fn shell_output_schema() -> Value {
+     let foreground = json!({
+         "type": "object",
+         "additionalProperties": false,
+         "required": ["kind", "cwd", "exitCode", "signal", "timedOut", "aborted", "timeoutMs", "stdout", "stderr"],
+         "properties": {
+             "kind": { "type": "string", "const": "foreground" },
+             "cwd": { "type": "string" },
+             "exitCode": { "oneOf": [{ "type": "number" }, { "type": "null" }] },
+             "signal": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+             "timedOut": { "type": "boolean" },
+             "aborted": { "type": "boolean" },
+             "stopped": { "type": "string" },
+             "timeoutMs": { "type": "number" },
+             "stdout": stream_schema(),
+             "stderr": stream_schema(),
+             "sandbox": {
+                 "type": "object",
+                 "additionalProperties": false,
+                 "required": ["mode", "denied"],
+                 "properties": {
+                     "mode": { "type": "string" },
+                     "denied": { "type": "boolean" },
+                     "enforcement": { "type": "string" },
+                     "runnerFailed": { "type": "boolean" }
+                 }
+             }
+         }
+     });
+     json!({
+         "oneOf": [
+             foreground,
+             {
+                 "type": "object",
+                 "additionalProperties": false,
+                 "required": ["kind", "jobId", "cwd"],
+                 "properties": {
+                     "kind": { "type": "string", "const": "background" },
+                     "jobId": { "type": "string" },
+                     "cwd": { "type": "string" }
+                 }
+             },
+             {
+                 "type": "object",
+                 "additionalProperties": false,
+                 "required": ["kind", "cwd", "jobId", "timeoutMs", "output"],
+                 "properties": {
+                     "kind": { "type": "string", "const": "promoted" },
+                     "cwd": { "type": "string" },
+                     "jobId": { "type": "string" },
+@@ -2075,162 +2089,178 @@ async fn execute_composed_shell(
+                 command,
+                 workdir: Some(cwd.clone()),
+                 timeout,
+                 cancellation,
+                 dsh_env: managed_env,
+                 sandbox_policy: Some(bash_execution_policy(&policy)),
+                 ..Default::default()
+             };
+             let spec = executor
+                 .resolve(request)
+                 .map_err(|error| bash_execution_error(&error))?;
+             let execution = executor
+                 .execute(spec)
+                 .await
+                 .map_err(|error| bash_execution_error(&error))?;
+             let result = execution
+                 .result()
+                 .await
+                 .map_err(|error| bash_execution_error(&error))?;
+             Ok(NormalizedShellResult::from_bash(cwd, result).to_value())
+         }
+         (ShellToolKind::Pwsh, ComposedShell::Pwsh(executor)) => {
+             let request = dsh_shell_pwsh_sandbox::units::u109b::ShellExecRequest {
+                 shell: ShellRequest {
+                     command,
+                     cwd: Some(cwd.clone()),
+                     timeout,
+                     cancellation,
+                     env: managed_env
+                         .into_iter()
+                         .map(|(key, value)| (key, Some(value)))
+                         .collect(),
+                     ..Default::default()
+                 },
+                 sandbox_policy: Some(pwsh_execution_policy(&policy)),
+             };
+             let spec = executor
+                 .resolve(request)
+                 .map_err(|error| execution_error(&error, None))?;
+             let execution = executor
+                 .execute(spec)
+                 .await
+                 .map_err(|error| execution_error(&error, None))?;
+             let result = execution
+                 .settle()
+                 .await
+                 .map_err(|error| execution_error(&error, None))?;
+             Ok(NormalizedShellResult::from_pwsh(cwd, result).to_value())
+         }
+         (ShellToolKind::Bash, ComposedShell::Pwsh(_))
+         | (ShellToolKind::Pwsh, ComposedShell::Bash(_)) => Err(HarnessError::harness(
+             format!(
+                 "{} tool executed against the wrong shell executor",
+                 kind.tool_name()
+             ),
+             "TOOL_CONTEXT_UNAVAILABLE",
+         )),
+     };
+     forward.abort();
+     let result = result?;
+     if exec.signal().aborted() {
+         return Err(exec.signal().reason().unwrap_or_else(|| {
+             HarnessError::abort(
+                 "tool call aborted",
+                 dsh_core_tools::units::u022b::TOOL_ABORTED,
+             )
+         }));
+     }
+     Ok(result)
+ }
+ 
+ fn shell_tool_definition(
+     kind: ShellToolKind,
+     shell: Arc<ComposedShell>,
+     sandbox_policy: Arc<SandboxPolicyService>,
+     shell_env: Arc<ShellEnvironment>,
+     services: WeakServices,
+     jobs: Option<Arc<JobsService>>,
+     tool_config: ShellToolConfig,
+ ) -> Result<ToolDefinition, HarnessError> {
+-    let parameters = shell_parameters(kind);
++    let bash_background = kind == ShellToolKind::Bash
++        && tool_config.enable_run_in_background
++        && jobs.is_some();
++    let parameters = shell_parameters(kind, bash_background && tool_config.promote_on_timeout);
+     let parameter_validation = Value::Object(parameters.clone());
++    let parameters = if kind == ShellToolKind::Bash {
++        let mut properties = parameters["properties"].as_object().expect("shell properties").clone();
++        if !bash_background {
++            properties.remove("run_in_background");
++        }
++        Map::from_iter([
++            ("type".into(), parameters["type"].clone()),
++            ("properties".into(), Value::Object(properties)),
++            ("required".into(), parameters["required"].clone()),
++        ])
++    } else {
++        parameters
++    };
+     let execute = Arc::new(
+         move |args: Value,
+               exec: ToolRunContext|
+               -> BoxFuture<'static, Result<Value, HarnessError>> {
+             let parameter_validation = parameter_validation.clone();
+             let shell = shell.clone();
+             let sandbox_policy = sandbox_policy.clone();
+             let shell_env = shell_env.clone();
+             let services = services.clone();
+             let jobs = jobs.clone();
+             Box::pin(async move {
+                 schema_violation_error(&parameter_validation, &args)?;
+                 execute_composed_shell(
+                     kind,
+                     shell,
+                     sandbox_policy,
+                     shell_env,
+                     services,
+                     jobs,
+                     tool_config,
+                     args,
+                     exec,
+                 )
+                 .await
+             })
+         },
+     );
+     Ok(ToolDefinition {
+         name: kind.tool_name().into(),
+         description: shell_tool_description(kind),
+         parameters,
+         defer_loading: None,
+         timeout_ms: None,
+         output: ToolOutputDefinition {
+             schema: shell_output_schema(),
+             render: Arc::new(|_args, value| {
+                 Ok(vec![ContentBlock::text_block(render_shell_result(value))])
+             }),
+             presentation_meta: Some(Arc::new(|_args, value| {
+                 Ok(json!({ "cwd": value.get("cwd").cloned().unwrap_or(Value::Null) }))
+             })),
+         },
+         execute,
+         project_content: None,
+         finalize_content: None,
+         is_concurrency_safe: None,
+         present_call: None,
+         present_result: None,
+     })
+ }
+ 
+ struct ShellToolPlugin {
+     kind: ShellToolKind,
+     config: ShellToolConfig,
+ }
+ 
+ #[async_trait]
+ impl Plugin for ShellToolPlugin {
+     fn name(&self) -> &'static str {
+         match self.kind {
+             ShellToolKind::Bash => "tool-bash",
+             ShellToolKind::Pwsh => "tool-pwsh",
+         }
+     }
+ 
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+         let tools = ctx
+             .get::<ToolRegistry>("tools")
+             .ok_or_else(|| anyhow!("{}: missing required service tools", self.name()))?;
+         let shell = ctx
+             .get::<ComposedShell>("shell")
+             .ok_or_else(|| anyhow!("{}: missing required service shell", self.name()))?;
+         let sandbox_policy = ctx
+             .get::<SandboxPolicyService>("sandboxPolicy")
+             .ok_or_else(|| anyhow!("{}: missing required service sandboxPolicy", self.name()))?;
+         let shell_env = ctx
+             .get::<ShellEnvironment>("shellEnv")
+             .ok_or_else(|| anyhow!("{}: missing required service shellEnv", self.name()))?;
+         let services = ctx.weak_services();
+         let jobs = ctx.get::<JobsService>("jobs");

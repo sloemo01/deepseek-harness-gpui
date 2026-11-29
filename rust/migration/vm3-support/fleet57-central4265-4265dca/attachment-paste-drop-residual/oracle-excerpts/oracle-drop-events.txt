@@ -1,0 +1,96 @@
+# oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# packages/client/ui-attachment/src/client/drop-events.ts:1-105
+1: /** Document drag-and-drop listeners owned by one mounted attachment view. */
+2: import { FILE_DRAG_TOKEN_TYPE } from '@deepseek-ai/dsh-util-file-drag'
+3: import type { ComposerAttachmentsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
+4: 
+5: /**
+6:  * Members of a drop that are directories. The `File` a directory drop yields
+7:  * is indistinguishable from an empty file, so the entry API is the only
+8:  * source of that fact; browsers without it report no directories.
+9:  */
+10: function droppedDirectories(dataTransfer: DataTransfer, files: readonly File[]): ReadonlySet<File> {
+11:   const directories = new Set<File>()
+12:   let fileIndex = 0
+13:   for (const item of dataTransfer.items) {
+14:     if (item.kind !== 'file') continue
+15:     const file = files[fileIndex++]
+16:     if (typeof item.webkitGetAsEntry !== 'function') continue
+17:     if (item.webkitGetAsEntry()?.isDirectory !== true) continue
+18:     if (file !== undefined) directories.add(file)
+19:   }
+20:   return directories
+21: }
+22: 
+23: /**
+24:  * Install one attachment view's file-drop listeners.
+25:  * @param canAcceptDrop - whether this view accepts the dropped files.
+26:  * @param onAddFiles - attachment intake callback.
+27:  * @param dragDepth - the view's retained nested-drag counter.
+28:  * @param setDragActive - publish whether a file drag is active.
+29:  * @param readFileDrag - resolve an original image retained by this application during a browser drag.
+30:  * @returns cleanup for exactly these listeners.
+31:  */
+32: export function installDocumentDropEvents(
+33:   canAcceptDrop: ComposerAttachmentsProps['canAcceptDrop'],
+34:   onAddFiles: ComposerAttachmentsProps['onAddFiles'],
+35:   dragDepth: { current: number },
+36:   setDragActive: (active: boolean) => void,
+37:   readFileDrag: (transfer: DataTransfer) => File | undefined,
+38: ): () => void {
+39:   const fileTransfer = (event: globalThis.DragEvent): DataTransfer | null => {
+40:     const dataTransfer = event.dataTransfer
+41:     if (dataTransfer === null || (!dataTransfer.types.includes('Files') && !dataTransfer.types.includes(FILE_DRAG_TOKEN_TYPE))) return null
+42:     if (dataTransfer.types.includes(FILE_DRAG_TOKEN_TYPE)
+43:       && (!(event.target instanceof Element) || event.target.closest('[data-composer-card]') === null)) return null
+44:     return dataTransfer
+45:   }
+46:   const reset = (): void => {
+47:     dragDepth.current = 0
+48:     setDragActive(false)
+49:   }
+50:   const onDragEnter = (event: globalThis.DragEvent): void => {
+51:     const dataTransfer = fileTransfer(event)
+52:     if (dataTransfer === null) return
+53:     event.preventDefault()
+54:     dragDepth.current += 1
+55:     if (!dataTransfer.types.includes(FILE_DRAG_TOKEN_TYPE)) setDragActive(true)
+56:   }
+57:   const onDragOver = (event: globalThis.DragEvent): void => {
+58:     const dataTransfer = fileTransfer(event)
+59:     if (dataTransfer === null) return
+60:     event.preventDefault()
+61:     dataTransfer.dropEffect = canAcceptDrop ? 'copy' : 'none'
+62:   }
+63:   const onDragLeave = (event: globalThis.DragEvent): void => {
+64:     if (fileTransfer(event) === null) return
+65:     dragDepth.current = Math.max(0, dragDepth.current - 1)
+66:     if (dragDepth.current === 0) setDragActive(false)
+67:     const leftViewport = event.clientX <= 0 || event.clientY <= 0
+68:       || event.clientX >= window.innerWidth || event.clientY >= window.innerHeight
+69:     if ((event.target === document.documentElement || event.target === document.body) && leftViewport) reset()
+70:   }
+71:   const onDrop = (event: globalThis.DragEvent): void => {
+72:     const dataTransfer = fileTransfer(event)
+73:     if (dataTransfer === null) return
+74:     event.preventDefault()
+75:     reset()
+76:     if (canAcceptDrop) {
+77:       const image = dataTransfer.types.includes(FILE_DRAG_TOKEN_TYPE) ? readFileDrag(dataTransfer) : undefined
+78:       const files = image === undefined ? [...dataTransfer.files] : [image]
+79:       if (files.length > 0) onAddFiles(files, droppedDirectories(dataTransfer, files))
+80:     }
+81:   }
+82:   document.addEventListener('dragenter', onDragEnter)
+83:   document.addEventListener('dragover', onDragOver)
+84:   document.addEventListener('dragleave', onDragLeave)
+85:   document.addEventListener('drop', onDrop)
+86:   window.addEventListener('dragend', reset)
+87:   return () => {
+88:     document.removeEventListener('dragenter', onDragEnter)
+89:     document.removeEventListener('dragover', onDragOver)
+90:     document.removeEventListener('dragleave', onDragLeave)
+91:     document.removeEventListener('drop', onDrop)
+92:     window.removeEventListener('dragend', reset)
+93:   }
+94: }

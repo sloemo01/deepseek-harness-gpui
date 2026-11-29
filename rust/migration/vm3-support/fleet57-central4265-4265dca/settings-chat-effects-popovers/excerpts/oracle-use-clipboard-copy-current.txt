@@ -1,0 +1,28 @@
+-- packages/client/ui-primitives/src/use-clipboard-copy.ts:18-44 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    18	export function useClipboardCopy(text: string): ClipboardCopyState {
+    19	  const [copied, setCopied] = useState(false)
+    20	  const copyPending = useRef(false)
+    21	  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+    22	  const copyEpoch = useRef(0)
+    23	  useEffect(() => () => {
+    24	    copyEpoch.current += 1
+    25	    copyPending.current = false
+    26	    if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+    27	  }, [])
+    28	  const onCopy = useCallback(() => {
+    29	    if (copied || copyPending.current) return
+    30	    const epoch = copyEpoch.current
+    31	    copyPending.current = true
+    32	    void writeClipboard(text).then((ok) => {
+    33	      if (epoch !== copyEpoch.current) return
+    34	      copyPending.current = false
+    35	      if (!ok) return
+    36	      setCopied(true)
+    37	      copyTimer.current = window.setTimeout(() => {
+    38	        copyTimer.current = null
+    39	        setCopied(false)
+    40	      }, 1000)
+    41	    })
+    42	  }, [copied, text])
+    43	  return { copied, onCopy }
+    44	}

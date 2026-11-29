@@ -1,0 +1,97 @@
+--- rust/crates/interaction/permission-presets/src/units/u006b/service.rs:630-725
+   630	    /// command name; the approval writer is caller-owned because the command
+   631	    /// path routes the knob through the approval service so its model-visible
+   632	    /// policy notice survives (a Remote parameter cannot carry an Agent).
+   633	    pub fn handle_permission_command(
+   634	        &self,
+   635	        session: &dyn PermissionSession,
+   636	        raw_input: &str,
+   637	        set_approval: impl FnMut(ApprovalPolicy),
+   638	    ) -> Result<CommandOutcome, PermissionError> {
+   639	        let name = raw_input.trim();
+   640	        let names = self.names();
+   641	        if name.is_empty() {
+   642	            return Ok(CommandOutcome::Success(format!(
+   643	                "current preset {} (available: {})",
+   644	                self.current(session)?,
+   645	                names.join(", ")
+   646	            )));
+   647	        }
+   648	        if !names.iter().any(|candidate| candidate == name) {
+   649	            return Ok(CommandOutcome::Error(format!(
+   650	                "unknown preset \"{name}\" (available: {})",
+   651	                names.join(", ")
+   652	            )));
+   653	        }
+   654	        self.apply(session, name, set_approval)?;
+   655	        Ok(CommandOutcome::Success(format!("preset {name}")))
+   656	    }
+   657	
+   658	    /// Apply one preset switch, letting the caller own the approval write.
+   659	    fn apply(
+   660	        &self,
+   661	        session: &dyn PermissionSession,
+   662	        name: &str,
+   663	        mut set_approval: impl FnMut(ApprovalPolicy),
+   664	    ) -> Result<(), PermissionError> {
+   665	        let spec = self.resolve(name)?;
+   666	        if name == AUTO_PRESET {
+   667	            let admit = self.auto_admit.read().expect("auto admit poisoned").clone();
+   668	            if let Some(admit) = admit {
+   669	                // The oracle's admission gate is synchronous and its throw
+   670	                // refuses the selection before any write; the Result-returning
+   671	                // facade closure is the exact Rust analog.
+   672	                admit().map_err(permission_error)?;
+   673	            }
+   674	        }
+   675	        let current = self.current(session)?;
+   676	        let knobs = self.permission_state(session)?.knobs();
+   677	        if current != name {
+   678	            session.append(PERMISSION_PRESET_EVENT, json!({ "preset": name }));
+   679	        }
+   680	        if spec.sandbox != knobs.sandbox.unwrap_or(self.shell_sandbox_mode) {
+   681	            set_sandbox_mode(session, spec.sandbox);
+   682	        }
+   683	        let effective_approval = knobs
+   684	            .approval
+   685	            .or(self.approval_default_policy)
+   686	            .unwrap_or(ApprovalPolicy::Ask);
+   687	        if spec.approval != effective_approval {
+   688	            set_approval(spec.approval);
+   689	        }
+   690	        Ok(())
+   691	    }
+   692	
+   693	    /// Switch one live Session to another preset — the `set` Remote. The
+   694	    /// call's `session` resource is the Session named by `request.sessionId`;
+   695	    /// access is decided before any preset is resolved or any knob written.
+   696	    /// Persisted-only Sessions are refused: they have no live log to append to.
+   697	    pub fn set_preset(
+   698	        &self,
+   699	        request: &PermissionPresetSetRequest,
+   700	    ) -> Result<PermissionSelection, RemoteError> {
+   701	        let session = self.sessions.get(&request.session_id).ok_or_else(|| {
+   702	            remote_error(format!(
+   703	                "permission: no live session \"{}\"",
+   704	                request.session_id
+   705	            ))
+   706	        })?;
+   707	        let writer_target = session.clone();
+   708	        self.apply(session.as_ref(), &request.preset, move |policy| {
+   709	            set_approval_policy(writer_target.as_ref(), policy);
+   710	        })
+   711	        .map_err(|error| remote_error(error.0))?;
+   712	        let current = self
+   713	            .current(session.as_ref())
+   714	            .map_err(|error| remote_error(error.0))?;
+   715	        Ok(PermissionSelection {
+   716	            current_value: current,
+   717	        })
+   718	    }
+   719	
+   720	    /// Fill every missing permission fact during Agent creation. A genuinely
+   721	    /// fresh session uses the current user default; seeded or partially
+   722	    /// initialized sessions preserve their effective knob values and only gain
+   723	    /// the missing durable facts. A stored Auto identity requires its live
+   724	    /// integration and passes its admission check before creation completes.
+   725	    /// Creation while the permission reader is still registering fails so the

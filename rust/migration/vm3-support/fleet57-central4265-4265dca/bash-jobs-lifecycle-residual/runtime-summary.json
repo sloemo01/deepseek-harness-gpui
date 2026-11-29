@@ -1,0 +1,565 @@
+{
+  "generated_at": "2026-11-29T14:09:13.182726Z",
+  "binary_verification": {
+    "verified_at": "2026-11-29T13:46:15.352337Z",
+    "manifest_candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "expected_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "files": {
+      "dsh": {
+        "path": "/Users/devin/dsh-fleet57-runtime/dsh",
+        "sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+        "size": 60634464,
+        "mtime_epoch": 1795959889.4577725,
+        "manifest_sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+        "manifest_size": 60634464,
+        "manifest_mtime": "2026-11-29T13:44:49.457772+00:00",
+        "sha256_match": true,
+        "size_match": true
+      },
+      "dsh-gpui": {
+        "path": "/Users/devin/dsh-fleet57-runtime/dsh-gpui",
+        "sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+        "size": 60595840,
+        "mtime_epoch": 1795959889.5000708,
+        "manifest_sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+        "manifest_size": 60595840,
+        "manifest_mtime": "2026-11-29T13:44:49.500071+00:00",
+        "sha256_match": true,
+        "size_match": true
+      }
+    },
+    "manifest_match": true
+  },
+  "runner": {
+    "status": "completed",
+    "times": {
+      "lock_acquired_at": "2026-11-29T14:06:44.193541Z",
+      "lock_owner_pid": 33556,
+      "headless_launch_at": "2026-11-29T14:06:44.194103Z",
+      "headless_exit_at": "2026-11-29T14:07:54.288015Z",
+      "headless_exit_code": 0,
+      "headless_session_files_found": 1,
+      "desktop_probe_launch_at": "2026-11-29T14:07:56.630318Z",
+      "desktop_probe_exit_at": "2026-11-29T14:08:30.465857Z",
+      "desktop_probe_exit_code": 0,
+      "lock_released_at": "2026-11-29T14:08:30.470237Z"
+    }
+  },
+  "headless": {
+    "session_file": "session-5cd2bac7-e90f-4184-8167-883151b453b0-decompressed.jsonl",
+    "event_count": 13,
+    "system_sections": [
+      "harness:identity",
+      "deployment:persona-prefix"
+    ],
+    "request_header": {
+      "type": "request/header",
+      "seq": 7,
+      "time": 1795961214604,
+      "data": {
+        "header": {
+          "config": {
+            "provider": "nvidia-nim",
+            "model": "moonshotai/kimi-k3.1-pro"
+          }
+        },
+        "reason": "initial"
+      }
+    },
+    "request_header_has_tools_key": false,
+    "tool_call_events": 0,
+    "tool_result_events": 0,
+    "final_assistant_text": "I don’t have access to a bash tool in this environment, so I couldn’t run the command or obtain a tool result.",
+    "classification": "fail: production headless profile exposes no model-visible bash/jobs tools or no durable tool use"
+  },
+  "desktop": {
+    "analysis_file_present": true,
+    "analysis": {
+      "runtime_status": "completed",
+      "started_at": "2026-11-29T14:07:56.666926Z",
+      "ready_at": "2026-11-29T14:08:11.389880Z",
+      "finished_at": "2026-11-29T14:08:30.444342Z",
+      "session_create_http_status": 200,
+      "session_id": "session-c8ebfc66-9c7a-4bd0-ac8a-0ac6c901656c",
+      "tool_call_count": 8,
+      "tool_result_count": 8,
+      "event_count": 38,
+      "request_header": {
+        "seq": 10,
+        "type": "request/header",
+        "tool_count": 41,
+        "required_tools_present": {
+          "bash": true,
+          "job_output": true,
+          "job_list": true,
+          "job_kill": true
+        },
+        "bash_timeout_description": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+        "bash_run_in_background_description": "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies."
+      },
+      "tool_pairs": [
+        {
+          "seq": 17,
+          "name": "bash",
+          "arguments": {
+            "command": "printf completion-marker",
+            "description": "Start completion job",
+            "run_in_background": true
+          },
+          "isError": true,
+          "text": "Error: session \"session-c8ebfc66-9c7a-4bd0-ac8a-0ac6c901656c\" has no live agent (background job owner must be live)",
+          "error": {
+            "name": "JobError",
+            "code": "JOB_OWNER_NOT_LIVE"
+          }
+        },
+        {
+          "seq": 19,
+          "name": "bash",
+          "arguments": {
+            "command": "sh -c 'sleep 987654 & wait'",
+            "description": "Start process tree job",
+            "run_in_background": true
+          },
+          "isError": true,
+          "text": "Error: session \"session-c8ebfc66-9c7a-4bd0-ac8a-0ac6c901656c\" has no live agent (background job owner must be live)",
+          "error": {
+            "name": "JobError",
+            "code": "JOB_OWNER_NOT_LIVE"
+          }
+        },
+        {
+          "seq": 21,
+          "name": "job_list",
+          "arguments": {},
+          "isError": false,
+          "text": "(no background jobs)",
+          "error": null
+        },
+        {
+          "seq": 22,
+          "name": "job_output",
+          "arguments": {
+            "job_id": "process tree job id",
+            "wait": false
+          },
+          "isError": true,
+          "text": "Error: unknown job process tree job id",
+          "error": null
+        },
+        {
+          "seq": 25,
+          "name": "job_kill",
+          "arguments": {
+            "job_id": "process tree job id",
+            "reason": "lifecycle probe"
+          },
+          "isError": true,
+          "text": "Error: unknown job process tree job id",
+          "error": null
+        },
+        {
+          "seq": 27,
+          "name": "job_output",
+          "arguments": {
+            "job_id": "process tree job id",
+            "timeout_ms": 5000,
+            "wait": true
+          },
+          "isError": true,
+          "text": "Error: unknown job process tree job id",
+          "error": null
+        },
+        {
+          "seq": 28,
+          "name": "job_output",
+          "arguments": {
+            "job_id": "completion job id",
+            "timeout_ms": 5000,
+            "wait": true
+          },
+          "isError": true,
+          "text": "Error: unknown job completion job id",
+          "error": null
+        },
+        {
+          "seq": 29,
+          "name": "job_list",
+          "arguments": {},
+          "isError": false,
+          "text": "(no background jobs)",
+          "error": null
+        }
+      ],
+      "background_start_results": [
+        {
+          "seq": 17,
+          "name": "bash",
+          "arguments": {
+            "command": "printf completion-marker",
+            "description": "Start completion job",
+            "run_in_background": true
+          },
+          "isError": true,
+          "text": "Error: session \"session-c8ebfc66-9c7a-4bd0-ac8a-0ac6c901656c\" has no live agent (background job owner must be live)",
+          "error": {
+            "name": "JobError",
+            "code": "JOB_OWNER_NOT_LIVE"
+          }
+        },
+        {
+          "seq": 19,
+          "name": "bash",
+          "arguments": {
+            "command": "sh -c 'sleep 987654 & wait'",
+            "description": "Start process tree job",
+            "run_in_background": true
+          },
+          "isError": true,
+          "text": "Error: session \"session-c8ebfc66-9c7a-4bd0-ac8a-0ac6c901656c\" has no live agent (background job owner must be live)",
+          "error": {
+            "name": "JobError",
+            "code": "JOB_OWNER_NOT_LIVE"
+          }
+        }
+      ],
+      "background_start_owner_not_live_count": 2,
+      "job_list_texts": [
+        "(no background jobs)",
+        "(no background jobs)"
+      ],
+      "unknown_job_error_texts": [
+        "Error: unknown job process tree job id",
+        "Error: unknown job process tree job id",
+        "Error: unknown job process tree job id",
+        "Error: unknown job completion job id"
+      ],
+      "parallel_job_control_call_pairs": [
+        {
+          "first": {
+            "seq": 21,
+            "type": "tool/call",
+            "callId": "call-92c763c9-1c8e-410c-b4d9-13f75a286de2",
+            "name": "job_list",
+            "arguments": {}
+          },
+          "second": {
+            "seq": 22,
+            "type": "tool/call",
+            "callId": "call-bf23f464-1db0-47fa-abf4-35ee01e3828e",
+            "name": "job_output",
+            "arguments": {
+              "job_id": "process tree job id",
+              "wait": false
+            }
+          }
+        },
+        {
+          "first": {
+            "seq": 27,
+            "type": "tool/call",
+            "callId": "call-c2813d84-4610-4050-a58b-907119749e69",
+            "name": "job_output",
+            "arguments": {
+              "job_id": "process tree job id",
+              "timeout_ms": 5000,
+              "wait": true
+            }
+          },
+          "second": {
+            "seq": 28,
+            "type": "tool/call",
+            "callId": "call-a7904470-9ba2-4cab-962b-011ac081da1a",
+            "name": "job_output",
+            "arguments": {
+              "job_id": "completion job id",
+              "timeout_ms": 5000,
+              "wait": true
+            }
+          }
+        },
+        {
+          "first": {
+            "seq": 28,
+            "type": "tool/call",
+            "callId": "call-a7904470-9ba2-4cab-962b-011ac081da1a",
+            "name": "job_output",
+            "arguments": {
+              "job_id": "completion job id",
+              "timeout_ms": 5000,
+              "wait": true
+            }
+          },
+          "second": {
+            "seq": 29,
+            "type": "tool/call",
+            "callId": "call-6e2beb69-48b7-4525-b0ca-61a014e30ec6",
+            "name": "job_list",
+            "arguments": {}
+          }
+        }
+      ],
+      "completion_notice_events": [],
+      "process_tree_probe_before_shutdown": {
+        "at": "2026-11-29T14:08:27.494506Z",
+        "ps_sleep_987654": ""
+      },
+      "interpretation": {
+        "desktop_tools_admitted": "pass",
+        "background_job_admission": "fail: both run_in_background bash calls returned JOB_OWNER_NOT_LIVE, so no job ids, output, wait, kill, completion notices, or process tree could be dynamically exercised",
+        "schema_copy": "pass-or-changed: inspect exact descriptions",
+        "job_output_concurrency": "runtime-consistent: adjacent job-control calls observed before results, consistent with static is_concurrency_safe=true defect",
+        "process_tree_probe": "negative control: ps contained no sleep 987654 because the job never started"
+      }
+    },
+    "event_count": 38,
+    "request_header_count": 1,
+    "bash_tool_schema": {
+      "name": "bash",
+      "description": "Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with `${VAR:?}`. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: \"ls\" → \"List files in current directory\"; \"git status\" → \"Show working tree status\"; \"npm install\" → \"Install package dependencies\"."
+          },
+          "command": {
+            "type": "string",
+            "description": "The bash command to execute."
+          },
+          "timeoutMs": {
+            "type": "number",
+            "description": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed."
+          },
+          "workdir": {
+            "type": "string",
+            "description": "Working directory for this command. Defaults to the session workspace; a relative path is resolved against it."
+          },
+          "run_in_background": {
+            "type": "boolean",
+            "description": "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies."
+          },
+          "sandbox_permissions": {
+            "type": "string",
+            "enum": [
+              "workspace-write",
+              "danger-full-access"
+            ],
+            "description": "The narrowest wider sandbox mode for a one-shot retry of the exact command the sandbox just denied; the retry asks the user for approval."
+          },
+          "justification": {
+            "type": "string",
+            "description": "Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. Use the language of the user’s current request."
+          }
+        },
+        "required": [
+          "description",
+          "command"
+        ]
+      }
+    },
+    "bash_parameter_root_keys": [
+      "properties",
+      "required",
+      "type"
+    ],
+    "bash_parameter_additionalProperties_present": false,
+    "bash_timeout_description": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+    "bash_run_in_background_description": "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.",
+    "tool_calls": [
+      {
+        "seq": 17,
+        "callId": "call-2ef56377-3d15-406d-85df-369b8a9cb3e5",
+        "name": "bash",
+        "arguments": {
+          "command": "printf completion-marker",
+          "description": "Start completion job",
+          "run_in_background": true
+        }
+      },
+      {
+        "seq": 19,
+        "callId": "call-aea46451-a180-4ff8-ac58-28df253d7c6b",
+        "name": "bash",
+        "arguments": {
+          "command": "sh -c 'sleep 987654 & wait'",
+          "description": "Start process tree job",
+          "run_in_background": true
+        }
+      },
+      {
+        "seq": 21,
+        "callId": "call-92c763c9-1c8e-410c-b4d9-13f75a286de2",
+        "name": "job_list",
+        "arguments": {}
+      },
+      {
+        "seq": 22,
+        "callId": "call-bf23f464-1db0-47fa-abf4-35ee01e3828e",
+        "name": "job_output",
+        "arguments": {
+          "job_id": "process tree job id",
+          "wait": false
+        }
+      },
+      {
+        "seq": 25,
+        "callId": "call-08fb7ea0-cb7f-4fde-9cf6-967ee3fbfc45",
+        "name": "job_kill",
+        "arguments": {
+          "job_id": "process tree job id",
+          "reason": "lifecycle probe"
+        }
+      },
+      {
+        "seq": 27,
+        "callId": "call-c2813d84-4610-4050-a58b-907119749e69",
+        "name": "job_output",
+        "arguments": {
+          "job_id": "process tree job id",
+          "timeout_ms": 5000,
+          "wait": true
+        }
+      },
+      {
+        "seq": 28,
+        "callId": "call-a7904470-9ba2-4cab-962b-011ac081da1a",
+        "name": "job_output",
+        "arguments": {
+          "job_id": "completion job id",
+          "timeout_ms": 5000,
+          "wait": true
+        }
+      },
+      {
+        "seq": 29,
+        "callId": "call-6e2beb69-48b7-4525-b0ca-61a014e30ec6",
+        "name": "job_list",
+        "arguments": {}
+      }
+    ],
+    "tool_results": [
+      {
+        "seq": 18,
+        "toolCallId": "call-2ef56377-3d15-406d-85df-369b8a9cb3e5",
+        "isError": true,
+        "text": "Error: session \"session-c8ebfc66-9c7a-4bd0-ac8a-0ac6c901656c\" has no live agent (background job owner must be live)",
+        "error": {
+          "name": "JobError",
+          "code": "JOB_OWNER_NOT_LIVE"
+        }
+      },
+      {
+        "seq": 20,
+        "toolCallId": "call-aea46451-a180-4ff8-ac58-28df253d7c6b",
+        "isError": true,
+        "text": "Error: session \"session-c8ebfc66-9c7a-4bd0-ac8a-0ac6c901656c\" has no live agent (background job owner must be live)",
+        "error": {
+          "name": "JobError",
+          "code": "JOB_OWNER_NOT_LIVE"
+        }
+      },
+      {
+        "seq": 23,
+        "toolCallId": "call-92c763c9-1c8e-410c-b4d9-13f75a286de2",
+        "isError": false,
+        "text": "(no background jobs)",
+        "error": null
+      },
+      {
+        "seq": 24,
+        "toolCallId": "call-bf23f464-1db0-47fa-abf4-35ee01e3828e",
+        "isError": true,
+        "text": "Error: unknown job process tree job id",
+        "error": null
+      },
+      {
+        "seq": 26,
+        "toolCallId": "call-08fb7ea0-cb7f-4fde-9cf6-967ee3fbfc45",
+        "isError": true,
+        "text": "Error: unknown job process tree job id",
+        "error": null
+      },
+      {
+        "seq": 30,
+        "toolCallId": "call-c2813d84-4610-4050-a58b-907119749e69",
+        "isError": true,
+        "text": "Error: unknown job process tree job id",
+        "error": null
+      },
+      {
+        "seq": 31,
+        "toolCallId": "call-a7904470-9ba2-4cab-962b-011ac081da1a",
+        "isError": true,
+        "text": "Error: unknown job completion job id",
+        "error": null
+      },
+      {
+        "seq": 32,
+        "toolCallId": "call-6e2beb69-48b7-4525-b0ca-61a014e30ec6",
+        "isError": false,
+        "text": "(no background jobs)",
+        "error": null
+      }
+    ],
+    "completion_notice_count": 0,
+    "completion_notices": [],
+    "owner_not_live_results": [
+      {
+        "seq": 18,
+        "toolCallId": "call-2ef56377-3d15-406d-85df-369b8a9cb3e5",
+        "isError": true,
+        "text": "Error: session \"session-c8ebfc66-9c7a-4bd0-ac8a-0ac6c901656c\" has no live agent (background job owner must be live)",
+        "error": {
+          "name": "JobError",
+          "code": "JOB_OWNER_NOT_LIVE"
+        }
+      },
+      {
+        "seq": 20,
+        "toolCallId": "call-aea46451-a180-4ff8-ac58-28df253d7c6b",
+        "isError": true,
+        "text": "Error: session \"session-c8ebfc66-9c7a-4bd0-ac8a-0ac6c901656c\" has no live agent (background job owner must be live)",
+        "error": {
+          "name": "JobError",
+          "code": "JOB_OWNER_NOT_LIVE"
+        }
+      }
+    ],
+    "unknown_job_results": [
+      {
+        "seq": 24,
+        "toolCallId": "call-bf23f464-1db0-47fa-abf4-35ee01e3828e",
+        "isError": true,
+        "text": "Error: unknown job process tree job id",
+        "error": null
+      },
+      {
+        "seq": 26,
+        "toolCallId": "call-08fb7ea0-cb7f-4fde-9cf6-967ee3fbfc45",
+        "isError": true,
+        "text": "Error: unknown job process tree job id",
+        "error": null
+      },
+      {
+        "seq": 30,
+        "toolCallId": "call-c2813d84-4610-4050-a58b-907119749e69",
+        "isError": true,
+        "text": "Error: unknown job process tree job id",
+        "error": null
+      },
+      {
+        "seq": 31,
+        "toolCallId": "call-a7904470-9ba2-4cab-962b-011ac081da1a",
+        "isError": true,
+        "text": "Error: unknown job completion job id",
+        "error": null
+      }
+    ],
+    "process_tree_probe_before_shutdown": {
+      "at": "2026-11-29T14:08:27.494506Z",
+      "ps_sleep_987654": ""
+    }
+  }
+}

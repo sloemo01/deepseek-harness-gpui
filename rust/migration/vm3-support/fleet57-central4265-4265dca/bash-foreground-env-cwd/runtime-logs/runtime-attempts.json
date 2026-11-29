@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-11-29T14:11:37.102452Z",
+  "runtime_lock": "/tmp/dsh57-runtime-lock",
+  "attempts": [
+    {
+      "attempt": 1,
+      "probe": "headless CLI runtime_probe.py",
+      "binary_verified_at": "2026-11-29T13:49:57.366532Z",
+      "wait_started_at": "2026-11-29T13:49:57Z",
+      "terminated_at": "2026-11-29T14:05:45Z",
+      "lock_acquired": false,
+      "launched": false,
+      "result": "blocked by continuously occupied or malformed foreign runtime locks; replaced before any product process launch"
+    },
+    {
+      "attempt": 2,
+      "probe": "desktop-host RPC runtime_host_probe.py",
+      "binary_verified_at": "2026-11-29T14:05:57.748543Z",
+      "wait_started_at": "2026-11-29T14:05:57Z",
+      "lock_acquired": true,
+      "lock_acquired_at": "2026-11-29T14:08:57.511942Z",
+      "launched": true,
+      "launch_at": "2026-11-29T14:08:57.512961Z",
+      "ready_at": "2026-11-29T14:09:10.173467Z",
+      "collection_finished_at": "2026-11-29T14:09:12.189059Z",
+      "result": "completed; exactly one bash call and terminal turn observed"
+    }
+  ],
+  "foreign_lock_observations": [
+    "file-rwe-tools-residual pid 91684 at 13:45:42",
+    "memory-payload-node-attribution pid 52060 at 13:52:22",
+    "workspace-relaunch-autoselect-rpc pid 87784 at 13:55:02",
+    "memory-base-light pid 20398 at 13:55:56",
+    "stop-click-cancel-residual pid 25299 at 13:58:57",
+    "malformed pid-only lock pid 28829 around 14:00, not stolen by this lane",
+    "right-sidebar-panels-residual pid 33374 at 14:05:08",
+    "bash-jobs-lifecycle-residual pid 33556 at 14:06:44",
+    "hero-session-list-visual pid 35294 at 14:08:30"
+  ],
+  "conclusion": "runtime completed after serialized acquisition; lock was released and lane temp state cleaned"
+}

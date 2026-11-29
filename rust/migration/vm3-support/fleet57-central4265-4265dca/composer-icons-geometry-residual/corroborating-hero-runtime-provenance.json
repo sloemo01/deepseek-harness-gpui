@@ -1,0 +1,50 @@
+{
+  "binary": "/Users/devin/dsh-fleet57-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "binary_sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+  "binary_verified_utc": "2026-11-29T14:02:35.590965Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "copied_center_crop": {
+    "bytes": 53647,
+    "path": "corroborating-crops/exact-candidate-hero-center.png",
+    "sha256": "a2b3620b1aec9e3b8f61f07af23d63a8fb67285e91aa6e1f0b0f19e1cf1b74fd"
+  },
+  "derived_crops": [
+    {
+      "bytes": 13964,
+      "filter": "crop=760:115:215:275,scale=1520:230:flags=neighbor",
+      "path": "corroborating-crops/exact-candidate-hero-workspace-mode-rows.png",
+      "sha256": "fb466d8a8f6781c23f5cf859ad867996d0e2ddc6834d7d0b451849dfab7bf775"
+    },
+    {
+      "bytes": 22450,
+      "filter": "crop=830:155:215:360,scale=1660:310:flags=neighbor",
+      "path": "corroborating-crops/exact-candidate-hero-composer-control-row.png",
+      "sha256": "b1d77a10bc00f6ce5ec104b3ba0f481439f615f01d77bf70dd4568312d843627"
+    }
+  ],
+  "generated_at": "2026-11-29T14:04:21.358397Z",
+  "launch_pid": 32373,
+  "launch_utc": "2026-11-29T14:02:35.626437Z",
+  "limitations": "runtime-smoke probe used default workspace/select-model state rather than a populated model selection; glyph comparison remains valid because candidate inserts trigger_icon unconditionally even for the unselected label while oracle hides the normal-width icon",
+  "lock_acquired_utc": "2026-11-29T14:02:34Z",
+  "source_bytes": 53647,
+  "source_center_crop_utc": "2026-11-29T14:03:08.335156Z",
+  "source_lane": "runtime-smoke-version-preview",
+  "source_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/runtime-smoke-version-preview/screenshots/10c-after-continue-click-center.png",
+  "source_sha256": "a2b3620b1aec9e3b8f61f07af23d63a8fb67285e91aa6e1f0b0f19e1cf1b74fd",
+  "source_underlying_window_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/runtime-smoke-version-preview/screenshots/10-after-continue-click.png",
+  "underlying_window_screenshot_utc": "2026-11-29T14:03:07.966558Z",
+  "underlying_window_sha256": "5e09aa6f54fa185f9b21363fff47d05f3399310440daeb57a71bc77a273646e6",
+  "visual_findings": [
+    "default-workspace occupies one row while Standard mode is centered on a following row, directly confirming defect-hero-agent-preset-row-split",
+    "the composer control row shows circular plus, Workspace Write, a leading data/model glyph before Select model, and circular primary send; this directly confirms defect-model-trigger-icon-seat-visible-always-present and corroborates pass-round-button-diameter/pass-plus-artwork/pass-send-and-spinner-artwork"
+  ],
+  "window_geometry": {
+    "h": 820,
+    "w": 1280,
+    "window_id": "2599",
+    "x": 160,
+    "y": 190
+  }
+}

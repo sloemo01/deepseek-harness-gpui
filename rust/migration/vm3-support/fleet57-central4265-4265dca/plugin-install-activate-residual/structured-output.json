@@ -1,0 +1,9 @@
+{
+  "lane": "plugin-install-activate-residual",
+  "status": "fail",
+  "summary": "19 defects at exact candidate 4265dcae: all 18 longstanding plugin install/activation defects remain residual and the fleet56 phantom-catalog defect persists as residual. The entire plugin-manager crate, GPUI Plugins composition, operations implementation, ui-plugin-manager, and official catalog are byte-identical to fleet56; post-fleet56 app-boot drift is remote-connection/Bash/agent-plane/subagent work and does not create the concrete HMR service or alter plugin-manager behavior. Discover composition, install log/progress/cancel semantics, target resolution, registry classification/update prechecks, HMR activation, management guards, enable-time validation, generic configuration visibility, package-resolution publication, on-demand optional reporting, and phantom read-aloud/connectors catalog entries remain oracle-incompatible. Runtime probe completed; it decisively confirmed the enabled=false autoactivation defect and durable explicit-disable persistence, while row-enable/management rows were harness-limited as documented.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/plugin-install-activate-residual",
+  "defect_count": 19,
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00"
+}

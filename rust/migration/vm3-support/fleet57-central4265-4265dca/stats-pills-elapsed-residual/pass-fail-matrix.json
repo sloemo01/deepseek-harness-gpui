@@ -1,0 +1,750 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_at": "2026-11-29T13:50:25.145341Z",
+  "summary": {
+    "pass": 14,
+    "fail": 6,
+    "warning": 4,
+    "counted_defects": 6
+  },
+  "rows": [
+    {
+      "surface": "exact locale copy keys",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/src/client/locale.ts; packages/client/ui-conversation/src/client/locales.ts; packages/client/locale/src/locales/*.ts",
+      "rust_ref": "rust/crates/client/ui-core/src/locale/generated.rs",
+      "notes": "0 mismatches across compared stats/context/number keys x 8 locales",
+      "oracle": "all compared keys equal",
+      "rust": []
+    },
+    {
+      "surface": "compact duration 45230ms",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:279",
+      "notes": "",
+      "oracle": "45.2s",
+      "rust": "45.2s"
+    },
+    {
+      "surface": "compact duration 162000ms",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:279",
+      "notes": "",
+      "oracle": "2m42s",
+      "rust": "2m42s"
+    },
+    {
+      "surface": "compact duration 100000ms",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:279",
+      "notes": "",
+      "oracle": "1m40s",
+      "rust": "1m40s"
+    },
+    {
+      "surface": "compact duration 62000ms",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:279",
+      "notes": "",
+      "oracle": "1m2s",
+      "rust": "1m2s"
+    },
+    {
+      "surface": "compact duration 800ms",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:279",
+      "notes": "",
+      "oracle": "0.8s",
+      "rust": "0.8s"
+    },
+    {
+      "surface": "cache-hit exact rounding matrix",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:215-236; packages/client/ui-chat/src/client/chat/token-format.ts:67-98",
+      "rust_ref": "rust/crates/client/ui-core/src/chat/format.rs:36-104",
+      "notes": "shared integer algorithm compared against oracle acceptance rows",
+      "oracle": [
+        "99",
+        "99",
+        "99",
+        "99.5",
+        "99.9",
+        "99.95",
+        "99.96",
+        "99.99",
+        "99.995",
+        "99.998",
+        "99.99999999999999",
+        "100"
+      ],
+      "rust": [
+        "99",
+        "99",
+        "99",
+        "99.5",
+        "99.9",
+        "99.95",
+        "99.96",
+        "99.99",
+        "99.995",
+        "99.998",
+        "99.99999999999999",
+        "100"
+      ]
+    },
+    {
+      "surface": "token compact/exact formatting matrix",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/token-format.ts:8-29; packages/client/ui-chat/tests/chat-stats.client.spec.tsx:128-133",
+      "rust_ref": "rust/crates/client/ui-core/src/chat/format.rs:8-44",
+      "notes": "same acceptance rows as executable oracle probe oracle-probe.json",
+      "oracle": [
+        [
+          "517",
+          "517"
+        ],
+        [
+          "12.2K",
+          "12,240"
+        ],
+        [
+          "517K",
+          "517,000"
+        ],
+        [
+          "1.2M",
+          "1,230,000"
+        ]
+      ],
+      "rust": [
+        [
+          "517",
+          "517"
+        ],
+        [
+          "12.2K",
+          "12,240"
+        ],
+        [
+          "517K",
+          "517,000"
+        ],
+        [
+          "1.2M",
+          "1,230,000"
+        ]
+      ]
+    },
+    {
+      "surface": "stats pill label/model shape matrix",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:147-159,172-175,251-343",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:302-522",
+      "notes": "Symbolic model transcription matched oracle branches at StatsPills.tsx:251-343 and candidate branches at stats_pills.rs:388-522; locale templates and primitive formatting are separately exact-checked.",
+      "oracle": "representative detailed/compact presence, segments, rows, row order, title value, interactivity",
+      "rust": {
+        "activity": [
+          {
+            "input": {
+              "turns": 2,
+              "steps": 3,
+              "llm_ms": 45230,
+              "tool_ms": 62000,
+              "ttft_ms": 3000,
+              "ttft_steps": 2,
+              "decode_ms": 10000,
+              "decode_tokens": 250
+            },
+            "model": {
+              "stat": "activity",
+              "segments": [
+                "2turn/3step",
+                "25tok/s"
+              ],
+              "interactive": true,
+              "title": "stats.dialog.title",
+              "title_value": "2turn/3step",
+              "rows": [
+                [
+                  "stats.dialog.llmTime",
+                  "45.2s"
+                ],
+                [
+                  "stats.dialog.toolTime",
+                  "1m2s"
+                ],
+                [
+                  "stats.dialog.ttft",
+                  "1.5s"
+                ],
+                [
+                  "stats.dialog.speed",
+                  "25tok/s"
+                ]
+              ]
+            }
+          },
+          {
+            "input": {
+              "turns": 1,
+              "steps": 1,
+              "llm_ms": 0,
+              "tool_ms": 0,
+              "ttft_ms": 0,
+              "ttft_steps": 0,
+              "decode_ms": 0,
+              "decode_tokens": 0
+            },
+            "model": {
+              "stat": "activity",
+              "segments": [
+                "1turn/1step"
+              ],
+              "interactive": false,
+              "title": "stats.dialog.title",
+              "title_value": null,
+              "rows": []
+            }
+          },
+          {
+            "input": {
+              "turns": 0,
+              "steps": 0,
+              "llm_ms": 0,
+              "tool_ms": 0,
+              "ttft_ms": 0,
+              "ttft_steps": 0,
+              "decode_ms": 0,
+              "decode_tokens": 0
+            },
+            "model": null
+          },
+          {
+            "input": {
+              "turns": 2,
+              "steps": 3,
+              "llm_ms": 45230,
+              "tool_ms": 62000,
+              "ttft_ms": 3000,
+              "ttft_steps": 2,
+              "decode_ms": 10000,
+              "decode_tokens": 250
+            },
+            "model": {
+              "stat": "activity",
+              "segments": [
+                "25tok/s"
+              ],
+              "interactive": false,
+              "rows": []
+            }
+          }
+        ],
+        "usage": [
+          {
+            "input": {
+              "uncached": 1000,
+              "read": 9000,
+              "write": 500,
+              "output": 2500
+            },
+            "model": {
+              "stat": "usage",
+              "segments": [
+                "13000tok",
+                "cache86%"
+              ],
+              "interactive": true,
+              "title": "stats.dialog.usageTitle",
+              "title_value": "13000",
+              "rows": [
+                [
+                  "message.turnUsage.cacheHit",
+                  "86%"
+                ],
+                [
+                  "message.turnUsage.input",
+                  "1000"
+                ],
+                [
+                  "message.turnUsage.cacheRead",
+                  "9000"
+                ],
+                [
+                  "message.turnUsage.cacheWrite",
+                  "500"
+                ],
+                [
+                  "message.turnUsage.output",
+                  "2500"
+                ]
+              ]
+            }
+          },
+          {
+            "input": {
+              "uncached": 1000,
+              "read": 9000,
+              "write": 0,
+              "output": 2500
+            },
+            "model": {
+              "stat": "usage",
+              "segments": [
+                "12500tok",
+                "cache90%"
+              ],
+              "interactive": true,
+              "title": "stats.dialog.usageTitle",
+              "title_value": "12500",
+              "rows": [
+                [
+                  "message.turnUsage.cacheHit",
+                  "90%"
+                ],
+                [
+                  "message.turnUsage.input",
+                  "1000"
+                ],
+                [
+                  "message.turnUsage.cacheRead",
+                  "9000"
+                ],
+                [
+                  "message.turnUsage.output",
+                  "2500"
+                ]
+              ]
+            }
+          },
+          {
+            "input": {
+              "uncached": 0,
+              "read": 0,
+              "write": 0,
+              "output": 0
+            },
+            "model": null
+          },
+          {
+            "input": {
+              "uncached": 1000,
+              "read": 9000,
+              "write": 500,
+              "output": 2500
+            },
+            "model": {
+              "stat": "usage",
+              "segments": [
+                "cache86%"
+              ],
+              "interactive": false,
+              "rows": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "surface": "production fallback selection",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "confirmed",
+      "oracle_ref": "",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:18844",
+      "notes": "Live composer fallback is browser-row implementation, making its semantics user-visible.",
+      "oracle": "GPUI composer fallback identifiable exactly",
+      "rust": {
+        "uses_browser_rows": true,
+        "main_line": 18844
+      }
+    },
+    {
+      "surface": "window fallback decode with missing step start",
+      "result": "fail",
+      "counted_defect": true,
+      "fleet45_classification": "residual",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:73-81",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:219; rust/apps/dsh-gpui/src/main.rs:18844",
+      "notes": "Oracle decodeMs needs firstTokenTime only; candidate browser-row fallback nests decode under the stepStartTime+firstTokenTime tuple.",
+      "oracle": {
+        "llm_ms": 0,
+        "tool_ms": 0,
+        "ttft_ms": 0,
+        "ttft_steps": 0,
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      },
+      "rust": {
+        "llm_ms": 0,
+        "tool_ms": 0,
+        "ttft_ms": 0,
+        "ttft_steps": 0,
+        "decode_ms": 0,
+        "decode_tokens": 0
+      }
+    },
+    {
+      "surface": "window fallback recursive nested tool time",
+      "result": "fail",
+      "counted_defect": true,
+      "fleet45_classification": "residual",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:202; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:232",
+      "notes": "Oracle counts only direct compatibility tool-result nodes; candidate browser helper recursively adds nested subcalls. Root 4000→7000 plus child 5000→5500 yields 3000 oracle vs 3500 Rust.",
+      "oracle": {
+        "llm_ms": 3800,
+        "tool_ms": 3000,
+        "ttft_ms": 800,
+        "ttft_steps": 1,
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      },
+      "rust": {
+        "llm_ms": 3800,
+        "tool_ms": 3500,
+        "ttft_ms": 800,
+        "ttft_steps": 1,
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      }
+    },
+    {
+      "surface": "context occupancy normal cases",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:15-25; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:31-40,101-124",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:33",
+      "notes": "projectedTokens preference, pressureTokens fallback, clamp, and zero-percent behavior match",
+      "oracle": [
+        {
+          "input": {
+            "pressureTokens": 32000,
+            "projectedTokens": 6000,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 5,
+            "usedTokens": 6000,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 5,
+            "usedTokens": 6000,
+            "contextWindow": 128000
+          },
+          "equal": true
+        },
+        {
+          "input": {
+            "pressureTokens": 32000,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 25,
+            "usedTokens": 32000,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 25,
+            "usedTokens": 32000,
+            "contextWindow": 128000
+          },
+          "equal": true
+        },
+        {
+          "input": {
+            "pressureTokens": 300000,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 100,
+            "usedTokens": 300000,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 100,
+            "usedTokens": 300000,
+            "contextWindow": 128000
+          },
+          "equal": true
+        },
+        {
+          "input": {
+            "pressureTokens": 0,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 0,
+            "usedTokens": 0,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 0,
+            "usedTokens": 0,
+            "contextWindow": 128000
+          },
+          "equal": true
+        }
+      ],
+      "rust": "same inputs through Rust algorithm"
+    },
+    {
+      "surface": "context occupancy zero-capacity edge",
+      "result": "warning",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-warning",
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:20-24",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:37",
+      "notes": "Oracle propagates NaN for 0/0; Rust hard-codes 100%. Valid projections require positive capacity, so non-counted.",
+      "oracle": {
+        "percent": NaN,
+        "usedTokens": 0,
+        "contextWindow": 0
+      },
+      "rust": {
+        "percent": 100,
+        "usedTokens": 0,
+        "contextWindow": 0
+      }
+    },
+    {
+      "surface": "stats popover own-trigger toggle",
+      "result": "fail",
+      "counted_defect": true,
+      "fleet45_classification": "new-regression-after-fleet45-fix",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-chat/src/client/chat/StatsPills.tsx:206-218",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:564; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:703",
+      "notes": "Regression after fleet45: ToggleAt/CloseOutside/suppressed_toggle/click_mouse_down_position/begin_pointer_sequence were removed.",
+      "oracle": "own trigger is inside oracle root; pressing it while open toggles closed",
+      "rust": "candidate again combines panel-only outside Close with a plain trigger Toggle; fleet45 suppression types/positions are absent, so pointerdown closes and the following click reopens"
+    },
+    {
+      "surface": "context popover own-trigger toggle",
+      "result": "fail",
+      "counted_defect": true,
+      "fleet45_classification": "residual",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:479",
+      "notes": "Same fleet45 residual; no suppression reducer was ported to ContextMeter.",
+      "oracle": "own trigger is inside oracle root; pressing it while open toggles closed",
+      "rust": "ContextMeter still uses plain Toggle plus panel-only on_mouse_down_out Close; capture close is followed by click re-open."
+    },
+    {
+      "surface": "stats popover Escape dismissal",
+      "result": "fail",
+      "counted_defect": true,
+      "fleet45_classification": "new-regression-after-fleet45-fix",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-51",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:7638; rust/apps/dsh-gpui/src/main.rs:9564; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:788",
+      "notes": "Regression after fleet45: close_stats_popover_on_escape is now an unreferenced dead method; root escape_key_down only closes drawer surfaces. After focus leaves the pill, Escape has no document-level stats close path.",
+      "oracle": "document keydown listener closes regardless of focus while open",
+      "rust": {
+        "close_stats_popover_on_escape_reference_lines": [
+          7638
+        ],
+        "trigger_local_escape_line": 788,
+        "root_escape_line": 9564
+      }
+    },
+    {
+      "surface": "context popover Escape dismissal",
+      "result": "fail",
+      "counted_defect": true,
+      "fleet45_classification": "residual",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1199",
+      "notes": "Same fleet45 residual, now compounded by the shell stats Escape regression.",
+      "oracle": "document keydown listener closes regardless of focus while open",
+      "rust": "ContextMeter Escape handler remains trigger-local; InputBar dispatch has no global Escape path and shell close_stats_popover_on_escape neither closes context_meter nor is invoked."
+    },
+    {
+      "surface": "Escape modifier/IME exactness edge",
+      "result": "warning",
+      "counted_defect": false,
+      "fleet45_classification": "changed-warning",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:9377",
+      "notes": "Subsumed by counted Escape regression; retained as exactness context, not double-counted.",
+      "oracle": "document listener closes for every KeyboardEvent whose key is Escape, independent of modifiers/composition",
+      "rust": "candidate no longer reaches document-level stats close at all; even if restored through shortcut_key_down, composition/AltGraph paths return before dispatch"
+    },
+    {
+      "surface": "static-to-interactive pill state transition",
+      "result": "warning",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-warning",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:181-265",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:4511",
+      "notes": "Performance-mode and session switches reset, but projection/stat availability changes within a session remain an edge residual.",
+      "oracle": "PlainPill and DialogPill are different component states; a later interactive pill starts closed",
+      "rust": "shell-owned ComposerStatsOpen has no interactive-identity reconciliation; if rows appear while a pinned/static pill is open, dialog state can survive projection availability changes"
+    },
+    {
+      "surface": "sessionStats fractional output-token accounting",
+      "result": "warning",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-warning",
+      "oracle_ref": "packages/session/session-stats/src/projection.ts:94-99,147-153",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:79",
+      "notes": "Unreachable for normal integer provider usage but not exact oracle parity.",
+      "oracle": "TypeScript sums any finite non-negative number, including fractional outputTokens",
+      "rust": "Rust converts outputTokens with `as u64`/as_u64, truncating or rejecting non-integers"
+    },
+    {
+      "surface": "backend durable sessionStats projection normal rows",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "unchanged-pass",
+      "oracle_ref": "packages/session/session-stats/src/projection.ts:124-207",
+      "rust_ref": "rust/crates/session/session-stats/src/units/u028c/mod.rs:167-307",
+      "notes": "Executable oracle projection rows equal Rust fold transcription for basic, message-only/no-usage, and tool/cancellation scenarios; fractional outputTokens remains a separate non-counted warning.",
+      "oracle": [
+        {
+          "scenario": "basic",
+          "oracle": {
+            "turns": 1,
+            "steps": 1,
+            "llmMs": 3800,
+            "toolMs": 0,
+            "ttftMs": 800,
+            "ttftSteps": 1,
+            "decodeMs": 3000,
+            "decodeTokens": 60
+          },
+          "rust": {
+            "turns": 1,
+            "steps": 1,
+            "llmMs": 3800,
+            "toolMs": 0,
+            "ttftMs": 800,
+            "ttftSteps": 1,
+            "decodeMs": 3000,
+            "decodeTokens": 60
+          },
+          "equal": true
+        },
+        {
+          "scenario": "messageOnlyNoUsage",
+          "oracle": {
+            "turns": 1,
+            "steps": 1,
+            "llmMs": 3800,
+            "toolMs": 0,
+            "ttftMs": 800,
+            "ttftSteps": 1,
+            "decodeMs": 0,
+            "decodeTokens": 0
+          },
+          "rust": {
+            "turns": 1,
+            "steps": 1,
+            "llmMs": 3800,
+            "toolMs": 0,
+            "ttftMs": 800,
+            "ttftSteps": 1,
+            "decodeMs": 0,
+            "decodeTokens": 0
+          },
+          "equal": true
+        },
+        {
+          "scenario": "toolsAndCancellation",
+          "oracle": {
+            "turns": 1,
+            "steps": 1,
+            "llmMs": 0,
+            "toolMs": 3500,
+            "ttftMs": 0,
+            "ttftSteps": 0,
+            "decodeMs": 0,
+            "decodeTokens": 0
+          },
+          "rust": {
+            "turns": 1,
+            "steps": 1,
+            "llmMs": 0,
+            "toolMs": 3500,
+            "ttftMs": 0,
+            "ttftSteps": 0,
+            "decodeMs": 0,
+            "decodeTokens": 0
+          },
+          "equal": true
+        },
+        {
+          "scenario": "fractionalUsage",
+          "oracle": {
+            "turns": 1,
+            "steps": 1,
+            "llmMs": 3800,
+            "toolMs": 0,
+            "ttftMs": 800,
+            "ttftSteps": 1,
+            "decodeMs": 3000,
+            "decodeTokens": 60.75
+          },
+          "rust": {
+            "turns": 1,
+            "steps": 1,
+            "llmMs": 3800,
+            "toolMs": 0,
+            "ttftMs": 800,
+            "ttftSteps": 1,
+            "decodeMs": 3000,
+            "decodeTokens": 60
+          },
+          "equal": false
+        }
+      ],
+      "rust": "Rust transcription rows embedded in oracle field pairs; see projection_compare.json"
+    },
+    {
+      "surface": "provider cache buckets reach durable usage chunks",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "changed-fixed-accounting-input-path",
+      "oracle_ref": "packages/llm/llm/src/types.ts:174-196; packages/llm/llm-pi-ai/src/stream.ts:24-31",
+      "rust_ref": "rust/crates/llm/llm/src/chat_completions/stream.rs:76-100; rust/crates/api/session-controller/src/units/u002/composer.rs:2023-2034; rust/crates/llm/llm-pi-ai/src/units/u084b/plugin.rs:249-258",
+      "notes": "Wire prompt tokens are decomposed into disjoint uncached input/cacheRead/cacheWrite buckets; positive cache buckets survive composer and pi-ai mapping. Zero buckets remain omitted, matching oracle optional-field mapping.",
+      "oracle": "see oracle excerpts",
+      "rust": "exact candidate mechanical checks: {\"cache_decomposition\": true, \"camelcase_optional_context\": true, \"composer_cache_preserved\": true, \"driver_records_context\": true, \"piai_cache_preserved\": true, \"request_context_write\": true}"
+    },
+    {
+      "surface": "request context capacity reaches context occupancy denominator",
+      "result": "pass",
+      "counted_defect": false,
+      "fleet45_classification": "changed-fixed-context-input-path",
+      "oracle_ref": "packages/core/agent-loop/src/agent.ts:699-713; packages/llm/token-meter/src/usage-projection.ts:167-213",
+      "rust_ref": "rust/crates/core/agent-loop/src/driver.rs:347-350; rust/crates/api/session-controller/src/units/u002/composer.rs:1404-1422; rust/crates/core/session/src/units/u023b/types.rs:415-420",
+      "notes": "Prepared model context_window is recorded as request/context when route metadata changes; serde camelCase omits absent contextWindow so the projection can clear stale capacity as in the oracle.",
+      "oracle": "see oracle excerpts",
+      "rust": "exact candidate mechanical checks: {\"cache_decomposition\": true, \"camelcase_optional_context\": true, \"composer_cache_preserved\": true, \"driver_records_context\": true, \"piai_cache_preserved\": true, \"request_context_write\": true}"
+    }
+  ]
+}

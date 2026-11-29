@@ -1,0 +1,29 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f
+# rust/crates/client/ui-attachment/src/units/u146a/mod.rs:477-503
+477: /// Convert the DOM wheel rule into horizontal rail travel.
+478: ///
+479: /// Any tick with a vertical component is consumed. A diagonal pan keeps its
+480: /// horizontal delta; otherwise vertical travel is normalized and clamped per tick.
+481: /// Purely horizontal or zero-delta wheel events return `None` and remain native.
+482: pub fn rail_wheel_step(
+483:     delta_x: f32,
+484:     delta_y: f32,
+485:     mode: WheelDeltaMode,
+486:     client_width: f32,
+487: ) -> Option<f32> {
+488:     if delta_y == 0. {
+489:         return None;
+490:     }
+491:     let scale = match mode {
+492:         WheelDeltaMode::Pixel => 1.,
+493:         WheelDeltaMode::Line => WHEEL_LINE_PX,
+494:         WheelDeltaMode::Page => client_width,
+495:     };
+496:     Some(if delta_x != 0. {
+497:         delta_x * scale
+498:     } else {
+499:         delta_y.signum() * (delta_y.abs() * scale).min(WHEEL_TICK_CLAMP_PX)
+500:     })
+501: }
+502: 
+503: /// Extract the final suffix without changing case, using either path separator.

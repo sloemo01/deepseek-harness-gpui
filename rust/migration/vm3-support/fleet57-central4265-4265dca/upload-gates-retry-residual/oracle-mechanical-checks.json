@@ -1,0 +1,130 @@
+{
+  "files": {
+    "packages/api/remote-access/src/index.ts": {
+      "lines": 423,
+      "needle_lines": {
+        "if (principal.kind === 'owner' || action === FOLLOW_ACTION) return ALLOW": [
+          202
+        ]
+      },
+      "sha256": "fdbd14722dcecb20311aa9feb84b3046a231ecab4431271d7ab1363f14eda09c"
+    },
+    "packages/client/file-upload/src/http-route.ts": {
+      "lines": 86,
+      "needle_lines": {
+        "'cache-control': 'no-store'": [
+          69
+        ],
+        "if (request.method !== 'POST')": [
+          24
+        ],
+        "mediaType !== 'application/octet-stream'": [
+          28
+        ],
+        "sessionId === null || sessionId === ''": [
+          33
+        ]
+      },
+      "sha256": "5388b212f564936918779e7ac67026c720eaf4c8d5d56841535aae6e34da316f"
+    },
+    "packages/client/file-upload/src/index.ts": {
+      "lines": 342,
+      "needle_lines": {
+        "if (length > limit)": [
+          316
+        ],
+        "if (this.ctx.agents.get(agent.id) !== agent)": [
+          256
+        ],
+        "previous: upload.requestId": [
+          215
+        ],
+        "private readonly stagedFiles = new WeakMap<Session": [
+          61
+        ],
+        "subagent conversations do not accept file uploads": [
+          287
+        ]
+      },
+      "sha256": "11b62acb7be56ac85969c1c35f1f7701a4c4460233ede739fd03fa68ea6d3920"
+    },
+    "packages/client/ui-conversation/src/client/apply.ts": {
+      "lines": 594,
+      "needle_lines": {
+        "const drafts = conversation.createDrafts(sessionId, uploads, ordinary)": [
+          528
+        ],
+        "const ordinary = sessions.binding(sessionId)?.session.getSnapshot().subagent === null": [
+          527
+        ],
+        "inputHub.pickFiles": [
+          309
+        ]
+      },
+      "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d"
+    },
+    "packages/client/ui-conversation/src/client/input/facade.ts": {
+      "lines": 980,
+      "needle_lines": {
+        "bindFilePicker": [
+          218,
+          738
+        ],
+        "pickFiles": [
+          757
+        ]
+      },
+      "sha256": "9cd89ab9fcf9b9bbecddb4fe043e6e9a1935d289bd8515f62234ba374fb6acfd"
+    },
+    "packages/client/ui-conversation/src/client/service.ts": {
+      "lines": 653,
+      "needle_lines": {
+        "await Promise.allSettled([...this.pendingFileUploads])": [
+          197
+        ],
+        "fileUploadOperations.get(attachment.id)?.controller !== controller": [
+          395,
+          408,
+          414,
+          430
+        ],
+        "maxConcurrentFileUploads": [
+          174,
+          187,
+          192,
+          193,
+          450
+        ],
+        "onRetire: (settlement) => {": [
+          297
+        ],
+        "one or more files have not finished uploading": [
+          255,
+          497
+        ]
+      },
+      "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123"
+    },
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx": {
+      "lines": 606,
+      "needle_lines": {
+        "if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)": [
+          248
+        ],
+        "useAccess('fileUploads/upload')": [
+          65
+        ],
+        "useAccess('session/cancel')": [
+          64
+        ],
+        "useAccess('session/prompt')": [
+          63
+        ]
+      },
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a"
+    }
+  },
+  "generated_at": "2026-11-29T13:46:06.649036Z",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness"
+}

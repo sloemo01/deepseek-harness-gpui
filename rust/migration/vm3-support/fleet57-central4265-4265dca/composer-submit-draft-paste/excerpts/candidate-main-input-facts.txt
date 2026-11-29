@@ -1,0 +1,22 @@
+18883	            None
+18884	        };
+18885	        let facts = InputBarFacts {
+18886	            live_input: session_present,
+18887	            live_keyboard: session_present,
+18888	            live_actions: session_present,
+18889	            draft: draft.clone(),
+18890	            draft_rev: 0,
+18891	            attachment_count: composer_attachment_count,
+18892	            queue_len,
+18893	            phase: if self.composer_submitting {
+18894	                InputPhase::Sending
+18895	            } else if command_claim.is_some() {
+18896	                InputPhase::Claimed
+18897	            } else {
+18898	                InputPhase::Plain
+18899	            },
+18900	            claim: command_claim,
+18901	            inert: !session_present,
+18902	            blocked: false,
+18903	            removed,
+18904	            running,

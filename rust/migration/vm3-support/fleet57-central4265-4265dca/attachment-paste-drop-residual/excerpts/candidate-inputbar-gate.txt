@@ -1,0 +1,15 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f
+# rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:238-250
+238:             facts.cancel_denied
+239:         } else {
+240:             facts.prompt_denied
+241:         }),
+242:         can_accept_drop: !facts.upload_denied
+243:             && facts.file_intake_available
+244:             && (!facts.subagent || facts.continuable_subagent)
+245:             && !locked
+246:             && !machine_busy,
+247:     }
+248: }
+249: 
+250: /// Placeholder priority: owner value, unavailable, steer queue, plan, default.

@@ -1,0 +1,34 @@
+Exact candidate 4265dcaee0524760e053106a80a1dab890e3831f external-path drop wrappers
+
+===== rust/apps/dsh-gpui/src/main.rs:19729-19742 hero =====
+ 19729	                        .child({
+ 19730	                            let shell = cx.weak_entity();
+ 19731	                            div()
+ 19732	                                .size_full()
+ 19733	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+ 19734	                                    style.bg(gpui::blue().opacity(0.08))
+ 19735	                                })
+ 19736	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 19737	                                    let paths = paths.paths().to_vec();
+ 19738	                                    let _ = shell.update(cx, |this, cx| {
+ 19739	                                        this.intake_composer_paths(&paths, cx);
+ 19740	                                    });
+ 19741	                                })
+ 19742	                                .child(self.composer(true, column, &snapshot, window, cx))
+
+===== rust/apps/dsh-gpui/src/main.rs:20288-20302 docked =====
+ 20288	                        .child({
+ 20289	                            let shell = cx.weak_entity();
+ 20290	                            div()
+ 20291	                                .size_full()
+ 20292	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+ 20293	                                    style.bg(gpui::blue().opacity(0.08))
+ 20294	                                })
+ 20295	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 20296	                                    let paths = paths.paths().to_vec();
+ 20297	                                    let _ = shell.update(cx, |this, cx| {
+ 20298	                                        this.intake_composer_paths(&paths, cx);
+ 20299	                                    });
+ 20300	                                })
+ 20301	                                .child(self.composer(false, column, &snapshot, window, cx))
+ 20302	                        }),

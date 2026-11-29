@@ -1,0 +1,413 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_utc": "2026-11-29T13:52:33.097798Z",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": [
+    {
+      "behavior": "in-flight draft immutable/read-only",
+      "candidate_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              550
+            ],
+            "line": 550,
+            "pattern": "input.set_can_submit(move |_| submit_gate.get());",
+            "present": true
+          },
+          "ref": "input_bar.rs:159-166,545-550,619-621"
+        },
+        {
+          "fact": {
+            "line": null,
+            "pattern": "editable/readonly state in ComposerInput",
+            "present": false
+          },
+          "ref": "composer_view.rs:21-34,171-205"
+        },
+        {
+          "fact": {
+            "all_matching_lines": [
+              172
+            ],
+            "line": 172,
+            "pattern": "changed = self.draft.delete(horizontal(key == \"backspace\"));",
+            "present": true
+          },
+          "ref": "composer_view.rs:171-205"
+        }
+      ],
+      "defect": "D1",
+      "oracle_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              139
+            ],
+            "line": 139,
+            "pattern": "if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []",
+            "present": true
+          },
+          "ref": "machine.ts:139"
+        },
+        {
+          "fact": {
+            "all_matching_lines": [
+              493
+            ],
+            "line": 493,
+            "pattern": "editable={editable}",
+            "present": true
+          },
+          "ref": "InputBar.tsx:162-171,493"
+        },
+        {
+          "fact": {
+            "all_matching_lines": [
+              35
+            ],
+            "line": 35,
+            "pattern": "editor.setEditable(editable)",
+            "present": true
+          },
+          "ref": "ComposerContentEditable.tsx:34-42"
+        }
+      ],
+      "verdict": "fail"
+    },
+    {
+      "behavior": "in-flight paste refused",
+      "candidate_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              204
+            ],
+            "line": 204,
+            "pattern": "if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())",
+            "present": true
+          },
+          "ref": "composer_view.rs:203-206"
+        },
+        {
+          "fact": {
+            "line": null,
+            "pattern": "machine_busy/locked paste gate",
+            "present": false
+          },
+          "ref": "composer_view.rs"
+        }
+      ],
+      "defect": "D1",
+      "oracle_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              135,
+              140,
+              166
+            ],
+            "line": 166,
+            "pattern": "if (gate.current.machineBusy || gate.current.locked) return",
+            "present": true
+          },
+          "ref": "view-binding.ts:165-168"
+        }
+      ],
+      "verdict": "fail"
+    },
+    {
+      "behavior": "paste strips reference placeholders",
+      "candidate_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              205
+            ],
+            "line": 205,
+            "pattern": "changed = self.draft.insert(&text);",
+            "present": true
+          },
+          "ref": "composer_view.rs:203-206"
+        },
+        {
+          "fact": {
+            "all_matching_lines": [
+              38,
+              176
+            ],
+            "line": 176,
+            "pattern": "let text = text.replace(\"\\r\\n\", \"\\n\").replace('\\r', \"\\n\");",
+            "present": true
+          },
+          "ref": "draft_state.rs:173-178"
+        },
+        {
+          "fact": {
+            "line": null,
+            "pattern": "U+FFFC/U+E100 sanitizer",
+            "present": false
+          },
+          "ref": "draft_state.rs"
+        }
+      ],
+      "defect": "D3",
+      "oracle_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              47,
+              219,
+              236,
+              253,
+              303,
+              456
+            ],
+            "line": 47,
+            "pattern": "REFERENCE_PLACEHOLDER_RE",
+            "present": true
+          },
+          "ref": "runtime.ts:47,252-254"
+        },
+        {
+          "fact": {
+            "all_matching_lines": [
+              219,
+              236,
+              253,
+              303
+            ],
+            "line": 253,
+            "pattern": "const clean = text.replace(REFERENCE_PLACEHOLDER_RE, '')",
+            "present": true
+          },
+          "ref": "runtime.ts:252-254"
+        }
+      ],
+      "verdict": "fail"
+    },
+    {
+      "behavior": "mixed image/file+text paste preserves both",
+      "candidate_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              204
+            ],
+            "line": 204,
+            "pattern": "and_then(|item| item.text())",
+            "present": true
+          },
+          "ref": "composer_view.rs:15-19,203-206"
+        },
+        {
+          "fact": {
+            "line": null,
+            "pattern": "PasteFiles/PasteImages event",
+            "present": false
+          },
+          "ref": "input_bar.rs:477-496"
+        }
+      ],
+      "defect": "D5",
+      "oracle_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              347
+            ],
+            "line": 347,
+            "pattern": "const { files, directories } = clipboardFiles(clipboardData)",
+            "present": true
+          },
+          "ref": "keymap.ts:342-358"
+        },
+        {
+          "fact": {
+            "all_matching_lines": [
+              348
+            ],
+            "line": 348,
+            "pattern": "handlers.intakeFiles(files, directories.size === 0 ? undefined : directories)",
+            "present": true
+          },
+          "ref": "keymap.ts:347-356"
+        }
+      ],
+      "verdict": "fail"
+    },
+    {
+      "behavior": "accepted ordinary submission clears committed draft while preserving pure suffix",
+      "candidate_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              13515
+            ],
+            "line": 13515,
+            "pattern": "if admitted && this.composer_draft_text(cx) == draft_text",
+            "present": true
+          },
+          "ref": "main.rs:13515-13523"
+        }
+      ],
+      "defect": "D2",
+      "oracle_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              211
+            ],
+            "line": 211,
+            "pattern": "const effects: InputEffect[] = ev.ok ? [{ type: 'commit-draft', retainSuffixOf: null }] : []",
+            "present": true
+          },
+          "ref": "machine.ts:205-216"
+        },
+        {
+          "fact": {
+            "all_matching_lines": [
+              807
+            ],
+            "line": 807,
+            "pattern": "clearCommittedDraft",
+            "present": true
+          },
+          "ref": "facade.ts:801-814"
+        }
+      ],
+      "verdict": "fail"
+    },
+    {
+      "behavior": "command transaction uses submitting phase, attachments, and clears only after success",
+      "candidate_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              12147
+            ],
+            "line": 12147,
+            "pattern": "session.command(line).await",
+            "present": true
+          },
+          "ref": "main.rs:12134-12154"
+        },
+        {
+          "fact": {
+            "line": null,
+            "pattern": "InputPhase in execute_command_line",
+            "present": false
+          },
+          "ref": "main.rs:12134-12154"
+        },
+        {
+          "fact": {
+            "line": 12141,
+            "pattern": "clear before await",
+            "present": true
+          },
+          "ref": "main.rs:12141-before-12147"
+        }
+      ],
+      "defect": "D4",
+      "oracle_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              143,
+              164
+            ],
+            "line": 143,
+            "pattern": "this.phase = 'submitting'",
+            "present": true
+          },
+          "ref": "machine.ts:138-145"
+        },
+        {
+          "fact": {
+            "all_matching_lines": [
+              193
+            ],
+            "line": 193,
+            "pattern": "const effects: InputEffect[] = [{ type: 'commit-draft', retainSuffixOf: flight.attempt.draftSnapshot }]",
+            "present": true
+          },
+          "ref": "machine.ts:185-203"
+        },
+        {
+          "fact": {
+            "all_matching_lines": [
+              926
+            ],
+            "line": 926,
+            "pattern": "claim.submit(args, this.deps.actx, attachments)",
+            "present": true
+          },
+          "ref": "facade.ts:911-950"
+        }
+      ],
+      "verdict": "fail"
+    },
+    {
+      "behavior": "per-session drafts survive switch/reload",
+      "candidate_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              18890
+            ],
+            "line": 18890,
+            "pattern": "draft_rev: 0",
+            "present": true
+          },
+          "ref": "main.rs:18889-18890"
+        },
+        {
+          "fact": {
+            "line": null,
+            "pattern": "u125a/create_conversation_store/read_conversation_draft integration",
+            "present": false
+          },
+          "ref": "main.rs"
+        }
+      ],
+      "defect": "D6",
+      "oracle_facts": [
+        {
+          "fact": {
+            "all_matching_lines": [
+              25
+            ],
+            "line": 25,
+            "pattern": "persist: CONVERSATION_STORE_KEY",
+            "present": true
+          },
+          "ref": "stores.ts:22-35,43-55"
+        },
+        {
+          "fact": {
+            "all_matching_lines": [
+              26
+            ],
+            "line": 26,
+            "pattern": "bindDraftPersistence(actions.setDraft)",
+            "present": true
+          },
+          "ref": "DefaultConversationViews.tsx:25-30"
+        },
+        {
+          "fact": {
+            "all_matching_lines": [
+              977
+            ],
+            "line": 977,
+            "pattern": "this.persistDraft?.(draft)",
+            "present": true
+          },
+          "ref": "facade.ts:346-349,726-731,974-978"
+        }
+      ],
+      "verdict": "fail"
+    }
+  ]
+}

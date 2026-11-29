@@ -1,0 +1,59 @@
+1216:     /// Serve one socket-backed HTTP exchange through the oracle's dispatch
+1217:     /// pipeline: exact then longest-prefix match, then the fallback seat,
+1218:     /// admission through the authorization hooks, and method enforcement for
+1219:     /// resource routes. The socket owner supplies the already-read body and
+1220:     /// the connection's liveness facts; streaming and upgrades stay with that
+1221:     /// owner. Oracle: the request listener in
+1222:     /// `packages/host/webserver/src/index.ts`.
+1223:     pub async fn serve_http(&self, request: WebResourceRequest) -> WebResponse {
+1224:         let request_hooks = self
+1225:             .tables
+1226:             .lock()
+1227:             .expect("webserver route mutex poisoned")
+1228:             .request_hooks
+1229:             .clone();
+1230:         for (_, hook) in request_hooks {
+1231:             if let Some(response) = hook(request.clone()).await {
+1232:                 return response;
+1233:             }
+1234:         }
+1235:         let pathname = url_pathname(&request.url);
+1236:         let Some(responder) = self.responder_for(&pathname) else {
+1237:             return WebResponse::empty(404);
+1238:         };
+1239:         let auth_request = WebAuthRequest {
+1240:             headers: request.headers.clone(),
+1241:             method: Some(request.method.clone()),
+1242:             url: request.url.clone(),
+1243:             transport: WebTransport::Http,
+1244:             signal: request.signal.clone(),
+1245:             socket_destroyed: false,
+1246:         };
+1247:         match self.authorize(&auth_request, &responder.auth) {
+1248:             WebAdmission::Deny { status } => {
+1249:                 let body = match status {
+1250:                     401 => "unauthorized",
+1251:                     503 => "authentication unavailable",
+1252:                     _ => "forbidden",
+1253:                 };
+1254:                 WebResponse::new(status, body.as_bytes().to_vec())
+1255:                     .header("cache-control", "no-store")
+1256:             }
+1257:             WebAdmission::Allow { peer } => {
+1258:                 let handler_style = self
+1259:                     .tables
+1260:                     .lock()
+1261:                     .expect("webserver route mutex poisoned")
+1262:                     .handler_routes
+1263:                     .contains(&(responder.kind, responder.path.clone()));
+1264:                 if !handler_style && request.method != "GET" && request.method != "HEAD" {
+1265:                     return WebResponse::empty(405).header("allow", "GET, HEAD");
+1266:                 }
+1267:                 let mut response = (responder.resource)(request.clone(), peer).await;
+1268:                 if request.method == "HEAD" {
+1269:                     response.body.clear();
+1270:                 }
+1271:                 response
+1272:             }
+1273:         }
+1274:     }

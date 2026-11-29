@@ -1,0 +1,73 @@
+[
+  {
+    "classification": "still residual at central4265; unchanged from fleet56; new regression relative to fleet45",
+    "exact_candidate_evidence": [
+      "rust/apps/dsh-gpui/src/main.rs:3330-3460 opens the host $events stream and forwards ordinary emits only as HostEvent method $events",
+      "rust/apps/dsh-gpui/src/main.rs:7087-7152 handles $events for model/settings/goal/plugin/web/credentials invalidation but has no api-session/* branch",
+      "git grep -E \"api-session/status|handle_session_status\" 4265dcae... -- rust/apps/dsh-gpui/src has no matches (static/negative-grep-status-consumer.txt)",
+      "rust/apps/dsh-gpui/src/remote.rs:1689-1800 starts/consumes only the session/control projection stream",
+      "rust/crates/api/session-controller/src/units/u003/manager.rs:847-862 implements handle_session_status, but no app caller exists",
+      "manager.rs:742-762 handles session/control frames only as projection values and never calls handle_running",
+      "manager.rs:573-580 can apply summary.running only from list state; manager.rs:901-902 starts refresh on connection generation, so later live agent/status transitions are still not relayed",
+      "central4265 projection_publication.rs:214-216 says ownership of agent/running facts remains in the wrapped runtime adapter; the post-fleet56 title projection does not supply running",
+      "main.rs:18775-18812 reads snapshot.running and main.rs:18904 places it into InputBarFacts; because the running bit is never relayed live, input_bar.rs:175 cannot derive primary_stops",
+      "runtime streaming screenshot saturated-stop count=0; click screen [1258, 960], window-relative [1098, 770], RGB [179, 200, 245], inside pale control=True; pale control bbox [1084, 748, 1115, 779] center [1099.5, 763.6016042780749]",
+      "durable outcome: turn_start_count=1, turn_end_count=0, assistant_interrupted=False, queue_removed=False, queued_user_message=False, turn2_started=False, elapsed_after_click=8.526s"
+    ],
+    "fleet45_overlap": "new regression since fleet45: fleet45 live streaming Stop click, queue preservation, and UI reset passed, and fleet45 remote.rs forwarded api-session/status; central4265 still does not",
+    "fleet56_overlap": "still residual; every listed relevant GPUI/controller/input/cancel file is byte-identical to fleet56 and git diff --name-only has no rust/apps/dsh-gpui changes",
+    "id": "SCC-2",
+    "oracle_refs": [
+      "packages/api/session-controller/src/client/index.ts:127-128 subscribes api-session/status and calls sessions.handleSessionStatus",
+      "packages/api/session-controller/src/index.ts:210-212 emits api-session/status from agent/status",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376 derives primaryStops from running",
+      "InputBar.tsx:395-398 invokes stopAction when primaryStops"
+    ],
+    "runtime_reproduction": [
+      "Launch exact verified dsh-gpui in an isolated profile.",
+      "Submit STOPTEST primary prompt and wait for streaming model output.",
+      "Submit STOPTEST queued prompt; it is durably inserted at seq16.",
+      "Observe the composer primary control remains a pale up-arrow Send circle rather than saturated square Stop.",
+      "Click the only circular control at screen [1258, 960] / window-relative [1098, 770].",
+      "Actual: output continues after the click; no turn/end or interrupted assistant event through final collection 8.526s later; turn2 never starts; queue remains unconsumed. Expected: Stop control, turn1 aborted/user, queued turn starts, then composer resets idle."
+    ],
+    "severity": "critical user-visible cancellation regression",
+    "status": "open",
+    "title": "GPUI never receives api-session/status, so a streaming composer stays in idle-send state and exposes no operative Stop control",
+    "validation": "proven live at exact candidate and statically tied to missing oracle api-session/status forwarding; no alternate central4265 running-bit relay exists"
+  },
+  {
+    "classification": "residual",
+    "exact_candidate_evidence": [
+      "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55-74 ports oracle promptError copy",
+      "git grep -E \"prompt_error|promptError|PromptErrorToastMachine|prompt_error_text\" 4265dcae... -- rust/apps has no matches",
+      "rust/crates/api/session-controller/src/units/u003/session.rs:625-631 correctly stores prompt_error op Stop; session.rs:137,401 expose it, but GPUI never consumes it",
+      "rust/apps/dsh-gpui/src/main.rs:13536-13540 stores cancellation failure in runtime.error",
+      "rust/apps/dsh-gpui/src/main.rs:18925-18926 hardcodes InputBarFacts notice/toast to None",
+      "rust/apps/dsh-gpui/src/main.rs:19935-19941 appends runtime.error as transcript Row::Error",
+      "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129 Display formats code: message, reverse of oracle message (code)"
+    ],
+    "fleet45_overlap": "residual from fleet45/fleet56; central4265 post-fleet56 error-layout/session-title work did not touch this routing surface",
+    "fleet56_overlap": "still residual; relevant files are byte-identical to fleet56 and rust/apps still has no prompt_error consumer",
+    "id": "SCC-1",
+    "oracle_refs": [
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71 reads session.promptError",
+      "InputBar.tsx:131-141 derives toast copy including writer-held recovery copy and ordinary message (code)",
+      "InputBar.tsx:439-447 renders keyed Toast",
+      "packages/client/ui-conversation/src/client/apply.ts:262-266 swallows cancel rejection because promptError is the surface",
+      "packages/client/ui-conversation/src/client/service.ts:553-558 documents queue preservation and promptError failure surfacing",
+      "packages/api/session-controller/src/client/sessions/session.ts:371-388 stores stop failure in promptError"
+    ],
+    "reproduction": [
+      "Start a live ordinary GPUI session turn.",
+      "Force cancellation failure/rejection at the host/object layer (for example writer-held/session-in-use or an injected cancellation error).",
+      "Click the composer Stop control in a build where it is exposed.",
+      "Oracle expected: transient composer toast uses promptError copy; writer-held uses localized session-in-use recovery copy; no shell-created transcript error row.",
+      "Candidate actual by exact-source routing: failure goes to runtime.error, appears as transcript Row::Error in code: message order, and cannot appear as a composer toast because facts always pass toast: None."
+    ],
+    "severity": "user-visible failure-reporting defect",
+    "status": "open",
+    "title": "Stop/cancel failures still bypass the InputBar promptError toast and are rendered as shell transcript error rows with reversed copy",
+    "validation": "proven statically at exact candidate; live runtime in this lane could not reach cancellation because SCC-2 prevents Stop exposure, so this defect concerns the independent failure branch"
+  }
+]

@@ -1,0 +1,33 @@
+# Exact command/evidence capture for lane workspace-rows-icons-visual (times UTC)
+# Candidate 4265dcaee0524760e053106a80a1dab890e3831f / fleet57
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-rows-icons-visual
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+python3 - <<'PY'
+# wrote exact candidate blobs with:
+# git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-workspace/src/units/u165c/view.rs
+# git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/ui-prelude/src/generated/icons.rs
+# git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-workspace/src/units/u163b/styles.rs
+# copied oracle files from clean oracle checkout /Users/devin/repos/deepseek-harness at HEAD
+# wrote binary-verification.json with sha256/size/mtime for /Users/devin/dsh-fleet57-runtime/dsh and dsh-gpui
+PY
+
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 4265dcaee0524760e053106a80a1dab890e3831f^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-workspace rust/crates/ui-prelude/src/generated/icons.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-workspace/src/units/u165c/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/ui-prelude/src/generated/icons.rs
+
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-rows-icons-visual
+python3 compare_icons.py > icon-artwork-comparison.txt
+python3 static_compare.py > static_compare_stdout.json
+python3 runtime_validate.py > logs/runtime-driver.stdout.log 2> logs/runtime-driver.stderr.log
+# runtime_validate.py verifies manifest hashes, waits for mkdir /tmp/dsh57-runtime-lock without stealing it,
+# writes owner and pid inside the lock, seeds isolated HOME/project/workspace through dsh desktop-host,
+# launches dsh-gpui, captures row screenshots, terminates its process tree, removes temp state, and releases the lock.
+python3 - <<'PY'  # wrote runtime-visual-assessment.json after runtime_validate.py exited 2 with blocked-lock
+PY
+python3 finalize.py  # wrote result.json, evidence.md, runtime-lock-observations.log, artifact-inventory.json
+# runtime_validate.py exited 2 at 2026-11-29T13:58:23Z after a 600s /tmp/dsh57-runtime-lock acquisition timeout;
+# it never launched dsh/dsh-gpui, never stole the lock, and left no lane temp root.

@@ -1,0 +1,15 @@
+Exact validation commands (run from artifact directory unless noted):
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/attachment-picker-chips
+2. ls -l /Users/devin/dsh-fleet57-runtime/build-manifest.json && sed -n '1,220p' /Users/devin/dsh-fleet57-runtime/build-manifest.json
+3. git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4265dcaee0524760e053106a80a1dab890e3831f
+4. git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H%n%ct%n%cI%n%s' 4265dcaee0524760e053106a80a1dab890e3831f
+5. shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui (plus stat/ls size/mtime)
+6. git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/file-upload rust/crates/client/ui-attachment rust/crates/client/ui-conversation rust/crates/api/session-controller
+7. ./extract_exact_sources.sh
+8. python3 static_compare.py
+9. git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=0 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f (machine-scanned by embedded Python for lane terms; output in diff-lane-term-analysis.json)
+10. git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'FilePickerFace|bind_file_picker|pick_files|prompt_for_paths' 4265dcaee0524760e053106a80a1dab890e3831f -- '*.rs'
+11. python3 run_runtime.py (fresh binary verification, then serialized lock wait/launch probe; exact outcome in runtime-results.json)
+No product source was edited, no branch was switched, no commit/push/PR occurred, and no dependency/build/test suite was run.
+
+Additional runtime serialization operations: repeated mkdir-lock wait attempts never acquired /tmp/dsh57-runtime-lock; the lane stopped only its own waiting run_runtime.py process, never killed another lane, manually removed /tmp/dsh57-attachment-picker-runtime, and wrote runtime-results.json as blocked-shared-runtime-lock-active. Binary hashes/mtimes were refreshed in binary-verification.json at 2026-11-29T13:59:34.783063Z.

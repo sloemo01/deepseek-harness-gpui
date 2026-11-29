@@ -1,0 +1,19 @@
+# Exact command/evidence log for fleet57 stats-pills-elapsed-residual
+# All Rust source inspection used git show 4265dcaee0524760e053106a80a1dab890e3831f:<path>; the mutable parent checkout was never switched or edited.
+2026-11-29T13:45:45Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/stats-pills-elapsed-residual
+2026-11-29T13:45:50Z python3 - <<'PY'  # read /Users/devin/dsh-fleet57-runtime/build-manifest.json; candidate_commit 4265dcaee0524760e053106a80a1dab890e3831f, build_exit 0, built_at 2026-11-29T13:44:49.602918+00:00
+2026-11-29T13:45:55Z shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui; stat -f '%N %m %Sm %z' ...  # paths initially corrected to release/ before binary verification
+2026-11-29T13:45:58Z cp/adapt lane-local fleet56 probe harness into this artifact directory; constants changed only for fleet57 paths, /tmp/dsh57-runtime-lock, /tmp/dsh57-stats-pills-runtime, manifest path, and exact candidate; no product source mutation
+2026-11-29T13:46:05Z cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/stats-pills-elapsed-residual && python3 mechanical_compare.py > mechanical_compare.stdout.json 2> mechanical_compare.stderr.log
+2026-11-29T13:46:10Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx $ART/oracle_probe.ts > $ART/oracle-probe.json 2> $ART/oracle-probe.stderr.log
+2026-11-29T13:46:10Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx $ART/oracle_projection_probe.ts > $ART/oracle-projection-probe.json 2> $ART/oracle-projection-probe.stderr.log
+2026-11-29T13:46:10Z python3 projection_compare.py > projection_compare.stdout.json 2> projection_compare.stderr.log
+2026-11-29T13:46:28Z python3 driver/runtime_validate.py 600 > runtime-driver.stdout.json 2> runtime-driver.stderr.log  # binary verification passed before any lock/launch attempt
+2026-11-29T13:48:10Z python3 generate_static_artifacts.py > generate_static_artifacts.stdout.json 2> generate_static_artifacts.stderr.log  # exact git-show blob/snippet/symbol/oracle/native comparisons
+2026-11-29T13:49:01Z python3 - <<'PY'  # wrote logs/binary-verification-detail.json; dsh-gpui sha256 7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0, size 60595840, exact candidate
+2026-11-29T13:49:20Z git diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f --stat  # saved as fleet56-to-candidate-overall-diffstat.txt by generator
+2026-11-29T13:50:30Z python3 post-fleet56 impact inspection; wrote post-fleet56-change-impact.json proving Web browser_transcript changes do not reach native GPUI StatsPills fallback
+2026-11-29T13:52:09Z observed /tmp/dsh57-runtime-lock owner transitions recorded in logs/runtime-lock-observations.jsonl; no lock stealing or removal by this lane
+2026-11-29T13:56:28Z driver/runtime_validate.py ended blocked-runtime-lock after 600 seconds; no dsh/dsh-gpui process launched; /tmp/dsh57-stats-pills-runtime absent
+2026-11-29T13:56:43Z python3 finalize_results.py > finalize_results.stdout.json 2> finalize_results.stderr.log
+2026-11-29T13:57:00Z python3 artifact JSON validator refresh; artifact-validation.json invalid_json=[]

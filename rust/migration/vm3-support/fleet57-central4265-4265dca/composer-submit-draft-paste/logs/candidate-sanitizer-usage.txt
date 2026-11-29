@@ -1,0 +1,8 @@
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:22:fn sanitize_external_text(text: &str) -> String {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:551:        let clean = sanitize_external_text(text);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:583:        let clean = sanitize_external_text(text);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:599:        let clean = sanitize_external_text(text);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:613:        self.replace_text(span, &sanitize_external_text(text))
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:817:                Self::push_text_node(&mut self.nodes, sanitize_external_text(&text));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:843:            Self::push_text_node(&mut self.nodes, sanitize_external_text(&text));
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:894:        assert_eq!(sanitize_external_text("a\u{fffc}\u{e100}b"), "ab");

@@ -1,0 +1,679 @@
+{
+  "generated_at": "2026-11-29T14:21:10.324625+00:00",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "post_candidate_central_at_launch": "4265dcaee",
+  "runtime_manifest": "ARTIFACT-ROOT-NOT-RUNTIME/rust/migration/vm3-support/fleet57-central4265-4265dca",
+  "workflow_run": "wfr-65c8b445859842dab109a4fcbec6e1fe",
+  "lane_count": 40,
+  "status_counts": {
+    "fail": 40
+  },
+  "defect_total": 327,
+  "lanes": [
+    {
+      "lane": "attachment-paste-drop-residual",
+      "status": "fail",
+      "defect_count": 10,
+      "summary": "FAIL: exact static candidate/oracle comparison finds the same 10 residual defects at 4265dcae. Focused clipboard paste still ignores images/files/directories; document paste routing and native document-wide drop overlay are unwired; path-reference classification/directories, refusal pinning/failure reasons, image publication durability/dedup integrity, horizontal rail-wheel behavior, busy-drop gating, and durable echo file references remain wrong. All lane-bearing Rust files are byte-identical to fleet56 central7119 and the post-fleet56 diff contains no semantic attachment/paste/drop/upload change. Fresh exact binaries hash-verified; GUI interaction was blocked by another fleet57 lane owning the mandated runtime lock.",
+      "artifact_dir": "attachment-paste-drop-residual",
+      "binary_built_at": "",
+      "generated_at": "2026-11-29T13:51:33.699412Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "AP-1",
+        "AP-2",
+        "AP-3",
+        "AP-4",
+        "AP-5",
+        "AP-6",
+        "AP-7",
+        "AP-8",
+        "AP-9",
+        "AP-10"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "attachment-picker-chips",
+      "status": "fail",
+      "defect_count": 11,
+      "summary": "Fail: all 11 fleet56 attachment picker/chip/upload-admission defects remain residual at exact 4265dcae. Exact candidate comparison shows every lane-relevant Rust file and behavior-bearing GPUI attachment block byte-identical to fleet56; the only focused Rust delta is a session-title projection test expectation. No File picker row/binding, pathful files upload instead of references, directories vanish, removal does not cancel, refusal/access/concurrency/live-admission gates remain incorrect. Fresh manifest binaries were hash/size/mtime-verified, but GUI runtime was blocked by the continuously owned fleet lock; no stale binary or process was launched.",
+      "artifact_dir": "attachment-picker-chips",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "bash-foreground-env-cwd",
+      "status": "fail",
+      "defect_count": 5,
+      "summary": "FAIL: all five foreground-bash lane defects remain present at exact candidate 4265dcae. Exact runtime confirms the post-fleet56 Bash request-schema fix: promotion timeout prose, run_in_background prose, initial conditional presence, and no model-visible top-level additionalProperties. Runtime also confirms the residual environment and spill defects: only DSH_HOME/DSH_SESSION_ID/DSH_SHELL appeared, while profile/install/Node facts were absent, and truncated output ended with full output: (unavailable). Static exact-source evidence shows CWD projection/ensure remains disconnected, output exitCode remains number|null rather than integer|null, registration is not dynamic across jobs load/unload, and null exitCode renders as 0 rather than null.",
+      "artifact_dir": "bash-foreground-env-cwd",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T14:12:19.102751Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "bash-jobs-lifecycle-residual",
+      "status": "fail",
+      "defect_count": 12,
+      "summary": "Fail: fresh runtime confirms production headless exposes no tools and controlled desktop background-job starts fail JOB_OWNER_NOT_LIVE; schema is partially fixed but 12 lifecycle defects remain counted.",
+      "artifact_dir": "bash-jobs-lifecycle-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "choose-workspace-picker",
+      "status": "fail",
+      "defect_count": 19,
+      "summary": "Exact-source and runtime revalidation at central 4265dcae finds all 19 workspace-picker defects still residual. Mechanical proof shows the post-fleet56 central changes do not touch this lane: all 11 tracked workspace-picker behavior blobs, including main.rs and input_bar.rs, are byte-identical to fleet56; the main.rs diff has zero hunks and zero workspace/picker lines. Runtime with hash-verified binaries confirms the chip opens the picker, hover fill is absent, outside click leaves the picker byte-identically open, the search placeholder is blank, and composer/picker geometry is wrong while the plus footer is visible. Nine narrow static behavior slices pass. No new candidate-specific defect was proven.",
+      "artifact_dir": "choose-workspace-picker",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T14:01:44.489171Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "outside-click-and-focus-restoration",
+        "composer-trigger-toggles-closed-while-open",
+        "empty-list-auto-plus-and-loading-missing",
+        "add-flow-busy-and-error-contract-missing",
+        "search-placeholder-and-initial-focus-wrong",
+        "search-keyboard-contract-missing",
+        "query-not-reset-when-search-hides",
+        "default-workspace-title-not-localized",
+        "fuzzy-search-semantics-diverge",
+        "popover-placement-width-not-anchored-or-clamped",
+        "search-footer-no-results-geometry-mismatch",
+        "choice-row-icon-check-suffix-geometry-mismatch",
+        "workspace-chip-hover-fill-missing",
+        "agent-preset-outside-hero-workspace-row",
+        "blank-composer-workspace-trigger-posture-missing",
+        "open-picker-not-live-to-workspace-changes",
+        "pending-workspace-pick-never-settles",
+        "workspace-chip-loading-cwd-fallback-missing",
+        "plus-action-not-in-arrow-navigation"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "commands-catalog-residual",
+      "status": "fail",
+      "defect_count": 1,
+      "summary": "Fresh exact-candidate runtime `commands/list` returned HTTP 200 with `result.ok=true` (no 404), but exact oracle equality is `false`: actual names are `['export', 'feedback', 'permission']`; preset-scoped `compact`, `goal`, and `plan` are missing.",
+      "artifact_dir": "commands-catalog-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T14:07:36.273833Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "commands-list-catalog-mismatch"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "commands-compact-export-feedback-residual",
+      "status": "fail",
+      "defect_count": 8,
+      "summary": "Exact runtime validation at 4265dcae found 8 compact/export/feedback defects. Compact oracle pass=False; feedback durable pass=False; desktop export 401/401; authenticated browser export 500/500. Static unmatched/download/menu/archive defects remain.",
+      "artifact_dir": "commands-compact-export-feedback-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:55:29.216610Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "commands-goal-plan-permission-residual",
+      "status": "fail",
+      "defect_count": 5,
+      "summary": "Fail: all five fleet56 goal/plan/permission lane defects remain residual at exact candidate 4265dcae (shallow legacy /goal-/plan agent, missing permissionPresets/set route, U+FEFF whitespace divergence, non-oracle commands/execute-failed error code, commands/list missing live-agent resolution). Post-fleet56 lane-relevant changes were mechanically inspected and do not alter the decisive blocks. Runtime was not launched because the serialized lock stayed foreign-owned; fail verdict is static/decisive.",
+      "artifact_dir": "commands-goal-plan-permission-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:52:04.510689Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "GPPR-F57-001",
+        "GPPR-F57-002",
+        "GPPR-F57-003",
+        "GPPR-F57-004",
+        "GPPR-F57-005"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "composer-icons-geometry-residual",
+      "status": "fail",
+      "defect_count": 12,
+      "summary": "FAIL: exact candidate 4265dcae still has all 12 composer icon/geometry/model/mode-row defects. The post-fleet56 central delta changes no direct native-GPUI composer implementation object; all 11 tracked objects and focused defect-bearing regions are byte-identical to fleet56 central7119. Exact-candidate runtime evidence visually confirms the split hero mode row and leading model glyph at normal width; 13 prior fixes remain passing.",
+      "artifact_dir": "composer-icons-geometry-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T14:04:50.330092Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "defect-sending-progress-cursor-residual",
+        "defect-spinner-reduced-motion-residual",
+        "defect-compact-row-gap-container-residual",
+        "defect-empty-hero-dock-height",
+        "defect-claim-hint-placement",
+        "defect-plan-seat-unwired",
+        "defect-hero-agent-preset-row-split",
+        "defect-control-row-model-compaction-not-driven",
+        "defect-permission-compact-hardcoded-off",
+        "defect-model-trigger-icon-seat-visible-always-present",
+        "defect-stop-glyph-wrong-asset",
+        "defect-stop-primary-keepfocus-regression"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "composer-submit-draft-paste",
+      "status": "fail",
+      "defect_count": 6,
+      "summary": "FAIL: six composer submission/draft/paste defects remain residual at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f. The post-fleet56 lane-file delta contains no composer submit/paste/draft logic change; exact static candidate/oracle evidence is conclusive. Runtime GUI interaction was blocked by the shared /tmp/dsh57-runtime-lock. The probe attempted mkdir acquisition for 45 seconds; see runtime-results.json for exact start and logs/runtime-actions.jsonl for timeout. Static-phase owner evidence: lane=file-rwe-tools-residual; pid=91684; acquired_at=2026-11-29T13:45:42.362089Z. This lane never acquired, launched, removed, or stole the lock. Exact candidate static source evidence remains conclusive for the listed defects.",
+      "artifact_dir": "composer-submit-draft-paste",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "composer-submit-draft-paste-D1",
+        "composer-submit-draft-paste-D2",
+        "composer-submit-draft-paste-D3",
+        "composer-submit-draft-paste-D4",
+        "composer-submit-draft-paste-D5",
+        "composer-submit-draft-paste-D6"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "double-escape-cancel-residual",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "Fresh exact-candidate runtime and static validation confirm the critical regression first isolated in fleet55 and residual through fleet56 remains residual: production native GPUI has no wired double-Escape cancellation path. Escape presses 240.963 ms apart inside the oracle interval and an expiry/rearm triple-press probe left active turn 1 without turn/end or interruption. The orphan u121c stop files remain uncompiled and still mismatch volatile timing, watcher release, and generation identity even if wired. Fleet45 R1/R2/R3/R6 remain stale/subsumed; R4 remains residual in native GPUI (with only a partial standalone-Web catalog change) and R5 remains residual.",
+      "artifact_dir": "double-escape-cancel-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "file-glob-grep-tools-residual",
+      "status": "fail",
+      "defect_count": 10,
+      "summary": "Exact static revalidation at 4265dcae shows all 10 glob/grep defects residual: production still uses the legacy JS mirror without subprocess/presentationMeta/post-execute bridging; native glob/grep remains unregistered and algorithmically non-equivalent; GPUI search cards remain simplified; worktree access coordination/cancellation remains bypassed. Post-fleet56 changes in this lane are sandbox-policy/remote-connection adjacent and do not repair any defect. Runtime probe verified the exact binary but was blocked before launch because another fleet lane held /tmp/dsh57-runtime-lock.",
+      "artifact_dir": "file-glob-grep-tools-residual",
+      "binary_built_at": "",
+      "generated_at": "2026-11-29T13:51:29.505792Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "D5",
+        "D6",
+        "D7",
+        "D8",
+        "D9",
+        "D10"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "file-rwe-tools-residual",
+      "status": "fail",
+      "defect_count": 5,
+      "summary": "FAIL: exact serialized runtime plus static oracle comparison found five counted residual/newly visible RWE defects at 4265dcae. The fleet56 sandbox-schema and sandboxPolicy execution defects are fixed: write/edit now advertise escalation fields, mutate probe.py exactly, and escalation reaches approval/asked. However the desktop system prompt is still empty, all RWE durable result meta is absent because presentation metadata/presenters are dropped, read concurrency metadata is dropped, astral-boundary reads still time out after 300s, and oracle write/edit validation errors lose their coded identity/model-facing text through bridge-transport rewrapping. Big-file streaming and byte-cap footer remain fixed. Adjacent uncounted apply_patch preset drift remains.",
+      "artifact_dir": "file-rwe-tools-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T14:00:36.899878Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "RWE-04",
+        "RWE-03",
+        "RWE-NEW-02",
+        "RWE-NEW-03",
+        "RWE-NEW-05",
+        "RWE-ADJ-01"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "hero-session-list-visual",
+      "status": "fail",
+      "defect_count": 10,
+      "summary": "10 residual visual/behavioral defects; 8 scoped surfaces pass; no relevant fixed defects or new relevant regressions found at exact candidate 4265dcae. Relevant ui-workspace/ui-conversation/ui-agent-preset/dsh-gpui blobs are byte-identical to fleet56 central 71192adb; runtime captures independently reconfirm the visible failures.",
+      "artifact_dir": "hero-session-list-visual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T14:11:12.610291Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "memory-base-light",
+      "status": "fail",
+      "defect_count": 2,
+      "summary": "FAIL: exact-candidate serialized fresh boot startup peak 972.2 MiB; quiescent base 377.1 MiB and light-use peak 377.6 MiB versus the 150 MiB budget. fleet45 MEM-BASE-1 classification=residual; MEM-BASE-2 classification=residual. fleet56 comparison: residual/residual. Quiescent growth 0.1 MiB; cleanup remaining 0.",
+      "artifact_dir": "memory-base-light",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "MEM-BASE-1",
+        "MEM-BASE-2"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "memory-payload-node-attribution",
+      "status": "fail",
+      "defect_count": 3,
+      "summary": "Exact candidate 4265dcae remains failing for node/payload memory attribution. First-launch source payload materialization still uses system node/npm and measured a 968.2 MiB tree RSS peak while writing 633.6 MiB logical payload into DSH_HOME (911.7 MiB isolated with npm cache). Steady memory remains dominated by one persistent Node worker at 205.2 MiB, 55.3% of a 371.0 MiB tree, with no heap bound. The payload materializer and profile-resolution transport are byte-identical to fleet56; candidate changes only removed one remote-connection admission and added sandbox-policy projections, neither of which remediates this lane; the removed remote-connection package is still materialized because the scan is installation-wide. No worker restart loop or meaningful idle leak was observed, and cleanup was clean. The full-report stdout transport regression remains in exact source.",
+      "artifact_dir": "memory-payload-node-attribution",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "DEFECT-1",
+        "DEFECT-2",
+        "DEFECT-3"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "plugin-install-activate-residual",
+      "status": "fail",
+      "defect_count": 19,
+      "summary": "19 defects at exact candidate 4265dcae: all 18 longstanding plugin install/activation defects remain residual and the fleet56 phantom-catalog defect persists as residual. The entire plugin-manager crate, GPUI Plugins composition, operations implementation, ui-plugin-manager, and official catalog are byte-identical to fleet56; post-fleet56 app-boot drift is remote-connection/Bash/agent-plane/subagent work and does not create the concrete HMR service or alter plugin-manager behavior. Discover composition, install log/progress/cancel semantics, target resolution, registry classification/update prechecks, HMR activation, management guards, enable-time validation, generic configuration visibility, package-resolution publication, on-demand optional reporting, and phantom read-aloud/connectors catalog entries remain oracle-incompatible. Runtime probe completed; it decisively confirmed the enabled=false autoactivation defect and durable explicit-disable persistence, while row-enable/management rows were harness-limited as documented.",
+      "artifact_dir": "plugin-install-activate-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T14:06:41.358233Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "plugin-invoke-registry-residual",
+      "status": "fail",
+      "defect_count": 9,
+      "summary": "FAIL: 9 open defects exact-static at 4265dcae. Relevant backend/command runtime/mirror/chat/patch/plugin-manager files are byte-identical to fleet56 or changed only by unrelated remote-connection/sandbox-policy work. Residual defects: missing plugin_manager authorization adapter, command live-Agent authority loss, command-row disclosure drift, Standard apply_patch drift, dropped tool effects and registration facets, missing attachment-store wiring, no post-activation live tool/command mirroring, and lazy session/create causing incomplete first command catalog. Fresh runtime was not launched because the mandated runtime lock stayed owned by other lanes; no unserialized process was started.",
+      "artifact_dir": "plugin-invoke-registry-residual",
+      "binary_built_at": "",
+      "generated_at": "2026-11-29T13:56:34.594527Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "prompt-error-cancel-surface",
+      "status": "fail",
+      "defect_count": 1,
+      "summary": "1 defects recorded in result.json; see lane evidence files.",
+      "artifact_dir": "prompt-error-cancel-surface",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:50:30Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "PE-CANCEL-1"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "right-sidebar-panels-residual",
+      "status": "fail",
+      "defect_count": 10,
+      "summary": "FAIL: exact-candidate validation found 10 residual defects. Browser remains inaccessible in the integrated GPUI right sidebar, has no real web carrier, and cannot satisfy multiple=true; More tools has no registered entries/pin rows; missing-terminal and unknown-kind recovery remain unintegrated; shortcuts mismatch the oracle; guide overflow uses unsafe centering; existing-page guide-close semantics remain wrong. Terminal behavior is changed but still residual: the persistent five-second blank did not reproduce, while transient missing loading state and input/history loss remain, and Cmd-T still creates bash rather than Browser. No fleet45/fleet56 right-sidebar defect was fixed wholesale, and no new lane-relevant defect was identified.",
+      "artifact_dir": "right-sidebar-panels-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T14:11:15Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "RSP57-001",
+        "RSP57-002",
+        "RSP57-003",
+        "RSP57-004",
+        "RSP57-005",
+        "RSP57-006",
+        "RSP57-007",
+        "RSP57-008",
+        "RSP57-009",
+        "RSP57-010"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "right-sidebar-start-cards-residual",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "FAIL: exact candidate 4265dcae still composes only Workspace files -> New terminal -> More tools. Browser order-30 card remains absent, Workspace files shortcut remains hardcoded \u2325\u2318P instead of live desktop-macOS \u2318P, guide overflow centering remains unsafe plain justify_center, and existing Files/Browser page reveal still returns before guide-close logic. All four fleet45/fleet56 scoped defects are residual; no scoped fix or regression was found. The complete guide composition and relevant scoped source regions are byte-identical to fleet56 candidate 71192adb. Runtime GUI confirmation was blocked before launch by the fleet serialization lock, so no runtime screenshot is used as proof.",
+      "artifact_dir": "right-sidebar-start-cards-residual",
+      "binary_built_at": "",
+      "generated_at": "2026-11-29T13:54:00Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "D1-browser-card-missing",
+        "D2-shortcut-chip-hardcoded-web-binding",
+        "D3-unsafe-overflow-centering",
+        "D4-existing-files-page-leaves-guide-open"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "runtime-smoke-version-preview",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "FAIL: exact candidate boots/paints cleanly, reaches backend Ready, creates/reaches the startup workspace-session UI, mounts one atomic Preview Notice, and ordinary dsh version probes exactly match the oracle. RSVP-004 implicit dismissal and RSVP-005 modal mounting remain fixed. Four defects: residual initial clipping (RSVP-001), residual keyboard/underlay containment violation (RSVP-002), residual reduced-motion hardcoding (RSVP-003), and newly measured DSH_RUNTIME_VERSION oracle mismatch (RSVP-006).",
+      "artifact_dir": "runtime-smoke-version-preview",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "RSVP-001",
+        "RSVP-002",
+        "RSVP-003",
+        "RSVP-006"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "settings-chat-effects-popovers",
+      "status": "fail",
+      "defect_count": 19,
+      "summary": "FAIL: exact-candidate static validation at 4265dcae reconfirms all 19 open parity defects. Mechanical oracle comparison still shows 40 rust-only Settings General group-copy diffs and wrong grouped row order. The policy-aware u115a/view.rs renderer remains unwired in production; transcript/collapse/folded-replies are row-only settings, font/link effects remain incomplete, transcript/Enter writes still bypass revision fencing and dependent settings lack oracle-optimistic publication, /permission popupSelect is absent, permission modal/compact/error gaps remain, settings popovers lack oracle semantics, and font families are read-only. The only fleet56-to-fleet57 scoped Rust change is browser_transcript turn/error ordering (+5 lines), which does not affect these defects. Runtime GUI probing was blocked before launch by lock contention after exact binary verification.",
+      "artifact_dir": "settings-chat-effects-popovers",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:59:20Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "slash-catalog-residual",
+      "status": "fail",
+      "defect_count": 10,
+      "summary": "Fail: all 10 GPUI slash-catalog product defects remain residual at exact candidate 4265dcae. Exact immutable-source comparison shows the entire GPUI main.rs, GPUI Cargo.toml, ported u144b/u078a/u141b units, command wire types, and web backend.rs are byte-identical to immediate fleet56 candidate 71192adb; the post-fleet56 central feature changes therefore do not touch this lane's implementation. Exact function-body hashes prove production slash menu/cache/picker/launcher functions are also byte-identical to fleet54. /file and /model contributions, popupSelect integration, definitionId use, correct permission/model/file icons, independent skill groups, frozen composer handling, draft-preserving launcher, per-source stale/loading semantics, and cache invalidation/retry remain absent. Fresh mechanical fuzzysort comparison still mismatches Rust u078a for mdl. Runtime probing was blocked by continuous `/tmp/dsh57-runtime-lock` contention: 12,059 non-stealing mkdir attempts over 300 seconds never acquired the lock, so no process was launched and no stale binary was used.",
+      "artifact_dir": "slash-catalog-residual",
+      "binary_built_at": "",
+      "generated_at": "2026-11-29T13:53:37.594489Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "SLASH-CATALOG-001",
+        "SLASH-CATALOG-002",
+        "SLASH-CATALOG-003",
+        "SLASH-CATALOG-004",
+        "SLASH-CATALOG-005",
+        "SLASH-CATALOG-006",
+        "SLASH-CATALOG-007",
+        "SLASH-CATALOG-008",
+        "SLASH-CATALOG-009",
+        "SLASH-CATALOG-010"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "slash-enter-execution-residual",
+      "status": "fail",
+      "defect_count": 5,
+      "summary": "All five slash Enter behavioral defects from fleet56 remain residual at exact candidate 4265dcae. Focused typed-submit/catalog/dispatch/menu/trigger blocks are byte-identical to fleet56; post-fleet56 deltas in relevant files are remote-connection status/pairing additions that preserve command dispatch composition. EXEC-01 backend commands/execute composition remains fixed. Runtime interaction was blocked by the shared runtime lock and was not needed for the decisive exact-source result.",
+      "artifact_dir": "slash-enter-execution-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:56:14.732072Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "stats-pills-elapsed-residual",
+      "status": "fail",
+      "defect_count": 6,
+      "summary": "FAIL: exact candidate 4265dcae still has 6 counted StatsPills/ContextMeter defects (14 pass/6 fail/4 warning). Four residual fallback/ContextMeter defects and two post-fleet45 StatsPill popover regressions remain; labels, locale copy, duration/token/cache-hit formatting, normal context occupancy, durable sessionStats projection rows, and native cache/context input paths pass. Runtime status blocked-runtime-lock; counted verdict is proven by exact candidate source plus executable oracle/mechanical comparisons.",
+      "artifact_dir": "stats-pills-elapsed-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:56:43.184016Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "stop-click-cancel-residual",
+      "status": "fail",
+      "defect_count": 2,
+      "summary": "2 defects recorded in result.json; see lane evidence files.",
+      "artifact_dir": "stop-click-cancel-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T14:05:20.616168Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "SCC-2",
+        "SCC-1"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "stop-render-oracle-residual",
+      "status": "fail",
+      "defect_count": 6,
+      "summary": "6 defects recorded in result.json; see lane evidence files.",
+      "artifact_dir": "stop-render-oracle-residual",
+      "binary_built_at": "",
+      "generated_at": "",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "DEFECT-1-stop-glyph-geometry-inexact",
+        "DEFECT-2-session-access-denial-not-projected-to-composer",
+        "DEFECT-3-stop-tooltip-missing-stopkeys",
+        "DEFECT-4-no-button-keyboard-or-aria-semantics",
+        "DEFECT-5-escape-stop-shortcut-disconnected-central-regression",
+        "DEFECT-6-stop-mousedown-focus-preservation-regressed"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "streaming-autoscroll-residual",
+      "status": "fail",
+      "defect_count": 6,
+      "summary": "Fail by exact-candidate static oracle comparison at 4265dcae: all six fleet56 streaming/scroll defects remain residual. The decisive files (ui-chat transcript.rs/reasoning.rs, dsh-gpui main.rs) are byte-identical to the fleet56 candidate -- git diff 71192adb..4265dcae produces zero lines for both paths -- and the gpui crate dependency is unchanged at 0.2.2. Re-confirmed at exact candidate line numbers: reasoning running hard-coded false (transcript.rs:1714), assistant streaming discarded in render arm (transcript.rs:2024-2035), ListState::reset on row-count change re-pinning bottom (main.rs:19952-19954), exact-equality pin release without the oracle 25px tolerance (gpui list.rs:509-522), Back-to-bottom visibility requiring visible_range.end < count (main.rs:19979-19987), and click using scroll_to_reveal_item without restoring the bottom-pin sentinel (main.rs:20266-20273). Fleet57 binary hashes match the exact-candidate manifest; runtime not launched because static evidence is decisive and the serialized runtime lock was held by another lane.",
+      "artifact_dir": "streaming-autoscroll-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:52:00+00:00",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "SA-1",
+        "SA-2",
+        "SA-3",
+        "SA-5",
+        "SA-6",
+        "SA-7"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "sync-session-multiclient-residual",
+      "status": "fail",
+      "defect_count": 3,
+      "summary": "fail: 3 residual defects at exact candidate 4265dcae. Exact git-object inspection and mechanical oracle comparison rechecked the post-fleet56 tree rather than copying fleet56 conclusions. SMC-001 duplicate follow publication, SMC-002 cold/live projection token aliasing, SMC-005 control-generation repair ordering, SMC-006 session/events page access, SMC-007 title projection registration, and SMC-008 normalization/invalid-title shape remain fixed. Still residual: native session/follow has no supervised reconnect/failure notification and restart reuses a poisoned stop channel (SMC-003); native control reconnect can deadlock through clear -> mark_dirty -> project_list -> list_snapshot mutex reentry (SMC-004); shipped session/rename bypasses SessionTitleService ownership/supersession (SMC-008). Runtime probes were not run because /tmp/dsh57-runtime-lock remained owned by another fleet57 lane; no stale binary was used.",
+      "artifact_dir": "sync-session-multiclient-residual",
+      "binary_built_at": "",
+      "generated_at": "",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "SMC-003",
+        "SMC-004",
+        "SMC-008"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "sync-terminal-settings-residual",
+      "status": "fail",
+      "defect_count": 11,
+      "summary": "11 defects recorded in result.json; see lane evidence files.",
+      "artifact_dir": "sync-terminal-settings-residual",
+      "binary_built_at": "",
+      "generated_at": "2026-11-29T14:05:42.902312Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "STS-001",
+        "STS-002R",
+        "STS-003",
+        "STS-004",
+        "STS-006",
+        "STS-007",
+        "STS-101",
+        "STS-102",
+        "STS-103",
+        "STS-104",
+        "STS-105"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "terminal-basic-lifecycle-residual",
+      "status": "fail",
+      "defect_count": 13,
+      "summary": "13 defects recorded in result.json; see lane evidence files.",
+      "artifact_dir": "terminal-basic-lifecycle-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:59:02.625497Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "T53-1",
+        "T45-1",
+        "T45-2",
+        "T45-3",
+        "T52-13",
+        "T45-4",
+        "T45-5",
+        "T45-6",
+        "T45-7",
+        "T45-8",
+        "T45-10",
+        "T45-11",
+        "T45-12"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "thinking-rows-residual",
+      "status": "fail",
+      "defect_count": 8,
+      "summary": "FAIL: all 8 fleet56 thinking/running-row defect surfaces remain residual at exact candidate 4265dcae. All seven defect-surface files are byte-identical to the fleet56 candidate (blob-hash proof) and each defect signature was directly re-verified at 4265dcae: hard-coded running=false (transcript.rs:1714), truncate+static shimmer color (reasoning.rs:230-234), manual process_open_rows without fold-generation reset, wall-clock elapsed now_ms, static one-frame whale, unconditional divider without shimmer/tabular numerals, policy-free completed_process_rows, opacity-overlay text_shimmer unused by production rows. D2 remains partially fixed since fleet55. No regressions and no fixes; the only client delta (turn-error row ordering in ui-core browser_transcript.rs) does not intersect this lane. Runtime lock busy (file-rwe-tools-residual pid=91684), never stolen; static evidence decisive.",
+      "artifact_dir": "thinking-rows-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:51:16.062753+00:00",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "D1",
+        "D2",
+        "D3",
+        "D5",
+        "D6",
+        "D7",
+        "D8",
+        "D9"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "tool-rows-residual",
+      "status": "fail",
+      "defect_count": 14,
+      "summary": "Exact central 4265dcae fails tool/activity-row oracle parity: all 14 fleet56 defects remain residual. Every native GPUI tool-row lane implementation file is byte-identical to fleet56 71192adb, and exact 4265dcae mechanical predicates still show flattened nested rows, discarded nested identity, missing hover chevron/running shimmer, whole-row error coloring, mutable expansion keys, absent oracle process/activity composition, no inner disclosure reset, explicit-null/nonzero terminal mishandling, missing single-file/Auto Review suppression, and input-starved ask rows. The post-fleet56 Web/tool-schema/session changes do not touch the GPUI row implementation; runtime interaction was blocked by lock contention, but exact-source evidence is conclusive.",
+      "artifact_dir": "tool-rows-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:54:21.353345Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "upload-gates-retry-residual",
+      "status": "fail",
+      "defect_count": 10,
+      "summary": "Fail: exact-candidate static oracle comparison revalidates 10 residual upload gate, picker, concurrency, retry/stale-progress, cancellation, echo-retirement, prompt-acceptance supersession, cross-session rebind, and reusable-service image-submission defects. rust/apps/dsh-gpui/src/main.rs and all lane-decisive upload files are byte-identical to fleet56; the only support-file delta is unrelated remoteConnection status/pairing in desktop_remote.rs with the owner PeerScope segment unchanged. Owner-local prompt/cancel/upload permission hardcoding remains semantically valid because the GPUI sibling desktop-host invokes as PrincipalKind::Owner; fleet45 D1 remains stale. Runtime GUI probe blocked because /tmp/dsh57-runtime-lock was externally owned at atomic probes; no product process launched and no lock stolen.",
+      "artifact_dir": "upload-gates-retry-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:51:23.104647Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "usage-panel-dismiss-residual",
+      "status": "fail",
+      "defect_count": 4,
+      "summary": "4 defects recorded in result.json; see lane evidence files.",
+      "artifact_dir": "usage-panel-dismiss-residual",
+      "binary_built_at": "",
+      "generated_at": "",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "UP57-D1",
+        "UP57-D2",
+        "UP57-D3",
+        "UP57-D4"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "workspace-ownership-race",
+      "status": "fail",
+      "defect_count": 5,
+      "summary": "5 active ownership/write-handle defects remain residual at exact 4265dcae; all relevant Rust ownership/persistence/controller files are byte-identical to immediate fleet56 baseline 71192ad, and oracle comparison remains mechanically mismatched. Runtime duplicate prevention and abrupt-relaunch blank recovery pass, but cross-process rename still returns session/unavailable instead of oracle session/writer-held. Fleet56 fixed projection token collision remains fixed.",
+      "artifact_dir": "workspace-ownership-race",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T14:02:58Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [
+        "WOR-CAND-001",
+        "WOR-CAND-002",
+        "WOR-CAND-003",
+        "WOR-CAND-004",
+        "WOR-CAND-005"
+      ],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "workspace-relaunch-autoselect",
+      "status": "fail",
+      "defect_count": 10,
+      "summary": "FAIL at exact central 4265dcae. Fresh hash-matched runtime proves the exact oracle-shaped dsh.sessions.current file is still ignored on relaunch: screenshots at backend-ready +2.394s/+9.677s are byte-identical sha256 6e16f9c4e6fb0474fd36a6dd2d644beeab9e8d8dcbabcf9a74ae2beaa5fe2e3b and keep hero New Session active rather than the saved row. No production Rust selection persistence exists; a correct round1 nonblank-row click visibly hydrated the target yet left client-local-storage.json absent before quit. Visible hydration remains fixed/passing in this probe: the durable target log had 16 events and contained the probe, and correct manual row selection visibly showed the persisted user bubble fleet57 relaunch hydration probe alpha plus a Failed row in both rounds. Exact mechanical source comparison shows the whole GPUI main/terminal and ui-core navigation files are byte-identical to fleet56; post-fleet56 commits did not wire this lane. 10 counted residual defects remain; round2 reused the round1 blank, a partial non-fix.",
+      "artifact_dir": "workspace-relaunch-autoselect",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T14:00:54.795991Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "workspace-rows-icons-visual",
+      "status": "fail",
+      "defect_count": 10,
+      "summary": "FAIL: exact-source mechanical comparison at candidate 4265dcae shows 4 passes and 10 residual workspace/session row defects. Relevant ui-workspace/ui-prelude/dsh-gpui-main source is byte-identical to fleet56 and predicates were rerun against exact git blobs. Runtime visual confirmation is blocked/incomplete (blocked-lock); no old binary was used and static exact-source evidence remains conclusive.",
+      "artifact_dir": "workspace-rows-icons-visual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "2026-11-29T13:59:26.938075Z",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    },
+    {
+      "lane": "workspace-search-locale-residual",
+      "status": "fail",
+      "defect_count": 15,
+      "summary": "FAIL: all 15 workspace-search/locale/row-geometry defects remain residual at exact candidate 4265dcae (D5 and D15 changed/partially fixed only relative to fleet45). Lane-relevant Rust sources are byte-identical to fleet56 baseline but were independently re-scanned from git-show extraction. Locale dictionaries are oracle-identical and no renderable raw key is missing, but Unicode input, empty-hint/incomplete/failure/pending integration, noWorkspace, result counts, fallback semantics, nested row fill geometry, Unicode collation/highlighting, ripgrep backend parity, directory states, hardcoded English copy, and refresh row replacement remain defective. Runtime was blocked by serialized lock contention before launch; no screenshots.",
+      "artifact_dir": "workspace-search-locale-residual",
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "generated_at": "",
+      "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "defect_ids": [],
+      "working_at_candidate_count": 0
+    }
+  ]
+}

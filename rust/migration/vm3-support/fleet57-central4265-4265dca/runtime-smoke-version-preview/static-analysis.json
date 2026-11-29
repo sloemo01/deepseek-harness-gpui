@@ -1,0 +1,100 @@
+{
+  "blob_continuity": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "central4265": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+      "changed_since_fleet56": false,
+      "fleet56_central7119": "bd5a11265314dd28a65e25232b4d83d58767f31b"
+    },
+    "rust/apps/dsh/src/config.rs": {
+      "central4265": "a154a4a4e99fa8b63267b17bbb35044799b2b3f7",
+      "changed_since_fleet56": false,
+      "fleet56_central7119": "a154a4a4e99fa8b63267b17bbb35044799b2b3f7"
+    },
+    "rust/apps/dsh/src/main.rs": {
+      "central4265": "b0c2362fbf5326a3a9c59f3c465a3110366a764f",
+      "changed_since_fleet56": false,
+      "fleet56_central7119": "b0c2362fbf5326a3a9c59f3c465a3110366a764f"
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/compatibility.rs": {
+      "central4265": "f9f08d289f3b35dea17fd3905ec11e3796384032",
+      "changed_since_fleet56": false,
+      "fleet56_central7119": "f9f08d289f3b35dea17fd3905ec11e3796384032"
+    },
+    "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs": {
+      "central4265": "8314d096a7ed6bff6a7136769025d188b3df78e9",
+      "changed_since_fleet56": false,
+      "fleet56_central7119": "8314d096a7ed6bff6a7136769025d188b3df78e9"
+    },
+    "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs": {
+      "central4265": "1fde3a9bc706b9fdcc19c23c0e220676d41434b9",
+      "changed_since_fleet56": false,
+      "fleet56_central7119": "1fde3a9bc706b9fdcc19c23c0e220676d41434b9"
+    }
+  },
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "copy_compare": {
+    "welcomeBody": {
+      "exact_literal_match": true,
+      "oracle_exact_literal_present": true,
+      "rust_exact_literal_present": true
+    },
+    "welcomeContinue": {
+      "exact_literal_match": true,
+      "oracle_exact_literal_present": true,
+      "rust_exact_literal_present": true
+    },
+    "welcomeError": {
+      "exact_literal_match": true,
+      "oracle_exact_literal_present": true,
+      "rust_exact_literal_present": true
+    },
+    "welcomeTitle": {
+      "exact_literal_match": true,
+      "oracle_exact_literal_present": true,
+      "rust_exact_literal_present": true
+    }
+  },
+  "generated_at": "2026-11-29T14:10:47.761980Z",
+  "layout": {
+    "oracle_max_height_100": true,
+    "oracle_scroll": true,
+    "oracle_width_600": true,
+    "rust_line_max_w": 245,
+    "rust_line_scroll": 259,
+    "rust_max_h_full": true,
+    "rust_max_w_600": true,
+    "rust_scroll": true
+  },
+  "modal_behavior": {
+    "oracle_escape_owned": true,
+    "oracle_root_inert": true,
+    "oracle_tab_owned": true,
+    "rust_enter_only_focused_button": true,
+    "rust_escape_prevented": true,
+    "rust_keydown_overlay": true,
+    "rust_overlay_occlude": true,
+    "rust_shell_is_visible_use_count": 0,
+    "rust_stop_propagation": true,
+    "rust_tab_focuses_button": true
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "reduced_motion": {
+    "oracle_media_disables_animation": true,
+    "rust_shell_hardcoded_false": true,
+    "rust_shell_line": 8653,
+    "rust_view_has_conditional": true
+  },
+  "version": {
+    "oracle_bin_reads_runtime": true,
+    "oracle_commander_version": true,
+    "oracle_reads_dsh_runtime_version_env": false,
+    "oracle_version": "0.2.3-alpha.2",
+    "oracle_version_source_package_manifest": true,
+    "rust_config_line": 272,
+    "rust_default_version_literal": "0.2.3-alpha.2",
+    "rust_main_line": 50,
+    "rust_reads_dsh_runtime_version_env": true,
+    "rust_shipped_config_version_arm": true,
+    "rust_shipped_main_prints_version": true
+  }
+}

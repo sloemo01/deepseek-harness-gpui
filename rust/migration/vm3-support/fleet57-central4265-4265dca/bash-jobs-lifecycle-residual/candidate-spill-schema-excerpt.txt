@@ -1,0 +1,107 @@
+===== supplementary exact candidate lines =====
+   930	    }
+   931	}
+   932	
+   933	#[derive(Debug)]
+   934	struct NormalizedShellResult {
+   935	    cwd: PathBuf,
+   936	    exit_code: Option<i32>,
+   937	    signal: Option<String>,
+   938	    timed_out: bool,
+   939	    aborted: bool,
+   940	    timeout_ms: u64,
+   941	    stdout_text: String,
+   942	    stdout_truncated: bool,
+   943	    stdout_spill: Option<PathBuf>,
+   944	    stderr_text: String,
+   945	    stderr_truncated: bool,
+   946	    stderr_spill: Option<PathBuf>,
+   947	    sandbox_mode: Option<SandboxMode>,
+   948	    sandbox_denied: bool,
+   949	    sandbox_enforcement: Option<dsh_sandbox_sandbox::units::u110b::Enforcement>,
+   950	    sandbox_runner_failed: bool,
+   951	}
+   952	
+   953	impl NormalizedShellResult {
+   954	    fn from_bash(cwd: PathBuf, result: BashRunResult) -> Self {
+   955	        Self {
+   956	            cwd,
+   957	            exit_code: result.exit_code,
+   958	            signal: result.signal.map(signal_name),
+   959	            timed_out: result.timed_out,
+   960	            aborted: result.aborted,
+   961	            timeout_ms: u64::try_from(result.timeout_ms()).unwrap_or(u64::MAX),
+   962	            stdout_text: result.stdout.text,
+   963	            stdout_truncated: result.stdout.truncated,
+   964	            stdout_spill: None,
+   965	            stderr_text: result.stderr.text,
+   966	            stderr_truncated: result.stderr.truncated,
+   967	            stderr_spill: None,
+   968	            sandbox_mode: result.sandbox.as_ref().map(|sandbox| sandbox.mode),
+   969	            sandbox_denied: result
+   970	                .sandbox
+   971	                .as_ref()
+   972	                .is_some_and(|sandbox| sandbox.denied),
+   973	            sandbox_enforcement: result
+   974	                .sandbox
+   975	                .as_ref()
+   976	                .and_then(|sandbox| sandbox.enforcement),
+   977	            sandbox_runner_failed: result
+   978	                .sandbox
+   979	                .as_ref()
+   980	                .is_some_and(|sandbox| sandbox.runner_failed),
+   981	        }
+   982	    }
+   983	
+   984	    fn from_pwsh(
+   985	        cwd: PathBuf,
+   986	        result: dsh_shell_pwsh_sandbox::units::u109b::ShellRunResult,
+   987	    ) -> Self {
+   988	        Self {
+   989	            cwd,
+   990	            exit_code: result.exit_code,
+   991	            signal: result.signal.map(signal_name),
+   992	            timed_out: result.timed_out,
+   993	            aborted: result.aborted,
+   994	            timeout_ms: result.timeout_ms,
+   995	            stdout_text: result.stdout.text,
+   996	            stdout_truncated: result.stdout.truncated,
+   997	            stdout_spill: result.stdout.spill_path,
+   998	            stderr_text: result.stderr.text,
+   999	            stderr_truncated: result.stderr.truncated,
+  1000	            stderr_spill: result.stderr.spill_path,
+  1001	            sandbox_mode: result.sandbox.as_ref().map(|sandbox| sandbox.mode),
+  1002	            sandbox_denied: result
+  1003	                .sandbox
+  1004	                .as_ref()
+  1005	                .is_some_and(|sandbox| sandbox.denied),
+  1006	            sandbox_enforcement: result
+  1007	                .sandbox
+  1008	                .as_ref()
+  1009	                .and_then(|sandbox| sandbox.enforcement),
+  1010	            sandbox_runner_failed: result
+  1011	                .sandbox
+  1012	                .as_ref()
+  1013	                .is_some_and(|sandbox| sandbox.runner_failed),
+  1014	        }
+  1015	    }
+  1016	
+  1017	    fn stream(text: &str, truncated: bool, spill: Option<&PathBuf>) -> Value {
+  1018	        let mut stream = json!({ "text": text, "truncated": truncated });
+  1019	        if truncated {
+  1020	            stream["spillPath"] = spill
+  1021	                .map(|path| json!(path.to_string_lossy()))
+  1022	                .unwrap_or(Value::Null);
+  1023	            if stream["spillPath"].is_null() {
+  1024	                stream
+  1025	                    .as_object_mut()
+  1026	                    .expect("stream object")
+  1027	                    .remove("spillPath");
+  1028	            }
+  1029	        } else if let Some(path) = spill {
+  1030	            stream["spillPath"] = json!(path.to_string_lossy());
+  1031	        }
+  1032	        stream
+  1033	    }
+  1034	
+  1035	    fn to_value(&self) -> Value {

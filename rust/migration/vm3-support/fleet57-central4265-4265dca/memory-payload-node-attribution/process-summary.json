@@ -1,0 +1,110 @@
+{
+  "classes": {
+    "dsh-gpui": {
+      "first_kb": 37024,
+      "last_kb": 97024,
+      "peak_kb": 97072,
+      "pid_count": 1,
+      "pids": [
+        66949
+      ]
+    },
+    "node-materializer": {
+      "first_kb": 115168,
+      "last_kb": 469232,
+      "peak_kb": 469232,
+      "pid_count": 1,
+      "pids": [
+        66997
+      ]
+    },
+    "dsh-host": {
+      "first_kb": 15536,
+      "last_kb": 72768,
+      "peak_kb": 72768,
+      "pid_count": 1,
+      "pids": [
+        66988
+      ]
+    },
+    "npm-install": {
+      "first_kb": 86384,
+      "last_kb": 618816,
+      "peak_kb": 681328,
+      "pid_count": 1,
+      "pids": [
+        67314
+      ]
+    },
+    "node-worker": {
+      "first_kb": 111504,
+      "last_kb": 210112,
+      "peak_kb": 210128,
+      "pid_count": 1,
+      "pids": [
+        70666
+      ]
+    },
+    "other": {
+      "first_kb": null,
+      "last_kb": null,
+      "peak_kb": 0,
+      "pid_count": 1,
+      "pids": [
+        70893
+      ]
+    }
+  },
+  "worker_restart_observation": {
+    "node_worker_pid_count": 1,
+    "node_worker_pids": [
+      70666
+    ],
+    "simultaneous_node_worker_peak": 1,
+    "simultaneous_node_related_peak": 2
+  },
+  "processes": [
+    {
+      "pid": 66949,
+      "first_seen": "2026-11-29T13:52:22.669331Z",
+      "ppid": 66943,
+      "class": "dsh-gpui",
+      "argv_prefix": "/Users/devin/dsh-fleet57-runtime/dsh-gpui"
+    },
+    {
+      "pid": 66988,
+      "first_seen": "2026-11-29T13:52:23.701226Z",
+      "ppid": 66949,
+      "class": "dsh-host",
+      "argv_prefix": "/Users/devin/dsh-fleet57-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh57-memory-payload-node-attribution-profile/dsh-home/profiles/desktop"
+    },
+    {
+      "pid": 66997,
+      "first_seen": "2026-11-29T13:52:23.701226Z",
+      "ppid": 66988,
+      "class": "node-materializer",
+      "argv_prefix": "node /tmp/dsh57-memory-payload-node-attribution-profile/dsh-home/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh57-memory-payload-node-attribution-profile/dsh-home/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+      "pid": 67314,
+      "first_seen": "2026-11-29T13:52:24.724662Z",
+      "ppid": 66997,
+      "class": "npm-install",
+      "argv_prefix": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.exports@2.0.3 @eslint-community/regexpp@4.12.2 ajv@8.20.0 chokidar@5.0.0 koffi@3.1.1 @babel/code-frame@7.29.7 picomatch@4.0.7 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 undici@8.12.4 @modelcontextprotocol/client@2.2.0 @modelcontextprotocol/core@2.2.0 acorn@8.18.0 birpc@4.2.0 fflate@0.8.3 fuzzysort@4.0.2 diff@9.0.0 turndown@7.2.4 @joplin/turndown-plugin-gfm@1.0.67 tar@7.5.22 commander@15.0.0 p-limit@7.3.3 js-yaml@4.3.2 execa@10.0.1 hosted-git-info@9.0.3 @modelcontextprotocol/server@2.2.0 @standard-schema/spec@1.1.0 @agentclientprotocol/sdk@1.4.0 ws@8.21.3 eventsource-parser@3.1.0 @earendil-works/pi-ai@1.3.0 @opentelemetry/api-logs@0.222.0 @opentelemetry/core@2.11.0 @opentelemetry/resources@2.11.0 @opentelemetry/sdk-logs@0.222.0 got@14.6.6 @opentelemetry/otlp-exporter-base@0.222.0 @opentelemetry/otlp-transformer@0."
+    },
+    {
+      "pid": 70666,
+      "first_seen": "2026-11-29T13:52:45.315468Z",
+      "ppid": 66988,
+      "class": "node-worker",
+      "argv_prefix": "node --import /tmp/dsh57-memory-payload-node-attribution-profile/dsh-home/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const configEvalAnchor = \"/tmp/dsh57-memory-payload-node-attribution-profile/dsh-home/legacy-plugin-payload/d1d6fde956ba7769e3b77646/package.json\";\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\012const writeErr = (...args) => {\\012  try {\\012    process.stderr.write(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ') + '\\n'"
+    },
+    {
+      "pid": 70893,
+      "first_seen": "2026-11-29T13:52:47.403242Z",
+      "ppid": 66988,
+      "class": "other",
+      "argv_prefix": "<defunct>"
+    }
+  ]
+}

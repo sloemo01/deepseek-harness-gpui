@@ -1,0 +1,32 @@
+Exact validation commands run from the lane artifact directory unless otherwise noted. No product source was modified.
+
+# Create isolated artifact directory and inspect fleet57 manifest
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/slash-catalog-residual
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+
+# Verify exact immutable candidate objects and oracle state (read-only git plumbing)
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/Cargo.toml rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-commands rust/crates/util/text-search rust/crates/client/ui-input-trigger rust/crates/interaction/commands/src/units/u007c/types.rs rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain=v1
+
+# Verify runtime binary hashes/sizes against the fleet57 manifest
+python3 - <<'PY'
+# exact implementation is recorded inline in the shell transcript and output in binary-verification.json;
+# it sha256-hashes /Users/devin/dsh-fleet57-runtime/dsh and dsh-gpui without copying them.
+PY
+
+# Exact-source static oracle comparison: extracts immutable blobs with git show, compares function/body and blob hashes,
+# greps integration points, and writes numbered candidate/oracle excerpts.
+python3 validate_static.py > validate-static.stdout 2> validate-static.stderr
+
+# Mechanical oracle fuzzysort vs Rust u078a ranking comparison.
+node compare-textsearch.mjs > textsearch-comparison.stdout 2> textsearch-comparison.stderr
+
+# Serialized backend probe attempt. wait_and_run_runtime.py uses only mkdir /tmp/dsh57-runtime-lock,
+# writes owner/pid while held, never steals the lock, and removes it after validate_runtime.py exits.
+python3 wait_and_run_runtime.py > runtime-attempt.stdout 2> runtime-attempt.stderr
+
+# Final machine-readable result and evidence assembly.
+python3 finalize.py
+python3 generate_evidence.py

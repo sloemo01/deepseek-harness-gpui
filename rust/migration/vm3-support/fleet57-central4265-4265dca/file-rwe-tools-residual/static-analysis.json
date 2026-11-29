@@ -1,0 +1,330 @@
+{
+  "generated_at": "2026-11-29T13:45:53.304675Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "method": "git show exact candidate; oracle working tree pinned at oracle commit; no mutable candidate branch inspection",
+  "files": {
+    "base_patch": {
+      "path": "rust/crates/bundle/base/oracle/cordis.patch.yml",
+      "sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+      "lines": 564
+    },
+    "standard_patch": {
+      "path": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml",
+      "sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+      "lines": 138
+    },
+    "node_worker": {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "sha256": "612dbe4d80dc352a50a4fbcd6a81906e409beb9f0d72d682253d1ced32d57bc9",
+      "lines": 8609
+    },
+    "js_bridge": {
+      "path": "rust/crates/cordis/src/js_bridge/mod.rs",
+      "sha256": "6431f8ef4ab85609886efdfeceaaf6676776bf471b9c9e44bb8f0049b7c62ef2",
+      "lines": 2841
+    },
+    "js_mirror": {
+      "path": "rust/crates/core/tools/src/units/u022a/js_mirror.rs",
+      "sha256": "18b88c4ebf0052e4602ca36c3a16511192b4db495ae2883b3f1ee847ac2ce4da",
+      "lines": 1106
+    },
+    "pipeline": {
+      "path": "rust/crates/core/tools/src/units/u022b/pipeline.rs",
+      "sha256": "699b5c58de97af99864de96fc2de502c55375d97a99cd25fa57e4352de6d60ad",
+      "lines": 1329
+    },
+    "composer": {
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "sha256": "94fd1f28c46f2624bfc764d6ffdff09f03e40667acaf5369ce93fc1da46a5173",
+      "lines": 2865
+    },
+    "gpui_read_cards": {
+      "path": "rust/crates/client/ui-tool/src/units/u127a/cards.rs",
+      "sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+      "lines": 1297
+    },
+    "gpui_read_cards_browser": {
+      "path": "rust/crates/client/ui-tool/src/units/u127b/cards.rs",
+      "sha256": "044a45f293c591fb7dd58e56abcfbc57eab0985a8562032afa47b05f5983f25c",
+      "lines": 712
+    },
+    "inventory": {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "sha256": "374b931a44d65049e5dc8f22ed9d23b78952cbf99df521eb32790ff533b71af1",
+      "lines": 964
+    },
+    "desktop_remote": {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "sha256": "effd6d0409215da72e59d391ac9914ad1eae0f107cc7ff042392b0f6f6548862",
+      "lines": 2959
+    },
+    "web_backend": {
+      "path": "rust/apps/web/src/backend.rs",
+      "sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+      "lines": 10666
+    },
+    "sandbox_factories": {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+      "sha256": "6cd94b97bc11a6960f8ce6da75ee038f13345ceab4699f32d596796585772d4e",
+      "lines": 2328
+    }
+  },
+  "oracle_files": {
+    "base_patch": {
+      "path": "packages/bundle/base/cordis.patch.yml",
+      "sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+      "lines": 564
+    },
+    "standard_patch": {
+      "path": "packages/bundle/web-app/presets/standard.patch.yml",
+      "sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+      "lines": 139
+    },
+    "read": {
+      "path": "packages/fs/tool-fs/src/read.ts",
+      "sha256": "0a4735887e6cce4f6aed6ac497dd24220b358c7bb8e9a7a93188f167e51e4528",
+      "lines": 211
+    },
+    "write": {
+      "path": "packages/fs/tool-fs/src/write.ts",
+      "sha256": "14192052c665696e651c702dd8f600ef9817ce58e28cd5c49dd4057f19001bf1",
+      "lines": 154
+    },
+    "edit": {
+      "path": "packages/fs/tool-fs/src/edit.ts",
+      "sha256": "7d9772a172c2807c8eb8ff2dfe42ace76d4626074cae4005d8172861d272e860",
+      "lines": 170
+    },
+    "sandbox": {
+      "path": "packages/fs/tool-fs/src/sandbox.ts",
+      "sha256": "74a2b43fb58f84701abca1a23228e12ab1c98bcb48c017381fc4f9902d3783ba",
+      "lines": 146
+    },
+    "schema": {
+      "path": "packages/core/tools/src/schema.ts",
+      "sha256": "140a8eab0fc1ea95b29d04f0535ad05ac1d491704cf4a72915728ed01cd867a0",
+      "lines": 646
+    },
+    "read_render": {
+      "path": "packages/fs/tool-fs/src/read-render.ts",
+      "sha256": "7f21b881641e4aa58570e874c9c88e47cb3a1485f60134b353b1857be7a2e890",
+      "lines": 264
+    },
+    "fs_sandbox": {
+      "path": "packages/fs/fs-sandbox/src/index.ts",
+      "sha256": "3af3861f917de49860a6336595d4b921fea5d1284d33bf2a01c025f47abbfa4e",
+      "lines": 181
+    },
+    "fs_local": {
+      "path": "packages/fs/fs-local/src/index.ts",
+      "sha256": "6765c1c8c41a638c6f39bda3c8d145754e82e4dde466b1cd0ca5568afe32cbfe",
+      "lines": 396
+    }
+  },
+  "checks": [
+    {
+      "check": "exact candidate source readable through git show",
+      "result": "pass",
+      "evidence": "all candidate extractions use git show 4265dcaee0524760e053106a80a1dab890e3831f"
+    },
+    {
+      "check": "base tool-fs composition matches oracle byte-for-byte",
+      "result": "pass",
+      "evidence": {
+        "candidate_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+        "oracle_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+        "candidate_ref": "rust/crates/bundle/base/oracle/cordis.patch.yml:302-306",
+        "oracle_ref": "packages/bundle/base/cordis.patch.yml:302-306"
+      }
+    },
+    {
+      "check": "fs-sandbox composition matches oracle byte-for-byte",
+      "result": "pass",
+      "evidence": {
+        "candidate_ref": "rust/crates/bundle/base/oracle/cordis.patch.yml:551-554",
+        "oracle_ref": "packages/bundle/base/cordis.patch.yml:551-554"
+      }
+    },
+    {
+      "check": "JS tool capture omits presentationMeta/presenters/isConcurrencySafe",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "capture_line": 3144,
+        "omitted_in_capture_block": [
+          "presentationMeta",
+          "presentCall",
+          "presentResult",
+          "isConcurrencySafe"
+        ],
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:3131-3142",
+        "oracle_ref": "packages/core/tools/src/schema.ts:568-574,590-594,614-630"
+      },
+      "defect": "RWE-03/RWE-NEW-02"
+    },
+    {
+      "check": "Rust JsToolCapture struct has no presentation/presenter/concurrency fields",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "omitted_in_struct": [
+          "presentation_meta",
+          "present_call",
+          "present_result",
+          "is_concurrency_safe"
+        ],
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/mod.rs:421-442"
+      },
+      "defect": "RWE-03/RWE-NEW-02"
+    },
+    {
+      "check": "native JS mirror hardcodes presentation_meta/presenters/is_concurrency_safe absent",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "mirror_presentation_meta_none_line": 305,
+        "candidate_ref": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:296-313"
+      },
+      "defect": "RWE-03/RWE-NEW-02"
+    },
+    {
+      "check": "durable pipeline writes result.meta only when presentation_meta projector exists",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "candidate_ref": "rust/crates/core/tools/src/units/u022b/pipeline.rs:909-919"
+      },
+      "defect": "RWE-03"
+    },
+    {
+      "check": "worker stdout drops serde_json-unparsable frames silently",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "serde_parse_ok_line": 309,
+        "continue_line": 314,
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:303-315"
+      },
+      "defect": "RWE-NEW-03"
+    },
+    {
+      "check": "worker serializes bridge responses with JavaScript JSON.stringify",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "json_stringify_line": 7351,
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:7322"
+      },
+      "defect": "RWE-NEW-03"
+    },
+    {
+      "check": "ctx.sandboxPolicy can fall through to methodless empty object",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "serviceNames_empty_object_line": 5280,
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:5237-5247",
+        "oracle_ref": "packages/fs/fs-sandbox/src/index.ts:55-67"
+      },
+      "defect": "RWE-NEW-04"
+    },
+    {
+      "check": "oracle read/write/edit system prompt sections exist",
+      "result": "pass",
+      "evidence": {
+        "oracle_refs": [
+          "packages/fs/tool-fs/src/read.ts:69-76",
+          "packages/fs/tool-fs/src/write.ts:63-72",
+          "packages/fs/tool-fs/src/edit.ts:77-84"
+        ]
+      }
+    },
+    {
+      "check": "candidate composer has worker/native system-prompt merge plumbing",
+      "result": "pass",
+      "evidence": {
+        "candidate_ref": "rust/crates/api/session-controller/src/units/u002/composer.rs:952,1047-1097"
+      }
+    },
+    {
+      "check": "oracle write/edit sandbox schema fields expected",
+      "result": "pass",
+      "evidence": {
+        "oracle_refs": [
+          "packages/fs/tool-fs/src/write.ts:84",
+          "packages/fs/tool-fs/src/edit.ts:98",
+          "packages/fs/tool-fs/src/sandbox.ts:60-72"
+        ]
+      },
+      "defect": "RWE-NEW-01"
+    },
+    {
+      "check": "standard preset apply_patch exposure matches oracle",
+      "result": "fail-adjacent-not-counted",
+      "evidence": {
+        "candidate_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+        "oracle_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+        "candidate_ref": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:27-30",
+        "oracle_ref": "packages/bundle/web-app/presets/standard.patch.yml:27-31"
+      },
+      "defect": "RWE-ADJ-01"
+    },
+    {
+      "check": "oracle read truncation intentionally UTF-16 substring preserving lone surrogates",
+      "result": "pass",
+      "evidence": {
+        "oracle_refs": [
+          "packages/fs/tool-fs/src/read-render.ts:69-70",
+          "packages/fs/tool-fs/src/read-render.ts:141-144"
+        ]
+      },
+      "defect": "RWE-NEW-03"
+    },
+    {
+      "check": "desktop host backend composition supplies profile_tooling but no full profile runtime",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "open_with_options_none": true,
+        "profile_branch_attaches_prompt_and_bridge": true,
+        "desktop_uses_open_with_options": true,
+        "candidate_refs": [
+          "rust/apps/dsh/src/desktop_remote.rs:792-812",
+          "rust/apps/web/src/backend.rs:2462-2473,2681-2688"
+        ]
+      },
+      "defect": "RWE-04"
+    },
+    {
+      "check": "sandbox-policy is a native production factory outside the JS worker",
+      "result": "pass",
+      "evidence": {
+        "candidate_refs": [
+          "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:317-323,668-674"
+        ],
+        "note": "the worker projection list at node_worker.rs:5135-5202 has no sandboxPolicy method projection, so serviceNames fallback at 5246 yields {}"
+      },
+      "defect": "RWE-NEW-04"
+    }
+  ],
+  "mechanical_conclusions": [
+    {
+      "id": "RWE-03",
+      "status": "statically_residual",
+      "reason": "presentationMeta/presentCall/presentResult cannot cross capture/mirror; result.meta necessarily None for mirrored RWE tools"
+    },
+    {
+      "id": "RWE-NEW-02",
+      "status": "statically_residual",
+      "reason": "read isConcurrencySafe cannot cross capture/mirror and is hardcoded None"
+    },
+    {
+      "id": "RWE-NEW-03",
+      "status": "statically_residual_transport_defect",
+      "reason": "oracle can emit a lone UTF-16 surrogate at the 2000-unit boundary; JSON.stringify emits it escaped, serde_json rejects it, and the worker reader silently drops the frame"
+    },
+    {
+      "id": "RWE-NEW-04",
+      "status": "statically_plausible_runtime_confirmed_required",
+      "reason": "method-based sandboxPolicy lookup can fall through to a methodless {}; runtime probe confirms whether production hits it"
+    },
+    {
+      "id": "RWE-ADJ-01",
+      "status": "statically_residual",
+      "reason": "candidate standard preset exposes applyPatch true unlike oracle false"
+    }
+  ]
+}

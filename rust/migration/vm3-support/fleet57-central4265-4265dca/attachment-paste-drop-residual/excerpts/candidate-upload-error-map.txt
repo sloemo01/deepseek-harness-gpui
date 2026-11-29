@@ -1,0 +1,21 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f
+# rust/apps/dsh-gpui/src/main.rs:1468-1486
+1468:             .upload(
+1469:                 session_id,
+1470:                 UploadData::Blob(bytes::Bytes::from(bytes)),
+1471:                 Some(name),
+1472:                 None,
+1473:                 Some(progress),
+1474:             )
+1475:             .await
+1476:             .map(|receipt| receipt.map(|value| serde_json::to_value(value).unwrap_or(Value::Null)))
+1477:     };
+1478:     match result {
+1479:         Ok(Ok(value)) => Ok(value),
+1480:         Ok(Err(error)) => Err(error.message),
+1481:         Err(error) => Err(error.to_string()),
+1482:     }
+1483: }
+1484: 
+1485: #[derive(Clone, Debug, serde::Deserialize)]
+1486: struct NativeFileReferenceCandidate {

@@ -1,0 +1,8 @@
+MARKERS
+PWD=/private/tmp/dsh57-bashprobe-t7un0xg_/workspace
+
+DSH_ENV_BEGIN
+DSH_HOME=/tmp/dsh57-bashprobe-t7un0xg_/home
+DSH_SESSION_ID=session-f8e9ab57-9c59-42f5-875b-456d6cad7220
+DSH_SHELL=1
+DSH_ENV_END

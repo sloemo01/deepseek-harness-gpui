@@ -1,0 +1,37 @@
+{
+  "generated_at": "2026-11-29T13:48:33.668197Z",
+  "blocks": [
+    {
+      "block": "node_worker_handleInvokeCommand",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "old_sha256": "65167705552e2bc873e41fae455ba26f4057b9e6b16348a3fe4ba432393e8c94",
+      "candidate_sha256": "65167705552e2bc873e41fae455ba26f4057b9e6b16348a3fe4ba432393e8c94",
+      "byte_equal": true,
+      "candidate_excerpt": "async function handleInvokeCommand(params) {\n  const { callbackId, invocationId, facts } = params;\n  const record = commandCallbacks.get(callbackId);\n  if (!record || record.activation?.active === false) {\n    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);\n  }\n  const { definition } = record;\n  if (typeof definition.handler !== 'function') {\n    throw new Error(`command callback ${callbackId} has no handler`);\n  }\n  const controller = new AbortController();\n  if (invocationId) activeInvocations.set(invocationId, controller);\n  try {\n    const commandFacts = facts ?? {};\n    const invocation = {\n      commandId: commandFa"
+    },
+    {
+      "block": "desktop_permission_registration",
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "old_sha256": "265706bd797fd6ab6d6ae9610ca777795bd36451a3d8592d745f9f9d16bae1b8",
+      "candidate_sha256": "265706bd797fd6ab6d6ae9610ca777795bd36451a3d8592d745f9f9d16bae1b8",
+      "byte_equal": true,
+      "candidate_excerpt": "    if let Some(composition) = permission_presets {\n        let service = permission_service(composition.clone(), &backend)?;\n        let approval = match profile {\n            Some(profile) => profile.approval.ok_or_else(|| anyhow::anyhow!(\n                \"booted desktop permission presets require the approval service\"\n            ))?,\n            None => Arc::new(ApprovalService::new(\n                dsh_interaction_user_approval::units::u009c::ApprovalConfig {\n                    policy: match composition.approval_default_policy.as_deref() {\n                        Some(\"never\") => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Never),\n                        _ => Some"
+    },
+    {
+      "block": "inventory_goal_admission",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "old_sha256": "6677452657b1d02da0db39c173f2390931327dcbe1f724aa13af0a314cc8474c",
+      "candidate_sha256": "6677452657b1d02da0db39c173f2390931327dcbe1f724aa13af0a314cc8474c",
+      "byte_equal": true,
+      "candidate_excerpt": "    LegacyAdmission {\n        name: \"@deepseek-ai/dsh-command-goal\",\n        reason: \"first-party product compatibility admission pending native factory implementation\",\n    },\n"
+    },
+    {
+      "block": "inventory_plan_admission",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "old_sha256": "c1713e3af663fb035c002eb11d68d0877845ab6edf7eacf89b066c11a9fbbfaf",
+      "candidate_sha256": "c1713e3af663fb035c002eb11d68d0877845ab6edf7eacf89b066c11a9fbbfaf",
+      "byte_equal": true,
+      "candidate_excerpt": "    LegacyAdmission {\n        name: \"@deepseek-ai/dsh-plan-mode\",\n        reason: \"first-party product compatibility admission pending native factory implementation\",\n    },\n"
+    }
+  ]
+}

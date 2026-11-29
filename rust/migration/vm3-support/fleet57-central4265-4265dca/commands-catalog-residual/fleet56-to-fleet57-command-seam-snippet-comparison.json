@@ -1,0 +1,55 @@
+{
+  "baseline_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "purpose": "focused semantic comparison of exact command-catalog seams inside files whose unrelated remote-connection/sandbox code changed",
+  "rows": [
+    {
+      "label": "commands factory/mirror binding",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "snippet_byte_identical": true,
+      "fleet56_sha256": "1e95864afeea89761acc969d4d080d36147e142d9c62da6c0153565263d6d44d",
+      "candidate_sha256": "1e95864afeea89761acc969d4d080d36147e142d9c62da6c0153565263d6d44d",
+      "snippet_bytes": 920
+    },
+    {
+      "label": "desktop command extraction",
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "snippet_byte_identical": true,
+      "fleet56_sha256": "1dabc263d0203cd6a91426d80a9da5706ab8c68c4cab9948b8c19c2955da7c57",
+      "candidate_sha256": "1dabc263d0203cd6a91426d80a9da5706ab8c68c4cab9948b8c19c2955da7c57",
+      "snippet_bytes": 231
+    },
+    {
+      "label": "desktop profile command injection",
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "snippet_byte_identical": true,
+      "fleet56_sha256": "8e3c4abc04c49f72a13bcb963d20b1924437371c3f8e2b6065570b9788c12d11",
+      "candidate_sha256": "8e3c4abc04c49f72a13bcb963d20b1924437371c3f8e2b6065570b9788c12d11",
+      "snippet_bytes": 2526
+    },
+    {
+      "label": "dispatcher inventory route loop",
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "snippet_byte_identical": true,
+      "fleet56_sha256": "8bfec59cf42dc10a8bacad229c47cbb7755aeeeecc5c5da4dc8be5acd08c0be0",
+      "candidate_sha256": "8bfec59cf42dc10a8bacad229c47cbb7755aeeeecc5c5da4dc8be5acd08c0be0",
+      "snippet_bytes": 996
+    },
+    {
+      "label": "worker scoped command capture",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "snippet_byte_identical": true,
+      "fleet56_sha256": "0594c1e7ae8bd52cb67074020a93024dd73127b69ed8b556999c86f2fa919735",
+      "candidate_sha256": "0594c1e7ae8bd52cb67074020a93024dd73127b69ed8b556999c86f2fa919735",
+      "snippet_bytes": 4949
+    },
+    {
+      "label": "command inventory admissions",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "snippet_byte_identical": true,
+      "fleet56_sha256": "84ef0499fc338bb7f7ccaec236ca4ef8d70ee8d9cfc39d6a65c0ca3a96c60cbf",
+      "candidate_sha256": "84ef0499fc338bb7f7ccaec236ca4ef8d70ee8d9cfc39d6a65c0ca3a96c60cbf",
+      "snippet_bytes": 180
+    }
+  ]
+}

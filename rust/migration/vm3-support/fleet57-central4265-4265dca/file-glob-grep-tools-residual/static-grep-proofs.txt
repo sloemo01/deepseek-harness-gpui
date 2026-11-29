@@ -1,0 +1,73 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E execute_glob|execute_grep 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates rust/apps
+exit=0
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660:pub fn execute_glob(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692:pub fn execute_grep(
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E tool-fs-search|dsh-fs-tool-fs-search 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates rust/apps
+exit=0
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:619:        name: "@deepseek-ai/dsh-tool-fs-search",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/base/oracle/cordis.patch.yml:308:    - id: tool-fs-search
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/base/oracle/cordis.patch.yml:309:      name: '@deepseek-ai/dsh-tool-fs-search'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/cordis.patch.yml:576:- id: tool-fs-search
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:35:          - id: tool-fs-search
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:36:            name: '@deepseek-ai/dsh-tool-fs-search'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:32:          - id: tool-fs-search
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:33:            name: '@deepseek-ai/dsh-tool-fs-search'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:31:          - id: tool-fs-search
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:32:            name: '@deepseek-ai/dsh-tool-fs-search'
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs-search/Cargo.toml:2:name = "dsh-fs-tool-fs-search"
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/fs/tool-fs-search/src/lib.rs:1://! Rust migration crate for `packages/fs/tool-fs-search`.
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E subprocess|installBridgeProjections|unsupported native service projection 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022a
+exit=0
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/cordis/src/js_bridge/node_worker.rs:1://! Isolated Node.js subprocess backend for [`JsBridge`].
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/cordis/src/js_bridge/node_worker.rs:609:        "node-subprocess-v1"
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/cordis/src/js_bridge/node_worker.rs:5142:function installBridgeProjections(scope, scopeServices) {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/cordis/src/js_bridge/node_worker.rs:5299:  installBridgeProjections(scope);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/cordis/src/js_bridge/node_worker.rs:5595:  installBridgeProjections(scope);
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/cordis/src/js_bridge/node_worker.rs:6552:// this default in installBridgeProjections.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/cordis/src/js_bridge/node_worker.rs:7854:  installBridgeProjections({
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:109:            return Err(format!("unsupported native service projection {service}"));
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E presentationMeta|presentation_meta|isConcurrencySafe|presenter 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/core/tools/src/units/u022a rust/crates/core/tools/src/units/u022b rust/crates/cordis/src/js_bridge/node_worker.rs
+exit=0
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:305:                presentation_meta: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022a/mod.rs:603:                presentation_meta: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/batch.rs:594:            presentation_meta: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/batch.rs:630:                presentation_meta: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/batch.rs:870:                    presentation_meta: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/batch.rs:936:                presentation_meta: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/contracts.rs:569:/// The completed outcome handed to a completed-state presenter.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/contracts.rs:708:    pub presentation_meta: Option<Arc<PresentationMetaFn>>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/pipeline.rs:911:        let meta = match &tool.output.presentation_meta {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/pipeline.rs:914:                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/pipeline.rs:1188:                presentation_meta: None,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/schema.rs:514:    pub presentation_meta: Option<Arc<PresentationMetaFn>>,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/schema.rs:535:/// validation for presenters and concurrency classification.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/tools/src/units/u022b/schema.rs:609:            presentation_meta: options.presentation_meta,
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E working-directory/access|WorkingDirectoryAccess|access_waterfall 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates rust/apps
+exit=0
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:10631:            "{@link WorkingDirectoryError} `WORKING_DIRECTORY_UNAVAILABLE` when the original project is also unavailable or the service is disposed, or the rejection of a `working-directory/access` listener."
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:10653:            "{@link WorkingDirectoryError} `WORKING_DIRECTORY_INVALID` for an empty path and `WORKING_DIRECTORY_NOT_FOUND` when the path is not an existing directory, or the rejection of a `working-directory/access` listener."
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12540:      "name": "working-directory/access",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12542:      "signature": "'working-directory/access'( request: { agent: Agent; path: string | null; signal: AbortSignal }, next: () => Promise<string>, ): Promise<string>",
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/facades.rs:160:/// Waterfall request of `working-directory/access`, exactly as the oracle:
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/mod.rs:11://!   serialization, the `working-directory/access` waterfall, disposal drain,
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/service.rs:36:/// Terminal validation/commit step of a `working-directory/access` waterfall.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/service.rs:39:/// One registered `working-directory/access` waterfall listener.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/service.rs:52:/// The remaining `working-directory/access` waterfall chain handed to each
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/service.rs:70:                .expect("working-directory/access terminal invoked once");
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/service.rs:227:    /// Register a `working-directory/access` waterfall listener; the returned
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/service.rs:295:    /// rejection of a `working-directory/access` listener.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/service.rs:308:                    .access_waterfall(agent.clone(), None, control.clone(), move || {
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/service.rs:330:    /// `working-directory/access` listener.
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/service.rs:345:                    .access_waterfall(
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/service.rs:486:    /// Run the `working-directory/access` waterfall: listeners in registration
+4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/session/working-directory/src/units/u030c/service.rs:488:    async fn access_waterfall(
+
+$ git grep -n -E on_access|working-directory/access|exclusiveCheckout 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/experimental/worktree rust/crates/experimental/tool-worktree
+exit=1
+
+$ git grep -n -E tools/post-execute|spillStore|spill 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/cordis/src/js_bridge/node_worker.rs rust/crates/core/tools/src/units/u022a
+exit=1

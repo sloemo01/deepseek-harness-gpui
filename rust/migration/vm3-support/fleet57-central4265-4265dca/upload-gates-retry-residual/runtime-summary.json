@@ -1,0 +1,51 @@
+{
+  "binary_sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+  "binary_sha256_matches": true,
+  "binary_verified_at": "2026-11-29T13:46:06.756895Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "finished_at": "2026-11-29T13:49:37.192783Z",
+  "lane": "upload-gates-retry-residual",
+  "launched_at": null,
+  "lock": "/tmp/dsh57-runtime-lock",
+  "lock_acquired": false,
+  "lock_probe": {
+    "acquired": false,
+    "action": "no launch; no lock removal",
+    "additional_observations": [
+      {
+        "acquired": false,
+        "attempt": "atomic mkdir",
+        "error": "FileExistsError",
+        "lane": "upload-gates-retry-residual",
+        "owner_after": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n",
+        "pid": 750,
+        "probe_at": "2026-11-29T13:47:12.695207Z"
+      },
+      {
+        "acquired": false,
+        "attempt": "atomic mkdir",
+        "error": "FileExistsError",
+        "lane": "upload-gates-retry-residual",
+        "owner_after": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n",
+        "pid": 75702,
+        "probe_at": "2026-11-29T13:49:28.184197Z"
+      }
+    ],
+    "entries": [
+      "owner",
+      "pid"
+    ],
+    "lane": "upload-gates-retry-residual",
+    "lock": "/tmp/dsh57-runtime-lock",
+    "owner": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n",
+    "pid": 94573,
+    "probe_at": "2026-11-29T13:46:25.881975Z"
+  },
+  "lock_stolen": false,
+  "manifest_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "note": "Runtime GUI probe not attempted because the shared runtime lock was externally owned at once-per-minute atomic probes. All reported defects are exact-candidate static control-flow mismatches in product-path code byte-identical to the immediate fleet56 baseline.",
+  "product_process_launched": false,
+  "screenshot_times": [],
+  "screenshots": [],
+  "status": "blocked-lock-contention"
+}

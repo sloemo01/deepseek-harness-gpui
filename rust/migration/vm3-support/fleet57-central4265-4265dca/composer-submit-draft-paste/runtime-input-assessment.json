@@ -1,0 +1,12 @@
+{
+  "generated_utc": "2026-11-29T13:52:40.395650Z",
+  "lock_never_stolen": true,
+  "runtime_note": "Runtime GUI interaction was blocked by the shared /tmp/dsh57-runtime-lock. The probe attempted mkdir acquisition for 45 seconds; see runtime-results.json for exact start and logs/runtime-actions.jsonl for timeout. Static-phase owner evidence: lane=file-rwe-tools-residual; pid=91684; acquired_at=2026-11-29T13:45:42.362089Z. This lane never acquired, launched, removed, or stole the lock. Exact candidate static source evidence remains conclusive for the listed defects.",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "runtime_would_add": [
+    "visual line-ending paste",
+    "freeze/mutation timing screenshots",
+    "durable session user-text hex"
+  ],
+  "static_source_sufficient_for_defects": true
+}

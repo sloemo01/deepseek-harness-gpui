@@ -1,0 +1,26 @@
+--- InputBar.tsx lines 145-150 control-row observer hook ---
+   145	  const rowRef = useRef<HTMLDivElement | null>(null)
+   146	  useLayoutEffect(() => {
+   147	    const row = rowRef.current
+   148	    if (row === null) return
+   149	    return observeControlRow(row)
+   150	  }, [])
+
+--- InputBar.tsx lines 324-340 keepFocus/card control exclusion ---
+   324	  // Button presses steal focus from the editor; suppress at mousedown so
+   325	  // typing continues seamlessly. Lexical's focus() carries preventScroll and
+   326	  // restores the previous selection, so no reveal is needed: the caret has
+   327	  // not moved, and the next keystroke gets the browser's native one.
+   328	  const keepFocus = (e: MouseEvent<HTMLButtonElement>): void => {
+   329	    keepDraftFocus(e, editor)
+   330	  }
+   331	
+   332	  const onCardMouseDown = (e: MouseEvent<HTMLDivElement>): void => {
+   333	    if (!editable || editor === null || e.button !== 0 || e.defaultPrevented) return
+   334	    const target = e.target
+   335	    if (!(target instanceof Element) || !e.currentTarget.contains(target)) return
+   336	    if (target.closest('[data-composer-overlay]') !== null) return
+   337	    if (scrollRef.current?.contains(target)) return
+   338	    const control = target.closest('button, a, input, select, textarea, [role="button"], [contenteditable], [tabindex]')
+   339	    if (control !== null && control !== e.currentTarget && e.currentTarget.contains(control)) return
+   340	    e.preventDefault()

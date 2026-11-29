@@ -1,0 +1,29 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "fleet45_overlap": {
+    "R1": {
+      "classification": "stale-subsumed-by-regression",
+      "note": "Fleet45 reset/over-cancellation reproduction cannot occur because no native cancellation path exists at all; missing reset/watch invalidation is subsumed by D1/D2."
+    },
+    "R2": {
+      "classification": "stale-subsumed-by-regression",
+      "note": "Fleet45 non-Conversation focus over-cancellation cannot occur because no native cancellation path exists; target containment machinery is absent with the path."
+    },
+    "R3": {
+      "classification": "stale-subsumed-by-regression",
+      "note": "Fleet45 capture/menu arbitration over-cancellation cannot occur because no native cancellation path exists."
+    },
+    "R4": {
+      "classification": "residual-native-GPUI; partially-changed-standalone-web-catalog",
+      "note": "Native response.stop registration is still absent. The standalone Web shortcut catalog now displays response.stop/Esc Esc at browser_app.rs:8639, which is a partial adjacent metadata change but not a native fix."
+    },
+    "R5": {
+      "classification": "residual",
+      "note": "prompt_error is still not projected into the native composer toast slot."
+    },
+    "R6": {
+      "classification": "stale-subsumed-by-regression",
+      "note": "Fleet45 approval/question pending-interaction mismatch cannot be exercised because no native cancellation path exists."
+    }
+  }
+}

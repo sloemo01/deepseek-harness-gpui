@@ -1,0 +1,43 @@
+# oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# packages/client/ui-conversation/src/client/service.ts:395-435
+395:       if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+396:       this.fileUploads.update((draft) => {
+397:         if (!(attachment.id in draft)) return
+398:         draft[attachment.id] = {
+399:           status: 'uploading',
+400:           loaded: progress.loaded,
+401:           ...(progress.total === undefined ? {} : { total: progress.total }),
+402:         }
+403:       })
+404:     }
+405:     const run = async (): Promise<void> => {
+406:       try {
+407:         if (controller.signal.aborted
+408:           || this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+409:         const result = attachment.kind === 'image'
+410:           ? await this.ctx.fileUpload.uploadImage(
+411:             sessionId, attachment.file, imageMediaType(attachment.file.type), name, controller.signal, onProgress,
+412:           )
+413:           : await this.ctx.fileUpload.upload(sessionId, attachment.file, name, controller.signal, onProgress)
+414:         if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+415:         this.fileUploads.update((draft) => {
+416:           if (!(attachment.id in draft)) return
+417:           if (result.ok) {
+418:             draft[attachment.id] = 'file' in result.value
+419:               ? { status: 'ready', receiptId: result.value.receiptId, file: result.value.file }
+420:               : { status: 'ready', receiptId: result.value.receiptId }
+421:             return
+422:           }
+423:           const { error } = result
+424:           // A Host refusal keeps its reason: retrying the same bytes cannot succeed.
+425:           draft[attachment.id] = error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+426:             ? { status: 'error', message: error.message, reason: error.details.reason }
+427:             : { status: 'error', message: error.message }
+428:         })
+429:       } catch (error) {
+430:         if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+431:         this.fileUploads.update((draft) => {
+432:           if (!(attachment.id in draft)) return
+433:           draft[attachment.id] = {
+434:             status: 'error',
+435:             message: error instanceof Error ? error.message : String(error),

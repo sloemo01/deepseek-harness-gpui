@@ -1,0 +1,348 @@
+=== install_session_runtime candidate lines [1786, 1972] identical_to_fleet56=True ===
+fn install_session_runtime(
+    runtime_entity: Entity<ChatRuntime>,
+    sessions: std::sync::Arc<ClientSessions>,
+    terminals: Arc<ClientTerminals>,
+    session_id: api::SessionId,
+    workspace_hint: Option<WorkspaceSessionHint>,
+    cx: &mut App,
+) {
+    let Ok(reference) = sessions.retain(
+        SessionTarget::Session(session_id.clone()),
+        "mainView",
+        vec!["conversation".into()],
+        Some(true),
+        None,
+    ) else {
+        let _ = runtime_entity.update(cx, |runtime, cx| {
+            runtime.error = Some("Unable to retain session".into());
+            cx.notify();
+        });
+        return;
+    };
+    let reference = Arc::new(reference);
+    let entity = runtime_entity.clone();
+    let generation = entity.update(cx, |runtime, cx| {
+        let generation = runtime.session_generation.wrapping_add(1);
+        runtime.session_generation = generation;
+        let previous_session = runtime.active_session_id.clone();
+        if previous_session.as_ref() != Some(&session_id) {
+            // One bounded native recent view: evict the prior holder (or drop
+            // the current target's helper reference because mainView owns it now).
+            runtime.recent_session_view = None;
+            runtime.recent_session_view = previous_session.and_then(|previous| {
+                retain_recent_session_view(&sessions, runtime.workspaces.as_ref(), &previous)
+                    .map(|reference| (previous, reference))
+            });
+        }
+        if let Some(previous) = runtime.session_runtime.take() {
+            drop(previous);
+        }
+        runtime.session_runtime =
+            Some(SessionRuntimeOwner::new(generation, Arc::clone(&reference)));
+        runtime.active_session_id = Some(session_id.clone());
+        runtime.active_session_blank = if workspace_hint.is_some() {
+            Some(true)
+        } else {
+            sessions
+                .list_snapshot()
+                .by_id
+                .get(&session_id)
+                .map(|summary| summary.blank)
+        };
+        runtime.session = None;
+        runtime.sessions = Some(sessions.clone());
+        runtime.terminals = Some(terminals.clone());
+        let replace_hint = workspace_hint.is_some()
+            || runtime
+                .active_workspace_hint
+                .as_ref()
+                .map(|hint| &hint.session_id)
+                != Some(&session_id);
+        if replace_hint {
+            runtime.active_workspace_hint = workspace_hint;
+        }
+        runtime.error = None;
+        runtime.replace_window(Vec::new(), ComposerProjectionValues::default());
+        cx.notify();
+        generation
+    });
+
+    let weak = entity.downgrade();
+    let ready_reference = Arc::clone(&reference);
+    let task = cx.spawn(async move |cx| match ready_reference.ready().await {
+        Ok(binding) => {
+            let source = binding.event_source.clone();
+            let initial_window = source.snapshot();
+            let initial_revision = initial_window.revision;
+            let initial_entries = initial_window.entries;
+            let initial_projections = composer_projection_values(&binding.session);
+            let Some(entity) = weak.upgrade() else {
+                return;
+            };
+            let published = entity
+                .update(cx, |runtime, cx| {
+                    if !runtime.owns_session_generation(generation) {
+                        return false;
+                    }
+                    runtime.session = Some(binding.session.clone());
+                    runtime.sessions = Some(sessions.clone());
+                    runtime.terminals = Some(terminals.clone());
+                    runtime.replace_window(initial_entries, initial_projections.clone());
+                    cx.notify();
+                    true
+                })
+                .unwrap_or(false);
+            if !published {
+                return;
+            }
+            drop(entity);
+
+            let session = binding.session.clone();
+            let watched_session_id = session_id.clone();
+            cx.spawn(async move |cx| {
+                // Coalesce synchronous event/projection publication into one
+                // bounded notification. The latest window is reread once per
+                // generation instead of cloning it on a fixed polling timer.
+                let (notice_tx, mut notice_rx) = tokio::sync::mpsc::channel::<()>(1);
+                let event_notice = notice_tx.clone();
+                let unsubscribe_events = source.subscribe(Arc::new(move || {
+                    let _ = event_notice.try_send(());
+                }));
+                let projection_notice = notice_tx.clone();
+                let unsubscribe_projections =
+                    session.projections.subscribe_any(Arc::new(move || {
+                        let _ = projection_notice.try_send(());
+                    }));
+                let _ = notice_tx.try_send(());
+                drop(notice_tx);
+                let mut revision = initial_revision;
+                let mut last_projections = Some(initial_projections);
+                loop {
+                    tokio::select! {
+                        notice = notice_rx.recv() => {
+                            if notice.is_none() {
+                                break;
+                            }
+                        }
+                        _ = gpui::Timer::after(std::time::Duration::from_secs(1)) => {}
+                    }
+                    while notice_rx.try_recv().is_ok() {}
+                    let Some(entity) = weak.upgrade() else {
+                        break;
+                    };
+                    let session_still_active = entity
+                        .update(cx, |runtime, _| runtime.owns_session_generation(generation))
+                        .unwrap_or(false);
+                    if !session_still_active {
+                        break;
+                    }
+                    let window = source.snapshot();
+                    let projections = composer_projection_values(&session);
+                    let events_changed = window.revision != revision;
+                    let projections_changed = last_projections.as_ref() != Some(&projections);
+                    if !events_changed && !projections_changed {
+                        continue;
+                    }
+                    revision = window.revision;
+                    last_projections = Some(projections.clone());
+                    let entries = window.entries;
+                    let keep_watching = entity
+                        .update(cx, |runtime, cx| {
+                            if !runtime.owns_session_generation(generation) {
+                                return false;
+                            }
+                            runtime.replace_window(entries, projections);
+                            cx.notify();
+                            true
+                        })
+                        .unwrap_or(false);
+                    if !keep_watching {
+                        break;
+                    }
+                }
+                unsubscribe_events();
+                unsubscribe_projections();
+            })
+            .detach();
+        }
+        Err(error) => {
+            let Some(entity) = weak.upgrade() else {
+                return;
+            };
+            let _ = entity.update(cx, |runtime, cx| {
+                if runtime.owns_session_generation(generation) {
+                    runtime.error = Some(error);
+                    cx.notify();
+                }
+            });
+        }
+    });
+    let _ = entity.update(cx, |runtime, _cx| {
+        if let Some(owner) = runtime.session_runtime.as_mut()
+            && owner.generation == generation
+        {
+            owner.task = Some(task);
+        }
+    });
+}
+=== recent_workspace_id candidate lines [2261, 2286] identical_to_fleet56=True ===
+fn recent_workspace_id(
+    workspaces: &[workspace_api::WorkspaceView],
+    sessions: &api::SessionListState,
+) -> Option<String> {
+    let mut selected = None;
+    let mut selected_time = f64::NEG_INFINITY;
+    for workspace in workspaces {
+        let mut latest = f64::NEG_INFINITY;
+        for session_id in &workspace.session_ids {
+            if let Some(summary) = sessions
+                .by_id
+                .get(&api::SessionId::new(session_id.as_str()))
+            {
+                latest = latest.max(summary.updated_at as f64);
+            }
+        }
+        if latest == f64::NEG_INFINITY {
+            latest = parse_workspace_created_at_ms(&workspace.created_at);
+        }
+        if selected.is_none() || latest > selected_time {
+            selected = Some(workspace.workspace_id.clone());
+            selected_time = latest;
+        }
+    }
+    selected
+}
+=== connect_workspace_session candidate lines [2288, 2340] identical_to_fleet56=True ===
+async fn connect_workspace_session(
+    sessions: Arc<ClientSessions>,
+    workspaces: Arc<ClientWorkspaceModel>,
+    workspace_id: String,
+    agent_preset: Option<String>,
+) -> Result<WorkspaceSessionHint, String> {
+    let workspace_snapshot = workspaces.snapshot();
+    let workspace = workspace_snapshot
+        .items
+        .iter()
+        .find(|workspace| workspace.workspace_id == workspace_id)
+        .cloned()
+        .ok_or_else(|| format!("unknown workspace {workspace_id}"))?;
+    let session_list = sessions.list_snapshot();
+    let blank = session_list.ids.iter().find(|id| {
+        let Some(summary) = session_list.by_id.get(*id) else {
+            return false;
+        };
+        let listed = summary
+            .projection_values
+            .as_ref()
+            .and_then(|values| values.get("agentPreset"))
+            .and_then(Value::as_str);
+        let preset_compatible = agent_preset
+            .as_deref()
+            .is_none_or(|wanted| listed.is_none_or(|listed| listed == wanted));
+        summary.blank
+            && preset_compatible
+            && summary.cwd.as_deref() == Some(workspace.path.as_str())
+            && workspace
+                .session_ids
+                .iter()
+                .any(|member| member == id.as_str())
+            && !workspace_snapshot
+                .archived_session_ids
+                .iter()
+                .any(|archived| archived == id.as_str())
+    });
+    let session_id = sessions
+        .create(api::SessionCreateRequest {
+            workspace_id: Some(api::WorkspaceId::new(workspace.workspace_id.clone())),
+            cwd: None,
+            session_id: blank.cloned(),
+            agent_preset,
+        })
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(WorkspaceSessionHint {
+        session_id,
+        workspace_id: workspace.workspace_id,
+        path: workspace.path,
+    })
+}
+=== startup readiness/recent-selection block ===
+for _ in 0..16 {
+                                            let workspace_ready = matches!(
+                                                workspaces.snapshot().phase,
+                                                WorkspaceListPhase::Ready
+                                            );
+                                            let sessions_ready = matches!(
+                                                sessions.list_snapshot().phase,
+                                                api::SessionListPhase::Ready
+                                            );
+                                            if workspace_ready && sessions_ready {
+                                                break;
+                                            }
+                                            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                                        }
+                                        let mut snapshot = workspaces.snapshot();
+                                        let session_list = sessions.list_snapshot();
+                                        if snapshot.items.is_empty() && session_list.ids.is_empty() {
+                                            let initialized = workspaces.initialize_default(None).await;
+                                            if let workspace_api::RemoteResult::Err(error) = initialized {
+                                                Err(format!("{}: {}", error.code, error.message))?
+                                            }
+                                            snapshot = workspaces.snapshot();
+                                        }
+                                        let target = recent_workspace_id(&snapshot.items, &session_list);
+                                        let (id, hint) = if let Some(target) = target {
+                                            let hint = connect_workspace_session(
+                                                sessions.clone(),
+                                                workspaces.clone(),
+                                                target,
+                                                None,
+                                            )
+                                            .await?;
+                                            (hint.session_id.clone(), Some(hint))
+                                        } else {
+                                            let cwd = std::env::current_dir()
+                                                .ok()
+                                                .map(|path| path.display().to_string());
+                                            let id = sessions
+                                                .create(api::SessionCreateRequest {
+                                                    workspace_id: None,
+                                                    cwd,
+                                                    session_id: None,
+                                                    agent_preset: None,
+                                                })
+                                                .await
+                                                .map_err(|error| error.to_string())?;
+                                            (id, None)
+                                        };
+                                        Ok::<_, String>((
+=== manual row selection excerpt ===
+fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {
+        self.composer_stats_open = ComposerStatsOpen::default();
+        self.usage_open_turns.clear();
+        self.copied_turn = None;
+        self.copied_question_replies.clear();
+        self.publish_workspace_snapshot(cx);
+        let runtime_state = self.runtime.read(cx);
+        let Some((sessions, terminals)) = runtime_state
+            .sessions
+            .clone()
+            .zip(runtime_state.terminals.clone())
+        else {
+            return;
+        };
+        let runtime_entity = self.runtime.clone();
+        let session_id = api::SessionId::new(session);
+        cx.spawn(async move |_, cx| {
+            let _ = cx.update(|cx| {
+                install_session_runtime(runtime_entity, sessions, terminals, session_id, None, cx)
+            });
+        })
+        .detach();
+    }
+
+    fn new_session(&mut self, _: &NewSession, window: &mut Window, cx: &mut Context<Self>) {
+        self.reset_session(cx);
+        let focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+        w

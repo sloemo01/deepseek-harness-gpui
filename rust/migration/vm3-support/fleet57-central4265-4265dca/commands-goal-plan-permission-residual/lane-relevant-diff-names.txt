@@ -1,0 +1,10 @@
+M	rust/apps/dsh/src/desktop_remote.rs
+M	rust/crates/boot/app-boot/Cargo.toml
+M	rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+M	rust/crates/boot/app-boot/src/units/u093a/factories.rs
+M	rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+M	rust/crates/boot/app-boot/src/units/u093a/mod.rs
+A	rust/crates/boot/app-boot/src/units/u093a/remote_connection.rs
+M	rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+M	rust/crates/boot/app-boot/src/units/u093a/subagent_service.rs
+M	rust/crates/cordis/src/js_bridge/node_worker.rs

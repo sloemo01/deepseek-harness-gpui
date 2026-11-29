@@ -1,0 +1,10 @@
+{
+  "auxiliary_lock_wrapper_exitcode": 143,
+  "auxiliary_lock_wrapper_note": "A same-lane auxiliary lock-acquisition wrapper was started after a mistaken belief that the original waiter had been killed. It never acquired the lock, never launched a dsh/dsh-gui/app process, and was killed after the measurement. Its shell overwrite initially replaced the measurement exitcode artifact with 143; that value is preserved in auxiliary-lock-wrapper.exitcode. The wrapper binary was removed from /tmp.",
+  "generated_at": "2026-11-29T14:02:54.253087Z",
+  "measurement_driver_exitcode_basis": "run-runtime.py logged runtime_done, no runtime_exception, completed process-tree kill, final session collection, and lock_release; its initialized return code therefore remained 0",
+  "measurement_driver_exitcode_exactness": "inferred from program state; original shell exitcode artifact was overwritten by the auxiliary wrapper before preservation",
+  "measurement_driver_exitcode_inferred": 0,
+  "measurement_lock_release": "2026-11-29T13:59:30.135756Z",
+  "measurement_process_pid": 25299
+}

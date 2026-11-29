@@ -1,0 +1,7 @@
+2026-11-29T13:46:37Z lock busy at first attempt owner=file-rwe-tools-residual; waiter sleeping
+2026-11-29T13:53:11Z lock contention observed owner=memory-payload-node-attribution; waiter retry interval 0.01s
+2026-11-29T13:55:47Z sub-millisecond lock race observed owner=workspace-relaunch-autoselect-rpc; waiter using original busy retry
+2026-11-29T13:55:56Z lock acquired pid=20398
+2026-11-29T13:56:40Z waiter switched to C mkdir spinner (same lock protocol, no stealing)
+2026-11-29T13:57:47Z controller incident: first lane waiter had already acquired lock when retried; duplicate waiter/spinner killed. Lock owner remains lane=memory-base-light; orphaned run-validation measurement continues and lane will release its own lock manually after teardown.
+2026-11-29T13:57:58Z lock released manually by lane after owned process-tree teardown rc=0

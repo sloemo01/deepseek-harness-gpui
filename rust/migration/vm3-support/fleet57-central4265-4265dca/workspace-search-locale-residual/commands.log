@@ -1,0 +1,13 @@
+utc,command
+2026-11-29T13:46:59Z,mkdir artifact dirs
+2026-11-29T13:46:59Z,extract exact candidate workspace files with git show
+2026-11-29T13:47:16Z,python3 scan_integration.py > integration-wiring-scan.json
+2026-11-29T13:47:16Z,python3 scan_rendered_keys.py > rendered-key-scan.json
+2026-11-29T13:47:16Z,node compare_locale_dictionaries.cjs > sidebar-files-locale-diff.json
+2026-11-29T13:47:17Z,python3 probe_unicode_order_highlight.py > unicode-order-highlight-probe.json
+2026-11-29T13:48:16Z,generate source-identity.json and ripgrep-symlink-probe.json
+2026-11-29T13:48:44Z,generate source-excerpts.txt from exact candidate extraction and TS oracle
+2026-11-29T13:47:10Z,python3 runtime_workspace_files.py > logs/runtime-runner.stdout.log 2>&1
+2026-11-29T13:52:30Z,see commands.jsonl for exact structured command inventory
+2026-11-29T13:52:55Z,cleanup temp extraction/probe state and record repository status
+2026-11-29T13:55:00Z,generate oracle-mechanical-comparison.json from git show candidate blobs and oracle working tree at oracle commit

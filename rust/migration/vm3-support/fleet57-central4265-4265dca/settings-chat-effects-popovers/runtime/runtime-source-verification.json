@@ -1,0 +1,18 @@
+{
+ "checked_at": "2026-11-29T13:54:00Z",
+ "path": "/Users/devin/dsh-central-baea",
+ "head": {
+  "cmd": "git rev-parse HEAD",
+  "returncode": 0,
+  "stdout": "4265dcaee0524760e053106a80a1dab890e3831f\n",
+  "stderr": ""
+ },
+ "status": {
+  "cmd": "git status --short",
+  "returncode": 0,
+  "stdout": "",
+  "stderr": ""
+ },
+ "head_matches_candidate": true,
+ "clean": true
+}

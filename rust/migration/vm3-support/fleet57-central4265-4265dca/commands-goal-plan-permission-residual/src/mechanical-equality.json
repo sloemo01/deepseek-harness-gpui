@@ -1,0 +1,125 @@
+{
+  "generated_at": "2026-11-29T13:48:20.971798Z",
+  "old_candidate": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "rust_file_equality": [
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet56_sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+      "candidate_sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+      "byte_equal": true,
+      "fleet56_len": 423470,
+      "candidate_len": 423470
+    },
+    {
+      "path": "rust/apps/web/src/permission_plane.rs",
+      "fleet56_sha256": "f6b5d6066189adaa13b04d3b14204d3bafd123cac9f1558e391dc20dca1174df",
+      "candidate_sha256": "f6b5d6066189adaa13b04d3b14204d3bafd123cac9f1558e391dc20dca1174df",
+      "byte_equal": true,
+      "fleet56_len": 7979,
+      "candidate_len": 7979
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet56_sha256": "f6f87d86da3dedf944687a6d8c4f33b50ea156d44f24dff678f43e3eb67e2a47",
+      "candidate_sha256": "effd6d0409215da72e59d391ac9914ad1eae0f107cc7ff042392b0f6f6548862",
+      "byte_equal": false,
+      "fleet56_len": 111908,
+      "candidate_len": 113816
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "fleet56_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "candidate_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "byte_equal": true,
+      "fleet56_len": 14177,
+      "candidate_len": 14177
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "fleet56_sha256": "92f125b54b75566357baee400ad9d4b4de95f1c8e76025b5c826135cd81d8664",
+      "candidate_sha256": "612dbe4d80dc352a50a4fbcd6a81906e409beb9f0d72d682253d1ced32d57bc9",
+      "byte_equal": false,
+      "fleet56_len": 345652,
+      "candidate_len": 348512
+    },
+    {
+      "path": "rust/crates/interaction/permission-presets/src/units/u006b/service.rs",
+      "fleet56_sha256": "82f995f780eb94ef62aaeb3b99477ee75851a72577e4df663acf2f91dd2b2480",
+      "candidate_sha256": "82f995f780eb94ef62aaeb3b99477ee75851a72577e4df663acf2f91dd2b2480",
+      "byte_equal": true,
+      "fleet56_len": 32800,
+      "candidate_len": 32800
+    },
+    {
+      "path": "rust/crates/goal/command-goal/src/units/u035b/mod.rs",
+      "fleet56_sha256": "1da5a5629e8d92becce201d6f853b0082de5921b1fafc3192306194cc7d3a79d",
+      "candidate_sha256": "1da5a5629e8d92becce201d6f853b0082de5921b1fafc3192306194cc7d3a79d",
+      "byte_equal": true,
+      "fleet56_len": 35341,
+      "candidate_len": 35341
+    },
+    {
+      "path": "rust/crates/plan/plan-mode/src/units/u032b/controller.rs",
+      "fleet56_sha256": "9c97ea0e33d312310f0f2b46b64aaf5c21d9eb64c3d334d335192cd398e4dc44",
+      "candidate_sha256": "9c97ea0e33d312310f0f2b46b64aaf5c21d9eb64c3d334d335192cd398e4dc44",
+      "byte_equal": true,
+      "fleet56_len": 34927,
+      "candidate_len": 34927
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "fleet56_sha256": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032",
+      "candidate_sha256": "374b931a44d65049e5dc8f22ed9d23b78952cbf99df521eb32790ff533b71af1",
+      "byte_equal": false,
+      "fleet56_len": 41363,
+      "candidate_len": 41174
+    },
+    {
+      "path": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml",
+      "fleet56_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+      "candidate_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+      "byte_equal": true,
+      "fleet56_len": 7294,
+      "candidate_len": 7294
+    }
+  ],
+  "embedded_ts_oracle_equality": [
+    {
+      "path": "packages/goal/goal/src/index.ts",
+      "candidate_sha256": "7e8a3fa89fa6977803ac511038f2d13f11f4633d985e3b2b2b9e460475f0cb65",
+      "oracle_sha256": "7e8a3fa89fa6977803ac511038f2d13f11f4633d985e3b2b2b9e460475f0cb65",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/plan/plan-mode/src/index.ts",
+      "candidate_sha256": "fda0f72463d0095ce39e4ca53f4938e4d692672a4ec49a13a673d87d623f83ad",
+      "oracle_sha256": "fda0f72463d0095ce39e4ca53f4938e4d692672a4ec49a13a673d87d623f83ad",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/interaction/commands/src/index.ts",
+      "candidate_sha256": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381",
+      "oracle_sha256": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/interaction/permission-presets/src/index.ts",
+      "candidate_sha256": "20132e8f0aa8c0bee6525a16b8d8c386d72f937b0a54b15fe6d2174aa4047be0",
+      "oracle_sha256": "20132e8f0aa8c0bee6525a16b8d8c386d72f937b0a54b15fe6d2174aa4047be0",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/api/gateway/src/index.ts",
+      "candidate_sha256": "c302052f192424b572d152f0ff1136d55e7cf8fbc9b3c13226efe6c1013a0f34",
+      "oracle_sha256": "c302052f192424b572d152f0ff1136d55e7cf8fbc9b3c13226efe6c1013a0f34",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/goal/command-goal/src/index.ts",
+      "candidate_sha256": "cc5b2ce4021429dec2014a5e39f49365af8f62c21552e684311ec7116f82eda0",
+      "oracle_sha256": "cc5b2ce4021429dec2014a5e39f49365af8f62c21552e684311ec7116f82eda0",
+      "byte_equal": true
+    }
+  ]
+}

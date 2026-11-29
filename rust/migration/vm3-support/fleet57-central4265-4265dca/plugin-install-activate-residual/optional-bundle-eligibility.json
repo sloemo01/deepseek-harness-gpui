@@ -1,0 +1,75 @@
+{
+  "generated_at": "2026-11-29T13:52:31.792397Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_optional": [
+    "@deepseek-ai/dsh-cua-bundle",
+    "@deepseek-ai/dsh-cua-mcp",
+    "@deepseek-ai/dsh-timeline",
+    "@deepseek-ai/dsh-experimental-session-search",
+    "@deepseek-ai/dsh-experimental-ralph-bundle",
+    "@deepseek-ai/dsh-experimental-terminal-bundle",
+    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    "@deepseek-ai/dsh-experimental-session-titles-bundle",
+    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    "@deepseek-ai/dsh-read-aloud-bundle",
+    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+    "@deepseek-ai/dsh-experimental-auto-review",
+    "@deepseek-ai/dsh-experimental-inspector-profile",
+    "@deepseek-ai/dsh-experimental-liveshare",
+    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+    "@deepseek-ai/dsh-experimental-tool-worktree",
+    "@deepseek-ai/dsh-experimental-forge-bundle",
+    "@deepseek-ai/dsh-deepseek-chat-import",
+    "@deepseek-ai/dsh-client-ui-connectors"
+  ],
+  "oracle_optional": [
+    "@deepseek-ai/dsh-cua-bundle",
+    "@deepseek-ai/dsh-cua-mcp",
+    "@deepseek-ai/dsh-timeline",
+    "@deepseek-ai/dsh-experimental-session-search",
+    "@deepseek-ai/dsh-experimental-ralph-bundle",
+    "@deepseek-ai/dsh-experimental-terminal-bundle",
+    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    "@deepseek-ai/dsh-experimental-session-titles-bundle",
+    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+    "@deepseek-ai/dsh-experimental-auto-review",
+    "@deepseek-ai/dsh-experimental-inspector-profile",
+    "@deepseek-ai/dsh-experimental-liveshare",
+    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+    "@deepseek-ai/dsh-experimental-tool-worktree",
+    "@deepseek-ai/dsh-experimental-forge-bundle",
+    "@deepseek-ai/dsh-deepseek-chat-import"
+  ],
+  "optional_exact_match": false,
+  "rust_optional_minus_oracle": [
+    "@deepseek-ai/dsh-client-ui-connectors",
+    "@deepseek-ai/dsh-read-aloud-bundle"
+  ],
+  "oracle_optional_minus_rust": [],
+  "rust_on_demand": [
+    "@deepseek-ai/dsh-subagent-claude-code",
+    "@deepseek-ai/dsh-subagent-codex"
+  ],
+  "oracle_on_demand": [
+    "@deepseek-ai/dsh-subagent-claude-code",
+    "@deepseek-ai/dsh-subagent-codex"
+  ],
+  "on_demand_exact_match": true,
+  "rust_wire_optional_includes_on_demand_at_lines": [
+    2105
+  ],
+  "phantom_package_checks": [
+    {
+      "name": "@deepseek-ai/dsh-read-aloud-bundle",
+      "candidate_packages_grep_exit": 1,
+      "candidate_packages_hits": ""
+    },
+    {
+      "name": "@deepseek-ai/dsh-client-ui-connectors",
+      "candidate_packages_grep_exit": 1,
+      "candidate_packages_hits": ""
+    }
+  ]
+}

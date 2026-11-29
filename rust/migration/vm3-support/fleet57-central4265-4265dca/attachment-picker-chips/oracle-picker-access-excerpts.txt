@@ -1,0 +1,92 @@
+TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 picker/access excerpts
+
+===== packages/client/ui-conversation/src/client/input/facade.ts:740-761 =====
+   740	    return () => {
+   741	      if (this.filePicker === picker) this.filePicker = undefined
+   742	    }
+   743	  }
+   744	
+   745	  /**
+   746	   * Read the mounted composer's live file-intake availability.
+   747	   * @returns false when no accepting composer is mounted.
+   748	   */
+   749	  canPickFiles(): boolean {
+   750	    return this.filePicker?.available() === true
+   751	  }
+   752	
+   753	  /**
+   754	   * Open the native file dialog when the mounted composer accepts files.
+   755	   * @returns whether the opener was called.
+   756	   */
+   757	  pickFiles(): boolean {
+   758	    if (this.filePicker === undefined || !this.filePicker.available()) return false
+   759	    this.filePicker.open()
+   760	    return true
+   761	  }
+
+===== packages/client/ui-conversation/src/client/input/editor/view-binding.ts:102-118 =====
+   102	/**
+   103	 * Bind this view's file dialog through the existing keyboard face.
+   104	 * @param keyboard - the Session-owned composer operations.
+   105	 * @param gate - live intake availability retained by InputBar.
+   106	 * @param fileInputRef - the view's native file input.
+   107	 * @returns the picker unbind disposer.
+   108	 */
+   109	export function installDraftFilePicker(
+   110	  keyboard: ComposerKeyboard,
+   111	  gate: MutableRefObject<Pick<DraftViewGate, 'canAcceptDrop'>>,
+   112	  fileInputRef: RefObject<HTMLInputElement>,
+   113	): () => void {
+   114	  return keyboard.bindFilePicker({
+   115	    available: () => gate.current.canAcceptDrop && fileInputRef.current !== null && !fileInputRef.current.disabled,
+   116	    open: () => { fileInputRef.current?.click() },
+   117	  })
+   118	}
+
+===== packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:515-529 =====
+   515	                disabled={locked || toggleCommandMenu === undefined}
+   516	                onMouseDown={keepFocus}
+   517	                onClick={onToggleCommandMenu}
+   518	              >
+   519	                <IconPlusOutlineMedium size={14} />
+   520	              </button>
+   521	            </Tooltip>
+   522	            <input
+   523	              ref={fileInputRef}
+   524	              type="file"
+   525	              multiple
+   526	              disabled={!canAcceptDrop || subagent !== null}
+   527	              hidden
+   528	              onChange={onPickFiles}
+   529	            />
+
+===== packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:60-66 =====
+    60	  // A page whose access snapshot excludes prompting, stopping, or uploading to this Session is offered
+    61	  // no Send, no Stop, or no file intake rather than a disabled control. `useAccess` is undefined only
+    62	  // without a Session, where the bar is an inert placeholder with no keyboard, stop, or file intake.
+    63	  const promptDenied = useAccess('session/prompt') === false
+    64	  const cancelDenied = useAccess('session/cancel') === false
+    65	  const uploadDenied = useAccess('fileUploads/upload') === false
+    66	  const stopAction = cancelDenied ? undefined : stop
+
+===== packages/client/ui-session/src/client/index.ts:620-638 =====
+   620	export function apply(ctx: Context): void {
+   621	  const service = new UiSession(ctx, ctx.sessions)
+   622	  ctx.slots.provideRoot({
+   623	    hooks: {
+   624	      sessions: ctx.sessions.list,
+   625	    },
+   626	    keyedHooks: {
+   627	      sessionRetainInfo: key => ctx.sessions.retainInfo(key as SessionId),
+   628	      sessionAccess: (sessionId, action) => action === undefined
+   629	        ? undefined
+   630	        : ctx.remoteAccess.source('session', sessionId, action),
+   631	    },
+   632	  } satisfies RootStandardSourceContribution)
+   633	  ctx.slots.installScope('session', service.adapter)
+   634	  service.provide({
+   635	    keyedHooks: ['access'],
+   636	    resolve: binding => ({
+   637	      keyedHooks: { access: action => ctx.remoteAccess.source('session', binding.sessionId, action) },
+   638	    }),
+

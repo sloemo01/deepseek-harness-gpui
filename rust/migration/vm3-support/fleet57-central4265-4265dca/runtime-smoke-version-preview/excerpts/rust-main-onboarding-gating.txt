@@ -1,0 +1,18 @@
+8795:     fn coordinate_settings_onboarding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+8796:         let sessions = self.runtime.read(cx).sessions.clone();
+8797:         let onboarding_active = sessions.as_ref().is_some_and(|sessions| {
+8798:             let list = sessions.list_snapshot();
+8799:             let main = list
+8800:                 .by_id
+8801:                 .values()
+8802:                 .find(|summary| summary.retained_by.get("mainView").copied().unwrap_or(0) > 0);
+8803:             settings_shell::blank_hero_onboarding_active(
+8804:                 list.phase == api::SessionListPhase::Ready,
+8805:                 main.map(|summary| summary.blank),
+8806:             )
+8807:         });
+8808:         let steps = self.settings_onboarding_registry.steps();
+8809:         let step = self
+8810:             .settings_state
+8811:             .coordinate_onboarding(&steps, onboarding_active)
+8812:             .map(|step| {

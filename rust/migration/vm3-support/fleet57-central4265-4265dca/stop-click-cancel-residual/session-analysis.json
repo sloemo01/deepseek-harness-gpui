@@ -1,0 +1,28 @@
+{
+  "assistant_interrupted": false,
+  "collected_at": "2026-11-29T13:59:30.135447Z",
+  "collected_files": [
+    {
+      "chars": 43817,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-105bae24-8b7e-4db1-87e5-f06b67977a86/session.v4.jsonl.zstd"
+    }
+  ],
+  "files": [
+    {
+      "bytes": 43817,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-105bae24-8b7e-4db1-87e5-f06b67977a86/session.v4.jsonl.zstd"
+    }
+  ],
+  "first_turn_end_seq": null,
+  "primary_inserted": true,
+  "queue_insert_seq": 16,
+  "queue_insert_time": 1795960759584,
+  "queue_remove_seq": null,
+  "queued_inserted": true,
+  "queued_removed": false,
+  "queued_user_message": false,
+  "turn1_end_before_queue_insert": null,
+  "turn2_start": false,
+  "turn_end_reasons": [],
+  "turn_start": 1
+}

@@ -1,0 +1,21 @@
+650:     /// Execute one slash-command line against this session's agent without
+651:     /// attachments, exactly as the oracle's Session convenience method.
+652:     pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+653:         self.command_with_attachments(line, Vec::new()).await
+654:     }
+655: 
+656:     /// Execute one slash-command line with browser-submitted attachments in
+657:     /// submission order. The attachments cross the generated `commands.execute`
+658:     /// Remote boundary as its third positional `submittedAttachments` argument;
+659:     /// admission, receipt resolution, and validation remain backend behavior.
+660:     pub async fn command_with_attachments(
+661:         &self,
+662:         line: impl Into<String>,
+663:         attachments: Vec<CommandSubmitAttachment>,
+664:     ) -> RemoteResult<bool> {
+665:         self.remote
+666:             .commands
+667:             .execute_with_attachments(self.session_id.clone(), line.into(), attachments)
+668:             .await
+669:             .map(|value| value.is_some())
+670:     }

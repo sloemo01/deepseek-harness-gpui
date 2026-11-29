@@ -1,0 +1,48 @@
+{
+  "lane": "prompt-error-cancel-surface",
+  "status": "fail",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/prompt-error-cancel-surface",
+  "defect_count": 1,
+  "defects": [
+    {
+      "id": "PE-CANCEL-1",
+      "title": "promptError composer surface is unwired and cancel failures are misrouted to transcript rows",
+      "severity": "major",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "fleet56_overlap": "residual; same logic re-verified at exact candidate 4265dcae with minor line shifts only",
+      "exact_candidate_refs": {
+        "apps_absence": "zero exact-commit grep hits for prompt_error/PromptError/promptError under rust/apps at 4265dcae",
+        "cancel_misroute": "rust/apps/dsh-gpui/src/main.rs:13532-13544 (stop_composer writes failure to runtime.error)",
+        "composer_projection_omission": "rust/apps/dsh-gpui/src/main.rs:929-957 ComposerProjectionValues omits promptError",
+        "facts_hardcoded": "rust/apps/dsh-gpui/src/main.rs:18925-18926 notice: None, toast: None",
+        "transcript_row": "rust/apps/dsh-gpui/src/main.rs:19935-19940 Row::Error push from runtime.error",
+        "dead_correct_helpers": "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55-74; input_bar.rs:82,787-790 toast renderer; only reference is re-export u119c/mod.rs:22",
+        "object_pass": "rust/crates/api/session-controller/src/units/u003/session.rs:608-633 cancel() publishes prompt_error; snapshot field L137; projection L401",
+        "wrong_copy_order": "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129 Display writes code: message vs oracle message (code)"
+      },
+      "oracle_refs": {
+        "composer_subscription": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71",
+        "toast_copy": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141",
+        "no_transcript_surface": "packages/client/ui-conversation/src/client/apply.ts:262-265",
+        "cancel_publication": "packages/api/session-controller/src/client/sessions/session.ts:378-388"
+      },
+      "reproduction": [
+        "Open a GPUI session with a running turn.",
+        "Force session/cancel or subagents/interruptByUser to return a business/transport failure.",
+        "Press the composer Stop control.",
+        "Oracle: transient composer toast `<message> (<code>)`; no transcript error row.",
+        "Candidate exact-source behavior: no composer toast can appear because rust/apps never reads prompt_error and production InputBarFacts hardcode toast None; the failure is written to runtime.error and rendered as transcript Row::Error in `code: message` order."
+      ]
+    }
+  ],
+  "runtime": {
+    "attempted": false,
+    "reason": "foreign serialized lock held by lane file-rwe-tools-residual during window; static evidence is dispositive because the missing wiring makes the oracle behavior impossible regardless of runtime state"
+  },
+  "generated_at": "2026-11-29T13:50:30Z"
+}

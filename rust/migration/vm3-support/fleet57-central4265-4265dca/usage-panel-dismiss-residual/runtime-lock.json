@@ -1,0 +1,6 @@
+{
+  "checked_at": "2026-11-29T13:45:28.232286Z",
+  "path": "/tmp/dsh57-runtime-lock",
+  "present": false,
+  "runtime_probe": "not launched: static exact-source proof was decisive; no dsh/dsh-gpui process started by this lane"
+}

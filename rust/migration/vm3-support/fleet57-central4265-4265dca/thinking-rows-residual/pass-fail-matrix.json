@@ -1,0 +1,91 @@
+{
+  "lane": "thinking-rows-residual",
+  "candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_at": "2026-11-29T13:51:16.062753+00:00",
+  "rows": [
+    {
+      "id": "D1",
+      "surface": "streaming Think row running-state propagation",
+      "verdict": "fail",
+      "overlap": "residual"
+    },
+    {
+      "id": "D2",
+      "surface": "Think row shimmer, streaming clipping, body chrome",
+      "verdict": "fail",
+      "overlap": "residual (partially fixed since fleet55)"
+    },
+    {
+      "id": "D3",
+      "surface": "nested Think disclosure reset across parent Turn folding",
+      "verdict": "fail",
+      "overlap": "residual"
+    },
+    {
+      "id": "D5",
+      "surface": "running status shimmer, numerals, divider visibility",
+      "verdict": "fail",
+      "overlap": "residual"
+    },
+    {
+      "id": "D6",
+      "surface": "elapsed freeze while disconnected/paused",
+      "verdict": "fail",
+      "overlap": "residual"
+    },
+    {
+      "id": "D7",
+      "surface": "animated running whale",
+      "verdict": "fail",
+      "overlap": "residual"
+    },
+    {
+      "id": "D8",
+      "surface": "presentation policy consumption",
+      "verdict": "fail",
+      "overlap": "residual"
+    },
+    {
+      "id": "D9",
+      "surface": "Turn footer micro-transitions and shimmer primitive",
+      "verdict": "fail",
+      "overlap": "residual"
+    },
+    {
+      "id": "P1",
+      "surface": "pure reasoning text/summary preparation",
+      "verdict": "pass",
+      "overlap": "unchanged"
+    },
+    {
+      "id": "P2",
+      "surface": "elapsed duration fragments and closed-turn label decision",
+      "verdict": "pass",
+      "overlap": "unchanged"
+    },
+    {
+      "id": "P3",
+      "surface": "running whale source asset bytes (REST_PATH string equality re-verified)",
+      "verdict": "pass",
+      "overlap": "unchanged"
+    },
+    {
+      "id": "P4",
+      "surface": "closed Turn footer numeric fragment shaping",
+      "verdict": "pass",
+      "overlap": "unchanged"
+    },
+    {
+      "id": "P5",
+      "surface": "fresh binary manifest and sha256 hashes verified at 13:46Z",
+      "verdict": "pass",
+      "overlap": "unchanged"
+    },
+    {
+      "id": "P6",
+      "surface": "terminal stopped/failed Turn always-open invariant",
+      "verdict": "pass",
+      "overlap": "unchanged"
+    }
+  ]
+}

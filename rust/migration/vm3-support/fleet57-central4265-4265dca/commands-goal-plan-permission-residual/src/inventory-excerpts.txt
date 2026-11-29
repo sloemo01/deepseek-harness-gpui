@@ -1,0 +1,76 @@
+--- rust/crates/boot/app-boot/src/units/u093a/inventory.rs:335-360
+   335	        name: "@deepseek-ai/dsh-client-ui-workspace",
+   336	        reason: "web client module compatibility admission pending native frontend composition",
+   337	    },
+   338	    LegacyAdmission {
+   339	        name: "@deepseek-ai/dsh-command-compact",
+   340	        reason: "first-party product compatibility admission pending native factory implementation",
+   341	    },
+   342	    LegacyAdmission {
+   343	        name: "@deepseek-ai/dsh-command-feedback",
+   344	        reason: "first-party product compatibility admission pending native factory implementation",
+   345	    },
+   346	    LegacyAdmission {
+   347	        name: "@deepseek-ai/dsh-command-goal",
+   348	        reason: "first-party product compatibility admission pending native factory implementation",
+   349	    },
+   350	    LegacyAdmission {
+   351	        name: "@deepseek-ai/dsh-commands",
+   352	        reason: "first-party product compatibility admission pending native factory implementation",
+   353	    },
+   354	    LegacyAdmission {
+   355	        name: "@deepseek-ai/dsh-compaction-basic",
+   356	        reason: "first-party product compatibility admission pending native factory implementation",
+   357	    },
+   358	    LegacyAdmission {
+   359	        name: "@deepseek-ai/dsh-compaction-image-offload",
+   360	        reason: "first-party product compatibility admission pending native factory implementation",
+--- rust/crates/boot/app-boot/src/units/u093a/inventory.rs:405-425
+   405	    },
+   406	    LegacyAdmission {
+   407	        name: "@deepseek-ai/dsh-fs-sandbox",
+   408	        reason: "first-party product compatibility admission pending native factory implementation",
+   409	    },
+   410	    LegacyAdmission {
+   411	        name: "@deepseek-ai/dsh-goal",
+   412	        reason: "first-party product compatibility admission pending native factory implementation",
+   413	    },
+   414	    LegacyAdmission {
+   415	        name: "@deepseek-ai/dsh-goal-round-driver",
+   416	        reason: "first-party product compatibility admission pending native factory implementation",
+   417	    },
+   418	    LegacyAdmission {
+   419	        name: "@deepseek-ai/dsh-harness-dev-context",
+   420	        reason: "first-party product compatibility admission pending native factory implementation",
+   421	    },
+   422	    LegacyAdmission {
+   423	        name: "@deepseek-ai/dsh-headless",
+   424	        reason: "first-party product compatibility admission pending native factory implementation",
+   425	    },
+--- rust/crates/boot/app-boot/src/units/u093a/inventory.rs:470-495
+   470	    LegacyAdmission {
+   471	        name: "@deepseek-ai/dsh-office-kit",
+   472	        reason: "first-party product compatibility admission pending native factory implementation",
+   473	    },
+   474	    LegacyAdmission {
+   475	        name: "@deepseek-ai/dsh-permission-presets",
+   476	        reason: "first-party product compatibility admission pending native factory implementation",
+   477	    },
+   478	    LegacyAdmission {
+   479	        name: "@deepseek-ai/dsh-plan-mode",
+   480	        reason: "first-party product compatibility admission pending native factory implementation",
+   481	    },
+   482	    LegacyAdmission {
+   483	        name: "@deepseek-ai/dsh-plugin-market/tools",
+   484	        reason: "first-party product compatibility admission pending native factory implementation",
+   485	    },
+   486	    LegacyAdmission {
+   487	        name: "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+   488	        reason: "first-party product compatibility admission pending native factory implementation",
+   489	    },
+   490	    LegacyAdmission {
+   491	        name: "@deepseek-ai/dsh-plugin-recommendations",
+   492	        reason: "first-party product compatibility admission pending native factory implementation",
+   493	    },
+   494	    LegacyAdmission {
+   495	        name: "@deepseek-ai/dsh-ptc-runtime-node",

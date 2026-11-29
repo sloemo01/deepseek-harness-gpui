@@ -1,0 +1,9 @@
+command: git diff --name-status 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/plugin_manager.rs rust/apps/dsh-gpui/Cargo.toml rust/crates/boot/plugin-manager rust/crates/boot/app-boot/src/units/u093a rust/apps/dsh/src/runtime_boot.rs rust/crates/client/ui-plugin-manager rust/crates/util/official-bundles/src/units/u072b/mod.rs
+M	rust/apps/dsh/src/runtime_boot.rs
+M	rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+M	rust/crates/boot/app-boot/src/units/u093a/factories.rs
+M	rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+M	rust/crates/boot/app-boot/src/units/u093a/mod.rs
+A	rust/crates/boot/app-boot/src/units/u093a/remote_connection.rs
+M	rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+M	rust/crates/boot/app-boot/src/units/u093a/subagent_service.rs

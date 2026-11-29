@@ -1,0 +1,18 @@
+# Commands/evidence collection for lane file-glob-grep-tools-residual fleet57 (times UTC; shell quoting normalized; no product files edited)
+2026-11-29T13:46:15.276333Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/file-glob-grep-tools-residual
+2026-11-29T13:46:15.276333Z cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+2026-11-29T13:46:15.276333Z git cat-file exact candidate 4265dcaee0524760e053106a80a1dab890e3831f; oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-29T13:46:15.276333Z copied/adapted small probe scripts from fleet56 baseline; no binaries or runtime payload copied
+2026-11-29T13:46:25Z python3 extract_static.py; tsx probe-oracle.ts; python3 probe-rust-static-model.py (exit statuses extract/oracle/rustprobe recorded by wrapper)
+2026-11-29T13:46:35Z python3 inline assembler wrote mechanical-comparison.json and binary-verification.json
+2026-11-29T13:47:00Z python3 inline supplementary extractor wrote wire-meta-excerpts.txt and worktree-native-excerpts.txt
+2026-11-29T13:47:06Z python3 runtime_probe.py with DEEPSEEK_API_KEY bound; exact binary hash preverified; atomic mkdir /tmp/dsh57-runtime-lock enforced by probe
+2026-11-29T13:47:06Z runtime_probe.py exit 3
+2026-11-29T13:48:00Z git grep exact candidate for absent worktree access and absent worker post-execute/spill projections appended to static-grep-proofs.txt
+2026-11-29T13:48:26Z python3 exact substring scan wrote exact-candidate-reference-lines.json
+2026-11-29T13:48:56Z copied first blocked runtime attempt artifacts before any retry; no lock stolen and no process launched
+2026-11-29T13:50:29Z python3 write_reports.py wrote result.json/evidence.md; python3 -m json.tool result.json validation exit 0
+2026-11-29T13:51:01Z second python3 runtime_probe.py attempt after report generation; lock still held by another lane at precheck
+2026-11-29T13:51:01Z second runtime_probe.py exit 3
+2026-11-29T13:51:02Z write_reports.py rerun after second runtime attempt; result.json valid
+2026-11-29T13:51:29Z corrected exact workingDirectory projection line refs and regenerated result/evidence

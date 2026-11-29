@@ -1,0 +1,178 @@
+{
+ "generated_at": "2026-11-29T13:58:59Z",
+ "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "rows": [
+  {
+   "area": "runtime freshness",
+   "check": "manifest candidate/sha256/size",
+   "status": "pass",
+   "evidence": "runtime/binary-verification.json (exact candidate, sha256 and size match); runtime GUI launch additionally requires /tmp/dsh57-runtime-lock",
+   "defects": ""
+  },
+  {
+   "area": "runtime",
+   "check": "GUI launch serialization",
+   "status": "blocked",
+   "evidence": "runtime/runtime-observations.json; runtime/lock-acquisition.json; /tmp/dsh57-runtime-lock remained continuously owned by other lanes, so this lane never launched dsh/dsh-gpui and never drove the GUI",
+   "defects": ""
+  },
+  {
+   "area": "copy",
+   "check": "chat settings/theme/shortcuts/action cards/session log/permission/access/enter copy exact",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json (0 direct diffs in those scoped dictionaries)",
+   "defects": ""
+  },
+  {
+   "area": "copy",
+   "check": "settings general copy exact",
+   "status": "fail",
+   "evidence": "locale-diff.json; copy-diff-summary.json",
+   "defects": "F57-SCE-D18"
+  },
+  {
+   "area": "settings order",
+   "check": "oracle flattened slot order",
+   "status": "fail",
+   "evidence": "row-order.json; excerpts/oracle-settings-slot-order-current.txt",
+   "defects": "F57-SCE-D19"
+  },
+  {
+   "area": "chat effects",
+   "check": "transcript view/collapse/folded settings affect production transcript",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D1,F57-SCE-D2,F57-SCE-D3"
+  },
+  {
+   "area": "appearance effects",
+   "check": "content font size applies to user/assistant rows",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D4"
+  },
+  {
+   "area": "appearance effects",
+   "check": "inline markdown code typography",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D5"
+  },
+  {
+   "area": "appearance effects",
+   "check": "font fallback list preservation",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D6"
+  },
+  {
+   "area": "chat effects",
+   "check": "link opening controls assistant markdown links",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D7"
+  },
+  {
+   "area": "settings persistence",
+   "check": "optimistic shared-value publication",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D8"
+  },
+  {
+   "area": "settings persistence",
+   "check": "expectedRevision fencing",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D9"
+  },
+  {
+   "area": "permission popovers",
+   "check": "slash /permission popupSelect surface",
+   "status": "fail",
+   "evidence": "logs/static-grep.txt",
+   "defects": "F57-SCE-D10"
+  },
+  {
+   "area": "permission popovers",
+   "check": "risk confirmation modal focus semantics",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D11"
+  },
+  {
+   "area": "permission popovers",
+   "check": "compact narrow-composer mode reachable",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D12"
+  },
+  {
+   "area": "permission settings",
+   "check": "error replaces row description",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D13"
+  },
+  {
+   "area": "settings popovers",
+   "check": "link/performance option menus",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D14"
+  },
+  {
+   "area": "settings popovers",
+   "check": "language/transcript/Enter keyboard/focus semantics",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D15"
+  },
+  {
+   "area": "settings popovers",
+   "check": "Enter menu outside dismissal",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D16"
+  },
+  {
+   "area": "appearance popovers",
+   "check": "font family rows editable",
+   "status": "fail",
+   "evidence": "static/defect-probes.json",
+   "defects": "F57-SCE-D17"
+  },
+  {
+   "area": "question replies",
+   "check": "copy feedback parity after post-fleet55 change",
+   "status": "pass",
+   "evidence": "static/defect-probes.json; excerpts/oracle-question-reply-current.txt",
+   "defects": ""
+  },
+  {
+   "area": "appearance persistence",
+   "check": "theme/font snapshot helper revisioned and applied",
+   "status": "pass",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:7693-7705,7858-7875 (exact excerpts)",
+   "defects": ""
+  },
+  {
+   "area": "permission picker",
+   "check": "glyph/menu-row structure and outside dismissal baseline retained",
+   "status": "pass",
+   "evidence": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs exact excerpt",
+   "defects": ""
+  },
+  {
+   "area": "transcript settings",
+   "check": "verbose mode omits folded-replies selector like oracle",
+   "status": "pass",
+   "evidence": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:291-318",
+   "defects": ""
+  }
+ ],
+ "fail_count": 17,
+ "pass_count": 6,
+ "blocked_count": 1
+}

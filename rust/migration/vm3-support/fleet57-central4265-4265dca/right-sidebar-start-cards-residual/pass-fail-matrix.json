@@ -1,0 +1,186 @@
+{
+  "augmented_at": "2026-11-29T13:51:06Z",
+  "candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_at": "2026-11-29T13:46:08Z",
+  "rows": [
+    {
+      "candidate": [
+        {
+          "id": "guide-entry-files-workspace",
+          "line": 16392
+        },
+        {
+          "id": "terminal-guide-entry",
+          "line": 16451
+        },
+        {
+          "id": "guide-entry-more-tools",
+          "line": 16483
+        }
+      ],
+      "check": "card_order_files_terminal_browser_more",
+      "oracle": "Workspace files order 10, New terminal order 20, Browser order 30, then More tools",
+      "status": "fail"
+    },
+    {
+      "candidate": {
+        "id_present": false,
+        "locale_copy_exists": true
+      },
+      "check": "browser_card_content_present",
+      "oracle": "Browser title and description between terminal and More",
+      "status": "fail"
+    },
+    {
+      "candidate": {
+        "macos_vector_line": 16382,
+        "non_macos_vector_line": 16384,
+        "render_line": 16446,
+        "uses_live_shortcut_catalog": false
+      },
+      "check": "files_shortcut_live_catalog_desktop_macos_cmd_p",
+      "oracle": "live shortcut catalog; desktop macOS KeyP primary (\u2318P)",
+      "status": "fail"
+    },
+    {
+      "candidate": {
+        "oracle_requires_safe_center": true,
+        "plain_justify_center_line": 16179
+      },
+      "check": "safe_centering_overflow",
+      "oracle": "justify-content: safe center",
+      "status": "fail"
+    },
+    {
+      "candidate": {
+        "existing_return_line": 13908,
+        "function_line": 13896,
+        "guide_close_line": 13922
+      },
+      "check": "existing_page_closes_guide",
+      "oracle": "open/reveal then guide closes unconditionally",
+      "status": "fail"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_guide_column_gap_14",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_guide_horizontal_padding_24",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_guide_vertical_padding_14",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_guide_overflow_y_scroll",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_hero_56",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_hero_margin_bottom_16",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_width_380_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_max_w_full_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_min_h_56_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_padding_14_20_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_gap_14_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_border_half_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_icon_box_26_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_trailing_lift_10_percent",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": "same localized copy wired at main.rs:16435/16443; candidate locale u162a/locales.rs:91-95",
+      "check": "content_workspace_files_title_description",
+      "oracle": "Workspace files / Browse files in this session's workspace",
+      "status": "pass"
+    },
+    {
+      "candidate": "same localized copy in terminal u168c/locales.rs:60,62; custom card at main.rs:16451-16480",
+      "check": "content_new_terminal_title_description",
+      "oracle": "New terminal / Run commands in the Session workspace",
+      "status": "pass"
+    },
+    {
+      "candidate": "same localized copy in u161a/locales.rs:92 and rendered at main.rs:16531",
+      "check": "content_more_tools_label",
+      "oracle": "More tools",
+      "status": "pass"
+    },
+    {
+      "candidate": "trigger/main.rs:16195-16219, title row gap/menu lines 16220-16375, shortcut main.rs:16480",
+      "check": "terminal_shell_menu_pattern",
+      "oracle": "20x20 chevron trigger beside title; menu chooses shell; control-backquote shortcut",
+      "status": "pass"
+    },
+    {
+      "candidate": "title 14/19.6 and description 11/15.4 at main.rs:16430-16443 and terminal equivalent 16351-16373",
+      "check": "typography_title_description",
+      "oracle": "title 14px/1.4, description 11px/1.4, tertiary ellipsis",
+      "status": "pass"
+    },
+    {
+      "candidate": "blocked before launch: /tmp/dsh57-runtime-lock stayed owned by other lanes; no stale/old binary used",
+      "check": "runtime_visual_confirmation",
+      "oracle": "fresh exact-candidate GUI screenshot after serialized launch",
+      "status": "blocked"
+    }
+  ],
+  "runtime_blocked_note": "Static rows are exact candidate proof. Runtime row is blocked by fleet serialization, not by product behavior."
+}

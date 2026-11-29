@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-11-29T13:48:15.956458Z",
+  "manifest_candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "manifest_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "files": {
+    "dsh": {
+      "path": "/Users/devin/dsh-fleet57-runtime/dsh",
+      "expected_sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+      "actual_sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+      "sha256_match": true,
+      "expected_size": 60634464,
+      "actual_size": 60634464,
+      "size_match": true,
+      "actual_mtime_epoch": 1795959889.4577725,
+      "manifest_mtime": "2026-11-29T13:44:49.457772+00:00"
+    },
+    "dsh-gpui": {
+      "path": "/Users/devin/dsh-fleet57-runtime/dsh-gpui",
+      "expected_sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+      "actual_sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+      "sha256_match": true,
+      "expected_size": 60595840,
+      "actual_size": 60595840,
+      "size_match": true,
+      "actual_mtime_epoch": 1795959889.5000708,
+      "manifest_mtime": "2026-11-29T13:44:49.500071+00:00"
+    }
+  },
+  "exact_manifest_match": true
+}

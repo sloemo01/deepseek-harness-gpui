@@ -1,0 +1,100 @@
+{
+  "generated_at": "2026-11-29T13:54:42.569964Z",
+  "started_at": "2026-11-29T13:54:41.458846Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "mechanical_facts": {
+    "tool_bash_required_services": [
+      "tools",
+      "shell",
+      "systemPrompt",
+      "shellEnv",
+      "sandboxPolicy"
+    ],
+    "workingDirectory_string_in_sandbox_factories": false,
+    "candidate_sets_profile_none": true,
+    "candidate_sets_node_executable_none": true,
+    "candidate_bash_stdout_spill_none": true,
+    "candidate_bash_stderr_spill_none": true,
+    "timeout_schema_contains_promotion_text": true,
+    "timeout_schema_contains_kill_text": true,
+    "bash_background_schema_conditional_removal": true,
+    "null_exit_uses_unwrap_or_default": true,
+    "exitcode_schema_number": true,
+    "fleet56_candidate_relevant_blob_rows": [
+      {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+        "fleet44_blob": "ed855b27ccea6f554e092411e8f6b2451654bcd4",
+        "fleet45_blob": "8954b724e4107eb0606ca182ac90b53d05fdd3c1",
+        "fleet56_blob": "98fbe2b386c7f07d91a2304f1412169eece7fb67",
+        "candidate_blob": "92171bf61b917ebd007d7259f3cea9c9af332c10",
+        "fleet56_candidate_same": false
+      },
+      {
+        "path": "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs",
+        "fleet44_blob": "3013c19091f31813a1620cd5adbafcd7ce2a05bf",
+        "fleet45_blob": "3013c19091f31813a1620cd5adbafcd7ce2a05bf",
+        "fleet56_blob": "3013c19091f31813a1620cd5adbafcd7ce2a05bf",
+        "candidate_blob": "3013c19091f31813a1620cd5adbafcd7ce2a05bf",
+        "fleet56_candidate_same": true
+      },
+      {
+        "path": "rust/crates/subprocess/subprocess/src/execution.rs",
+        "fleet44_blob": "0de1b81fc0d149f95475b6ee697b7fdb60690d6e",
+        "fleet45_blob": "0de1b81fc0d149f95475b6ee697b7fdb60690d6e",
+        "fleet56_blob": "0de1b81fc0d149f95475b6ee697b7fdb60690d6e",
+        "candidate_blob": "0de1b81fc0d149f95475b6ee697b7fdb60690d6e",
+        "fleet56_candidate_same": true
+      },
+      {
+        "path": "rust/crates/shell/bash-local/src/units/u110b/process.rs",
+        "fleet44_blob": "efed69f0401413d35a07bc3a8023b1f0d74317ee",
+        "fleet45_blob": "efed69f0401413d35a07bc3a8023b1f0d74317ee",
+        "fleet56_blob": "efed69f0401413d35a07bc3a8023b1f0d74317ee",
+        "candidate_blob": "efed69f0401413d35a07bc3a8023b1f0d74317ee",
+        "fleet56_candidate_same": true
+      },
+      {
+        "path": "rust/crates/shell/shell-env/src/units/u114a/mod.rs",
+        "fleet44_blob": "ff064260f661047cf9bdf09afa6aa74b3c1cfef4",
+        "fleet45_blob": "ff064260f661047cf9bdf09afa6aa74b3c1cfef4",
+        "fleet56_blob": "ff064260f661047cf9bdf09afa6aa74b3c1cfef4",
+        "candidate_blob": "ff064260f661047cf9bdf09afa6aa74b3c1cfef4",
+        "fleet56_candidate_same": true
+      },
+      {
+        "path": "rust/crates/core/agent/src/live.rs",
+        "fleet44_blob": "1804e91a852aff9c2775c8a3cd5eda9f066f35aa",
+        "fleet45_blob": "1804e91a852aff9c2775c8a3cd5eda9f066f35aa",
+        "fleet56_blob": "3d338ee325b6b4df7a5f37add094eddc6d02a002",
+        "candidate_blob": "3d338ee325b6b4df7a5f37add094eddc6d02a002",
+        "fleet56_candidate_same": true
+      },
+      {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+        "fleet44_blob": "84ce09db5fc945a2b1f76dc2b488202d5a201e1b",
+        "fleet45_blob": "84ce09db5fc945a2b1f76dc2b488202d5a201e1b",
+        "fleet56_blob": "2307406065f3c67cf7d2aed4ed15ab0b96faaa41",
+        "candidate_blob": "3609c66c0e2363490e758e8fa64d07b22d054415",
+        "fleet56_candidate_same": false
+      },
+      {
+        "path": "rust/crates/boot/app-boot/src/units/u093b/profile_context.rs",
+        "fleet44_blob": "13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996",
+        "fleet45_blob": "13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996",
+        "fleet56_blob": "13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996",
+        "candidate_blob": "13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996",
+        "fleet56_candidate_same": true
+      },
+      {
+        "path": "rust/apps/dsh/src/runtime_boot.rs",
+        "fleet44_blob": "f5565170b968880cb514b41ec9de05bff953453f",
+        "fleet45_blob": "f5565170b968880cb514b41ec9de05bff953453f",
+        "fleet56_blob": "995b657a8d24508ffb92331f8f4bd1e4a9d8caca",
+        "candidate_blob": "0bfba3b6bed55b2b837a2cf19148f074753a2f92",
+        "fleet56_candidate_same": false
+      }
+    ]
+  }
+}

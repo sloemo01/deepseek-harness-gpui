@@ -1,0 +1,105 @@
+{
+  "actual_rows_exactly_match_oracle_when_present": true,
+  "rows": [
+    {
+      "name": "compact",
+      "present": false,
+      "exact_metadata_equal_when_present": null,
+      "expected": {
+        "definitionId": "@deepseek-ai/dsh-command-compact",
+        "name": "compact",
+        "description": "Compact older conversation history"
+      },
+      "actual": null
+    },
+    {
+      "name": "export",
+      "present": true,
+      "exact_metadata_equal_when_present": true,
+      "expected": {
+        "definitionId": "@deepseek-ai/dsh-session-log-export",
+        "name": "export",
+        "description": "Download this Session log as a ZIP archive"
+      },
+      "actual": {
+        "definitionId": "@deepseek-ai/dsh-session-log-export",
+        "name": "export",
+        "description": "Download this Session log as a ZIP archive"
+      }
+    },
+    {
+      "name": "feedback",
+      "present": true,
+      "exact_metadata_equal_when_present": true,
+      "expected": {
+        "definitionId": "@deepseek-ai/dsh-command-feedback",
+        "name": "feedback",
+        "description": "Record feedback about this session",
+        "input": {
+          "hint": "<text>"
+        }
+      },
+      "actual": {
+        "definitionId": "@deepseek-ai/dsh-command-feedback",
+        "name": "feedback",
+        "description": "Record feedback about this session",
+        "input": {
+          "hint": "<text>"
+        }
+      }
+    },
+    {
+      "name": "goal",
+      "present": false,
+      "exact_metadata_equal_when_present": null,
+      "expected": {
+        "definitionId": "@deepseek-ai/dsh-command-goal",
+        "name": "goal",
+        "description": "Set or view the goal for a long-running task",
+        "input": {
+          "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+          "attachments": true
+        }
+      },
+      "actual": null
+    },
+    {
+      "name": "permission",
+      "present": true,
+      "exact_metadata_equal_when_present": true,
+      "expected": {
+        "definitionId": "@deepseek-ai/dsh-permission-presets",
+        "name": "permission",
+        "description": "Switch the permission preset (sandbox mode + approval policy)",
+        "input": {
+          "hint": "<preset>"
+        }
+      },
+      "actual": {
+        "definitionId": "@deepseek-ai/dsh-permission-presets",
+        "name": "permission",
+        "description": "Switch the permission preset (sandbox mode + approval policy)",
+        "input": {
+          "hint": "<preset>"
+        }
+      }
+    },
+    {
+      "name": "plan",
+      "present": false,
+      "exact_metadata_equal_when_present": null,
+      "expected": {
+        "definitionId": "@deepseek-ai/dsh-plan-mode",
+        "name": "plan",
+        "description": "Enter or leave plan mode",
+        "input": {
+          "hint": "[off|message]",
+          "attachments": true
+        }
+      },
+      "actual": null
+    }
+  ],
+  "sorted_subset_names": true,
+  "full_exact_order_equal": false
+}

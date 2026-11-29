@@ -1,0 +1,133 @@
+supplementary wire/result persistence evidence
+
+--- rust/crates/core/tools/src/units/u022b/batch.rs:490-515 @ 4265dcaee0524760e053106a80a1dab890e3831f ---
+  490	                    anyhow::anyhow!("tool batch logging requires an owning agent")
+  491	                })?;
+  492	            let message = create_tool_result_message(ToolResultMessageInput {
+  493	                call_id: block.id.clone(),
+  494	                content: result.content.clone(),
+  495	                is_error: result.is_error,
+  496	            });
+  497	            let mut data = json!({
+  498	                "turn": log.turn,
+  499	                "step": log.step,
+  500	                "message": message,
+  501	            });
+  502	            if let Some(info) = result.error.as_ref().and_then(|error| error.info.as_ref()) {
+  503	                data["error"] = json!(info);
+  504	            }
+  505	            if let Some(meta) = &result.meta {
+  506	                data["meta"] = meta.clone();
+  507	            }
+  508	            agent
+  509	                .append_surface_event(
+  510	                    "tool/result",
+  511	                    data,
+  512	                    json!("append"),
+  513	                    Some(json!([call_seq.ok_or_else(|| {
+  514	                        anyhow::anyhow!("tool batch result logging requires a tool/call seq")
+  515	                    })?])),
+
+--- packages/core/tools/src/batch.ts:248-268 @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 ---
+  248	      turn, step, callId: block.id, name: block.name, arguments: block.arguments,
+  249	    }).seq
+  250	  }
+  251	
+  252	  commit(block: ToolCallBlock, result: ToolExecutionResult, callSeq: SessionSeq | undefined): void {
+  253	    if (this.input.log !== undefined) {
+  254	      const { agent, log: { turn, step } } = this.input
+  255	      // oxlint-disable-next-line typescript/no-non-null-assertion -- ToolBatchInput requires agent whenever log is provided
+  256	      agent!.session.append('tool/result', {
+  257	        turn, step,
+  258	        message: createToolResultMessage({ callId: block.id, content: result.content, isError: result.isError }),
+  259	        ...result.error?.info ? { error: result.error.info } : {},
+  260	        ...result.meta !== undefined ? { meta: result.meta } : {},
+  261	      }, {
+  262	        surfaceOp: 'append',
+  263	        // oxlint-disable-next-line typescript/no-non-null-assertion -- start records a call seq whenever this batch logs results
+  264	        sourceEventSeqs: [callSeq!],
+  265	      })
+  266	    }
+  267	    this.results.push({ callId: block.id, result })
+  268	    this.contexts.push(...result.additionalContexts ?? [])
+
+--- rust/crates/api/session-controller/src/units/u002/composer.rs:2198-2255 @ 4265dcaee0524760e053106a80a1dab890e3831f ---
+ 2198	fn tool_output_value(result: &ToolExecutionResult) -> Result<Value, Failure> {
+ 2199	    let mut output = Map::new();
+ 2200	    output.insert(
+ 2201	        "content".into(),
+ 2202	        dsh_prelude::serde_json::to_value(&result.content)
+ 2203	            .map_err(|error| failure("TOOL_RESULT_SERIALIZATION_FAILED", error.to_string()))?,
+ 2204	    );
+ 2205	    if let Some(meta) = &result.meta {
+ 2206	        output.insert("meta".into(), meta.clone());
+ 2207	    }
+ 2208	    Ok(Value::Object(output))
+ 2209	}
+ 2210	
+ 2211	fn outcome_from_execution_result(
+ 2212	    result: ToolExecutionResult,
+ 2213	    cancelled: bool,
+ 2214	) -> Result<ToolOutcome, Failure> {
+ 2215	    if result.is_error {
+ 2216	        let info = result
+ 2217	            .error
+ 2218	            .as_ref()
+ 2219	            .and_then(|failure| failure.info.as_ref());
+ 2220	        if cancelled
+ 2221	            && matches!(
+ 2222	                info.map(|info| info.code.as_str()),
+ 2223	                Some(TOOL_ABORTED | TOOL_ABORTED_BEFORE_DISPATCH)
+ 2224	            )
+ 2225	        {
+ 2226	            return Ok(ToolOutcome::Interrupted);
+ 2227	        }
+ 2228	        let content = result
+ 2229	            .content
+ 2230	            .iter()
+ 2231	            .map(dsh_prelude::serde_json::to_value)
+ 2232	            .collect::<Result<Vec<_>, _>>()
+ 2233	            .map_err(|error| failure("TOOL_RESULT_SERIALIZATION_FAILED", error.to_string()))?;
+ 2234	        let tool_failure = result
+ 2235	            .error
+ 2236	            .clone()
+ 2237	            .ok_or_else(|| failure("TOOL_RESULT_INVALID", "tool failure had no failure detail"))?;
+ 2238	        let mut error = if let Some(info) = info {
+ 2239	            ToolError::with_info(
+ 2240	                tool_failure.message,
+ 2241	                info.name.clone(),
+ 2242	                info.code.clone(),
+ 2243	                info.reason.clone(),
+ 2244	                content,
+ 2245	            )
+ 2246	        } else {
+ 2247	            ToolError::new(tool_failure.message, content)
+ 2248	        };
+ 2249	        error.meta = result.meta.clone();
+ 2250	        return Ok(ToolOutcome::Failed(error));
+ 2251	    }
+ 2252	    Ok(ToolOutcome::Success {
+ 2253	        output: tool_output_value(&result)?,
+ 2254	        concludes_turn: result.concludes_turn == Some(true),
+ 2255	    })
+
+--- packages/core/tools/src/contracts.ts:150-168 @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 ---
+  150	}
+  151	
+  152	/** The completed outcome handed to {@link ToolDefinition.presentResult}. */
+  153	export interface ToolResult {
+  154	  /** The final model-facing content (or the rendered error text on failure). */
+  155	  content: ContentBlock[]
+  156	  /** Whether the call failed. */
+  157	  isError: boolean
+  158	  /**
+  159	   * The tool-private presentation payload projected by its output declaration.
+  160	   * It is persisted on `tool/result` or `tool/ptc-dispatch` for Host presenters
+  161	   * and Client renderers to narrow independently. Absent when the tool
+  162	   * declared no projector.
+  163	   */
+  164	  meta?: JsonValue
+  165	}
+  166	
+  167	/** Opaque call identity that permits correlation without exposing mutable execution state. */
+  168	export type ToolExecutionToken = symbol & { readonly [toolExecutionTokenBrand]: true }

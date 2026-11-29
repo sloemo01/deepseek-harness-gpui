@@ -1,0 +1,9 @@
+4265dcaee0524760e053106a80a1dab890e3831f Expect the shipped session title projection
+d41a5405b5ce934b37a2241a7f711c5c7454d1d4 Forward standalone file sandbox approvals to Web
+e7ca0228d46ac43827406bfa655ad9fac91143cd Serve native desktop remote connection status and pairing requests
+3feca3ff32b9e640343d8032baacd9588bf1d7a5 Preserve rooted session file paths in sidebar addresses
+d55b7b04733085bfb74456d8fdfa13b85bdeb481 Match live subagent tool descriptions to the oracle
+e4b35d4cbe44709184b7a3b66ff2c2f7915e6f54 Match the oracle Bash request schema
+854052a24339ea7eb570c52b01c10bd86785516b Render injected context as individual Web disclosures
+2b9590270bf66635ba529eb8c33ffe950d14de12 Send browser time zone with Web prompts
+be1dafb6453e96ed537d409fa8de8312eabfd17a Align Web failed turn context and error layout

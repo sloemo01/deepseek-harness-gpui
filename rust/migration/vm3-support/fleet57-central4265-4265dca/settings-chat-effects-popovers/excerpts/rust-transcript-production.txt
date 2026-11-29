@@ -1,0 +1,60 @@
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1868-1926 at 4265dcaee0524760e053106a80a1dab890e3831f
+  1868	        None,
+  1869	        &locale,
+  1870	        interaction.is_some_and(|state| state.open),
+  1871	        &actions,
+  1872	        &translate,
+  1873	        cx,
+  1874	    );
+  1875	    div()
+  1876	        .id(gpui::SharedString::from(format!("transcript-tool-{call_id}")))
+  1877	        .pl(px((depth as f32) * 16.0))
+  1878	        .child(row)
+  1879	        .into_any_element()
+  1880	}
+  1881	
+  1882	/// Render one row with the oracle transcript geometry. Interactive turn tails
+  1883	/// require the shell-owned interaction state.
+  1884	pub fn render_row(
+  1885	    row: &Row,
+  1886	    interaction: Option<&TurnTailInteraction>,
+  1887	    cx: &App,
+  1888	) -> gpui::AnyElement {
+  1889	    render_row_impl(row, interaction, None, None, None, cx)
+  1890	}
+  1891	
+  1892	fn render_row_impl(
+  1893	    row: &Row,
+  1894	    interaction: Option<&TurnTailInteraction>,
+  1895	    system_prompt: Option<&SystemPromptInteraction>,
+  1896	    process: Option<&ProcessRowInteraction>,
+  1897	    question_reply: Option<&QuestionReplyInteraction>,
+  1898	    cx: &App,
+  1899	) -> gpui::AnyElement {
+  1900	    let c = cx.theme().palette;
+  1901	    match row {
+  1902	        Row::QuestionReply { data, .. } => {
+  1903	            let locale = render_locale(cx);
+  1904	            if let Some(interaction) = question_reply {
+  1905	                return question_reply_bubble(
+  1906	                    data, locale, interaction.copied, interaction.copy.clone(), cx,
+  1907	                );
+  1908	            }
+  1909	            let text = question_reply_clipboard(data, locale);
+  1910	            question_reply_bubble(
+  1911	                data,
+  1912	                locale,
+  1913	                false,
+  1914	                Rc::new(move |_, cx| {
+  1915	                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+  1916	                }),
+  1917	                cx,
+  1918	            )
+  1919	        }
+  1920	        Row::TurnTail { data, .. } => {
+  1921	            let interaction =
+  1922	                interaction.expect("rendering a turn-tail row requires shell interaction state");
+  1923	            render_turn_tail_node(
+  1924	                &format!("shell-turn-tail-{}", data.turn),
+  1925	                data,
+  1926	                &interaction.view,

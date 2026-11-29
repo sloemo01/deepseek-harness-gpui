@@ -1,0 +1,194 @@
+[
+  {
+    "check": "exact manifest binary freshness",
+    "evidence": [
+      "logs/binary-verification.json"
+    ],
+    "id": "BIN-001",
+    "notes": "sha256/size exact for dsh and dsh-gpui at candidate 4265dcae",
+    "result": "pass"
+  },
+  {
+    "check": "runtime serialization and cleanup",
+    "evidence": [
+      "logs/outer-lock.jsonl",
+      "runtime-outer-summary.json",
+      "runtime-summary.json",
+      "runtime-quick-summary.json"
+    ],
+    "id": "LOCK-001",
+    "notes": "mandated /tmp/dsh57-runtime-lock held by outer orchestrator across both probes; inner private lock names are serialization no-ops inside the held outer lock",
+    "result": "pass"
+  },
+  {
+    "check": "default right-sidebar geometry at 1280px",
+    "evidence": [
+      "screenshots/02a-more-menu-right576.png",
+      "screenshots/10a-quick-start-guide-right576.png",
+      "excerpts/main-keys-layout.txt",
+      "excerpts/ui-core-layout.txt",
+      "runtime-observations.json"
+    ],
+    "id": "GEO-001",
+    "notes": "window x=160,width=1280; captured right track x=864..1440, exactly 576px = 45%; solver constants/mechanism mechanically match oracle",
+    "result": "pass"
+  },
+  {
+    "check": "guide capsule geometry and trailing spacer",
+    "evidence": [
+      "screenshots/10a-quick-start-guide-right576.png",
+      "excerpts/main-guide.txt",
+      "excerpts/oracle-numbered-excerpts.txt"
+    ],
+    "id": "GUIDE-GEOM-001",
+    "notes": "capsules use oracle 380px/max width, 56px minimum height, 14px gap/padding; trailing 10% shrink spacer exists; safe-center failure is separately RSP57-007",
+    "result": "pass"
+  },
+  {
+    "check": "shell chooser rows and selection affordance",
+    "evidence": [
+      "screenshots/03a-shell-menu-right576.png",
+      "excerpts/main-guide.txt",
+      "runtime-observations.json"
+    ],
+    "id": "SHELL-CHOOSER-001",
+    "notes": "03a-shell-menu-right576.png shows bash and zsh rows, bash checked, in a small menu anchored to the New terminal card.",
+    "result": "pass"
+  },
+  {
+    "check": "terminal can paint a prompt within five seconds on measured primary and quick paths",
+    "evidence": [
+      "screenshots/06a-terminal-blank-right576.png",
+      "runtime-observations.json"
+    ],
+    "id": "TERM-PAINT-001",
+    "notes": "06a-terminal-blank-right576.png is not blank at 4265dcae: after Ctrl-backquote and a five-second wait it shows two bash tabs, a read-only banner with Take control, and a bash-5.3 prompt/cursor. Quick shortcut path also painted a prompt five seconds after Cmd-T; transient missing loading state remains scored under RSP57-009.",
+    "result": "pass"
+  },
+  {
+    "check": "Browser remains inaccessible from the integrated right-sidebar guide and shortcuts",
+    "classification": "residual",
+    "evidence": [
+      "screenshots/10-quick-start-guide.png",
+      "screenshots/10a-quick-start-guide-right576.png",
+      "screenshots/11a-quick-more-menu-right576.png",
+      "screenshots/13a-quick-cmd-t-blank-right576.png"
+    ],
+    "id": "RSP57-001",
+    "result": "fail",
+    "severity": "critical"
+  },
+  {
+    "check": "Rust Browser has no real native web-content carrier or load-completion path",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/browser-frame.txt",
+      "excerpts/browser-controller.txt",
+      "excerpts/browser-view.txt",
+      "logs/static-mechanical-checks.log"
+    ],
+    "id": "RSP57-002",
+    "result": "fail",
+    "severity": "critical"
+  },
+  {
+    "check": "More tools menu has no tool entries or pin customization rows",
+    "classification": "residual",
+    "evidence": [
+      "screenshots/11-quick-more-tools-menu.png",
+      "screenshots/11a-quick-more-menu-right576.png",
+      "excerpts/main-guide.txt",
+      "excerpts/oracle-numbered-excerpts.txt"
+    ],
+    "id": "RSP57-003",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Missing terminal recovery state is implemented but not integrated",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/terminal-view.txt",
+      "excerpts/main-terminal-render.txt",
+      "excerpts/main-guide.txt",
+      "logs/static-mechanical-checks.log"
+    ],
+    "id": "RSP57-004",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Unknown sidebar tab kinds fall through to the Start guide instead of tab.unavailable",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/main-guide.txt",
+      "excerpts/oracle-numbered-excerpts.txt",
+      "static-analysis.json",
+      "logs/fleet56-to-4265-relevant-block-compare.json"
+    ],
+    "id": "RSP57-005",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Workspace-files/Browser shortcut semantics diverge from the oracle and visible shortcut chip",
+    "classification": "residual",
+    "evidence": [
+      "screenshots/10a-quick-start-guide-right576.png",
+      "screenshots/13a-quick-cmd-t-blank-right576.png",
+      "excerpts/main-guide.txt",
+      "excerpts/main-keys-layout.txt"
+    ],
+    "id": "RSP57-006",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Guide vertical overflow does not implement safe centering",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/main-guide.txt",
+      "excerpts/oracle-numbered-excerpts.txt",
+      "logs/static-mechanical-checks.log"
+    ],
+    "id": "RSP57-007",
+    "result": "fail",
+    "severity": "medium"
+  },
+  {
+    "check": "Revealing an existing Files page from the guide leaves the source guide open and deduplicates across panes",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/main-browser-actions.txt",
+      "excerpts/oracle-numbered-excerpts.txt",
+      "logs/fleet56-to-4265-relevant-block-compare.json"
+    ],
+    "id": "RSP57-008",
+    "result": "fail",
+    "severity": "medium"
+  },
+  {
+    "check": "Terminal startup/attachment states remain wrong: transient blank missing status and input/history loss persist",
+    "classification": "residual (changed/narrowed from fleet56)",
+    "evidence": [
+      "screenshots/05-terminal-shortcut.png",
+      "screenshots/06a-terminal-blank-right576.png",
+      "screenshots/07a-shell-echo-right576.png",
+      "screenshots/08a-cmd-t-readonly-right576.png"
+    ],
+    "id": "RSP57-009",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Browser cannot support multiple simultaneous pages despite oracle multiple=true",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/main-browser-actions.txt",
+      "excerpts/oracle-numbered-excerpts.txt"
+    ],
+    "id": "RSP57-010",
+    "result": "fail",
+    "severity": "medium"
+  }
+]

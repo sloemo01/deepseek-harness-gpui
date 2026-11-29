@@ -1,0 +1,40 @@
+{
+  "generated_at": "2026-11-29T13:50:24.627889Z",
+  "old_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "snippets": [
+    {
+      "snippet": "close_stats_popover_on_escape",
+      "lines": [
+        7638,
+        7645
+      ],
+      "fleet56_sha256": "f2e015b0cb2a8af76a38d5c1e4d6fe3ab8a461535f93e2b40109e6a994137261",
+      "candidate_sha256": "f2e015b0cb2a8af76a38d5c1e4d6fe3ab8a461535f93e2b40109e6a994137261",
+      "byte_identical": true,
+      "candidate_excerpt": "7638:     fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {\n7639:         if event.keystroke.key == \"escape\"\n7640:             && self.composer_stats_open != ComposerStatsOpen::default()\n7641:         {\n7642:             self.composer_stats_open = ComposerStatsOpen::default();\n7643:             cx.notify();\n7644:         }\n7645:     }"
+    },
+    {
+      "snippet": "escape_key_down",
+      "lines": [
+        9564,
+        9574
+      ],
+      "fleet56_sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+      "candidate_sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+      "byte_identical": true,
+      "candidate_excerpt": "9564:     fn escape_key_down(\n9565:         &mut self,\n9566:         event: &KeyDownEvent,\n9567:         window: &mut Window,\n9568:         cx: &mut Context<Self>,\n9569:     ) {\n9570:         if gpui_key_identity(&event.keystroke).code == \"Escape\" {\n9571:             self.close_drawer_surface(window, cx);\n9572:             cx.stop_propagation();\n9573:         }\n9574:     }"
+    },
+    {
+      "snippet": "browser_rows_stats_fallback",
+      "lines": [
+        18841,
+        18844
+      ],
+      "fleet56_sha256": "2079f28be614fba043e5ce35f75234506678875df74462a1d232b603d30c28ec",
+      "candidate_sha256": "2079f28be614fba043e5ce35f75234506678875df74462a1d232b603d30c28ec",
+      "byte_identical": true,
+      "candidate_excerpt": "18841:         let stats: WindowStats = projections\n18842:             .session_stats\n18843:             .map(Into::into)\n18844:             .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));"
+    }
+  ]
+}

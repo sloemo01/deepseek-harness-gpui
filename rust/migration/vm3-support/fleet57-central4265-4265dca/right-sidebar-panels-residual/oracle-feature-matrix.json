@@ -1,0 +1,894 @@
+{
+  "browser_registration": {
+    "oracle_desktop_primary_keyt": [
+      true
+    ],
+    "oracle_guide_browser_new": [
+      [
+        23,
+        "id: 'new', commandId: 'browser.new' as ShortcutCommandId, order: 30, title: () => t('guide.title'),"
+      ]
+    ],
+    "oracle_multiple_true": [
+      [
+        19,
+        "multiple: true,"
+      ]
+    ],
+    "rust_cmd_t_binding_lines": [
+      [
+        21225,
+        "KeyBinding::new(\"secondary-t\", NewTerminal, None),"
+      ]
+    ],
+    "rust_integrated_browser_guide_symbols_present": false,
+    "rust_integrated_browser_new_present": false
+  },
+  "files_shortcut": {
+    "oracle_desktop_primary_keyp": [
+      true
+    ],
+    "rust_binding_lines": [
+      [
+        21226,
+        "KeyBinding::new(\"secondary-shift-f\", ToggleFiles, None),"
+      ],
+      [
+        21283,
+        "KeyBinding::new(\"secondary-shift-f\", ToggleFiles, None),"
+      ]
+    ],
+    "rust_chip_lines": [
+      [
+        16382,
+        "vec![\"\u2325\", \"\u2318\", \"P\"]"
+      ]
+    ]
+  },
+  "generated_at": "2026-11-29T14:03:11Z",
+  "guide_geometry": {
+    "mismatches": [
+      "safe center absent in Rust; plain justify_center present"
+    ],
+    "oracle": {
+      "gap_14": true,
+      "padding_14_24": true,
+      "safe_center": true,
+      "trailing_10_percent": true
+    },
+    "rust": {
+      "capsule_min_h_56": true,
+      "capsule_width_380": true,
+      "gap_14": true,
+      "padding_14_24": true,
+      "plain_center": true,
+      "safe_center": false,
+      "trailing_10_percent": true
+    }
+  },
+  "layout_algorithm": {
+    "oracle_computeColumns_lines": [
+      [
+        55,
+        "export function computeColumns("
+      ]
+    ],
+    "rust_compute_columns_lines": [
+      [
+        37,
+        "pub fn compute_columns("
+      ]
+    ],
+    "same_clamp_and_available_formula": true
+  },
+  "layout_constants": {
+    "CENTER_MIN": {
+      "equal": true,
+      "oracle": 400.0,
+      "rust": 400.0
+    },
+    "RIGHTBAR_DEFAULT_RATIO": {
+      "equal": true,
+      "oracle": 0.45,
+      "rust": 0.45
+    },
+    "RIGHTBAR_MAX_RATIO": {
+      "equal": true,
+      "oracle": 0.7,
+      "rust": 0.7
+    },
+    "RIGHTBAR_MIN": {
+      "equal": true,
+      "oracle": 300.0,
+      "rust": 300.0
+    },
+    "SIDEBAR_AUTO_COLLAPSE": {
+      "equal": true,
+      "oracle": 1024.0,
+      "rust": 1024.0
+    },
+    "SIDEBAR_COLLAPSED": {
+      "equal": true,
+      "oracle": 56.0,
+      "rust": 56.0
+    },
+    "SIDEBAR_DEFAULT": {
+      "equal": true,
+      "oracle": 280.0,
+      "rust": 280.0
+    },
+    "SIDEBAR_DRAWER_BREAKPOINT": {
+      "equal": true,
+      "oracle": 768.0,
+      "rust": 768.0
+    },
+    "SIDEBAR_MAX": {
+      "equal": true,
+      "oracle": 420.0,
+      "rust": 420.0
+    },
+    "SIDEBAR_MIN": {
+      "equal": true,
+      "oracle": 264.0,
+      "rust": 264.0
+    }
+  },
+  "method": "mechanical line/regex extraction from exact oracle and exact candidate git blobs; language-independent source features compared, not visual similarity",
+  "terminal_missing_integration": {
+    "oracle_missing_terminal_line": [
+      [
+        31,
+        "const newTerminal = <Button variant=\"primary\" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}"
+      ],
+      [
+        36,
+        "if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>"
+      ]
+    ],
+    "rust_integrated_bottom_error_lines": [
+      [
+        16001,
+        "if let Some(error) = issue_error.or(state.error).or(self.terminal_error.clone()) {"
+      ]
+    ],
+    "rust_terminal_body_view_reference_in_integrated_main": false
+  },
+  "unknown_kind": {
+    "oracle_unavailable_fallback_lines": [
+      [
+        247,
+        "fallback={<p className={css.unavailable} data-sidebar-right-unavailable>{t('tab.unavailable')}</p>}"
+      ]
+    ],
+    "rust_final_guide_else": [
+      [
+        1021,
+        "} else {"
+      ],
+      [
+        1044,
+        "} else {"
+      ],
+      [
+        1253,
+        "} else {"
+      ],
+      [
+        1306,
+        "} else {"
+      ],
+      [
+        1320,
+        "} else {"
+      ],
+      [
+        1384,
+        "} else {"
+      ],
+      [
+        1466,
+        "} else {"
+      ],
+      [
+        1830,
+        "} else {"
+      ],
+      [
+        2417,
+        "} else {"
+      ],
+      [
+        2788,
+        "} else {"
+      ],
+      [
+        3676,
+        "} else {"
+      ],
+      [
+        3778,
+        "} else {"
+      ],
+      [
+        4030,
+        "} else {"
+      ],
+      [
+        4328,
+        "} else {"
+      ],
+      [
+        4738,
+        "} else {"
+      ],
+      [
+        4743,
+        "let usage = if development { \"detailed\" } else { \"compact\" }.to_owned();"
+      ],
+      [
+        4887,
+        "} else {"
+      ],
+      [
+        5065,
+        "} else {"
+      ],
+      [
+        6119,
+        "} else {"
+      ],
+      [
+        6497,
+        "} else {"
+      ],
+      [
+        6520,
+        "} else {"
+      ],
+      [
+        6801,
+        "} else {"
+      ],
+      [
+        6892,
+        "} else {"
+      ],
+      [
+        6965,
+        "} else {"
+      ],
+      [
+        7191,
+        "} else {"
+      ],
+      [
+        7278,
+        "} else {"
+      ],
+      [
+        7344,
+        "} else {"
+      ],
+      [
+        7853,
+        "} else {"
+      ],
+      [
+        8129,
+        "} else {"
+      ],
+      [
+        8175,
+        "} else {"
+      ],
+      [
+        8295,
+        "} else {"
+      ],
+      [
+        8335,
+        "} else {"
+      ],
+      [
+        8444,
+        "} else {"
+      ],
+      [
+        8508,
+        "} else {"
+      ],
+      [
+        8514,
+        "} else {"
+      ],
+      [
+        8529,
+        "} else {"
+      ],
+      [
+        8949,
+        "} else {"
+      ],
+      [
+        9235,
+        "} else {"
+      ],
+      [
+        9595,
+        "} else {"
+      ],
+      [
+        9749,
+        "} else {"
+      ],
+      [
+        9775,
+        "} else {"
+      ],
+      [
+        9838,
+        "} else {"
+      ],
+      [
+        9918,
+        "} else {"
+      ],
+      [
+        10151,
+        "} else {"
+      ],
+      [
+        10292,
+        "} else {"
+      ],
+      [
+        10517,
+        "} else {"
+      ],
+      [
+        10772,
+        "} else {"
+      ],
+      [
+        11263,
+        "} else {"
+      ],
+      [
+        11276,
+        "} else {"
+      ],
+      [
+        11295,
+        "} else {"
+      ],
+      [
+        11400,
+        "} else {"
+      ],
+      [
+        11552,
+        "} else {"
+      ],
+      [
+        12240,
+        "} else {"
+      ],
+      [
+        12244,
+        "} else {"
+      ],
+      [
+        12342,
+        "} else {"
+      ],
+      [
+        12391,
+        "} else {"
+      ],
+      [
+        12413,
+        "} else {"
+      ],
+      [
+        12474,
+        "} else {"
+      ],
+      [
+        12488,
+        "} else {"
+      ],
+      [
+        12497,
+        "} else {"
+      ],
+      [
+        12692,
+        "} else {"
+      ],
+      [
+        12773,
+        "} else {"
+      ],
+      [
+        12779,
+        "} else {"
+      ],
+      [
+        12786,
+        "} else {"
+      ],
+      [
+        12790,
+        "} else {"
+      ],
+      [
+        12819,
+        "} else {"
+      ],
+      [
+        13008,
+        "} else {"
+      ],
+      [
+        13299,
+        "} else {"
+      ],
+      [
+        13386,
+        "} else {"
+      ],
+      [
+        13413,
+        "} else {"
+      ],
+      [
+        13430,
+        "} else {"
+      ],
+      [
+        13760,
+        "} else {"
+      ],
+      [
+        14075,
+        "} else {"
+      ],
+      [
+        14124,
+        "} else {"
+      ],
+      [
+        14342,
+        "} else {"
+      ],
+      [
+        14348,
+        "} else {"
+      ],
+      [
+        14354,
+        "} else {"
+      ],
+      [
+        14390,
+        "} else {"
+      ],
+      [
+        14412,
+        "} else {"
+      ],
+      [
+        14449,
+        "} else {"
+      ],
+      [
+        14486,
+        ".gap(px(if wide { 2.0 } else { 12.0 }))"
+      ],
+      [
+        14487,
+        ".mb(px(if wide { 8.0 } else { 12.0 }));"
+      ],
+      [
+        14528,
+        ".size(if wide { 16.0 } else { 18.0 })"
+      ],
+      [
+        14531,
+        "} else {"
+      ],
+      [
+        14581,
+        "} else {"
+      ],
+      [
+        14586,
+        "} else {"
+      ],
+      [
+        14595,
+        "} else {"
+      ],
+      [
+        14613,
+        ".size(if wide { 16.0 } else { 18.0 })"
+      ],
+      [
+        14633,
+        "} else {"
+      ],
+      [
+        14706,
+        "} else {"
+      ],
+      [
+        14802,
+        "} else {"
+      ],
+      [
+        14827,
+        "} else {"
+      ],
+      [
+        14830,
+        "let row_height = if wide { 36.0 } else { 38.0 };"
+      ],
+      [
+        14832,
+        "if wide { 126.0 } else { 88.0 } + pinned_panel_count as f32 * row_height;"
+      ],
+      [
+        14867,
+        "} else {"
+      ],
+      [
+        14909,
+        "} else {"
+      ],
+      [
+        14968,
+        "} else {"
+      ],
+      [
+        15007,
+        "} else {"
+      ],
+      [
+        15071,
+        "} else {"
+      ],
+      [
+        15081,
+        "} else {"
+      ],
+      [
+        15124,
+        "} else {"
+      ],
+      [
+        15129,
+        "} else {"
+      ],
+      [
+        15500,
+        "} else {"
+      ],
+      [
+        15544,
+        "} else {"
+      ],
+      [
+        15744,
+        "} else {"
+      ],
+      [
+        15816,
+        "} else {"
+      ],
+      [
+        15862,
+        "} else {"
+      ],
+      [
+        15874,
+        "} else {"
+      ],
+      [
+        15954,
+        "} else {"
+      ],
+      [
+        16080,
+        "} else {"
+      ],
+      [
+        16151,
+        "} else {"
+      ],
+      [
+        16163,
+        "} else {"
+      ],
+      [
+        16171,
+        "} else {"
+      ],
+      [
+        16209,
+        "} else {"
+      ],
+      [
+        16297,
+        "} else {"
+      ],
+      [
+        16378,
+        "} else {"
+      ],
+      [
+        16383,
+        "} else {"
+      ],
+      [
+        16499,
+        "} else {"
+      ],
+      [
+        16713,
+        "} else {"
+      ],
+      [
+        16856,
+        "} else {"
+      ],
+      [
+        17199,
+        "} else {"
+      ],
+      [
+        17207,
+        "} else {"
+      ],
+      [
+        17448,
+        "} else {"
+      ],
+      [
+        17730,
+        "} else {"
+      ],
+      [
+        18018,
+        "} else {"
+      ],
+      [
+        18323,
+        "} else {"
+      ],
+      [
+        18329,
+        "} else {"
+      ],
+      [
+        18335,
+        "} else {"
+      ],
+      [
+        18387,
+        "} else {"
+      ],
+      [
+        18442,
+        "} else {"
+      ],
+      [
+        18447,
+        "} else {"
+      ],
+      [
+        18560,
+        "} else {"
+      ],
+      [
+        18584,
+        "} else {"
+      ],
+      [
+        18622,
+        "} else {"
+      ],
+      [
+        18703,
+        "} else {"
+      ],
+      [
+        18772,
+        "Some(if pending { !active } else { active })"
+      ],
+      [
+        18870,
+        "} else {"
+      ],
+      [
+        18882,
+        "} else {"
+      ],
+      [
+        18897,
+        "} else {"
+      ],
+      [
+        18964,
+        "} else {"
+      ],
+      [
+        18986,
+        "} else {"
+      ],
+      [
+        19007,
+        "} else {"
+      ],
+      [
+        19034,
+        "} else {"
+      ],
+      [
+        19040,
+        "} else {"
+      ],
+      [
+        19201,
+        "open_in_app_message(locale, if cfg!(target_os = \"macos\") { \"menu.finder\" } else { \"menu.reveal\" }),"
+      ],
+      [
+        19381,
+        "} else {"
+      ],
+      [
+        19446,
+        "} else {"
+      ],
+      [
+        19456,
+        "} else {"
+      ],
+      [
+        19483,
+        "} else {"
+      ],
+      [
+        19502,
+        "} else {"
+      ],
+      [
+        19529,
+        "} else {"
+      ],
+      [
+        19585,
+        ".min_h(px(if blank { 40.0 } else { conv::HEADER_MIN_HEIGHT }))"
+      ],
+      [
+        19754,
+        "} else {"
+      ],
+      [
+        19834,
+        "} else {"
+      ],
+      [
+        19925,
+        "} else {"
+      ],
+      [
+        20018,
+        "} else {"
+      ],
+      [
+        20041,
+        "} else {"
+      ],
+      [
+        20065,
+        "} else {"
+      ],
+      [
+        20160,
+        "} else {"
+      ],
+      [
+        20170,
+        "} else {"
+      ],
+      [
+        20191,
+        "} else {"
+      ],
+      [
+        20211,
+        "} else {"
+      ],
+      [
+        20218,
+        ".pt(px(if index == 0 { 16.0 } else { 8.0 }))"
+      ],
+      [
+        20219,
+        ".pb(px(if index + 1 == row_count { 16.0 } else { 8.0 }))"
+      ],
+      [
+        20328,
+        "} else {"
+      ],
+      [
+        20333,
+        "} else {"
+      ],
+      [
+        20343,
+        "} else {"
+      ],
+      [
+        20403,
+        "} else {"
+      ],
+      [
+        20590,
+        "} else {"
+      ],
+      [
+        20595,
+        "} else {"
+      ],
+      [
+        20608,
+        "} else {"
+      ],
+      [
+        20620,
+        "} else {"
+      ],
+      [
+        20623,
+        "} else {"
+      ],
+      [
+        20636,
+        "} else {"
+      ],
+      [
+        20730,
+        "} else {"
+      ],
+      [
+        20739,
+        "} else {"
+      ],
+      [
+        20746,
+        "} else {"
+      ],
+      [
+        20752,
+        "} else {"
+      ],
+      [
+        20768,
+        "} else {"
+      ],
+      [
+        20819,
+        "} else {"
+      ],
+      [
+        20843,
+        "} else {"
+      ],
+      [
+        21414,
+        "} else {"
+      ]
+    ]
+  }
+}

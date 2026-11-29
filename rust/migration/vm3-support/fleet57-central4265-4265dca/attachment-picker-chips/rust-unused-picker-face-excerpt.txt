@@ -1,0 +1,85 @@
+Exact candidate 4265dcaee0524760e053106a80a1dab890e3831f implemented-but-GPUI-unused picker facade
+
+===== rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:253-273 =====
+   253	pub trait FilePickerFace: Send + Sync {
+   254	    fn available(&self) -> bool;
+   255	    fn open(&self);
+   256	}
+   257	
+   258	/// Construction dependencies of one input model. Optional callback absence has
+   259	/// the same meaning as in the TypeScript shell.
+   260	pub struct SessionInputDeps {
+   261	    pub submission_state: Option<Arc<dyn Fn() -> MessageSubmissionState + Send + Sync>>,
+   262	    pub message_submitted: Option<Arc<dyn Fn(MessageSubmission) + Send + Sync>>,
+   263	    pub input_triggers:
+   264	        Option<Arc<dyn Fn() -> Option<Arc<dyn InputTriggerController>> + Send + Sync>>,
+   265	    pub popup: Option<Arc<dyn Fn() -> Option<Arc<dyn PopupDismissFace>> + Send + Sync>>,
+   266	    pub inbox: Option<Arc<dyn Fn() -> Vec<Value> + Send + Sync>>,
+   267	    pub events: Option<Arc<dyn Fn() -> Vec<SessionEventLikeEntry> + Send + Sync>>,
+   268	    pub steer_queue: Option<Arc<dyn Fn() + Send + Sync>>,
+   269	    pub default_sink: Arc<
+   270	        dyn Fn(
+   271	                String,
+   272	                Vec<DraftAttachmentId>,
+   273	                InputSubmitMode,
+
+===== rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1519-1548 =====
+  1519	    pub fn bind_file_picker(&self, picker: Arc<dyn FilePickerFace>) -> impl FnOnce() {
+  1520	        let weak = Arc::downgrade(&self.inner);
+  1521	        self.lock().file_picker = Some(picker.clone());
+  1522	        move || {
+  1523	            if let Some(inner) = weak.upgrade()
+  1524	                && let Ok(mut inner) = inner.lock()
+  1525	                && inner
+  1526	                    .file_picker
+  1527	                    .as_ref()
+  1528	                    .is_some_and(|current| Arc::ptr_eq(current, &picker))
+  1529	            {
+  1530	                inner.file_picker = None;
+  1531	            }
+  1532	        }
+  1533	    }
+  1534	
+  1535	    pub fn can_pick_files(&self) -> bool {
+  1536	        self.lock()
+  1537	            .file_picker
+  1538	            .as_ref()
+  1539	            .is_some_and(|picker| picker.available())
+  1540	    }
+  1541	
+  1542	    pub fn pick_files(&self) -> bool {
+  1543	        let picker = self.lock().file_picker.clone();
+  1544	        let Some(picker) = picker else { return false };
+  1545	        if !picker.available() {
+  1546	            return false;
+  1547	        }
+  1548	        picker.open();
+
+===== rust/crates/client/ui-conversation/src/units/u121b/hub.rs:469-493 =====
+   469	    pub fn can_pick_files(&self, session_id: &str) -> bool {
+   470	        let Some(binding) = self.sessions.binding(session_id) else {
+   471	            return false;
+   472	        };
+   473	        self.shells
+   474	            .lock()
+   475	            .expect("input hub shells poisoned")
+   476	            .get(binding.session_id())
+   477	            .is_some_and(|shell| shell.lock().expect("input shell poisoned").can_pick_files())
+   478	    }
+   479	
+   480	    /// Open the target composer's file dialog under its live intake policy.
+   481	    pub fn pick_files(&self, session_id: &str) {
+   482	        let Some(binding) = self.sessions.binding(session_id) else {
+   483	            return;
+   484	        };
+   485	        if let Some(shell) = self
+   486	            .shells
+   487	            .lock()
+   488	            .expect("input hub shells poisoned")
+   489	            .get(binding.session_id())
+   490	            .cloned()
+   491	        {
+   492	            shell.lock().expect("input shell poisoned").pick_files();
+   493	        }
+
+dsh-gpui committed-tree grep for FilePickerFace/bind_file_picker/pick_files/prompt_for_paths: no hits (rust-picker-face-usage.txt).

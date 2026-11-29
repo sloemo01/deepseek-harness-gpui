@@ -1,0 +1,69 @@
+   277	/// Render the process disclosure header. The oracle overlays the activity
+   278	/// glyph and disclosure chevron in one 16px leading box: the chevron replaces
+   279	/// the glyph while open and appears over it on hover/focus.
+   280	pub fn render_process_group_header(
+   281	    key: &str,
+   282	    title: &str,
+   283	    activity: ProcessTitleActivity,
+   284	    running: bool,
+   285	    open: bool,
+   286	    toggle: RowCallback,
+   287	    content_font_delta: f32,
+   288	    cx: &App,
+   289	) -> AnyElement {
+   290	    let palette = cx.theme().palette;
+   291	    let leading_edge = PROCESS_LEADING_BOX_PX + content_font_delta;
+   292	    let activity_size = process_activity_icon_px(activity) + content_font_delta;
+   293	    let chevron_size = PROCESS_ICON_PX + content_font_delta;
+   294	    let activity_layer = div()
+   295	        .absolute()
+   296	        .inset_0()
+   297	        .flex()
+   298	        .items_center()
+   299	        .justify_center()
+   300	        .opacity(if open { 0.0 } else { 1.0 })
+   301	        .group_hover("process-group-header", |style| style.opacity(0.0))
+   302	        .child(icon(process_activity_icon(activity)).size(activity_size));
+   303	    let chevron_layer = div()
+   304	        .absolute()
+   305	        .inset_0()
+   306	        .flex()
+   307	        .items_center()
+   308	        .justify_center()
+   309	        .opacity(if open { 1.0 } else { 0.0 })
+   310	        .group_hover("process-group-header", |style| style.opacity(1.0))
+   311	        .child(
+   312	            dsh_ui_prelude::gpui::svg()
+   313	                .path(dsh_ui_prelude::icons::icon_asset_path(
+   314	                    "chevron-down-outline",
+   315	                    dsh_ui_prelude::icons::IconWeight::Regular,
+   316	                ))
+   317	                .size(px(chevron_size))
+   318	                .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+   319	                    dsh_ui_prelude::gpui::radians(if open { std::f32::consts::PI } else { 0.0 }),
+   320	                )),
+   321	        );
+   322	    let header = div()
+   323	        .group("process-group-header")
+   324	        .flex()
+   325	        .flex_row()
+   326	        .items_center()
+   327	        .gap(px(6.0))
+   328	        .min_w_0()
+   329	        .max_w_full()
+   330	        .line_height(px(PROCESS_TITLE_LINE_HEIGHT_PX + content_font_delta))
+   331	        .text_size(px(14.0 + content_font_delta))
+   332	        .text_color(if running {
+   333	            palette.alias_label_shimmer
+   334	        } else {
+   335	            palette.alias_label_tertiary
+   336	        })
+   337	        .when(open, |element| element.pb(px(8.0)))
+   338	        .child(
+   339	            div()
+   340	                .relative()
+   341	                .flex_none()
+   342	                .size(px(leading_edge))
+   343	                .child(activity_layer)
+   344	                .child(chevron_layer),
+   345	        )

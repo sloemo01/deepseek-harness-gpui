@@ -1,0 +1,92 @@
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:6425-6515
+  6425	    rootCallId: facts.rootCallId ?? facts.callId,
+  6426	    arguments: args,
+  6427	    token,
+  6428	    parent,
+  6429	    signal: controller.signal,
+  6430	    deferContext(context) {
+  6431	      deferredContexts.push(sanitizeJson(context));
+  6432	    },
+  6433	    concludeTurn() {
+  6434	      concludesTurn = true;
+  6435	    },
+  6436	  });
+  6437	  delete execShim.sessionId;
+  6438	  delete execShim.cwd;
+  6439	  const invokeBody = async () => {
+  6440	    try {
+  6441	      const agentFacts = facts.agent ?? undefined;
+  6442	      let agent;
+  6443	      if (agentFacts && typeof agentFacts === 'object') {
+  6444	        const sessionFacts = agentFacts.session ?? {};
+  6445	        if (serviceOwners.get('agents') === 'bridge-projection' && agentFacts.scopeKey) {
+  6446	          const live = await hostServiceCall('agents/resolveToolAgent', {
+  6447	            agentId: agentFacts.id,
+  6448	            scopeKey: agentFacts.scopeKey,
+  6449	          });
+  6450	          if (!live) throw new Error('the calling agent is no longer live');
+  6451	          applyAgentFacts(live);
+  6452	          agent = mirrorAgent(live.id);
+  6453	          agent.session.id = sessionFacts.id;
+  6454	          agent.session.workingDirectory = sessionFacts.workingDirectory;
+  6455	          agent.session.header.id = sessionFacts.header?.id;
+  6456	        } else {
+  6457	          const session = Object.assign({}, sessionFacts);
+  6458	          agent = Object.assign({}, agentFacts, { session });
+  6459	        }
+  6460	        agent.session.requestHeader = () => sessionFacts.requestHeader ?? null;
+  6461	      }
+  6462	      controller.signal.throwIfAborted();
+  6463	      execShim.agent = agent;
+  6464	      const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+  6465	      const result = await invocationContext.run(
+  6466	        { invocationId, exec: execShim, workingDirectory, sandboxPolicy: params.sandboxPolicy },
+  6467	        () => definition.execute(args, execShim),
+  6468	      );
+  6469	      return {
+  6470	        value: sanitizeJson(result),
+  6471	        deferredContexts,
+  6472	        concludesTurn,
+  6473	      };
+  6474	    } finally {
+  6475	      if (invocationId) {
+  6476	        activeInvocations.delete(invocationId);
+  6477	      }
+  6478	    }
+  6479	  };
+  6480	  return await invokeBody();
+  6481	}
+  6482	
+  6483	async function handleInvokeCommand(params) {
+  6484	  const { callbackId, invocationId, facts } = params;
+  6485	  const record = commandCallbacks.get(callbackId);
+  6486	  if (!record || record.activation?.active === false) {
+  6487	    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  6488	  }
+  6489	  const { definition } = record;
+  6490	  if (typeof definition.handler !== 'function') {
+  6491	    throw new Error(`command callback ${callbackId} has no handler`);
+  6492	  }
+  6493	  const controller = new AbortController();
+  6494	  if (invocationId) activeInvocations.set(invocationId, controller);
+  6495	  try {
+  6496	    const commandFacts = facts ?? {};
+  6497	    const invocation = {
+  6498	      commandId: commandFacts.commandId,
+  6499	      agent: commandFacts.agent,
+  6500	      rawInput: commandFacts.rawInput ?? '',
+  6501	      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+  6502	      signal: controller.signal,
+  6503	    };
+  6504	    const result = await activationContext.run(record.activation, () => definition.handler(invocation));
+  6505	    return sanitizeJson(result);
+  6506	  } finally {
+  6507	    if (invocationId) activeInvocations.delete(invocationId);
+  6508	  }
+  6509	}
+  6510	
+  6511	// ---------------------------------------------------------------------------
+  6512	// Web route invocation (Rust -> JS direction).
+  6513	//
+  6514	// Mirrors the oracle's serveResource exchange: the request becomes a Fetch
+  6515	// `Request` whose URL is the request target resolved against a placeholder

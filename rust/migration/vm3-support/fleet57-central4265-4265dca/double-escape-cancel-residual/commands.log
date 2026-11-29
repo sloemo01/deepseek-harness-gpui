@@ -1,0 +1,16 @@
+# commands/validation transcript
+2026-11-29T13:47:15Z stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+2026-11-29T13:47:30Z git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'StopSequence|EscapeShortcut|stop_sequence|cancel_active_session|observe_fixed_input|observeFixedInput|response\.stop|prompt_error|fixed_stop|close_drawer_surface|stopSequenceMs' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps rust/crates/client rust/crates/api
+2026-11-29T13:48:03Z cp /Users/devin/dsh-fleet57-runtime/build-manifest.json build-manifest-copy.json
+2026-11-29T13:48:03Z python3 static_validate.py
+2026-11-29T13:48:03Z shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+2026-11-29T13:48:34Z git -C /Users/devin/repos/deepseek-harness-gpui diff --stat/--unified 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- <native Escape/stop paths> rust/crates/client/web/src/browser_app.rs > fleet56-to-fleet57-relevant-diff.txt
+2026-11-29T13:49:16Z python3 run-runtime.py (NVIDIA_NIM_API_KEY secret-bound; waits for /tmp/dsh57-runtime-lock)
+2026-11-29T13:51:32Z python3 inline exact native/browser comparison generators
+2026-11-29T13:51:32Z rm fleet57-to-fleet57-relevant-diff.txt (mislabeled empty static-generated diff; superseded by fleet56-to-fleet57-relevant-diff.txt)
+2026-11-29T13:52:24Z python3 static_validate.py  # second run after adding oracle dom.ts excerpt; output overwritten deterministically
+2026-11-29T13:54:13Z python3 inline exact-source integration grep generator > exact-source-integration-grep.json
+2026-11-29T13:55:02Z test ! -e /tmp/dsh57-double-escape-cancel-residual  # cleanup verified
+2026-11-29T13:55:41Z python3 analyze_runtime.py
+2026-11-29T13:55:44Z python3 write_reports.py
+2026-11-29T13:56:10Z rm fleet56-to-fleet57-relevant-diff.static-generated.txt  # redundant subset of curated diff artifact

@@ -1,0 +1,6 @@
+{
+  "reason": "shared runtime lock /tmp/dsh57-runtime-lock remained owned by lane=file-rwe-tools-residual; this lane never acquired the lock and never launched dsh/dsh-gpui, so taking a GUI screenshot would violate runtime serialization",
+  "screenshot_status": "not-taken",
+  "static_evidence": "focused-candidate-excerpts.txt and static-analysis.json are the decisive evidence",
+  "utc": "2026-11-29T13:51:54.060394Z"
+}

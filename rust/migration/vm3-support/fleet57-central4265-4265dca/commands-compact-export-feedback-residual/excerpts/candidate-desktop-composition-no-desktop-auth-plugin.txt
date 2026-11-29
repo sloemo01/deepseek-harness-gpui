@@ -1,0 +1,2 @@
+169:     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+170:     let mut router = RpcRouter::new(Arc::new(admission));

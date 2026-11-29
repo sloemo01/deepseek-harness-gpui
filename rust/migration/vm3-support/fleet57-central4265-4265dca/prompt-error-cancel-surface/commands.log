@@ -1,0 +1,20 @@
+# exact commands (lane prompt-error-cancel-surface, 2026-11-29)
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+git -C /Users/devin/dsh-central-baea rev-parse HEAD   # => 4265dcaee0524760e053106a80a1dab890e3831f
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh-gpui  # => 7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0 (manifest match)
+ls -la /tmp/dshcentralrel-target/release/dsh-gpui /tmp/dshcentralrel-target/release/dsh
+grep -rn -E "prompt_error|PromptError|promptError" /Users/devin/dsh-central-baea/rust/apps/   # zero hits
+grep -rn -E "prompt_error|PromptError" /Users/devin/dsh-central-baea/rust/crates/api/session-controller/src/
+sed -n '920,970p' /Users/devin/dsh-central-baea/rust/apps/dsh-gpui/src/main.rs  # ComposerProjectionValues
+sed -n '18900,18940p' /Users/devin/dsh-central-baea/rust/apps/dsh-gpui/src/main.rs  # notice: None / toast: None at 18925-18926
+sed -n '13500,13560p' /Users/devin/dsh-central-baea/rust/apps/dsh-gpui/src/main.rs  # stop_composer misroute
+sed -n '19925,19945p' /Users/devin/dsh-central-baea/rust/apps/dsh-gpui/src/main.rs  # Row::Error transcript push
+sed -n '590,650p' /Users/devin/dsh-central-baea/rust/crates/api/session-controller/src/units/u003/session.rs  # cancel() publishes prompt_error
+sed -n '100,135p' /Users/devin/dsh-central-baea/rust/crates/api/session-controller/src/units/u003/wire.rs  # Display code: message
+sed -n '1,90p' /Users/devin/dsh-central-baea/rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+grep -n "toast" /Users/devin/dsh-central-baea/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+grep -rn "prompt_error_text\|PromptErrorSurface" /Users/devin/dsh-central-baea/rust/apps/ /Users/devin/dsh-central-baea/rust/crates/client/  # only re-export
+sed -n '115,145p' /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+sed -n '255,270p' /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts
+grep -n "cancel\|promptError" /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/session.ts
+ls /tmp/dsh57-runtime-lock  # held by lane=file-rwe-tools-residual pid 91684 (foreign, never stolen)

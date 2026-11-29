@@ -1,0 +1,48 @@
+{
+  "base_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "full_diff_names_file": "full-diff-names.txt",
+  "lane_relevant_changed_files": [
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+    "rust/apps/dsh/src/desktop.rs",
+    "rust/apps/dsh/src/desktop_remote.rs"
+  ],
+  "lane_relevant_unchanged_files": [
+    "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs",
+    "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs",
+    "rust/crates/jobs/tool-jobs/src/units/u037b/schema.rs",
+    "rust/crates/jobs/tool-jobs/src/units/u037b/render.rs",
+    "rust/crates/jobs/tool-jobs/src/units/u037b/controller.rs",
+    "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs",
+    "rust/crates/subprocess/subprocess-local/src/local.rs",
+    "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs",
+    "rust/crates/api/session-controller/src/units/u002/composer.rs",
+    "rust/crates/bundle/headless/src/units/u103a/runner.rs",
+    "rust/apps/web/src/backend.rs",
+    "rust/crates/bundle/headless/oracle/cordis.patch.yml",
+    "rust/crates/bundle/base/oracle/cordis.patch.yml"
+  ],
+  "assessment": [
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+      "effect": "behaviorally relevant: oracle Bash timeout/background schema copy and conditional advertisement changed; residual schema/ack/cwd/env/spill behavior unchanged"
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "effect": "remoteConnection endpoint installation only; no jobs owner/schema/output/wait/kill/completion logic"
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "effect": "remote connection/pairing surface only; no jobs lifecycle logic"
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs / inventory.rs / mod.rs / remote_connection.rs",
+      "effect": "remote-connection registration surface; no jobs lifecycle logic"
+    },
+    {
+      "path": "rust/apps/dsh/src/runtime_boot.rs and agent_plane_bridge.rs / subagent_service.rs",
+      "effect": "sandbox policy facts and live subagent tool-description/context surfaces; no jobs registry, Bash lifecycle, or subprocess termination logic"
+    }
+  ],
+  "method": "git diff --name-status and focused git diff --unified=80 between exact commits; exact candidate source read through git show, never mutable parent checkout."
+}

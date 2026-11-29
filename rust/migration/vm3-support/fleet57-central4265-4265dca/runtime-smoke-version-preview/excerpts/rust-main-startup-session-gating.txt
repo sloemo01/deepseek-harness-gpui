@@ -1,0 +1,46 @@
+21395:                                         let mut snapshot = workspaces.snapshot();
+21396:                                         let session_list = sessions.list_snapshot();
+21397:                                         if snapshot.items.is_empty() && session_list.ids.is_empty() {
+21398:                                             let initialized = workspaces.initialize_default(None).await;
+21399:                                             if let workspace_api::RemoteResult::Err(error) = initialized {
+21400:                                                 Err(format!("{}: {}", error.code, error.message))?
+21401:                                             }
+21402:                                             snapshot = workspaces.snapshot();
+21403:                                         }
+21404:                                         let target = recent_workspace_id(&snapshot.items, &session_list);
+21405:                                         let (id, hint) = if let Some(target) = target {
+21406:                                             let hint = connect_workspace_session(
+21407:                                                 sessions.clone(),
+21408:                                                 workspaces.clone(),
+21409:                                                 target,
+21410:                                                 None,
+21411:                                             )
+21412:                                             .await?;
+21413:                                             (hint.session_id.clone(), Some(hint))
+21414:                                         } else {
+21415:                                             let cwd = std::env::current_dir()
+21416:                                                 .ok()
+21417:                                                 .map(|path| path.display().to_string());
+21418:                                             let id = sessions
+21419:                                                 .create(api::SessionCreateRequest {
+21420:                                                     workspace_id: None,
+21421:                                                     cwd,
+21422:                                                     session_id: None,
+21423:                                                     agent_preset: None,
+21424:                                                 })
+21425:                                                 .await
+21426:                                                 .map_err(|error| error.to_string())?;
+21427:                                             (id, None)
+21428:                                         };
+21429:                                         Ok::<_, String>((
+21430:                                             sessions,
+21431:                                             workspaces,
+21432:                                             follow,
+21433:                                             session_control,
+21434:                                             workspace_subscription,
+21435:                                             id,
+21436:                                             terminals,
+21437:                                             client,
+21438:                                             hint,
+21439:                                             tokio::runtime::Handle::current(),
+21440:                                         ))

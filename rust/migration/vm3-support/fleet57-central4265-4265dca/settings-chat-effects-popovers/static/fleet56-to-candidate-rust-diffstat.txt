@@ -1,0 +1,26 @@
+ rust/Cargo.lock                                    |   1 +
+ rust/apps/dsh/src/desktop.rs                       |   7 +-
+ rust/apps/dsh/src/desktop_remote.rs                |  52 ++++++
+ rust/apps/dsh/src/runtime_boot.rs                  |   8 +-
+ rust/apps/web/src/bin/dsh-web-build.rs             |   1 +
+ rust/apps/web/src/bin/dsh-web.rs                   |  41 +++--
+ rust/apps/web/src/webhost/remote_mux.rs            |   2 +-
+ .../src/units/u002/projection_publication.rs       |   1 +
+ rust/crates/boot/app-boot/Cargo.toml               |   1 +
+ .../app-boot/src/units/u093a/agent_plane_bridge.rs |  28 +++
+ .../boot/app-boot/src/units/u093a/factories.rs     |  21 +++
+ .../boot/app-boot/src/units/u093a/inventory.rs     |   4 -
+ rust/crates/boot/app-boot/src/units/u093a/mod.rs   |  17 ++
+ .../app-boot/src/units/u093a/remote_connection.rs  | 203 +++++++++++++++++++++
+ .../app-boot/src/units/u093a/sandbox_factories.rs  |  38 +++-
+ .../app-boot/src/units/u093a/subagent_service.rs   |   1 +
+ rust/crates/client/remote-connection/Cargo.toml    |   8 +-
+ .../client/remote-connection/src/units/mod.rs      |   1 +
+ .../remote-connection/src/units/u134a/mod.rs       |   2 +
+ rust/crates/client/ui-approval/src/browser.rs      |  57 ------
+ .../client/ui-core/src/chat/browser_transcript.rs  |   5 +
+ rust/crates/client/web/src/browser_app.rs          | 103 +++++++++--
+ rust/crates/client/web/src/browser_shell.css       |  98 +++++++++-
+ rust/crates/cordis/src/js_bridge/node_worker.rs    |  59 +++++-
+ .../util/workspace-path/src/units/u076c/mod.rs     |  12 +-
+ 25 files changed, 661 insertions(+), 110 deletions(-)

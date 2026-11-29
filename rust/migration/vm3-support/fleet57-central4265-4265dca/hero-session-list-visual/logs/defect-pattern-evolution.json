@@ -1,0 +1,210 @@
+{
+  "boolean_probe_comparison": {
+    "activity_priority_matches_oracle": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "context_menu_data_model_present": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "context_menu_escape_absent_except_search": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "context_menus_independent_no_replacement": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "en_time_copy_matches_oracle": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "flat_loop_has_no_index_or_first_exception": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "focus_ring_width_is_2": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "hero_helper_exists_but_not_used": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "hero_helper_wrong_constants": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "hero_integration_uses_shared_row_helper": {
+      "candidate": false,
+      "changed": false,
+      "fleet56": false
+    },
+    "hero_row_closes_before_agent_preset": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "paint_inset_constant_exists": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "resting_pin_size_14": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "resting_timestamp_pin_composition_matches_oracle": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "right_click_session_context_present": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "right_click_workspace_context_present": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "row_padding_uses_focus_ring_inset_not_paint_inset": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "row_radius_md": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "running_loading_outline_size_10": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "seat_constants_match_oracle": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "session_actions_hidden_then_visibility_only": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "session_more_icon_size_16": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "session_pin_action_size_14": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "shell_escape_handler_closes_drawer_surfaces_not_workspace_menus": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "triangle_no_transition_animation": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "triangle_radians_not_degrees": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "triangle_size_16": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "unconditional_row_margin_top": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "workspace_actions_hidden_then_visibility_only": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "workspace_active_ignores_expanded_gate": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "workspace_chevron_hidden_then_visibility_only": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    },
+    "workspace_chip_chevron_12": {
+      "candidate": true,
+      "changed": false,
+      "fleet56": true
+    }
+  },
+  "boolean_probe_differences": {},
+  "conclusion": "all boolean defect probes unchanged and all relevant source blobs byte-identical to fleet56 baseline",
+  "generated_at": "2026-11-29T13:49:07.118147Z",
+  "icons_exactly_same_result": true,
+  "source_blob_evolution": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate_blob": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+      "prior_blob": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+      "unchanged_from_fleet56_baseline": true
+    },
+    "rust/crates/client/ui-agent-preset/src/units/u154a/style.rs": {
+      "candidate_blob": "5d31c418e3be972d8ba428fafd68fedf84bd7a2b",
+      "prior_blob": "5d31c418e3be972d8ba428fafd68fedf84bd7a2b",
+      "unchanged_from_fleet56_baseline": true
+    },
+    "rust/crates/client/ui-agent-preset/src/units/u154a/views.rs": {
+      "candidate_blob": "fed9f06f05730a969f327dc4c39b444656acd534",
+      "prior_blob": "fed9f06f05730a969f327dc4c39b444656acd534",
+      "unchanged_from_fleet56_baseline": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u117c/hero.rs": {
+      "candidate_blob": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+      "prior_blob": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+      "unchanged_from_fleet56_baseline": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u117c/styles.rs": {
+      "candidate_blob": "66a6e5876bf77e98782fd44f07be7d4a5369e825",
+      "prior_blob": "66a6e5876bf77e98782fd44f07be7d4a5369e825",
+      "unchanged_from_fleet56_baseline": true
+    },
+    "rust/crates/client/ui-core/src/layout/metrics.rs": {
+      "candidate_blob": "8d85331f1dc0623627ca4f1c7a9f1312285569ab",
+      "prior_blob": "8d85331f1dc0623627ca4f1c7a9f1312285569ab",
+      "unchanged_from_fleet56_baseline": true
+    },
+    "rust/crates/client/ui-workspace/src/units/u163a/locales.rs": {
+      "candidate_blob": "3a892bbd4526c3e41197886e93deae707f86836b",
+      "prior_blob": "3a892bbd4526c3e41197886e93deae707f86836b",
+      "unchanged_from_fleet56_baseline": true
+    },
+    "rust/crates/client/ui-workspace/src/units/u165c/view.rs": {
+      "candidate_blob": "cd08d0ce1d0138d73a76ee8ac199e155eeeb4aad",
+      "prior_blob": "cd08d0ce1d0138d73a76ee8ac199e155eeeb4aad",
+      "unchanged_from_fleet56_baseline": true
+    }
+  }
+}

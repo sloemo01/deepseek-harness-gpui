@@ -1,0 +1,30 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f
+# rust/apps/dsh-gpui/src/main.rs:12988-13015
+12988:         let locale = cx.global::<Catalog>().locale();
+12989:         let accepting =
+12990:             self.runtime.read(cx).active_session_id.is_some() && self.host_bridge.backend.is_some();
+12991:         let items = self
+12992:             .composer_attachments
+12993:             .iter()
+12994:             .map(|attachment| {
+12995:                 let upload = attachment.upload_state();
+12996:                 if attachment.image {
+12997:                     let source = gpui::ImageSource::from(attachment.path.clone());
+12998:                     let mut projection = ComposerAttachmentProjection::image(
+12999:                         attachment.id.clone(),
+13000:                         attachment.name.clone(),
+13001:                         source.clone(),
+13002:                         source,
+13003:                         upload,
+13004:                     );
+13005:                     projection.bytes = Some(attachment.bytes as f64);
+13006:                     projection.refusal = None;
+13007:                     projection
+13008:                 } else {
+13009:                     ComposerAttachmentProjection::file(
+13010:                         attachment.id.clone(),
+13011:                         attachment.name.clone(),
+13012:                         attachment.bytes as f64,
+13013:                         upload,
+13014:                     )
+13015:                 }

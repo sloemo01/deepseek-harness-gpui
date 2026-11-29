@@ -1,0 +1,39 @@
+# exact candidate 4265dcaee0524760e053106a80a1dab890e3831f
+# rust/apps/dsh-gpui/src/main.rs:1354-1390
+1354:     skills: Vec<NativeSkillEntry>,
+1355: }
+1356: 
+1357: /// One composer draft attachment retained by the native shell. `path` remains
+1358: /// available for exact retry, while the Host receipt is the only prompt authority.
+1359: #[derive(Clone, Debug)]
+1360: struct NativeComposerAttachment {
+1361:     id: String,
+1362:     path: std::path::PathBuf,
+1363:     name: String,
+1364:     bytes: u64,
+1365:     media_type: Option<String>,
+1366:     image: bool,
+1367:     receipt_id: Option<String>,
+1368:     inline: bool,
+1369:     uploading: bool,
+1370:     progress: Option<f32>,
+1371:     failure: Option<String>,
+1372: }
+1373: 
+1374: impl NativeComposerAttachment {
+1375:     fn ready(&self) -> bool {
+1376:         (self.inline || self.receipt_id.is_some()) && !self.uploading && self.failure.is_none()
+1377:     }
+1378: 
+1379:     fn upload_state(&self) -> ComposerUploadState {
+1380:         if self.uploading {
+1381:             ComposerUploadState::Loading(self.progress)
+1382:         } else if self.failure.is_some() {
+1383:             ComposerUploadState::Failed { retryable: true }
+1384:         } else {
+1385:             ComposerUploadState::Ready
+1386:         }
+1387:     }
+1388: }
+1389: 
+1390: struct UnusableUploadRemote;

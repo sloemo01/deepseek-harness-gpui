@@ -1,0 +1,14 @@
+2026-11-29T13:45:44.637898Z binary manifest/sha256 verification completed; both hashes/sizes matched.
+2026-11-29T13:45:47Z static exact-candidate/oracle evidence generated from git show and clean oracle checkout.
+2026-11-29T13:50:00Z correct fleet57 legacy payload generation d1d6fde956ba7769e3b77646 cloned copy-on-write into lane temp seed; no payload cache copied into artifacts.
+2026-11-29T13:53:33.605735Z restarted lane lock waiter with 1ms mkdir retry quantum before any lock acquisition; no other lane lock was touched.
+2026-11-29T13:55:29.864648Z added lock-owner guard before cleanup removal and same-lane preacquired tight mkdir waiter; no foreign lock is removed by this lane.
+2026-11-29T13:57:31.535708Z static terminal-relevant diff check, oracle comparison, backend function stability, binary mtime normalization, and exact command record completed.
+2026-11-29T13:57:58Z mkdir runtime lock acquired by lane after serialized wait; owner written.
+2026-11-29T13:58:02Z Host 1 ready; basic probe exit 0 at 13:58:06Z; abrupt attach probe exit 0 at 13:58:11Z; lifecycle main exit 0 at 13:58:17Z.
+2026-11-29T13:58:20Z Host 2 ready; post-restart probe exit 0; runtime lock released 13:58:22Z.
+2026-11-29T13:58:49Z runtime JSONL large-cell/child-command redaction completed; result/pass-fail matrix regenerated 13:59:02Z.
+2026-11-29T13:59:56Z evidence.md rendered; runtime defect correlations applied.
+2026-11-29T14:00:19Z lane-private /tmp/dsh57-terminal-basic-lifecycle-host and payload seed temp state removed.
+2026-11-29T14:00:45.685979Z final artifact validation sweep started.
+2026-11-29T14:01:52.191607Z final artifact validation sweep completed: JSON parse clean, no lane temp processes, artifact size about 652K, payload caches/binaries/target state absent.

@@ -1,0 +1,246 @@
+# relevant blob continuity (fleet44/fleet45/fleet56/candidate)
+rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+  fleet44=ed855b27ccea6f554e092411e8f6b2451654bcd4
+  fleet45=8954b724e4107eb0606ca182ac90b53d05fdd3c1
+  fleet56=98fbe2b386c7f07d91a2304f1412169eece7fb67
+  candidate=92171bf61b917ebd007d7259f3cea9c9af332c10
+  fleet56_candidate_same=False
+rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+  fleet44=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  fleet45=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  fleet56=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  candidate=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  fleet56_candidate_same=True
+rust/crates/subprocess/subprocess/src/execution.rs
+  fleet44=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  fleet45=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  fleet56=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  candidate=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  fleet56_candidate_same=True
+rust/crates/shell/bash-local/src/units/u110b/process.rs
+  fleet44=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  fleet45=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  fleet56=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  candidate=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  fleet56_candidate_same=True
+rust/crates/shell/shell-env/src/units/u114a/mod.rs
+  fleet44=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  fleet45=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  fleet56=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  candidate=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  fleet56_candidate_same=True
+rust/crates/core/agent/src/live.rs
+  fleet44=1804e91a852aff9c2775c8a3cd5eda9f066f35aa
+  fleet45=1804e91a852aff9c2775c8a3cd5eda9f066f35aa
+  fleet56=3d338ee325b6b4df7a5f37add094eddc6d02a002
+  candidate=3d338ee325b6b4df7a5f37add094eddc6d02a002
+  fleet56_candidate_same=True
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+  fleet44=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  fleet45=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  fleet56=2307406065f3c67cf7d2aed4ed15ab0b96faaa41
+  candidate=3609c66c0e2363490e758e8fa64d07b22d054415
+  fleet56_candidate_same=False
+rust/crates/boot/app-boot/src/units/u093b/profile_context.rs
+  fleet44=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  fleet45=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  fleet56=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  candidate=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  fleet56_candidate_same=True
+rust/apps/dsh/src/runtime_boot.rs
+  fleet44=f5565170b968880cb514b41ec9de05bff953453f
+  fleet45=f5565170b968880cb514b41ec9de05bff953453f
+  fleet56=995b657a8d24508ffb92331f8f4bd1e4a9d8caca
+  candidate=0bfba3b6bed55b2b837a2cf19148f074753a2f92
+  fleet56_candidate_same=False
+
+# fleet56..candidate sandbox_factories.rs diff (complete output, context 20)
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+index 98fbe2b38..92171bf61 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+@@ -304,40 +304,45 @@ impl Plugin for SandboxPolicyPlugin {
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+         let projections = ctx
+             .get::<SessionProjectionRuntime>("sessionProjectionRuntime")
+             .ok_or_else(|| {
+                 anyhow!("sandbox-policy: missing required service sessionProjections")
+             })?;
+         projections
+             .register(sandbox_mode_projection_definition())
+             .map_err(dsh_prelude::anyhow::Error::msg)?;
+         let projection_registry = projections.registry().clone();
+         ctx.effect(move || async move {
+             projection_registry.release(SANDBOX_MODE_PROJECTION_KEY);
+         })?;
+         let service = Arc::new(SandboxPolicyService::new(
+             self.default_mode,
+             self.workspace_root.clone(),
+             self.additional_writable_roots.clone(),
+             projections,
+         )?);
+         ctx.provide("sandboxPolicy", service.clone())?;
++        ctx.provide("sandboxPolicyDefaults", Arc::new(dsh_cordis::js_bridge::JsServiceValue(
++            super::agent_plane_bridge::sandbox_policy_facts(
++                service.resolve(None, None).map_err(dsh_prelude::anyhow::Error::msg)?,
++            ),
++        )))?;
+         let system_prompt = ctx
+             .get::<SystemPrompt>("systemPrompt")
+             .ok_or_else(|| anyhow!("sandbox-policy: missing required service systemPrompt"))?;
+         system_prompt
+             .context(
+                 ctx,
+                 None,
+                 PromptContext {
+                     name: "sandbox:policy".into(),
+                     order: SANDBOX_POLICY_CONTEXT_ORDER,
+                     text: ContributionText::Dynamic(Arc::new(move |_context| {
+                         // Oracle behavior for an agentless assembly is empty text. The Rust
+                         // assembly context does not yet expose the agent object, so this
+                         // contribution deliberately does not invent a deployment fallback;
+                         // wiring that object is owned by the system-prompt integration seam.
+                         Ok(String::new())
+                     })),
+                     interpolate: Some(false),
+                     required: None,
+                 },
+@@ -759,66 +764,75 @@ fn is_javascript_trim_whitespace(c: char) -> bool {
+             | '\u{205f}'
+             | '\u{3000}'
+             | '\u{feff}'
+     )
+ }
+ 
+ fn javascript_trim(value: &str) -> &str {
+     value.trim_matches(is_javascript_trim_whitespace)
+ }
+ 
+ fn shell_tool_description(kind: ShellToolKind) -> String {
+     let shell = match kind {
+         ShellToolKind::Bash => "bash",
+         ShellToolKind::Pwsh => "pwsh",
+     };
+     format!(
+         "Execute a {shell} command (`{shell} -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with `${{VAR:?}}`. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way."
+     )
+ }
+ 
+-fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
++fn shell_parameters(kind: ShellToolKind, promote: bool) -> Map<String, Value> {
+     let command_name = kind.tool_name();
++    let timeout_description = if promote {
++        "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed."
++    } else {
++        "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
++    };
++    let background_description = match kind {
++        ShellToolKind::Bash => "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.",
++        ShellToolKind::Pwsh => "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it.",
++    };
+     json!({
+         "type": "object",
+         "additionalProperties": false,
+         "required": ["description", "command"],
+         "properties": {
+             "description": {
+                 "type": "string",
+                 "description": "Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: \"ls\" → \"List files in current directory\"; \"git status\" → \"Show working tree status\"; \"npm install\" → \"Install package dependencies\"."
+             },
+             "command": {
+                 "type": "string",
+                 "description": format!("The {command_name} command to execute.")
+             },
+             "timeoutMs": {
+                 "type": "number",
+-                "description": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
++                "description": timeout_description
+             },
+             "workdir": {
+                 "type": "string",
+                 "description": "Working directory for this command. Defaults to the session workspace; a relative path is resolved against it."
+             },
+             "run_in_background": {
+                 "type": "boolean",
+-                "description": "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it."
++                "description": background_description
+             },
+             "sandbox_permissions": {
+                 "type": "string",
+                 "enum": ["workspace-write", "danger-full-access"],
+                 "description": dsh_sandbox_sandbox::units::u110b::sandbox_permissions_description(kind.subject())
+             },
+             "justification": {
+                 "type": "string",
+                 "description": "Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. Use the language of the user’s current request."
+             }
+         }
+     })
+     .as_object()
+     .expect("shell parameters object")
+     .clone()
+ }
+ 
+ fn stream_schema() -> Value {
+     json!({
+         "type": "object",
+@@ -2135,42 +2149,58 @@ async fn execute_composed_shell(
+     if exec.signal().aborted() {
+         return Err(exec.signal().reason().unwrap_or_else(|| {
+             HarnessError::abort(
+                 "tool call aborted",
+                 dsh_core_tools::units::u022b::TOOL_ABORTED,
+             )
+         }));
+     }
+     Ok(result)
+ }
+ 
+ fn shell_tool_definition(
+     kind: ShellToolKind,
+     shell: Arc<ComposedShell>,
+     sandbox_policy: Arc<SandboxPolicyService>,
+     shell_env: Arc<ShellEnvironment>,
+     services: WeakServices,
+     jobs: Option<Arc<JobsService>>,
+     tool_config: ShellToolConfig,
+ ) -> Result<ToolDefinition, HarnessError> {
+-    let parameters = shell_parameters(kind);
++    let bash_background = kind == ShellToolKind::Bash
++        && tool_config.enable_run_in_background
++        && jobs.is_some();
++    let parameters = shell_parameters(kind, bash_background && tool_config.promote_on_timeout);
+     let parameter_validation = Value::Object(parameters.clone());
++    let parameters = if kind == ShellToolKind::Bash {
++        let mut properties = parameters["properties"].as_object().expect("shell properties").clone();
++        if !bash_background {
++            properties.remove("run_in_background");
++        }
++        Map::from_iter([
++            ("type".into(), parameters["type"].clone()),
++            ("properties".into(), Value::Object(properties)),
++            ("required".into(), parameters["required"].clone()),
++        ])
++    } else {
++        parameters
++    };
+     let execute = Arc::new(
+         move |args: Value,
+               exec: ToolRunContext|
+               -> BoxFuture<'static, Result<Value, HarnessError>> {
+             let parameter_validation = parameter_validation.clone();
+             let shell = shell.clone();
+             let sandbox_policy = sandbox_policy.clone();
+             let shell_env = shell_env.clone();
+             let services = services.clone();
+             let jobs = jobs.clone();
+             Box::pin(async move {
+                 schema_violation_error(&parameter_validation, &args)?;
+                 execute_composed_shell(
+                     kind,
+                     shell,
+                     sandbox_policy,
+                     shell_env,
+                     services,
+                     jobs,
+                     tool_config,

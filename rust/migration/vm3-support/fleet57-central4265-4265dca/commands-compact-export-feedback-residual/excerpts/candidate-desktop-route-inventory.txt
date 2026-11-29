@@ -1,0 +1,69 @@
+824:     state_root: &Path,
+825:     llm_runtime: Option<Arc<LlmRuntime>>,
+826:     default_model: Option<Arc<AgentDefaultModelConfig>>,
+827:     agent_presets: Option<Arc<AgentPresetRegistry>>,
+828:     permission_presets: Option<PermissionPresetComposition>,
+829:     plugin_manager: Option<Arc<PluginManager>>,
+830:     profile: Option<DesktopProfileRuntime>,
+831: ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+832:     let profile_tooling = profile.as_ref()
+833:         .map(|profile| {
+834:             let presets = agent_presets.clone().ok_or_else(|| {
+835:                 anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+836:             })?;
+837:             Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling {
+838:                 tools: profile.tools.clone(),
+839:                 presets,
+840:                 agents: profile.agents.clone(),
+841:             })
+842:         })
+843:         .transpose()?;
+844:     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+845:         state_root,
+846:         dsh_app_web::backend::BrowserBackendOptions {
+847:             compose_plugin_manager: false,
+848:             profile_tooling,
+849:             profile_llm: llm_runtime.clone(),
+850:             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+851:             profile_settings: profile
+852:                 .as_ref()
+853:                 .and_then(|profile| profile.provider_settings.clone())
+854:                 .map(|forms| {
+855:                     (
+856:                         crate::settings_profile::PROVIDER_NAMESPACES,
+857:                         Arc::new(forms)
+858:                             as Arc<
+859:                                 dyn dsh_api_settings_controller::units::u006b::SettingsFormsPort,
+860:                             >,
+861:                     )
+862:                 }),
+863:             ..dsh_app_web::backend::BrowserBackendOptions::default()
+864:         },
+865:     )
+866:     .await
+867:     .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+868:     if let Some(manager) = plugin_manager {
+869:         backend.install_plugin_manager(manager);
+870:     }
+871:     let events = profile
+872:         .as_ref()
+873:         .and_then(|profile| profile.event_broker.clone())
+874:         .unwrap_or_default();
+875:     backend.install_settings_event_broker(events.clone());
+876:     let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+877:         backend.clone(),
+878:         llm_runtime,
+879:         default_model,
+880:     );
+881:     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+882:     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+883: 
+884:     if let Some(registry) = agent_presets {
+885:         register(
+886:             router,
+887:             "agentPresets/list",
+888:             Arc::new(AgentPresetListEndpoint {
+889:                 registry: registry.clone(),
+890:             }),
+891:         )?;
+892:         register(

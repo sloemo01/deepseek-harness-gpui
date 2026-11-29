@@ -1,0 +1,123 @@
+# oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# packages/attachment/attachment-local/src/store.ts:265-385
+265:  * Publish another durable hard-link name for an existing immutable object.
+266:  * @param root - absolute versioned attachment root.
+267:  * @param source - existing content-addressed object below `root`.
+268:  * @param target - new alias below `root`.
+269:  * @param sha256 - expected object digest for an existing-target race.
+270:  */
+271: export async function publishImmutableAlias(
+272:   root: string,
+273:   source: string,
+274:   target: string,
+275:   sha256: string,
+276: ): Promise<void> {
+277:   const parent = dirname(target)
+278:   try {
+279:     const boundary = await ensureDurableHome(dirname(dirname(resolve(root))))
+280:     await ensureDurableDirectory(parent, boundary)
+281:     try {
+282:       await link(source, target)
+283:     } catch (error) {
+284:       /* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
+285:       if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error
+286:       if (await digestFile(target) !== sha256) {
+287:         throw new AttachmentError('Stored attachment failed integrity verification.', 'ATTACHMENT_CORRUPT')
+288:       }
+289:     }
+290:     await chmod(target, 0o400)
+291:     const stop = resolve(root)
+292:     for (let level = parent; level !== stop; level = dirname(level)) {
+293:       await syncDirectory(level)
+294:       /* v8 ignore next -- filesystem-root guard: targets sit below root, so the walk reaches `stop` first. */
+295:       if (dirname(level) === level) break
+296:     }
+297:   } catch (error) {
+298:     if (error instanceof AttachmentError) throw error
+299:     throw new AttachmentError('Unable to persist attachment.', 'ATTACHMENT_WRITE_FAILED', { cause: error })
+300:   }
+301: }
+302: 
+303: interface StagedImmutableObject extends StreamedImmutableObject {
+304:   readonly path: string
+305:   readonly boundary: string
+306: }
+307: 
+308: async function stageImmutableObject(
+309:   root: string,
+310:   data: AsyncIterable<Uint8Array> | Iterable<Uint8Array>,
+311:   signal?: AbortSignal,
+312: ): Promise<StagedImmutableObject> {
+313:   const staging = join(root, 'tmp')
+314:   // Establish DSH_HOME itself against the filesystem root once per process.
+315:   // Every process performs that proof independently, so observing a directory
+316:   // another process created can never be mistaken for durable publication.
+317:   const boundary = await ensureDurableHome(dirname(dirname(resolve(root))))
+318:   await ensureDurableDirectory(staging, boundary)
+319:   const temporary = join(staging, randomUUID())
+320:   let handle
+321:   try {
+322:     handle = await open(temporary, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600)
+323:     const hash = createHash('sha256')
+324:     let bytes = 0
+325:     for await (const chunk of data) {
+326:       signal?.throwIfAborted()
+327:       await handle.writeFile(chunk)
+328:       hash.update(chunk)
+329:       bytes += chunk.byteLength
+330:     }
+331:     signal?.throwIfAborted()
+332:     await handle.sync()
+333:     signal?.throwIfAborted()
+334:     await handle.close()
+335:     handle = undefined
+336:     return { path: temporary, boundary, sha256: hash.digest('hex'), bytes }
+337:   } catch (error) {
+338:     /* v8 ignore next -- A descriptor remains open only when write, sync, or close fails. */
+339:     if (handle !== undefined) await handle.close().catch(
+340:       /* v8 ignore next -- Close failure is superseded by the storage operation that entered cleanup. */
+341:       () => {},
+342:     )
+343:     await removeTemporary(temporary)
+344:     if (error instanceof AttachmentError || signal?.aborted === true) throw error
+345:     throw new AttachmentError('Unable to persist attachment.', 'ATTACHMENT_WRITE_FAILED', { cause: error })
+346:   }
+347: }
+348: 
+349: async function publishStagedObject(
+350:   root: string,
+351:   target: string,
+352:   staged: StagedImmutableObject,
+353: ): Promise<void> {
+354:   const parent = dirname(target)
+355:   try {
+356:     await ensureDurableDirectory(parent, staged.boundary)
+357:     try {
+358:       await link(staged.path, target)
+359:     } catch (error) {
+360:       /* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
+361:       if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error
+362:       if (await digestFile(target) !== staged.sha256) {
+363:         throw new AttachmentError('Stored attachment failed integrity verification.', 'ATTACHMENT_CORRUPT')
+364:       }
+365:     }
+366:     // Windows shares the read-only attribute across hard links and refuses to
+367:     // unlink either name once it is set, so discard the staging name first.
+368:     await unlink(staged.path)
+369:     // The target remains the sole link for a new object; this also restores
+370:     // read-only mode when the deduplication path observes an existing object.
+371:     await chmod(target, 0o400)
+372:     // Persist the target entry and close every concurrent parent-creation
+373:     // window before the reference can reach a session checkpoint. The dedup
+374:     // path repeats these syncs because it may observe another writer's link
+375:     // before that writer reaches its own durability boundary.
+376:     const stop = resolve(root)
+377:     for (let level = parent; level !== stop; level = dirname(level)) {
+378:       await syncDirectory(level)
+379:       /* v8 ignore next -- filesystem-root guard: targets sit below root, so the walk reaches `stop` first. */
+380:       if (dirname(level) === level) break
+381:     }
+382:   } catch (error) {
+383:     await removeTemporary(staged.path)
+384:     if (error instanceof AttachmentError) throw error
+385:     throw new AttachmentError('Unable to persist attachment.', 'ATTACHMENT_WRITE_FAILED', { cause: error })

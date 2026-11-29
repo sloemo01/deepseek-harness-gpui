@@ -1,0 +1,17 @@
+611	  it('collects clipboard files while preserving text from a mixed paste', async () => {
+612	    const addFiles = vi.fn(() => null)
+613	    const { textarea, shell } = bench({ addFiles })
+614	    const image = new File([Uint8Array.of(1, 2, 3)], 'pixel.png', { type: 'image/png' })
+615	    fireEvent.paste(textarea, {
+616	      clipboardData: {
+617	        items: [
+618	          { kind: 'string', type: 'text/plain', getAsFile: () => null },
+619	          { kind: 'file', type: 'image/png', getAsFile: () => image },
+620	        ],
+621	        getData: () => '同时粘贴的文字',
+622	      },
+623	    })
+624	    expect(addFiles).toHaveBeenCalledWith([image], undefined)
+625	    // The paste lands inside the PASTE_COMMAND update; its commit is a microtask away.
+626	    await vi.waitFor(() => { expect(shell.snapshot.draft).toBe('同时粘贴的文字') })
+627	  })

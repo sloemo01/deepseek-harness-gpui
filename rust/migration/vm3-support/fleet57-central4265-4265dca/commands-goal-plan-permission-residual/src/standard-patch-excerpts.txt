@@ -1,0 +1,27 @@
+--- rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:40-65
+    40	            name: '@deepseek-ai/dsh-skill-filesystem'
+    41	            config:
+    42	              customSkillDirs:
+    43	                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+    44	          - id: tool-skill
+    45	            name: '@deepseek-ai/dsh-tool-skill'
+    46	          - id: command-goal
+    47	            name: '@deepseek-ai/dsh-command-goal'
+    48	          - id: tool-goal
+    49	            name: '@deepseek-ai/dsh-tool-goal'
+    50	          - id: planning
+    51	            name: cordis:group
+    52	            group: true
+    53	            isolate:
+    54	              planMode: true
+    55	            config:
+    56	              - id: plan-mode
+    57	                name: '@deepseek-ai/dsh-plan-mode'
+    58	                config:
+    59	                  section: |
+    60	                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+    61	
+    62	                    Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+    63	
+    64	                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+    65	

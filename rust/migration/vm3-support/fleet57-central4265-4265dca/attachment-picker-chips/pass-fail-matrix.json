@@ -1,0 +1,151 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_utc": "2026-11-29T13:59:51.571376Z",
+  "lane": "attachment-picker-chips",
+  "prior_candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "rows": [
+    {
+      "aspect": "plus/slash File row and native picker",
+      "defect": "APC-002",
+      "evidence": "Exact-current source has no picker binding/use in dsh-gpui; command rows come only from remote commands/skills, and even a host file row would execute /file rather than open a picker. Fresh runtime probe was lock-blocked; exact-current static evidence is conclusive.",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    },
+    {
+      "aspect": "File row localized label and paperclip presentation",
+      "defect": "APC-009",
+      "evidence": "file is in Add ordering but absent from localized-label and glyph matches at main.rs:12766-12885.",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    },
+    {
+      "aspect": "pathful non-image desktop intake becomes @ file mention",
+      "defect": "APC-001",
+      "evidence": "Exact-current intake_composer_paths constructs NativeComposerAttachment and starts upload; no ReferenceInsert in GPUI main.",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    },
+    {
+      "aspect": "directory intake produces folder mention or visible refusal",
+      "defect": "APC-001",
+      "evidence": "main.rs:13138 silently continues for path.is_dir().",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    },
+    {
+      "aspect": "ordinary-session image/file chips project progress/ready/error",
+      "defects": [
+        "APC-010"
+      ],
+      "evidence": "NativeComposerAttachment upload_state and ComposerAttachmentProjection exist; refusal detail/retryability projection is wrong.",
+      "fleet57_classification": "residual",
+      "status": "pass-with-defects"
+    },
+    {
+      "aspect": "image preview opens/closes and restores opener focus",
+      "defects": [
+        "APC-011"
+      ],
+      "evidence": "u146a/view.rs:313-336,1391-1460 implement open/Escape/backdrop/close/restore but not close initial focus or Tab trap.",
+      "fleet57_classification": "residual",
+      "status": "pass-with-defects"
+    },
+    {
+      "aspect": "chip removal removes the visible row",
+      "defects": [
+        "APC-005"
+      ],
+      "evidence": "Exact-current removal retains other ids at main.rs:13220-13225 but does not cancel upload.",
+      "fleet57_classification": "residual",
+      "status": "pass-with-defects"
+    },
+    {
+      "aspect": "upload cancellation on removal",
+      "defect": "APC-005",
+      "evidence": "upload_composer_path passes cancellation None; no operation owner in GPUI shell.",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    },
+    {
+      "aspect": "host refusal reason reaches chip and is non-retryable/pinnable",
+      "defect": "APC-010",
+      "evidence": "Exact-current source collapses failure to message, retryable true, projection.refusal=None.",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    },
+    {
+      "aspect": "failed upload hold copy names uploadFailed/refusal",
+      "defect": "APC-010",
+      "evidence": "submit_composer_admission always uses file.stillUploading at main.rs:13402-13408.",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    },
+    {
+      "aspect": "upload concurrency default/host limit",
+      "defect": "APC-015",
+      "evidence": "GPUI starts each upload immediately; implemented u119a pump_file_uploads queue unused.",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    },
+    {
+      "aspect": "locked/machine-busy/upload-denied intake gate",
+      "defect": "APC-014",
+      "evidence": "ExternalPaths handlers call intake unconditionally; intake lacks locked/machine/access checks and can_accept_drop is unused.",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    },
+    {
+      "aspect": "shared/free fileUploads/upload access projection",
+      "defect": "APC-012",
+      "evidence": "upload_denied uses only session presence/noncontinuable subagent at main.rs:18921; no fileUploads/upload reference in main.",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    },
+    {
+      "aspect": "shared/free session/prompt and session/cancel access chrome",
+      "defect": "APC-008",
+      "evidence": "prompt_denied/cancel_denied hardcoded false at main.rs:18919-18920.",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    },
+    {
+      "aspect": "continuable-subagent images inline",
+      "evidence": "main.rs:13149-13172 inline gate and prompt-part serialization.",
+      "fixed_id": "APC-003",
+      "fleet57_classification": "fixed-revalidated",
+      "status": "pass"
+    },
+    {
+      "aspect": "non-continuable subagent intake refusal",
+      "evidence": "main.rs:13074-13088 plus input_bar.rs:339-345.",
+      "fixed_id": "APC-013",
+      "fleet57_classification": "fixed-revalidated",
+      "status": "pass"
+    },
+    {
+      "aspect": "upload progress events wake GPUI composer",
+      "evidence": "main.rs:6454-6474 drain loop and 7158-7198 state application.",
+      "fixed_id": "APC-004",
+      "fleet57_classification": "fixed-revalidated",
+      "status": "pass"
+    },
+    {
+      "aspect": "pending/failed uploads gate prompt without silent fallback",
+      "defects": [
+        "APC-010"
+      ],
+      "evidence": "ready-only filtering and pending gate exist; user copy is wrong for failures.",
+      "fixed_id": "APC-006",
+      "fleet57_classification": "residual",
+      "status": "pass-with-defects"
+    },
+    {
+      "aspect": "submission next-paint/onRetire ownership and serialization abandon",
+      "defect": "APC-007",
+      "evidence": "on_retire None, SubmissionHandle dropped, no abandon around tokio::fs::read failure.",
+      "fleet57_classification": "residual",
+      "status": "fail"
+    }
+  ],
+  "runtime_freshness_note": "Fresh fleet57 manifest binaries sha256/size/mtime-verified, but the serialized GUI probe never acquired /tmp/dsh57-runtime-lock (continuously owned by other lanes) and launched no process. Statuses are exact-current because all lane-relevant candidate Rust files/blocks are byte-identical to fleet56 and oracle comparison is unchanged; fleet56 screenshots are not cited as current proof."
+}

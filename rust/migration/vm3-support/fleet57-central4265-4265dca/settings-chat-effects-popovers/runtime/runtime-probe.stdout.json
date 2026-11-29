@@ -1,0 +1,5 @@
+{
+ "status": "terminated-before-lock-acquisition",
+ "terminated_at": "2026-11-29T13:58:31Z",
+ "reason": "serialization lock continuously occupied; no GUI process launched"
+}

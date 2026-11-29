@@ -1,0 +1,8 @@
+verified_at=2026-11-29T13:55:22.558216Z
+pid=66949 class=dsh-gpui alive=False
+pid=66988 class=dsh-host alive=False
+pid=66997 class=node-materializer alive=False
+pid=67314 class=npm-install alive=False
+pid=70666 class=node-worker alive=False
+pid=70893 class=other alive=False
+isolated_root_exists=no

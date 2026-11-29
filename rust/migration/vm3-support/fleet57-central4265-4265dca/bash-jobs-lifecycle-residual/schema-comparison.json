@@ -1,0 +1,36 @@
+{
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_refs": [
+    "packages/shell/tool-bash/src/index.ts:426-435",
+    "packages/shell/tool-bash/src/index.ts:449-520",
+    "packages/core/tools/src/schema.ts:450-459",
+    "packages/core/tools/tests/tools.spec.ts:2847-2850"
+  ],
+  "candidate_refs": [
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:784-819",
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:849-904",
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:2169-2186"
+  ],
+  "fleet56_to_fleet57_change": {
+    "timeout_copy_now_exact_for_promoted_bash": true,
+    "background_copy_now_exact_for_bash": true,
+    "conditional_run_in_background_advertising_added": true,
+    "implicit_open_parameter_root_now_projected": true,
+    "exitcode_still_number_not_integer": true
+  },
+  "assessment": "changed/partially fixed: model-visible promoted-bash timeout and run_in_background descriptions now match oracle; conditional background advertisement and implicit-open root projection were added. Residual output-schema mismatch: foreground exitCode remains number-or-null rather than integer-or-null. Executor-side validation still uses the closed raw parameter object, unlike oracle implicit-open parameter semantics; retained as a note because the fleet56 counted defect concerned the advertised request/output schema.",
+  "note_candidate_validation_closed_root": "schema_violation_error(&parameter_validation, &args) uses the pre-projection object whose additionalProperties is false; oracle parameterSchemaSpecToJsonSchema intentionally emits an implicit open object root.",
+  "oracle_test_evidence": "validateArgs allows extra keys because parameter roots omit additionalProperties:false.",
+  "runtime_confirmation": {
+    "controlled_desktop_request_header_seq": 10,
+    "timeout_description_exact": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+    "run_in_background_description_exact": "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.",
+    "bash_parameter_root_keys": [
+      "properties",
+      "required",
+      "type"
+    ],
+    "additionalProperties_present": false,
+    "source": "runtime-summary.json / desktop-lifecycle-analysis.json"
+  }
+}

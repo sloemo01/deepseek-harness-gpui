@@ -1,0 +1,111 @@
+ 22660	            )
+ 22661	            .expect("connected runtime accepts a composer submission");
+ 22662	
+ 22663	        let result = submit_composer_prompt(&submission)
+ 22664	            .await
+ 22665	            .expect("composer prompt admission succeeds");
+ 22666	
+ 22667	        assert!(result.accepted);
+ 22668	        let request = namespace
+ 22669	            .prompt
+ 22670	            .lock()
+ 22671	            .expect("prompt lock poisoned")
+ 22672	            .clone()
+ 22673	            .expect("Session prompt reached the remote namespace");
+ 22674	        assert_eq!(request.request_id, submission.request_id);
+ 22675	        assert_eq!(request.session_id, api::SessionId::new("session-a"));
+ 22676	        assert_eq!(request.mode, PromptMode::Queue);
+ 22677	        assert_eq!(
+ 22678	            request.content,
+ 22679	            vec![api::PromptContentPart::Text {
+ 22680	                text: "hello host".to_owned()
+ 22681	            }]
+ 22682	        );
+ 22683	        assert!(session.snapshot().prompt_attempted);
+ 22684	    }
+ 22685	
+ 22686	    #[tokio::test]
+ 22687	    async fn recent_view_retention_survives_main_reference_release() {
+ 22688	        let namespace = Arc::new(RecordingSessionNamespace::default());
+ 22689	        let sessions = ClientSessions::new(api::SessionRemotes {
+ 22690	            session: namespace,
+ 22691	            subagents: Arc::new(UnusedSubagents),
+ 22692	            commands: Arc::new(UnusedCommands),
+ 22693	            event_streams: Arc::new(UnusedEventStreams),
+ 22694	        });
+ 22695	        let session_id = api::SessionId::new("session-a");
+ 22696	        sessions.handle_session_added(api::SessionSummary {
+ 22697	            agent_available: true,
+ 22698	            format_status: None,
+ 22699	            session_id: session_id.clone(),
+ 22700	            updated_at: 1,
+ 22701	            running: false,
+ 22702	            blank: false,
+ 22703	            parent_session_id: None,
+ 22704	            origin: None,
+ 22705	            cwd: Some("/workspace-a".to_owned()),
+ 22706	            projections: None,
+ 22707	        });
+ 22708	        let main = sessions
+ 22709	            .retain(
+ 22710	                SessionTarget::Session(session_id.clone()),
+ 22711	                "mainView",
+ 22712	                vec!["conversation".to_owned()],
+ 22713	                Some(true),
+ 22714	                None,
+ 22715	            )
+ 22716	            .expect("main reference is retained");
+ 22717	        let recent = retain_recent_session_view(&sessions, None, &session_id)
+ 22718	            .expect("nonblank Session receives a recent-view reference");
+ 22719	
+ 22720	        main.release();
+ 22721	
+ 22722	        let retained = sessions.retain_info(&session_id);
+ 22723	        assert_eq!(retained.reference_count, 1);
+ 22724	        assert_eq!(retained.connection_count, 1);
+ 22725	        assert_eq!(retained.retained_by.get("recentViews"), Some(&1));
+ 22726	        assert!(retained.retained_facets.is_empty());
+ 22727	        drop(recent);
+ 22728	    }
+ 22729	
+ 22730	    #[tokio::test]
+ 22731	    async fn recent_view_retention_keeps_replayed_history_available_for_reselection() {
+ 22732	        let disposed = Arc::new(AtomicU64::new(0));
+ 22733	        let sessions = ClientSessions::new(api::SessionRemotes {
+ 22734	            session: Arc::new(RecordingSessionNamespace::default()),
+ 22735	            subagents: Arc::new(UnusedSubagents),
+ 22736	            commands: Arc::new(UnusedCommands),
+ 22737	            event_streams: Arc::new(ReplayEventStreams {
+ 22738	                entry: replay_wire_event(),
+ 22739	                disposed: Arc::clone(&disposed),
+ 22740	            }),
+ 22741	        });
+ 22742	        let session_id = api::SessionId::new("session-a");
+ 22743	        sessions.handle_session_added(api::SessionSummary {
+ 22744	            agent_available: true,
+ 22745	            format_status: None,
+ 22746	            session_id: session_id.clone(),
+ 22747	            updated_at: 1,
+ 22748	            running: false,
+ 22749	            blank: false,
+ 22750	            parent_session_id: None,
+ 22751	            origin: None,
+ 22752	            cwd: Some("/workspace-a".to_owned()),
+ 22753	            projections: None,
+ 22754	        });
+ 22755	        let main = sessions
+ 22756	            .retain(
+ 22757	                SessionTarget::Session(session_id.clone()),
+ 22758	                "mainView",
+ 22759	                vec!["conversation".to_owned()],
+ 22760	                Some(true),
+ 22761	                None,
+ 22762	            )
+ 22763	            .expect("main reference is retained");
+ 22764	        let binding = main.ready().await.expect("history replay opens");
+ 22765	        assert_eq!(binding.event_source.snapshot().entries.len(), 1);
+ 22766	        let recent = retain_recent_session_view(&sessions, None, &session_id)
+ 22767	            .expect("nonblank Session receives a recent-view reference");
+ 22768	
+ 22769	        main.release();
+ 22770	        tokio::time::sleep(Duration::from_millis(20)).await;

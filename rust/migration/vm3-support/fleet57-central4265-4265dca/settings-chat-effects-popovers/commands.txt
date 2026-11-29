@@ -1,0 +1,48 @@
+# Exact validation command classes (lane settings-chat-effects-popovers)
+# No product source was edited, committed, pushed, or branch-switched.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/settings-chat-effects-popovers
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+ls -l /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+python3 - <<'PY'
+# runtime/binary-verification.json generator: sha256 every manifest binary, compare size/hash/candidate
+PY
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --short -- <compared oracle locale/client files>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-core/src/chat/browser_transcript.rs
+
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/settings-chat-effects-popovers
+python3 generate_static.py > logs/generate-static.stdout.json 2> logs/generate-static.stderr.txt
+python3 extract_exact_excerpts.py | tee logs/extract-excerpts.stdout.json
+python3 -m py_compile runtime/runtime_probe.py
+
+# Exact immutable source inspections used by generate_static.py/extract_exact_excerpts.py:
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-chat/src/units/u115a/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-permission-presets/src/units/u147b/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-theme/src/units/u138a/rows.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-chat/src/client/presentation-policy.ts
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-chat/src/client/transcript-view.ts
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-chat/src/client/apply.ts
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-settings/src/client/config-form.ts
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-permission-presets/src/client/index.ts
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-theme/src/client/FontFamilyRow.tsx
+
+# Exact grep probes:
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'popupSelect|command\.decorate' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'ChatPresentationPolicy|presentation_policy|render_chat|ChatChrome' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs
+
+# Runtime source verification:
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/dsh-central-baea status --short
+
+# Serialized runtime probe (it atomically mkdirs /tmp/dsh57-runtime-lock before any launch and removes it after process-tree cleanup):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/settings-chat-effects-popovers/runtime/runtime_probe.py

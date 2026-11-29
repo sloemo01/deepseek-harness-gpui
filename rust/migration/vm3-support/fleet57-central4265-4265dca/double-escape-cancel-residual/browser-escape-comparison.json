@@ -1,0 +1,47 @@
+{
+  "candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "commits": {
+    "4265dcaee0524760e053106a80a1dab890e3831f": {
+      "double_escape_interval_ms_literal": 700.0,
+      "escape_branch_end_line": 6344,
+      "escape_branch_lines": 35,
+      "escape_branch_sha256": "8a219a8be35da8d6ea7b9cf7f0104d4277cf935ede5e6eeb0bf72d5137e2caca",
+      "escape_branch_start_line": 6310,
+      "last_escape_references": [
+        "last_escape initialized at Cell(0.0)",
+        "read for double_press",
+        "set(now) after every Escape branch evaluation"
+      ],
+      "pointerdown_resets_escape": false,
+      "response_stop_row": "(\"response.stop\", \"conversation\", \"input.stop\", \"Esc Esc\"),",
+      "response_stop_row_line": 8639,
+      "uses_generation_identity": false,
+      "uses_region_identity": false,
+      "uses_turn_identity": false
+    },
+    "71192adb8480ad4c6102f808a241edc620829e61": {
+      "double_escape_interval_ms_literal": 700.0,
+      "escape_branch_end_line": 6322,
+      "escape_branch_lines": 35,
+      "escape_branch_sha256": "8a219a8be35da8d6ea7b9cf7f0104d4277cf935ede5e6eeb0bf72d5137e2caca",
+      "escape_branch_start_line": 6288,
+      "last_escape_references": [
+        "last_escape initialized at Cell(0.0)",
+        "read for double_press",
+        "set(now) after every Escape branch evaluation"
+      ],
+      "pointerdown_resets_escape": false,
+      "response_stop_row": "(\"response.stop\", \"conversation\", \"input.stop\", \"Esc Esc\"),",
+      "response_stop_row_line": 8577,
+      "uses_generation_identity": false,
+      "uses_region_identity": false,
+      "uses_turn_identity": false
+    }
+  },
+  "compared_at": "2026-11-29T13:50:52.601548Z",
+  "escape_branch_byte_identical": true,
+  "oracle_contrast": "Oracle configurable default is 500 ms; it uses live binding object generation, session/turn/region identity, reset observers, pointer/non-Escape invalidation, target containment, and consumption. This standalone Web branch is byte-identical to fleet56, hardcoded to 700 ms, and only checks selected-session running plus menu/settings absence; pointerdown does not reset last_escape.",
+  "path": "rust/crates/client/web/src/browser_app.rs",
+  "previous": "71192adb8480ad4c6102f808a241edc620829e61",
+  "response_stop_row_identical": true
+}

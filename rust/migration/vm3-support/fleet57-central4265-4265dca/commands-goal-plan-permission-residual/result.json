@@ -1,0 +1,234 @@
+{
+  "lane": "commands-goal-plan-permission-residual",
+  "status": "fail",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fleet56_baseline_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "generated_at": "2026-11-29T13:52:04.510689Z",
+  "binary": {
+    "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "central_branch": "gpui-rust-rewrite",
+    "built_at": "2026-11-29T13:44:49.602918+00:00",
+    "source_worktree": "/Users/devin/dsh-central-baea",
+    "target_dir": "/tmp/dshcentralrel-target",
+    "build_log": "/Users/devin/dsh-central4265-release.log",
+    "build_exit": 0,
+    "post_candidate_central_at_copy": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "files": {
+      "dsh": {
+        "sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+        "size": 60634464,
+        "mtime": "2026-11-29T13:44:49.457772+00:00"
+      },
+      "dsh-gpui": {
+        "sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+        "size": 60595840,
+        "mtime": "2026-11-29T13:44:49.500071+00:00"
+      }
+    }
+  },
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "binary_verification": {
+    "checked_at": "2026-11-29T13:45:42Z",
+    "sha256_match_manifest": true,
+    "mtime_match_manifest": true,
+    "log": "logs/binary-verification.log"
+  },
+  "runtime": {
+    "status": "blocked_foreign_lock_no_launch",
+    "lock": "/tmp/dsh57-runtime-lock",
+    "foreign_owner_at_first_check": "file-rwe-tools-residual pid 91684",
+    "foreign_owner_at_final_check": "memory-base-light pid 20398",
+    "lock_log": "logs/runtime-lock.log",
+    "launch_at": null,
+    "screenshot_at": null,
+    "note": "Runtime conclusions are therefore static/decisive. No stale binary was used and no foreign owner/process was touched.",
+    "waiter": "pid 19601 waited from 2026-11-29T13:55:30Z until stopped at about 2026-11-29T13:57Z without acquiring the lock; it never launched a process"
+  },
+  "post_fleet56_delta": {
+    "lane_relevant_diff": "lane-relevant-diff-names.txt",
+    "summary": "desktop_remote.rs, inventory.rs, and node_worker.rs changed, but the lane-decisive permission registration, goal/plan admissions, and handleInvokeCommand blocks are byte-identical; visible diffs concern native remote-connection status/pairing and sandboxPolicy tool snapshots, not goal/plan/permission command behavior.",
+    "mechanical_evidence": [
+      "src/relevant.diff",
+      "src/mechanical-equality.json",
+      "src/changed-file-lane-block-equality.json"
+    ]
+  },
+  "defects": [
+    {
+      "id": "GPPR-F57-001",
+      "fleet56_id": "GPPR-F56-001",
+      "classification": "residual",
+      "severity": "high",
+      "title": "Legacy /goal and /plan handlers still receive a shallow JSON-only agent, so oracle goal/plan state effects cannot occur",
+      "oracle_reference": [
+        "packages/goal/goal/src/index.ts:471-475 requires exact live Agent object identity; lines 608-625 append goal/change through agent.session",
+        "packages/plan/plan-mode/src/index.ts:453-471 reads agent.session, appends plan/mode, and calls agent.inject; lines 277-285 call agent.steer",
+        "packages/interaction/commands/src/index.ts:421-428 invokes the handler with the exact receiving agent and rethrows handler failures"
+      ],
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:1873-1890 keeps the live Agent behind the narrow native CommandAgent facade",
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-89 fabricates an object containing only id/sessionId/session.id",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6483-6505 passes commandFacts.agent directly to the legacy command handler",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:347-349,411-413,479-481 still admits command-goal/goal/plan-mode as legacy",
+        "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:46-57 composes command-goal and plan-mode",
+        "src/candidate-grep.txt: native Rust goal/plan implementations appear in their own crates/tests, not in production registration glue",
+        "src/mechanical-equality.json and src/changed-file-lane-block-equality.json: decisive backend/js_mirror/command-handler/inventory blocks are byte-identical to fleet56"
+      ],
+      "state_effect": "/goal cannot pass assertLive and therefore cannot create/edit/pause/resume/clear or append goal/change. /plan receives a plain object without session.append, agent.inject, or agent.steer behavior and therefore cannot append plan/mode or queue/steer the user message. command/run may exist, but oracle domain state does not.",
+      "reproduction": "Create a session, execute /goal runtime probe then /goal and inspect durable events for goal/change; execute /plan then inspect for plan/mode and the steered user message. Static reproduction is the object-identity/method chain cited above."
+    },
+    {
+      "id": "GPPR-F57-002",
+      "fleet56_id": "GPPR-F56-002",
+      "classification": "residual",
+      "severity": "high",
+      "title": "permissionPresets/set remains unregistered despite the live PermissionPresetService.set_preset implementation",
+      "oracle_reference": "packages/interaction/permission-presets/src/index.ts:325-355 exposes @Remote({name:\"set\"}) setPreset; lines 364-369 resolve the live Session or throw gateway/bad-request",
+      "candidate_evidence": [
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:693-718 implements set_preset",
+        "rust/apps/dsh/src/desktop_remote.rs:915-921 explicitly registers only permissionPresets/catalog",
+        "rust/apps/dsh/src/desktop_remote.rs:933-941 forwards only endpoints already present in the composed dispatcher inventory",
+        "src/candidate-grep.txt: permissionPresets/set appears in the GPUI consumer and liveshare classifier but no production PermissionSetEndpoint/dispatcher registration",
+        "src/changed-file-lane-block-equality.json: desktop permission registration block is byte-identical to fleet56"
+      ],
+      "state_effect": "A direct permissionPresets/set call cannot write permission/preset, sandbox/mode, or approval/policy; expected behavior is route 404/not-composed rather than the oracle Remote result.",
+      "reproduction": "Create a session and POST permissionPresets/set with {request:{sessionId,preset:\"workspace-write\"}}; inspect route result and session events."
+    },
+    {
+      "id": "GPPR-F57-003",
+      "fleet56_id": "GPPR-F56-003",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "U+FEFF whitespace semantics diverge; the permission half is live production behavior",
+      "oracle_reference": [
+        "packages/interaction/permission-presets/src/index.ts:271-277 uses JavaScript rawInput.trim(), for which U+FEFF is whitespace",
+        "packages/goal/command-goal/src/index.ts:37,44 uses JavaScript trim() and /^edit(?=\\s)/iu"
+      ],
+      "candidate_evidence": [
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633-655 uses Rust raw_input.trim() in the native production /permission handler",
+        "rust/apps/web/src/permission_plane.rs:124-158 resolves the live agent/session and invokes that native handler",
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:277-309 uses char::is_whitespace/str::trim but remains without production wiring",
+        "logs/js-whitespace-check.log: JavaScript feffTrimLength=0/editRegex=true/permissionEmpty=true; Rust feff_trim_length=1/feff_is_whitespace=false/edit_feff_matches=false"
+      ],
+      "state_effect": "/permission U+FEFF is an unknown-preset error in the Rust native command instead of the oracle empty-input current-preset response. The native goal parser has the same latent mismatch but is not production-wired.",
+      "reproduction": "Execute /permission followed by a single U+FEFF as raw input and compare with empty /permission."
+    },
+    {
+      "id": "GPPR-F57-004",
+      "fleet56_id": "GPPR-F56-004",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Thrown command-handler failures are surfaced with non-oracle code commands/execute-failed",
+      "oracle_reference": [
+        "packages/interaction/commands/src/index.ts:421-430 rethrows the original handler failure after command/done settlement",
+        "packages/api/gateway/src/index.ts:1493-1505 preserves RemoteError codes and maps ordinary thrown Error values to gateway/internal"
+      ],
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:2942-2947 maps every non-abort CommandExecuteError to RemoteFailure code commands/execute-failed",
+        "src/mechanical-equality.json: rust/apps/web/src/backend.rs is byte-identical to fleet56"
+      ],
+      "state_effect": "Unexpected /plan or domain failures reach the shell with a wire code the oracle never emits, breaking typed error discrimination even when the human message survives.",
+      "reproduction": "Force any command handler/domain throw (the shallow /plan object is enough) and inspect the commands/execute RPC error code."
+    },
+    {
+      "id": "GPPR-F57-005",
+      "fleet56_id": "GPPR-F56-005",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "commands/list still bypasses exact live-Agent resolution for its wire agentId",
+      "oracle_reference": "packages/interaction/commands/src/index.ts:309-320 declares @Remote list(agent: Agent); packages/core/agent/src/index.ts:273-280 maps wire agentId through the exact live-agent lookup resolve: sessionId => this.get(sessionId)",
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:5685-5698 treats the wire agentId string directly as ScopeKey and only optionally looks up a live agent for preset scope; it never errors when the agent is absent",
+        "commands/execute at backend.rs:2912-2919 resolves the live agent and returns session/not-found when resolution fails",
+        "src/mechanical-equality.json: rust/apps/web/src/backend.rs is byte-identical to fleet56"
+      ],
+      "state_effect": "A missing/stale agentId receives a successful global command catalog rather than the oracle lookup/session failure, hiding dead-session UI state and weakening scoped-catalog fidelity.",
+      "reproduction": "Call commands/list with agentId session-definitely-missing; compare its success/catalog with commands/execute for the same id."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "area": "post-fleet56 lane-relevant delta",
+      "expected": "candidate changes are inspected rather than fleet56 copied blindly",
+      "actual": "only remote-connection/native sandbox-policy blocks changed; decisive lane blocks byte-identical",
+      "status": "pass-static",
+      "evidence": "lane-relevant-diff-names.txt; src/relevant.diff; src/changed-file-lane-block-equality.json"
+    },
+    {
+      "area": "oracle TypeScript parity",
+      "expected": "lane oracle payloads match oracle checkout",
+      "actual": "all six lane-relevant embedded TypeScript files byte-identical to oracle 4b399c39",
+      "status": "pass-static",
+      "evidence": "src/mechanical-equality.json"
+    },
+    {
+      "area": "/goal state effects",
+      "expected": "exact live Agent, goal/change append and live event emission",
+      "actual": "shallow JSON-only agent reaches legacy handler; oracle state effect impossible",
+      "status": "fail",
+      "defect": "GPPR-F57-001",
+      "evidence": "src/js-mirror-excerpts.txt; src/node-worker-command-excerpts.txt; src/oracle-excerpts.txt"
+    },
+    {
+      "area": "/plan state effects",
+      "expected": "session append, inject, steer through exact live Agent",
+      "actual": "plain object lacks live methods; no oracle state effect",
+      "status": "fail",
+      "defect": "GPPR-F57-001",
+      "evidence": "src/js-mirror-excerpts.txt; src/oracle-excerpts.txt"
+    },
+    {
+      "area": "/permission ordinary state effects",
+      "expected": "live session append of permission/preset, sandbox/mode, approval/policy",
+      "actual": "native live implementation remains composed; no contrary post-fleet56 change",
+      "status": "pass-static-no-self-runtime",
+      "evidence": "src/permission-plane-excerpts.txt; src/permission-service-excerpts.txt"
+    },
+    {
+      "area": "permissionPresets/set",
+      "expected": "oracle Remote writes live session preset knobs or gateway/bad-request",
+      "actual": "endpoint unregistered",
+      "status": "fail",
+      "defect": "GPPR-F57-002",
+      "evidence": "src/desktop-permission-registration-excerpt.txt; src/candidate-grep.txt"
+    },
+    {
+      "area": "U+FEFF command whitespace",
+      "expected": "JavaScript trim/\\s semantics",
+      "actual": "Rust trim/is_whitespace rejects U+FEFF in live /permission",
+      "status": "fail",
+      "defect": "GPPR-F57-003",
+      "evidence": "logs/js-whitespace-check.log"
+    },
+    {
+      "area": "thrown command error surfacing",
+      "expected": "ordinary throws become gateway/internal or preserve RemoteError code",
+      "actual": "non-oracle commands/execute-failed",
+      "status": "fail",
+      "defect": "GPPR-F57-004",
+      "evidence": "src/backend-excerpts.txt; src/oracle-excerpts.txt"
+    },
+    {
+      "area": "commands/list missing live agent",
+      "expected": "exact receiving Agent resolution failure",
+      "actual": "successful global catalog for missing id",
+      "status": "fail",
+      "defect": "GPPR-F57-005",
+      "evidence": "src/backend-excerpts.txt; src/oracle-excerpts.txt"
+    },
+    {
+      "area": "runtime probe",
+      "expected": "fresh exact-binary interaction under serialized lock",
+      "actual": "not launched: /tmp/dsh57-runtime-lock remained foreign-owned by file-rwe-tools-residual pid 91684; no foreign lock/process touched",
+      "status": "blocked-not-counted",
+      "evidence": "logs/runtime-lock.log"
+    }
+  ],
+  "defect_count": 5,
+  "new_defect_count": 0,
+  "artifact_note": "Small source excerpts/logs/JSON only; no binaries, payload caches, node_modules, target dirs, or runtime state copied.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/commands-goal-plan-permission-residual",
+  "summary": "Fail: all five fleet56 goal/plan/permission lane defects remain residual at exact candidate 4265dcae (shallow legacy /goal-/plan agent, missing permissionPresets/set route, U+FEFF whitespace divergence, non-oracle commands/execute-failed error code, commands/list missing live-agent resolution). Post-fleet56 lane-relevant changes were mechanically inspected and do not alter the decisive blocks. Runtime was not launched because the serialized lock stayed foreign-owned; fail verdict is static/decisive."
+}

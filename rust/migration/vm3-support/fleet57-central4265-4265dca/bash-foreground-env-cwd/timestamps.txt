@@ -1,0 +1,14 @@
+static_extraction_completed_at=2026-11-29T13:47:40.185550Z
+binary_verified_at=2026-11-29T13:49:57.366532Z
+binary_manifest_built_at=2026-11-29T13:44:49.602918+00:00
+binary_mtime_utc=2026-11-29T13:44:49.457772Z
+runtime_driver_started_approx_at=2026-11-29T13:49:45Z
+runtime_evidence_cutoff_at=2026-11-29T14:09:20Z
+result_generated_at=2026-11-29T14:09:38.815323Z
+runtime_lock_acquired_at=2026-11-29T14:08:57.511942Z
+runtime_launch_at=2026-11-29T14:08:57.512961Z
+runtime_ready_at=2026-11-29T14:09:10.173467Z
+runtime_collection_finished_at=2026-11-29T14:09:12.189059Z
+runtime_probe_finished_at=2026-11-29T14:09:12.335766Z
+lane_temp_cleaned_at=2026-11-29T14:12:19.102751Z
+result_generated_at=2026-11-29T14:12:19.102751Z

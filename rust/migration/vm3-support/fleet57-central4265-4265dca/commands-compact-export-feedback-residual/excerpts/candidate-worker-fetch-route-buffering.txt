@@ -1,0 +1,19 @@
+4650:         const handler = async (req, res) => {
+4651:           if (!methods.has(req.method)) {
+4652:             res.writeHead(404, { 'content-type': 'text/plain' });
+4653:             res.end('not found');
+4654:             return;
+4655:           }
+4656:           const headers = new Headers();
+4657:           for (const [name, raw] of Object.entries(req.headers ?? {})) {
+4658:             for (const value of Array.isArray(raw) ? raw : [raw]) {
+4659:               try { headers.append(name, String(value)); } catch { /* the socket already admitted this header */ }
+4660:             }
+4661:           }
+4662:           const chunks = [];
+4663:           for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+4664:           const body = chunks.length === 0 ? undefined : Buffer.concat(chunks);
+4665:           const target = (() => {
+4666:             try { return new URL(req.url, 'http://127.0.0.1').href; } catch { return 'http://127.0.0.1/'; }
+4667:           })();
+4668:           const init = { method: req.method, headers };

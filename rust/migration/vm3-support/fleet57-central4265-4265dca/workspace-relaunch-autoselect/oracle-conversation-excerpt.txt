@@ -1,0 +1,38 @@
+--- ConversationMainPanel.tsx:23-35 ---
+    23	  // While a session is still replaying (loading + blank) the hero/docked
+    24	  // choice is unknowable — render the composer hidden instead of flashing
+    25	  // the centered hero and snapping to the docked bar (or vice versa).
+    26	  // Exemption: a session the list summary already proves blank can only
+    27	  // land on the hero, so hiding would blank the column for the whole
+    28	  // history round-trip (the startup auto-selection flash) for nothing.
+    29	  // The exemption is deliberately open-state-wide, not loading-only: a
+    30	  // summary-blank session is the hero before its open starts (`cold`) and
+    31	  // after one fails (`error`) for the same reason — there is no history.
+    32	  const settling = sessionId !== undefined && shellPhase === 'blank' && openState === 'loading' && summaryBlank !== true
+    33	  const hero = sessionId === undefined
+    34	    || (shellPhase === 'blank' && (openState === 'open' || summaryBlank === true))
+    35	  const phase = settling ? 'settling' : hero ? 'hero' : 'active'
+
+--- ConversationContent.tsx:203-224 ---
+   203	  return (
+   204	    <div
+   205	      ref={setBody}
+   206	      className={clsx(css.body, props.variant === 'embedded' && css.embeddedBody)}
+   207	      data-conversation-content=""
+   208	      data-conversation-session={sessionId}
+   209	      data-conversation-region="chat"
+   210	      data-content-phase={phase}
+   211	    >
+   212	      {/* The frame wraps the scroll body in every phase, so leaving the home keeps the composer mounted. */}
+   213	      {renderSlot('conversation.hero.frame', { hero: hero && props.variant !== 'embedded' }, {
+   214	        children: (
+   215	          <div className={css.scrollBody} data-conversation-scroll="">
+   216	            {sessionId === undefined ? null : <Views />}
+   217	            {composerSeat}
+   218	          </div>
+   219	        ),
+   220	      })}
+   221	      <WidthControls container={body} phase={phase} />
+   222	    </div>
+   223	  )
+   224	}

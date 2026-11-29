@@ -1,0 +1,95 @@
+     1	//! Session-projection publication into the shipped Remote data plane.
+     2	//!
+     3	//! This adapter is deliberately narrow: projection owner crates remain the
+     4	//! only fold authorities, while this file converts registry snapshots and
+     5	//! change notifications into the exact `sessionController` wire vocabulary.
+     6	
+     7	use std::collections::{BTreeMap, HashSet};
+     8	use std::sync::{Arc, Weak};
+     9	
+    10	use dsh_prelude::async_trait;
+    11	use dsh_prelude::serde_json::Value;
+    12	use dsh_session_session_persistence::SessionPersistenceRuntime;
+    13	use dsh_session_session_projection::integration::SessionProjectionRuntime;
+    14	use dsh_session_session_projection::units::u038a::ProjectionSession;
+    15	
+    16	use crate::units::u002::agent::{ObserveFailure, SessionObservation};
+    17	use crate::units::u002::control::{
+    18	    ControlProjectionSource, SessionControlController, SessionProjectionSnapshot,
+    19	};
+    20	use crate::units::u002::history_controller::{HistoryPersistenceStat, HistoryRuntimeFacade};
+    21	use crate::units::u002::lifecycle::CancellationToken;
+    22	use crate::units::u002::list::{LiveSessionListFacts, SessionListRuntimeFacade};
+    23	use crate::units::u002::listeners::ListenerBuffer;
+    24	use crate::units::u002::wire::{
+    25	    JsonMap, ProjectionChange, ProjectionHintKind, SessionProjectionBaseline,
+    26	    SessionProjectionFrame, SessionProjectionHints, SessionWireHeader,
+    27	};
+    28	use crate::units::u003::remote::CancelToken;
+    29	use crate::units::u010b::assistant_streams::SessionAssistantStreamsListener;
+    30	use crate::units::u010b::web_controller::{
+    31	    WebEventReceiver, WebHistoryController, WebSessionObservation,
+    32	};
+    33	
+    34	/// Register the projection folds whose owner implementations are complete in
+    35	/// the shipped Rust data plane. The integration runtime is the single
+    36	/// registration owner so consolidated token-meter and session-query folds are
+    37	/// not registered twice through stale adapter paths.
+    38	pub fn register_shipped_projection_units(
+    39	    runtime: &SessionProjectionRuntime,
+    40	) -> Result<Vec<String>, String> {
+    41	    runtime.register_ready_units()
+    42	}
+    43	
+    44	/// The installed projection plane: one registry/runtime owner plus its Remote
+    45	/// publication adapter. Keeping both under one value prevents the publication
+    46	/// subscription from outliving the composition that created it.
+    47	pub struct ShippedProjectionPlane {
+    48	    runtime: Arc<SessionProjectionRuntime>,
+    49	    publication: Arc<SessionProjectionPublication>,
+    50	    keys: Vec<String>,
+    51	}
+    52	
+    53	impl ShippedProjectionPlane {
+    54	    pub fn runtime(&self) -> Arc<SessionProjectionRuntime> {
+    55	        self.runtime.clone()
+    56	    }
+    57	
+    58	    pub fn publication(&self) -> Arc<SessionProjectionPublication> {
+    59	        self.publication.clone()
+    60	    }
+    61	
+    62	    pub fn keys(&self) -> &[String] {
+    63	        &self.keys
+    64	    }
+    65	
+    66	    /// Decorate the passive history facade supplied by Session-query and
+    67	    /// persistence composition. Exact live reads and opening snapshots then
+    68	    /// carry the projection baseline without making this plane own cold reads.
+    69	    pub fn history_facade(
+    70	        &self,
+    71	        inner: Arc<dyn HistoryRuntimeFacade>,
+    72	    ) -> ProjectedHistoryRuntimeFacade {
+    73	        ProjectedHistoryRuntimeFacade::new(inner, self.publication.clone())
+    74	    }
+    75	
+    76	    /// Decorate the runtime list adapter with live sequenced projection hints.
+    77	    pub fn list_facade(
+    78	        &self,
+    79	        inner: Arc<dyn SessionListRuntimeFacade>,
+    80	    ) -> ProjectedSessionListRuntimeFacade {
+    81	        ProjectedSessionListRuntimeFacade::new(inner, self.publication.clone())
+    82	    }
+    83	
+    84	    /// Decorate the web history controller so opening follow snapshots expose
+    85	    /// the exact live projection baseline.
+    86	    pub fn web_history_controller(
+    87	        &self,
+    88	        inner: Arc<dyn WebHistoryController>,
+    89	    ) -> ProjectedWebHistoryController {
+    90	        ProjectedWebHistoryController::new(inner, self.publication.clone())
+    91	    }
+    92	}
+    93	
+    94	/// Install the complete shipped projection publication path over the Session
+    95	/// persistence owner. Every session materialized after installation is

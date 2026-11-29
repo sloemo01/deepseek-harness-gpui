@@ -1,0 +1,11 @@
+# Exact validation commands (lane workspace-ownership-race, fleet57 central 4265dcae)
+# Artifact directory creation:
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-ownership-race
+# Manifest freshness and binary identity:
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+# Exact-source static validation; every Rust fact is read with git show 4265dcaee0524760e053106a80a1dab890e3831f:<path>, never mutable checkout state:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-ownership-race/static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+# Runtime probe; acquires mkdir lock /tmp/dsh57-runtime-lock before any product process and removes it after process-tree cleanup:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/workspace-ownership-race/runtime_validate.py > runtime-validate.stdout.log 2> runtime-validate.stderr.log

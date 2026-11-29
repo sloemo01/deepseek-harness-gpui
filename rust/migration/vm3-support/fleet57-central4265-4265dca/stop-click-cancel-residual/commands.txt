@@ -1,0 +1,40 @@
+# Exact validation commands/operations for fleet57 stop-click-cancel-residual
+# Rust candidate evidence used git show/git grep at exact commit 4265dcaee0524760e053106a80a1dab890e3831f only.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/stop-click-cancel-residual
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+stat -f 'path=%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -e 4265dcaee0524760e053106a80a1dab890e3831f^{commit}
+git show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+git show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u003/session.rs
+git show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u003/manager.rs
+git show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u003/wire.rs
+git show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/commands.rs
+git show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/api/session-controller/src/units/u002/live.rs
+git show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/agent/src/live.rs
+git show 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/main.rs
+git show 4265dcaee0524760e053106a80a1dab890e3831f:rust/apps/dsh-gpui/src/remote.rs
+git grep -n -E 'prompt_error|promptError|PromptErrorToastMachine|prompt_error_text' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps
+git grep -n -E 'api-session/status|handle_session_status' 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src
+git diff --name-only 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust
+git diff 71192adb8480ad4c6102f808a241edc620829e61 4265dcaee0524760e053106a80a1dab890e3831f -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/api/session-controller/src/units/u002/commands.rs rust/crates/api/session-controller/src/units/u002/live.rs rust/crates/core/agent/src/live.rs rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/remote.rs rust/crates/api/session-controller/src/units/u003/manager.rs rust/crates/api/session-controller/src/units/u003/wire.rs rust/crates/api/session-controller/src/units/u002/composer.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+# oracle excerpts were read with git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:path, not mutable working-tree bytes
+
+python3 generate_static.py
+NVIDIA_NIM_API_KEY=<secret-injected-by-tool-not-written> python3 run-runtime.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log; echo $? > runtime-driver.exitcode
+# During lock contention a same-lane helper was also compiled/started, never acquired the lock, and was killed after measurement:
+cc -O2 -o /tmp/dsh57-stop-click-lock-wrapper lock-wrapper.c
+NVIDIA_NIM_API_KEY=<secret-injected-by-tool-not-written> /tmp/dsh57-stop-click-lock-wrapper > runtime-driver.stdout.log 2> runtime-driver.stderr.log
+kill <wrapper-pid>; rm -f /tmp/dsh57-stop-click-lock-wrapper
+rm -rf /tmp/dsh57-stop-click-cancel-residual
+python3 analyze_pixels.py
+python3 finalize.py
+# Runtime lock was exactly /tmp/dsh57-runtime-lock via atomic mkdir, held by measurement pid 25299 for the whole interaction, and removed after process-tree kill.

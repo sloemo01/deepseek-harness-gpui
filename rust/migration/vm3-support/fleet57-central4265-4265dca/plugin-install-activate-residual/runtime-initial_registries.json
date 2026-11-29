@@ -1,0 +1,35 @@
+{
+  "endpoint": "pluginManager/registries",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "a-initial_registries",
+    "method": "pluginManager/registries",
+    "payload": {
+      "args": {}
+    }
+  },
+  "started_at": "2026-11-29T14:05:01.877622Z",
+  "finished_at": "2026-11-29T14:05:01.952325Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "201",
+    "date": "Sun, 29 Nov 2026 14:05:01 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"a-initial_registries\",\"result\":{\"ok\":true,\"value\":{\"registry\":null,\"fallbackRegistries\":[\"https://registry.npmmirror.com\"],\"resolved\":\"https://registry.npmjs.org/\"}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "a-initial_registries",
+    "result": {
+      "ok": true,
+      "value": {
+        "registry": null,
+        "fallbackRegistries": [
+          "https://registry.npmmirror.com"
+        ],
+        "resolved": "https://registry.npmjs.org/"
+      }
+    }
+  }
+}

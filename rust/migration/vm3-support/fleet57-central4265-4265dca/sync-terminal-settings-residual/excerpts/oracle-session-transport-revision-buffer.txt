@@ -1,0 +1,100 @@
+# oracle /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/transport.ts
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 190-285
+   190	  private readonly buffered: BufferedRecords
+   191	
+   192	  /**
+   193	   * Release the start of the published window into memory; later pages before the window return it without a
+   194	   * request.
+   195	   * @param entries - durable entries at the window's start, oldest first, that the window no longer shows.
+   196	   * @param firstSeq - seq of the first entry the window still shows.
+   197	   * @param hostHasMore - whether the Host has history before `entries`; ignored while older entries are buffered.
+   198	   */
+   199	  bufferOlder(entries: readonly SessionLiveEventEntry[], firstSeq: number, hostHasMore: boolean): void {
+   200	    if (this.buffered.records.length === 0) this.buffered.hostHasMore = hostHasMore
+   201	    this.buffered.records = [...this.buffered.records, ...historyRecords(entries)]
+   202	    this.releaseBefore(firstSeq)
+   203	  }
+   204	
+   205	  /** @inheritdoc */
+   206	  protected override async * follow(
+   207	    request: ClientSessionPageRequest,
+   208	    signal: AbortSignal,
+   209	  ): AsyncIterable<RemoteJournalFrame<
+   210	    SessionHistoryRecord, number, SessionJournalPage, SessionAssistantStreamFrame
+   211	  >> {
+   212	    let assistantRevision: number | undefined
+   213	    for await (const frame of this.remote.session.follow({
+   214	      address: this.address,
+   215	      activate: true,
+   216	      assistantStream: true,
+   217	      ...this.repairRequest(request),
+   218	    }, signal)) {
+   219	      if (frame.type === 'snapshot') {
+   220	        for (const record of frame.records) assertSessionWireEvent(record.event)
+   221	        if (frame.assistantStream === undefined) {
+   222	          throw new RemoteError(
+   223	            'gateway/internal',
+   224	            'session assistant stream omitted its opted-in opening baseline',
+   225	            {},
+   226	          )
+   227	        }
+   228	        assistantRevision = frame.assistantStream.revision
+   229	        yield {
+   230	          type: 'opened',
+   231	          cursor: frame.cursor,
+   232	          page: {
+   233	            records: frame.records,
+   234	            hasMore: frame.hasMore,
+   235	            projections: frame.projections,
+   236	            assistantStream: frame.assistantStream,
+   237	          },
+   238	        }
+   239	        continue
+   240	      }
+   241	      if (frame.type === 'assistant-stream') {
+   242	        const expected = (assistantRevision ?? 0) + 1
+   243	        if (frame.frame.revision !== expected) {
+   244	          throw new RemoteStreamCarrierError(
+   245	            `session assistant stream skipped revision ${String(expected)}`,
+   246	          )
+   247	        }
+   248	        assistantRevision = frame.frame.revision
+   249	        yield { type: 'notification', notification: frame.frame }
+   250	        continue
+   251	      }
+   252	      assertSessionWireEvent(frame.event)
+   253	      yield { type: 'entry', entry: frame }
+   254	    }
+   255	  }
+   256	
+   257	  /** @inheritdoc */
+   258	  protected override async readPage(
+   259	    request: ClientSessionPageRequest,
+   260	    throughSeq: number,
+   261	    signal: AbortSignal,
+   262	  ): Promise<SessionJournalPage> {
+   263	    const buffered = this.buffered.records
+   264	    // Only a page before the window reads the buffer; a gap repair without beforeSeq reads the Host.
+   265	    if (request.beforeSeq !== undefined && buffered.length > 0) {
+   266	      const start = tailPageStart(buffered, request.turnWindow)
+   267	      this.buffered.records = buffered.slice(0, start)
+   268	      return { records: buffered.slice(start), hasMore: start > 0 || this.buffered.hostHasMore }
+   269	    }
+   270	    const result = await this.remote.session.page(
+   271	      { address: this.address, throughSeq, ...request },
+   272	      signal,
+   273	    )
+   274	    if (!result.ok) throw result.error
+   275	    for (const record of result.value.records) assertSessionWireEvent(record.event)
+   276	    return result.value
+   277	  }
+   278	
+   279	  /** @inheritdoc */
+   280	  protected override repairRequest(
+   281	    request: ClientSessionPageRequest,
+   282	  ): ClientSessionPageRequest {
+   283	    return {
+   284	      ...(request.maxMessages === undefined ? {} : { maxMessages: request.maxMessages }),
+   285	      ...(request.turnWindow === undefined ? {} : { turnWindow: request.turnWindow }),

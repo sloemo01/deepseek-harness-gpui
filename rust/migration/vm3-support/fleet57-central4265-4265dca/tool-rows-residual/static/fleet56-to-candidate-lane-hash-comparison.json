@@ -1,0 +1,256 @@
+{
+  "all_native_tool_row_lane_files_same": true,
+  "commits": {
+    "candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "fleet56": "71192adb8480ad4c6102f808a241edc620829e61"
+  },
+  "different_files": [
+    "rust/crates/client/ui-core/src/chat/browser_transcript.rs"
+  ],
+  "files": {
+    "rust/apps/dsh-gpui/Cargo.toml": {
+      "candidate": {
+        "bytes": 5596,
+        "exists": true,
+        "lines": 101,
+        "sha256": "88bc08c9bc747444d67a17c101f18bf37f307820e9b602da568c858dec60701b"
+      },
+      "fleet56": {
+        "bytes": 5596,
+        "exists": true,
+        "lines": 101,
+        "sha256": "88bc08c9bc747444d67a17c101f18bf37f307820e9b602da568c858dec60701b"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate": {
+        "bytes": 949916,
+        "exists": true,
+        "lines": 23199,
+        "sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50"
+      },
+      "fleet56": {
+        "bytes": 949916,
+        "exists": true,
+        "lines": 23199,
+        "sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-chat/src/browser.rs": {
+      "candidate": {
+        "bytes": 94253,
+        "exists": true,
+        "lines": 2362,
+        "sha256": "56e059e6e9ed32b6ec67808f586323e102f1a380cf55163401137de51d3a2657"
+      },
+      "fleet56": {
+        "bytes": 94253,
+        "exists": true,
+        "lines": 2362,
+        "sha256": "56e059e6e9ed32b6ec67808f586323e102f1a380cf55163401137de51d3a2657"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": {
+      "candidate": {
+        "bytes": 111920,
+        "exists": true,
+        "lines": 3083,
+        "sha256": "f74103d866a68f75cf92a582969a2e40a5f2efae018ca1071ddfb093ec0becf3"
+      },
+      "fleet56": {
+        "bytes": 111920,
+        "exists": true,
+        "lines": 3083,
+        "sha256": "f74103d866a68f75cf92a582969a2e40a5f2efae018ca1071ddfb093ec0becf3"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs": {
+      "candidate": {
+        "bytes": 77488,
+        "exists": true,
+        "lines": 2321,
+        "sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f"
+      },
+      "fleet56": {
+        "bytes": 77488,
+        "exists": true,
+        "lines": 2321,
+        "sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-chat/src/units/u116b/process_group.rs": {
+      "candidate": {
+        "bytes": 16629,
+        "exists": true,
+        "lines": 484,
+        "sha256": "2ee68a26b8031ee1aaca883e5bf8e8a626a4f046f7a1585cd18bf2fe4cd80592"
+      },
+      "fleet56": {
+        "bytes": 16629,
+        "exists": true,
+        "lines": 484,
+        "sha256": "2ee68a26b8031ee1aaca883e5bf8e8a626a4f046f7a1585cd18bf2fe4cd80592"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": {
+      "candidate": {
+        "bytes": 11204,
+        "exists": true,
+        "lines": 322,
+        "sha256": "edb6449a358285e918dbe6e87ec10fb3616bf5fa728ae62ef7b5296ff8b3b019"
+      },
+      "fleet56": {
+        "bytes": 11204,
+        "exists": true,
+        "lines": 322,
+        "sha256": "edb6449a358285e918dbe6e87ec10fb3616bf5fa728ae62ef7b5296ff8b3b019"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs": {
+      "candidate": {
+        "bytes": 19421,
+        "exists": true,
+        "lines": 572,
+        "sha256": "c8c6b1602a74d00837c39be6a4b99cbed7c3d7dd613c49302edcf4f35c6f7b9d"
+      },
+      "fleet56": {
+        "bytes": 19421,
+        "exists": true,
+        "lines": 572,
+        "sha256": "c8c6b1602a74d00837c39be6a4b99cbed7c3d7dd613c49302edcf4f35c6f7b9d"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-core/src/chat/browser_transcript.rs": {
+      "candidate": {
+        "bytes": 37921,
+        "exists": true,
+        "lines": 1058,
+        "sha256": "271b826f49c8a0906fff8d7895bb7b3fade626f5d475a2e1b0287a1bff360079"
+      },
+      "fleet56": {
+        "bytes": 37586,
+        "exists": true,
+        "lines": 1053,
+        "sha256": "6f3027d4009b80dcf9447eb7fd559c7818508ea2f58f2903fa7730aab28fd90b"
+      },
+      "same_fleet56_candidate": false
+    },
+    "rust/crates/client/ui-core/src/chat/process.rs": {
+      "candidate": {
+        "bytes": 8010,
+        "exists": true,
+        "lines": 245,
+        "sha256": "f036621599cdb94084061258e1f8eaa7d07473f19aad420aa6c2659ca8e4da8b"
+      },
+      "fleet56": {
+        "bytes": 8010,
+        "exists": true,
+        "lines": 245,
+        "sha256": "f036621599cdb94084061258e1f8eaa7d07473f19aad420aa6c2659ca8e4da8b"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/ask.rs": {
+      "candidate": {
+        "bytes": 16321,
+        "exists": true,
+        "lines": 468,
+        "sha256": "abc38376bd59b7eee0627c27aeba9dbd583748fd19a44a35a967508550e3c159"
+      },
+      "fleet56": {
+        "bytes": 16321,
+        "exists": true,
+        "lines": 468,
+        "sha256": "abc38376bd59b7eee0627c27aeba9dbd583748fd19a44a35a967508550e3c159"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/assembly.rs": {
+      "candidate": {
+        "bytes": 8169,
+        "exists": true,
+        "lines": 257,
+        "sha256": "ffd30ad2b1423b6ef7af154fd4990ba4fc59a5f75f4c1484a921b0567809426c"
+      },
+      "fleet56": {
+        "bytes": 8169,
+        "exists": true,
+        "lines": 257,
+        "sha256": "ffd30ad2b1423b6ef7af154fd4990ba4fc59a5f75f4c1484a921b0567809426c"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/cards.rs": {
+      "candidate": {
+        "bytes": 39906,
+        "exists": true,
+        "lines": 1297,
+        "sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded"
+      },
+      "fleet56": {
+        "bytes": 39906,
+        "exists": true,
+        "lines": 1297,
+        "sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/render.rs": {
+      "candidate": {
+        "bytes": 54089,
+        "exists": true,
+        "lines": 1542,
+        "sha256": "74725422df74e3851ea8bd07d1b86a416d79fd001eb7b34e7e9f39e00112b2c7"
+      },
+      "fleet56": {
+        "bytes": 54089,
+        "exists": true,
+        "lines": 1542,
+        "sha256": "74725422df74e3851ea8bd07d1b86a416d79fd001eb7b34e7e9f39e00112b2c7"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/row.rs": {
+      "candidate": {
+        "bytes": 25267,
+        "exists": true,
+        "lines": 745,
+        "sha256": "39142cbf56dc68535962c9133530ea34117abef643962dcb79a2e8218f1c9a1f"
+      },
+      "fleet56": {
+        "bytes": 25267,
+        "exists": true,
+        "lines": 745,
+        "sha256": "39142cbf56dc68535962c9133530ea34117abef643962dcb79a2e8218f1c9a1f"
+      },
+      "same_fleet56_candidate": true
+    },
+    "rust/crates/client/ui-user-questions/src/units/u123b/view.rs": {
+      "candidate": {
+        "bytes": 39283,
+        "exists": true,
+        "lines": 1112,
+        "sha256": "c3cb5056405b02eaa9c07049375e14b2c2fe5ce8f08eb89d511a1a36d35dcb84"
+      },
+      "fleet56": {
+        "bytes": 39283,
+        "exists": true,
+        "lines": 1112,
+        "sha256": "c3cb5056405b02eaa9c07049375e14b2c2fe5ce8f08eb89d511a1a36d35dcb84"
+      },
+      "same_fleet56_candidate": true
+    }
+  },
+  "generated_at": "2026-11-29T13:48:05.877124Z",
+  "notes": [
+    "Every production GPUI/native tool-row lane file is byte-identical between fleet56 central 71192adb and exact candidate 4265dcae. The only differing file in this watchlist is ui-core browser_transcript.rs, a Web projection tie-order change for failed-turn turn/error rows, not consumed by rust/apps/dsh-gpui production transcript composition."
+  ]
+}

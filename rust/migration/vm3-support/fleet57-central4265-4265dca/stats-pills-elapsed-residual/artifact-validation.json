@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-11-29T13:57:04.904507Z",
+  "json_files": [
+    "candidate-blob-comparison.json",
+    "defects.json",
+    "finalize_results.stdout.json",
+    "fleet56-to-candidate-blob-comparison.json",
+    "generate_static_artifacts.stdout.json",
+    "main-relevant-snippet-comparison.json",
+    "mechanical_compare.json",
+    "mechanical_compare.stdout.json",
+    "native-context-cache-accounting.json",
+    "oracle-probe.json",
+    "oracle-projection-probe.json",
+    "pass-fail-matrix.json",
+    "post-fleet56-change-impact.json",
+    "projection_compare.json",
+    "projection_compare.stdout.json",
+    "result.json",
+    "runtime-driver.stdout.json",
+    "runtime-summary.json",
+    "static-symbol-scan.json",
+    "logs/binary-verification-detail.json",
+    "logs/binary-verification.json",
+    "logs/runtime-cleanup.json"
+  ],
+  "invalid_json": [],
+  "runtime_temp_exists": false,
+  "runtime_lock_exists": true,
+  "artifact_scope": "small JSON/text/logs only; no binaries, node_modules, target dirs, payload caches, or extraction trees",
+  "no_screenshots_because_runtime_never_launched": true
+}

@@ -1,0 +1,429 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/slash-enter-execution-residual",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "binary_verification": {
+    "files": {
+      "dsh": {
+        "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+        "candidate_commit_matches": true,
+        "manifest_mtime": "2026-11-29T13:44:49.457772+00:00",
+        "manifest_sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+        "manifest_size": 60634464,
+        "mtime_epoch": 1795959889.4577725,
+        "mtime_local": "2026-11-29T05:44:49.457772",
+        "path": "/Users/devin/dsh-fleet57-runtime/dsh",
+        "sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+        "sha256_matches": true,
+        "size": 60634464,
+        "size_matches": true
+      },
+      "dsh-gpui": {
+        "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+        "candidate_commit_matches": true,
+        "manifest_mtime": "2026-11-29T13:44:49.500071+00:00",
+        "manifest_sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+        "manifest_size": 60595840,
+        "mtime_epoch": 1795959889.5000708,
+        "mtime_local": "2026-11-29T05:44:49.500071",
+        "path": "/Users/devin/dsh-fleet57-runtime/dsh-gpui",
+        "sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+        "sha256_matches": true,
+        "size": 60595840,
+        "size_matches": true
+      }
+    },
+    "manifest": {
+      "build_exit": 0,
+      "build_log": "/Users/devin/dsh-central4265-release.log",
+      "built_at": "2026-11-29T13:44:49.602918+00:00",
+      "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "central_branch": "gpui-rust-rewrite",
+      "files": {
+        "dsh": {
+          "mtime": "2026-11-29T13:44:49.457772+00:00",
+          "sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+          "size": 60634464
+        },
+        "dsh-gpui": {
+          "mtime": "2026-11-29T13:44:49.500071+00:00",
+          "sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+          "size": 60595840
+        }
+      },
+      "post_candidate_central_at_copy": "4265dcaee0524760e053106a80a1dab890e3831f",
+      "source_worktree": "/Users/devin/dsh-central-baea",
+      "target_dir": "/tmp/dshcentralrel-target"
+    },
+    "verified_at": "2026-11-29T13:50:13.878587Z"
+  },
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "defect_count": 5,
+  "files": [
+    "candidate-excerpts.txt",
+    "collect_static.py",
+    "evidence.md",
+    "focused-candidate-excerpts.txt",
+    "logs/binary-verification.json",
+    "logs/collect-static-output.json",
+    "logs/exact-commands.txt",
+    "logs/gpui-key-propagation-excerpt.txt",
+    "logs/gpui-version-verification.txt",
+    "logs/relevant-diff-fleet56-to-candidate.txt",
+    "logs/runtime-actions.jsonl",
+    "logs/runtime-backend-probe.stderr.txt",
+    "logs/runtime-backend-probe.stdout.json",
+    "oracle-excerpts.txt",
+    "pass-fail-matrix.json",
+    "runtime-results.json",
+    "runtime_backend_probe.py",
+    "screenshots/no-gui-screenshot.json",
+    "static-analysis.json"
+  ],
+  "fleet45_overlap": {
+    "changed_or_narrowed": [
+      "D1 remains narrowed to client catalog strong-wait/retry defect",
+      "D4 remains active rather than masked by missing route"
+    ],
+    "fixed": [
+      "EXEC-01 backend dispatch composition",
+      "backend command-registry ownership subcomponent of D1"
+    ],
+    "new_relative_to_fleet45_and_residual": [
+      "D5 input-command dispatch transaction"
+    ],
+    "residual": [
+      "D1 cold/failed catalog literal leakage",
+      "D2 claimed command argument trigger guard",
+      "D3 menu keyboard arbitration",
+      "D4 commands.execute admission-miss notice"
+    ],
+    "stale_non_counted": [
+      "DOC-EXEC validation contract still claims commands/execute is not composed"
+    ]
+  },
+  "fleet56_baseline_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "generated_at": "2026-11-29T13:56:14.732072Z",
+  "lane": "slash-enter-execution-residual",
+  "notes": [
+    "D1-D5 are behavioral defects proved by exact candidate control flow and mechanical oracle comparison.",
+    "All focused candidate behavior blocks are byte-identical to fleet56 after no line shifting; most behavior files are whole-file identical.",
+    "Runtime probe did not launch because /tmp/dsh57-runtime-lock remained occupied by lane=file-rwe-tools-residual. No old binary was used and no screenshot was taken.",
+    "DOC-EXEC is a stale validation-contract note and is not included in defect_count."
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": [
+    {
+      "area": "command dispatch backend composition",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2759-2762",
+        "rust/apps/web/src/backend.rs:2905-2948",
+        "rust/apps/web/src/backend.rs:5701-5724",
+        "rust/apps/dsh/src/desktop.rs:197-222",
+        "rust/apps/dsh/src/desktop_remote.rs:842-852",
+        "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1208-1242"
+      ],
+      "classification": "fixed relative to fleet45; still fixed at 4265dcae",
+      "counted_defect": false,
+      "evidence": [
+        "focused-candidate-excerpts.txt",
+        "static-analysis.json",
+        "logs/relevant-diff-fleet56-to-candidate.txt",
+        "runtime-results.json"
+      ],
+      "id": "EXEC-01",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:420-435",
+        "packages/client/ui-commands/src/client/service.ts:468-478"
+      ],
+      "summary": "Exact candidate registers cancellable commands/execute, resolves the live session agent, executes through CommandRuntime with LiveSlashCommandAgent, injects the booted profile CommandRuntime into BrowserBackend, and provides/mirrors that runtime from the booted profile. fleet56-to-candidate changes in desktop.rs/desktop_remote.rs/factories.rs are remote-connection additions and preserve the command runtime wiring. Runtime endpoint confirmation was blocked by the shared lock, so this is exact-source static confirmation.",
+      "verdict": "pass-fixed-static"
+    },
+    {
+      "area": "cold/failed catalog literal leakage",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5020-5072",
+        "rust/apps/dsh-gpui/src/main.rs:12039-12076"
+      ],
+      "classification": "fleet45 residual; still residual at 4265dcae",
+      "counted_defect": true,
+      "evidence": [
+        "focused-candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "static-analysis.json"
+      ],
+      "id": "D1",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:321-367",
+        "packages/client/ui-commands/src/client/directory.ts:136-147",
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-153,178-183"
+      ],
+      "reproduction": [
+        "Open or switch to a session and type a known command such as /goal investigate regression before commands/list has populated. If Enter reaches Submit while the cache is absent, the candidate cannot resolve the command synchronously and sends it through prompt admission.",
+        "Force one commands/list failure. The candidate caches Vec::new() at main.rs:12066; later ensure_command_catalog calls return at main.rs:12048 because the key exists, so known commands keep missing and can leak literally.",
+        "Oracle behavior strong-waits directory.ensureReady and surfaces warmup failure as an error notice."
+      ],
+      "summary": "Typed slash Enter synchronously reads only command_catalog. If the catalog has not been populated, or a prior commands/list failure was cached as Vec::new(), a known slash command misses and control falls through to submit_composer_admission, leaking the slash text as an ordinary prompt. Catalog loading is asynchronous; the oracle enters adjudication, strong-waits directory.ensureReady, and reports warmup failure as an error notice instead of prompt leakage. contains_key after caching an error also blocks retry.",
+      "verdict": "fail"
+    },
+    {
+      "area": "claimed command argument trigger guard",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13552-13560",
+        "rust/apps/dsh-gpui/src/main.rs:18694-18700",
+        "rust/apps/dsh-gpui/src/main.rs:18885-18900",
+        "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:472-515"
+      ],
+      "classification": "fleet45 residual; still residual at 4265dcae",
+      "counted_defect": true,
+      "evidence": [
+        "focused-candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "static-analysis.json"
+      ],
+      "id": "D2",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/facade.ts:96-103",
+        "packages/client/ui-conversation/src/client/input/facade.ts:245-260"
+      ],
+      "reproduction": [
+        "With a warm catalog containing input commands, enter /goal and then an argument containing a slash token at a trigger boundary, for example /goal use /comp.",
+        "Oracle behavior maps phase claimed to guard tier claimed, so no slash completion opens inside arguments.",
+        "Candidate detection remains Plain, so the slash token can reopen menu state and Enter/navigation can be captured or the token rewritten instead of submitting the intended /goal line."
+      ],
+      "summary": "Trigger detection is hardcoded GuardTier::Plain in both the toggle path and render path. InputPhase::Claimed is derived only later for InputBarFacts and never feeds detect_trigger. Because detect_trigger suppresses slash detection only for GuardTier::Claimed, slash tokens inside claimed command arguments can reopen completion and capture keyboard ownership.",
+      "verdict": "fail"
+    },
+    {
+      "area": "menu keyboard arbitration",
+      "candidate_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:15-19",
+        "rust/crates/ui-prelude/src/composer_view.rs:86-116",
+        "rust/crates/ui-prelude/src/composer_view.rs:141-170,209-216,248-255",
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:333-349",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:753-764",
+        "rust/apps/dsh-gpui/src/main.rs:18720-18741",
+        "rust/apps/dsh-gpui/src/main.rs:18914-18915",
+        "rust/apps/dsh-gpui/src/main.rs:18946-18985",
+        "rust/apps/dsh-gpui/src/main.rs:12157-12224"
+      ],
+      "classification": "fleet45 residual and worsened by menu-key forwarding regression; still residual at 4265dcae",
+      "counted_defect": true,
+      "evidence": [
+        "focused-candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "logs/gpui-key-propagation-excerpt.txt",
+        "logs/gpui-version-verification.txt",
+        "static-analysis.json"
+      ],
+      "id": "D3",
+      "oracle_refs": [
+        "packages/client/ui-input-trigger/src/client/controller.ts:265-311",
+        "packages/client/ui-input-trigger/src/core/menu.ts:77-128",
+        "packages/client/ui-conversation/src/client/input/editor/keymap.ts:330-340"
+      ],
+      "reproduction": [
+        "Warm the menu, type /, and press Enter on a highlighted row. Oracle picks the row. Candidate sets enter_claimed but ComposerInput consumes Enter without emitting a menu command key; no pick occurs.",
+        "Press arrows in the same menu. Oracle moves the menu highlight; candidate editor caret movement owns the key before the parent menu listener.",
+        "Type / while rows are loading. Oracle pending/no-highlight Enter passes into slash adjudication (which strong-waits). Candidate treats raw loading state as overlay-claimed and drops or mishandles it.",
+        "Warm the menu, then refine to a query with no rows such as /z. Oracle auto-closes all-ready-empty groups; Enter passes. Candidate keeps raw menu state open and the empty handler returns."
+      ],
+      "summary": "Menu keyboard ownership is broken at two layers. ComposerInput publishes only DraftChanged/Submit; overlay-claimed Enter resolves Consume and then reaches prevent_default/stop_propagation without a CommandKey event. Arrow/home/end handling likewise stops propagation in the focused child. InputBar\u2019s parent on_key_down is bubble-phase in gpui 0.2.2, and the focused child precedes it in bubble order, so those keys never emit CommandMenuKey. Independently, command_menu_open/enter_claimed are raw loading-or-nonempty catalog trigger state rather than oracle ready-row/highlight state; loading or query-filtered empty menus can consume/drop Enter instead of passing/adjudicating.",
+      "verdict": "fail"
+    },
+    {
+      "area": "commands.execute admission-miss notice",
+      "candidate_refs": [
+        "rust/crates/interaction/commands/src/units/u007c/runtime.rs:756-770",
+        "rust/crates/api/session-controller/src/units/u003/remote.rs:170-181",
+        "rust/apps/dsh-gpui/src/remote.rs:377-390",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:652-669",
+        "rust/apps/dsh-gpui/src/main.rs:12134-12154"
+      ],
+      "classification": "fleet45 residual; still residual at 4265dcae and active because commands/execute composition remains present",
+      "counted_defect": true,
+      "evidence": [
+        "focused-candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "static-analysis.json"
+      ],
+      "id": "D4",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:420-435",
+        "packages/client/ui-commands/src/client/service.ts:460-478"
+      ],
+      "reproduction": [
+        "Type or pick a bare no-input command whose catalog snapshot is stale or whose backend admission returns no value.",
+        "commands.execute resolves successfully but with no admission value (null/None, mapped to false).",
+        "Oracle runDetached converts that outcome to an error notice because no command lifecycle was logged.",
+        "Candidate does nothing: no lifecycle, no error, no composer feedback."
+      ],
+      "summary": "The command runtime defines Ok(None) for syntax/name admission misses, the remote layer maps null to None, and the session facade maps that to false; execute_command_line handles only Err(error) and discards Ok(false). Oracle runDetached converts the same no-lifecycle admission failure into an error notice. Since commands/execute remains composed, this silent path is not masked by a missing route.",
+      "verdict": "fail"
+    },
+    {
+      "area": "input-command dispatch transaction",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5058-5069",
+        "rust/apps/dsh-gpui/src/main.rs:12134-12154",
+        "rust/apps/dsh-gpui/src/main.rs:13458 (ordinary prompt submitting flag only)",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:652-669"
+      ],
+      "classification": "new relative to fleet45; still residual at 4265dcae",
+      "counted_defect": true,
+      "evidence": [
+        "focused-candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "static-analysis.json"
+      ],
+      "id": "D5",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-153,178-203",
+        "packages/client/ui-commands/src/client/service.ts:397-435"
+      ],
+      "reproduction": [
+        "Warm catalog; type /goal investigate and press Enter. If transport/admission fails, the candidate has already erased the draft. Transport errors may surface as runtime error text, but the user\u2019s command text is not restored; Ok(false) is silent.",
+        "Attach a file/image and enter an input command. Oracle either refuses unsupported attachments or forwards accepted serialized attachments. Candidate silently sends no attachments at all.",
+        "During the RPC there is no oracle-equivalent frozen read-only transaction because execution is detached."
+      ],
+      "summary": "Bare and input commands both use detached execute_command_line. The draft clears before the RPC, there is no composer_submitting/frozen in-flight transaction or repeat protection for command execution, no failure retention/restoration path, and session.command always passes Vec::new() attachments. Oracle claimed commands occupy the frozen submitting transaction, restore/retain the claim and draft after failure, and either forward accepted serialized attachments or refuse unsupported attachments before submit.",
+      "verdict": "fail"
+    },
+    {
+      "area": "warm typed command canonical string construction",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5020-5072"
+      ],
+      "classification": "narrow construction only; not a defect",
+      "counted_defect": false,
+      "evidence": [
+        "focused-candidate-excerpts.txt",
+        "oracle-excerpts.txt"
+      ],
+      "id": "PASS-1",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:344-367"
+      ],
+      "summary": "When the cache is warm and contains a matching descriptor, typed commands are canonicalized to the catalog name with arguments before dispatch. This narrow construction is pass-shaped, but cold-cache admission, transaction, attachment, menu keyboard, and admission-miss behavior remain defective.",
+      "verdict": "static-pass-shaped-only"
+    },
+    {
+      "area": "fresh nonempty menu Enter pick",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:18914-18915",
+        "rust/crates/ui-prelude/src/composer_view.rs:86-116,209-216",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:753-764"
+      ],
+      "classification": "prior fixed-subpart conclusion remains stale/incorrect at exact reread",
+      "counted_defect": false,
+      "evidence": [
+        "logs/gpui-key-propagation-excerpt.txt",
+        "focused-candidate-excerpts.txt"
+      ],
+      "id": "PASS-2",
+      "oracle_refs": [
+        "packages/client/ui-input-trigger/src/client/controller.ts:287-295"
+      ],
+      "summary": "Even if enter_claimed is true for a fresh nonempty menu, Enter is consumed inside ComposerInput without emitting a menu command key; the InputBar bubble listener sits behind the focused child in GPUI dispatch, so the highlighted row is not picked.",
+      "verdict": "fail-covered-by-D3"
+    },
+    {
+      "area": "stale backend contract documentation",
+      "candidate_refs": [
+        "rust/migration/validation/gpui-desktop-backend-contract.md:32-35",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:63-66",
+        "rust/apps/web/src/backend.rs:5701-5724"
+      ],
+      "classification": "stale non-counted documentation inconsistency",
+      "counted_defect": false,
+      "evidence": [
+        "focused-candidate-excerpts.txt",
+        "static-analysis.json"
+      ],
+      "id": "DOC-EXEC",
+      "oracle_refs": [],
+      "summary": "The validation contract still states commands/execute is not composed and lists GPUI-BC-004 as residual even though exact candidate source registers and composes it. This is documentation/validation-maintenance inconsistency, not a separately counted slash Enter behavior defect.",
+      "verdict": "stale-documentation-note-not-counted"
+    }
+  ],
+  "runtime": {
+    "binary_verification": {
+      "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+      "candidate_commit_matches": true,
+      "manifest_mtime": "2026-11-29T13:44:49.457772+00:00",
+      "manifest_sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+      "manifest_size": 60634464,
+      "mtime_epoch": 1795959889.4577725,
+      "mtime_local": "2026-11-29T05:44:49.457772",
+      "path": "/Users/devin/dsh-fleet57-runtime/dsh",
+      "sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+      "sha256_matches": true,
+      "size": 60634464,
+      "size_matches": true
+    },
+    "finished_utc": "2026-11-29T13:51:36.961951Z",
+    "lock_observations": [
+      {
+        "action": "runtime_lock_observed",
+        "owner": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n",
+        "utc": "2026-11-29T13:47:34.278614Z"
+      }
+    ],
+    "lock_ownership": "never acquired by this lane; no dsh/dsh-gui/app process was launched; no screenshot was taken",
+    "lock_path": "/tmp/dsh57-runtime-lock",
+    "lock_wait": "approximately 240 seconds; probe was terminated while still waiting because static exact-source evidence is decisive and the lane runtime budget expired",
+    "probe_kind": "desktop-host-unary-command-plane",
+    "probe_script_launch_utc": "2026-11-29T13:47:34Z (stdout/stderr file creation timestamp; resolution 1s)",
+    "runtime_status": "blocked-shared-runtime-lock-active-no-process-launched",
+    "started_utc": "2026-11-29T13:47:34Z",
+    "temp_cleanup": "/tmp/dsh57-slash-enter-runtime removed after probe termination"
+  },
+  "static_summary": {
+    "all_focused_blocks_identical_to_fleet56": true,
+    "changed_files_assessment": "main.rs, input_bar.rs, backend.rs, and all focused GPUI/client behavior files are byte-identical to fleet56; only desktop.rs, desktop_remote.rs, and factories.rs changed, adding remoteConnection status/pairing wiring/tests while preserving command runtime composition. See git diff artifact.",
+    "changed_relevant_files": [
+      "rust/apps/dsh/src/desktop.rs",
+      "rust/apps/dsh/src/desktop_remote.rs",
+      "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+    ],
+    "true_behavior_checks": [
+      "all_typed_commands_use_detached_execute_line",
+      "backend_commands_execute_route_registered",
+      "backend_live_slash_command_agent_used",
+      "cache_miss_falls_through_to_prompt_admission",
+      "catalog_error_is_cached_empty",
+      "catalog_present_or_loading_blocks_retry",
+      "composer_input_consumes_and_stops_enter_after_overlay_claim",
+      "composer_input_event_has_no_command_key_variant",
+      "desktop_command_runtime_injected",
+      "detached_command_handles_only_err",
+      "enter_claimed_is_raw_trigger_open",
+      "execute_line_clears_draft_before_rpc",
+      "input_bar_captures_menu_keyboard_when_raw_open",
+      "main_has_no_command_with_attachments_call",
+      "menu_empty_key_handler_returns",
+      "menu_open_is_raw_loading_or_nonempty_catalog_state",
+      "ordinary_prompt_path_has_submitting_flag",
+      "session_command_convenience_sends_empty_attachments",
+      "session_command_maps_absent_admission_to_false",
+      "trigger_suppresses_slash_only_for_claimed_tier",
+      "typed_enter_resolves_only_synchronous_command_catalog_cache",
+      "validation_contract_still_claims_execute_not_composed"
+    ],
+    "unchanged_behavior_files": [
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/apps/dsh-gpui/src/remote.rs",
+      "rust/apps/web/src/backend.rs",
+      "rust/crates/api/session-controller/src/units/u003/remote.rs",
+      "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "rust/crates/client/ui-core/src/composer/draft_state.rs",
+      "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs",
+      "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "rust/crates/ui-prelude/src/composer_view.rs",
+      "rust/migration/validation/gpui-desktop-backend-contract.md"
+    ]
+  },
+  "status": "fail",
+  "summary": "All five slash Enter behavioral defects from fleet56 remain residual at exact candidate 4265dcae. Focused typed-submit/catalog/dispatch/menu/trigger blocks are byte-identical to fleet56; post-fleet56 deltas in relevant files are remote-connection status/pairing additions that preserve command dispatch composition. EXEC-01 backend commands/execute composition remains fixed. Runtime interaction was blocked by the shared runtime lock and was not needed for the decisive exact-source result."
+}

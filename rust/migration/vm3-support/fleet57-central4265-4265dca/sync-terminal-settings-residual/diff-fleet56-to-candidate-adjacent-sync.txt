@@ -1,0 +1,729 @@
+diff --git a/rust/crates/api/session-controller/src/units/u002/projection_publication.rs b/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
+index 4b0750c85..6a8ae2ec8 100644
+--- a/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
++++ b/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
+@@ -483,16 +483,17 @@ mod tests {
+                 "turnOutline",
+                 "sessionStats",
+                 "timeline",
+                 "tokenMeasurement",
+                 "tokenUsage",
+                 "contextPressure",
+                 "contextBreakdown",
+                 "sessionListMetadata",
++                "title",
+                 "modelSelection"
+             ]
+         );
+     }
+ 
+     #[test]
+     fn control_baseline_and_frames_publish_registered_projection_values() {
+         let runtime = SessionProjectionRuntime::new();
+diff --git a/rust/crates/client/ui-core/src/chat/browser_transcript.rs b/rust/crates/client/ui-core/src/chat/browser_transcript.rs
+index 6011f5528..9672b4bd2 100644
+--- a/rust/crates/client/ui-core/src/chat/browser_transcript.rs
++++ b/rust/crates/client/ui-core/src/chat/browser_transcript.rs
+@@ -790,16 +790,17 @@ pub fn project_browser_transcript(
+         .map(|(turn, _)| *turn);
+     projection.open_turn_start_time_ms = projection
+         .open_turn
+         .and_then(|turn| turn_starts.get(&turn).map(|(_, time)| *time));
+     rows.sort_by(|left, right| {
+         left.seq()
+             .partial_cmp(&right.seq())
+             .unwrap_or(std::cmp::Ordering::Equal)
++            .then_with(|| matches!(right, BrowserChatRow::Turn(_)).cmp(&matches!(left, BrowserChatRow::Turn(_))))
+             .then_with(|| left.key().cmp(right.key()))
+     });
+     projection.rows = rows;
+     projection
+ }
+ 
+ /// Footer label decision exactly matching the oracle: stopped and failed
+ /// replace elapsed time; every other closed end retains whole-second elapsed
+@@ -948,16 +949,20 @@ mod tests {
+         assert_eq!(browser_branch_at(&events, 1, 1), None);
+         assert_eq!(browser_branch_at(&events, 1, 2), Some((3, true)));
+         assert_eq!(browser_branch_at(&events, 2, 4), Some((5, false)));
+         let projection = project_browser_transcript(&records, BrowserTranscriptBudget::default());
+         assert!(projection.rows.iter().any(|row| matches!(row,
+             BrowserChatRow::Surface(row) if row.kind == "turn-error"
+                 && row.seq == 5.0 && row.text.is_empty() && row.data["code"] == "AUTH"
+         )));
++        assert!(matches!(&projection.rows[projection.rows.len() - 2..],
++            [BrowserChatRow::Turn(turn), BrowserChatRow::Surface(error)]
++                if turn.turn == 2 && error.kind == "turn-error"
++        ));
+     }
+ 
+     #[test]
+     fn projection_correlates_tools_usage_turns_and_open_running_start() {
+         let records = vec![
+             event("turn/start", 1.0, 1_000, json!({"turn":1})),
+             event("step/start", 2.0, 1_100, json!({"turn":1,"step":1})),
+             event(
+diff --git a/rust/crates/client/web/src/browser_app.rs b/rust/crates/client/web/src/browser_app.rs
+index e8cffa3f3..92dbfe45a 100644
+--- a/rust/crates/client/web/src/browser_app.rs
++++ b/rust/crates/client/web/src/browser_app.rs
+@@ -211,16 +211,19 @@ fn mail_read_icon(size: u32) -> impl IntoView {
+     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2 6.5L7.4 2.45C7.75556 2.18333 8.24444 2.18333 8.6 2.45L14 6.5V12.5C14 13.0523 13.5523 13.5 13 13.5H3C2.44772 13.5 2 13.0523 2 12.5V6.5Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M2.5 7L8 10.5L13.5 7M2.5 13L6 9.5M13.5 13L10 9.5" stroke="currentColor"></path></svg> }
+ }
+ fn inspect_icon(size: u32) -> impl IntoView {
+     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.5 2.5h11v8h-11z"/><path vector-effect="non-scaling-stroke" d="M5.5 13.5h5M8 10.5v3M5 5l2 2-2 2M8.5 9H11"/></svg> }
+ }
+ fn info_context_icon(size: u32) -> impl IntoView {
+     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.7"></circle><circle cx="8" cy="5.5" r=".85" fill="currentColor" stroke="none"></circle><path d="M8 7.75v3.4" stroke-width="1.8"></path></svg> }
+ }
++fn context_injection_icon(size: u32) -> impl IntoView {
++    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V13.5C2.5 14.05228 2.94772 14.5 3.5 14.5H12.5C13.05228 14.5 13.5 14.05228 13.5 13.5V3.5C13.5 2.94772 13.05228 2.5 12.5 2.5H11M8 .5V7.5M5.5 5L8 7.5L10.5 5M5.5 11H10.5"/></svg> }
++}
+ /// Exact oracle `branch-outline` regular artwork (ui-primitives icons/artwork.ts).
+ fn fork_icon(size: u32) -> impl IntoView {
+     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M1.01503 8.0001L5.6964 8.0001C6.41913 8.0001 6.78049 8.0001 7.12115 7.91951C7.4232 7.84804 7.71233 7.73014 7.97821 7.57C8.27809 7.38939 8.5364 7.13669 9.05303 6.63129L11.3281 4.40564" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M1.01221 7.9999L5.6964 7.9999C6.41913 7.9999 6.78049 7.9999 7.12115 8.08049C7.4232 8.15196 7.71233 8.26986 7.97821 8.43C8.27809 8.61061 8.5364 8.86331 9.05303 9.36871L11.3281 11.5944" stroke="currentColor"></path><circle vector-effect="non-scaling-stroke" cx="12.4502" cy="3.3079" r="1.56962" stroke="currentColor"></circle><circle vector-effect="non-scaling-stroke" cx="12.4502" cy="12.6921" r="1.56962" stroke="currentColor"></circle></svg> }
+ }
+ /// Exact oracle `trash-outline` regular artwork (ui-primitives icons/artwork.ts).
+ fn trash_icon(size: u32) -> impl IntoView {
+     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M1.28149 3.88831H14.7187" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M5.41602 3.88833V2.47962C5.41602 2.29282 5.52492 2.11366 5.71876 1.98157C5.9126 1.84948 6.17551 1.77527 6.44964 1.77527H9.55053C9.82466 1.77527 10.0876 1.84948 10.2814 1.98157C10.4753 2.11366 10.5842 2.29282 10.5842 2.47962V3.88833" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M2.57349 3.88831L3.19366 13.2943C3.21937 13.5502 3.33952 13.7872 3.53065 13.9593C3.72178 14.1313 3.97016 14.2259 4.22729 14.2246H11.7728C12.0299 14.2259 12.2783 14.1313 12.4694 13.9593C12.6605 13.7872 12.7807 13.5502 12.8064 13.2943L13.4266 3.88831" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M6.44946 6.98926V11.1238" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M9.55054 6.98926V11.1238" stroke="currentColor"></path></svg> }
+ }
+@@ -1634,16 +1637,24 @@ fn detect_locale() -> String {
+         }
+     }
+     navigator
+         .language()
+         .and_then(|tag| supported_locale(&tag))
+         .unwrap_or_else(|| "en".to_owned())
+ }
+ 
++fn browser_time_zone() -> Option<String> {
++    let formatter = js_sys::Intl::DateTimeFormat::new(&js_sys::Array::new(), &js_sys::Object::new());
++    js_sys::Reflect::get(&formatter.resolved_options(), &"timeZone".into())
++        .ok()
++        .and_then(|zone| zone.as_string())
++        .filter(|zone| !zone.is_empty())
++}
++
+ fn settings_copy(locale: &str, namespace: &str, key: &str) -> String {
+     copy_value(locale, &format!("{namespace}:{key}"))
+ }
+ 
+ fn typed_settings_value<'a>(
+     describe: &'a crate::webclient::settings::SettingsDescribeValue,
+     ns: &str,
+ ) -> Option<&'a Value> {
+@@ -2938,20 +2949,30 @@ fn wire_content_text(content: &Value) -> String {
+ /// starts and their end/summary settle into one row keyed by `compactionId`,
+ /// mirroring the oracle compaction Definition's start/update correlation.
+ fn preserve_systemic_surface_rows(
+     projection: &mut BrowserTranscriptProjection,
+     events: &[SessionWireEvent],
+ ) {
+     let mut extra: Vec<BrowserChatRow> = Vec::new();
+     let mut compactions: HashMap<String, usize> = HashMap::new();
++    let mut active_turn = None;
+     for event in events {
+         let seq = event.seq as f64;
+         let data = &event.data;
++        let context_data = || {
++            let mut data = data.clone();
++            if let Some((turn, object)) = active_turn.zip(data.as_object_mut()) {
++                object.insert("turn".into(), json!(turn));
++            }
++            data
++        };
+         match event.event_type.as_str() {
++            "turn/start" => active_turn = data.get("turn").and_then(Value::as_u64),
++            "turn/end" => active_turn = None,
+             "system/message" => {
+                 let text = wire_content_text(
+                     data.get("message")
+                         .and_then(|message| message.get("content"))
+                         .or_else(|| data.get("content"))
+                         .unwrap_or(&Value::Null),
+                 );
+                 if text.trim().is_empty() {
+@@ -2973,17 +2994,17 @@ fn preserve_systemic_surface_rows(
+                     continue;
+                 }
+                 extra.push(BrowserChatRow::Surface(BrowserSurfaceRow {
+                     key: format!("context:{seq}"),
+                     seq,
+                     time_ms: event.time,
+                     kind: "context".into(),
+                     text,
+-                    data: data.clone(),
++                    data: context_data(),
+                 }));
+             }
+             "user/message" => {
+                 let source_kind = data
+                     .get("source")
+                     .and_then(|source| source.get("kind"))
+                     .and_then(Value::as_str);
+                 // Oracle trajectory-input-message: non-user sources are context
+@@ -3002,17 +3023,17 @@ fn preserve_systemic_surface_rows(
+                     continue;
+                 }
+                 extra.push(BrowserChatRow::Surface(BrowserSurfaceRow {
+                     key: format!("context:{seq}"),
+                     seq,
+                     time_ms: event.time,
+                     kind: "context".into(),
+                     text,
+-                    data: data.clone(),
++                    data: context_data(),
+                 }));
+             }
+             "compaction/start" | "compaction/end" | "compaction/summary" => {
+                 if data.get("sourceCommandId").is_some() {
+                     continue;
+                 }
+                 let Some(compaction_id) = data.get("compactionId").and_then(Value::as_str) else {
+                     continue;
+@@ -3072,17 +3093,16 @@ fn preserve_systemic_surface_rows(
+     if extra.is_empty() {
+         return;
+     }
+     projection.rows.extend(extra);
+     projection.rows.sort_by(|left, right| {
+         left.seq()
+             .partial_cmp(&right.seq())
+             .unwrap_or(std::cmp::Ordering::Equal)
+-            .then_with(|| left.key().cmp(right.key()))
+     });
+     let budget = BrowserTranscriptBudget::default();
+     while projection.rows.len() > budget.max_rows {
+         projection.rows.remove(0);
+         projection.dropped_rows += 1;
+     }
+ }
+ 
+@@ -4381,16 +4401,17 @@ async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
+     for attachment in attachments.iter().filter_map(|row| row.receipt_id.clone()) {
+         content.push(json!({"type":"file","receiptId":attachment}));
+     }
+     let request = json!({
+         "requestId": Uuid::new_v4().to_string(),
+         "sessionId": session_id,
+         "mode": submit_mode_as_str(mode),
+         "content": content,
++        "clientTimeZone": browser_time_zone(),
+     });
+     let result = unary_call("session/prompt", json!({"request": request})).await;
+     match result {
+         Ok(_) => {
+             state.draft.set(String::new());
+             state.composer_menu.set(None);
+             clear_ready_composer_attachments(state);
+             if let Some(element) = web_sys::window()
+@@ -4452,16 +4473,17 @@ async fn retry_failed_turn(state: ShellState) {
+         return;
+     };
+     state.sending.set(true);
+     let request = json!({
+         "requestId": Uuid::new_v4().to_string(),
+         "sessionId": session_id,
+         "mode": "queue",
+         "content": [],
++        "clientTimeZone": browser_time_zone(),
+     });
+     let result = unary_call("session/prompt", json!({"request": request})).await;
+     match result {
+         Ok(_) => {
+             state.notice.set(None);
+             refresh_sessions(state).await;
+         }
+         Err(error) => state.notice.set(Some(format!("Prompt failed: {error}"))),
+@@ -6908,16 +6930,17 @@ fn question_call_hidden(state: ShellState, call_id: &str) -> bool {
+     })
+ }
+ 
+ fn browser_row_turn(row: &BrowserChatRow) -> Option<u64> {
+     match row {
+         BrowserChatRow::Assistant(row) => Some(row.turn),
+         BrowserChatRow::Tool(row) => Some(row.turn),
+         BrowserChatRow::Turn(row) => Some(row.turn),
++        BrowserChatRow::Surface(row) if row.kind == "context" => row.data["turn"].as_u64(),
+         _ => None,
+     }
+ }
+ 
+ /// Render-time transcript item: one projected row, or a step-process group of
+ /// consecutive process members in a completed turn.
+ enum ProcessRenderItem {
+     Single(BrowserChatRow),
+@@ -6936,20 +6959,25 @@ enum ProcessRenderItem {
+ fn process_member_turn(row: &BrowserChatRow) -> Option<u64> {
+     match row {
+         BrowserChatRow::Tool(row) => Some(row.turn),
+         BrowserChatRow::Assistant(row)
+             if row.text.trim().is_empty() && !row.reasoning.trim().is_empty() =>
+         {
+             Some(row.turn)
+         }
++        row if is_context_row(row) => browser_row_turn(row),
+         _ => None,
+     }
+ }
+ 
++fn is_context_row(row: &BrowserChatRow) -> bool {
++    matches!(row, BrowserChatRow::Surface(row) if row.kind == "context")
++}
++
+ /// Segment consecutive process members of one completed turn into a collapsed
+ /// step-process group titled after its activity kinds, most frequent first
+ /// (`processTitle` over the oracle activity classification). Rows of a running
+ /// turn stay flat, as do reply/input rows.
+ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessRenderItem> {
+     let completed_turns: std::collections::BTreeSet<u64> = rows
+         .iter()
+         .filter_map(|row| match row {
+@@ -6970,16 +6998,22 @@ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessR
+                 if let BrowserChatRow::Tool(tool) = member {
+                     let kind = process_activity_kind(&tool.name);
+                     match counts.iter_mut().find(|entry| entry.kind == kind) {
+                         Some(entry) => entry.count += 1,
+                         None => counts.push(ProcessActivityCount { kind, count: 1 }),
+                     }
+                 }
+             }
++            if pending.iter().all(is_context_row) {
++                counts.push(ProcessActivityCount {
++                    kind: ProcessActivity::Context,
++                    count: pending.len() as u32,
++                });
++            }
+             // Stable sort keeps first-seen order among equal counts.
+             counts.sort_by(|a, b| b.count.cmp(&a.count));
+             let activity = counts
+                 .first()
+                 .map(|entry| entry.kind)
+                 .unwrap_or(ProcessActivity::Tools);
+             let summary = ProcessActivitySummary {
+                 counts,
+@@ -7001,17 +7035,19 @@ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessR
+                 title,
+                 activity,
+                 members: std::mem::take(pending),
+             });
+         };
+     for row in rows {
+         let member_turn = process_member_turn(&row);
+         let groupable = member_turn.is_some_and(|turn| completed_turns.contains(&turn));
+-        if groupable && !pending.is_empty() && member_turn != Some(pending_turn) {
++        if groupable && pending.first().is_some_and(|first| {
++            member_turn != Some(pending_turn) || is_context_row(first) != is_context_row(&row)
++        }) {
+             flush(&mut pending, pending_turn, &mut out);
+         }
+         if groupable {
+             pending_turn = member_turn.unwrap_or(pending_turn);
+             pending.push(row);
+         } else {
+             flush(&mut pending, pending_turn, &mut out);
+             out.push(ProcessRenderItem::Single(row));
+@@ -7030,17 +7066,17 @@ fn process_activity_icon(kind: ProcessActivity) -> AnyView {
+         }
+         ProcessActivity::Search | ProcessActivity::WebSearch => search_icon(14).into_any(),
+         ProcessActivity::Write | ProcessActivity::Edit => edit_icon(14).into_any(),
+         ProcessActivity::Commands => api_variant_icon(14).into_any(),
+         ProcessActivity::Code => api_variant_icon(14).into_any(),
+         ProcessActivity::Subagents => agent_preset_icon(14).into_any(),
+         ProcessActivity::Plan => plan_file_icon(14).into_any(),
+         ProcessActivity::Questions => info_context_icon(14).into_any(),
+-        ProcessActivity::Context => info_context_icon(14).into_any(),
++        ProcessActivity::Context => context_injection_icon(14).into_any(),
+         ProcessActivity::Tools => api_variant_icon(14).into_any(),
+     }
+ }
+ 
+ /// Oracle ProcessGroupHeader: full-width tertiary disclosure whose leading
+ /// activity icon swaps for the expansion chevron on hover/focus/open, with the
+ /// member rows in a gap-4 flow beneath it. Closed groups start collapsed and
+ /// hide with their owning turn's outer fold.
+@@ -7731,28 +7767,30 @@ fn BrowserChatRowView(
+         BrowserChatRow::Turn(row) => {
+             let (label, parts) = browser_turn_status_content(&row, locale);
+             let plain = format!("{}{}", label, parts.iter().map(|part| part.text.as_str()).collect::<String>());
+             // Oracle TurnProcessNodeView: full-width tertiary disclosure header with a
+             // horizontal rule beneath and a collapse chevron; clicking or pressing
+             // Enter/Space toggles every process row owned by the turn. Completed turns
+             // are collapsed by default (seeded in the render loop).
+             let turn_key = row.turn;
++            let always_open = matches!(row.end_kind, BrowserTurnEndKind::Error | BrowserTurnEndKind::Aborted | BrowserTurnEndKind::Interrupted);
+             view! {
+                 <div class="tproc-row" data-key=row.key data-turn=row.turn.to_string()
+-                    data-open=move || !state.collapsed_turns.get().contains(&turn_key)>
++                    data-open=move || always_open || !state.collapsed_turns.get().contains(&turn_key)>
+                     <button
+                         type="button"
+                         class="tproc-button"
+                         data-turn-process
+                         data-turn-process-messages=row.message_count.to_string()
+                         data-turn-process-tool-calls=row.tool_call_count.to_string()
+                         data-turn-process-subagents=row.subagent_count.to_string()
+-                        aria-expanded=move || (!state.collapsed_turns.get().contains(&turn_key)).to_string()
++                        aria-expanded=move || (!always_open).then(|| (!state.collapsed_turns.get().contains(&turn_key)).to_string())
+                         aria-label=plain.clone()
++                        disabled=always_open
+                         on:click=move |_| {
+                             let collapsed_now = state.collapsed_turns.get().contains(&turn_key);
+                             if collapsed_now {
+                                 state.collapsed_turns.update(|collapsed| {
+                                     if let Some(index) = collapsed.iter().position(|key| *key == turn_key) {
+                                         collapsed.remove(index);
+                                     }
+                                 });
+@@ -7776,17 +7814,17 @@ fn BrowserChatRowView(
+                         }
+                     >
+                         <span class="tproc-label">{label}</span>
+                         {parts.into_iter().map(|part| if part.numeric {
+                             view! { <span class="tproc-number">{part.text}</span> }.into_any()
+                         } else {
+                             view! { <span>{part.text}</span> }.into_any()
+                         }).collect_view()}
+-                        <span class="tproc-chevron">{chevron_down_icon(14)}</span>
++                        {(!always_open).then(|| view! { <span class="tproc-chevron">{chevron_down_icon(14)}</span> })}
+                     </button>
+ 
+                 </div>
+                 // Oracle PlanCards (ui-plan PlanCard.tsx): completed turns surface their
+                 // submitted plans in invocation order at the turn tail; each keyboard-
+                 // accessible card opens the exact plan through the right-Sidebar seam.
+                 {(!turn_plans.is_empty()).then(|| {
+                     let locale_code = state.locale.get();
+@@ -7812,16 +7850,40 @@ fn BrowserChatRowView(
+                                 }
+                             }).collect_view()}
+                         </div>
+                     }
+                 })}
+             }.into_any()
+         }
+         BrowserChatRow::Surface(row) => match row.kind.as_str() {
++            "context" => {
++                let source = row.data.get("message").unwrap_or(&row.data).get("source");
++                let producer = source
++                    .and_then(|source| source.get("kind"))
++                    .and_then(Value::as_str)
++                    .filter(|kind| !kind.is_empty())
++                    .map(str::to_owned);
++                view! {
++                    <details class="tm-contextInjection" data-key=row.key data-event-kind=row.kind>
++                        <summary>
++                            <span class="tm-contextLeading">
++                                {context_injection_icon(14)}
++                                {chevron_down_icon(14)}
++                            </span>
++                            <span>{chat_t(locale, "message.contextInjection")}</span>
++                            {producer.map(|label| view! {
++                                <span class="tm-contextSeparator" aria-hidden="true"></span>
++                                <span class="tm-contextSource" data-context-source>{label}</span>
++                            })}
++                        </summary>
++                        <pre data-context-injection-body>{row.text}</pre>
++                    </details>
++                }.into_any()
++            }
+             "system" => view! {
+                 <details class="tm-surfaceRow tm-systemPrompt" data-key=row.key data-event-kind=row.kind>
+                     <summary>
+                         {browse_variant_icon(14)}
+                         <span>{chat_t(locale, "message.systemPrompt")}</span>
+                         {chevron_right_icon(12)}
+                     </summary>
+                     <pre>{row.text}</pre>
+@@ -9975,51 +10037,53 @@ fn continue_question_flow(state: ShellState, event_id: String) {
+         });
+     } else if let Ok(answer) = question_answer_value(&question.questions, &question.drafts) {
+         settle_question(state, event_id, answer, true);
+     }
+ }
+ 
+ #[component]
+ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) -> impl IntoView {
+-    use dsh_client_ui_approval::browser::{ApprovalBrowserStyles, ApprovalCard, approval_answer};
++    use dsh_client_ui_approval::browser::{ApprovalCard, approval_answer};
+     use dsh_client_ui_approval::units::u124a::locales::copy_for_language;
+     let locale = state.locale;
+     let event_id = approval.event_id.clone();
+     // Oracle `answer` channel: the card locks synchronously and reopens when
+     // the settlement attempt fails; the shell-level `answered` fact mirrors the
+     // same lifecycle so concurrent paths stay coherent.
+     let answer_for = move |decision: ApprovalDecision| {
+         let state = state;
+         let event_id = event_id.clone();
+         approval_answer(move || {
+             let state = state;
+             let event_id = event_id.clone();
+             async move {
++                let Some(client_id) = state.remote_event_client_id.get_untracked() else {
++                    return Err(());
++                };
+                 let can_answer = state.pending_interactions.get_untracked().iter().any(|row| {
+                     matches!(row, BrowserPendingInteraction::Approval(approval) if approval.event_id == event_id && !approval.answered)
+                 });
+                 if !can_answer {
+                     return Err(());
+                 }
+                 state.pending_interactions.update(|rows| {
+                     if let Some(BrowserPendingInteraction::Approval(approval)) =
+                         rows.iter_mut().find(|row| row.event_id() == event_id)
+                     {
+                         approval.answered = true;
+                     }
+                 });
+-                let Some(client_id) = state.remote_event_client_id.get_untracked() else {
+-                    return Err(());
+-                };
+                 let args =
+                     remote_event_result_args(&client_id, &event_id, json!(decision.wire_value()));
+                 let result =
+                     post_remote_event_result(args, current_remote_event_generation_signal()).await;
+-                if result.is_err() {
++                if result.is_ok() {
++                    remove_pending_interaction(state, &event_id);
++                } else {
+                     state.pending_interactions.update(|rows| {
+                         if let Some(BrowserPendingInteraction::Approval(approval)) =
+                             rows.iter_mut().find(|row| row.event_id() == event_id)
+                         {
+                             approval.answered = false;
+                         }
+                     });
+                 }
+@@ -10035,17 +10099,16 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction)
+             matches!(row, BrowserPendingInteraction::Approval(approval) if approval.event_id == can_answer_id && !approval.answered)
+         })
+     });
+     let request_key = approval.key.clone();
+     let reason = approval.reason.clone();
+     let tool_name = approval.tool_name.clone();
+     let display_reason = approval.display_reason.clone();
+     view! {
+-      <ApprovalBrowserStyles/>
+       {move || {
+         let copy = copy_for_language(&locale.get());
+         let title = reason.clone().unwrap_or_else(|| copy.escalation(&tool_name));
+         let (description, detail) = match display_reason.as_ref().and_then(|display| display.get("kind").and_then(Value::as_str)) {
+           Some("markdown") => {
+             let text = display_reason.as_ref().expect("display kind checked").get("content").and_then(Value::as_str).unwrap_or_default().to_owned();
+             (None, Some(view! { <Markdown source=text/> }.into_any()))
+           }
+@@ -10054,21 +10117,20 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction)
+             (if text.is_empty() { None } else { Some(text) }, None)
+           }
+           _ if display_reason.is_some() => {
+             let text = localized_text(display_reason.as_ref().expect("checked"), &locale.get()).unwrap_or_default();
+             (if text.is_empty() { None } else { Some(text) }, None)
+           }
+           _ => (None, None),
+         };
+-        match (description, detail) {
+-          (Some(description), Some(detail)) => view! { <ApprovalCard request_key=request_key.clone() title=title description=description detail=detail can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+-          (Some(description), None) => view! { <ApprovalCard request_key=request_key.clone() title=title description=description can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+-          (None, Some(detail)) => view! { <ApprovalCard request_key=request_key.clone() title=title detail=detail can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+-          (None, None) => view! { <ApprovalCard request_key=request_key.clone() title=title can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
++        let title = description.unwrap_or(title);
++        match detail {
++          Some(detail) => view! { <ApprovalCard request_key=request_key.clone() title=title detail=detail can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
++          None => view! { <ApprovalCard request_key=request_key.clone() title=title can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+         }
+       }}
+     }
+ }
+ 
+ #[component]
+ fn BrowserPlanReviewCard(
+     state: ShellState,
+@@ -15666,17 +15728,18 @@ fn BrowserApp() -> impl IntoView {
+                                 // Seed collapse state outside the reactive derivation: read
+                                 // untracked, and write only when a genuinely new ended turn
+                                 // appears, so no notification fires on steady-state renders.
+                                 let expanded = state.expanded_turns.get_untracked();
+                                 let existing = state.collapsed_turns.get_untracked();
+                                 let mut missing: Vec<u64> = Vec::new();
+                                 for row in durable_rows.iter().chain(live_rows.iter()) {
+                                     if let BrowserChatRow::Turn(turn) = row {
+-                                        if !existing.contains(&turn.turn)
++                                        if !matches!(turn.end_kind, BrowserTurnEndKind::Error | BrowserTurnEndKind::Aborted | BrowserTurnEndKind::Interrupted)
++                                            && !existing.contains(&turn.turn)
+                                             && !expanded.contains(&turn.turn)
+                                             && !missing.contains(&turn.turn)
+                                         {
+                                             missing.push(turn.turn);
+                                         }
+                                     }
+                                 }
+                                 if !missing.is_empty() {
+diff --git a/rust/crates/client/web/src/browser_shell.css b/rust/crates/client/web/src/browser_shell.css
+index 072fcc22d..9d57fea94 100644
+--- a/rust/crates/client/web/src/browser_shell.css
++++ b/rust/crates/client/web/src/browser_shell.css
+@@ -1,8 +1,58 @@
++.dsh-approval-root{display:flex;flex-direction:column;align-items:center;padding:8px calc(var(--dsh-composer-side-clearance) + 16px) 12px}
++.dsh-approval-card{overflow:hidden;width:100%;max-width:var(--dsh-chat-content-width);border:1px solid var(--dsw-alias-state-warn-secondary);border-radius:var(--dsw-radius-xl);background:var(--dsw-specific-input-major);box-shadow:var(--dsw-shadow-lv2);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}
++.dsh-approval-strip{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-primary);font-size:13px;line-height:18px}
++.dsh-approval-body{display:flex;flex-direction:column;gap:6px;box-sizing:border-box;max-height:var(--dsh-composer-text-max-height);overflow-y:auto;padding:12px 16px 0}
++.dsh-approval-headline{color:var(--dsw-alias-label-primary);font-size:15px;font-weight:500;line-height:24px}
++.dsh-approval-heading{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
++.dsh-approval-warning-trigger{padding:0;flex-shrink:0}
++.dsh-approval-warning-tag{gap:4px}
++.dsh-approval-heading .dsh-approval-warning-trigger:active:not(:disabled){background:transparent}
++@media (hover:hover){.dsh-approval-heading .dsh-approval-warning-trigger:hover:not(:disabled){background:transparent}.dsh-approval-warning-trigger:hover:not(:disabled) .dsh-approval-warning-tag{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 18%,transparent)}}
++.dsh-approval-warning-trigger:active:not(:disabled) .dsh-approval-warning-tag{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 22%,transparent)}
++.dsh-approval-warning-popover{--dsh-warning-window-top:max(12px,var(--dsh-frame-overlay-top,12px));--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);border:0;box-shadow:var(--dsw-elevation-panel);position:fixed;position-area:none;top:var(--dsh-warning-window-top);bottom:max(12px,calc(anchor(top) + 8px));left:12px;right:max(12px,anchor(right));align-self:end;justify-self:end;margin:0;position-try-fallbacks:--dsh-warning-wide-above,--dsh-warning-below,--dsh-warning-wide-below,--dsh-warning-window,--dsh-warning-wide-window;z-index:1100;box-sizing:border-box;width:420px;max-width:calc(100vw - 24px);height:fit-content;max-height:calc(100dvh - 12px - var(--dsh-warning-window-top));overflow-y:auto;padding:24px;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}
++@position-try --dsh-warning-wide-above{right:12px;justify-self:safe end}
++@position-try --dsh-warning-below{top:max(var(--dsh-warning-window-top),calc(anchor(bottom) + 8px));bottom:12px;align-self:start}
++@position-try --dsh-warning-wide-below{top:max(var(--dsh-warning-window-top),calc(anchor(bottom) + 8px));bottom:12px;right:12px;align-self:start;justify-self:safe end}
++@position-try --dsh-warning-window{top:var(--dsh-warning-window-top);bottom:12px;align-self:safe start}
++@position-try --dsh-warning-wide-window{top:var(--dsh-warning-window-top);bottom:12px;right:12px;align-self:safe start;justify-self:safe end}
++.dsh-approval-warning-popover p{margin:16px 0 0}
++.dsh-approval-warning-popover p+p:last-child{border-top:.5px solid var(--dsw-alias-border-l2);padding-top:16px;color:var(--dsw-alias-label-primary);font-weight:500}
++.dsh-approval-warning-title{margin:0;color:var(--dsw-alias-label-primary);font-size:15px;line-height:24px;font-weight:500}
++.dsh-approval-command{color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code);font-size:13px;line-height:20px;word-break:break-all}
++.dsh-approval-action-row{display:flex;justify-content:flex-end;gap:8px;padding:14px 16px}
++@media (hover:hover){.dsh-approval-reject:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary);--dsh-button-outline-color:transparent}}
++.dsh-approval-subject{display:flex;align-items:center;gap:12px;color:var(--dsw-alias-label-primary);font-size:16px}
++.dsh-approval-subject img{flex-shrink:0;object-fit:contain}
++.dsh-approval-description{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}
++.dsh-approval-with-subject .dsh-approval-body{text-align:left}
++.dsh-approval-with-subject .dsh-approval-action-row{flex-wrap:wrap}
++.dsh-approval-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:none;border-radius:var(--dsw-radius-md);cursor:pointer;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary);background:transparent;padding:0 14px;height:36px}
++.dsh-approval-button:disabled{cursor:not-allowed;opacity:.4}
++.dsh-approval-button-sm{height:28px;font-size:12px;line-height:18px;padding:0 10px;border-radius:var(--dsw-radius-sm)}
++.dsh-approval-button-primary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}
++@media (hover:hover){.dsh-approval-button-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}.dsh-approval-button-outline:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
++.dsh-approval-button-outline{border:.5px solid transparent;background:transparent;box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsh-button-outline-color,var(--dsw-alias-border-l3))}
++.dsh-approval-tag{display:inline-flex;align-items:center;border-radius:999px;corner-shape:round;padding:1px 8px;font-size:11px;line-height:17px;font-weight:500;white-space:nowrap;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);color:var(--dsw-alias-state-warn-primary)}
++.dsh-approval-dot{position:relative;display:inline-block;flex:none;width:10px;height:10px;color:var(--dsw-alias-state-warn-primary)}
++.dsh-approval-dot::after{content:"";position:absolute;inset:20%;border-radius:50%;corner-shape:round;background:currentColor}
++.dsh-approval-spinner{flex:none;color:var(--dsw-alias-label-tertiary)}
++.dsh-approval-spinner-motion{transform-origin:center;animation:dsh-approval-state-dot-spin 1.5s linear infinite}
++.dsh-approval-spinner-track,.dsh-approval-spinner-arc{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
++.dsh-approval-spinner-track{opacity:.25}
++.dsh-approval-spinner-arc{stroke-dasharray:12 150;animation:dsh-approval-state-dot-dash 1.5s ease-in-out infinite}
++@keyframes dsh-approval-state-dot-spin{to{transform:rotate(360deg)}}
++@keyframes dsh-approval-state-dot-dash{0%{stroke-dasharray:12 150;stroke-dashoffset:0}50%{stroke-dasharray:24 150;stroke-dashoffset:-6}100%{stroke-dasharray:12 150;stroke-dashoffset:0}}
++@media (prefers-reduced-motion:reduce){.dsh-approval-spinner-motion,.dsh-approval-spinner-arc{animation:none}.dsh-approval-spinner-arc{stroke-dasharray:18 150;stroke-dashoffset:-3}}
++.dsh-approval-menu-surface{position:relative;anchor-name:var(--dsh-menu-anchor);isolation:isolate;border-radius:var(--dsw-radius-lg)}
++.dsh-approval-menu-material{position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--dsw-menu-surface-fill);backdrop-filter:var(--dsw-menu-backdrop-filter);pointer-events:none}
++.dsh-approval-menu-backing{display:none;border-radius:var(--dsw-radius-lg)}
++html[data-platform='darwin'] .dsh-approval-menu-backing{display:block;position:fixed;position-anchor:var(--dsh-menu-anchor);top:anchor(top);left:anchor(left);width:anchor-size(width,0px);height:anchor-size(height,0px);z-index:-1;background:var(--dsw-alias-bg-base);pointer-events:none}
++
+ /* Mechanically derived from the TypeScript oracle stylesheets listed in browser_app.rs. */
+ 
+ /* Montserrat; SIL Open Font License in Montserrat-OFL.txt. */
+ @font-face {
+   font-family: 'Montserrat';
+   font-style: normal;
+   font-weight: 400;
+   font-display: swap;
+@@ -8168,16 +8218,49 @@ body[data-ds-dark-theme] .st-themeCube.st-selected { border-color: var(--dsw-sta
+ .tm-column[data-transcript-view='compact'] .tp-row,
+ .tm-column[data-transcript-view='compact'] .tm-surfaceRow,
+ .tm-column[data-transcript-view='compact'] .tm-reasoning { display: none; }
+ .tm-systemPrompt { color: var(--dsw-alias-label-secondary); font-size: 13px; }
+ .tm-systemPrompt summary { display: flex; align-items: center; gap: 6px; width: fit-content; cursor: pointer; list-style: none; }
+ .tm-systemPrompt summary::-webkit-details-marker { display: none; }
+ .tm-systemPrompt[open] summary > svg:last-child { transform: rotate(90deg); }
+ .tm-systemPrompt pre { max-height: 141px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
++.tm-contextInjection {
++  min-width: 0;
++  color: var(--dsw-alias-label-tertiary);
++  font-size: var(--dsh-content-font-size-secondary, 13px);
++}
++.tm-contextInjection summary {
++  display: flex;
++  align-items: center;
++  min-height: calc(24px + var(--dsh-content-font-delta, 0px));
++  list-style: none;
++  cursor: pointer;
++}
++.tm-contextInjection summary::-webkit-details-marker { display: none; }
++.tm-contextLeading { position: relative; display: grid; place-items: center; flex: none; width: 16px; margin-right: 6px; }
++.tm-contextLeading svg:last-child { position: absolute; opacity: 0; }
++.tm-contextInjection summary:is(:hover, :focus-visible) .tm-contextLeading svg:first-child,
++.tm-contextInjection[open] .tm-contextLeading svg:first-child { opacity: 0; }
++.tm-contextInjection summary:is(:hover, :focus-visible) .tm-contextLeading svg:last-child,
++.tm-contextInjection[open] .tm-contextLeading svg:last-child { opacity: 1; }
++.tm-contextInjection[open] .tm-contextLeading svg:last-child { transform: rotate(180deg); }
++.tm-contextSeparator { flex: none; width: 2px; height: 2px; margin: 0 8px; border-radius: 1px; background: var(--dsw-alias-label-caption); }
++.tm-contextSource { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.tm-contextInjection pre {
++  max-height: 141px;
++  margin: 4px 0 4px 22px;
++  padding: 10px 16px 12px 12px;
++  overflow: auto;
++  white-space: pre-wrap;
++  overflow-wrap: anywhere;
++  border-radius: var(--dsw-radius-md);
++  background: var(--dsw-alias-markdown-code-block);
++  font: 400 11px/16px var(--ds-font-family-code, monospace);
++}
+ /* Oracle Menu/PreferenceRow measurements for the settings selectors. */
+ .st-prefRow { gap: 8px; }
+ .st-shortcutOverlay { position:fixed; inset:0; z-index:1101; display:grid; place-items:center; padding:16px; }
+ .st-shortcutOverlay .st-mask { position:absolute; }
+ .st-shortcutEditor { position:relative; display:flex; flex-direction:column; width:min(480px,100%); height:min(600px,calc(100dvh - 108px)); transform:translateY(30px); border-radius:24px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); box-shadow:var(--dsw-elevation-prominent); overflow:hidden; }
+ .st-shortcutEditor header { position:relative; padding:20px 54px 0 24px; }
+ .st-shortcutEditor header .st-close { position:absolute; inset:14px 14px auto auto; }
+ .st-shortcutEditor h2 { margin:0; font-size:16px; line-height:24px; font-weight:500; }
+@@ -8442,16 +8525,28 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
+ .tm-stateDot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; }
+ .tm-stateWarning { background: var(--dsw-alias-state-warn-primary, #b45309); }
+ .tm-stateError { background: var(--dsw-alias-state-error-primary, #b42318); }
+ .tm-turnErrorCopy { display: flex; flex-direction: column; min-width: 0; }
+ .tm-maxTokensTitle,
+ .tm-turnErrorTitle { color: var(--dsw-alias-label-primary, currentColor); font-weight: 500; }
+ .tm-turnErrorMessage { overflow-wrap: anywhere; }
+ .tm-turnErrorCode { color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-markdown-code-block-small); }
++.tm-turnErrorRow[data-event-kind='turn-error'] {
++  display: grid;
++  grid-template-columns: 10px minmax(0, 1fr) auto;
++  max-width: none;
++  margin-inline: 0;
++  padding: 2px 0;
++  font-size: var(--dsh-content-font-size-secondary, 13px);
++  line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px));
++}
++[data-event-kind='turn-error'] .tm-stateDot { width: 6px; height: 6px; margin-top: 5px; }
++[data-event-kind='turn-error'] .tm-turnErrorCopy { display: block; overflow-wrap: anywhere; }
++.tm-turnErrorTitle { margin-right: 6px; color: var(--dsw-alias-state-error-primary); }
+ 
+ /* packages/client/ui-settings-account/src/client/AccountMenu.module.css (signed-out launcher, class keys mechanically prefixed acct-). */
+ .acct-menuRoot { position: relative; width: 100%; }
+ .acct-trigger {
+   user-select: none;
+   display: flex;
+   align-items: center;
+   width: 100%;
+@@ -8671,24 +8766,25 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
+ .tproc-button {
+   display: flex;
+   align-items: center;
+   gap: 6px;
+   width: 100%;
+   height: calc(33px + var(--density-delta, 0px));
+   padding: 0 0 8px;
+   border: none;
+-  border-bottom: 0.5px solid var(--border-l2);
++  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+   background: transparent;
+   color: var(--label-tertiary);
+   font-size: 13px;
+   cursor: pointer;
+   text-align: left;
+ }
+ .tproc-button:hover { color: var(--label-secondary); }
++.tproc-button:disabled { color: var(--label-tertiary); cursor: default; }
+ .tproc-label { flex: none; }
+ .tproc-number { font-variant-numeric: tabular-nums; }
+ .tproc-chevron {
+   margin-left: auto;
+   display: inline-flex;
+   align-items: center;
+   transition: transform 120ms ease;
+ }

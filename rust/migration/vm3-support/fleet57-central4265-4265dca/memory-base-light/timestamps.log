@@ -1,0 +1,12 @@
+2026-11-29T13:46:13Z validation setup complete
+2026-11-29T13:55:56Z lock acquired pid=20398
+2026-11-29T13:55:56Z run start
+2026-11-29T13:55:57Z gate pid 20722
+2026-11-29T13:56:01Z shell pid detected: 20725
+2026-11-29T13:57:00Z light-use driving start
+geometry: 160, 190, 1280, 820
+2026-11-29T13:57:04Z screenshot light-use-composer.png
+2026-11-29T13:57:09Z light-use driving end
+2026-11-29T13:57:33Z gate finished rc=0
+2026-11-29T13:57:39Z isolated profile removed
+2026-11-29T13:57:58Z lock released manually by lane after owned process-tree teardown rc=0

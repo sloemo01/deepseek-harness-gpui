@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-11-29T13:54:08.463854Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "exact_candidate_source_used": true,
+  "mutable_parent_checkout_used_for_candidate_predicates": false,
+  "object_identity_fleet56_to_fleet57": {
+    "rust/crates/client/ui-workspace/src/units/u165c/view.rs": true,
+    "rust/crates/ui-prelude/src/generated/icons.rs": true,
+    "rust/crates/client/ui-workspace/src/units/u163b/styles.rs": true
+  },
+  "broader_relevant_diff_empty": "ui-workspace, ui-prelude, and dsh-gpui main.rs diffstat empty; see broader-relevant-diffstat-fleet56-to-candidate.txt",
+  "full_candidate_delta": "post-fleet56 changes are elsewhere; see full-diffstat-fleet56-to-candidate.txt",
+  "binary_manifest": "build-manifest.json",
+  "binary_verification": "binary-verification.json"
+}

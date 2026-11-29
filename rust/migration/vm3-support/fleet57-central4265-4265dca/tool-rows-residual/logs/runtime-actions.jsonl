@@ -1,0 +1,23 @@
+{"action": "binary_verified", "binary": "/Users/devin/dsh-fleet57-runtime/dsh-gpui", "binary_built_at": "2026-11-29T13:44:49.602918+00:00", "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f", "candidate_commit_matches": true, "manifest_mtime": "2026-11-29T13:44:49.500071+00:00", "mtime": "2026-11-29T13:44:49.500071+00:00", "sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0", "sha256_matches": true, "size": 60595840, "size_matches": true, "utc": "2026-11-29T13:47:37.444153Z", "verified_at": "2026-11-29T13:47:37.443777Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:47:37.444814Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:47:57.492281Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:48:17.515051Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:48:37.555067Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:48:57.560101Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:49:17.637622Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:49:37.670911Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:49:57.724695Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:50:17.803351Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:50:37.996276Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:50:58.038161Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:51:18.101521Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:51:38.239238Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=91684\nacquired_at=2026-11-29T13:45:42.362089Z\n", "utc": "2026-11-29T13:51:58.308291Z"}
+{"action": "runtime_lock_wait", "existing": "lane=commands-compact-export-feedback-residual\npid=94060\nacquired=2026-11-29T13:52:02Z\n", "utc": "2026-11-29T13:52:18.407761Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=52060\nacquired=2026-11-29T13:52:22Z\n", "utc": "2026-11-29T13:52:38.565315Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=52060\nacquired=2026-11-29T13:52:22Z\n", "utc": "2026-11-29T13:52:58.628553Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=52060\nacquired=2026-11-29T13:52:22Z\n", "utc": "2026-11-29T13:53:18.652437Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=52060\nacquired=2026-11-29T13:52:22Z\n", "utc": "2026-11-29T13:53:38.819292Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=52060\nacquired=2026-11-29T13:52:22Z\n", "utc": "2026-11-29T13:53:58.936233Z"}
+{"action": "runtime_wait_aborted_by_lane", "lock_never_acquired": true, "pid": 8805, "reason": "shared lock continuously owned by other fleet57 lanes; static verdict conclusive", "utc": "2026-11-29T13:54:16.259192Z"}
+{"action": "temp_state_removed", "path": "/tmp/dsh57-tool-rows-runtime", "utc": "2026-11-29T13:54:16.261212Z"}

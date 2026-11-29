@@ -1,0 +1,56 @@
+{
+  "all_compared_files_identical": true,
+  "files": [
+    {
+      "fleet56_sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d",
+      "fleet57_sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d",
+      "identical": true,
+      "path": "packages/client/ui-conversation/src/client/apply.ts"
+    },
+    {
+      "fleet56_sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123",
+      "fleet57_sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123",
+      "identical": true,
+      "path": "packages/client/ui-conversation/src/client/service.ts"
+    },
+    {
+      "fleet56_sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a",
+      "fleet57_sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a",
+      "identical": true,
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx"
+    },
+    {
+      "fleet56_sha256": "9cd89ab9fcf9b9bbecddb4fe043e6e9a1935d289bd8515f62234ba374fb6acfd",
+      "fleet57_sha256": "9cd89ab9fcf9b9bbecddb4fe043e6e9a1935d289bd8515f62234ba374fb6acfd",
+      "identical": true,
+      "path": "packages/client/ui-conversation/src/client/input/facade.ts"
+    },
+    {
+      "fleet56_sha256": "dd3c9f97d7905fcc361e662112fe6a215c6950d2857c46c113683daa5edcac6e",
+      "fleet57_sha256": "dd3c9f97d7905fcc361e662112fe6a215c6950d2857c46c113683daa5edcac6e",
+      "identical": true,
+      "path": "packages/client/ui-conversation/src/client/input/editor/view-binding.ts"
+    },
+    {
+      "fleet56_sha256": "a34ea6b059ac5d51246c7fb654d101ecea91196c231d155cfbb8af81d0771aef",
+      "fleet57_sha256": "a34ea6b059ac5d51246c7fb654d101ecea91196c231d155cfbb8af81d0771aef",
+      "identical": true,
+      "path": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx"
+    },
+    {
+      "fleet56_sha256": "7431a61686e515881585187d4d1f7d7955a8e3b6ac73d9aa2a9bbd6ebf86d98c",
+      "fleet57_sha256": "7431a61686e515881585187d4d1f7d7955a8e3b6ac73d9aa2a9bbd6ebf86d98c",
+      "identical": true,
+      "path": "packages/client/ui-primitives/src/ImageLightbox.tsx"
+    },
+    {
+      "fleet56_sha256": "1e066499910d8bbbc3e76b7dc251cc609f31462b2083d733d7614dcc71fed20b",
+      "fleet57_sha256": "1e066499910d8bbbc3e76b7dc251cc609f31462b2083d733d7614dcc71fed20b",
+      "identical": true,
+      "path": "packages/client/ui-session/src/client/index.ts"
+    }
+  ],
+  "generated_utc": "2026-11-29T13:58:15.983380Z",
+  "oracle_head_fleet56": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_head_fleet57": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

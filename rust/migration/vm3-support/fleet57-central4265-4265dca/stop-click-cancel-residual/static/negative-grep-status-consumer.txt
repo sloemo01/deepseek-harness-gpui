@@ -1,0 +1,5 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E api-session/status|handle_session_status 4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src
+exit: 1
+stdout:
+
+stderr:

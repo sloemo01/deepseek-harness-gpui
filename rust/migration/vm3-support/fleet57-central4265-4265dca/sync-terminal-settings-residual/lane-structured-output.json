@@ -1,0 +1,9 @@
+{
+  "lane": "sync-terminal-settings-residual",
+  "status": "fail",
+  "summary": "Exact candidate 4265dcae still carries 11 residual synchronization defects across session-follow reconnect/restart/continuity, waterfall delivery, terminal stale-client cleanup, model catalog/settings invalidation, reasoning effort wire shape, and user-question wait/approval forwarding. STS-005 terminal close/create ordering remains fixed. Direct implicated blobs are byte-identical to fleet56; post-fleet56 feature diffs do not repair these seams. Fresh binary hashes were verified, but runtime launch was blocked because /tmp/dsh57-runtime-lock remained owned by other fleet lanes; no process was launched or lock stolen.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/sync-terminal-settings-residual",
+  "defect_count": 11,
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "binary_built_at": ""
+}

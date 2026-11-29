@@ -1,0 +1,56 @@
+{
+  "all_focused_regions_identical": true,
+  "generated_at": "2026-11-29T13:50:24.196189Z",
+  "new": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "old": "71192adb8480ad4c6102f808a241edc620829e61",
+  "regions": {
+    "composer_slot_dispatch": {
+      "anchor": "render_slot: Some(Box::new",
+      "candidate_sha256": "cb5e15324e527f761f2495b9343b377221308f3f54d1c790e0a02ba5b5735678",
+      "excerpt_chars": 2600,
+      "fleet56_sha256": "cb5e15324e527f761f2495b9343b377221308f3f54d1c790e0a02ba5b5735678",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "text_identical": true
+    },
+    "hero_workspace_agent_region": {
+      "anchor": ".child(self.agent_preset_seat.clone())",
+      "candidate_sha256": "906e1ad065e60aee7f07c8ecfdfc9763fa0748f859b60557d71ed212282c4d26",
+      "excerpt_chars": 2600,
+      "fleet56_sha256": "906e1ad065e60aee7f07c8ecfdfc9763fa0748f859b60557d71ed212282c4d26",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "text_identical": true
+    },
+    "inputbar_control_row": {
+      "anchor": "let control_gap",
+      "candidate_sha256": "f96fa4ffb14d15f725ddca5fddc56c8e307324c7d12f91b9ce2fbb8a928c1d5c",
+      "excerpt_chars": 2261,
+      "fleet56_sha256": "f96fa4ffb14d15f725ddca5fddc56c8e307324c7d12f91b9ce2fbb8a928c1d5c",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "text_identical": true
+    },
+    "inputbar_stop_primary": {
+      "anchor": "if decision.interruptible",
+      "candidate_sha256": "f153e874578de171945d3956d0c2b026da083dfcd0ca548e656cd9660315906e",
+      "excerpt_chars": 2600,
+      "fleet56_sha256": "f153e874578de171945d3956d0c2b026da083dfcd0ca548e656cd9660315906e",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "text_identical": true
+    },
+    "model_trigger": {
+      "anchor": "let trigger_icon",
+      "candidate_sha256": "d05d41b3fa7e976128212f0bb6da91fbf70f183077a7b2ceefa3a47283789b0b",
+      "excerpt_chars": 2409,
+      "fleet56_sha256": "d05d41b3fa7e976128212f0bb6da91fbf70f183077a7b2ceefa3a47283789b0b",
+      "path": "rust/apps/dsh-gpui/src/model_picker.rs",
+      "text_identical": true
+    },
+    "permission_initial_compact_false": {
+      "anchor": "compact: false,",
+      "candidate_sha256": "3de58bcd6bce729763d8c3cf2a62207457dbf41f904dc283cb79d7494acecc49",
+      "excerpt_chars": 2600,
+      "fleet56_sha256": "3de58bcd6bce729763d8c3cf2a62207457dbf41f904dc283cb79d7494acecc49",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "text_identical": true
+    }
+  }
+}

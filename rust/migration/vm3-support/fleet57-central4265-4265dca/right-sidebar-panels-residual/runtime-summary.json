@@ -1,0 +1,93 @@
+{
+  "backend_ready": true,
+  "backend_ready_at": "2026-11-29T14:05:25Z",
+  "binary": "/Users/devin/dsh-fleet57-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "binary_verification": {
+    "binaries": {
+      "dsh": {
+        "manifest": {
+          "mtime": "2026-11-29T13:44:49.457772+00:00",
+          "sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+          "size": 60634464
+        },
+        "mtime_utc": "2026-11-29T13:44:49Z",
+        "path": "/Users/devin/dsh-fleet57-runtime/dsh",
+        "sha256": "09e54515931bff0ff1ce0f12511218d4191d5ef0063a95c0cbfc488d37eae6f5",
+        "size": 60634464
+      },
+      "dsh-gpui": {
+        "manifest": {
+          "mtime": "2026-11-29T13:44:49.500071+00:00",
+          "sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+          "size": 60595840
+        },
+        "mtime_utc": "2026-11-29T13:44:49Z",
+        "path": "/Users/devin/dsh-fleet57-runtime/dsh-gpui",
+        "sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+        "size": 60595840
+      }
+    },
+    "fresh": true,
+    "manifest": "/Users/devin/dsh-fleet57-runtime/build-manifest.json",
+    "manifest_built_at": "2026-11-29T13:44:49.602918+00:00",
+    "manifest_candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "mismatches": [],
+    "verified_at": "2026-11-29T14:05:08Z"
+  },
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "finished_at": "2026-11-29T14:06:06Z",
+  "lane": "right-sidebar-panels-residual",
+  "launched_at": "2026-11-29T14:05:09Z",
+  "lock": {
+    "acquired_at": "2026-11-29T14:05:09Z",
+    "owner_pid": 33849,
+    "path": "/tmp/dsh57-runtime-lock-inner-full-rsp"
+  },
+  "lock_released_at": "2026-11-29T14:06:06Z",
+  "pid": 33850,
+  "process_exit": 0,
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "attempt": 1,
+      "bytes": 1429394,
+      "captured_at": "2026-11-29T14:05:43Z",
+      "file": "screenshots/01-start-guide.png",
+      "sha256": "6e82af15d865f35c9fc90b17fe159d350f03071a7bf18293790125d921fc9ef1"
+    },
+    {
+      "bytes": 36574,
+      "captured_at": "2026-11-29T14:05:43Z",
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "file": "screenshots/01a-start-guide-right576.png",
+      "sha256": "b63c9928774320992c6cbd873f91f0cd0f22b9369357f73c04bc2ea2da4ddc73"
+    },
+    {
+      "bytes": 21362,
+      "captured_at": "2026-11-29T14:05:43Z",
+      "crop": [
+        940,
+        469,
+        1420,
+        846
+      ],
+      "file": "screenshots/01b-guide-cards-zoom.png",
+      "sha256": "241d62b5638edabcc54a22dedbec42f27db8dfd793dd2578141e6ca7003fd61f"
+    }
+  ],
+  "session_opened": true,
+  "shared_legacy_payload_cache_symlinked": true,
+  "terminal_opened": true,
+  "window_metrics_after_open": {
+    "height": 820,
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

@@ -1,0 +1,13 @@
+# Exact commands/operations for fleet57 choose-workspace-picker
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/choose-workspace-picker
+cat /Users/devin/dsh-fleet57-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet57-runtime/dsh /Users/devin/dsh-fleet57-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 4265dcaee0524760e053106a80a1dab890e3831f^{commit}
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 71192adb8480ad4c6102f808a241edc620829e61..4265dcaee0524760e053106a80a1dab890e3831f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace rust/crates/client/ui-conversation rust/crates/client/ui-core rust/crates/ui-prelude
+python3 extract_static.py   # exact git show/git grep extraction; no checkout mutation
+python3 runtime_validate.py # serialized /tmp/dsh57-runtime-lock runtime interaction; see runtime-actions.jsonl
+python3 append_runtime_evidence.py
+python3 finalize_result.py
+# dsh-gpui.stdout.log ephemeral local web token was redacted after process exit; no user/product secret was present.

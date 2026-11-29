@@ -1,0 +1,42 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/attachment-picker-chips",
+  "artifacts_index": "artifact-inventory.json",
+  "binary_built_at": "2026-11-29T13:44:49.602918+00:00",
+  "binary_sha256": "7363318b4b0651c3a75243ad614fdfac1519ca85cbd73e592d3a0ef60690a1a0",
+  "binary_verified": true,
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "defect_count": 11,
+  "defect_ids": [
+    "APC-001",
+    "APC-002",
+    "APC-005",
+    "APC-007",
+    "APC-008",
+    "APC-009",
+    "APC-010",
+    "APC-011",
+    "APC-012",
+    "APC-014",
+    "APC-015"
+  ],
+  "fixed_revalidated_count": 4,
+  "fleet45_overlap": {
+    "fixed": 4,
+    "new": 0,
+    "residual": 11,
+    "stale": 0
+  },
+  "generated_utc": "2026-11-29T14:00:06.765705Z",
+  "lane": "attachment-picker-chips",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "prior_candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "runtime_launch": null,
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "static_staleness": {
+    "blocks_changed": [],
+    "files_changed": []
+  },
+  "status": "fail",
+  "summary": "Fail: all 11 fleet56 attachment picker/chip/upload-admission defects remain residual at exact 4265dcae. Exact candidate comparison shows every lane-relevant Rust file and behavior-bearing GPUI attachment block byte-identical to fleet56; the only focused Rust delta is a session-title projection test expectation. No File picker row/binding, pathful files upload instead of references, directories vanish, removal does not cancel, refusal/access/concurrency/live-admission gates remain incorrect. Fresh manifest binaries were hash/size/mtime-verified, but GUI runtime was blocked by the continuously owned fleet lock; no stale binary or process was launched."
+}

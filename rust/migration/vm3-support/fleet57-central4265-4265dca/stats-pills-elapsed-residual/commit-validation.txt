@@ -1,0 +1,12 @@
+candidate object type:
+commit
+candidate subject:
+4265dcaee0524760e053106a80a1dab890e3831f
+2026-11-29 05:34:36 -0800
+Expect the shipped session title projection
+fleet56 object type:
+commit
+oracle head:
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+rust parent checkout head (not used for source extraction):
+57a22bc1c9747bb065bf72aa8a7435697f503641

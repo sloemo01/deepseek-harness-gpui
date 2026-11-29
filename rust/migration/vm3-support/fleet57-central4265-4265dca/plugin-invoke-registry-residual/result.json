@@ -1,0 +1,43 @@
+{
+  "lane": "plugin-invoke-registry-residual",
+  "status": "fail",
+  "central_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "baseline_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "generated_at": "2026-11-29T13:56:34.594527Z",
+  "binary_built_at": "",
+  "binary_manifest_built_at_verified_but_runtime_not_launched": "2026-11-29T13:44:49.602918+00:00",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/plugin-invoke-registry-residual",
+  "defect_count": 9,
+  "defect_ids": [
+    "F57-PIR-D1",
+    "F57-PIR-D2",
+    "F57-PIR-D3",
+    "F57-PIR-D4",
+    "F57-PIR-D5",
+    "F57-PIR-D6",
+    "F57-PIR-D7",
+    "F57-PIR-D8",
+    "F57-PIR-D9"
+  ],
+  "runtime": {
+    "performed": false,
+    "blocked_by": "/tmp/dsh57-runtime-lock continuously owned by other fleet57 lanes; wrapper terminated before acquisition",
+    "lock_never_acquired": true,
+    "unserialized_processes_launched": 0,
+    "details": "runtime-lock-attempts.json"
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "primary_files": [
+    "evidence.md",
+    "defects.json",
+    "pass-fail-matrix.json",
+    "static-analysis.json",
+    "supplemental-static-analysis.json",
+    "candidate-vs-fleet56-file-hashes.json",
+    "relevant-candidate-diff.txt",
+    "node-worker-relevant-snippet-hashes.json",
+    "runtime-lock-attempts.json",
+    "COMMANDS_AND_TIMESTAMPS.txt"
+  ],
+  "summary": "FAIL: 9 open defects exact-static at 4265dcae. Relevant backend/command runtime/mirror/chat/patch/plugin-manager files are byte-identical to fleet56 or changed only by unrelated remote-connection/sandbox-policy work. Residual defects: missing plugin_manager authorization adapter, command live-Agent authority loss, command-row disclosure drift, Standard apply_patch drift, dropped tool effects and registration facets, missing attachment-store wiring, no post-activation live tool/command mirroring, and lazy session/create causing incomplete first command catalog. Fresh runtime was not launched because the mandated runtime lock stayed owned by other lanes; no unserialized process was started."
+}

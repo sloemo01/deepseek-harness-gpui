@@ -1,0 +1,96 @@
+{
+  "generated_at": "2026-11-29T13:48:26.752008Z",
+  "candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "method": "exact substring scan of git show candidate:path; values are 1-based line numbers",
+  "references": {
+    "node_worker_capture_output_schema": [
+      3150
+    ],
+    "node_worker_capture_hasRender": [
+      3153
+    ],
+    "node_worker_install projections": [
+      5142
+    ],
+    "node_worker_methodless_fallback": [
+      5280
+    ],
+    "node_worker_only_question_bridge_test": [
+      8045
+    ],
+    "js_mirror_private_working_directory": [
+      61
+    ],
+    "js_mirror_unsupported_service": [
+      109
+    ],
+    "js_mirror_ensure_none_signal": [
+      114
+    ],
+    "js_mirror_set_none_signal": [
+      123
+    ],
+    "js_mirror_presentation_meta_none": [
+      305
+    ],
+    "js_mirror_concurrency_none": [
+      310
+    ],
+    "js_mirror_present_call_none": [
+      311
+    ],
+    "js_mirror_present_result_none": [
+      312
+    ],
+    "pipeline_post_execute_vector": [
+      175
+    ],
+    "pipeline_meta_projector": [
+      911
+    ],
+    "inventory_legacy_admission": [
+      619
+    ],
+    "u110a_unicode_alphanumeric": [
+      124
+    ],
+    "u110a_sample_call": [
+      204,
+      299,
+      755
+    ],
+    "u110a_command_new": [
+      609
+    ],
+    "u110a_blocking_output": [
+      616
+    ],
+    "u110a_execute_glob": [
+      660
+    ],
+    "u110a_execute_grep": [
+      692
+    ],
+    "render_search_card": [
+      770
+    ],
+    "render_grep_shown_files_len": [
+      843
+    ],
+    "cards_search_model": [
+      461
+    ],
+    "desktop_question_event": [
+      960
+    ],
+    "node_worker_working_directory_projection": [
+      3915
+    ],
+    "node_worker_working_directory_ensure_hostinvoke": [
+      3928
+    ],
+    "node_worker_working_directory_set_hostinvoke": [
+      3935
+    ]
+  }
+}
