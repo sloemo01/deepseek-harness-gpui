@@ -1856,7 +1856,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn desktop_remote_catalog_endpoints_expose_production_provider_models() {
+    async fn desktop_remote_catalog_endpoints_distinguish_configured_and_routable_models() {
         use dsh_boot_app_boot::units::u093a::register_core_factories;
         use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
         use dsh_vendor_loader::units::u101b::activate;
@@ -1867,9 +1867,9 @@ mod tests {
             vec![
                 json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
                 json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
-                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
+                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key","config":{"apiKeyEnv": "DSH_CATALOG_TEST_MISSING_DEEPSEEK_KEY"}}),
                 json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
-                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"NVIDIA_NIM_API_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
+                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"DSH_CATALOG_TEST_MISSING_NVIDIA_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
                 json!({"id":"agent-default-model","name":"@deepseek-ai/dsh-agent-default-model","config":{"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"}}),
             ],
             &registry,
@@ -2004,20 +2004,38 @@ mod tests {
             "DeepSeek settings namespaces must not become pi-ai-style discovery offers: {deepseek_discovery}"
         );
 
+        for (provider, model) in [
+            ("deepseek-official", "deepseek-flash"),
+            ("nvidia", "nvidia/nemotron-3.5-bolt-e4b"),
+        ] {
+            let configured = unary(
+                state.clone(),
+                "llm/listConfiguredModels",
+                json!({"provider": provider}),
+            )
+            .await;
+            assert_eq!(configured["result"]["ok"], true, "{configured}");
+            assert!(
+                configured["result"]["value"]
+                    .as_array()
+                    .is_some_and(|models| models.iter().any(|entry| entry["id"] == model)),
+                "configured model absent for {provider}: {configured}"
+            );
+        }
+
         let catalog = unary(state, "session/modelCatalog", json!({})).await;
         assert_eq!(
             catalog["result"]["ok"], true,
             "modelCatalog failed: {catalog}"
         );
-        let catalog_text = catalog["result"]["value"].to_string();
-        assert!(
-            catalog_text.contains("nvidia/nemotron-3.5-bolt-e4b"),
-            "configured NIM model absent: {catalog}"
+        let catalog = &catalog["result"]["value"];
+        assert_eq!(
+            catalog["default"],
+            json!({"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"})
         );
-        assert!(
-            catalog_text.contains("deepseek-flash"),
-            "production DeepSeek model absent: {catalog}"
-        );
+        assert_eq!(catalog["routableProviders"], json!([]));
+        assert_eq!(catalog["groups"], json!([]));
+        assert_eq!(catalog["failures"], json!([]));
         boot.runtime.shutdown().await;
     }
 
