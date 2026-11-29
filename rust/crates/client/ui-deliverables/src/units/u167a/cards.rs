@@ -4,7 +4,9 @@ use std::{rc::Rc, time::Duration};
 
 use crate::units::u167a::foundation::{
     ActiveTheme, Locale,
-    gpui::{AnyElement, App, Context, Entity, Render, Timer, Window, div, prelude::*, px},
+    gpui::{
+        AnyElement, App, Context, Entity, Render, SharedString, Timer, Window, div, prelude::*, px,
+    },
     icon,
 };
 
@@ -26,14 +28,87 @@ pub type OpenReview = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 pub type LoadChangesDiff = Rc<dyn Fn(i64, usize)>;
 pub type DiffStateAt = Rc<dyn Fn(i64, usize) -> Option<ChangesDiffState>>;
 pub type OpenPreview = Rc<dyn Fn(String, &mut Window, &mut App)>;
+pub type ReloadPresentedHost = Rc<dyn Fn(&mut Window, &mut App)>;
 pub type RenderFileActions =
     Rc<dyn Fn(super::review::FileActionOwner, &mut Window, &mut App) -> AnyElement>;
 
-/// File categories whose complete multicolor oracle artwork is owned by
-/// `ui-primitives`. Until that cross-lane crate lands, this enum preserves the
-/// exact classification decision; the renderer uses the closest monochrome product glyph.
+/// Compact product tooltip matching the shared primitive surface.
+pub struct TextTooltip(pub SharedString);
+
+impl Render for TextTooltip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = cx.theme().palette;
+        div()
+            .rounded(px(8.0))
+            .max_w(px(360.0))
+            .px(px(8.0))
+            .py(px(4.0))
+            .text_size(px(12.0))
+            .bg(palette.alias_tooltip_bg)
+            .text_color(palette.alias_tooltip_label)
+            .child(self.0.clone())
+    }
+}
+
+/// Detailed code/configuration categories, transcribed from
+/// `ui-primitives/src/code-file-types.ts`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CodeFileType {
+    Angular,
+    C,
+    Clojure,
+    Cmake,
+    Cpp,
+    Csharp,
+    Css,
+    Dart,
+    Docker,
+    Elixir,
+    Env,
+    Erlang,
+    Flutter,
+    Git,
+    Go,
+    Graphql,
+    Haskell,
+    Ini,
+    Java,
+    Javascript,
+    Json,
+    Kotlin,
+    Lua,
+    Makefile,
+    Node,
+    ObjectiveC,
+    Perl,
+    Php,
+    Powershell,
+    Protobuf,
+    Python,
+    R,
+    React,
+    Ruby,
+    Rust,
+    Scala,
+    Shell,
+    Solidity,
+    Sql,
+    Svelte,
+    Swift,
+    Toml,
+    Typescript,
+    Vue,
+    Wasm,
+    Xml,
+    Yaml,
+    Zig,
+}
+
+/// File categories with distinct oracle glyphs. `Detailed` is the full-color
+/// square code-icon set; the other variants use the traditional file/folder artwork.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileType {
+    Detailed(CodeFileType),
     Code,
     Excel,
     Folder,
@@ -47,146 +122,112 @@ pub enum FileType {
     Word,
 }
 
+fn classify_code_file_type(name: &str, extension: &str) -> Option<CodeFileType> {
+    if let Some(kind) = match name {
+        ".bash_profile" | ".bashrc" | ".profile" | ".zprofile" | ".zshrc" => {
+            Some(CodeFileType::Shell)
+        }
+        ".env" => Some(CodeFileType::Env),
+        ".gitattributes" | ".gitconfig" | ".gitignore" | ".gitmodules" | ".mailmap"
+        | "commit_editmsg" => Some(CodeFileType::Git),
+        "bsdmakefile" | "gnumakefile" | "makefile" => Some(CodeFileType::Makefile),
+        "cmakelists.txt" => Some(CodeFileType::Cmake),
+        "compose.yaml"
+        | "compose.yml"
+        | "docker-compose.yaml"
+        | "docker-compose.yml"
+        | "dockerfile" => Some(CodeFileType::Docker),
+        "gemfile" | "guardfile" | "podfile" | "rakefile" => Some(CodeFileType::Ruby),
+        "npm-shrinkwrap.json" | "package-lock.json" | "package.json" => Some(CodeFileType::Node),
+        _ => None,
+    } {
+        return Some(kind);
+    }
+    if name.starts_with("dockerfile.") {
+        return Some(CodeFileType::Docker);
+    }
+    if name.starts_with(".env.") {
+        return Some(CodeFileType::Env);
+    }
+    for (suffix, kind) in [
+        (".component.ts", CodeFileType::Angular),
+        (".component.html", CodeFileType::Angular),
+        (".directive.ts", CodeFileType::Angular),
+        (".service.ts", CodeFileType::Angular),
+        (".module.ts", CodeFileType::Angular),
+        (".pipe.ts", CodeFileType::Angular),
+        (".guard.ts", CodeFileType::Angular),
+        (".interceptor.ts", CodeFileType::Angular),
+        (".dockerfile", CodeFileType::Docker),
+    ] {
+        if name.ends_with(suffix) {
+            return Some(kind);
+        }
+    }
+    match extension {
+        "bash" | "csh" | "fish" | "ksh" | "sh" | "tcsh" | "zsh" => Some(CodeFileType::Shell),
+        "c" | "h" => Some(CodeFileType::C),
+        "c++" | "cc" | "cpp" | "cxx" | "h++" | "hh" | "hpp" | "hxx" | "ipp" | "tpp" => {
+            Some(CodeFileType::Cpp)
+        }
+        "cfg" | "ini" => Some(CodeFileType::Ini),
+        "cjs" | "es6" | "js" | "mjs" => Some(CodeFileType::Javascript),
+        "clj" | "cljc" | "cljs" | "edn" => Some(CodeFileType::Clojure),
+        "cmake" => Some(CodeFileType::Cmake),
+        "cs" | "csx" => Some(CodeFileType::Csharp),
+        "css" => Some(CodeFileType::Css),
+        "cts" | "mts" | "ts" => Some(CodeFileType::Typescript),
+        "dart" => Some(CodeFileType::Dart),
+        "dtd" | "plist" | "xml" | "xsd" | "xsl" | "xslt" => Some(CodeFileType::Xml),
+        "env" => Some(CodeFileType::Env),
+        "erl" | "escript" | "hrl" => Some(CodeFileType::Erlang),
+        "ex" | "exs" => Some(CodeFileType::Elixir),
+        "gemspec" | "rake" | "rb" => Some(CodeFileType::Ruby),
+        "go" => Some(CodeFileType::Go),
+        "gql" | "graphql" => Some(CodeFileType::Graphql),
+        "hs" | "lhs" => Some(CodeFileType::Haskell),
+        "java" => Some(CodeFileType::Java),
+        "json" | "json5" | "jsonc" => Some(CodeFileType::Json),
+        "jsx" | "tsx" => Some(CodeFileType::React),
+        "kt" | "kts" => Some(CodeFileType::Kotlin),
+        "lua" => Some(CodeFileType::Lua),
+        "m" | "mm" | "pch" => Some(CodeFileType::ObjectiveC),
+        "mak" | "mk" => Some(CodeFileType::Makefile),
+        "node" => Some(CodeFileType::Node),
+        "php" | "php3" | "php4" | "php5" | "phps" | "phtml" => Some(CodeFileType::Php),
+        "pl" | "pm" | "pod" | "t" => Some(CodeFileType::Perl),
+        "proto" => Some(CodeFileType::Protobuf),
+        "ps1" | "psd1" | "psm1" => Some(CodeFileType::Powershell),
+        "py" | "pyi" | "pyw" | "pyx" => Some(CodeFileType::Python),
+        "r" | "rmd" => Some(CodeFileType::R),
+        "rs" => Some(CodeFileType::Rust),
+        "sc" | "scala" => Some(CodeFileType::Scala),
+        "sol" => Some(CodeFileType::Solidity),
+        "sql" => Some(CodeFileType::Sql),
+        "svelte" => Some(CodeFileType::Svelte),
+        "swift" => Some(CodeFileType::Swift),
+        "toml" => Some(CodeFileType::Toml),
+        "vue" => Some(CodeFileType::Vue),
+        "wasm" | "wast" | "wat" => Some(CodeFileType::Wasm),
+        "yaml" | "yml" => Some(CodeFileType::Yaml),
+        "zig" => Some(CodeFileType::Zig),
+        _ => None,
+    }
+}
+
+/// Exact path classification order of the oracle: detailed code filenames,
+/// prefixes, suffixes, and extensions first; then traditional document/media rules.
 pub fn classify_file_type(path: &str) -> FileType {
     let name = basename(path).to_ascii_lowercase();
     let extension = file_extension(&name).to_ascii_lowercase();
-    if matches!(
-        extension.as_str(),
-        "scss"
-            | "sass"
-            | "less"
-            | "vue"
-            | "svelte"
-            | "astro"
-            | "bat"
-            | "cmd"
-            | "bash"
-            | "c"
-            | "c++"
-            | "cc"
-            | "cfg"
-            | "cjs"
-            | "clj"
-            | "cljc"
-            | "cljs"
-            | "cmake"
-            | "cpp"
-            | "cs"
-            | "csh"
-            | "css"
-            | "csx"
-            | "cts"
-            | "cxx"
-            | "dart"
-            | "dtd"
-            | "edn"
-            | "env"
-            | "erl"
-            | "es6"
-            | "escript"
-            | "ex"
-            | "exs"
-            | "fish"
-            | "gemspec"
-            | "go"
-            | "gql"
-            | "graphql"
-            | "h"
-            | "h++"
-            | "hh"
-            | "hpp"
-            | "hrl"
-            | "hs"
-            | "hxx"
-            | "ini"
-            | "ipp"
-            | "java"
-            | "js"
-            | "json"
-            | "json5"
-            | "jsonc"
-            | "jsx"
-            | "ksh"
-            | "kt"
-            | "kts"
-            | "lhs"
-            | "lua"
-            | "m"
-            | "mak"
-            | "mjs"
-            | "mk"
-            | "mm"
-            | "mts"
-            | "node"
-            | "pch"
-            | "php"
-            | "php3"
-            | "php4"
-            | "php5"
-            | "phps"
-            | "phtml"
-            | "pl"
-            | "pm"
-            | "pp"
-            | "proto"
-            | "ps1"
-            | "psm1"
-            | "py"
-            | "pyi"
-            | "r"
-            | "rb"
-            | "rs"
-            | "scala"
-            | "sc"
-            | "sh"
-            | "sql"
-            | "swift"
-            | "toml"
-            | "ts"
-            | "tsx"
-            | "wasm"
-            | "wat"
-            | "xml"
-            | "yaml"
-            | "yml"
-            | "zig"
-    ) || matches!(
-        name.as_str(),
-        ".bash_profile"
-            | ".bashrc"
-            | ".env"
-            | ".gitattributes"
-            | ".gitconfig"
-            | ".gitignore"
-            | ".gitmodules"
-            | ".mailmap"
-            | ".profile"
-            | ".zprofile"
-            | ".zshrc"
-            | "bsdmakefile"
-            | "cmakelists.txt"
-            | "commit_editmsg"
-            | "compose.yaml"
-            | "compose.yml"
-            | "docker-compose.yaml"
-            | "docker-compose.yml"
-            | "dockerfile"
-            | "gemfile"
-            | "gnumakefile"
-            | "guardfile"
-            | "makefile"
-            | "npm-shrinkwrap.json"
-            | "package-lock.json"
-            | "package.json"
-            | "podfile"
-            | "rakefile"
-    ) {
-        return FileType::Code;
+    if let Some(kind) = classify_code_file_type(&name, &extension) {
+        return FileType::Detailed(kind);
     }
     if matches!(name.as_str(), "changelog" | "contributing" | "readme") {
         return FileType::Markdown;
     }
     match extension.as_str() {
+        "scss" | "sass" | "less" | "astro" | "bat" | "cmd" => FileType::Code,
         "csv" | "tsv" | "xls" | "xlsx" | "xlsm" | "xlsb" | "xlt" | "xltx" | "xltm" | "ods"
         | "ots" | "fods" | "numbers" => FileType::Excel,
         "html" | "htm" => FileType::Html,
@@ -201,28 +242,148 @@ pub fn classify_file_type(path: &str) -> FileType {
     }
 }
 
-fn file_type_color(kind: FileType, cx: &App) -> crate::units::u167a::foundation::gpui::Rgba {
-    let p = cx.theme().palette;
+fn detailed_file_color(kind: CodeFileType) -> crate::units::u167a::foundation::gpui::Rgba {
+    use crate::units::u167a::foundation::gpui::rgb;
     match kind {
-        FileType::Code | FileType::Html | FileType::Markdown => p.alias_brand_primary,
-        FileType::Excel => p.alias_state_success_primary,
-        FileType::Folder => p.alias_state_warn_label,
-        FileType::Image | FileType::Video => crate::units::u167a::foundation::gpui::rgb(0x8b76f6),
-        FileType::Pdf => p.alias_state_error_primary,
-        FileType::Ppt => p.alias_state_warn_primary,
-        FileType::Word => p.alias_state_business_primary,
-        FileType::Other => p.alias_label_caption,
+        CodeFileType::Angular => rgb(0xdd0031),
+        CodeFileType::C | CodeFileType::Cmake => rgb(0x659ad2),
+        CodeFileType::Clojure => rgb(0x63b132),
+        CodeFileType::Cpp => rgb(0x00599c),
+        CodeFileType::Csharp => rgb(0x68217a),
+        CodeFileType::Css => rgb(0x1572b6),
+        CodeFileType::Dart | CodeFileType::Flutter => rgb(0x0175c2),
+        CodeFileType::Docker => rgb(0x1d63ed),
+        CodeFileType::Elixir => rgb(0x6e4a7e),
+        CodeFileType::Env | CodeFileType::Ini | CodeFileType::Makefile => rgb(0x6d8086),
+        CodeFileType::Erlang => rgb(0xa90533),
+        CodeFileType::Git => rgb(0xf03c2e),
+        CodeFileType::Go => rgb(0x00add8),
+        CodeFileType::Graphql => rgb(0xe535ab),
+        CodeFileType::Haskell => rgb(0x5e5086),
+        CodeFileType::Java => rgb(0xea2d2e),
+        CodeFileType::Javascript | CodeFileType::Node => rgb(0xf7df1e),
+        CodeFileType::Json => rgb(0x8bc07c),
+        CodeFileType::Kotlin => rgb(0x7f52ff),
+        CodeFileType::Lua => rgb(0x000080),
+        CodeFileType::ObjectiveC => rgb(0x438eff),
+        CodeFileType::Perl => rgb(0x004065),
+        CodeFileType::Php => rgb(0x777bb4),
+        CodeFileType::Powershell => rgb(0x5391fe),
+        CodeFileType::Protobuf => rgb(0x4285f4),
+        CodeFileType::Python => rgb(0x3776ab),
+        CodeFileType::R => rgb(0x276dc3),
+        CodeFileType::React => rgb(0x00d8ff),
+        CodeFileType::Ruby => rgb(0xcc342d),
+        CodeFileType::Rust => rgb(0x2b2b2b),
+        CodeFileType::Scala => rgb(0xdc322f),
+        CodeFileType::Shell => rgb(0x303642),
+        CodeFileType::Solidity => rgb(0x363636),
+        CodeFileType::Sql => rgb(0x336791),
+        CodeFileType::Svelte => rgb(0xff3e00),
+        CodeFileType::Swift => rgb(0xf05138),
+        CodeFileType::Toml => rgb(0x9c4121),
+        CodeFileType::Typescript => rgb(0x007acc),
+        CodeFileType::Vue => rgb(0x41b883),
+        CodeFileType::Wasm => rgb(0x654ff0),
+        CodeFileType::Xml => rgb(0x005fad),
+        CodeFileType::Yaml => rgb(0xcb171e),
+        CodeFileType::Zig => rgb(0xe18a00),
     }
 }
 
-fn file_type_icon(path: &str, size: f32, cx: &App) -> impl IntoElement {
+fn detailed_file_label(kind: CodeFileType) -> &'static str {
+    match kind {
+        CodeFileType::Angular => "A",
+        CodeFileType::C => "C",
+        CodeFileType::Clojure => "Cj",
+        CodeFileType::Cmake => "CM",
+        CodeFileType::Cpp => "C++",
+        CodeFileType::Csharp => "C#",
+        CodeFileType::Css => "CSS",
+        CodeFileType::Dart => "D",
+        CodeFileType::Docker => "Dk",
+        CodeFileType::Elixir => "Ex",
+        CodeFileType::Env => "ENV",
+        CodeFileType::Erlang => "Er",
+        CodeFileType::Flutter => "Fl",
+        CodeFileType::Git => "Git",
+        CodeFileType::Go => "Go",
+        CodeFileType::Graphql => "GQ",
+        CodeFileType::Haskell => "Hs",
+        CodeFileType::Ini => "INI",
+        CodeFileType::Java => "J",
+        CodeFileType::Javascript => "JS",
+        CodeFileType::Json => "{}",
+        CodeFileType::Kotlin => "Kt",
+        CodeFileType::Lua => "Lua",
+        CodeFileType::Makefile => "Mk",
+        CodeFileType::Node => "N",
+        CodeFileType::ObjectiveC => "OC",
+        CodeFileType::Perl => "Pl",
+        CodeFileType::Php => "PHP",
+        CodeFileType::Powershell => "PS",
+        CodeFileType::Protobuf => "Pb",
+        CodeFileType::Python => "Py",
+        CodeFileType::R => "R",
+        CodeFileType::React => "⚛",
+        CodeFileType::Ruby => "Rb",
+        CodeFileType::Rust => "Rs",
+        CodeFileType::Scala => "Sc",
+        CodeFileType::Shell => "$",
+        CodeFileType::Solidity => "Sol",
+        CodeFileType::Sql => "SQL",
+        CodeFileType::Svelte => "Sv",
+        CodeFileType::Swift => "Sw",
+        CodeFileType::Toml => "T",
+        CodeFileType::Typescript => "TS",
+        CodeFileType::Vue => "V",
+        CodeFileType::Wasm => "Wa",
+        CodeFileType::Xml => "XML",
+        CodeFileType::Yaml => "Y",
+        CodeFileType::Zig => "Zig",
+    }
+}
+
+fn file_type_color(kind: FileType, cx: &App) -> crate::units::u167a::foundation::gpui::Rgba {
+    let p = cx.theme().palette;
+    match kind {
+        FileType::Detailed(kind) => detailed_file_color(kind),
+        FileType::Code | FileType::Html | FileType::Markdown => p.static_deepseek_500,
+        FileType::Excel => p.static_green_500,
+        FileType::Folder => p.static_amber_400,
+        FileType::Image | FileType::Video => crate::units::u167a::foundation::gpui::rgb(0x8b76f6),
+        FileType::Pdf => p.static_red_600,
+        FileType::Ppt => p.static_amber_500,
+        FileType::Word => p.static_deepseek_450,
+        FileType::Other => p.static_neutral_bluish_300,
+    }
+}
+
+fn file_type_icon(path: &str, size: f32, cx: &App) -> AnyElement {
     let kind = classify_file_type(path);
+    let color = file_type_color(kind, cx);
+    if let FileType::Detailed(detailed) = kind {
+        return div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(size))
+            .rounded(px(size * 4.0 / 20.0))
+            .bg(color)
+            .text_color(crate::units::u167a::foundation::gpui::rgb(0xffffff))
+            .font_weight(crate::units::u167a::foundation::gpui::FontWeight::BOLD)
+            .text_size(px(size * 0.34))
+            .line_height(px(size * 0.5))
+            .child(detailed_file_label(detailed))
+            .into_any_element();
+    }
     let glyph = match kind {
         FileType::Code | FileType::Html | FileType::Markdown => "code-outline",
         FileType::Folder => "folder-close",
         _ => "deliver-doc",
     };
-    icon(glyph).size(size).color(file_type_color(kind, cx))
+    icon(glyph).size(size).color(color).into_any_element()
 }
 
 fn count_pair(added: i64, deleted: i64, locale: Locale, cx: &App) -> AnyElement {
@@ -275,6 +436,9 @@ pub struct ChangedFilesCard {
     expanded: bool,
     preview_index: Option<usize>,
     preview_generation: u64,
+    preview_entity: Option<Entity<FileDiffView>>,
+    preview_entity_index: Option<usize>,
+    header_hovered: bool,
     open_review: OpenReview,
     load_diff: LoadChangesDiff,
     diff_state: DiffStateAt,
@@ -298,6 +462,9 @@ impl ChangedFilesCard {
             expanded: false,
             preview_index: None,
             preview_generation: 0,
+            preview_entity: None,
+            preview_entity_index: None,
+            header_hovered: false,
             open_review,
             load_diff,
             diff_state,
@@ -326,6 +493,13 @@ impl ChangedFilesCard {
     fn cancel_preview(&mut self, cx: &mut Context<Self>) {
         self.preview_generation = self.preview_generation.wrapping_add(1);
         if self.preview_index.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    fn set_header_hovered(&mut self, hovered: bool, cx: &mut Context<Self>) {
+        if self.header_hovered != hovered {
+            self.header_hovered = hovered;
             cx.notify();
         }
     }
@@ -420,20 +594,28 @@ impl Render for ChangedFilesCard {
                             .line_height(px(16.0))
                             .font_family(ty.code_family.clone())
                             .text_color(p.alias_label_tertiary)
-                            .child(stat),
+                            .child(if self.header_hovered {
+                                div()
+                                    .child(locales::message(locale, "presented.preview"))
+                                    .into_any_element()
+                            } else {
+                                stat
+                            }),
                     ),
             )
             .on_click(move |_, window, cx| open_review(0, window, cx));
-        if single.is_some() {
-            header = header.on_hover(cx.listener(|this, over: &bool, window, cx| {
+        let single_header = single.is_some();
+        header = header.on_hover(cx.listener(move |this, over: &bool, window, cx| {
+            this.set_header_hovered(*over, cx);
+            if single_header {
                 if *over {
                     this.arm_preview(0, cx);
                 } else {
                     this.cancel_preview(cx);
                 }
-                let _ = window;
-            }));
-        }
+            }
+            let _ = window;
+        }));
         let mut card = div()
             .relative()
             .flex()
@@ -549,9 +731,25 @@ impl Render for ChangedFilesCard {
                 let seq = self.seq;
                 Rc::new(move |_, _| load(seq, index))
             };
-            let preview_entity = cx.new(|_| {
-                FileDiffView::new(state, false, false, retry, locale, self.highlighter.clone())
-            });
+            if self.preview_entity_index != Some(index) || self.preview_entity.is_none() {
+                self.preview_entity = Some(cx.new(|_| {
+                    FileDiffView::new(
+                        state.clone(),
+                        false,
+                        false,
+                        retry,
+                        locale,
+                        self.highlighter.clone(),
+                    )
+                }));
+                self.preview_entity_index = Some(index);
+            }
+            let preview_entity = self
+                .preview_entity
+                .as_ref()
+                .expect("preview entity initialized")
+                .clone();
+            preview_entity.update(cx, |view, cx| view.set_state(state, cx));
             let mut preview = div()
                 .id("changed-file-hover-preview")
                 .absolute()
@@ -606,35 +804,31 @@ fn card_description(description: Option<&str>, fallback: String) -> String {
     let Some(description) = description else {
         return fallback;
     };
-    let mut text = description.trim_end().to_owned();
-    loop {
-        let (close, open) = if text.ends_with(')') {
-            (')', '(')
-        } else if text.ends_with('）') {
-            ('）', '（')
-        } else {
-            break;
+    let mut text = description.to_owned();
+    for (open, close) in [('(', ')'), ('（', '）')] {
+        let end = text.trim_end();
+        let Some(close_at) = end.rfind(close) else {
+            continue;
         };
-        let mut depth = 0usize;
-        let mut open_at = None;
-        for (at, ch) in text.char_indices().rev() {
-            if ch == close {
-                depth += 1;
-            } else if ch == open {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    open_at = Some(at);
-                    break;
-                }
-            }
+        if close_at != end.len() - close.len_utf8() {
+            continue;
         }
-        let Some(at) = open_at else { break };
-        text = text[..at].trim_end().to_owned();
+        let before_close = &end[..close_at];
+        let Some(open_at) = before_close.rfind(open) else {
+            continue;
+        };
+        let inside = &before_close[open_at + open.len_utf8()..];
+        if inside.contains(open) || inside.contains(close) {
+            continue;
+        }
+        text = before_close[..open_at].trim_end().to_owned();
+        break;
     }
-    if text.trim().is_empty() {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
         fallback
     } else {
-        text.trim().to_owned()
+        trimmed.to_owned()
     }
 }
 
@@ -646,7 +840,9 @@ pub struct DeliveredFilesCard {
     pub phases: std::collections::HashMap<String, PresentedOpenPhase>,
     pub locale: Locale,
     expanded: bool,
+    hovered_file: Option<(i64, i64)>,
     open_preview: OpenPreview,
+    reload_host: Option<ReloadPresentedHost>,
     render_actions: Option<RenderFileActions>,
 }
 
@@ -669,9 +865,16 @@ impl DeliveredFilesCard {
             phases,
             locale,
             expanded: false,
+            hovered_file: None,
             open_preview,
+            reload_host: None,
             render_actions,
         }
+    }
+
+    pub fn with_reload_host(mut self, reload: Option<ReloadPresentedHost>) -> Self {
+        self.reload_host = reload;
+        self
     }
 }
 
@@ -698,16 +901,19 @@ impl Render for DeliveredFilesCard {
                     .line_height(px(18.0))
                     .text_color(p.alias_label_secondary)
                     .child(locales::message(locale, "presented.hostError"))
-                    .child(
-                        div()
-                            .id("presented-host-retry")
-                            .px(px(10.0))
-                            .py(px(3.0))
-                            .rounded(px(8.0))
-                            .bg(p.alias_interactive_bg_hover)
-                            .cursor_pointer()
-                            .child(locales::message(locale, "presented.retry")),
-                    ),
+                    .when_some(self.reload_host.clone(), |row, reload| {
+                        row.child(
+                            div()
+                                .id("presented-host-retry")
+                                .px(px(10.0))
+                                .py(px(3.0))
+                                .rounded(px(8.0))
+                                .bg(p.alias_interactive_bg_hover)
+                                .cursor_pointer()
+                                .child(locales::message(locale, "presented.retry"))
+                                .on_click(move |_, window, cx| reload(window, cx)),
+                        )
+                    }),
             );
         } else if matches!(&self.host, PresentedHostState::Host(host) if !host.available) {
             root = root.child(
@@ -777,7 +983,25 @@ impl Render for DeliveredFilesCard {
                         | PresentedOpenPhase::NativeUnavailable
                 )
             );
-            let mut card = div()
+            let actions_el = self.render_actions.as_ref().map(|render_actions| {
+                let owner = super::review::FileActionOwner {
+                    action_url: url,
+                    available: matches!(&self.host, PresentedHostState::Host(host) if host.available),
+                    pending: matches!(
+                        phase,
+                        Some(PresentedOpenPhase::Opening | PresentedOpenPhase::Revealing)
+                    ),
+                };
+                render_actions(owner, _window, cx)
+            });
+            let hovered = self.hovered_file == Some((file.seq, file.index));
+            let description_text = if phase.is_none() && hovered {
+                locales::message(locale, "presented.preview").to_owned()
+            } else {
+                status
+            };
+            let file_key = (file.seq, file.index);
+            let card = div()
                 .id(("presented-file", (file.seq * 1_000_000 + file.index) as u64))
                 .relative()
                 .flex()
@@ -838,24 +1062,24 @@ impl Render for DeliveredFilesCard {
                                         .text_size(px(10.0))
                                         .line_height(px(16.0))
                                         .text_color(if error { p.alias_state_error_primary } else { p.alias_label_tertiary })
-                                        .child(status),
+                                        .child(description_text),
                                 ),
-                        ),
+                        )
+                        .when_some(actions_el, |body, actions| {
+                            body.child(div().flex_none().child(actions))
+                        }),
                 )
+                .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                    let next = if *over { Some(file_key) } else { None };
+                    if this.hovered_file != next {
+                        this.hovered_file = next;
+                        cx.notify();
+                    }
+                }))
                 .on_click(move |_, window, cx| open_preview(preview_path.clone(), window, cx));
-            if let Some(render_actions) = &self.render_actions {
-                let owner = super::review::FileActionOwner {
-                    action_url: url,
-                    available: matches!(&self.host, PresentedHostState::Host(host) if host.available),
-                    pending: matches!(
-                        phase,
-                        Some(PresentedOpenPhase::Opening | PresentedOpenPhase::Revealing)
-                    ),
-                };
-                let actions = render_actions(owner, _window, cx);
-                card = card.child(actions);
-            }
-            let _ = resolved;
+            let tooltip_path: SharedString = resolved.clone().into();
+            let card =
+                card.tooltip(move |_, cx| cx.new(|_| TextTooltip(tooltip_path.clone())).into());
             grid = grid.child(card);
         }
         root = root.child(grid);
@@ -937,7 +1161,30 @@ mod tests {
         assert_eq!(classify_file_type("x/book.xlsx"), FileType::Excel);
         assert_eq!(classify_file_type("x/page.HTM"), FileType::Html);
         assert_eq!(classify_file_type("x/photo.heic"), FileType::Image);
-        assert_eq!(classify_file_type("x/main.rs"), FileType::Code);
+        assert_eq!(
+            classify_file_type("x/main.rs"),
+            FileType::Detailed(CodeFileType::Rust)
+        );
+        assert_eq!(
+            classify_file_type("x/index.tsx"),
+            FileType::Detailed(CodeFileType::React)
+        );
+        assert_eq!(
+            classify_file_type("x/app.component.ts"),
+            FileType::Detailed(CodeFileType::Angular)
+        );
+        assert_eq!(
+            classify_file_type("x/Dockerfile.web"),
+            FileType::Detailed(CodeFileType::Docker)
+        );
+        assert_eq!(
+            classify_file_type(".env.production"),
+            FileType::Detailed(CodeFileType::Env)
+        );
+        assert_eq!(
+            classify_file_type("x/package.json"),
+            FileType::Detailed(CodeFileType::Node)
+        );
         assert_eq!(classify_file_type("x/unknown"), FileType::Other);
     }
 
@@ -949,5 +1196,13 @@ mod tests {
         );
         assert_eq!(card_description(Some("（中文）"), "PDF".into()), "PDF");
         assert_eq!(card_description(None, "PDF".into()), "PDF");
+        assert_eq!(
+            card_description(Some("Report (a) (final)"), "PDF".into()),
+            "Report (a)"
+        );
+        assert_eq!(
+            card_description(Some("季度总结（PDF）"), "PDF".into()),
+            "季度总结"
+        );
     }
 }
