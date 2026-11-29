@@ -19,8 +19,7 @@ use dsh_client_ui_agent_preset::browser_model::{
 use dsh_client_ui_core::chat::browser_transcript::{
     BrowserAssistantRow, BrowserChatRow, BrowserSurfaceRow, BrowserToolPhase, BrowserToolRow,
     BrowserTranscriptBudget, BrowserTranscriptProjection, BrowserTurnEndKind, BrowserTurnUsage,
-    browser_branch_at, browser_running_status_label, browser_turn_status_content,
-    project_browser_transcript,
+    browser_running_status_label, browser_turn_status_content, project_browser_transcript,
 };
 use dsh_client_ui_core::chat::format::{
     format_cache_hit_percent, format_exact_tokens, format_tokens,
@@ -952,6 +951,7 @@ struct SessionRow {
     updated_at: u64,
     parent_session_id: Option<String>,
     origin_subagent: bool,
+    agent_preset: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2526,6 +2526,7 @@ struct ShellState {
     session_panel_open: RwSignal<bool>,
     session_panel_overlay: RwSignal<bool>,
     session_stats_baseline: RwSignal<Option<(i64, BrowserSessionStats)>>,
+    session_token_baseline: RwSignal<Option<(i64, BrowserTurnUsage)>>,
     session_model_baseline: RwSignal<Option<(i64, BrowserModelSelection)>>,
     optimistic_model_selection: RwSignal<Option<BrowserModelSelection>>,
     session_working_directory: RwSignal<Option<(i64, String)>>,
@@ -3038,6 +3039,10 @@ fn parse_session_rows(value: &Value) -> Vec<SessionRow> {
                 .and_then(Value::as_str)
                 .map(str::to_owned),
             origin_subagent: item.get("origin").and_then(Value::as_str) == Some("subagent"),
+            agent_preset: values
+                .and_then(|values| values.get("agentPreset"))
+                .and_then(Value::as_str)
+                .map(str::to_owned),
         });
     }
     rows
@@ -3675,6 +3680,76 @@ fn browser_decode_speed_label(stats: BrowserSessionStats, locale: &str) -> Optio
     ))
 }
 
+fn merge_browser_usage(total: &mut BrowserTurnUsage, usage: &BrowserTurnUsage) {
+    total.total_tokens = total.total_tokens.saturating_add(usage.total_tokens);
+    total.input_tokens = total.input_tokens.saturating_add(usage.input_tokens);
+    total.output_tokens = total.output_tokens.saturating_add(usage.output_tokens);
+    total.uncached_input_tokens = total
+        .uncached_input_tokens
+        .saturating_add(usage.uncached_input_tokens);
+    if let Some(value) = usage.cache_read_tokens {
+        total.cache_read_tokens = Some(
+            total
+                .cache_read_tokens
+                .unwrap_or_default()
+                .saturating_add(value),
+        );
+    }
+    if let Some(value) = usage.cache_write_tokens {
+        total.cache_write_tokens = Some(
+            total
+                .cache_write_tokens
+                .unwrap_or_default()
+                .saturating_add(value),
+        );
+    }
+    if let Some(value) = usage.reasoning_tokens {
+        total.reasoning_tokens = Some(
+            total
+                .reasoning_tokens
+                .unwrap_or_default()
+                .saturating_add(value),
+        );
+    }
+    for route in &usage.routes {
+        if !total.routes.contains(route) {
+            total.routes.push(route.clone());
+        }
+    }
+}
+
+fn current_browser_token_usage(state: ShellState) -> Option<BrowserTurnUsage> {
+    let (as_of, mut usage) = state
+        .session_token_baseline
+        .get()
+        .unwrap_or((i64::MIN, BrowserTurnUsage::default()));
+    let mut found = state.session_token_baseline.get().is_some();
+    for event in state
+        .transcript_events
+        .get()
+        .iter()
+        .filter(|event| event.seq > as_of && event.event_type == "assistant/message")
+    {
+        if let Some(step_usage) =
+            BrowserTurnUsage::from_value(event.data.get("usage").unwrap_or(&Value::Null))
+        {
+            merge_browser_usage(&mut usage, &step_usage);
+            found = true;
+        }
+    }
+    if !found {
+        for row in state.browser_transcript.get().rows {
+            if let BrowserChatRow::Assistant(row) = row
+                && let Some(step_usage) = row.usage
+            {
+                merge_browser_usage(&mut usage, &step_usage);
+                found = true;
+            }
+        }
+    }
+    found.then_some(usage)
+}
+
 fn parse_browser_model_selection(value: &Value) -> Option<BrowserModelSelection> {
     Some(BrowserModelSelection {
         provider: value.get("provider")?.as_str()?.to_owned(),
@@ -3760,6 +3835,16 @@ fn capture_snapshot_chrome_projection(state: ShellState, frame: &SessionFollowFr
             .and_then(Value::as_i64)
             .unwrap_or(i64::MIN);
         state.session_stats_baseline.set(Some((as_of, stats)));
+    }
+    if let Some(usage) = values
+        .get("tokenUsage")
+        .and_then(BrowserTurnUsage::from_value)
+    {
+        let as_of = projections
+            .get("asOfSeq")
+            .and_then(Value::as_i64)
+            .unwrap_or(i64::MIN);
+        state.session_token_baseline.set(Some((as_of, usage)));
     }
     if let Some(working_directory) = values
         .get("workingDirectory")
@@ -4291,6 +4376,7 @@ fn current_session_running(state: ShellState) -> bool {
 }
 fn clear_session_transcript(state: ShellState) {
     state.session_stats_baseline.set(None);
+    state.session_token_baseline.set(None);
     state.session_model_baseline.set(None);
     state.optimistic_model_selection.set(None);
     state.session_working_directory.set(None);
@@ -6418,6 +6504,7 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
               updated_at: 0,
               parent_session_id: None,
               origin_subagent: false,
+              agent_preset: None,
             });
           }
           let draft_row = draft_active.then(|| {
@@ -8664,6 +8751,7 @@ fn BrowserMessageActions(
     locale: Locale,
     #[prop(optional_no_strip)] sequence: Option<i64>,
     #[prop(optional_no_strip)] branch: Option<(i64, bool)>,
+    #[prop(optional_no_strip)] usage: Option<BrowserTurnUsage>,
 ) -> impl IntoView {
     let copied = RwSignal::new(false);
     let copy_pending = RwSignal::new(false);
@@ -8706,7 +8794,7 @@ fn BrowserMessageActions(
                     }
                 >{fork_icon(16)}</button>
             })}
-            {assistant.then(|| view! { <span class="mia-endInfo"><span class="mia-time mia-timeEnd">{time.clone()}</span></span> })}
+            {assistant.then(|| view! { <span class="mia-endInfo">{usage.map(|usage| view! { <BrowserUsagePanel usage=usage locale=locale/> })}<span class="mia-time mia-timeEnd">{time.clone()}</span></span> })}
         </div>
     }
 }
@@ -9711,6 +9799,77 @@ fn WorkspaceChangesCard(
     }
 }
 
+#[derive(Clone)]
+struct BrowserTurnTailData {
+    text: String,
+    time_ms: i64,
+    sequence: i64,
+    usage: Option<BrowserTurnUsage>,
+    ends_with_response: bool,
+}
+
+fn browser_turn_tail_data(state: ShellState, turn: u64) -> Option<BrowserTurnTailData> {
+    let durable = state.browser_transcript.get().rows;
+    let live = live_browser_rows(&state.transcript_rows.get());
+    let mut final_row: Option<BrowserAssistantRow> = None;
+    let mut usage = BrowserTurnUsage::default();
+    let mut has_usage = false;
+    for row in durable.iter().chain(live.iter()) {
+        let BrowserChatRow::Assistant(row) = row else {
+            continue;
+        };
+        if row.turn != turn {
+            continue;
+        }
+        if !row.streaming {
+            final_row = Some(row.clone());
+        }
+        if let Some(step_usage) = &row.usage {
+            merge_browser_usage(&mut usage, step_usage);
+            has_usage = true;
+        }
+    }
+    let row = final_row?;
+    Some(BrowserTurnTailData {
+        ends_with_response: !row.text.trim().is_empty(),
+        text: row.text,
+        time_ms: row.time_ms,
+        sequence: row.seq as i64,
+        usage: has_usage.then_some(usage),
+    })
+}
+
+#[component]
+fn BrowserTurnPlanCards(
+    state: ShellState,
+    turn_plans: Vec<(String, String, String)>,
+) -> impl IntoView {
+    let locale_code = state.locale.get();
+    view! {
+        <div class="plc-cards" data-plan-artifacts>
+            {turn_plans.into_iter().map(|(call_id, title, markdown)| {
+                let aria = copy_value(&locale_code, "plan:preview.openNamed").replace("{title}", &title);
+                let open = {
+                    let call_id = call_id.clone();
+                    let title = title.clone();
+                    let markdown = markdown.clone();
+                    move |_| open_plan_preview(state, format!("call:{call_id}"), title.clone(), markdown.clone())
+                };
+                view! {
+                    <button type="button" class="plc-card" data-plan-card=call_id aria-label=aria on:click=open>
+                        <span class="plc-cardIcon">{markdown_file_icon(20)}</span>
+                        <span class="plc-cardDetails">
+                            <span class="plc-cardTitle">{title}</span>
+                            <span class="plc-cardDescription">{copy_value(&locale_code, "plan:preview.document")}</span>
+                        </span>
+                        <span class="plc-cardOpen">{copy_value(&locale_code, "plan:preview.action")}</span>
+                    </button>
+                }
+            }).collect_view()}
+        </div>
+    }
+}
+
 #[component]
 fn BrowserChatRowView(
     state: ShellState,
@@ -9730,13 +9889,8 @@ fn BrowserChatRowView(
         BrowserChatRow::Assistant(row) => {
             let reasoning = row.reasoning.clone();
             let interrupted = row.interrupted;
-            let usage = row.usage.clone();
             let sequence = (!row.streaming).then_some(row.seq as i64);
             let turn = row.turn;
-            let branch_sequence = sequence.filter(|_| !row.text.trim().is_empty());
-            let branch = Memo::new(move |_| branch_sequence.and_then(|seq|
-                state.transcript_events.with(|events| browser_branch_at(events, turn, seq))
-            ));
             view! {
                 <div class="tm-assistantRow" data-key=row.key data-turn=row.turn.to_string() data-step=row.step.to_string()>
                     {(!reasoning.is_empty()).then(|| {
@@ -9774,10 +9928,6 @@ fn BrowserChatRowView(
                     <div class="tm-assistantText"><Markdown source=row.text.clone()/></div>
                     {interrupted.then(|| view! { <span class="tm-stopped">{chat_t(locale, "message.stopped")}</span> })}
                     {sequence.map(|sequence| view! { <WorkspaceChangesCard state=state turn=turn sequence=sequence locale=locale/> })}
-                    <div class="tm-assistantActionRow">{move || {
-                        view! { <BrowserMessageActions state=state text=row.text.clone() time_ms=row.time_ms assistant=true locale=locale sequence=sequence branch=branch.get()/> }
-                    }}</div>
-                    {usage.and_then(|usage| detailed_usage.then(|| view! { <div class="tt-actions"><BrowserUsagePanel usage=usage locale=locale/></div> }))}
                 </div>
             }.into_any()
         }
@@ -9823,8 +9973,11 @@ fn BrowserChatRowView(
             );
             let has_content = row.message_count > 0 || row.tool_call_count > 0 || row.subagent_count > 0;
             let can_collapse = !always_open && has_content;
+            let end_seq = row.seq as i64;
+            let branch_available = row.end_kind != BrowserTurnEndKind::Error;
+            let end_error = row.end_kind == BrowserTurnEndKind::Error;
             view! {
-                <div class="tproc-row" data-key=row.key data-turn=row.turn.to_string()
+                <div class="tproc-row" data-key=row.key data-chat-flow-kind="turn-process" data-turn=row.turn.to_string()
                     data-open=move || !can_collapse || !state.collapsed_turns.get().contains(&turn_key)>
                     <button
                         type="button"
@@ -9876,35 +10029,22 @@ fn BrowserChatRowView(
                     </button>
 
                 </div>
-                // Oracle PlanCards (ui-plan PlanCard.tsx): completed turns surface their
-                // submitted plans in invocation order at the turn tail; each keyboard-
-                // accessible card opens the exact plan through the right-Sidebar seam.
-                {(!turn_plans.is_empty()).then(|| {
-                    let locale_code = state.locale.get();
-                    view! {
-                        <div class="plc-cards" data-plan-artifacts>
-                            {turn_plans.into_iter().map(|(call_id, title, markdown)| {
-                                let aria = copy_value(&locale_code, "plan:preview.openNamed").replace("{title}", &title);
-                                let open = {
-                                    let call_id = call_id.clone();
-                                    let title = title.clone();
-                                    let markdown = markdown.clone();
-                                    move |_| open_plan_preview(state, format!("call:{call_id}"), title.clone(), markdown.clone())
-                                };
-                                view! {
-                                    <button type="button" class="plc-card" data-plan-card=call_id aria-label=aria on:click=open>
-                                        <span class="plc-cardIcon">{markdown_file_icon(20)}</span>
-                                        <span class="plc-cardDetails">
-                                            <span class="plc-cardTitle">{title}</span>
-                                            <span class="plc-cardDescription">{copy_value(&locale_code, "plan:preview.document")}</span>
-                                        </span>
-                                        <span class="plc-cardOpen">{copy_value(&locale_code, "plan:preview.action")}</span>
-                                    </button>
-                                }
-                            }).collect_view()}
-                        </div>
-                    }
-                })}
+                // Oracle PlanCards (ui-plan PlanCard.tsx) are turn-tail slot content,
+                // so they render inside the turn-tail root immediately above its actions.
+                {(!end_error).then(move || {
+                    browser_turn_tail_data(state, turn_key).map(|tail| {
+                        let reveal = if tail.ends_with_response { "always" } else { "hover" };
+                        let usage = detailed_usage.then_some(tail.usage.clone()).flatten();
+                        view! {
+                            <div class="tt-root" data-chat-flow-kind="turn-tail" data-turn-tail=turn_key.to_string() data-actions-reveal=reveal>
+                                {(!turn_plans.is_empty()).then(|| view! { <BrowserTurnPlanCards state=state turn_plans=turn_plans.clone()/> })}
+                                <div class="tt-tailActions">
+                                    <BrowserMessageActions state=state text=tail.text time_ms=tail.time_ms assistant=true locale=locale sequence=Some(tail.sequence) branch=Some((end_seq, branch_available)) usage=usage/>
+                                </div>
+                            </div>
+                        }
+                    })
+                }).flatten()}
             }.into_any()
         }
         BrowserChatRow::Surface(row) => match row.kind.as_str() {
@@ -15332,7 +15472,6 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     };
     view! {
       <div class=if hero { "ib-root ib-hero" } else { "ib-root" }>
-        <div class="ib-dock">{(!hero).then(|| view! { <ActivityStatsPill state=state/> })}</div>
         <div class="ib-card" data-composer-card on:dragover=move |event| event.prevent_default() on:drop=move |event| {
           event.prevent_default();
           if let Some(files) = event.data_transfer().and_then(|data| data.files()) {
@@ -15543,6 +15682,7 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
               }>{move || if state.sending.get() { sending_icon(16).into_any() } else if current_session_running(state) && no_content() { stop_icon(16).into_any() } else { send_icon(16).into_any() }}</button></div>
           </div>
         </div>
+        <div class="ib-dock">{(!hero).then(|| view! { <><ActivityStatsPill state=state/><UsageStatsPill state=state/></> })}</div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
           <h2>{move || if permission_confirmation.get().as_deref() == Some("auto-review") { copy_value(&locale.get(), "permission.access:auto.confirm.title") } else { copy_value(&locale.get(), "permission.access:confirm.title") }}</h2>
           <button type="button" class="dsh-riskClose" aria-label=move || copy_value(&locale.get(), "common:close") on:click=move |_| {
@@ -18741,7 +18881,9 @@ fn ConversationHeader(state: ShellState) -> impl IntoView {
                   </nav>
                   <div class="cr-headerActions" data-conversation-header-actions="">
                     {move || {
-                      let preset = state.selected_preset.get();
+                      let preset = selected_session_row(state)
+                        .and_then(|row| row.agent_preset)
+                        .unwrap_or_else(|| state.selected_preset.get());
                       let locale_now = locale.get();
                       let (name, description) = state.presets.get().into_iter().find(|row| row.id == preset)
                         .map(|row| (
@@ -18816,6 +18958,42 @@ fn SessionEnvironmentPanel(state: ShellState) -> impl IntoView {
           </div>
         }
       })}
+    }
+}
+
+#[component]
+fn UsageStatsPill(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      {move || {
+        let usage = current_browser_token_usage(state)?;
+        let billed_input = usage.uncached_input_tokens
+            .saturating_add(usage.cache_read_tokens.unwrap_or_default())
+            .saturating_add(usage.cache_write_tokens.unwrap_or_default());
+        if billed_input == 0 && usage.output_tokens == 0 {
+          return None;
+        }
+        let compact = state.performance_usage.get() == "compact";
+        let cache_hit = format_cache_hit_percent(usage.cache_read_tokens.unwrap_or_default(), billed_input, 1);
+        let cache_hit_text = cache_hit.map(|percent| copy_value(&locale.get(), "chat:stats.cacheHit").replace("{percent}", &percent));
+        if compact && cache_hit_text.is_none() {
+          return None;
+        }
+        let locale_obj = locale_value(&locale.get());
+        let total = billed_input.saturating_add(usage.output_tokens);
+        let total_text = chat_t_with(locale_obj, "message.turnUsage.count", &[("count", format_tokens(total, locale_obj))]);
+        Some(view! {
+          <span class="st-anchor" data-composer-stat="usage" data-session-stats-usage="">
+            <span class="st-pill" data-stats-pill="usage">
+              {data_icon(14)}
+              <span class="st-label">
+                {if compact { cache_hit_text.clone().unwrap_or_default() } else { total_text }}
+                {(!compact).then(|| cache_hit_text.clone().map(|hit| view! { <span class="st-sep" aria-hidden="true">{"·"}</span>{hit} })).flatten()}
+              </span>
+            </span>
+          </span>
+        })
+      }}
     }
 }
 
@@ -19196,6 +19374,7 @@ fn BrowserApp() -> impl IntoView {
         session_panel_open: RwSignal::new(true),
         session_panel_overlay: RwSignal::new(false),
         session_stats_baseline: RwSignal::new(None),
+        session_token_baseline: RwSignal::new(None),
         session_model_baseline: RwSignal::new(None),
         optimistic_model_selection: RwSignal::new(None),
         session_working_directory: RwSignal::new(None),
