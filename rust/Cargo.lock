@@ -2227,6 +2227,8 @@ dependencies = [
  "dsh-session-session-projection",
  "dsh-ui-prelude",
  "dsh-util-native-command",
+ "dsh-web-web",
+ "dsh-web-web-fetch-http",
  "dsh-workspace-workspace",
  "futures",
  "image",

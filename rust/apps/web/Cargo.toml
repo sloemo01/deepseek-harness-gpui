@@ -43,6 +43,8 @@ dsh-session-session-persistence = { path = "../../crates/session/session-persist
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }
 dsh-util-native-command = { path = "../../crates/util/native-command" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
+dsh-web-web = { path = "../../crates/web/web" }
+dsh-web-web-fetch-http = { path = "../../crates/web/web-fetch-http" }
 dsh-attachment-attachment-local = { path = "../../crates/attachment/attachment-local" }
 dsh-attachment-attachment = { path = "../../crates/attachment/attachment" }
 dsh-interaction-commands = { path = "../../crates/interaction/commands" }

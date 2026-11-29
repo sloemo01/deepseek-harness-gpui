@@ -511,7 +511,10 @@ impl SubagentModelSelectionController {
     }
 
     pub fn toggle_enabled(&mut self) {
-        if !self.accepted.writable || self.saving {
+        if self.accepted.availability != Availability::Ready
+            || !self.accepted.writable
+            || self.saving
+        {
             return;
         }
         self.ensure_draft();
@@ -521,21 +524,34 @@ impl SubagentModelSelectionController {
     }
 
     pub fn toggle_model(&mut self, key: &str) {
-        if !self.accepted.writable || self.saving {
+        if self.accepted.availability != Availability::Ready
+            || !self.accepted.writable
+            || !self.effective_enabled()
+            || self.saving
+        {
             return;
         }
+        let desired = self.desired_routes();
+        let selected: BTreeSet<String> = desired.iter().map(AllowedSubagentModel::key).collect();
+        let Some(candidate) = subagent_model_candidates(
+            &self.catalog_groups,
+            &self.accepted.allowed_models,
+            &selected,
+        )
+        .into_iter()
+        .find(|candidate| candidate.key == key) else {
+            return;
+        };
         self.ensure_draft();
         if let Some(routes) = &mut self.draft_routes {
             if routes.remove(key).is_none() {
-                if let Some((provider, model)) = key.split_once('\0') {
-                    routes.insert(
-                        key.to_string(),
-                        AllowedSubagentModel {
-                            provider: provider.to_string(),
-                            model: model.to_string(),
-                        },
-                    );
-                }
+                routes.insert(
+                    key.to_string(),
+                    AllowedSubagentModel {
+                        provider: candidate.provider,
+                        model: candidate.model,
+                    },
+                );
             }
         }
         self.failed = false;
@@ -1242,8 +1258,12 @@ mod tests {
             }],
             false,
         );
+        ctrl.toggle_model("deepseek\0deepseek-chat");
+        assert!(!ctrl.state().dirty);
+
         ctrl.toggle_enabled();
         ctrl.toggle_model("deepseek\0deepseek-chat");
+        ctrl.toggle_model("spoofed\0unknown-model");
         let st = ctrl.state();
         assert!(st.dirty && !st.invalid && st.enabled);
         assert_eq!(st.candidates.len(), 2);

@@ -296,7 +296,7 @@ pub struct WebSearchCardController {
     web: WebNamespaceSnapshot,
     api: WebApiSnapshot,
     legacy: WebLegacySnapshot,
-    providers: ProviderList,
+    providers: Option<ProviderList>,
     providers_failed: bool,
     credential: CredentialStatus,
 
@@ -340,7 +340,7 @@ impl WebSearchCardController {
     }
 
     pub fn publish_providers(&mut self, providers: ProviderList) {
-        self.providers = providers;
+        self.providers = Some(providers);
         self.providers_failed = false;
     }
 
@@ -361,9 +361,6 @@ impl WebSearchCardController {
     }
 
     pub fn select_provider(&mut self, capability: Capability, provider_id: String) {
-        if self.saving || !self.web.writable {
-            return;
-        }
         match capability {
             Capability::Search => self.draft_search_provider = Some(provider_id),
             Capability::Fetch => self.draft_fetch_provider = Some(provider_id),
@@ -372,9 +369,6 @@ impl WebSearchCardController {
     }
 
     pub fn select_billing(&mut self, capability: Capability, billing: WebBilling) {
-        if self.saving || !self.api.writable {
-            return;
-        }
         match capability {
             Capability::Search => self.draft_search_billing = Some(billing),
             Capability::Fetch => self.draft_fetch_billing = Some(billing),
@@ -383,9 +377,6 @@ impl WebSearchCardController {
     }
 
     pub fn edit(&mut self, field: WebSearchField, text: String) {
-        if self.saving {
-            return;
-        }
         match field {
             WebSearchField::Count => self.draft_count = Some((text, false)),
             WebSearchField::MessagesBaseUrl => self.draft_base_url = Some((text, false)),
@@ -399,9 +390,6 @@ impl WebSearchCardController {
     }
 
     pub fn reset_field(&mut self, field: WebSearchField) {
-        if self.saving {
-            return;
-        }
         match field {
             WebSearchField::Count => {
                 let base = self
@@ -431,9 +419,6 @@ impl WebSearchCardController {
     }
 
     pub fn discard(&mut self) {
-        if self.saving {
-            return;
-        }
         self.draft_search_provider = None;
         self.draft_fetch_provider = None;
         self.draft_count = None;
@@ -443,6 +428,44 @@ impl WebSearchCardController {
         self.draft_max_uses = None;
         self.draft_api_key = None;
         self.failed = false;
+    }
+
+    fn registered(&self, capability: Capability, id: &str) -> bool {
+        let Some(providers) = &self.providers else {
+            return true;
+        };
+        let entries = match capability {
+            Capability::Search => &providers.search,
+            Capability::Fetch => &providers.fetch,
+        };
+        entries.iter().any(|provider| provider.id == id)
+    }
+
+    fn provider_options(&self, capability: Capability, selected: &str) -> Vec<WebProviderOption> {
+        let Some(providers) = &self.providers else {
+            return if selected.is_empty() {
+                Vec::new()
+            } else {
+                vec![WebProviderOption {
+                    id: selected.to_owned(),
+                    title: None,
+                    description: None,
+                    missing: false,
+                }]
+            };
+        };
+        match capability {
+            Capability::Search => order_options(
+                &providers.search,
+                &[PROVIDER_API_SEARCH, PROVIDER_LEGACY_SEARCH],
+                selected,
+            ),
+            Capability::Fetch => order_options(
+                &providers.fetch,
+                &[PROVIDER_LOCAL_FETCH, PROVIDER_API_FETCH],
+                selected,
+            ),
+        }
     }
 
     pub fn state(&self) -> WebSearchCardState {
@@ -459,48 +482,50 @@ impl WebSearchCardController {
             .unwrap_or("")
             .to_string();
 
-        let search_kind = match search_selected.as_str() {
-            "" => WebSearchKind::None,
-            PROVIDER_API_SEARCH => {
-                if self.api.availability == Availability::Ready {
-                    WebSearchKind::DeepSeek
-                } else {
-                    WebSearchKind::Plugin
+        let search_registered = self.registered(Capability::Search, &search_selected);
+        let search_kind = if search_selected.is_empty() || !search_registered {
+            WebSearchKind::None
+        } else {
+            match search_selected.as_str() {
+                PROVIDER_API_SEARCH => {
+                    if self.api.availability == Availability::Ready {
+                        WebSearchKind::DeepSeek
+                    } else {
+                        WebSearchKind::None
+                    }
                 }
-            }
-            PROVIDER_LEGACY_SEARCH => {
-                if self.legacy.availability == Availability::Ready {
-                    WebSearchKind::Legacy
-                } else {
-                    WebSearchKind::Plugin
+                PROVIDER_LEGACY_SEARCH => {
+                    if self.legacy.availability == Availability::Ready {
+                        WebSearchKind::Legacy
+                    } else {
+                        WebSearchKind::None
+                    }
                 }
+                _ if self.providers.is_some() => WebSearchKind::Plugin,
+                _ => WebSearchKind::None,
             }
-            _ => WebSearchKind::Plugin,
         };
 
-        let fetch_kind = match fetch_selected.as_str() {
-            "" => WebFetchKind::None,
-            PROVIDER_LOCAL_FETCH => WebFetchKind::Local,
-            PROVIDER_API_FETCH => {
-                if self.api.availability == Availability::Ready {
-                    WebFetchKind::DeepSeek
-                } else {
-                    WebFetchKind::Plugin
+        let fetch_registered = self.registered(Capability::Fetch, &fetch_selected);
+        let fetch_kind = if fetch_selected.is_empty() || !fetch_registered {
+            WebFetchKind::None
+        } else {
+            match fetch_selected.as_str() {
+                PROVIDER_LOCAL_FETCH => WebFetchKind::Local,
+                PROVIDER_API_FETCH => {
+                    if self.api.availability == Availability::Ready {
+                        WebFetchKind::DeepSeek
+                    } else {
+                        WebFetchKind::None
+                    }
                 }
+                _ if self.providers.is_some() => WebFetchKind::Plugin,
+                _ => WebFetchKind::None,
             }
-            _ => WebFetchKind::Plugin,
         };
 
-        let search_options = order_options(
-            &self.providers.search,
-            &[PROVIDER_API_SEARCH, PROVIDER_LEGACY_SEARCH],
-            &search_selected,
-        );
-        let fetch_options = order_options(
-            &self.providers.fetch,
-            &[PROVIDER_LOCAL_FETCH, PROVIDER_API_FETCH],
-            &fetch_selected,
-        );
+        let search_options = self.provider_options(Capability::Search, &search_selected);
+        let fetch_options = self.provider_options(Capability::Fetch, &fetch_selected);
 
         let count_state = match &self.draft_count {
             None => FieldState {
@@ -679,10 +704,13 @@ impl WebSearchCardController {
             || max_uses_state.dirty
             || key_dirty;
         let invalid = count_state.invalid || max_uses_state.invalid;
+        let writable = self.web.writable
+            && (self.api.availability != Availability::Ready || self.api.writable)
+            && (self.legacy.availability != Availability::Ready || self.legacy.writable);
 
         WebSearchCardState {
             available: self.web.availability == Availability::Ready,
-            writable: self.web.writable,
+            writable,
             dirty,
             invalid,
             saving: self.saving,
@@ -712,7 +740,7 @@ impl WebSearchCardController {
 
     pub fn begin_save(&mut self) -> Option<Vec<SaveMutation>> {
         let st = self.state();
-        if !st.available || !st.dirty || st.invalid || self.saving {
+        if !st.available || !st.writable || !st.dirty || st.invalid || self.saving {
             return None;
         }
         let mut out = Vec::new();
@@ -1481,6 +1509,73 @@ mod tests {
             ]
         );
         assert!(st.search.options.last().unwrap().missing);
+    }
+
+    #[test]
+    fn unread_and_failed_provider_lists_do_not_claim_registration() {
+        let mut ctrl = WebSearchCardController::new(
+            WebNamespaceSnapshot {
+                availability: Availability::Ready,
+                writable: true,
+                revision: Some(1),
+                search_provider: Some("exa".into()),
+                fetch_provider: Some(PROVIDER_LOCAL_FETCH.into()),
+                ..Default::default()
+            },
+            WebApiSnapshot::default(),
+            WebLegacySnapshot::default(),
+        );
+
+        let unread = ctrl.state();
+        assert_eq!(unread.search.options.len(), 1);
+        assert!(!unread.search.options[0].missing);
+        assert_eq!(unread.search.kind, WebSearchKind::None);
+        assert_eq!(unread.fetch.kind, WebFetchKind::Local);
+
+        ctrl.publish_providers(ProviderList::default());
+        let loaded = ctrl.state();
+        assert!(loaded.search.options[0].missing);
+        assert_eq!(loaded.search.kind, WebSearchKind::None);
+        assert!(loaded.fetch.options[0].missing);
+        assert_eq!(loaded.fetch.kind, WebFetchKind::None);
+    }
+
+    #[test]
+    fn served_read_only_child_settings_block_the_shared_save() {
+        let mut ctrl = WebSearchCardController::new(
+            WebNamespaceSnapshot {
+                availability: Availability::Ready,
+                writable: true,
+                revision: Some(1),
+                search_provider: Some(PROVIDER_API_SEARCH.into()),
+                fetch_provider: Some(PROVIDER_API_FETCH.into()),
+                ..Default::default()
+            },
+            WebApiSnapshot {
+                availability: Availability::Ready,
+                writable: false,
+                revision: Some(2),
+                ..Default::default()
+            },
+            WebLegacySnapshot::default(),
+        );
+        ctrl.publish_providers(ProviderList {
+            search: vec![WebProviderInfo {
+                id: PROVIDER_API_SEARCH.into(),
+                title: None,
+                description: None,
+            }],
+            fetch: vec![WebProviderInfo {
+                id: PROVIDER_API_FETCH.into(),
+                title: None,
+                description: None,
+            }],
+        });
+        ctrl.edit(WebSearchField::Count, "8".into());
+        let st = ctrl.state();
+        assert!(st.dirty);
+        assert!(!st.writable);
+        assert!(ctrl.begin_save().is_none());
     }
 
     #[test]

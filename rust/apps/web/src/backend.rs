@@ -104,6 +104,8 @@ use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence
 use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
 use dsh_session_session_projection::units::u038a::{ProjectionEvent, ProjectionSession};
 use dsh_util_native_command::units::u082c::NativeCommandSignal;
+use dsh_web_web::units::u109b::{ProviderRegistration, WebRuntime, WebRuntimeConfig};
+use dsh_web_web_fetch_http::units::u112c::{HttpFetch, Limits as HttpFetchLimits};
 use dsh_workspace_workspace::units::u036b::{
     ArchiveSessionOptions, MemorySessionCatalog, SessionCatalog,
     SessionHeader as WorkspaceSessionHeader, SessionId as WorkspaceSessionId, WorkspaceDomainState,
@@ -770,7 +772,7 @@ pub(crate) struct SettingsBackend {
 }
 
 fn settings_defaults() -> Value {
-    json!({
+    let mut defaults = json!({
         "ui-settings-general": {"welcomeNoticeVersion": null},
         "ui-settings-models": {"credentialOnboarding": null},
         "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": "compact", "developerTools": false},
@@ -783,7 +785,23 @@ fn settings_defaults() -> Value {
         "action-cards": {"enabled": true},
         "session-log-deepseek": {"enabled": false},
         "llm": {"providers": {}},
-    })
+        "agent-loop": {"maxParallelToolCalls": 10},
+        "subagent": {"maxDepth": 1, "maxActiveSubagents": 8},
+        "subagent-model-selection-settings": {"enabled": false, "allowedModels": []},
+        "web": {},
+        "web-deepseek-api": {"count": 10, "searchRequestsPerSecond": 5, "sendOriginalQuestion": true, "searchBilling": "auto", "fetchBilling": "auto"},
+        "web-search-deepseek": {"apiKeyEnv": "DEEPSEEK_API_KEY", "model": "deepseek-v4-flash", "apiVersion": "2023-06-01", "maxTokens": 4096, "maxUses": 5},
+    });
+    let shell = if cfg!(windows) {
+        "pwsh-sandbox"
+    } else {
+        "bash-sandbox"
+    };
+    defaults.as_object_mut().expect("defaults object").insert(
+        shell.to_owned(),
+        json!({"timeoutMs": 120000, "maxTimeoutMs": 600000, "maxOutputBytes": 64000, "maxSpillBytes": 67108864, "graceMs": 3000}),
+    );
+    defaults
 }
 
 fn merge_json(target: &mut Value, patch: Value) {
@@ -1946,6 +1964,18 @@ async fn activate_legacy_tooling(
     })
 }
 
+struct ProviderChangeSubscription {
+    unsubscribe: Option<Box<dyn FnOnce() + Send>>,
+}
+
+impl Drop for ProviderChangeSubscription {
+    fn drop(&mut self) {
+        if let Some(unsubscribe) = self.unsubscribe.take() {
+            unsubscribe();
+        }
+    }
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -1981,9 +2011,12 @@ pub struct BrowserBackend {
     settings: SettingsBackend,
     shortcuts: BrowserShortcutsBackend,
     credentials: CredentialsBackend,
+    web_runtime: Arc<WebRuntime>,
+    web_provider_subscription: SyncMutex<Option<ProviderChangeSubscription>>,
     home: String,
     cwd: String,
     _builtin_tool_registrations: Vec<ToolRegistration>,
+    _web_fetch_registration: ProviderRegistration,
     _legacy_runtime: Option<LegacyToolingRuntime>,
 }
 
@@ -2231,6 +2264,12 @@ impl BrowserBackend {
         } else {
             None
         };
+        let web_runtime = Arc::new(WebRuntime::new(WebRuntimeConfig::default()));
+        let http_fetch = HttpFetch::new(HttpFetchLimits::default())
+            .map_err(|error| format!("{}: {}", error.code, error.message))?;
+        let web_fetch_registration = web_runtime
+            .register_fetch_provider(Arc::new(http_fetch))
+            .map_err(|error| format!("{}: {}", error.code, error.message))?;
         let backend = Arc::new(Self {
             workspace,
             persistence,
@@ -2260,9 +2299,12 @@ impl BrowserBackend {
             settings,
             shortcuts,
             credentials,
+            web_runtime,
+            web_provider_subscription: SyncMutex::new(None),
             home,
             cwd,
             _builtin_tool_registrations: vec![bash_registration],
+            _web_fetch_registration: web_fetch_registration,
             _legacy_runtime: legacy_runtime,
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
@@ -2325,7 +2367,16 @@ impl BrowserBackend {
 
     /// Forward committed settings revisions through the Host's Remote event owner.
     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
-        self.settings.set_event_broker(broker);
+        self.settings.set_event_broker(broker.clone());
+        let unsubscribe = self.web_runtime.on_providers_changed(Arc::new(move || {
+            broker.publish_notification("web/providers-changed", Vec::new());
+        }));
+        *self
+            .web_provider_subscription
+            .lock()
+            .expect("web provider events poisoned") = Some(ProviderChangeSubscription {
+            unsubscribe: Some(Box::new(unsubscribe)),
+        });
     }
 
     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
@@ -2336,6 +2387,12 @@ impl BrowserBackend {
     /// `commands` service: one runtime every command plugin registers into.
     pub fn command_runtime(&self) -> Arc<CommandRuntime> {
         self.command_runtime.clone()
+    }
+
+    /// Live Web provider seam. Plugins register providers here; Remote reads the
+    /// registry on every call rather than caching provider rows in the gateway.
+    pub fn web_runtime(&self) -> Arc<WebRuntime> {
+        self.web_runtime.clone()
     }
 
     /// Stable runtime token for one session id. Tokens are never reused across
@@ -4872,6 +4929,14 @@ pub fn compose_dispatcher_with_backend_and_llm(
         },
     );
 
+    register_unary(&mut dispatcher, "web", "listProviders", vec![], {
+        let web = backend.web_runtime();
+        Arc::new(move |_args, _invocation| {
+            let web = web.clone();
+            Box::pin(async move { encode(web.list_providers()) })
+        })
+    });
+
     register_unary(&mut dispatcher, "llm", "listProviders", vec![], {
         let llm = llm.clone();
         Arc::new(move |_args, _invocation| {
@@ -6969,6 +7034,43 @@ mod tests {
         )
         .await
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn web_list_providers_reads_the_live_provider_registry() {
+        let root = labeled_root("web-providers");
+        let backend = browse_backend(&root, None).await;
+        assert_eq!(backend.web_runtime().list_providers().fetch[0].id, "http");
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let listed = invoke(&dispatcher, "web", "listProviders", json!({}))
+            .await
+            .expect("web/listProviders dispatches");
+        assert_eq!(listed["search"], json!([]));
+        assert_eq!(listed["fetch"][0]["id"], json!("http"));
+
+        let namespaces =
+            settings_controller::SettingsFormsPort::describe_redacted(&backend.settings)
+                .expect("settings describe")
+                .into_iter()
+                .map(|row| row.ns)
+                .collect::<BTreeSet<_>>();
+        let shell_ns = if cfg!(windows) {
+            "pwsh-sandbox"
+        } else {
+            "bash-sandbox"
+        };
+        for ns in [
+            "agent-loop",
+            shell_ns,
+            "subagent",
+            "subagent-model-selection-settings",
+            "web",
+            "web-deepseek-api",
+            "web-search-deepseek",
+        ] {
+            assert!(namespaces.contains(ns), "missing settings namespace {ns}");
+        }
+        let _ = std::fs::remove_dir_all(root);
     }
 
     struct FixtureInventory;

@@ -2049,6 +2049,7 @@ mod tests {
             "terminal/close",
             "llm/listProviders",
             "llm/listConfigurableProviders",
+            "web/listProviders",
             "llm/discoverModels",
             "account/getState",
             "account/startSignIn",
