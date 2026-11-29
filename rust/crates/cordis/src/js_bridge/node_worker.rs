@@ -3694,12 +3694,22 @@ function makeSystemPromptProjection() {
       completeSections.sort(byOrder);
       runtimeContexts.sort(byOrder);
       const blocks = [];
+      const assembledSections = [];
       const assembledContexts = [];
       const toolCallbacks = [...promptCallbacks.values()].map((spec) => spec.tools).filter((tool) => typeof tool === 'function');
       const inputWithContext = { ...input, contexts: contextValues, sections: completeSections, runtimeContexts };
       for (const spec of completeSections) {
         let text = await resolveText(spec.text, inputWithContext);
         text = spec.interpolate === false ? text : interpolate(text, contextValues);
+        assembledSections.push({
+          name: spec.name,
+          order: spec.order,
+          text,
+          interpolate: false,
+          complete: spec.complete,
+          replacement: spec.replacement,
+          retire: spec.retire,
+        });
         if (text.length > 0) blocks.push(text);
       }
       for (const spec of runtimeContexts) {
@@ -3713,7 +3723,7 @@ function makeSystemPromptProjection() {
         const next = callback(tools);
         if (next !== undefined) tools = next;
       }
-      return { text: blocks.join('\n\n'), tools, contexts: assembledContexts, variables: contextValues };
+      return { text: blocks.join('\n\n'), tools, sections: assembledSections, contexts: assembledContexts, variables: contextValues };
     },
     tools(callback) {
       if (typeof callback !== 'function') {
@@ -7016,18 +7026,22 @@ async function handleInvokePreStep(params) {
     // projected there. This fallback is therefore the innermost waterfall
     // callback exactly as the oracle's agent loop constructs it.
     let fallbackMessages = [...(params.fallbackMessages ?? [])];
-    if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')
-        && serviceRegistry.systemPrompt !== undefined) {
+    let promptSections = [];
+    if (serviceRegistry.systemPrompt !== undefined) {
       const assembly = await invocationContext.run(invocation, () => serviceRegistry.systemPrompt.assemble({
         agent,
         session,
         scope: agent,
         signal: controller.signal,
         modelSelection: params.modelSelection,
+        values: { model: params.modelSelection?.model, provider: params.modelSelection?.provider },
       }));
       await appends;
-      const runtime = projectRuntimeContextMessage(session, runtimeContextSectionsFromAssembly(assembly));
-      if (runtime !== undefined) fallbackMessages.push(runtime);
+      promptSections = assembly.sections;
+      if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')) {
+        const runtime = projectRuntimeContextMessage(session, runtimeContextSectionsFromAssembly(assembly));
+        if (runtime !== undefined) fallbackMessages.push(runtime);
+      }
     }
     const fallback = () => ({
       kind: 'enter',
@@ -7047,7 +7061,7 @@ async function handleInvokePreStep(params) {
       // any listener state is serialized back through the decision path.
       session.seq = Math.max(session.seq, session.events.length);
     }
-    return { decision: sanitizeJson(decision), inboxEdits: sanitizeJson(inboxEdits) };
+    return { decision: sanitizeJson(decision), inboxEdits: sanitizeJson(inboxEdits), promptSections: sanitizeJson(promptSections) };
   } finally {
     try {
       await appends;

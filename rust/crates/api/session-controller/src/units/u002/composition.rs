@@ -706,6 +706,8 @@ mod tests {
             r#"
 export const name = 'context-injection-fixture';
 export function apply(ctx) {
+  ctx.systemPrompt.section({ name: 'persona', order: 0, text: 'worker should not override native persona' });
+  ctx.systemPrompt.section({ name: 'fixture-section', order: 1, text: () => 'Worker for {{model}}' });
   ctx.systemPrompt.context({ name: 'fixture-runtime', order: 0, text: 'fixture runtime context' });
   ctx.on('agent/pre-step', async ({ agent, turn, step }, next) => {
     const decision = await next();
@@ -763,6 +765,11 @@ export function apply(ctx) {
                     ctx,
                     None,
                     PromptSection::static_text("persona", 0, "Model: {{provider}}/{{model}}"),
+                )?;
+                self.0.section(
+                    ctx,
+                    None,
+                    PromptSection::static_text("native-section", 2, "Native prompt ending"),
                 )?;
                 Ok(())
             }
@@ -839,6 +846,10 @@ export function apply(ctx) {
             event.kind == "system/message"
                 && event.data.pointer("/message/content/0/text").and_then(Value::as_str)
                     == Some("Model: fixture/fixture-model")
+                && event.data.pointer("/message/content/1/text").and_then(Value::as_str)
+                    == Some("Worker for fixture-model")
+                && event.data.pointer("/message/content/2/text").and_then(Value::as_str)
+                    == Some("Native prompt ending")
         }));
         assert!(
             rows.windows(4).any(|window| {

@@ -24,7 +24,7 @@ use super::u022b::{
 pub mod js_mirror;
 pub mod json_schema;
 
-pub const TOOL_REGISTRATION_SCOPE_SERVICE: &str = "agentPresetRoutingScope";
+pub use dsh_core_scope::units::u041a::PRESET_REGISTRATION_SCOPE_SERVICE as TOOL_REGISTRATION_SCOPE_SERVICE;
 
 pub use json_schema::{
     JsonSchemaError, UNSUPPORTED_SCHEMA, assert_object_json_schema, assert_supported_json_schema,
