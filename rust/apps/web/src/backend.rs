@@ -22,7 +22,7 @@ use dsh_api_gateway::units::u001::gateway::{
 use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
 use dsh_api_gateway::units::u001::types::{
     InvocationDescriptor, InvocationParameterDescriptor, InvocationParameterSource,
-    InvocationReceiver, RemoteMethodMode, TypertCodec, UplinkDescriptor,
+    InvocationReceiver, RemoteMethodMode, StrictCodec, TypertCodec, UplinkDescriptor,
 };
 use dsh_api_remotes::units::u010b::events::{
     EmitEventError, EmitListener, EventListenerDisposer, HostEventRegistry, WaterfallListener,
@@ -585,6 +585,66 @@ fn register_unary(
 ) {
     dispatcher.register(RegisteredRemoteMethod {
         descriptor: descriptor(namespace, method, parameters, false),
+        resources: Vec::new(),
+        handler: Arc::new(UnaryHandler { function }),
+    });
+}
+
+#[derive(Debug)]
+struct RequiredJsonCodec;
+
+impl StrictCodec for RequiredJsonCodec {
+    fn parse(&self, value: Value) -> Result<Value, String> {
+        Ok(value)
+    }
+
+    fn encode(&self, value: Value) -> Result<Value, String> {
+        Ok(value)
+    }
+
+    fn type_symbol(&self) -> &str {
+        "json"
+    }
+}
+
+fn required_descriptor(
+    namespace: &str,
+    method: &str,
+    parameters: Vec<&str>,
+    cancellation: bool,
+) -> InvocationDescriptor {
+    let mut descriptor = descriptor(namespace, method, parameters, false);
+    for parameter in &mut descriptor.parameters {
+        parameter.accepts_undefined = false;
+        parameter.codec = TypertCodec::Strict(Arc::new(RequiredJsonCodec));
+    }
+    descriptor.cancellation = cancellation;
+    descriptor
+}
+
+fn register_unary_required(
+    dispatcher: &mut TypertGatewayDispatcher,
+    namespace: &str,
+    method: &str,
+    parameters: Vec<&str>,
+    function: UnitHandlerFn,
+) {
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor: required_descriptor(namespace, method, parameters, false),
+        resources: Vec::new(),
+        handler: Arc::new(UnaryHandler { function }),
+    });
+}
+
+fn register_unary_required_cancellable(
+    dispatcher: &mut TypertGatewayDispatcher,
+    namespace: &str,
+    method: &str,
+    parameters: Vec<&str>,
+    function: UnitHandlerFn,
+) {
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor: required_descriptor(namespace, method, parameters, true),
         resources: Vec::new(),
         handler: Arc::new(UnaryHandler { function }),
     });
@@ -2079,6 +2139,9 @@ pub struct BrowserBackend {
     /// materialized bundled provider assets.
     skill_store: crate::skills::SharedSkillStore,
     host_event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
+    schedule: Arc<dsh_schedule_schedule::units::u024b::ScheduleService>,
+    schedule_host: Arc<crate::schedule::WebScheduleHostFacade>,
+    _schedule_storage_registration: dsh_storage_storage::units::u034c::BackendRegistration,
     _builtin_tool_registrations: Vec<ToolRegistration>,
     _title_plane: crate::title_plane::TitlePlane,
 }
@@ -2142,6 +2205,7 @@ fn session_event_search_text(event: &EventEnvelope) -> Option<String> {
 impl Drop for BrowserBackend {
     fn drop(&mut self) {
         let runtime = self.runtime.clone();
+        let schedule = self.schedule.clone();
         let prompt_runtime = self
             .session_content_runtime
             .lock()
@@ -2149,6 +2213,7 @@ impl Drop for BrowserBackend {
             .take();
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
             handle.spawn(async move {
+                let _ = schedule.close().await;
                 if let Some(prompt_runtime) = prompt_runtime {
                     prompt_runtime.shutdown().await;
                 }
@@ -2221,6 +2286,7 @@ impl BrowserBackend {
                 }
             }
         }
+        let stored_schedule_headers = stored.clone();
         let catalog = Arc::new(MemorySessionCatalog::new(stored));
         let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
             .map_err(|error| error.to_string())?;
@@ -2381,6 +2447,17 @@ impl BrowserBackend {
         let _ = shared.host.set(composition.host.clone());
         let agent_host = composition.host.clone();
         let command_port = composition.command_port.clone();
+        let schedule_host = Arc::new(crate::schedule::WebScheduleHostFacade::new(
+            agent_host.clone(),
+            command_port.clone(),
+            workspace.clone(),
+            runtime.clone(),
+            catalog.clone(),
+            &stored_schedule_headers,
+            title_plane.service(),
+        ));
+        let (schedule, schedule_storage_registration) =
+            crate::schedule::open_schedule_service(state_root, schedule_host.clone()).await?;
         let session_content_hooks = Arc::new(crate::session_content::SessionContentHooks::new(
             session_cwd_by_scope,
             session_web_url,
@@ -2448,6 +2525,9 @@ impl BrowserBackend {
                 }
             },
             host_event_bus: SyncMutex::new(None),
+            schedule,
+            schedule_host,
+            _schedule_storage_registration: schedule_storage_registration,
             skill_store,
             _builtin_tool_registrations: vec![bash_registration, skill_registration],
             _title_plane: title_plane,
@@ -2474,7 +2554,12 @@ impl BrowserBackend {
     /// forwarded-event allowlist. Backend producers raise host events here;
     /// the registered api-remotes source forwards them onto `$events`.
     pub fn install_host_event_bus(&self, bus: Arc<WebHostEventBus>) {
+        self.schedule_host.install_event_bus(bus.clone());
         *self.host_event_bus.lock().expect("poisoned") = Some(bus);
+    }
+
+    fn schedule_endpoints(&self) -> crate::schedule::ScheduleEndpoints {
+        crate::schedule::ScheduleEndpoints::new(self.schedule.clone())
     }
 
     /// Deployment home directory advertised in the `$events` ready frame.
@@ -5014,6 +5099,112 @@ pub fn compose_dispatcher_with_backend_and_llm(
                     .await
                     .map(|()| json!({}))
                     .map_err(settings_controller_failure)
+            })
+        })
+    });
+
+    register_unary(&mut dispatcher, "schedule", "deliveryLimits", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { backend.schedule_endpoints().delivery_limits() })
+        })
+    });
+    register_unary_required_cancellable(&mut dispatcher, "schedule", "create", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request: dsh_schedule_schedule::units::u024c::types::ScheduleCreateRequest =
+                    decode(&args, 0, "schedule/create request")?;
+                backend
+                    .schedule_endpoints()
+                    .create(
+                        request,
+                        crate::schedule::schedule_cancellation(&invocation.signal),
+                    )
+                    .await
+            })
+        })
+    });
+    register_unary_required(&mut dispatcher, "schedule", "list", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request: dsh_schedule_schedule::units::u024c::types::ScheduleListRequest =
+                    decode(&args, 0, "schedule/list request")?;
+                backend.schedule_endpoints().list(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "schedule", "catalog", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { backend.schedule_endpoints().catalog() })
+        })
+    });
+    register_unary_required(&mut dispatcher, "schedule", "view", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request: dsh_schedule_schedule::units::u024c::types::ScheduleViewRequest =
+                    decode(&args, 0, "schedule/view request")?;
+                backend.schedule_endpoints().view(request)
+            })
+        })
+    });
+    register_unary_required(&mut dispatcher, "schedule", "history", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request: dsh_schedule_schedule::units::u024c::types::ScheduleDeliveryHistoryRequest =
+                    decode(&args, 0, "schedule/history request")?;
+                backend.schedule_endpoints().history(request)
+            })
+        })
+    });
+    register_unary_required_cancellable(&mut dispatcher, "schedule", "run", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request: dsh_schedule_schedule::units::u024c::types::ScheduleRunRequest =
+                    decode(&args, 0, "schedule/run request")?;
+                backend
+                    .schedule_endpoints()
+                    .run(
+                        request,
+                        crate::schedule::schedule_cancellation(&invocation.signal),
+                    )
+                    .await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "schedule", "deleteInactive", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { backend.schedule_endpoints().delete_inactive().await })
+        })
+    });
+    register_unary_required_cancellable(&mut dispatcher, "schedule", "edit", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request: dsh_schedule_schedule::units::u024c::types::ScheduleEditRequest =
+                    decode(&args, 0, "schedule/edit request")?;
+                backend
+                    .schedule_endpoints()
+                    .edit(
+                        request,
+                        crate::schedule::schedule_cancellation(&invocation.signal),
+                    )
+                    .await
             })
         })
     });
