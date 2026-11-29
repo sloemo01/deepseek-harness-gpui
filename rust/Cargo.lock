@@ -2221,6 +2221,7 @@ dependencies = [
  "dsh-core-tools",
  "dsh-credentials-credentials",
  "dsh-credentials-credentials-local",
+ "dsh-feedback-message-feedback",
  "dsh-host",
  "dsh-host-authentication-token",
  "dsh-host-directory-picker-auto",

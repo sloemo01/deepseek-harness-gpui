@@ -4707,6 +4707,29 @@
       "pt": "Crie um plug-in DSH com uma entrada na barra lateral direita."
     }
   },
+  "messageFeedback": {
+    "like": {"en": "Good response", "zh": "好的回答"},
+    "dislike": {"en": "Bad response", "zh": "有问题的回答"},
+    "retract": {"en": "Remove rating", "zh": "取消标记"},
+    "title": {"en": "Submit feedback", "zh": "提交反馈"},
+    "categories": {"en": "Feedback category", "zh": "反馈分类"},
+    "detail": {"en": "Feedback details", "zh": "反馈详情"},
+    "hint": {"en": "Add details to help us improve. Your submission will include the current conversation log.", "zh": "填写详情以帮助我们改进体验，提交内容会包括当前对话的日志"},
+    "task-result": {"en": "Task result", "zh": "任务结果"},
+    "instruction-following": {"en": "Instruction understanding and following", "zh": "指令理解与遵循"},
+    "product-interaction": {"en": "Product features and interaction", "zh": "产品功能与交互"},
+    "service-stability": {"en": "Stability and speed", "zh": "稳定性和速度"},
+    "resource-cost": {"en": "Resource usage and cost", "zh": "资源使用与费用"},
+    "security-privacy-permission": {"en": "Security, privacy, and permissions", "zh": "安全隐私与权限"},
+    "other": {"en": "Other", "zh": "其他"},
+    "recorded": {"en": "Thanks for your feedback", "zh": "感谢你的反馈"},
+    "version-conflict": {"en": "This feedback changed elsewhere; the latest state is shown", "zh": "这条反馈已在别处改动，已显示最新状态"},
+    "note-too-large": {"en": "The description is too long; shorten it and submit again", "zh": "描述太长，请缩短后再提交"},
+    "generic": {"en": "Could not save feedback", "zh": "反馈保存失败"},
+    "close": {"en": "Close", "zh": "关闭"},
+    "submit": {"en": "Submit", "zh": "提交"},
+    "submitting": {"en": "Submitting…", "zh": "正在提交…"}
+  },
   "message": {
     "action.copy": {
       "en": "Copy",

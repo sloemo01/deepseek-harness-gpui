@@ -87,6 +87,10 @@ use dsh_client_ui_session_status::units::u145c::{
     SessionStatusError, SessionStatusService,
 };
 use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
+use dsh_feedback_message_feedback::units::u011a::{
+    DeleteOutcome, FeedbackCategory, FeedbackLogEvent, MessageFeedbackRating, PutOutcome,
+    current_items, plan_delete, plan_put, resolve_note,
+};
 use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
 use dsh_core_tools::units::u022b::{ContentBlock, DefineToolOptions, HarnessError, define_tool};
 use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
@@ -119,7 +123,7 @@ use dsh_workspace_workspace::units::u036b::{
     WorkspaceRegistrySnapshot,
 };
 use futures::stream::{BoxStream, StreamExt};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
@@ -273,6 +277,30 @@ fn session_status_failure(error: SessionStatusError) -> RemoteFailure {
         ),
         SessionStatusError::Unavailable(_) => failure("session-status/unavailable", error.to_string()),
     }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PutFeedbackRequest {
+    session_id: String,
+    message_id: String,
+    rating: MessageFeedbackRating,
+    note: Option<String>,
+    category: Option<FeedbackCategory>,
+    if_version: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DeleteFeedbackRequest {
+    session_id: String,
+    message_id: String,
+    if_version: String,
+}
+
+enum FeedbackMutation {
+    Put(PutFeedbackRequest),
+    Delete(DeleteFeedbackRequest),
 }
 
 fn workspace_failure(error: WorkspaceError) -> RemoteFailure {
@@ -2254,6 +2282,7 @@ pub struct BrowserBackend {
     model_registry: Arc<dyn LlmRegistryFacade>,
     session_event_objects: SyncMutex<HashMap<String, (u64, CoreSessionStatusConnector)>>,
     reading: SessionStatusService,
+    feedback_mutations: AsyncMutex<()>,
     account: AccountBackend,
     settings: SettingsBackend,
     shortcuts: BrowserShortcutsBackend,
@@ -2576,6 +2605,7 @@ impl BrowserBackend {
             model_registry,
             session_event_objects: SyncMutex::new(HashMap::new()),
             reading: SessionStatusService::new(),
+            feedback_mutations: AsyncMutex::new(()),
             account,
             settings,
             shortcuts,
@@ -2895,6 +2925,83 @@ impl BrowserBackend {
         // handles are live for the rest of this host process, and the next boot
         // rediscovers their flushed headers through persistence.
         self.catalog.add_live(workspace_header(header));
+    }
+
+    async fn mutate_message_feedback(
+        &self,
+        mutation: FeedbackMutation,
+    ) -> Result<Value, RemoteFailure> {
+        let (session_id, message_id) = match &mutation {
+            FeedbackMutation::Put(request) => (&request.session_id, &request.message_id),
+            FeedbackMutation::Delete(request) => (&request.session_id, &request.message_id),
+        };
+        let _guard = self.feedback_mutations.lock().await;
+        let id = CoreSessionId::from(session_id.as_str());
+        let session = match self.runtime.materialized_session(&id) {
+            Some(session) => session,
+            None => self.runtime.resume_session(&id).await
+                .map_err(|error| failure("message-feedback/unavailable", error.to_string()))?,
+        };
+        let events = session.events();
+        let feedback = events.iter().filter_map(|event| {
+            let session_id = event.data.get("sessionId")?.as_str()?.to_owned();
+            match event.kind.as_str() {
+                "feedback/message-put" => Some(FeedbackLogEvent::Put {
+                    session_id,
+                    item: serde_json::from_value(event.data.get("item")?.clone()).ok()?,
+                }),
+                "feedback/message-delete" => Some(FeedbackLogEvent::Delete {
+                    session_id,
+                    message_id: event.data.get("messageId")?.as_str()?.to_owned(),
+                }),
+                _ => None,
+            }
+        }).collect::<Vec<_>>();
+        let current = current_items(session_id, &feedback);
+        let existing = current.iter().find(|item| item.message_id == message_id.as_str());
+        let (value, change) = match &mutation {
+            FeedbackMutation::Put(request) => {
+                let note = match resolve_note(request.note.as_deref(), 8192) {
+                    Ok(note) => note,
+                    Err(error) => return Ok(json!({"ok": false, "error": error})),
+                };
+                let target_exists = events.iter().any(|event| {
+                    event.kind == "assistant/message"
+                        && event.data.pointer("/message/id").and_then(Value::as_str) == Some(message_id.as_str())
+                });
+                match plan_put(session_id, target_exists, existing, message_id,
+                    request.rating, note, request.category, request.if_version.as_deref(), now_ms()) {
+                    PutOutcome::Failure(error) => return Ok(json!({"ok": false, "error": error})),
+                    PutOutcome::Unchanged(item) => (json!(item), None),
+                    PutOutcome::Changed { item, event } => (json!(item), Some(event)),
+                }
+            }
+            FeedbackMutation::Delete(request) => match plan_delete(session_id, existing, message_id, &request.if_version) {
+                DeleteOutcome::Failure(error) => return Ok(json!({"ok": false, "error": error})),
+                DeleteOutcome::AbsentNoop => (json!({"absent": true}), None),
+                DeleteOutcome::Deleted(event) => (json!({"absent": true}), Some(event)),
+            },
+        };
+        if let Some(change) = change {
+            let (kind, data) = match change {
+                FeedbackLogEvent::Put { session_id, item } =>
+                    ("feedback/message-put", json!({"sessionId": session_id, "item": item})),
+                FeedbackLogEvent::Delete { session_id, message_id } =>
+                    ("feedback/message-delete", json!({"sessionId": session_id, "messageId": message_id})),
+                FeedbackLogEvent::Other(_) => unreachable!(),
+            };
+            self.observe_live_session(session.clone());
+            session.append(SessionEventInput {
+                kind: kind.into(), data, surface_op: None, source_event_seqs: None,
+                ignorable: None, time: None,
+            }).map_err(|error| failure("message-feedback/unavailable", error.to_string()))?;
+        }
+        let flushed = self.runtime.flush_session(&session).await
+            .map_err(|error| failure("message-feedback/unavailable", error.to_string()))?;
+        if !flushed {
+            return Err(failure("message-feedback/unavailable", "No session persistence writer"));
+        }
+        Ok(json!({"ok": true, "value": value}))
     }
 
     async fn read_session(
@@ -5145,6 +5252,25 @@ pub fn compose_dispatcher_with_backend_and_llm(
         })
     });
 
+    for method in ["put", "delete"] {
+        let backend = backend.clone();
+        register_unary(&mut dispatcher, "messageFeedback", method, vec!["request"],
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    if invocation.peer.principal.kind != dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
+                        return Err(failure("remote-access/denied", "Message feedback requires owner access"));
+                    }
+                    let mutation = if method == "put" {
+                        FeedbackMutation::Put(decode(&args, 0, "feedback request")?)
+                    } else {
+                        FeedbackMutation::Delete(decode(&args, 0, "feedback request")?)
+                    };
+                    backend.mutate_message_feedback(mutation).await
+                })
+            }),
+        );
+    }
     register_stream(&mut dispatcher, "sessionStatus", "follow", vec![], {
         let backend = backend.clone();
         Arc::new(move |_, invocation| {
@@ -5999,6 +6125,39 @@ mod tests {
         }
         broadcast_seqs.sort_unstable();
         assert_eq!(broadcast_seqs, vec![base_len as i64, base_len as i64 + 1]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn message_feedback_mutations_append_to_the_session_log() {
+        let (backend, id, root) = backend_with_session().await;
+        let session = backend.runtime.materialized_session(&CoreSessionId::from(id.as_str())).unwrap();
+        session.append(SessionEventInput {
+            kind: "assistant/message".into(),
+            data: json!({
+                "turn": 1, "step": 1, "stream": [],
+                "message": {"id":"target","role":"assistant","content":[{"type":"text","text":"result"}],
+                    "source":{"kind":"model","provider":"fixture","model":"fixture"}}
+            }),
+            surface_op: Some(json!("append")), source_event_seqs: None, ignorable: None, time: None,
+        }).unwrap();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let request = json!({
+            "request": {"sessionId": id, "messageId": "target", "rating": "positive",
+                "category": "task-result", "note": "useful", "ifVersion": null}
+        });
+        let put = invoke(&dispatcher, "messageFeedback", "put", request.clone()).await.unwrap();
+        assert_eq!(put["ok"], true);
+        assert_eq!(put["value"]["note"], "useful");
+        assert_eq!(session.events().last().unwrap().kind, "feedback/message-put");
+        let conflict = invoke(&dispatcher, "messageFeedback", "put", request).await.unwrap();
+        assert_eq!(conflict["error"]["code"], "version-conflict");
+        let deleted = invoke(&dispatcher, "messageFeedback", "delete", json!({
+            "request": {"sessionId": id, "messageId": "target", "ifVersion": put["value"]["version"]}
+        })).await.unwrap();
+        assert_eq!(deleted["value"]["absent"], true);
+        assert_eq!(session.events().last().unwrap().kind, "feedback/message-delete");
+        drop(dispatcher);
         let _ = std::fs::remove_dir_all(root);
     }
 

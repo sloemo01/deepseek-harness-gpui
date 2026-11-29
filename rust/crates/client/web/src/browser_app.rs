@@ -6947,9 +6947,9 @@ fn BrowserMessageActions(
     time_ms: i64,
     assistant: bool,
     locale: Locale,
+    #[prop(optional_no_strip)] sequence: Option<i64>,
 ) -> impl IntoView {
     let copied = RwSignal::new(false);
-    let rating = RwSignal::new("");
     let copy_text = text.clone();
     let share_label = copy_value(&locale.code(), "message:action.share");
     let time = browser_message_clock(time_ms);
@@ -6966,12 +6966,7 @@ fn BrowserMessageActions(
             {assistant.then(|| {
                 let share_label = share_label.clone();
                 view! { <>
-                    <button type="button" class="mia-action" data-active=move || (rating.get() == "positive").then_some("") aria-label=move || copy_value(&locale.code(), if rating.get() == "positive" { "message:action.likeActive" } else { "message:action.like" }) on:click=move |_| {
-                        rating.set(if rating.get_untracked() == "positive" { "" } else { "positive" });
-                    }>{move || like_icon(16, rating.get() == "positive")}</button>
-                    <button type="button" class="mia-action" data-active=move || (rating.get() == "negative").then_some("") aria-label=move || copy_value(&locale.code(), if rating.get() == "negative" { "message:action.dislikeActive" } else { "message:action.dislike" }) on:click=move |_| {
-                        rating.set(if rating.get_untracked() == "negative" { "" } else { "negative" });
-                    }>{move || dislike_icon(16, rating.get() == "negative")}</button>
+                    {sequence.map(|sequence| view! { <BrowserMessageFeedback state=state locale=locale sequence=sequence/> })}
                     <button type="button" class="mia-action" aria-label=share_label.clone() on:click=move |_| {
                         if let Some(window) = web_sys::window() {
                             let url = window.location().href().unwrap_or_default();
@@ -6983,6 +6978,137 @@ fn BrowserMessageActions(
             })}
             {assistant.then(|| view! { <span class="mia-endInfo"><span class="mia-time mia-timeEnd">{time.clone()}</span></span> })}
         </div>
+    }
+}
+
+fn feedback_message_id(events: &[SessionWireEvent], sequence: i64) -> Option<&str> {
+    events.iter().find(|event| event.seq == sequence && event.event_type == "assistant/message")?
+        .data.pointer("/message/id").and_then(Value::as_str)
+}
+
+fn current_message_feedback<'a>(
+    events: &'a [SessionWireEvent], session_id: &str, message_id: &str,
+) -> Option<&'a Value> {
+    events.iter().rev().find_map(|event| {
+        if event.data.get("sessionId").and_then(Value::as_str) != Some(session_id) {
+            return None;
+        }
+        match event.event_type.as_str() {
+            "feedback/message-put" if event.data.pointer("/item/messageId").and_then(Value::as_str) == Some(message_id) =>
+                Some(event.data.get("item")),
+            "feedback/message-delete" if event.data.get("messageId").and_then(Value::as_str) == Some(message_id) => Some(None),
+            _ => None,
+        }
+    }).flatten()
+}
+
+fn message_feedback_copy(locale: Locale, key: &str) -> String {
+    copy_value(&locale.code(), &format!("messageFeedback:{key}"))
+}
+
+#[component]
+fn BrowserMessageFeedback(state: ShellState, locale: Locale, sequence: i64) -> impl IntoView {
+    let snapshot = Memo::new(move |_| {
+        let session_id = state.session_id.get()?;
+        state.transcript_events.with(|events| {
+            let message_id = feedback_message_id(events, sequence)?;
+            let current = current_message_feedback(events, &session_id, message_id).cloned();
+            Some((session_id, message_id.to_owned(), current))
+        })
+    });
+    let draft = RwSignal::new(None::<(&'static str, String, String, Option<String>)>);
+    let category = RwSignal::new(None::<&'static str>);
+    let note = RwSignal::new(String::new());
+    let pending = RwSignal::new(false);
+    let dialog_error = RwSignal::new(None::<String>);
+    let active = move |rating| snapshot.with(|snapshot| snapshot.as_ref()
+        .and_then(|(_, _, item)| item.as_ref())
+        .and_then(|item| item.get("rating")).and_then(Value::as_str) == Some(rating));
+    let choose = move |rating: &'static str| {
+        let Some((session_id, message_id, existing)) = snapshot.get_untracked() else { return; };
+        let version = existing.as_ref().and_then(|item| item.get("version")).and_then(Value::as_str).map(str::to_owned);
+        if let Some(version) = version.as_ref().filter(|_| active(rating)) {
+            let request = json!({"sessionId": session_id, "messageId": message_id, "ifVersion": version});
+            pending.set(true);
+            wasm_bindgen_futures::spawn_local(async move {
+                let result = unary_call("messageFeedback/delete", json!({"request": request})).await;
+                pending.try_set(false);
+                if !result.ok().is_some_and(|result| result["ok"] == true) {
+                    state.notice.set(Some(message_feedback_copy(locale, "generic")));
+                }
+            });
+        } else {
+            category.set(None);
+            note.set(String::new());
+            dialog_error.set(None);
+            draft.set(Some((rating, session_id, message_id, version)));
+        }
+    };
+    let dismiss = move || {
+        if !pending.get_untracked() { draft.set(None); }
+    };
+    let submit = move |event: web_sys::SubmitEvent| {
+        event.prevent_default();
+        let Some((rating, session_id, message_id, version)) = draft.get_untracked() else { return; };
+        let mut request = json!({"sessionId": session_id, "messageId": message_id, "rating": rating, "ifVersion": version});
+        let detail = note.get_untracked();
+        if !detail.trim().is_empty() { request["note"] = json!(detail); }
+        if let Some(selected) = category.get_untracked() { request["category"] = json!(selected); }
+        pending.set(true);
+        dialog_error.set(None);
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = unary_call("messageFeedback/put", json!({"request": request})).await;
+            pending.try_set(false);
+            match result {
+                Ok(result) if result["ok"] == true => {
+                    draft.try_set(None);
+                    state.notice.set(Some(message_feedback_copy(locale, "recorded")));
+                }
+                result => {
+                    let code = result.as_ref().ok().and_then(|value| value.pointer("/error/code")).and_then(Value::as_str);
+                    let key = match code {
+                        Some("version-conflict") => "version-conflict",
+                        Some("note-too-large") => "note-too-large",
+                        _ => "generic",
+                    };
+                    if key == "version-conflict" {
+                        draft.try_set(None);
+                        state.notice.set(Some(message_feedback_copy(locale, key)));
+                    } else {
+                        dialog_error.try_set(Some(message_feedback_copy(locale, key)));
+                    }
+                }
+            }
+        });
+    };
+    const CATEGORIES: [&str; 7] = [
+        "task-result", "instruction-following", "product-interaction", "service-stability",
+        "resource-cost", "security-privacy-permission", "other",
+    ];
+    view! {
+        <Show when=move || snapshot.with(Option::is_some)>
+            <button type="button" class="mia-action" disabled=move || pending.get() data-active=move || active("positive").then_some("") aria-label=move || message_feedback_copy(locale, if active("positive") { "retract" } else { "like" }) on:click=move |_| choose("positive")>{move || like_icon(16, active("positive"))}</button>
+            <button type="button" class="mia-action" disabled=move || pending.get() data-active=move || active("negative").then_some("") aria-label=move || message_feedback_copy(locale, if active("negative") { "retract" } else { "dislike" }) on:click=move |_| choose("negative")>{move || dislike_icon(16, active("negative"))}</button>
+        </Show>
+        <Show when=move || draft.with(Option::is_some)>
+            <Portal><div class="st-dialogScrim mf-scrim" on:click=move |_| dismiss()>
+                <form class="mf-dialog" role="dialog" aria-modal="true" aria-label=message_feedback_copy(locale, "title") on:submit=submit on:click=move |event| event.stop_propagation() on:keydown=move |event| {
+                    if event.key() == "Escape" { event.stop_propagation(); dismiss(); }
+                }>
+                    <header><h2>{message_feedback_copy(locale, "title")}</h2><button type="button" class="mia-action" autofocus aria-label=message_feedback_copy(locale, "close") on:click=move |_| dismiss()>{close_icon(18)}</button></header>
+                    <div>
+                        <div class="mf-categories" role="group" aria-label=message_feedback_copy(locale, "categories")>
+                            {CATEGORIES.into_iter().map(|id| view! {
+                                <button type="button" class="mf-chip" disabled=move || pending.get() aria-pressed=move || (category.get() == Some(id)).to_string() on:click=move |_| category.update(|current| *current = if *current == Some(id) { None } else { Some(id) })>{message_feedback_copy(locale, id)}</button>
+                            }).collect_view()}
+                        </div>
+                        <textarea class="mf-detail" aria-label=message_feedback_copy(locale, "detail") placeholder=message_feedback_copy(locale, "hint") readonly=move || pending.get() prop:value=move || note.get() on:input=move |event| note.set(event_target_value(&event))></textarea>
+                        {move || dialog_error.get().map(|message| view! { <div role="alert" class="mf-error">{message}</div> })}
+                    </div>
+                    <footer><button type="submit" disabled=move || pending.get()>{move || message_feedback_copy(locale, if pending.get() { "submitting" } else { "submit" })}</button></footer>
+                </form>
+            </div></Portal>
+        </Show>
     }
 }
 
@@ -7336,7 +7462,7 @@ fn BrowserChatRowView(
                     })}
                     <div class="tm-assistantText"><Markdown source=row.text.clone()/></div>
                     {interrupted.then(|| view! { <span class="tm-stopped">{chat_t(locale, "message.stopped")}</span> })}
-                    <div class="tm-assistantActionRow"><BrowserMessageActions state=state text=row.text.clone() time_ms=row.time_ms assistant=true locale=locale/></div>
+                    <div class="tm-assistantActionRow"><BrowserMessageActions state=state text=row.text.clone() time_ms=row.time_ms assistant=true locale=locale sequence=(!row.streaming).then_some(row.seq as i64)/></div>
                     {usage.and_then(|usage| detailed_usage.then(|| view! { <div class="tt-actions"><BrowserUsagePanel usage=usage locale=locale/></div> }))}
                 </div>
             }.into_any()
