@@ -102,7 +102,47 @@ impl PreparedModel for PreparedProfileModel {
     }
 
     fn retry_policy(&self) -> Option<Value> {
-        dsh_prelude::serde_json::to_value(&self.call.retry_policy).ok()
+        // Oracle boundary shape: the retry waterfall validates the untrusted
+        // config shape (`backoff` nested, strict keys, defaults applied), while
+        // `ResolvedRetryPolicy` serializes flat — passing the flat resolved
+        // serialization across the Value boundary always fails validation with
+        // INVALID_RETRY_POLICY. Project back into the oracle config shape here.
+        let policy = &self.call.retry_policy;
+        let (mode, backoff, extras) = match policy {
+            dsh_llm_llm::units::u085b::retry_policy::ResolvedRetryPolicy::Normal {
+                max_retries,
+                retryable_codes,
+                initial_delay_ms,
+                max_delay_ms,
+                jitter_ratio,
+            } => (
+                "normal",
+                (initial_delay_ms, max_delay_ms, jitter_ratio),
+                Some(json!({
+                    "maxRetries": max_retries,
+                    "retryableCodes": retryable_codes,
+                })),
+            ),
+            dsh_llm_llm::units::u085b::retry_policy::ResolvedRetryPolicy::Always {
+                initial_delay_ms,
+                max_delay_ms,
+                jitter_ratio,
+            } => ("always", (initial_delay_ms, max_delay_ms, jitter_ratio), None),
+        };
+        let mut value = json!({
+            "mode": mode,
+            "backoff": {
+                "initialDelayMs": backoff.0,
+                "maxDelayMs": backoff.1,
+                "jitterRatio": backoff.2,
+            },
+        });
+        if let (Some(extras), Some(object)) = (extras, value.as_object_mut()) {
+            for (key, extra) in extras.as_object()? {
+                object.insert(key.clone(), extra.clone());
+            }
+        }
+        Some(value)
     }
 
     fn stream(
