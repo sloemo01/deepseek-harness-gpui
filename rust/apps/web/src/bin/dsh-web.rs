@@ -7,14 +7,13 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
-use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+use dsh_api_gateway::TypertGateway;
 use dsh_app_cli::profile_resolution::{ProfileResolution, install_anchor, prepare_profile_resolution};
 use dsh_app_cli::units::u019a::{
     BootOutcome, LaunchLocation, ProfileInvocation, ProfileRuntime, boot_profile,
     launch_environment, prepare_profile,
 };
 use dsh_app_web::webhost::admission::AdmissionController;
-use dsh_app_web::webhost::remote_events::activate_forwarded_remote_events;
 use dsh_app_web::webhost::{
     WebHostConfig, WebHostState, init_tracing, load_web_assets, serve_until,
     validate_index_asset_links, validate_shell_html,
@@ -34,6 +33,7 @@ use dsh_host_authentication_token::units::u010c::{
     InMemoryCredentialProvider, ProcessOwner,
 };
 use dsh_host_webserver::units::u007c::TlsConfig as WebTlsConfig;
+use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
 
 /// Bounded shell HTML input consumed once during launcher validation.
 const MAX_INDEX_HTML_BYTES: u64 = 1024 * 1024;
@@ -410,7 +410,19 @@ async fn open_profile(config: &WebHostConfig) -> Result<ProfileRuntime, String> 
                 runtime.get::<dsh_core_agent::LiveAgentRegistry>("agents"),
                 runtime.get::<NativeSubagentService>("subagents.runtime"),
             ) {
-                install_agent_plane_bridge(&bridge, (*agents).clone(), subagents, None);
+                if let Some(approval) = runtime.get::<ApprovalService>("approval") {
+                    bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
+                        approval,
+                        (*agents).clone(),
+                    ))));
+                }
+                install_agent_plane_bridge(
+                    &bridge,
+                    (*agents).clone(),
+                    subagents,
+                    None,
+                    runtime.get("sandboxPolicy"),
+                );
             }
             tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");
             Ok(profile)
@@ -452,12 +464,16 @@ async fn serve_profile(
         Some(&profile.booted.runtime),
     )
     .await?;
-    let events = RemoteEventBroker::new(None);
+    let events = profile
+        .booted
+        .runtime
+        .get::<TypertGateway>("typertGateway")
+        .ok_or_else(|| "web profile has no Typert gateway".to_owned())?
+        .remote_event_broker();
     backend.install_settings_event_broker(events.clone());
     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
-    let state = WebHostState::with_admission(config, Some(gateway.clone()), Some(admission))
+    let state = WebHostState::with_admission(config, Some(gateway), Some(admission))
         .map_err(|error| error.to_string())?;
-    let forwarded_events = activate_forwarded_remote_events(gateway).await?;
 
     let server_state = state.clone();
     let server = tokio::spawn(serve_until(server_state, async move {
@@ -465,11 +481,7 @@ async fn serve_profile(
     }));
     let address = match state.lifecycle().ready().await {
         Ok(address) => address,
-        Err(_) => {
-            let failure = pre_readiness_server_failure(server).await;
-            forwarded_events.shutdown().await;
-            return Err(failure);
-        }
+        Err(_) => return Err(pre_readiness_server_failure(server).await),
     };
     let advertised = public_url.unwrap_or_else(|| {
         let protocol = if tls_enabled { "https:" } else { "http:" };
@@ -485,19 +497,16 @@ async fn serve_profile(
     if let Err(error) = projection {
         server.abort();
         let _ = server.await;
-        forwarded_events.shutdown().await;
         return Err(error);
     }
     profile.ready.settle(true);
     println!("dsh web: {advertised}?{query}");
     println!("dsh web: press Ctrl+C to stop");
-    let result = match server.await {
+    match server.await {
         Ok(Ok(())) => Ok(()),
         Ok(Err(error)) => Err(format!("web host failed: {error}")),
         Err(error) => Err(format!("web host task failed to join: {error}")),
-    };
-    forwarded_events.shutdown().await;
-    result
+    }
 }
 
 #[cfg(test)]

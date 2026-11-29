@@ -603,7 +603,13 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             .runtime
             .get::<HarnessCredentialService>("credentials"),
     ) {
-        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents, Some(credentials));
+        install_agent_plane_bridge(
+            &node_bridge,
+            (*agents).clone(),
+            subagents,
+            Some(credentials),
+            booted.runtime.get("sandboxPolicy"),
+        );
     }
     warnings.extend(
         booted

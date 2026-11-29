@@ -533,6 +533,7 @@ mod tests {
         assert!(css.contains(".dsh-button"));
         assert!(css.contains(".dsh-app-frame"));
         assert!(css.contains(".dsh-ap-dialog-scrim{position:fixed"));
+        assert!(css.contains(".dsh-approval-card{overflow:hidden"));
         assert!(css.contains(".dsh-px-bit-0"));
         assert!(css.contains(".dsh-offscreen"));
         assert_eq!(fonts.len(), 3);
