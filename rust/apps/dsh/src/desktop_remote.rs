@@ -955,6 +955,15 @@ pub async fn install_desktop_remote(
         .into_iter()
         .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
     {
+        // Explicit specialized registrations (remote connection, agent
+        // presets, permission catalog) install before this loop and own their
+        // endpoints; the generic gateway proxy only fills the remaining
+        // dispatcher inventory. Skipping rather than erroring keeps endpoint
+        // ownership singular when the dispatcher inventory grows to cover an
+        // endpoint a specialized registration already serves.
+        if router.has_endpoint(&endpoint) {
+            continue;
+        }
         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
             endpoint: endpoint.clone(),
             gateway: gateway.clone(),
