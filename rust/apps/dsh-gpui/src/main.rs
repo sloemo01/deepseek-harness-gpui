@@ -143,9 +143,19 @@ use dsh_client_ui_conversation::units::u121c::{
 };
 use dsh_client_ui_conversation::units::u125b::EnterBehaviorRow;
 use dsh_client_ui_directory_picker_native::units::u134c::LocalDirectoryPicker;
+use dsh_client_ui_dockkit::units::u128a::{
+    DockController, DockControllerOptions, DockMode, FloatRect, OpenContentInput, PaneId, TabId,
+};
 use dsh_client_ui_entry_customization::units::u139c::{
     self as entry_customization, Entry as SidebarMenuEntry, EntryFocusHandles, EntryIconRequest,
     EntryMenuFocusHandles, Region as EntryRegion,
+};
+use dsh_client_ui_goal::units::u141a::{
+    self as goal_ui, ActionOutcome as GoalActionOutcome, ActivationHost as GoalActivationHost,
+    ActivationRead as GoalActivationRead, Command as GoalStripCommand, GoalActions,
+    GoalMutationHost, GoalProjection, GoalRef, GoalStrip, GoalStripGeometry, GoalView,
+    LiveActivation as GoalLiveActivation, RemoteError as GoalRemoteError, SlotSnapshot,
+    Verb as GoalVerb, create_goal_activation_source, goal_dock_model,
 };
 use dsh_client_ui_input_trigger::units::u141b::{GuardTier, TriggerGuard, detect_trigger};
 use dsh_client_ui_model_selection::units::u142b::{
@@ -263,8 +273,8 @@ use dsh_client_ui_sidebar_files::units::u162a::{
 use dsh_client_ui_sidebar_files::units::u162c::default_search_preferences;
 use dsh_client_ui_sidebar_right::units::u161a::{
     SidebarPaneKind, SidebarPaneState, SidebarRightController, SidebarRightLayout,
-    SidebarRightView, SidebarTabState, clamp_floating_position, clamp_split_ratio, close_tab,
-    float_tab, occurrence_key, open_tab, sidebar_copy,
+    SidebarRightView, SidebarSurface, SidebarTabState, clamp_floating_position, clamp_split_ratio,
+    close_tab, float_tab, occurrence_key, open_tab, sidebar_copy,
 };
 use dsh_client_ui_sidebar_terminal::units::u168c::{
     TerminalPhase, TerminalProcessState, TerminalStatus, fit_grid, rename_commit,
@@ -2500,6 +2510,440 @@ impl HostRpcError {
     }
 }
 
+type GoalListeners = Rc<RefCell<Vec<(u64, Rc<dyn Fn()>)>>>;
+type GoalActivationListeners = Rc<RefCell<Vec<(u64, Rc<dyn Fn(Option<GoalLiveActivation>)>)>>>;
+
+/// Fanout owner behind the ui-goal activation source. The object layer already
+/// publishes projection/running facts inside GPUI effects; this small bus only
+/// preserves the source's exact subscription contract without adding a second
+/// session store.
+struct GoalActivationBus {
+    next: Cell<u64>,
+    projection: GoalListeners,
+    running: GoalListeners,
+    activation: GoalActivationListeners,
+    reset: GoalListeners,
+}
+
+impl GoalActivationBus {
+    fn new() -> Self {
+        Self {
+            next: Cell::new(0),
+            projection: Rc::new(RefCell::new(Vec::new())),
+            running: Rc::new(RefCell::new(Vec::new())),
+            activation: Rc::new(RefCell::new(Vec::new())),
+            reset: Rc::new(RefCell::new(Vec::new())),
+        }
+    }
+
+    fn subscribe_plain(
+        &self,
+        listeners: &GoalListeners,
+        listener: Rc<dyn Fn()>,
+    ) -> Box<dyn FnOnce()> {
+        let key = self.next.get();
+        self.next.set(key + 1);
+        listeners.borrow_mut().push((key, listener));
+        let listeners = listeners.clone();
+        Box::new(move || {
+            listeners.borrow_mut().retain(|(id, _)| *id != key);
+        })
+    }
+
+    fn notify_plain(listeners: &GoalListeners) {
+        let listeners = listeners.borrow().clone();
+        for (_, listener) in listeners {
+            listener();
+        }
+    }
+
+    fn notify_projection(&self) {
+        Self::notify_plain(&self.projection);
+    }
+
+    fn notify_running(&self) {
+        Self::notify_plain(&self.running);
+    }
+
+    fn notify_reset(&self) {
+        Self::notify_plain(&self.reset);
+    }
+
+    fn notify_activation(&self, activation: Option<GoalLiveActivation>) {
+        let listeners = self.activation.borrow().clone();
+        for (_, listener) in listeners {
+            listener(activation.clone());
+        }
+    }
+}
+
+struct NativeGoalActivationHost {
+    projection: Rc<RefCell<Option<GoalProjection>>>,
+    running: Rc<Cell<bool>>,
+    bus: Rc<GoalActivationBus>,
+    bridge: HostBridge,
+    session_id: Rc<RefCell<String>>,
+    executor: gpui::ForegroundExecutor,
+}
+
+impl GoalActivationHost for NativeGoalActivationHost {
+    fn projection(&self) -> Option<GoalProjection> {
+        self.projection.borrow().clone()
+    }
+
+    fn running(&self) -> bool {
+        self.running.get()
+    }
+
+    fn subscribe_projection(&self, listener: Rc<dyn Fn()>) -> Box<dyn FnOnce()> {
+        self.bus.subscribe_plain(&self.bus.projection, listener)
+    }
+
+    fn subscribe_running(&self, listener: Rc<dyn Fn()>) -> Box<dyn FnOnce()> {
+        self.bus.subscribe_plain(&self.bus.running, listener)
+    }
+
+    fn subscribe_activation(
+        &self,
+        listener: Rc<dyn Fn(Option<GoalLiveActivation>)>,
+    ) -> Box<dyn FnOnce()> {
+        let key = self.bus.next.get();
+        self.bus.next.set(key + 1);
+        self.bus.activation.borrow_mut().push((key, listener));
+        let listeners = self.bus.activation.clone();
+        Box::new(move || {
+            listeners.borrow_mut().retain(|(id, _)| *id != key);
+        })
+    }
+
+    fn subscribe_reset(&self, listener: Rc<dyn Fn()>) -> Box<dyn FnOnce()> {
+        self.bus.subscribe_plain(&self.bus.reset, listener)
+    }
+
+    fn read_goal(&self) -> LocalBoxFuture<'static, GoalActivationRead> {
+        let session_id = self.session_id.borrow().clone();
+        let read = self.bridge.rpc_local_object(
+            "goals/get",
+            json!({
+                "agentId": session_id,
+            }),
+        );
+        async move {
+            match read.await {
+                Ok(value) if value.is_null() => GoalActivationRead::Succeeded(None),
+                Ok(value) => match serde_json::from_value::<GoalView>(value) {
+                    Ok(goal) => GoalActivationRead::Succeeded(Some(goal)),
+                    Err(error) => GoalActivationRead::Rejected(format!(
+                        "goals/get returned an invalid goal view: {error}"
+                    )),
+                },
+                Err(error)
+                    if error.code.starts_with("transport/")
+                        || error.code.starts_with("gateway/") =>
+                {
+                    GoalActivationRead::Rejected(error.message)
+                }
+                Err(error) => GoalActivationRead::RemoteFailure {
+                    code: error.code,
+                    message: error.message,
+                },
+            }
+        }
+        .boxed_local()
+    }
+
+    fn spawn(&self, task: LocalBoxFuture<'static, ()>) {
+        self.executor.spawn(task).detach();
+    }
+
+    fn warn_read_failure(&self, error: &str) {
+        eprintln!("[ui-goal] goal activation read failed: {error}");
+    }
+}
+
+struct NativeGoalMutationHost {
+    current_ref: Rc<RefCell<Option<GoalRef>>>,
+    bridge: HostBridge,
+    session_id: Rc<RefCell<String>>,
+}
+
+impl NativeGoalMutationHost {
+    fn call(
+        &self,
+        method: &'static str,
+        reference: GoalRef,
+        request: Option<Value>,
+    ) -> LocalBoxFuture<'static, GoalActionOutcome> {
+        let session_id = self.session_id.borrow().clone();
+        let mut args = json!({
+            "agentId": session_id,
+            "ref": reference,
+        });
+        if let Some(request) = request {
+            args["request"] = request;
+        }
+        let call = self.bridge.rpc_local_object(method, args);
+        async move {
+            match call.await {
+                Ok(value) => GoalActionOutcome::Success(value),
+                Err(error) => GoalActionOutcome::Failure(GoalRemoteError {
+                    code: error.code,
+                    message: error.message,
+                }),
+            }
+        }
+        .boxed_local()
+    }
+}
+
+impl GoalMutationHost for NativeGoalMutationHost {
+    fn current_ref(&self) -> Option<GoalRef> {
+        self.current_ref.borrow().clone()
+    }
+
+    fn edit(
+        &self,
+        reference: GoalRef,
+        objective: String,
+    ) -> LocalBoxFuture<'static, GoalActionOutcome> {
+        self.call(
+            "goals/edit",
+            reference,
+            Some(json!({ "objective": objective })),
+        )
+    }
+
+    fn pause(&self, reference: GoalRef) -> LocalBoxFuture<'static, GoalActionOutcome> {
+        self.call("goals/pause", reference, None)
+    }
+
+    fn resume(&self, reference: GoalRef) -> LocalBoxFuture<'static, GoalActionOutcome> {
+        self.call("goals/resume", reference, None)
+    }
+
+    fn clear(&self, reference: GoalRef) -> LocalBoxFuture<'static, GoalActionOutcome> {
+        self.call("goals/clear", reference, None)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DockkitSidebarHost {
+    Dock,
+    Float,
+}
+
+#[derive(Clone)]
+struct DockkitTabFact {
+    tab: SidebarTabState,
+    host: DockkitSidebarHost,
+    pane_key: String,
+}
+
+/// Adapter from the current native right-sidebar controller surface into the
+/// canonical ui-dockkit sequencer. Occurrence keys are the adapter-owned
+/// `content_id`s, so repeated resources settle on the same canonical tab while
+/// ui-dockkit remains host/content agnostic.
+struct NativeDockkitAdapter {
+    controller: DockController<'static>,
+    layout: SidebarRightLayout,
+    tab_ids: BTreeMap<String, TabId>,
+    pane_ids: BTreeMap<String, PaneId>,
+}
+
+impl NativeDockkitAdapter {
+    fn new() -> Self {
+        Self {
+            controller: DockController::new(DockControllerOptions::default()),
+            layout: SidebarRightLayout::default(),
+            tab_ids: BTreeMap::new(),
+            pane_ids: BTreeMap::new(),
+        }
+    }
+
+    fn tabs(layout: &SidebarRightLayout) -> BTreeMap<String, DockkitTabFact> {
+        let mut tabs = BTreeMap::new();
+        let mut add_pane = |pane: &SidebarPaneState, host: DockkitSidebarHost| {
+            for tab in &pane.tabs {
+                tabs.insert(
+                    occurrence_key(tab),
+                    DockkitTabFact {
+                        tab: tab.clone(),
+                        host,
+                        pane_key: pane.id.clone(),
+                    },
+                );
+            }
+        };
+        add_pane(&layout.primary, DockkitSidebarHost::Dock);
+        if let Some(secondary) = &layout.secondary {
+            add_pane(secondary, DockkitSidebarHost::Dock);
+        }
+        for pane in layout.floating.values() {
+            add_pane(pane, DockkitSidebarHost::Float);
+        }
+        tabs
+    }
+
+    fn active_key(layout: &SidebarRightLayout) -> Option<String> {
+        match layout.active_surface {
+            SidebarSurface::Floating => layout
+                .floating
+                .values()
+                .find_map(|pane| pane.active.clone()),
+            SidebarSurface::Sidebar | SidebarSurface::Dock => {
+                layout.primary.active.clone().or_else(|| {
+                    layout
+                        .secondary
+                        .as_ref()
+                        .and_then(|pane| pane.active.clone())
+                })
+            }
+        }
+    }
+
+    fn floating_rect(pane: &SidebarPaneState) -> Option<FloatRect> {
+        Some(FloatRect {
+            x: f64::from(pane.x?),
+            y: f64::from(pane.y?),
+            width: f64::from(pane.width),
+            height: f64::from(pane.height?),
+        })
+    }
+
+    /// Fold one committed native-sidebar revision into canonical dockkit
+    /// intents. The adapter is deliberately replay-shaped: geometry, focus,
+    /// expansion, floating, opening, and closing are independent recorded
+    /// intents, preserving undo granularity instead of replacing state.
+    fn sync(&mut self, next: &SidebarRightLayout) {
+        if self.layout == *next {
+            return;
+        }
+        let previous = std::mem::replace(&mut self.layout, next.clone());
+        let before = Self::tabs(&previous);
+        let after = Self::tabs(next);
+        if self.controller.snapshot().state.expanded != next.expanded {
+            let _ = self.controller.set_expanded(next.expanded);
+        }
+        let mode = if next.fullscreen {
+            DockMode::Fullscreen
+        } else {
+            DockMode::Push
+        };
+        if self.controller.snapshot().state.mode != mode {
+            let _ = self.controller.set_mode(mode);
+        }
+
+        for (key, fact) in &after {
+            if before.contains_key(key) {
+                continue;
+            }
+            let input = OpenContentInput {
+                content_id: key.clone(),
+                title: fact
+                    .tab
+                    .title
+                    .clone()
+                    .unwrap_or_else(|| fact.tab.page.clone()),
+                kind: fact.tab.page.clone(),
+                pane_id: None,
+                index: None,
+                reveal_if_opened: Some(true),
+            };
+            if let Ok(tab_id) = self.controller.open_content(&input) {
+                self.tab_ids.insert(key.clone(), tab_id);
+            }
+        }
+
+        for key in before.keys() {
+            if after.contains_key(key) {
+                continue;
+            }
+            if let Some(tab_id) = self.tab_ids.remove(key) {
+                let _ = self.controller.close_tab(&tab_id);
+            }
+        }
+
+        for (key, fact) in &after {
+            let Some(tab_id) = self.tab_ids.get(key).cloned() else {
+                continue;
+            };
+            let was_float = before
+                .get(key)
+                .is_some_and(|old| old.host == DockkitSidebarHost::Float);
+            if fact.host == DockkitSidebarHost::Float && !was_float {
+                let rect = next
+                    .floating
+                    .get(&fact.pane_key)
+                    .and_then(Self::floating_rect);
+                if let Ok(pane_id) = self.controller.float_tab(&tab_id, rect) {
+                    self.pane_ids.insert(fact.pane_key.clone(), pane_id);
+                }
+            } else if fact.host == DockkitSidebarHost::Dock && was_float {
+                let old_pane_key = before.get(key).map(|old| old.pane_key.as_str());
+                if let Some(pane_id) = old_pane_key
+                    .and_then(|key| self.pane_ids.get(key).cloned())
+                    .or_else(|| self.pane_ids.values().next().cloned())
+                {
+                    let _ = self.controller.unfloat_pane(&pane_id, None);
+                }
+                if let Some(owner) =
+                    tab_id_to_pane_owner(self.controller.snapshot().state.clone(), &tab_id)
+                {
+                    self.pane_ids.retain(|_, mapped| *mapped != owner);
+                }
+            }
+        }
+
+        for (pane_key, pane) in &next.floating {
+            let Some(pane_id) = self.pane_ids.get(pane_key).cloned() else {
+                continue;
+            };
+            let previous_pane = previous.floating.get(pane_key);
+            if (previous_pane.and_then(|old| old.x) != pane.x
+                || previous_pane.and_then(|old| old.y) != pane.y)
+                && let (Some(x), Some(y)) = (pane.x, pane.y)
+            {
+                let _ = self
+                    .controller
+                    .move_float(&pane_id, f64::from(x), f64::from(y));
+            }
+            if previous_pane.map(|old| (old.width, old.height)) != Some((pane.width, pane.height))
+                && let Some(rect) = Self::floating_rect(pane)
+            {
+                let _ = self.controller.resize_float(&pane_id, rect);
+            }
+        }
+
+        let old_active = Self::active_key(&previous);
+        let new_active = Self::active_key(next);
+        if old_active != new_active
+            && let Some(key) = new_active
+            && let Some(tab_id) = self.tab_ids.get(&key).cloned()
+        {
+            let _ = self.controller.focus_tab(&tab_id);
+        }
+    }
+
+    #[cfg(test)]
+    fn snapshot(&self) -> dsh_client_ui_dockkit::units::u128a::DockSnapshot {
+        (*self.controller.snapshot()).clone()
+    }
+}
+
+fn tab_id_to_pane_owner(
+    state: dsh_client_ui_dockkit::units::u128a::LayoutState,
+    tab_id: &TabId,
+) -> Option<PaneId> {
+    state.nodes.values().find_map(|node| match node {
+        dsh_client_ui_dockkit::units::u128a::LayoutNode::Pane(pane)
+            if pane.tabs.iter().any(|candidate| candidate == tab_id) =>
+        {
+            Some(pane.id.clone())
+        }
+        _ => None,
+    })
+}
+
 #[derive(Debug)]
 struct HostEvent {
     method: &'static str,
@@ -2841,6 +3285,13 @@ impl HostBridge {
                         result: Ok(json!({
                             "event": "plugin-manager/changed",
                             "args": [{ "reason": "connection-replaced" }],
+                        })),
+                    });
+                    let _ = events.send(HostEvent {
+                        method: "$events",
+                        result: Ok(json!({
+                            "event": "connection/reset",
+                            "args": [],
                         })),
                     });
                     while let Some(message) = reader.next().await {
@@ -4128,6 +4579,15 @@ struct HarnessShell {
     right_strip_scrolls: HashMap<String, ScrollHandle>,
     last_viewport: f32,
     composer: Entity<InputBar>,
+    goal_strip: Entity<GoalStrip>,
+    goal_projection: Rc<RefCell<Option<GoalProjection>>>,
+    goal_projection_slot: Rc<RefCell<SlotSnapshot<GoalProjection>>>,
+    goal_current_ref: Rc<RefCell<Option<GoalRef>>>,
+    goal_running: Rc<Cell<bool>>,
+    goal_session_id: Rc<RefCell<String>>,
+    goal_activation_bus: Rc<GoalActivationBus>,
+    goal_activation_source: goal_ui::GoalActivationSource,
+    _goal_activation_subscription: Box<dyn FnOnce()>,
     composer_placeholder_mode: ComposerPlaceholderMode,
     composer_submitting: bool,
     composer_submit_gate: Rc<Cell<bool>>,
@@ -4166,6 +4626,7 @@ struct HarnessShell {
     pending_workspace_id: Option<String>,
     hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)>,
     right_sidebar: Entity<SidebarRightView>,
+    right_dockkit: NativeDockkitAdapter,
     workspace_snapshot: BrowserSnapshot,
     workspace_view_store: WorkspaceViewStore,
     workspace_dirty: bool,
@@ -4652,6 +5113,34 @@ impl HarnessShell {
                 InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
             },
         );
+
+        let goal_projection = Rc::new(RefCell::new(None));
+        let goal_projection_slot = Rc::new(RefCell::new(SlotSnapshot::Loading));
+        let goal_current_ref = Rc::new(RefCell::new(None));
+        let goal_running = Rc::new(Cell::new(false));
+        let goal_session_id = Rc::new(RefCell::new(String::new()));
+        let goal_activation_bus = Rc::new(GoalActivationBus::new());
+        let goal_activation_host = Rc::new(NativeGoalActivationHost {
+            projection: goal_projection.clone(),
+            running: goal_running.clone(),
+            bus: goal_activation_bus.clone(),
+            bridge: host_bridge.clone(),
+            session_id: goal_session_id.clone(),
+            executor: cx.foreground_executor().clone(),
+        });
+        let goal_activation_source = create_goal_activation_source(goal_activation_host);
+        let goal_activation_events = host_events.clone();
+        let goal_activation_subscription = goal_activation_source.subscribe(Rc::new(move || {
+            let _ = goal_activation_events.send(HostEvent {
+                method: "goal/activation-source",
+                result: Ok(Value::Null),
+            });
+        }));
+        let goal_strip = cx.new(|goal_cx| GoalStrip::new(goal_cx.global::<Catalog>().locale()));
+        let goal_strip_events = cx.subscribe(&goal_strip, |this, _, command, cx| {
+            this.perform_goal_command(command.clone(), cx);
+        });
+
         let workspace_view_store = WorkspaceViewStore::new();
         let workspace_snapshot = BrowserSnapshot {
             wide: true,
@@ -4696,6 +5185,11 @@ impl HarnessShell {
             let mut view = SidebarRightView::new(right_controller);
             view.render_body = Some(sidebar_right_body);
             view
+        });
+        let right_sidebar_events = cx.observe(&right_sidebar, |this, view, cx| {
+            let layout = view.read(cx).controller.layout.clone();
+            this.right_dockkit.sync(&layout);
+            cx.notify();
         });
         let terminal_shutdown = cx.on_app_quit(|this, _| {
             let terminals = this.terminals.clone();
@@ -5653,6 +6147,15 @@ impl HarnessShell {
             right_strip_scrolls: HashMap::new(),
             last_viewport: f32::from(window.viewport_size().width),
             composer,
+            goal_strip,
+            goal_projection,
+            goal_projection_slot,
+            goal_current_ref,
+            goal_running,
+            goal_session_id,
+            goal_activation_bus,
+            goal_activation_source,
+            _goal_activation_subscription: goal_activation_subscription,
             composer_placeholder_mode: ComposerPlaceholderMode::Hero,
             composer_submitting: false,
             composer_submit_gate,
@@ -5684,6 +6187,7 @@ impl HarnessShell {
             pending_workspace_id: None,
             hero_dispatch,
             right_sidebar,
+            right_dockkit: NativeDockkitAdapter::new(),
             workspace_snapshot,
             workspace_view_store,
             workspace_dirty: false,
@@ -5819,6 +6323,7 @@ impl HarnessShell {
                 account_events,
                 notice_events,
                 composer_events,
+                goal_strip_events,
                 composer_attachment_events,
                 trajectory_table_events,
                 workspace_events,
@@ -5827,6 +6332,7 @@ impl HarnessShell {
                 archive_confirm_events,
                 workspace_toast_events,
                 runtime_subscription,
+                right_sidebar_events,
                 terminal_shutdown,
                 files_events,
                 files_context_events,
@@ -6623,9 +7129,36 @@ impl HarnessShell {
                         | "credentials/reference-updated"
                 ) {
                     self.model_catalog = None;
+                    self.composer_model_catalog = None;
                     self.ensure_model_catalog(cx);
                 }
-                if name.starts_with("plugin-manager/") {
+                if name == "goal/activation-changed" {
+                    let event = args.as_array().and_then(|args| args.first());
+                    let session_matches = event
+                        .and_then(|event| event.get("sessionId"))
+                        .and_then(Value::as_str)
+                        .is_some_and(|session_id| {
+                            session_id == self.goal_session_id.borrow().as_str()
+                        });
+                    if session_matches {
+                        let activation = event
+                            .and_then(|event| event.get("goal"))
+                            .filter(|goal| !goal.is_null())
+                            .and_then(|goal| {
+                                Some(GoalLiveActivation {
+                                    id: goal.get("id")?.as_str()?.to_owned(),
+                                    revision: goal.get("revision")?.as_u64()?,
+                                    activation: serde_json::from_value(
+                                        goal.get("activation")?.clone(),
+                                    )
+                                    .ok()?,
+                                })
+                            });
+                        self.goal_activation_bus.notify_activation(activation);
+                    }
+                } else if name == "connection/reset" {
+                    self.goal_activation_bus.notify_reset();
+                } else if name.starts_with("plugin-manager/") {
                     self.plugin_manager_surface.update(cx, |surface, cx| {
                         surface.host_event(name, &args, cx);
                     });
@@ -6653,6 +7186,9 @@ impl HarnessShell {
             return;
         }
         match event.method {
+            "goal/activation-source" => {
+                cx.notify();
+            }
             "composer-attachment/progress" => {
                 if let Ok(value) = event.result {
                     let id = value.get("id").and_then(Value::as_str).unwrap_or("");
@@ -17991,6 +18527,102 @@ impl HarnessShell {
             )
     }
 
+    fn perform_goal_command(&mut self, command: GoalStripCommand, cx: &mut Context<Self>) {
+        let host = NativeGoalMutationHost {
+            current_ref: self.goal_current_ref.clone(),
+            bridge: self.host_bridge.clone(),
+            session_id: self.goal_session_id.clone(),
+        };
+        let actions = GoalActions::new(Rc::new(host));
+        let future = match &command.verb {
+            GoalVerb::Edit(objective) => actions.edit(objective.clone()),
+            GoalVerb::Pause => actions.pause(),
+            GoalVerb::Resume => actions.resume(),
+            GoalVerb::Clear => actions.clear(),
+        };
+        let strip = self.goal_strip.clone();
+        cx.spawn(async move |_, cx| {
+            let outcome = future.await;
+            let result = if outcome.is_ok() {
+                Ok(())
+            } else {
+                Err(outcome
+                    .failure_text()
+                    .unwrap_or_else(|| "goal action failed".to_owned()))
+            };
+            let _ = strip.update(cx, |strip, cx| {
+                strip.settle(command, result, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Project the exact three-state goal slot, process-local activation, and
+    /// composer-axis geometry into the canonical ui-goal strip. The shared
+    /// cells are also the synchronous faces of the activation and mutation
+    /// adapters; bus notifications happen only when their fact changes.
+    fn sync_goal_surface(&mut self, column: f32, cx: &mut Context<Self>) {
+        let (session_id, wire_slot, running) = {
+            let runtime = self.runtime.read(cx);
+            let session_id = runtime.active_session_id.clone();
+            let wire_slot = runtime.session.as_ref().and_then(|session| {
+                session.projections.get("goal").map(|value| match value {
+                    Value::Null => SlotSnapshot::Empty,
+                    value => serde_json::from_value::<GoalProjection>(value)
+                        .map(SlotSnapshot::Ready)
+                        .unwrap_or(SlotSnapshot::Loading),
+                })
+            });
+            let running = runtime
+                .session
+                .as_ref()
+                .map(|session| session.snapshot().running)
+                .unwrap_or(false);
+            let has_session = session_id.is_some();
+            (
+                session_id,
+                wire_slot.unwrap_or(if has_session {
+                    SlotSnapshot::Loading
+                } else {
+                    SlotSnapshot::Empty
+                }),
+                running,
+            )
+        };
+
+        if let Some(session_id) = session_id {
+            let changed = self.goal_session_id.borrow().as_str() != session_id.as_str();
+            if changed {
+                *self.goal_session_id.borrow_mut() = session_id.as_str().to_owned();
+                self.goal_activation_bus.notify_reset();
+            }
+        }
+
+        let projection = match &wire_slot {
+            SlotSnapshot::Ready(projection) => Some(projection.clone()),
+            SlotSnapshot::Loading | SlotSnapshot::Empty => None,
+        };
+        if *self.goal_projection.borrow() != projection {
+            *self.goal_projection.borrow_mut() = projection.clone();
+            self.goal_activation_bus.notify_projection();
+        }
+        if *self.goal_projection_slot.borrow() != wire_slot {
+            *self.goal_projection_slot.borrow_mut() = wire_slot.clone();
+        }
+        if self.goal_running.get() != running {
+            self.goal_running.set(running);
+            self.goal_activation_bus.notify_running();
+        }
+        *self.goal_current_ref.borrow_mut() = goal_ui::active_ref(projection.as_ref());
+
+        let model = goal_dock_model(wire_slot, &self.goal_activation_source.snapshot());
+        let locale = cx.global::<Catalog>().locale();
+        self.goal_strip.update(cx, |strip, cx| {
+            strip.set_geometry(GoalStripGeometry::main(column, None), cx);
+            strip.project_model(model, locale, cx);
+        });
+    }
+
     fn composer(
         &mut self,
         hero: bool,
@@ -18013,6 +18645,7 @@ impl HarnessShell {
         self.ensure_command_catalog(cx);
         self.ensure_skill_catalog(cx);
         self.reconcile_composer_attachment_session(cx);
+        self.sync_goal_surface(column, cx);
         let composer_attachment_count = self.composer_attachments.len();
         let composer_uploads_pending = self.composer_uploads_pending();
         let draft = self.composer_draft_text(cx);
@@ -18321,6 +18954,11 @@ impl HarnessShell {
             self.composer_stats_open,
             self.composer_stats_dispatch.clone(),
         );
+        let goal_seat = self.goal_strip.clone();
+        let goal_visible = matches!(
+            self.goal_projection_slot.borrow().clone(),
+            SlotSnapshot::Ready(projection) if projection.goal.phase != goal_ui::Phase::Complete
+        );
         self.composer.update(cx, |bar, cx| {
             bar.update(
                 InputBarProps {
@@ -18346,7 +18984,27 @@ impl HarnessShell {
                         if slot == InputBarSlot::Model {
                             return Some(model_seat.clone().into_any_element());
                         }
-                        stats_renderer(slot, locked, viewport, cx)
+                        if slot == InputBarSlot::Dock {
+                            let stats = stats_renderer(slot, locked, viewport, cx);
+                            if !goal_visible && stats.is_none() {
+                                return None;
+                            }
+                            let dock = div().flex().flex_col().w_full().gap(px(6.0));
+                            let dock = if goal_visible {
+                                dock.child(goal_seat.clone())
+                            } else {
+                                dock
+                            };
+                            return Some(
+                                if let Some(stats) = stats {
+                                    dock.child(stats)
+                                } else {
+                                    dock
+                                }
+                                .into_any_element(),
+                            );
+                        }
+                        None
                     })),
                 },
                 cx,
@@ -19762,16 +20420,19 @@ impl Render for HarnessShell {
             layout::SIDEBAR_COLLAPSED
         };
         let session_present = self.runtime.read(cx).active_session_id.is_some();
+        let right_layout = self.right_sidebar.read(cx).controller.layout.clone();
+        self.right_dockkit.sync(&right_layout);
+        let right_dockkit = self.right_dockkit.controller.snapshot();
         let (right_sidebar_requested, right_fullscreen) = {
             let controller = &self.right_sidebar.read(cx).controller;
-            let expanded = session_present && controller.is_expanded();
+            let expanded = session_present && right_dockkit.state.expanded;
             (
                 if expanded {
                     controller.layout.width
                 } else {
                     0.0
                 },
-                expanded && (controller.layout.fullscreen || viewport < 768.0),
+                expanded && (right_dockkit.state.mode == DockMode::Fullscreen || viewport < 768.0),
             )
         };
         let terminal_expanded = session_present && self.terminal_sidebar.is_expanded();
@@ -21987,6 +22648,41 @@ mod terminal_shell_bounds_tests {
             bounded.iter().map(terminal_shell_bytes).sum::<usize>()
                 <= MAX_TERMINAL_SHELL_TEXT_BYTES
         );
+    }
+}
+
+#[cfg(test)]
+mod dockkit_adapter_tests {
+    use super::*;
+
+    #[test]
+    fn sidebar_revision_replays_expansion_open_focus_and_close_into_dockkit() {
+        let mut adapter = NativeDockkitAdapter::new();
+        let mut layout = SidebarRightLayout::default();
+        layout.revision = 1;
+        layout.expanded = true;
+        let key = open_tab(
+            &mut layout.primary,
+            SidebarTabState::new("guide", "guide", None),
+        );
+        layout.primary.active = Some(key.clone());
+
+        adapter.sync(&layout);
+        let snapshot = adapter.snapshot();
+        assert!(snapshot.state.expanded);
+        assert_eq!(snapshot.state.tabs.len(), 1);
+        assert!(adapter.tab_ids.contains_key(&key));
+
+        layout.revision = 2;
+        layout.expanded = false;
+        layout.primary.tabs.clear();
+        layout.primary.active = None;
+        adapter.sync(&layout);
+        let snapshot = adapter.snapshot();
+        assert!(!snapshot.state.expanded);
+        assert!(snapshot.state.tabs.is_empty());
+        assert!(adapter.tab_ids.is_empty());
+        assert!(snapshot.op_count >= 4);
     }
 }
 

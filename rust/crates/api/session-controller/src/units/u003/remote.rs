@@ -171,12 +171,36 @@ pub struct SubagentPromptRequest {
 #[async_trait]
 pub trait CommandsNamespace: Send + Sync {
     /// `Ok(Some(_))` is a matched command admission; `Ok(None)` is no match.
+    /// `submitted_attachments` is the generated Remote method's third positional
+    /// argument, already carrying the oracle's wire JSON element shape.
     async fn execute(
         &self,
         session_id: SessionId,
         line: String,
-        args: Vec<Value>,
+        submitted_attachments: Vec<Value>,
     ) -> RemoteResult<Option<Value>>;
+
+    /// Forward one typed oracle `submittedAttachments` array without dropping
+    /// or interpreting it. Implementors ordinarily override only [`execute`];
+    /// serialization of this closed string-only shape cannot fail in practice,
+    /// but a serializer failure is reported loudly rather than silently
+    /// converting the invocation into an attachmentless command.
+    async fn execute_with_attachments(
+        &self,
+        session_id: SessionId,
+        line: String,
+        attachments: Vec<CommandSubmitAttachment>,
+    ) -> RemoteResult<Option<Value>> {
+        let mut submitted_attachments = Vec::with_capacity(attachments.len());
+        for attachment in &attachments {
+            submitted_attachments.push(serde_json::to_value(attachment).map_err(|error| {
+                RemoteFailure::internal(format!(
+                    "command attachment was not JSON serializable: {error}"
+                ))
+            })?);
+        }
+        self.execute(session_id, line, submitted_attachments).await
+    }
 }
 
 /// Complete remote dependency bundle shared by every Session object.
