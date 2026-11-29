@@ -14,3 +14,4 @@ tokio = { workspace = true }
 dsh-client-ui-chat = { path = "../ui-chat" }
 dsh-client-ui-conversation = { path = "../ui-conversation" }
 dsh-llm-token-meter = { path = "../../llm/token-meter" }
+dsh-session-session-stats = { path = "../../session/session-stats" }

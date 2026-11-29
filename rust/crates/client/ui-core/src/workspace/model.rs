@@ -8,6 +8,8 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::states::{RemoteFailure, WorkspaceListPhase, WorkspaceStreamState};
+
 pub type SessionId = String;
 pub type WorkspaceId = String;
 pub type TabId = String;
@@ -98,7 +100,12 @@ pub struct WorkspaceSnapshot {
     pub items: Vec<WorkspaceView>,
     pub pinned_session_ids: Vec<SessionId>,
     pub archived_session_ids: Vec<SessionId>,
-    pub phase: SnapshotPhase,
+    /// Stream/mutation-read state (`idle`/`loading`/`error`).
+    pub state: WorkspaceStreamState,
+    /// Monotone list arrival lifecycle (`pending`/`ready`).
+    pub phase: WorkspaceListPhase,
+    /// Terminal stream failure; rows already published remain visible.
+    pub error: Option<RemoteFailure>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]

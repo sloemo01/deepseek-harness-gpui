@@ -68,7 +68,7 @@ impl<T: Clone + 'static> SnapshotStore<T> {
         }
     }
 
-    /// Subscribe to replacements; the returned closure unsubscribes when dropped.
+    /// Subscribe to replacements; calling the returned closure unsubscribes.
     pub fn subscribe(&self, listener: Listener) -> impl FnOnce() + use<T> {
         let id = {
             let mut cell = self.cell.borrow_mut();

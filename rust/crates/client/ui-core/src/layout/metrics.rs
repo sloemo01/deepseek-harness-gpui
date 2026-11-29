@@ -143,6 +143,123 @@ pub mod composer {
     }
 }
 
+/// Empty, loading, error, and retry surfaces (`WorkspaceBrowser`,
+/// `WorkspacePicker`, input-trigger `MenuView`, and primitive `Toast`).
+pub mod states {
+    use std::time::Duration;
+
+    /// Shared skeleton pulse: 2s `cubic-bezier(0.36, 0, 0.64, 1)`.
+    pub const SKELETON_PULSE: Duration = Duration::from_millis(2000);
+    pub const SKELETON_PULSE_EASE: (f32, f32, f32, f32) = (0.36, 0.0, 0.64, 1.0);
+    pub const SKELETON_OPACITY_LOW: f32 = 0.6;
+    pub const SKELETON_LOW_AT: f32 = 0.4;
+    pub const SKELETON_RECOVERY_AT: f32 = 0.8;
+
+    /// Input-trigger menu pending rows.
+    pub const MENU_SKELETON_ROW_MIN_HEIGHT: f32 = 34.0;
+    pub const MENU_SKELETON_ROW_PADDING_X: f32 = 8.0;
+    pub const MENU_SKELETON_ROW_PADDING_Y: f32 = 6.0;
+    pub const MENU_SKELETON_BAR_HEIGHT: f32 = 18.0;
+    pub const MENU_SKELETON_WIDTHS: [f32; 2] = [0.32, 0.48];
+
+    /// Workspace content-search pending rows.
+    pub const SEARCH_SKELETON_ROW_MIN_HEIGHT: f32 = 48.0;
+    pub const SEARCH_SKELETON_ROW_PADDING_TOP: f32 = 6.0;
+    pub const SEARCH_SKELETON_ROW_PADDING_BOTTOM: f32 = 7.0;
+    pub const SEARCH_SKELETON_DOT: f32 = 16.0;
+    pub const SEARCH_SKELETON_BARS_GAP: f32 = 6.0;
+    pub const SEARCH_SKELETON_TITLE_WIDTH: f32 = 0.65;
+    pub const SEARCH_SKELETON_TITLE_HEIGHT: f32 = 16.0;
+    pub const SEARCH_SKELETON_SNIPPET_WIDTH: f32 = 0.9;
+    pub const SEARCH_SKELETON_SNIPPET_HEIGHT: f32 = 13.0;
+
+    /// Workspace empty/search-empty text blocks.
+    pub const SEARCH_EMPTY_PADDING_X: f32 = 12.0;
+    pub const SEARCH_EMPTY_PADDING_Y: f32 = 16.0;
+    pub const EMPTY_STATE_MARGIN_TOP: f32 = 80.0;
+    pub const EMPTY_STATE_PADDING_X: f32 = 12.0;
+    pub const EMPTY_STATE_GAP: f32 = 8.0;
+    pub const EMPTY_STATE_ICON: f32 = 24.0;
+    pub const EMPTY_STATE_ICON_MARGIN_BOTTOM: f32 = 4.0;
+    pub const EMPTY_STATE_FONT_SIZE: f32 = 13.0;
+    pub const EMPTY_STATE_LINE_HEIGHT: f32 = 20.0;
+
+    /// Folder-error modal, menu status, and small form error copy.
+    pub const ERROR_TEXT_MARGIN_TOP: f32 = 8.0;
+    pub const ERROR_TEXT_FONT_SIZE: f32 = 12.0;
+    pub const ERROR_TEXT_LINE_HEIGHT: f32 = 18.0;
+    pub const MODAL_ACTION_MIN_WIDTH: f32 = 72.0;
+
+    /// Primitive Toast geometry and motion.
+    pub const TOAST_TOP: f32 = 40.0;
+    pub const TOAST_Z_INDEX: u16 = 1100;
+    pub const TOAST_GAP: f32 = 10.0;
+    pub const TOAST_MAX_WIDTH: f32 = 640.0;
+    pub const TOAST_VIEWPORT_MARGIN: f32 = 48.0;
+    pub const TOAST_PADDING_X: f32 = 16.0;
+    pub const TOAST_PADDING_Y: f32 = 12.0;
+    pub const TOAST_FONT_SIZE: f32 = 14.0;
+    pub const TOAST_LINE_HEIGHT: f32 = 22.0;
+    /// Detail-document loading skeleton and failure row.
+    pub const DETAIL_DOCUMENT_SECTION_GAP: f32 = 12.0;
+    pub const DETAIL_DOCUMENT_SKELETON_GAP: f32 = 10.0;
+    pub const DETAIL_DOCUMENT_BAR_HEIGHT: f32 = 12.0;
+    pub const DETAIL_DOCUMENT_LONG_MAX_WIDTH: f32 = 480.0;
+    pub const DETAIL_DOCUMENT_LONG_WIDTH: f32 = 0.9;
+    pub const DETAIL_DOCUMENT_SHORT_MAX_WIDTH: f32 = 240.0;
+    pub const DETAIL_DOCUMENT_SHORT_WIDTH: f32 = 0.5;
+    pub const DETAIL_DOCUMENT_FAILURE_GAP: f32 = 10.0;
+    pub const DETAIL_DOCUMENT_ERROR_GAP: f32 = 6.0;
+    pub const DETAIL_DOCUMENT_ERROR_FONT_SIZE: f32 = 13.0;
+    pub const DETAIL_DOCUMENT_ERROR_LINE_HEIGHT: f32 = 20.0;
+    pub const DETAIL_DOCUMENT_MAX_HEIGHT: f32 = 560.0;
+    pub const DETAIL_DOCUMENT_MAX_HEIGHT_VH: f32 = 0.6;
+    pub const DETAIL_DOCUMENT_PADDING_Y: f32 = 12.0;
+    pub const DETAIL_DOCUMENT_RULE_WIDTH: f32 = 0.5;
+
+    /// Connection-recovery indicator geometry and motion.
+    pub const CONNECTION_INDICATOR_HEIGHT: f32 = 28.0;
+    pub const CONNECTION_INDICATOR_PADDING_X: f32 = 8.0;
+    pub const CONNECTION_INDICATOR_ICON: f32 = 14.0;
+    pub const CONNECTION_INDICATOR_GAP: f32 = 4.0;
+    pub const CONNECTION_INDICATOR_BORDER_WIDTH: f32 = 1.0;
+    pub const CONNECTION_INDICATOR_FONT_SIZE: f32 = 12.0;
+    pub const CONNECTION_INDICATOR_LINE_HEIGHT: f32 = 18.0;
+    pub const CONNECTION_INDICATOR_ENTER: Duration = Duration::from_millis(150);
+    pub const CONNECTION_INDICATOR_EXIT: Duration = Duration::from_millis(150);
+    pub const CONNECTION_INDICATOR_COLOR_TRANSITION: Duration = Duration::from_millis(160);
+    pub const CONNECTION_INDICATOR_DOT_CYCLE: Duration = Duration::from_millis(1500);
+    pub const CONNECTION_INDICATOR_SECOND_DOT_AT: f32 = 0.3333;
+    pub const CONNECTION_INDICATOR_THIRD_DOT_AT: f32 = 0.6666;
+
+    /// Popup-select error/status strip geometry.
+    pub const POPUP_STATUS_PADDING_X: f32 = 8.0;
+    pub const POPUP_STATUS_PADDING_Y: f32 = 7.0;
+    pub const POPUP_STATUS_FONT_SIZE: f32 = 12.0;
+    pub const POPUP_ERROR_GAP: f32 = 6.0;
+    pub const POPUP_ERROR_PADDING_X: f32 = 7.0;
+    pub const POPUP_ERROR_PADDING_Y: f32 = 5.0;
+    pub const POPUP_ERROR_FONT_SIZE: f32 = 11.0;
+    pub const POPUP_RETRY_PADDING_X: f32 = 7.0;
+    pub const POPUP_RETRY_PADDING_Y: f32 = 2.0;
+    pub const POPUP_RETRY_BORDER_WIDTH: f32 = 0.5;
+
+    /// Directory browser status/error strips and floating slow-scan pill.
+    pub const DIRECTORY_STATUS_PADDING: f32 = 4.0;
+    pub const DIRECTORY_STATUS_RESERVED_RIGHT: f32 = 120.0;
+    pub const DIRECTORY_STATUS_FONT_SIZE: f32 = 12.0;
+    pub const DIRECTORY_STATUS_LINE_HEIGHT: f32 = 18.0;
+    pub const DIRECTORY_LOADING_RIGHT: f32 = 16.0;
+    pub const DIRECTORY_LOADING_BOTTOM: f32 = 8.0;
+    pub const DIRECTORY_LOADING_PADDING_X: f32 = 8.0;
+    pub const DIRECTORY_LOADING_PADDING_Y: f32 = 2.0;
+
+    pub const TOAST_ENTER_Y: f32 = -6.0;
+    pub const TOAST_ENTER: Duration = Duration::from_millis(160);
+    pub const TOAST_HOLD_DEFAULT: Duration = Duration::from_millis(3000);
+    pub const TOAST_FADE: Duration = Duration::from_millis(1000);
+}
+
 /// `apps/desktop/src/main.ts` and `windows-layout.ts`.
 pub mod window {
     pub const DEFAULT_SIZE: (f32, f32) = (1280.0, 820.0);

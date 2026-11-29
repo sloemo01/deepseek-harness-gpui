@@ -15,7 +15,10 @@ use super::model::{
     TerminalIssue, TerminalStatus, TerminalViewState, status_locale_key, terminal_row_window,
     terminal_status,
 };
-use super::theme::{TerminalTheme, color_channels, cursor_colors, resolve_cell_color};
+use super::theme::{
+    TerminalTheme, color_channels, cursor_colors, ensure_contrast_ratio, resolve_cell_color,
+    treat_glyph_as_background_color,
+};
 
 fn css_rgba(color: &str) -> Option<Rgba> {
     let [red, green, blue, alpha] = color_channels(color)?;
@@ -80,7 +83,7 @@ fn run_highlight(key: TerminalRunKey) -> HighlightStyle {
             thickness: px(1.0),
             ..Default::default()
         }),
-        fade_out: key.dim.then_some(0.7),
+        fade_out: key.dim.then_some(0.5),
         ..Default::default()
     }
 }
@@ -100,37 +103,70 @@ pub fn terminal_row_styled_text(
         if cell.continuation {
             continue;
         }
+        // xterm applies inverse by exchanging the color positions before
+        // resolution, so bold-index brightening follows the color now occupying
+        // the foreground rather than the cell's original foreground attribute.
+        let (foreground_spec, background_spec) = if cell.style.inverse {
+            (cell.style.background, cell.style.foreground)
+        } else {
+            (cell.style.foreground, cell.style.background)
+        };
         let mut foreground = concrete_cell_color(
-            cell.style.foreground,
+            foreground_spec,
             true,
             cell.style.bold,
             theme,
             default_foreground,
             default_background,
         );
-        let mut background = concrete_cell_color(
-            cell.style.background,
+        let background = concrete_cell_color(
+            background_spec,
             false,
             false,
             theme,
             default_foreground,
             default_background,
         );
-        if cell.style.inverse {
-            std::mem::swap(&mut foreground, &mut background);
+        let cell_text = if cell.text.is_empty() {
+            " "
+        } else {
+            cell.text.as_str()
+        };
+        let channel_color = |color: Rgba| {
+            [
+                (color.r * 255.0).round() as u8,
+                (color.g * 255.0).round() as u8,
+                (color.b * 255.0).round() as u8,
+            ]
+        };
+        let contrast_adjusted = (!treat_glyph_as_background_color(cell_text))
+            .then(|| {
+                ensure_contrast_ratio(
+                    channel_color(background),
+                    channel_color(foreground),
+                    4.5 / if cell.style.dim { 2.0 } else { 1.0 },
+                )
+            })
+            .flatten();
+        if let Some([red, green, blue]) = contrast_adjusted {
+            foreground = Rgba {
+                r: f32::from(red) / 255.0,
+                g: f32::from(green) / 255.0,
+                b: f32::from(blue) / 255.0,
+                a: 1.0,
+            };
         }
         let key = TerminalRunKey {
             foreground,
             background,
             bold: cell.style.bold,
-            dim: cell.style.dim,
+            // xterm dims palette/default foregrounds through generated CSS;
+            // inline RGB and minimum-contrast replacement colors override it.
+            dim: cell.style.dim
+                && !matches!(foreground_spec, TerminalCellColor::Rgb { .. })
+                && contrast_adjusted.is_none(),
             italic: cell.style.italic,
             underline: cell.style.underline,
-        };
-        let cell_text = if cell.text.is_empty() {
-            " "
-        } else {
-            cell.text.as_str()
         };
         if let Some((active, start)) = current {
             if active == key {
@@ -351,7 +387,17 @@ impl Render for TerminalBodyView {
                 row = row.child(
                     Self::button(
                         "terminal-reconnect",
-                        terminal_copy(cx, "reconnect", &[]),
+                        terminal_copy(
+                            cx,
+                            if state.phase == super::model::TerminalPhase::Failed
+                                && state.process_state.is_none()
+                            {
+                                "retry"
+                            } else {
+                                "reconnect"
+                            },
+                            &[],
+                        ),
                         false,
                         cx,
                     )
@@ -416,11 +462,15 @@ impl Render for TerminalBodyView {
                         .collect::<Vec<_>>()
                 }),
         );
-        let error = state.error.clone().or_else(|| {
-            state
-                .issue
-                .map(|issue| terminal_copy(cx, issue.locale_key(), &[]).to_string())
-        });
+        // Oracle precedence: disconnected suppresses detail entirely; otherwise
+        // a terminal issue wins over direct/process error text.
+        let error = if state.phase == super::model::TerminalPhase::Disconnected {
+            None
+        } else if let Some(issue) = state.issue {
+            Some(terminal_copy(cx, issue.locale_key(), &[]).to_string())
+        } else {
+            state.error.clone()
+        };
         if let Some(error) = error {
             root = root.child(
                 div()

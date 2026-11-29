@@ -13,6 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use dsh_client_ui_primitives::units::u131b::artwork::{PluginArtworkKind, plugin_artwork_image};
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Locale,
     composer::ComposerInput,
@@ -604,19 +605,19 @@ fn switch(
     clickable(body, id.into(), enabled, gesture, dispatch, cx).into_any_element()
 }
 
-fn item_glyph(id: &str) -> &'static str {
+fn item_artwork_kind(id: &str) -> PluginArtworkKind {
     match id {
-        "shell" => "terminal-outline",
-        "agent-loop" => "refresh-outline",
-        "subagent" => "agent-preset-outline",
-        "web-search" => "search-outline",
-        _ => "cordis-plugin-outline",
+        "shell" => PluginArtworkKind::Terminal,
+        "agent-loop" => PluginArtworkKind::Loop,
+        "subagent" => PluginArtworkKind::Subagent,
+        "web-search" => PluginArtworkKind::Search,
+        _ => PluginArtworkKind::Default,
     }
 }
 
 fn artwork(
     source: Option<&str>,
-    glyph: &'static str,
+    fallback: PluginArtworkKind,
     size: f32,
     row: bool,
     cx: &App,
@@ -634,12 +635,7 @@ fn artwork(
         .border_color(p.alias_border_l3)
         .text_color(p.alias_label_secondary)
         .child(source.map_or_else(
-            || {
-                icon(glyph)
-                    .size(size)
-                    .color(p.alias_label_secondary)
-                    .into_any_element()
-            },
+            || plugin_artwork_image(fallback, Some(size)).into_any_element(),
             |source| {
                 dsh_ui_prelude::gpui::img(SharedString::from(source.to_owned()))
                     .size(px(size))
@@ -726,6 +722,7 @@ fn card_head(
     id_prefix: &str,
     title: &str,
     description: Option<String>,
+    description_elements: Vec<AnyElement>,
     tags: Vec<AnyElement>,
     artwork_el: AnyElement,
     end: Option<AnyElement>,
@@ -784,7 +781,21 @@ fn card_head(
                     .line_clamp(1)
                     .overflow_hidden()
                     .into_any_element()
-                })),
+                }))
+                .children(if description_elements.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![
+                        div()
+                            .text_size(px(style::cards::DESCRIPTION_FONT))
+                            .line_height(px(style::cards::DESCRIPTION_LINE))
+                            .text_color(p.alias_label_tertiary)
+                            .max_h(px(style::cards::DESCRIPTION_LINE))
+                            .overflow_hidden()
+                            .children(description_elements)
+                            .into_any_element(),
+                    ]
+                }),
         )
         .children(end)
         .into_any_element()
@@ -846,10 +857,11 @@ fn package_card(
             &format!("package-{}", pkg.name),
             &title,
             description,
+            Vec::new(),
             tags,
             artwork(
                 pkg.meta.as_ref().and_then(|meta| meta.icon.as_deref()),
-                "cordis-plugin-outline",
+                PluginArtworkKind::Default,
                 CARD_ARTWORK_SIZE,
                 false,
                 cx,
@@ -905,11 +917,6 @@ fn item_card(
     dispatch: Dispatch,
     cx: &App,
 ) -> AnyElement {
-    let summary_text = if summary.is_empty() {
-        None
-    } else {
-        Some(String::new())
-    };
     let mut tags = Vec::new();
     div()
         .min_w_0()
@@ -919,9 +926,16 @@ fn item_card(
         .child(card_head(
             &format!("item-{}", item.id),
             &item.label,
-            summary_text,
+            None,
+            summary,
             std::mem::take(&mut tags),
-            artwork(None, item_glyph(&item.id), CARD_ARTWORK_SIZE, false, cx),
+            artwork(
+                None,
+                item_artwork_kind(&item.id),
+                CARD_ARTWORK_SIZE,
+                false,
+                cx,
+            ),
             None,
             PageGesture::Navigate(View::Item {
                 id: item.id.clone(),
@@ -929,7 +943,6 @@ fn item_card(
             dispatch,
             cx,
         ))
-        .children(summary)
         .into_any_element()
 }
 
@@ -1087,7 +1100,7 @@ fn row_view(
                 .meta
                 .as_ref()
                 .and_then(|meta| meta.icon.as_deref()),
-            "agent-preset-outline",
+            PluginArtworkKind::Subagent,
             ROW_ARTWORK_SIZE,
             true,
             cx,
@@ -1590,7 +1603,7 @@ fn package_detail(
             crumb_root,
             artwork(
                 pkg.meta.as_ref().and_then(|meta| meta.icon.as_deref()),
-                "cordis-plugin-outline",
+                PluginArtworkKind::Default,
                 CARD_ARTWORK_SIZE,
                 false,
                 cx,
@@ -1707,7 +1720,13 @@ fn item_detail(
         .flex_col()
         .child(detail_top(
             tr0(locale, "crumbRoot"),
-            artwork(None, item_glyph(&item.id), CARD_ARTWORK_SIZE, false, cx),
+            artwork(
+                None,
+                item_artwork_kind(&item.id),
+                CARD_ARTWORK_SIZE,
+                false,
+                cx,
+            ),
             actions,
             PageGesture::Navigate(View::List),
             dispatch,
@@ -2258,6 +2277,52 @@ pub(crate) fn modal_shell(
         .into_any_element()
 }
 
+/// The package-read failure row of `PluginManagerPage`: a red state dot,
+/// neutral copy, and the outline Retry action (`css.failure`).
+fn read_failure(locale: Locale, refresh_failed: bool, dispatch: Dispatch, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    div()
+        .flex()
+        .items_center()
+        .gap(px(10.0))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .child(state_dot(
+                    page_model::DotState::Error,
+                    ElementId::Name("plugin-error-dot".into()),
+                    cx,
+                ))
+                .child(text(
+                    tr0(
+                        locale,
+                        if refresh_failed {
+                            "refreshError"
+                        } else {
+                            "error"
+                        },
+                    ),
+                    13.0,
+                    20.0,
+                    p.alias_label_tertiary,
+                )),
+        )
+        .child(button_sized(
+            ElementId::Name("plugin-retry".into()),
+            tr0(locale, "retry"),
+            false,
+            ButtonSize::Small,
+            ButtonTone::Normal,
+            true,
+            PageGesture::Manager(ManagerAction::Refresh),
+            dispatch,
+            cx,
+        ))
+        .into_any_element()
+}
+
 /// Render the complete page for one synchronous snapshot.
 pub fn render_plugin_manager_page(
     mut input: PageInput<'_>,
@@ -2381,50 +2446,13 @@ pub fn render_plugin_manager_page(
         }
     }
 
-    if snapshot.status == Status::Error && !refreshing {
-        body = body.child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(10.0))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.0))
-                        .child(state_dot(
-                            page_model::DotState::Error,
-                            ElementId::Name("plugin-error-dot".into()),
-                            cx,
-                        ))
-                        .child(text(
-                            tr0(
-                                input.locale,
-                                if snapshot.refresh_status
-                                    == crate::units::u153b::state::RefreshStatus::Failed
-                                {
-                                    "refreshError"
-                                } else {
-                                    "error"
-                                },
-                            ),
-                            13.0,
-                            20.0,
-                            p.alias_state_error_primary,
-                        )),
-                )
-                .child(button_sized(
-                    ElementId::Name("plugin-retry".into()),
-                    tr0(input.locale, "retry"),
-                    false,
-                    ButtonSize::Small,
-                    ButtonTone::Normal,
-                    true,
-                    PageGesture::Manager(ManagerAction::Refresh),
-                    dispatch.clone(),
-                    cx,
-                )),
-        );
+    if !derived.shows_cards && snapshot.status == Status::Error && !refreshing {
+        body = body.child(read_failure(
+            input.locale,
+            snapshot.refresh_status == crate::units::u153b::state::RefreshStatus::Failed,
+            dispatch.clone(),
+            cx,
+        ));
     }
 
     if loaded && derived.on_installed {
@@ -2462,7 +2490,7 @@ pub fn render_plugin_manager_page(
                                 .meta
                                 .as_ref()
                                 .and_then(|meta| meta.icon.as_deref()),
-                            item_glyph(&row.declared.row_id),
+                            PluginArtworkKind::Subagent,
                             CARD_ARTWORK_SIZE,
                             false,
                             cx,
@@ -2701,6 +2729,14 @@ pub fn render_plugin_manager_page(
                     installed = installed.child(group);
                 }
             }
+        }
+        if snapshot.status == Status::Error && !refreshing {
+            installed = installed.child(read_failure(
+                input.locale,
+                snapshot.refresh_status == crate::units::u153b::state::RefreshStatus::Failed,
+                dispatch.clone(),
+                cx,
+            ));
         }
         body = body.child(installed);
     }
