@@ -9,10 +9,11 @@ use std::{
     cell::Cell,
     collections::HashMap,
     rc::Rc,
-    sync::OnceLock,
+    sync::{Arc, OnceLock},
     time::{Duration, Instant},
 };
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use dsh_client_ui_primitives::units::u131b::artwork::{PluginArtworkKind, plugin_artwork_image};
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Locale,
@@ -615,6 +616,30 @@ fn item_artwork_kind(id: &str) -> PluginArtworkKind {
     }
 }
 
+fn embedded_artwork(source: &str) -> Option<gpui::Image> {
+    let (header, contents) = source.split_once(',')?;
+    let format = match header {
+        "data:image/svg+xml;base64" => gpui::ImageFormat::Svg,
+        "data:image/png;base64" => gpui::ImageFormat::Png,
+        "data:image/jpeg;base64" => gpui::ImageFormat::Jpeg,
+        "data:image/webp;base64" => gpui::ImageFormat::Webp,
+        _ => return None,
+    };
+    Some(gpui::Image::from_bytes(format, STANDARD.decode(contents).ok()?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::embedded_artwork;
+
+    #[test]
+    fn artwork_accepts_embedded_svg_and_rejects_invalid_data() {
+        assert!(embedded_artwork("data:image/svg+xml;base64,PHN2Zy8+").is_some());
+        assert!(embedded_artwork("data:image/svg+xml;base64,?").is_none());
+        assert!(embedded_artwork("data:text/html;base64,PHN2Zy8+").is_none());
+    }
+}
+
 fn artwork(
     source: Option<&str>,
     fallback: PluginArtworkKind,
@@ -634,14 +659,13 @@ fn artwork(
         .border(px(0.5))
         .border_color(p.alias_border_l3)
         .text_color(p.alias_label_secondary)
-        .child(source.map_or_else(
-            || plugin_artwork_image(fallback, Some(size)).into_any_element(),
-            |source| {
-                dsh_ui_prelude::gpui::img(SharedString::from(source.to_owned()))
-                    .size(px(size))
-                    .into_any_element()
-            },
-        ))
+        .child(match source {
+            Some(source) if source.starts_with("data:") => embedded_artwork(source)
+                .map(|image| gpui::img(Arc::new(image)).size(px(size)))
+                .unwrap_or_else(|| plugin_artwork_image(fallback, Some(size))),
+            Some(source) => gpui::img(SharedString::from(source.to_owned())).size(px(size)),
+            None => plugin_artwork_image(fallback, Some(size)),
+        })
         .into_any_element()
 }
 
