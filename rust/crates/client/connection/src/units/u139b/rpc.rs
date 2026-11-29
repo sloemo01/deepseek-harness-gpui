@@ -187,7 +187,8 @@ impl RpcFetch for ReqwestRpcFetch {
         }
         let send = request.send();
         tokio::pin!(send);
-        let response = if let Some(signal) = init.signal {
+        let signal = init.signal;
+        let response = if let Some(signal) = signal.clone() {
             tokio::select! {
                 response = &mut send => response.map_err(|error| error.to_string())?,
                 () = signal.aborted() => return Err(match signal.reason() {
@@ -209,11 +210,19 @@ impl RpcFetch for ReqwestRpcFetch {
                     .map(|value| (name.as_str().to_ascii_lowercase(), value.to_owned()))
             })
             .collect();
-        let body = response
-            .bytes()
-            .await
-            .map_err(|error| error.to_string())?
-            .to_vec();
+        let bytes = response.bytes();
+        tokio::pin!(bytes);
+        let body = if let Some(signal) = signal {
+            tokio::select! {
+                bytes = &mut bytes => bytes.map_err(|error| error.to_string())?.to_vec(),
+                () = signal.aborted() => return Err(match signal.reason() {
+                    Some(reason) => reason,
+                    None => "connection operation aborted".to_owned(),
+                }),
+            }
+        } else {
+            bytes.await.map_err(|error| error.to_string())?.to_vec()
+        };
         Ok(RpcTransportResponse {
             status,
             headers,
