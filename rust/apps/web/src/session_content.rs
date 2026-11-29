@@ -20,6 +20,7 @@ use dsh_core::events::{EventEnvelope, Message, MessageRole};
 use dsh_core_agent::Agent;
 use dsh_core_agent_loop::{Failure, PreStepDecision, PreStepHookInput};
 use dsh_core_scope::units::u041a::ScopeKey;
+use dsh_skill_skill::units::u031c::{self as skill_registry, escape_text};
 use dsh_core_system_prompt::units::u042a::render::{
     APPROVAL_POLICY_CONTEXT_ORDER, HARNESS_SOURCE_CONTEXT_ORDER, SUBAGENT_DELEGATION_CONTEXT_ORDER,
     WEB_SURFACE_CONTEXT_ORDER, WORKING_DIRECTORY_CONTEXT_ORDER,
@@ -278,6 +279,168 @@ struct SessionContentPreStepListener {
     agent: Arc<Agent>,
     cwd_by_scope: SessionCwdByScope,
     fallback_cwd: String,
+    skills: Option<Arc<skill_registry::SkillRegistry>>,
+}
+
+/// Oracle `tool-skill` catalog description normalization: whitespace-folded,
+/// capped at the configured maximum with an exact three-dot truncation.
+fn catalog_description(value: &str, max_length: usize) -> String {
+    let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    if normalized.chars().count() <= max_length {
+        normalized
+    } else {
+        let kept = normalized
+            .chars()
+            .take(max_length.saturating_sub(3))
+            .collect::<String>();
+        format!("{kept}...")
+    }
+}
+
+/// Canonical durable identity of one catalog publication. The oracle hashes
+/// this exact concatenation; equality is all the pre-step boundary needs, so
+/// the comparison reads the canonical rows directly.
+fn catalog_canonical(entries: &[(String, String)], incomplete: bool) -> String {
+    let mut canonical = String::new();
+    if incomplete {
+        canonical.push_str("incomplete\n");
+    }
+    for (name, description) in entries {
+        canonical.push_str(
+            &serde_json::to_string(&json!([name, description])).unwrap_or_else(|_| "[]".into()),
+        );
+        canonical.push('\n');
+    }
+    canonical
+}
+
+fn render_catalog_entries(entries: &[(String, String)]) -> Vec<String> {
+    entries
+        .iter()
+        .map(|(name, description)| format!("- `{name}`: {}", escape_text(description)))
+        .collect()
+}
+
+fn incomplete_catalog_notice() -> &'static str {
+    "Some skills could not be checked. Only confirmed skills are listed; a lower-priority definition of the same name may be selected when a preferred source is unavailable. Discovery will be retried on the next request."
+}
+
+fn catalog_user_message(
+    entries: &[(String, String)],
+    incomplete: bool,
+    update: bool,
+) -> Message {
+    let mut lines = Vec::new();
+    lines.push("<system-reminder>".to_owned());
+    if update {
+        lines.push(
+            if incomplete {
+                "Skill discovery is incomplete. This catalog of currently available skills replaces every earlier available-skills list in this session:"
+            } else {
+                "The available skill catalog changed. This complete catalog replaces every earlier available-skills list in this session:"
+            }
+            .to_owned(),
+        );
+    } else {
+        lines.push(
+            if entries.is_empty() {
+                "No skills could be confirmed in this discovery attempt."
+            } else {
+                "A skill is a reusable set of task-specific instructions. The following skills are available in this session:"
+            }
+            .to_owned(),
+        );
+    }
+    lines.push(String::new());
+    lines.push("<available_skills>".to_owned());
+    lines.extend(render_catalog_entries(entries));
+    lines.push("</available_skills>".to_owned());
+    lines.push(String::new());
+    if incomplete {
+        lines.push(incomplete_catalog_notice().to_owned());
+        lines.push(String::new());
+    }
+    if update {
+        if entries.is_empty() {
+            lines.push(
+                if incomplete {
+                    "No skills could be confirmed in this discovery attempt. Do not use names from earlier skill catalogs."
+                } else {
+                    "No skills are currently available through the `skill` tool. Do not use names from earlier skill catalogs."
+                }
+                .to_owned(),
+            );
+            lines.push("A user may still invoke a skill directly; its <skill_content> block then appears in this conversation. Follow it, and do not call the `skill` tool for it.".to_owned());
+        } else {
+            lines.push("Use only names in this replacement catalog. If the user names a listed skill, or the task clearly matches its description, call the `skill` tool with the exact name before acting.".to_owned());
+            lines.push("A user may also invoke a skill directly; its <skill_content> block then appears in this conversation. Follow it, and do not call the `skill` tool again for that skill.".to_owned());
+        }
+    } else {
+        lines.push(
+            if entries.is_empty() {
+                "Wait for an updated catalog before calling the `skill` tool. Do not infer skill instructions from an empty catalog."
+            } else {
+                "If the user names a skill, or the task clearly matches a skill's description, call the `skill` tool with the exact skill name before taking task actions. Load all applicable skills, then follow their full instructions. This catalog contains summaries only; do not infer or follow a skill's instructions until it has been loaded."
+            }
+            .to_owned(),
+        );
+        lines.push("A user may also invoke a skill directly; its <skill_content> block then appears in this conversation. Follow it, and do not call the `skill` tool again for that skill.".to_owned());
+    }
+    lines.push("</system-reminder>".to_owned());
+    let text = lines.join("\n");
+    let entries_json = entries
+        .iter()
+        .map(|(name, description)| json!({ "name": name, "description": description }))
+        .collect::<Vec<_>>();
+    let mut source = json!({
+        "kind": "skill-catalog",
+        "form": "catalog",
+        "entries": entries_json,
+    });
+    if update {
+        source["update"] = json!(true);
+    }
+    if incomplete {
+        source["incomplete"] = json!(true);
+    }
+    user_text_message(text, source)
+}
+
+/// Read the durable catalog publication state of one session: the latest
+/// skill-catalog row's canonical content, whether any catalog was published,
+/// and whether that latest row was a replacement update.
+fn catalog_history(events: &[EventEnvelope]) -> (bool, Option<String>) {
+    for event in events.iter().rev() {
+        if event.kind != "user/message" {
+            continue;
+        }
+        let source = event.data.get("source");
+        if source.and_then(|source| source.get("kind")).and_then(Value::as_str)
+            != Some("skill-catalog")
+        {
+            continue;
+        }
+        let entries = source
+            .and_then(|source| source.get("entries"))
+            .and_then(Value::as_array)
+            .map(|rows| {
+                rows.iter()
+                    .filter_map(|row| {
+                        Some((
+                            row.get("name")?.as_str()?.to_owned(),
+                            row.get("description")?.as_str()?.to_owned(),
+                        ))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        let incomplete = source
+            .and_then(|source| source.get("incomplete"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        return (true, Some(catalog_canonical(&entries, incomplete)));
+    }
+    (false, None)
 }
 
 impl SessionContentPreStepListener {
@@ -333,6 +496,54 @@ impl SessionContentPreStepListener {
     }
 }
 
+impl SessionContentPreStepListener {
+    fn scope_cwd(&self) -> String {
+        self.cwd_by_scope
+            .lock()
+            .expect("session cwd map poisoned")
+            .get(&self.agent.scope_key())
+            .cloned()
+            .unwrap_or_else(|| self.fallback_cwd.clone())
+    }
+
+    /// Oracle `tool-skill` pre-step catalog producer. The catalog publishes on
+    /// its first nonempty complete observation and republishes as a replacement
+    /// update whenever the visible entries or discovery completeness change;
+    /// an unchanged catalog is never repeated.
+    async fn skill_catalog_message(&self) -> Option<Message> {
+        let registry = self.skills.clone()?;
+        let cwd = self.scope_cwd();
+        let snapshot = registry
+            .snapshot(&skill_registry::SkillViewOptions {
+                cwd: Some(cwd),
+                ..Default::default()
+            })
+            .await
+            .ok()?;
+        let entries = snapshot
+            .skills
+            .iter()
+            .filter(|skill| skill_registry::is_model_invocable(&skill.invocation))
+            .map(|skill| {
+                (
+                    skill.name.clone(),
+                    catalog_description(&skill.description, 500),
+                )
+            })
+            .collect::<Vec<_>>();
+        let incomplete = !snapshot.complete;
+        let canonical = catalog_canonical(&entries, incomplete);
+        let (published, visible) = catalog_history(&self.agent.events());
+        if visible.as_deref() == Some(canonical.as_str()) {
+            return None;
+        }
+        if !published && entries.is_empty() && !incomplete {
+            return None;
+        }
+        Some(catalog_user_message(&entries, incomplete, published))
+    }
+}
+
 #[async_trait]
 impl PreStepListener for SessionContentPreStepListener {
     async fn call(
@@ -349,6 +560,11 @@ impl PreStepListener for SessionContentPreStepListener {
             return Ok(decision);
         };
 
+        // Oracle row order inside one step: runtime-context, skill-catalog,
+        // then time-context.
+        if let Some(catalog) = self.skill_catalog_message().await {
+            messages.push(catalog);
+        }
         if let Some(time) = self.time_message(&input)? {
             messages.push(time);
         }
@@ -366,6 +582,7 @@ pub struct SessionContentHooks {
     cwd_by_scope: SessionCwdByScope,
     web_url: SessionWebUrl,
     native_time_context: bool,
+    skills: Option<Arc<skill_registry::SkillRegistry>>,
 }
 
 impl SessionContentHooks {
@@ -373,12 +590,14 @@ impl SessionContentHooks {
         cwd_by_scope: SessionCwdByScope,
         web_url: SessionWebUrl,
         native_time_context: bool,
+        skills: Option<Arc<skill_registry::SkillRegistry>>,
     ) -> Self {
         Self {
             registrations: SyncMutex::new(HashMap::new()),
             cwd_by_scope,
             web_url,
             native_time_context,
+            skills,
         }
     }
 
@@ -430,6 +649,7 @@ impl SessionContentHooks {
                 fallback_cwd: std::env::current_dir()
                     .map(|path| path.display().to_string())
                     .unwrap_or_else(|_| "/".to_owned()),
+                skills: self.skills.clone(),
             }),
         );
         self.registrations

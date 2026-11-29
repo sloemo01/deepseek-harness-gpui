@@ -48,6 +48,10 @@ impl BrowserSkills {
         })
     }
 
+    pub(crate) fn registry(&self) -> Arc<registry::SkillRegistry> {
+        self.registry.clone()
+    }
+
     pub(crate) async fn list(&self, cwd: String) -> Result<SkillListValue, registry::SkillError> {
         let skills = self
             .registry

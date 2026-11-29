@@ -3119,10 +3119,12 @@ impl BrowserBackend {
         ));
         let (schedule, schedule_storage_registration) =
             crate::schedule::open_schedule_service(state_root, schedule_host.clone()).await?;
+        let browser_skills = crate::skills::BrowserSkills::new()?;
         let session_content_hooks = Arc::new(crate::session_content::SessionContentHooks::new(
             session_cwd_by_scope,
             session_web_url,
             !legacy_pre_step_bridge,
+            Some(browser_skills.registry()),
         ));
         {
             let hook_host = agent_host.clone();
@@ -3175,7 +3177,7 @@ impl BrowserBackend {
             projection_session_ids,
             session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
-            skills: crate::skills::BrowserSkills::new()?,
+            skills: browser_skills,
             command_runtime: options
                 .command_runtime
                 .or(profile_commands)
@@ -8160,7 +8162,7 @@ mod tests {
                 assert_eq!(
                     source_kinds,
                     vec!["user", "runtime-context", "skill-catalog", "time-context"],
-                    "first-step context rows/order in {kinds:?}"
+                    "first-step context rows/order {source_kinds:?} in {kinds:?}"
                 );
                 let prompt_source = events[system_pos + 1..request_pos]
                     .iter()
