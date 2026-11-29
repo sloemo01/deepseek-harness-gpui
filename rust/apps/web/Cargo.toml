@@ -41,6 +41,7 @@ dsh-util-native-command = { path = "../../crates/util/native-command" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
 dsh-attachment-attachment-local = { path = "../../crates/attachment/attachment-local" }
 dsh-attachment-attachment = { path = "../../crates/attachment/attachment" }
+dsh-interaction-commands = { path = "../../crates/interaction/commands" }
 async-stream = "0.3"
 axum = { workspace = true, features = ["ws"] }
 bytes = { workspace = true }
