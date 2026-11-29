@@ -59,6 +59,7 @@ async fn supervised_desktop_host_authenticates_and_stops_gracefully() {
 "#,
     )
     .unwrap();
+    std::fs::create_dir_all(root.join("home")).unwrap();
     dsh_host::desktop_runtime::ensure_project_profile(&project_dir).unwrap();
     let launch = HostLaunch {
         program: env!("CARGO_BIN_EXE_dsh").into(),
@@ -107,7 +108,36 @@ async fn supervised_desktop_host_authenticates_and_stops_gracefully() {
         "session/list failed: {sessions}"
     );
 
-    let session_id = "desktop-host-terminal-integration";
+    // Pure routing proof: the unary HTTP response must be a 200 RPC envelope
+    // (never a 404), even if the business result errors for the fake agent.
+    let commands = rpc(
+        &ready.url,
+        &ready.authentication_cookie,
+        "commands/list",
+        serde_json::json!({ "agentId": "routing-probe" }),
+    )
+    .await;
+    assert!(
+        commands.get("result").is_some(),
+        "commands/list returned no RPC envelope (routing broken): {commands}"
+    );
+
+    let created_session = rpc(
+        &ready.url,
+        &ready.authentication_cookie,
+        "session/create",
+        serde_json::json!({ "request": {} }),
+    )
+    .await;
+    assert_eq!(
+        created_session["result"]["ok"], true,
+        "session/create failed: {created_session}"
+    );
+    let session_id = created_session["result"]["value"]["sessionId"]
+        .as_str()
+        .expect("session/create returns a sessionId")
+        .to_owned();
+    let session_id = session_id.as_str();
     let terminal_id = "desktop-host-terminal-integration";
     let shells = rpc(
         &ready.url,
