@@ -73,13 +73,12 @@ pub trait JsToolMirror: Send + Sync {
 /// the object-safe seam dependency-free exactly like [`JsToolMirror`].
 pub trait JsCommandMirror: Send + Sync {
     /// Mirror one captured registration into the native command registry. The
-    /// implementation retains registration ownership for the native runtime
-    /// lifetime and dispatches executions back through `bridge`.
+    /// returned disposer owns the registration for the activating fiber.
     fn mirror_command(
         &self,
         capture: &JsCommandCapture,
         bridge: Arc<dyn JsBridge>,
-    ) -> Result<(), String>;
+    ) -> Result<Box<dyn FnOnce() + Send>, String>;
 }
 
 /// Sized service wrapper publishing one [`JsCommandMirror`] on a native
@@ -440,6 +439,8 @@ pub struct JsToolCapture {
 #[serde(rename_all = "camelCase")]
 pub struct JsCommandCapture {
     pub callback_id: String,
+    #[serde(default)]
+    pub routing_key: Option<u64>,
     #[serde(default)]
     pub definition_id: Option<String>,
     pub name: String,
@@ -1477,10 +1478,11 @@ impl Plugin for JsBridgePlugin {
                 ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
         {
             for capture in &activation.command_captures {
-                mirror
+                let dispose = mirror
                     .0
                     .mirror_command(capture, facade.bridge().clone())
                     .map_err(anyhow::Error::msg)?;
+                ctx.effect(move || async move { dispose() })?;
             }
         }
         if let Some(mirror) =

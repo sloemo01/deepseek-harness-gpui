@@ -284,7 +284,10 @@ impl PresetMounter for LoaderPresetMounter {
             rows,
             &self.registry,
             self.bridge.clone(),
-            self.base_scope.clone(),
+            self.base_scope.clone().with_service(
+                PRESET_ROUTING_SCOPE_SERVICE,
+                Value::from(routing_key),
+            ),
             &[],
             &[&routing_provider, &snapshot],
         )
