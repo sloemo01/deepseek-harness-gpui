@@ -911,10 +911,22 @@ export function apply(ctx) {
             .iter()
             .map(|definition| definition.name.clone())
             .collect::<Vec<_>>();
-        assert!(
-            names.contains(&"advanced_search".to_owned()),
-            "advanced_search mirrored: {names:?}"
-        );
+        for expected in [
+            "free_search_test",
+            "platform_search",
+            "video_search",
+            "weather",
+            "advanced_search",
+            "multi_search",
+            "research",
+            "cache_search",
+            "domain_search",
+        ] {
+            assert!(
+                names.contains(&expected.to_owned()),
+                "{expected} mirrored: {names:?}"
+            );
+        }
         let tool = registry
             .get("advanced_search", None)
             .expect("advanced_search tool");
