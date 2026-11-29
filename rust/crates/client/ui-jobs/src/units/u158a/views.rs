@@ -5,16 +5,18 @@
 //! [`JobsSectionActions`] facade (the `jobs` client service: `watchRows`,
 //! `observe`, `kill`), which has no Rust lane yet.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
     self, Animation, AnimationExt, AnyElement, App, Context, Hsla, Rgba, ScrollHandle,
-    SharedString, Transformation, Window, div, px, radians,
+    SharedString, Transformation, Window, canvas, div, point, px, radians,
 };
-use dsh_ui_prelude::metrics::radius;
+use dsh_ui_prelude::metrics::{motion, radius};
 use dsh_ui_prelude::{ActiveTheme, icon};
 
 use super::copy::JobsCopy;
@@ -64,7 +66,107 @@ const MARQUEE_MIN_REVEAL: f32 = 8.0;
 /// Copy feedback window (`useClipboardCopy`'s one second).
 const COPIED_HOLD: Duration = Duration::from_millis(1_000);
 
-/// Solid 6px core in the 10px slot (`StateDot .dot`), or the rotating arc for `ongoing`.
+fn spinner_epoch() -> &'static Instant {
+    static EPOCH: OnceLock<Instant> = OnceLock::new();
+    EPOCH.get_or_init(Instant::now)
+}
+
+fn circle_point(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    radius: f32,
+    degrees: f32,
+) -> gpui::Point<gpui::Pixels> {
+    let radians = degrees.to_radians();
+    point(
+        bounds.origin.x + bounds.size.width / 2.0 + px(radius * radians.cos()),
+        bounds.origin.y + bounds.size.height / 2.0 + px(radius * radians.sin()),
+    )
+}
+
+fn paint_state_spinner(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    progress: f32,
+    color: Hsla,
+    window: &mut Window,
+) {
+    let width: f32 = bounds.size.width.into();
+    let scale = width / 24.0;
+    let radius = 9.5 * scale;
+    let stroke = 2.0 * scale;
+    let point_at = |degrees| circle_point(bounds, radius, degrees);
+    let track_color = Hsla {
+        a: color.a * 0.25,
+        ..color
+    };
+    let mut track = gpui::PathBuilder::stroke(px(stroke));
+    track.move_to(point_at(0.0));
+    track.arc_to(
+        point(px(radius), px(radius)),
+        px(0.0),
+        true,
+        true,
+        point_at(180.0),
+    );
+    track.arc_to(
+        point(px(radius), px(radius)),
+        px(0.0),
+        true,
+        true,
+        point_at(360.0),
+    );
+    if let Ok(path) = track.build() {
+        window.paint_path(path, track_color);
+    }
+
+    let circumference = 2.0 * std::f32::consts::PI * 9.5;
+    let eased = if progress < 0.5 {
+        motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), progress * 2.0)
+    } else {
+        1.0 - motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), (progress - 0.5) * 2.0)
+    };
+    let dash_units = 12.0 + 12.0 * eased;
+    let arc_degrees = dash_units / circumference * 360.0;
+    let center_degrees = progress * 360.0 + 6.0 / circumference * 360.0;
+    let start = center_degrees - arc_degrees / 2.0;
+    let end = start + arc_degrees.min(359.999);
+    let mut arc = gpui::PathBuilder::stroke(px(stroke));
+    arc.move_to(point_at(start));
+    arc.arc_to(
+        point(px(radius), px(radius)),
+        px(0.0),
+        arc_degrees > 180.0,
+        true,
+        point_at(end),
+    );
+    if let Ok(path) = arc.build() {
+        window.paint_path(path, color);
+    }
+    for degrees in [start, end] {
+        let center = point_at(degrees);
+        let cap_radius = stroke / 2.0;
+        let mut cap = gpui::PathBuilder::fill();
+        cap.move_to(point(center.x + px(cap_radius), center.y));
+        cap.arc_to(
+            point(px(cap_radius), px(cap_radius)),
+            px(0.0),
+            true,
+            true,
+            point(center.x - px(cap_radius), center.y),
+        );
+        cap.arc_to(
+            point(px(cap_radius), px(cap_radius)),
+            px(0.0),
+            true,
+            true,
+            point(center.x + px(cap_radius), center.y),
+        );
+        if let Ok(path) = cap.build() {
+            window.paint_path(path, color);
+        }
+    }
+}
+
+/// Solid 6px core in the 10px slot, or StateDot's synchronized breathing arc.
 fn state_dot(state: StateDotState, id: SharedString, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
     let color: Hsla = match state {
@@ -75,29 +177,34 @@ fn state_dot(state: StateDotState, id: SharedString, cx: &App) -> AnyElement {
         StateDotState::Ongoing => p.alias_label_tertiary.into(),
     };
     if state == StateDotState::Ongoing {
-        // `loading-outline` rotating continuously at the spinner's 1.5s period.
-        return gpui::svg()
-            .path(dsh_ui_prelude::icons::icon_asset_path(
-                "loading-outline",
-                dsh_ui_prelude::icons::IconWeight::Regular,
-            ))
-            .size(px(14.0))
-            .text_color(color)
-            .with_animation(
-                id,
-                Animation::new(Duration::from_millis(1500)).repeat(),
-                |image, progress| {
-                    image.with_transformation(Transformation::rotate(radians(
-                        progress * std::f32::consts::TAU,
-                    )))
-                },
-            )
-            .into_any_element();
+        let progress = Rc::new(Cell::new(0.0_f32));
+        let paint_progress = progress.clone();
+        return canvas(
+            |_, _, _| (),
+            move |bounds, (), window, _| {
+                paint_state_spinner(bounds, paint_progress.get(), color, window);
+            },
+        )
+        .size(px(14.0))
+        .flex_none()
+        .with_animation(
+            id,
+            Animation::new(Duration::from_millis(1500)).repeat(),
+            move |element, _delta| {
+                let elapsed = spinner_epoch().elapsed().as_secs_f32() % 1.5;
+                progress.set(elapsed / 1.5);
+                element
+            },
+        )
+        .into_any_element();
     }
     div()
+        .flex()
         .flex_none()
+        .items_center()
+        .justify_center()
         .size(px(10.0))
-        .child(div().absolute().inset(px(2.0)).rounded_full().bg(color))
+        .child(div().size(px(6.0)).rounded_full().bg(color))
         .into_any_element()
 }
 
@@ -719,6 +826,7 @@ impl JobsSectionView {
                 .when(pending, |el| el.opacity(0.5).cursor_default())
                 .tooltip(simple_tooltip(title))
                 .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
                     if pending {
                         return;
                     }
@@ -948,6 +1056,7 @@ impl Render for JobsSectionView {
         if !layout.settled_rows.is_empty() {
             let count = layout.settled_rows.len();
             let expanded = layout.settled_expanded;
+            let first_section = layout.live_rows.is_empty();
             let toggle = div()
                 .id("settled-toggle")
                 .flex()
@@ -993,10 +1102,12 @@ impl Render for JobsSectionView {
                     .items_center()
                     .justify_between()
                     .min_h(px(row_style::SECTION_HEIGHT))
-                    .mt(px(row_style::SECTION_MARGIN_TOP))
+                    .when(!first_section, |el| {
+                        el.mt(px(row_style::SECTION_MARGIN_TOP))
+                            .border_t(px(row_style::SECTION_BORDER))
+                            .border_color(p.alias_border_l1)
+                    })
                     .px(px(row_style::ROW_PADDING_X))
-                    .border_t(px(row_style::SECTION_BORDER))
-                    .border_color(p.alias_border_l1)
                     .text_size(px(row_style::SECTION_FONT))
                     .line_height(px(row_style::SECTION_LINE))
                     .child(toggle)
