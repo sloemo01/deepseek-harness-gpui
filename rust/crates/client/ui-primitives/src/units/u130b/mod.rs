@@ -32,10 +32,10 @@ pub mod index {
         permission_icon_label, project_read_rows, read_gutter_digits, read_raw_text,
     };
     pub use crate::units::u130b::{
-        LayerKind, ModalLayerModel, Rect, SegmentedControlView, SegmentedOption, SubmenuState,
-        WebBlockContent, WebBlockLabels, WebBlockView, WebFetchStatus, WebResult,
-        classify_segmented_key, first_enabled, hostname_matches, is_safe_web_url, last_enabled,
-        ordinal, result_domain, result_meta, site_glyph, site_glyph_key, uniform_indicator,
-        unique_site_mark_count, walk_option,
+        ForegroundLayer, LayerKind, ModalEscapeAction, ModalLayerModel, Rect, SegmentedControlView,
+        SegmentedOption, SubmenuState, WebBlockContent, WebBlockLabels, WebBlockView,
+        WebFetchStatus, WebResult, classify_segmented_key, first_enabled, hostname_matches,
+        is_safe_web_url, last_enabled, ordinal, result_domain, result_meta, site_glyph,
+        site_glyph_key, uniform_indicator, unique_site_mark_count, walk_option,
     };
 }

@@ -94,7 +94,8 @@ impl SubmenuState {
 }
 
 pub const MENU_POPUP_SELECTOR: &str = "[data-menu-popup], [role=\"menu\"]";
-pub const MODAL_SELECTOR: &str = "[role=\"dialog\"], [data-modal]";
+pub const MODAL_SELECTOR: &str =
+    "[role=\"dialog\"][aria-modal=\"true\"], [data-menu-popup], [role=\"menu\"]";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LayerKind {
@@ -106,11 +107,21 @@ pub enum LayerKind {
 pub struct LayerEntry {
     pub id: u64,
     pub kind: LayerKind,
-    pub foreground: bool,
 }
 
-/// Per-window modal/menu stack. Menus above a modal own dismissal first;
-/// `close_top_modal` refuses when a menu is foreground or a menu sits higher.
+/// The foreground element found by scanning the host document's modal/menu
+/// order. `External` is an unregistered dialog or menu popup; it must block
+/// closure of every registered modal behind it exactly as `closeTopModal` does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForegroundLayer {
+    None,
+    Registered(u64),
+    External,
+}
+
+/// Per-window modal/menu stack. Registration order is the owner callback stack;
+/// the foreground scan is separate because unregistered dialogs and menu popups
+/// participate in document order without owning a close callback.
 #[derive(Clone, Debug, Default)]
 pub struct ModalLayerModel {
     pub next_id: u64,
@@ -119,15 +130,19 @@ pub struct ModalLayerModel {
     pub focused_inside: HashMap<u64, u64>,
 }
 
+/// Keyboard outcome for an unmodified Escape press at the top modal layer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModalEscapeAction {
+    Ignore,
+    ConsumeWithoutClosing,
+    Close,
+}
+
 impl ModalLayerModel {
     pub fn register(&mut self, kind: LayerKind) -> u64 {
         self.next_id += 1;
         let id = self.next_id;
-        self.stack.push(LayerEntry {
-            id,
-            kind,
-            foreground: true,
-        });
+        self.stack.push(LayerEntry { id, kind });
         id
     }
 
@@ -163,11 +178,12 @@ impl ModalLayerModel {
         self.top_modal().is_some_and(|entry| entry.id == id)
     }
 
-    /// The oracle closes only the topmost foreground modal. Higher nested menu
-    /// layers consume Escape first and therefore prevent closing.
-    pub fn close_top_modal(&mut self) -> Option<u64> {
+    /// Request closure of the foreground registered modal. The host supplies
+    /// the latest document-order foreground scan; a newer menu popup or an
+    /// unregistered dialog blocks dismissal of the modal behind it.
+    pub fn close_top_modal(&mut self, foreground: ForegroundLayer) -> Option<u64> {
         let top = self.top()?.clone();
-        if top.kind != LayerKind::Modal || !top.foreground {
+        if top.kind != LayerKind::Modal || foreground != ForegroundLayer::Registered(top.id) {
             return None;
         }
         self.stack.pop();
@@ -183,35 +199,44 @@ impl ModalLayerModel {
             .any(|entry| entry.kind == LayerKind::Modal)
     }
 
-    /// Escape guard: composing, repeated, or modified keystrokes do not close.
-    pub fn escape_allowed(
+    /// Escape ownership in `useModalLayer`. Composition, an already-handled
+    /// key, and Ctrl/Alt/Meta leave the key alone. Shift+Escape is not the
+    /// close command. An unmodified repeat is consumed so the key does not leak
+    /// into the surface behind the dialog, but only the first press closes.
+    pub fn escape_action(
         composing: bool,
+        default_prevented: bool,
         repeat: bool,
         ctrl: bool,
         alt: bool,
         meta: bool,
         shift: bool,
-    ) -> bool {
-        !(composing || repeat || ctrl || alt || meta || shift)
+    ) -> ModalEscapeAction {
+        if composing || default_prevented || ctrl || alt || meta || shift {
+            return ModalEscapeAction::Ignore;
+        }
+        if repeat {
+            ModalEscapeAction::ConsumeWithoutClosing
+        } else {
+            ModalEscapeAction::Close
+        }
     }
 
     /// Focus-trap Tab cycling across the ordered focusables supplied by the host.
+    /// Middle positions return `None` so native traversal reaches the adjacent
+    /// control; only entry, exit, and the two edges are intercepted. Portaled
+    /// menu focus must be classified by the host before calling this helper.
     pub fn trap_tab(current: Option<usize>, count: usize, shift: bool) -> Option<usize> {
         if count == 0 {
             return None;
         }
-        Some(match current {
-            None if shift => count - 1,
-            None => 0,
-            Some(index) if shift => {
-                if index == 0 {
-                    count - 1
-                } else {
-                    index - 1
-                }
-            }
-            Some(index) => (index + 1) % count,
-        })
+        match (shift, current) {
+            (true, None) => Some(count - 1),
+            (false, None) => Some(0),
+            (true, Some(0)) => Some(count - 1),
+            (false, Some(index)) if index + 1 == count => Some(0),
+            _ => None,
+        }
     }
 }
 
@@ -220,22 +245,69 @@ mod tests {
     use super::*;
 
     #[test]
-    fn modal_escape_ownership_is_stack_exact() {
+    fn modal_close_requires_the_registered_foreground_layer() {
         let mut model = ModalLayerModel::default();
         let modal = model.register(LayerKind::Modal);
-        let menu = model.register(LayerKind::Menu);
-        assert_eq!(model.close_top_modal(), None);
-        assert_eq!(model.unregister(menu), None);
-        assert_eq!(model.close_top_modal(), Some(modal));
+        assert_eq!(model.close_top_modal(ForegroundLayer::External), None);
+        assert_eq!(model.close_top_modal(ForegroundLayer::None), None);
+        assert_eq!(
+            model.close_top_modal(ForegroundLayer::Registered(modal)),
+            Some(modal)
+        );
         assert!(model.stack.is_empty());
     }
 
     #[test]
-    fn focus_trap_cycles_both_directions() {
+    fn newer_menu_and_unregistered_dialog_block_modal_close() {
+        let mut model = ModalLayerModel::default();
+        let modal = model.register(LayerKind::Modal);
+        let menu = model.register(LayerKind::Menu);
+        assert_eq!(
+            model.close_top_modal(ForegroundLayer::Registered(menu)),
+            None
+        );
+        assert_eq!(model.unregister(menu), None);
+        assert_eq!(model.close_top_modal(ForegroundLayer::External), None);
+        assert_eq!(
+            model.close_top_modal(ForegroundLayer::Registered(modal)),
+            Some(modal)
+        );
+    }
+
+    #[test]
+    fn escape_repeat_is_consumed_without_closing_and_modifiers_ignore() {
+        assert_eq!(
+            ModalLayerModel::escape_action(false, false, true, false, false, false, false),
+            ModalEscapeAction::ConsumeWithoutClosing
+        );
+        assert_eq!(
+            ModalLayerModel::escape_action(false, false, false, false, false, false, false),
+            ModalEscapeAction::Close
+        );
+        for (composing, prevented, ctrl, alt, meta, shift) in [
+            (true, false, false, false, false, false),
+            (false, true, false, false, false, false),
+            (false, false, true, false, false, false),
+            (false, false, false, true, false, false),
+            (false, false, false, false, true, false),
+            (false, false, false, false, false, true),
+        ] {
+            assert_eq!(
+                ModalLayerModel::escape_action(composing, prevented, false, ctrl, alt, meta, shift),
+                ModalEscapeAction::Ignore
+            );
+        }
+    }
+
+    #[test]
+    fn focus_trap_intercepts_only_entry_exit_and_edges() {
         assert_eq!(ModalLayerModel::trap_tab(None, 3, false), Some(0));
         assert_eq!(ModalLayerModel::trap_tab(None, 3, true), Some(2));
         assert_eq!(ModalLayerModel::trap_tab(Some(2), 3, false), Some(0));
         assert_eq!(ModalLayerModel::trap_tab(Some(0), 3, true), Some(2));
+        assert_eq!(ModalLayerModel::trap_tab(Some(0), 3, false), None);
+        assert_eq!(ModalLayerModel::trap_tab(Some(1), 3, false), None);
+        assert_eq!(ModalLayerModel::trap_tab(Some(1), 3, true), None);
     }
 
     #[test]
