@@ -24,8 +24,8 @@
 //! the view reads.
 
 pub use crate::units::u167a::cards::{
-    COLLAPSED_ROWS, ChangedFilesCard, DiffStateAt, FileType, LoadChangesDiff, OpenReview,
-    classify_file_type,
+    COLLAPSED_ROWS, ChangedFilesCard, CodeFileType, DiffStateAt, FileType, LoadChangesDiff,
+    OpenReview, classify_file_type,
 };
 
 #[cfg(test)]
@@ -39,7 +39,10 @@ mod tests {
 
     #[test]
     fn file_type_classification_follows_the_oracle_extension_table() {
-        assert_eq!(classify_file_type("/w/x.rs"), FileType::Code);
+        assert_eq!(
+            classify_file_type("/w/x.rs"),
+            FileType::Detailed(CodeFileType::Rust)
+        );
         assert_eq!(classify_file_type("/w/x.md"), FileType::Markdown);
         assert_eq!(classify_file_type("/w/x.png"), FileType::Image);
         assert_eq!(classify_file_type("/w/x.pdf"), FileType::Pdf);
