@@ -296,6 +296,7 @@ impl WorkspaceDialogsView {
                             view.confirm_rename(cx);
                         }
                         ComposerInputEvent::PasteImages(_) => {}
+                        ComposerInputEvent::CommandKey(_) | ComposerInputEvent::Escape(_) => {}
                     },
                 ));
                 self.rename_input = Some(input);

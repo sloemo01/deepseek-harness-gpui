@@ -19,11 +19,27 @@ pub struct ComposerClipboardImage {
     pub bytes: Vec<u8>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ComposerEscapeKey {
+    pub held: bool,
+    pub composing: bool,
+    pub control: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub platform: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ComposerInputEvent {
     DraftChanged,
-    Submit { modified: bool },
+    Submit {
+        modified: bool,
+    },
     PasteImages(Vec<ComposerClipboardImage>),
+    /// A trigger/completion menu owns this navigation key.
+    CommandKey(String),
+    /// Escape reached the focused composer without a menu claim.
+    Escape(ComposerEscapeKey),
 }
 
 type DraftGate = Box<dyn FnMut(&Draft) -> bool>;
@@ -115,6 +131,33 @@ impl ComposerInput {
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         let mods = event.keystroke.modifiers;
+        // Trigger/completion overlays are rendered by the InputBar owner, outside
+        // this editor entity. GPUI key propagation does not cross that entity
+        // boundary into the owner, so the focused editor publishes their owned
+        // keys explicitly instead of relying on bubble propagation.
+        if matches!(
+            key,
+            "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+        ) && (self.claim_enter)(&self.draft)
+        {
+            cx.emit(ComposerInputEvent::CommandKey(key.to_owned()));
+            window.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
+        if key == "escape" {
+            cx.emit(ComposerInputEvent::Escape(ComposerEscapeKey {
+                held: event.is_held,
+                composing: self.draft.is_composing(),
+                control: mods.control,
+                alt: mods.alt,
+                shift: mods.shift,
+                platform: mods.platform,
+            }));
+            window.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
         let mut overlay_claimed_enter = false;
         if key == "enter" {
             let mut gesture = EnterGesture {
