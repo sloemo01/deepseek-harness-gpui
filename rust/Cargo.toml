@@ -432,6 +432,9 @@ members = [
     "python/sdk-runtime",
     "migration/validation",
 ]
+# Vendored gpui copies are patch targets, not workspace members; see
+# vendor/GPUI-WASM-PLAN.md.
+exclude = ["vendor/gpui", "vendor/gpui_util", "vendor/gpui_http_client"]
 
 [workspace.package]
 edition = "2024"
@@ -475,3 +478,10 @@ strip = "debuginfo"
 
 [profile.dev.package."*"]
 debug = 0
+
+# gpui 0.2.2 ships no wasm32 platform and its Platform traits are crate-private,
+# so the web backend lives in a vendored copy. See vendor/GPUI-WASM-PLAN.md.
+[patch.crates-io]
+gpui = { path = "vendor/gpui" }
+gpui_util = { path = "vendor/gpui_util" }
+gpui_http_client = { path = "vendor/gpui_http_client" }
