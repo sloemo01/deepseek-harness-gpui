@@ -19,7 +19,7 @@ use super::{
     change_effort,
     controls::{SelectInput, Selected, check, control, error, label, tooltip},
     copy::{js_trim, json_number},
-    effort_choices, format_capacity, initial_efforts, parse_capacity,
+    effort_choices, format_capacity, initial_efforts, parse_capacity, reorder_key_delta,
 };
 
 /// Configuration supplied by the catalog's owning provider editor.
@@ -210,7 +210,8 @@ impl ModelRowsEditor {
         if inherited != self.inherited {
             self.inherited = inherited;
             if !self.overridden {
-                self.replace_rows(self.inherited.clone(), window, cx);
+                let rows = self.inherited.clone();
+                self.sync_rows(rows, window, cx);
                 cx.notify();
             }
         }
@@ -232,7 +233,7 @@ impl ModelRowsEditor {
         }
         self.inherited = inherited;
         self.overridden = overridden;
-        self.replace_rows(rows, window, cx);
+        self.sync_rows(rows, window, cx);
         cx.notify();
     }
 
@@ -265,6 +266,37 @@ impl ModelRowsEditor {
         self.rows.clear();
         for model in models {
             self.push(model, window, cx);
+        }
+    }
+
+    /// Reconcile an external draft by position, as the oracle hook does. Row
+    /// identities, expansion, focus, and unfinished capacity spelling survive;
+    /// only rows added by the external length receive fresh controls.
+    fn sync_rows(&mut self, models: Vec<ModelDraft>, window: &mut Window, cx: &mut Context<Self>) {
+        self.rows.truncate(models.len());
+        while self.rows.len() < models.len() {
+            let model = models[self.rows.len()].clone();
+            self.push(model, window, cx);
+        }
+        for (row, model) in self.rows.iter_mut().zip(models) {
+            if row.model == model {
+                continue;
+            }
+            for index in 0..FIELDS.len() {
+                let previous = field_text(&row.model, index);
+                let next = field_text(&model, index);
+                let current = row.inputs[index].read(cx).value().to_owned();
+                // Capacity fields are the one oracle-controlled draft whose
+                // visible text may intentionally differ from the stored count:
+                // unreadable input stays on screen until corrected. Id/name
+                // text is model-controlled on every keystroke and follows the
+                // external value immediately.
+                let unfinished = index >= 2 && current != previous;
+                if !unfinished && current != next {
+                    row.inputs[index].update(cx, |input, cx| input.set_value(&next, cx));
+                }
+            }
+            row.model = model;
         }
     }
 
@@ -549,10 +581,8 @@ impl ModelRowsEditor {
             drag = drag
                 .cursor(gpui::CursorStyle::OpenHand)
                 .on_key_down(cx.listener(move |view, e: &KeyDownEvent, _, cx| {
-                    let delta = match e.keystroke.key.as_str() {
-                        "up" => -1,
-                        "down" => 1,
-                        _ => return,
+                    let Some(delta) = reorder_key_delta(e.keystroke.key.as_str()) else {
+                        return;
                     };
                     view.keyboard_move(key, delta, cx);
                     cx.stop_propagation();
