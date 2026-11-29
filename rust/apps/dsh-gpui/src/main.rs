@@ -800,10 +800,78 @@ struct NativeCommandInputDescriptor {
 
 #[derive(Clone, Debug, serde::Deserialize)]
 struct NativeCommandDescriptor {
+    #[serde(default, rename = "definitionId")]
+    definition_id: Option<String>,
     name: String,
     description: String,
     input: Option<NativeCommandInputDescriptor>,
 }
+
+/// First-party command identity aliases exactly as `commands/builtin.ts` publishes them.
+fn native_builtin_command_name(descriptor: &NativeCommandDescriptor) -> Option<&'static str> {
+    match descriptor.definition_id.as_deref() {
+        Some("@deepseek-ai/dsh-command-goal") => Some("goal"),
+        Some("@deepseek-ai/dsh-plan-mode") => Some("plan"),
+        Some("@deepseek-ai/dsh-command-feedback") => Some("feedback"),
+        Some("@deepseek-ai/dsh-command-compact") => Some("compact"),
+        Some("@deepseek-ai/dsh-permission-presets") => Some("permission"),
+        Some("@deepseek-ai/dsh-session-log-export") => Some("export"),
+        _ => None,
+    }
+}
+
+fn native_builtin_token(name: &str, localized: bool) -> Option<&'static str> {
+    match (name, localized) {
+        ("goal", false) => Some("goal"),
+        ("plan", false) => Some("plan"),
+        ("feedback", false) => Some("feedback"),
+        ("compact", false) => Some("compact"),
+        ("permission", false) => Some("permission"),
+        ("export", false) => Some("export"),
+        ("goal", true) => Some("目标"),
+        ("plan", true) => Some("计划"),
+        ("feedback", true) => Some("反馈"),
+        ("compact", true) => Some("压缩"),
+        ("permission", true) => Some("权限"),
+        ("export", true) => Some("导出"),
+        _ => None,
+    }
+}
+
+/// Port of `resolveCommand`: an exact scoped command name wins; English and
+/// Simplified Chinese first-party aliases then resolve through definitionId.
+fn resolve_native_command<'a>(
+    token: &str,
+    descriptors: &'a [NativeCommandDescriptor],
+) -> Option<&'a NativeCommandDescriptor> {
+    if let Some(exact) = descriptors.iter().find(|descriptor| descriptor.name == token) {
+        return Some(exact);
+    }
+    let builtin = ["goal", "plan", "feedback", "compact", "permission", "export"]
+        .into_iter()
+        .find(|name| {
+            native_builtin_token(name, false) == Some(token)
+                || native_builtin_token(name, true) == Some(token)
+        })?;
+    descriptors
+        .iter()
+        .find(|descriptor| native_builtin_command_name(descriptor) == Some(builtin))
+}
+
+fn native_command_token_spellings(descriptor: &NativeCommandDescriptor) -> Vec<String> {
+    let mut spellings = vec![descriptor.name.clone()];
+    if let Some(name) = native_builtin_command_name(descriptor) {
+        for localized in [false, true] {
+            if let Some(token) = native_builtin_token(name, localized) {
+                if !spellings.iter().any(|known| known == token) {
+                    spellings.push(token.to_owned());
+                }
+            }
+        }
+    }
+    spellings
+}
+
 
 /// Exact-bytes fallback for hosts whose raw upload route is unavailable.
 #[derive(Clone)]
@@ -4088,48 +4156,23 @@ impl HarnessShell {
                             let session_id = this.runtime.read(cx).active_session_id.clone()?;
                             this.command_catalog
                                 .get(session_id.as_str())
-                                .and_then(|commands| {
-                                    commands.iter().find(|command| {
-                                        command.name == name
-                                            || (matches!(
-                                                command.name.as_str(),
-                                                "goal"
-                                                    | "plan"
-                                                    | "feedback"
-                                                    | "compact"
-                                                    | "permission"
-                                                    | "export"
-                                            ) && cx
-                                                .t("command", &format!("token.{}", command.name))
-                                                == name)
-                                    })
-                                })
+                                .and_then(|commands| resolve_native_command(name, commands))
                                 .cloned()
                         });
                     if let Some(command) = command {
-                        let canonical = format!("/{}", command.name);
-                        let bare = trimmed == canonical
-                            || (matches!(
-                                command.name.as_str(),
-                                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
-                            ) && trimmed
-                                == format!(
-                                    "/{}",
-                                    cx.t("command", &format!("token.{}", command.name))
-                                ));
-                        if bare || command.input.is_some() {
-                            let separator = trimmed.find(char::is_whitespace);
-                            let args = separator
-                                .map(|index| trimmed[index..].trim_start())
-                                .unwrap_or("");
-                            let line = if args.is_empty() {
-                                canonical
-                            } else {
-                                format!("{canonical} {args}")
-                            };
-                            if !this.execute_claimed_command(line.clone(), cx) {
-                                this.execute_command_line(line, true, cx);
+                        let bare = trimmed.find(char::is_whitespace).is_none();
+                        if bare && command.input.is_none() {
+                            if !this.composer_attachment_ids.is_empty() {
+                                let text = cx
+                                    .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+                                    .to_string();
+                                this.runtime.update(cx, |runtime, cx| {
+                                    runtime.error = Some(text);
+                                    cx.notify();
+                                });
+                                return;
                             }
+                            this.execute_command_line(format!("/{}", command.name), true, cx);
                             return;
                         }
                     }
@@ -8420,8 +8463,16 @@ impl HarnessShell {
             let runtime = self.runtime.read(cx);
             runtime.session.as_ref().and_then(|session| {
                 let snapshot = session.snapshot();
+                let pending_interaction = session
+                    .projections
+                    .get("inbox")
+                    .map(|inbox| decode_inbox_projection(&inbox))
+                    .is_some_and(|inbox| {
+                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+                    });
                 if !snapshot.running
                     || snapshot.removed
+                    || pending_interaction
                     || snapshot
                         .subagent
                         .as_ref()
@@ -11212,8 +11263,10 @@ impl HarnessShell {
                 .and_then(|commands| {
                     commands.iter().find(|command| {
                         command.input.is_some()
-                            && (draft == format!("/{} ", command.name)
-                                || draft.starts_with(&format!("/{} ", command.name)))
+                            && native_command_token_spellings(command).iter().any(|spelling| {
+                                draft == format!("/{spelling} ")
+                                    || draft.starts_with(&format!("/{spelling} "))
+                            })
                     })
                 })
                 .cloned();
@@ -11221,10 +11274,39 @@ impl HarnessShell {
     }
 
     fn execute_claimed_command(&mut self, line: String, cx: &mut Context<Self>) -> bool {
-        self.sync_composer_claim(&line, cx);
-        let Some(claim) = self.composer_claim.clone() else {
+        let trimmed = line.trim();
+        if !trimmed.starts_with('/') {
             return false;
+        }
+        let separator = trimmed.find(char::is_whitespace);
+        let token = separator.map_or(trimmed, |index| &trimmed[..index]);
+        let typed_name = &token[1..];
+        if typed_name.is_empty() {
+            return false;
+        }
+        let (client, session_id, claim) = {
+            let runtime = self.runtime.read(cx);
+            let Some(session_id) = runtime.active_session_id.clone() else {
+                return false;
+            };
+            let Some(claim) = runtime
+                .session_client
+                .as_ref()
+                .and_then(|client| {
+                    self.command_catalog
+                        .get(session_id.as_str())
+                        .and_then(|commands| resolve_native_command(typed_name, commands))
+                        .cloned()
+                        .map(|claim| (client.clone(), claim))
+                })
+            else {
+                return false;
+            };
+            (claim.0, session_id, claim.1)
         };
+        if claim.input.is_none() {
+            return false;
+        }
         let accepts_attachments = claim.input.as_ref().is_some_and(|input| input.attachments);
         if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
             let text = cx
@@ -11236,13 +11318,15 @@ impl HarnessShell {
             });
             return true;
         }
-        let (client, session_id) = {
-            let runtime = self.runtime.read(cx);
-            match (&runtime.session_client, &runtime.active_session_id) {
-                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
-                _ => return true,
-            }
+        let args = separator
+            .map(|index| trimmed[index..].trim_start())
+            .unwrap_or("");
+        let line = if args.is_empty() {
+            format!("/{} ", claim.name)
+        } else {
+            format!("/{} {}", claim.name, args)
         };
+        let submitted_draft = trimmed.to_owned();
         let attachment_ids = self.composer_attachment_ids.clone();
         let submitted_attachment_ids = attachment_ids.clone();
         let controller = self.composer_controller.clone();
@@ -11289,6 +11373,7 @@ impl HarnessShell {
                             .and_then(|result| result.get("kind"))
                             .and_then(Value::as_str)
                             == Some("error")
+                            && !submitted_attachment_ids.is_empty()
                         {
                             Err(value
                                 .get("result")
@@ -11305,7 +11390,7 @@ impl HarnessShell {
             let _ = this.update(cx, |this, cx| {
                 match outcome {
                     Ok(()) => {
-                        if this.composer_draft_text(cx).trim() == line.trim() {
+                        if this.composer_draft_text(cx).trim() == submitted_draft {
                             this.composer.update(cx, |bar, cx| {
                                 bar.editor().update(cx, |input, cx| {
                                     input.set_draft(Draft::new(""), cx);
@@ -11356,7 +11441,7 @@ impl HarnessShell {
         let reference_menu = self.reference_menu.borrow().clone();
         if let Some(menu) = reference_menu {
             match key {
-                "escape" => {
+                "escape" | "tabBack" => {
                     self.reference_menu_dismissed =
                         Some((menu.hit.span.start, menu.hit.query.clone()));
                     self.reference_menu.replace(None);
@@ -11364,14 +11449,13 @@ impl HarnessShell {
                     cx.notify();
                 }
                 _ if menu.rows.is_empty() => {}
-                "up" | "down" | "home" | "end" => {
+                "up" | "down" => {
                     let len = menu.rows.len();
                     let current = self.reference_menu_highlight.min(len - 1);
-                    self.reference_menu_highlight = match key {
-                        "home" => 0,
-                        "end" => len - 1,
-                        "up" => (current + len - 1) % len,
-                        _ => (current + 1) % len,
+                    self.reference_menu_highlight = if key == "up" {
+                        (current + len - 1) % len
+                    } else {
+                        (current + 1) % len
                     };
                     cx.notify();
                 }
@@ -11394,14 +11478,13 @@ impl HarnessShell {
             return;
         }
         match key {
-            "up" | "down" | "home" | "end" => {
+            "up" | "down" => {
                 let len = candidates.len();
                 let current = self.command_menu_highlight.min(len - 1);
-                self.command_menu_highlight = match key {
-                    "home" => 0,
-                    "end" => len - 1,
-                    "up" => (current + len - 1) % len,
-                    _ => (current + 1) % len,
+                self.command_menu_highlight = if key == "up" {
+                    (current + len - 1) % len
+                } else {
+                    (current + 1) % len
                 };
                 cx.notify();
             }
@@ -11411,7 +11494,7 @@ impl HarnessShell {
                 self.pick_command_candidate(command, hit, cx);
                 self.command_menu_highlight = 0;
             }
-            "escape" => {
+            "escape" | "tabBack" => {
                 let index = self.command_menu_highlight.min(candidates.len() - 1);
                 let hit = candidates[index].1.clone();
                 self.command_menu_dismissed = Some((hit.span.start, hit.query));
@@ -11965,6 +12048,7 @@ impl HarnessShell {
             commands.insert(
                 0,
                 NativeCommandDescriptor {
+                    definition_id: None,
                     name: "file".to_owned(),
                     description: String::new(),
                     input: None,
@@ -17743,7 +17827,14 @@ impl HarnessShell {
             plan_active,
             has_goal,
             command_menu_open: slash_trigger_open || reference_trigger_open,
-            enter_claimed: slash_trigger_open || reference_trigger_open,
+            enter_claimed: (slash_trigger_open
+                && !self.command_menu_candidates.borrow().is_empty()
+                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+                    !menu.loading
+                        && !menu.rows.is_empty()
+                        && self.reference_menu_highlight < menu.rows.len()
+                }),
             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
             workspace_trigger_available: true,
             workspace_picker_open: self.workspace_picker_open,
@@ -17814,6 +17905,7 @@ impl HarnessShell {
                                 )
                             };
                             commands.push(NativeCommandDescriptor {
+                                definition_id: None,
                                 name: skill.name.clone(),
                                 description,
                                 input: Some(NativeCommandInputDescriptor {
@@ -21074,5 +21166,51 @@ mod terminal_shell_bounds_tests {
             bounded.iter().map(terminal_shell_bytes).sum::<usize>()
                 <= MAX_TERMINAL_SHELL_TEXT_BYTES
         );
+    }
+}
+
+#[cfg(test)]
+mod native_command_resolution_tests {
+    use super::*;
+
+    fn command(definition_id: Option<&str>, name: &str) -> NativeCommandDescriptor {
+        NativeCommandDescriptor {
+            definition_id: definition_id.map(str::to_owned),
+            name: name.to_owned(),
+            description: String::new(),
+            input: None,
+        }
+    }
+
+    #[test]
+    fn exact_scoped_command_wins_before_builtin_alias() {
+        let commands = vec![
+            command(None, "goal"),
+            command(Some("@deepseek-ai/dsh-command-goal"), "aim"),
+        ];
+        assert_eq!(
+            resolve_native_command("goal", &commands).map(|command| command.name.as_str()),
+            Some("goal")
+        );
+    }
+
+    #[test]
+    fn localized_builtin_alias_resolves_through_definition_id() {
+        let commands = vec![command(
+            Some("@deepseek-ai/dsh-command-goal"),
+            "renamed-goal",
+        )];
+        for token in ["goal", "目标"] {
+            assert_eq!(
+                resolve_native_command(token, &commands).map(|command| command.name.as_str()),
+                Some("renamed-goal")
+            );
+        }
+    }
+
+    #[test]
+    fn matching_display_name_does_not_impersonate_builtin_identity() {
+        let commands = vec![command(None, "goal")];
+        assert!(resolve_native_command("目标", &commands).is_none());
     }
 }

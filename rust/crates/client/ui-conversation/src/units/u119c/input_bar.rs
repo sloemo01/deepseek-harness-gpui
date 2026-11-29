@@ -567,6 +567,7 @@ pub struct InputBar {
     context_meter: ContextMeterState,
     can_submit: Rc<Cell<bool>>,
     enter_claimed: Rc<Cell<bool>>,
+    menu_open: Rc<Cell<bool>>,
 }
 
 type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
@@ -599,12 +600,15 @@ impl InputBar {
         let placeholder = input_placeholder(&language, &props.facts, &decision);
         let can_submit = Rc::new(Cell::new(decision.editable));
         let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+        let menu_open = Rc::new(Cell::new(props.facts.command_menu_open));
         let editor = cx.new(|cx| {
             let mut input = ComposerInput::new(Draft::new(&props.facts.draft), placeholder, cx);
             let submit_gate = Rc::clone(&can_submit);
             input.set_can_submit(move |_| submit_gate.get());
             let enter_gate = Rc::clone(&enter_claimed);
             input.set_enter_arbitration(move |_| enter_gate.get());
+            let menu_gate = Rc::clone(&menu_open);
+            input.set_menu_open(move |_| menu_gate.get());
             input
         });
         let subscription =
@@ -654,6 +658,7 @@ impl InputBar {
             context_meter,
             can_submit,
             enter_claimed,
+            menu_open,
         }
     }
 
@@ -670,6 +675,7 @@ impl InputBar {
         let decision = derive_input_bar(&props.facts);
         self.can_submit.set(decision.editable);
         self.enter_claimed.set(props.facts.enter_claimed);
+        self.menu_open.set(props.facts.command_menu_open);
         let placeholder = input_placeholder(&language, &props.facts, &decision);
         self.editor.update(cx, |editor, cx| {
             editor.set_placeholder(placeholder, cx);
@@ -799,7 +805,7 @@ impl Render for InputBar {
                 let key = event.keystroke.key.as_str();
                 if matches!(
                     key,
-                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+                    "up" | "down" | "enter" | "tab" | "escape"
                 ) {
                     cx.stop_propagation();
                     cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
