@@ -4792,15 +4792,60 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     else headerObject[key] = [headerObject[key], value];
   }
   const listeners = new Map();
+  const requestEvents = new EventEmitter();
+  let bodyPaused = false;
+  let bodyScheduled = false;
+  let bodyDelivered = false;
+  let endDelivered = false;
+  // Handlers commonly subscribe inside their first synchronous turn and then
+  // await `end` (for example readJsonBody). Deliver the already buffered body
+  // in a microtask: the handler can register listeners first, while the bridge
+  // still never waits for a socket that has no more bytes to arrive.
+  const flushBody = () => {
+    bodyScheduled = false;
+    if (bodyPaused || endDelivered) return;
+    if (!bodyDelivered) {
+      bodyDelivered = true;
+      if (bodyBytes !== undefined && bodyBytes.length > 0) requestEvents.emit('data', bodyBytes);
+    }
+    if (!bodyPaused) {
+      endDelivered = true;
+      requestEvents.emit('end');
+    }
+  };
+  const deliverBody = () => {
+    if (bodyScheduled || endDelivered) return;
+    bodyScheduled = true;
+    queueMicrotask(flushBody);
+  };
   const req = {
     method,
     url: target,
     headers: headerObject,
     socket: { destroyed: false },
-    on(event, listener) { return req; },
-    once(event, listener) { return req; },
-    off(event, listener) { return req; },
-    removeListener(event, listener) { return req; },
+    on(event, listener) {
+      requestEvents.on(event, listener);
+      if (event === 'data') deliverBody();
+      return req;
+    },
+    once(event, listener) {
+      requestEvents.once(event, listener);
+      if (event === 'data') deliverBody();
+      return req;
+    },
+    off(event, listener) { requestEvents.off(event, listener); return req; },
+    removeListener(event, listener) { requestEvents.removeListener(event, listener); return req; },
+    removeAllListeners(event) {
+      if (event === undefined) requestEvents.removeAllListeners();
+      else requestEvents.removeAllListeners(event);
+      return req;
+    },
+    pause() { bodyPaused = true; return req; },
+    resume() {
+      bodyPaused = false;
+      deliverBody();
+      return req;
+    },
     // Handlers read the request body as a stream in the oracle; the buffered
     // exchange yields it as one chunk.
     async *[Symbol.asyncIterator]() {
