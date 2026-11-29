@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use dsh_prelude::serde_json::Value as JsonValue;
+use crate::prelude::serde_json::Value as JsonValue;
 use indexmap::IndexMap;
 
 use super::copy_codes::COMPACTION_INTERRUPTED_ERROR;
@@ -106,7 +106,7 @@ fn file_block_count(content: &[JsonValue]) -> usize {
 }
 
 fn stringify_source_value(value: &JsonValue) -> String {
-    dsh_prelude::serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string())
+    crate::prelude::serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string())
 }
 
 /// One source content block preserved in model order for the details panel.
@@ -211,7 +211,7 @@ fn assistant_source_block(block: &AssistantBlock) -> TrajectorySourceBlock {
         },
         AssistantBlock::Image { attachment } => {
             let value =
-                dsh_prelude::serde_json::json!({ "type": "image", "attachment": attachment });
+                crate::prelude::serde_json::json!({ "type": "image", "attachment": attachment });
             source_block(&value)
         }
         AssistantBlock::Other(value) => source_block(value),
@@ -1581,7 +1581,8 @@ pub fn derive_trajectory_layout(
                 if let Some(call_id) = &laid.call_id {
                     if let Some(schema) = input.call_schemas.get(call_id) {
                         laid.cell.schema_detail = Some(
-                            dsh_prelude::serde_json::to_string_pretty(schema).unwrap_or_default(),
+                            crate::prelude::serde_json::to_string_pretty(schema)
+                                .unwrap_or_default(),
                         );
                     }
                 }

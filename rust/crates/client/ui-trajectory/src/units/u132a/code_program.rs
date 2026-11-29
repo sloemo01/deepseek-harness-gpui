@@ -1,7 +1,7 @@
 //! Read program source and language hints from recorded tool arguments and
 //! schemas, ported from `trajectory-code-program.ts`.
 
-use dsh_prelude::serde_json::{Map, Value as JsonValue};
+use crate::prelude::serde_json::{Map, Value as JsonValue};
 
 use super::types::TrajectoryCellProps;
 
@@ -36,7 +36,7 @@ pub enum ProgramLanguage {
 
 fn parse_record(value: Option<&str>) -> Option<Map<String, JsonValue>> {
     let value = value?;
-    match dsh_prelude::serde_json::from_str::<JsonValue>(value) {
+    match crate::prelude::serde_json::from_str::<JsonValue>(value) {
         Ok(JsonValue::Object(map)) => Some(map),
         _ => None,
     }

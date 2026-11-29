@@ -1,8 +1,14 @@
 pub mod u132a;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod u132b;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod u132c;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod u135b;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod u135c;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod u136b;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod u140b;
 pub mod u142a;

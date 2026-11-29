@@ -7,7 +7,7 @@ use super::event_projection::{
 use super::facade::*;
 use super::layout::{append_trajectory_partial_layout, derive_trajectory_layout};
 use super::*;
-use dsh_prelude::serde_json::{Value as JsonValue, json};
+use crate::prelude::serde_json::{Value as JsonValue, json};
 
 fn en() -> Translator {
     Translator::new(TrajectoryLocale::En)

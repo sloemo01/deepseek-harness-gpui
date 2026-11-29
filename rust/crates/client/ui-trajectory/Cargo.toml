@@ -7,12 +7,39 @@ publish = false
 
 [dependencies]
 dsh-client-ui-core = { path = "../ui-core" }
-dsh-client-ui-primitives = { path = "../ui-primitives" }
 serde = { workspace = true }
+indexmap = "2"
+pulldown-cmark = { version = "0.13", default-features = false }
+thiserror = { workspace = true }
+
+# Native (GPUI) presentation dependencies. `dsh-prelude` pulls tokio with full
+# features, which cannot compile for wasm32, so the browser target depends on
+# the re-exported crates directly and gates the GPUI units out.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dsh-client-ui-primitives = { path = "../ui-primitives" }
 dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
-indexmap = "2"
 lyon = "1"
-pulldown-cmark = { version = "0.13", default-features = false }
 dsh-util-values = { path = "../../util/values" }
-thiserror = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+chrono = { workspace = true }
+serde_json = { workspace = true }
+leptos = { workspace = true }
+wasm-bindgen = { workspace = true }
+js-sys = { workspace = true }
+web-sys = { workspace = true, features = [
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlDivElement",
+    "HtmlElement",
+    "HtmlInputElement",
+    "KeyboardEvent",
+    "PointerEvent",
+    "WheelEvent",
+    "Window",
+] }

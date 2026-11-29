@@ -5,7 +5,7 @@
 //! crate can construct them without either crate depending on the other's
 //! internals during the migration.
 
-use dsh_prelude::serde_json::Value as JsonValue;
+use crate::prelude::serde_json::Value as JsonValue;
 
 use super::event_projection::AssistantBlock;
 
