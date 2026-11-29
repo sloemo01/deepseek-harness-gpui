@@ -65,6 +65,11 @@ pub trait JsToolMirror: Send + Sync {
     /// native runtime lifetime and dispatches execution back through `bridge`.
     fn mirror_tool(&self, capture: &JsToolCapture, bridge: Arc<dyn JsBridge>)
     -> Result<(), String>;
+
+    /// Dispose one mirrored registration by callback id. Dynamic oracle
+    /// registrations are effects: their disposer must retire the native
+    /// mirror exactly like disposal inside the original activation frame.
+    fn dispose_tool(&self, callback_id: &str) -> Result<(), String>;
 }
 
 /// One approval question projected back out of the isolated JavaScript worker.
@@ -970,6 +975,12 @@ pub trait JsBridge: Send + Sync {
     /// as a no-op; the node backend implements it.
     fn set_llm_topology_handler(&self, _handler: Option<Arc<dyn JsLlmTopologyHandler>>) {}
 
+    /// Install the native tool mirror for post-activation registrations.
+    /// The bridge clone is supplied alongside the mirror so mirrored dynamic
+    /// tools dispatch back into the same worker without a cyclic concrete
+    /// backend dependency.
+    fn set_tool_mirror(&self, _mirror: Arc<dyn JsToolMirror>, _bridge: Arc<dyn JsBridge>) {}
+
     /// Install the native web-route mirror for post-activation registrations.
     /// The bridge clone is supplied alongside the mirror so the mirror can
     /// dispatch requests back into the same worker without a cyclic bridge
@@ -1296,7 +1307,17 @@ impl Plugin for JsBridgePlugin {
         let mut resolved_spec = self.spec.clone();
         resolved_spec.config = interpolated_config;
 
-        // 5. Activate the JS plugin in the isolated bridge backend.
+        // 5. Arm the dynamic-tool topology sink before activation. Tool
+        // registrations are effects in the oracle; deferred inject callbacks
+        // may commit them before the activation frame returns, so arming here
+        // is the earliest point at which the native mirror is known.
+        if let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY) {
+            facade
+                .bridge()
+                .set_tool_mirror(mirror.0.clone(), facade.bridge().clone());
+        }
+
+        // 6. Activate the JS plugin in the isolated bridge backend.
         let activation = facade
             .bridge()
             .activate_plugin(&resolved_spec, &scope)

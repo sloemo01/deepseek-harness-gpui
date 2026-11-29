@@ -12,6 +12,7 @@
 //! validation, execution, and rendering behavior byte-for-byte because the
 //! same JavaScript closures perform them.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use dsh_cordis::js_bridge::{
@@ -33,16 +34,14 @@ use crate::units::u022b::{HarnessError, TOOL_ABORTED, ToolDefinition, ToolOutput
 
 /// Native mirror sink bound to one [`ToolRegistry`].
 ///
-/// Registrations are retained for exactly the registry composition lifetime:
-/// the oracle disposes tool registrations with the owning plugin fiber, but
-/// the native runtime's shutdown already disposes every fiber before the
-/// registry is dropped, so mirrored registrations never outlive the runtime
-/// that serves them. Per-capture removal on plugin disposal remains a
-/// documented interop gap; a disposed callback fails loud on invocation
-/// instead of serving stale behavior.
+/// Registrations are owned RAII-style in a callback-id-keyed bounded-by-plugin
+/// topology map. Mirroring one registration inserts its native registration
+/// handle; worker topology disposal removes and drops that handle, which is
+/// the exact unregister commit. The map therefore grows only with live
+/// registrations, not with historical register/dispose cycles.
 pub struct ToolRegistryMirror {
     registry: ToolRegistry,
-    registrations: Mutex<Vec<ToolRegistration>>,
+    registrations: Mutex<HashMap<String, ToolRegistration>>,
     working_directory: Arc<WorkingDirectoryService>,
 }
 
@@ -64,7 +63,7 @@ impl ToolRegistryMirror {
         .expect("absolute launch directory constructs the working-directory service");
         Arc::new(Self {
             registry,
-            registrations: Mutex::new(Vec::new()),
+            registrations: Mutex::new(HashMap::new()),
             working_directory,
         })
     }
@@ -295,8 +294,21 @@ impl JsToolMirror for ToolRegistryMirror {
         self.registrations
             .lock()
             .expect("mirror poisoned")
-            .push(registration);
+            .insert(capture.callback_id.clone(), registration);
         Ok(())
+    }
+
+    fn dispose_tool(&self, callback_id: &str) -> Result<(), String> {
+        // Dropping the registration is the RAII unregister commit. Keeping
+        // the map keyed by worker callback id preserves exact ownership even
+        // when two activations register distinct tools with the same
+        // user-visible metadata in disjoint lifetimes.
+        self.registrations
+            .lock()
+            .expect("mirror poisoned")
+            .remove(callback_id)
+            .map(|_| ())
+            .ok_or_else(|| format!("mirrored tool callback {callback_id} is not registered"))
     }
 }
 
@@ -490,6 +502,77 @@ export function apply(ctx) {
         // After disposal the callback is gone; the registry entry fails loud
         // rather than serving stale behavior. (Verified through the bridge
         // error surface, not a panic.)
+        let _ = fs_cleanup(&dir);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn post_activation_js_tool_registers_through_native_mirror() {
+        let dir = temp_dir("dynamic");
+        std::fs::write(
+            dir.join("dynamic-tool.mjs"),
+            r#"
+export const name = 'dynamic-tool';
+export const inject = ['tools'];
+export function apply(ctx) {
+  ctx.inject(['tools'], async (sub) => {
+    // Defer past activation serialization exactly like manifest-driven
+    // registry plugins (notably billion-context) do while fetching their
+    // proxy manifest.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    sub.tools.register({
+      name: 'dynamic_echo',
+      description: 'Dynamically mirrored echo tool.',
+      parameters: { type: 'object', properties: {}, additionalProperties: true },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: () => [{ type: 'text', text: 'dynamic' }],
+      },
+      execute: (args) => args,
+    });
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime.mount(&NativeToolsPresence).await.unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        let spec = JsPluginSpec::new("dynamic-tool", "./dynamic-tool.mjs")
+            .with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+
+        assert!(
+            registry.get("dynamic_echo", None).is_none(),
+            "deferred registration must not ride the already-serialized activation frame"
+        );
+        let mut visible = false;
+        for _ in 0..100 {
+            if registry.get("dynamic_echo", None).is_some() {
+                visible = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert!(
+            visible,
+            "post-activation tool registration reached the native mirror"
+        );
+        assert_eq!(mirror.mirrored_count(), 1);
+
+        runtime.shutdown().await;
         let _ = fs_cleanup(&dir);
     }
 
