@@ -1637,6 +1637,11 @@ const workerEvents = {
 serviceRegistry.events = workerEvents;
 serviceOwners.set('events', 'cordis-core');
 
+function forgetPendingInject(pending) {
+  const index = pendingInjects.indexOf(pending);
+  if (index >= 0) pendingInjects.splice(index, 1);
+}
+
 function servicePresent(name, scopeServices, serviceNames) {
   if (serviceRegistry[name] !== undefined) return true;
   if (scopeServices && Object.prototype.hasOwnProperty.call(scopeServices, name)) return true;
@@ -2442,6 +2447,59 @@ function makeSessionProjectionsProjection() {
   return registry;
 }
 
+// Centrally allocated prompt placement tables from
+// packages/core/system-prompt/src/index.ts. The oracle exposes a finite typed
+// name space and indexes these constants directly; unknown names produce
+// undefined rather than allocating a fresh order. Do not memoize dynamic keys:
+// doing so both diverges from the oracle and grows worker memory without any
+// lifecycle owner.
+const PROMPT_SECTION_ORDERS = Object.freeze({
+  HARNESS_IDENTITY: -1000,
+  DEPLOYMENT_PERSONA_PREFIX: 0,
+  PLAN_POLICY: 500,
+  TEAM_POLICY: 600,
+  PTC_ONLY: 800,
+  FILE_REFERENCE: 900,
+  TOOL_BASH: 1000,
+  TOOL_PWSH: 1010,
+  TOOL_READ: 1100,
+  TOOL_WRITE: 1200,
+  TOOL_EDIT: 1300,
+  TOOL_APPLY_PATCH: 1350,
+  TOOL_GLOB: 1400,
+  TOOL_GREP: 1500,
+  TOOL_JOBS: 1600,
+  TOOL_PTY: 1700,
+  TOOL_PTY_PANEL: 1710,
+  TOOL_WEB_SEARCH: 2000,
+  TOOL_WEB_FETCH: 2100,
+  TOOL_LSP: 2200,
+  TOOL_SESSION_QUERY: 2300,
+  TOOL_GOAL: 2400,
+  TOOL_SCHEDULE: 2500,
+  TOOL_WORKFLOW: 2600,
+  TOOL_RALPH: 2700,
+  TOOL_SUBAGENT: 2800,
+  TOOL_REPORT: 2900,
+  TOOL_COMPUTER_USE: 3000,
+  MCP_SERVERS: 3100,
+  TOOLS_SDK: 5000,
+  DELIVERABLE_FILE_REFERENCES: 9000,
+  STRUCTURED_OUTPUT: 9900,
+  HARNESS_SOURCE: 10000,
+  WEB_SURFACE: 10100,
+  DEPLOYMENT_PERSONA_SUFFIX: 10200,
+});
+const PROMPT_CONTEXT_ORDERS = Object.freeze({
+  WORKING_DIRECTORY: 100,
+  SANDBOX_POLICY: 110,
+  APPROVAL_POLICY: 115,
+  SUBAGENT_DELEGATION: 120,
+  HARNESS_SOURCE: 200,
+  WEB_SURFACE: 210,
+  PLUGIN_CLIS: 220,
+});
+
 function makeSystemPromptProjection() {
   // JavaScript-visible counterpart of the oracle prompt registry. Sections and
   // contexts are still captured for native prompt assembly, while context,
@@ -2451,8 +2509,6 @@ function makeSystemPromptProjection() {
   const contexts = new Map();
   const variables = new Map();
   const suppressed = new Set();
-  const sectionOrders = new Map();
-  const contextOrders = new Map();
   const listeners = new Set();
   let version = 0;
   const changed = () => {
@@ -2548,12 +2604,10 @@ function makeSystemPromptProjection() {
       return dispose;
     },
     getSectionOrder(key) {
-      if (!sectionOrders.has(key)) sectionOrders.set(key, sectionOrders.size + 1);
-      return sectionOrders.get(key);
+      return PROMPT_SECTION_ORDERS[key];
     },
     getContextOrder(key) {
-      if (!contextOrders.has(key)) contextOrders.set(key, 1000 + contextOrders.size + 1);
-      return contextOrders.get(key);
+      return PROMPT_CONTEXT_ORDERS[key];
     },
     suppressRuntimeContext(name) {
       if (typeof name !== 'string' || name.length === 0) {
@@ -3704,6 +3758,11 @@ function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, c
 
 function markBridgeActivationDisposed(activationId) {
   const entry = activationLoaderEntries.get(activationId);
+  // Loader entries are oracle-visible composition rows and intentionally
+  // survive disposal. This reverse lookup is only activation bookkeeping:
+  // retaining it per unique activation id leaks one strong entry reference
+  // for every reload/failure in a long-lived worker.
+  activationLoaderEntries.delete(activationId);
   if (!entry?.fiber) return;
   entry.fiber.state = FIBER_STATE.DISPOSED;
   entry.fiber.uid = null;
@@ -4300,6 +4359,11 @@ async function handleActivate(params) {
         scheduleInjectCallback(pending);
       } else {
         pendingInjects.push(pending);
+        // Oracle injection is a child fiber owned by this activation. If the
+        // owner is disposed before its dependencies appear, the waiting fiber
+        // must leave the global wait set instead of retaining the activation,
+        // callback closure, and context for the worker lifetime.
+        registerDisposer(() => forgetPendingInject(pending));
       }
       return () => {};
     },
@@ -4419,6 +4483,7 @@ async function handleActivate(params) {
           scheduleInjectCallback(pending);
         } else {
           pendingInjects.push(pending);
+          childDisposerRegister(() => forgetPendingInject(pending));
         }
         return () => {};
       };
@@ -4628,6 +4693,7 @@ async function handleActivate(params) {
     activation.active = false;
     if (loaderEntry.fiber) loaderEntry.fiber.state = FIBER_STATE.FAILED;
     await runDisposers(activation);
+    activationLoaderEntries.delete(activationId);
     const err = new Error(error?.message ?? String(error));
     err.__bridgeKind = 'apply';
     err.stack = error?.stack;
@@ -5338,6 +5404,7 @@ async function handleShutdown() {
       activation.active = false;
       await runDisposers(activation);
     }
+    activationLoaderEntries.delete(id);
   }
   return {};
 }
@@ -5410,3 +5477,121 @@ rl.on('line', async (line) => {
   }
 });
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::WORKER_SCRIPT;
+
+    /// Execute assertions inside the worker module realm. The production
+    /// request protocol cannot inspect module-local wait sets, so this harness
+    /// appends assertions to the exact shipped script instead of adding a
+    /// production-only introspection service.
+    #[test]
+    fn worker_releases_activation_scoped_maps_and_uses_finite_prompt_orders() {
+        let waiting_plugin = r#"
+export async function apply(ctx) {
+  ctx.inject(['missing-root-service'], () => {});
+  await ctx.plugin({
+    name: 'nested-memory-test',
+    apply(child) {
+      child.inject(['missing-child-service'], () => {});
+    },
+  });
+}
+"#;
+        let failing_plugin = r#"
+export async function apply(ctx) {
+  ctx.inject(['missing-failing-service'], () => {});
+  await Promise.resolve();
+  throw new Error('activation failure after registering an inject wait');
+}
+"#;
+        let driver = [
+            "const waitingSpecifier = 'data:text/javascript,' + encodeURIComponent(",
+            &serde_json::to_string(waiting_plugin).unwrap(),
+            ");\n",
+            "const failingSpecifier = 'data:text/javascript,' + encodeURIComponent(",
+            &serde_json::to_string(failing_plugin).unwrap(),
+            ");\n",
+            r#"
+const scope = { services: {}, serviceNames: [], env: {} };
+try {
+  await handleActivate({
+    activationId: 'activation-memory-test',
+    id: 'activation-memory-test',
+    specifier: waitingSpecifier,
+    config: {},
+    scope,
+  });
+  if (pendingInjects.filter((pending) => pending.activationId === 'activation-memory-test').length !== 2) {
+    throw new Error('root and nested inject waits were not registered');
+  }
+  await handleDispose({ activationId: 'activation-memory-test' });
+  if (pendingInjects.some((pending) => pending.activationId === 'activation-memory-test')) {
+    throw new Error('disposed activation inject waits remained registered');
+  }
+  if (activationLoaderEntries.has('activation-memory-test')) {
+    throw new Error('disposed activation loader bookkeeping remained registered');
+  }
+  if (!loaderEntries.has('activation-memory-test')) {
+    throw new Error('oracle-visible loader entry was incorrectly removed');
+  }
+
+  let failed = false;
+  try {
+    await handleActivate({
+      activationId: 'activation-memory-failure-test',
+      id: 'activation-memory-failure-test',
+      specifier: failingSpecifier,
+      config: {},
+      scope,
+    });
+  } catch {
+    failed = true;
+  }
+  if (!failed) throw new Error('failing activation unexpectedly succeeded');
+  if (pendingInjects.some((pending) => pending.activationId === 'activation-memory-failure-test')) {
+    throw new Error('failed activation inject waits remained registered');
+  }
+  if (activationLoaderEntries.has('activation-memory-failure-test')) {
+    throw new Error('failed activation loader bookkeeping remained registered');
+  }
+
+  const prompt = makeSystemPromptProjection();
+  if (prompt.getSectionOrder('TOOL_BASH') !== 1000) {
+    throw new Error('oracle section order mismatch');
+  }
+  if (prompt.getContextOrder('WORKING_DIRECTORY') !== 100) {
+    throw new Error('oracle context order mismatch');
+  }
+  if (prompt.getSectionOrder('UNBOUNDED_DYNAMIC_KEY') !== undefined) {
+    throw new Error('unknown section order allocated a dynamic cache entry');
+  }
+  if (prompt.getContextOrder('UNBOUNDED_DYNAMIC_KEY') !== undefined) {
+    throw new Error('unknown context order allocated a dynamic cache entry');
+  }
+  console.log('worker-memory-assertions-passed');
+  process.exit(0);
+} catch (error) {
+  console.error(error?.stack ?? error);
+  process.exit(1);
+}
+"#,
+        ]
+        .concat();
+        let script = format!("{WORKER_SCRIPT}\n{driver}");
+        let output = std::process::Command::new("node")
+            .args(["--input-type=module", "-e", &script])
+            .output()
+            .expect("spawn node worker memory harness");
+        assert!(
+            output.status.success(),
+            "worker memory harness failed\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stdout).contains("worker-memory-assertions-passed")
+        );
+    }
+}
