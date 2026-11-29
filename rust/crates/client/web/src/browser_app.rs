@@ -6018,6 +6018,47 @@ fn question_call_hidden(state: ShellState, call_id: &str) -> bool {
     })
 }
 
+fn browser_row_turn(row: &BrowserChatRow) -> Option<u64> {
+    match row {
+        BrowserChatRow::Assistant(row) => Some(row.turn),
+        BrowserChatRow::Tool(row) => Some(row.turn),
+        BrowserChatRow::Turn(row) => Some(row.turn),
+        _ => None,
+    }
+}
+
+fn oracle_ordered_transcript_rows(mut rows: Vec<BrowserChatRow>) -> Vec<BrowserChatRow> {
+    let turn_rows = rows
+        .iter()
+        .enumerate()
+        .filter_map(|(index, row)| match row {
+            BrowserChatRow::Turn(turn) => Some((index, turn.turn)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    for (original_index, turn) in turn_rows {
+        let Some(current_index) = rows
+            .iter()
+            .position(|row| matches!(row, BrowserChatRow::Turn(row) if row.turn == turn))
+        else {
+            continue;
+        };
+        let first_content_index = rows
+            .iter()
+            .enumerate()
+            .take(current_index)
+            .filter(|(_, row)| browser_row_turn(row) == Some(turn))
+            .map(|(index, _)| index)
+            .next();
+        if let Some(first_content_index) = first_content_index {
+            let row = rows.remove(current_index);
+            rows.insert(first_content_index, row);
+        }
+        let _ = original_index;
+    }
+    rows
+}
+
 #[component]
 fn BrowserChatRowView(
     state: ShellState,
@@ -12112,6 +12153,7 @@ fn BrowserApp() -> impl IntoView {
                 if let Some(row) = rows
                     .iter()
                     .find(|row| row.provider == provider && row.model == model)
+                    .or_else(|| rows.first())
                 {
                     state.selected_model.set(Some(row.clone()));
                 }
@@ -12344,7 +12386,7 @@ fn BrowserApp() -> impl IntoView {
                                         }
                                     });
                                 }
-                                durable_rows.into_iter().chain(live_rows).map(|row| {
+                                oracle_ordered_transcript_rows(durable_rows.into_iter().chain(live_rows).collect()).into_iter().map(|row| {
                                   let plans = match &row {
                                     BrowserChatRow::Turn(turn) => turn_plans.get(&turn.turn).cloned().unwrap_or_default(),
                                     _ => Vec::new(),
