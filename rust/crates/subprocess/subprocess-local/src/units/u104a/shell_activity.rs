@@ -48,6 +48,14 @@ pub struct ShellActivity {
     invalidated: Option<String>,
 }
 
+impl Drop for ShellActivity {
+    fn drop(&mut self) {
+        // The directory is private to one shell and bounded to three small files;
+        // removal is idempotent because `dispose` and RAII drop can both run.
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
 impl ShellActivity {
     pub fn new(directory: PathBuf, argv: Vec<String>, env: BTreeMap<String, String>) -> Self {
         Self {
@@ -87,9 +95,9 @@ impl ShellActivity {
     }
 
     /// Remove private startup and status files after process quiescence.
-    pub fn dispose(self) {
-        let _ = fs::remove_dir_all(&self.directory);
-    }
+    /// RAII drop is the same bounded cleanup path, so premature publication or
+    /// spawn failure cannot leak the private directory.
+    pub fn dispose(self) {}
 
     fn read(&self) -> String {
         fs::read_to_string(self.directory.join("state")).unwrap_or_default()
@@ -175,7 +183,10 @@ pub fn bash_integration_script(state: &str, guards: &str) -> String {
 pub fn zsh_integration_script(state: &str, guards: &str, original_zdotdir: Option<&str>) -> String {
     let state = quote(state);
     let guards = quote(guards);
-    let zdotdir = original_zdotdir.map_or_else(|| "unset ZDOTDIR".to_owned(), quote);
+    let zdotdir = original_zdotdir.map_or_else(
+        || "unset ZDOTDIR".to_owned(),
+        |value| format!("ZDOTDIR={}", quote(value)),
+    );
     format!(
         concat!(
             "{zdotdir}\n",
@@ -230,36 +241,48 @@ pub fn prepare_shell_activity(
     let directory = private_shell_dir()?;
     let state = directory.join("state");
     let guards = directory.join("guards");
-    let result = if shell == "bash" {
-        let rc = directory.join("bashrc");
-        write_private_new(
-            &rc,
-            &bash_integration_script(state.to_str().unwrap_or(""), guards.to_str().unwrap_or("")),
-        )?;
-        ShellActivity::new(
-            directory,
-            vec![
-                spec.argv[0].clone(),
-                "--rcfile".into(),
-                rc.to_string_lossy().into_owned(),
-                "-i".into(),
-            ],
-            env.clone(),
-        )
-    } else {
-        write_private_new(
-            &directory.join(".zshenv"),
-            &zsh_integration_script(
-                state.to_str().unwrap_or(""),
-                guards.to_str().unwrap_or(""),
-                env.get("ZDOTDIR").map(String::as_str),
-            ),
-        )?;
-        let mut env = env.clone();
-        env.insert("ZDOTDIR".into(), directory.to_string_lossy().into_owned());
-        ShellActivity::new(directory, spec.argv.clone(), env)
-    };
-    Ok(Some(result))
+    let result = (|| {
+        if shell == "bash" {
+            let rc = directory.join("bashrc");
+            write_private_new(
+                &rc,
+                &bash_integration_script(
+                    state.to_str().unwrap_or(""),
+                    guards.to_str().unwrap_or(""),
+                ),
+            )?;
+            Ok(ShellActivity::new(
+                directory.clone(),
+                vec![
+                    spec.argv[0].clone(),
+                    "--rcfile".into(),
+                    rc.to_string_lossy().into_owned(),
+                    "-i".into(),
+                ],
+                env.clone(),
+            ))
+        } else {
+            write_private_new(
+                &directory.join(".zshenv"),
+                &zsh_integration_script(
+                    state.to_str().unwrap_or(""),
+                    guards.to_str().unwrap_or(""),
+                    env.get("ZDOTDIR").map(String::as_str),
+                ),
+            )?;
+            let mut env = env.clone();
+            env.insert("ZDOTDIR".into(), directory.to_string_lossy().into_owned());
+            Ok(ShellActivity::new(
+                directory.clone(),
+                spec.argv.clone(),
+                env,
+            ))
+        }
+    })();
+    if result.is_err() {
+        let _ = fs::remove_dir_all(&directory);
+    }
+    result.map(Some)
 }
 
 #[cfg(test)]
@@ -279,6 +302,61 @@ mod tests {
         );
         assert_eq!(parse_activity_record("12:3:unknown"), None);
         assert_eq!(parse_activity_record("12:3:idle:x"), None);
+    }
+
+    #[test]
+    fn zsh_startup_restores_a_quoted_original_zdotdir_before_user_startup_files() {
+        let script = zsh_integration_script(
+            "/private/state",
+            "/private/guards",
+            Some("/shell config/user's $settings"),
+        );
+        assert_eq!(
+            script.lines().take(2).collect::<Vec<_>>(),
+            vec![
+                "ZDOTDIR='/shell config/user'\\''s $settings'",
+                "[[ ! -r ${ZDOTDIR:-$HOME}/.zshenv ]] || builtin source \"${ZDOTDIR:-$HOME}/.zshenv\"",
+            ]
+        );
+    }
+
+    #[test]
+    fn zsh_preparation_preserves_user_startup_chain_and_explicit_environment() {
+        let original = "/shell config/user's $settings";
+        let activity = prepare_shell_activity(
+            &ShellLaunchSpec {
+                argv: vec!["/bin/zsh".into(), "-i".into()],
+                shell_activity: true,
+            },
+            &BTreeMap::from([
+                ("ZDOTDIR".to_owned(), original.to_owned()),
+                ("OTHER".to_owned(), "preserved".to_owned()),
+            ]),
+            false,
+        )
+        .unwrap()
+        .expect("plain interactive zsh integrates");
+        let directory = activity
+            .env
+            .get("ZDOTDIR")
+            .expect("private ZDOTDIR")
+            .clone();
+        assert_ne!(directory, original);
+        assert_eq!(activity.argv, vec!["/bin/zsh", "-i"]);
+        assert_eq!(
+            activity.env.get("OTHER").map(String::as_str),
+            Some("preserved")
+        );
+        let script = fs::read_to_string(Path::new(&directory).join(".zshenv")).unwrap();
+        assert_eq!(
+            script.lines().take(2).collect::<Vec<_>>(),
+            vec![
+                "ZDOTDIR='/shell config/user'\\''s $settings'",
+                "[[ ! -r ${ZDOTDIR:-$HOME}/.zshenv ]] || builtin source \"${ZDOTDIR:-$HOME}/.zshenv\"",
+            ]
+        );
+        activity.dispose();
+        assert!(!Path::new(&directory).exists());
     }
 
     #[test]
