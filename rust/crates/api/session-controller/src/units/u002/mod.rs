@@ -14,6 +14,7 @@ pub mod composition;
 pub mod control;
 pub mod error;
 pub mod event_window;
+pub mod fork;
 pub mod history;
 pub mod history_controller;
 pub mod lifecycle;

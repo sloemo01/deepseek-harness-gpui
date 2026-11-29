@@ -541,8 +541,8 @@ mod tests {
             &self,
             _events: &[SessionWireEvent],
             _boundary: i64,
-        ) -> Vec<SessionWireEvent> {
-            Vec::new()
+        ) -> Result<Vec<SessionWireEvent>, String> {
+            Ok(Vec::new())
         }
     }
 
