@@ -48,7 +48,7 @@ pub const CREATE_METHOD_ITEMS: [CreateMethodItem; 2] = [
     CreateMethodItem {
         method: CreateMethod::Session,
         label_key: "host.chatCreate",
-        icon: "session-outline",
+        icon: "new-chat-outline",
     },
     CreateMethodItem {
         method: CreateMethod::Manual,
@@ -501,7 +501,7 @@ mod tests {
     #[test]
     fn menu_items_match_oracle_order_copy_and_icons() {
         assert_eq!(CREATE_METHOD_ITEMS[0].label_key, "host.chatCreate");
-        assert_eq!(CREATE_METHOD_ITEMS[0].icon, "session-outline");
+        assert_eq!(CREATE_METHOD_ITEMS[0].icon, "new-chat-outline");
         assert_eq!(CREATE_METHOD_ITEMS[1].label_key, "host.manualCreate");
         assert_eq!(CREATE_METHOD_ITEMS[1].icon, "edit-outline");
     }
