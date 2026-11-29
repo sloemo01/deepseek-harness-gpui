@@ -13,6 +13,7 @@ pub mod locales;
 pub mod panel;
 pub mod rows;
 pub mod sections;
+pub mod sidebar_rail;
 pub mod visibility;
 
 use dsh_ui_prelude::Locale;
@@ -23,6 +24,7 @@ pub use geometry::*;
 pub use panel::*;
 pub use rows::*;
 pub use sections::*;
+pub use sidebar_rail::*;
 pub use visibility::*;
 
 /// Locale-owned copy.
