@@ -63,8 +63,10 @@ follow, plus session list/create/rename/cancel/follow.
 Composer execution has an initial real implementation: `session/prompt` resumes
 the durable session through `SessionPersistenceRuntime`, activates a
 `LiveAgentHost`, and admits the user message into the production AgentLoop. The
-current composition is deliberately narrow: text-only content, the configured
-browser default model route (NVIDIA NIM/Nemotron by default), and the smoke tool
+browser host composition is fully native: it does not start the Node JavaScript
+compatibility worker or activate legacy TypeScript tooling. The current
+composition is deliberately narrow: text-only content, the configured browser
+default model route (NVIDIA NIM/Nemotron by default), and the smoke tool
 registry rather than the complete production tool/preset/provider catalog. Full
 controller paging, projections, subagent/assistant streaming, jobs, settings,
 uploads, workspace file actions, and multi-process live-session coordination

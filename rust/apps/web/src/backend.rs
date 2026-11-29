@@ -38,7 +38,9 @@ use dsh_api_session_controller::units::u002::composer::{
 use dsh_api_session_controller::units::u002::live::{LiveAgentHost, StaticDefaultModel};
 use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelSelection;
 use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelSelection};
-use dsh_api_session_controller::units::u003::host::SessionCommandServing;
+use dsh_api_session_controller::units::u003::host::{
+    SessionCommandServing, canonical_client_time_zone,
+};
 use dsh_api_session_controller::units::u003::wire::{
     AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
     SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
@@ -1534,7 +1536,6 @@ pub struct BrowserBackendOptions {
     pub documents_directory: Option<String>,
     pub documents_lookup_timeout: Duration,
     pub directory_picker: DirectoryPickerBackendKind,
-    pub legacy_tools: Option<LegacyToolingConfig>,
 }
 
 impl Default for BrowserBackendOptions {
@@ -1543,32 +1544,8 @@ impl Default for BrowserBackendOptions {
             documents_directory: None,
             documents_lookup_timeout: Duration::from_secs(10),
             directory_picker: DirectoryPickerBackendKind::Browse,
-            legacy_tools: None,
         }
     }
-}
-
-/// Oracle legacy-tooling composition for the command plane.
-///
-/// In the TypeScript oracle the builtin tools activate as Cordis plugins
-/// against the live runtime. In the hybrid composition they execute inside
-/// the isolated Node compatibility worker; `entries` activate in order
-/// (service providers before consumers, exactly like the oracle tree) and
-/// their `ctx.tools.register` calls mirror into the command plane's native
-/// registry. `payload_root` is a materialized legacy payload directory
-/// containing `node_modules` (see `apps/dsh/src/assets/
-/// legacy-payload-materializer.mjs`).
-#[derive(Debug, Clone)]
-pub struct LegacyToolingConfig {
-    pub payload_root: PathBuf,
-    pub entries: Vec<LegacyToolingEntry>,
-}
-
-#[derive(Debug, Clone)]
-pub struct LegacyToolingEntry {
-    pub id: String,
-    pub specifier: String,
-    pub config: Value,
 }
 
 fn bridged_tokio_cancellation(
@@ -1612,9 +1589,8 @@ fn bridged_browse_cancellation(
 }
 
 /// Oracle-faithful foreground `bash` tool surface used by the native browser
-/// command plane while the legacy JavaScript compatibility lane is migrated.
-/// It executes through the real shell and preserves the oracle's model-visible
-/// output markers for foreground completion and timeout.
+/// command plane. It executes through the real shell and preserves the oracle's
+/// model-visible output markers for foreground completion and timeout.
 fn bash_result_text(value: &Value) -> String {
     let stream = |key: &str| {
         value
@@ -1835,116 +1811,6 @@ fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration
         .map_err(|error| format!("native bash tool registration failed: {error}"))
 }
 
-/// Live ownership of the legacy-tooling composition. Dropping the backend
-/// shuts the Cordis runtime down, which unwinds every JS plugin activation
-/// LIFO and terminates the worker through the bridge provider effect.
-pub struct LegacyToolingRuntime {
-    runtime: Option<dsh_cordis::Runtime>,
-}
-
-impl Drop for LegacyToolingRuntime {
-    fn drop(&mut self) {
-        if let Some(runtime) = self.runtime.take()
-            && let Ok(handle) = tokio::runtime::Handle::try_current()
-        {
-            handle.spawn(async move {
-                runtime.shutdown().await;
-            });
-        }
-    }
-}
-
-struct LegacyToolsPresence;
-
-#[dsh_prelude::async_trait]
-impl dsh_cordis::Plugin for LegacyToolsPresence {
-    fn name(&self) -> &'static str {
-        "legacy-tools-presence"
-    }
-
-    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
-        // Native presence facts consumed by the worker's inject gate and
-        // capture-projection installation: `tools`/`systemPrompt` are backed
-        // by the real native services through the mirror. `workingDirectory`
-        // is a composition presence fact only; agent-less tool executions
-        // never consult it, and agent-ful working-directory resolution is a
-        // documented interop gap (see crate docs).
-        ctx.provide("tools", Arc::new(0_u8))?;
-        ctx.provide("systemPrompt", Arc::new(0_u8))?;
-        ctx.provide("workingDirectory", Arc::new(0_u8))?;
-        Ok(())
-    }
-}
-
-struct LegacyMirrorProvider {
-    mirror: Arc<dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror>,
-}
-
-#[dsh_prelude::async_trait]
-impl dsh_cordis::Plugin for LegacyMirrorProvider {
-    fn name(&self) -> &'static str {
-        "legacy-mirror-provider"
-    }
-
-    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
-        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
-        ctx.provide(
-            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
-            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
-        )?;
-        Ok(())
-    }
-}
-
-/// Activate the oracle legacy-tooling composition against one native tool
-/// registry. Entries mount in order through the production
-/// `JsBridgePlugin` path, so every oracle activation semantic (config
-/// validation, inject gating, LIFO disposal, capture mirroring) is the one
-/// the profile loader applies.
-async fn activate_legacy_tooling(
-    tooling: &LegacyToolingConfig,
-    registry: Arc<ToolRegistry>,
-    cwd: &str,
-) -> Result<LegacyToolingRuntime, String> {
-    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
-    let mirror =
-        dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new((*registry).clone());
-    let mut runtime = dsh_cordis::Runtime::new();
-    let bridge = Arc::new(NodeJsBridge::default());
-    runtime
-        .mount(&JsBridgeProvider::new(bridge))
-        .await
-        .map_err(|error| format!("legacy tooling bridge mount failed: {error}"))?;
-    runtime
-        .mount(&LegacyToolsPresence)
-        .await
-        .map_err(|error| format!("legacy tooling presence mount failed: {error}"))?;
-    runtime
-        .mount(&LegacyMirrorProvider { mirror })
-        .await
-        .map_err(|error| format!("legacy tooling mirror mount failed: {error}"))?;
-    let base_url = tooling.payload_root.display().to_string();
-    for entry in &tooling.entries {
-        let mut config = entry.config.clone();
-        if let Value::Object(map) = &mut config {
-            map.entry("cwd".to_owned())
-                .or_insert_with(|| Value::String(cwd.to_owned()));
-        }
-        let spec = JsPluginSpec::new(&entry.id, &entry.specifier)
-            .with_base_url(base_url.clone())
-            .with_config(config);
-        runtime
-            .mount(&JsBridgePlugin::new(spec))
-            .await
-            .map_err(|error| {
-                format!("legacy tool entry {} failed to activate: {error}", entry.id)
-            })?;
-    }
-    Ok(LegacyToolingRuntime {
-        runtime: Some(runtime),
-    })
-}
-
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -1985,7 +1851,6 @@ pub struct BrowserBackend {
     plugin_management: Option<crate::plugin_management::PluginManagement>,
     host_event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
     _builtin_tool_registrations: Vec<ToolRegistration>,
-    _legacy_runtime: Option<LegacyToolingRuntime>,
     _title_plane: crate::title_plane::TitlePlane,
 }
 
@@ -2219,12 +2084,6 @@ impl BrowserBackend {
         let attachments = crate::command_plane::open_attachment_store(state_root);
         let tool_registry = Arc::new(ToolRegistry::new());
         let bash_registration = register_native_bash_tool(&tool_registry)?;
-        let legacy_runtime = match &options.legacy_tools {
-            Some(tooling) => {
-                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
-            }
-            None => None,
-        };
         // The session-title plane composes over the same live-agent registry
         // the persistence runtime hands to the session host, so titles
         // generate and stream for every agent the composition activates.
@@ -2333,7 +2192,6 @@ impl BrowserBackend {
             },
             host_event_bus: SyncMutex::new(None),
             _builtin_tool_registrations: vec![bash_registration],
-            _legacy_runtime: legacy_runtime,
             _title_plane: title_plane,
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
@@ -3740,6 +3598,21 @@ impl BrowserBackend {
             .await
             .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
         self.forward_live_session_events(request.session_id.as_str());
+        let client_time_zone = match &request.client_time_zone {
+            None => None,
+            Some(value) => match canonical_client_time_zone(value) {
+                Some(canonical) => Some(canonical),
+                None => {
+                    let mut details = serde_json::Map::new();
+                    details.insert("value".into(), json!(value));
+                    return Err(RemoteFailure::with_details(
+                        "session/invalid-time-zone",
+                        "clientTimeZone must be UTC or a valid IANA Area/Location name",
+                        details,
+                    ));
+                }
+            },
+        };
         let content = request
             .content
             .iter()
@@ -3750,15 +3623,18 @@ impl BrowserBackend {
                 _ => None,
             })
             .collect::<Vec<_>>();
+        let mut source = json!({
+            "kind": "user",
+            "rpcId": request.request_id.as_str(),
+        });
+        if let (Some(object), Some(time_zone)) = (source.as_object_mut(), client_time_zone) {
+            object.insert("clientTimeZone".into(), json!(time_zone));
+        }
         let raw = json!({
             "id": uuid::Uuid::new_v4().to_string(),
             "role": "user",
             "content": content,
-            "source": {
-                "kind": "user",
-                "rpcId": request.request_id.as_str(),
-                "clientTimeZone": request.client_time_zone,
-            },
+            "source": source,
         });
         let delivery =
             if request.mode == dsh_api_session_controller::units::u003::wire::PromptMode::Steer {
@@ -5429,7 +5305,7 @@ mod tests {
             mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
             content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
                 text: "Use the bash tool exactly once to run the command `printf vm4-tool-ok`. After the tool result returns, reply with only the exact output.".into(),
-            }], client_time_zone: None,
+            }], client_time_zone: Some("America/Los_Angeles".into()),
         }, None).await.expect("prompt accepted");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
         loop {
@@ -5466,6 +5342,43 @@ mod tests {
                     source_kinds,
                     vec!["user", "runtime-context", "skill-catalog", "time-context"],
                     "first-step context rows/order in {kinds:?}"
+                );
+                let prompt_source = events[system_pos + 1..request_pos]
+                    .iter()
+                    .filter(|event| event.kind == "user/message")
+                    .find_map(|event| event.data.get("source"))
+                    .expect("durable prompt source");
+                assert_eq!(prompt_source["kind"], json!("user"));
+                assert_eq!(
+                    prompt_source["clientTimeZone"],
+                    json!("America/Los_Angeles")
+                );
+                let time_text = events[system_pos + 1..request_pos]
+                    .iter()
+                    .filter(|event| event.kind == "user/message")
+                    .find(|event| {
+                        event
+                            .data
+                            .get("source")
+                            .and_then(|source| source.get("kind"))
+                            .and_then(Value::as_str)
+                            == Some("time-context")
+                    })
+                    .and_then(|event| {
+                        event
+                            .data
+                            .get("content")
+                            .and_then(Value::as_array)
+                            .and_then(|content| content.first())
+                            .and_then(|part| part.get("text"))
+                            .and_then(Value::as_str)
+                    })
+                    .expect("time context text");
+                assert!(
+                    time_text.contains("[America/Los_Angeles]")
+                        && time_text
+                            .contains("Browser time zone for this request: America/Los_Angeles."),
+                    "time context must use the durable browser zone: {time_text}"
                 );
                 let system = &events[system_pos].data["message"]["source"];
                 assert_eq!(system["kind"], json!("system-prompt"));
@@ -5677,166 +5590,6 @@ mod tests {
             "projection-wiring-ok fallback={fallback:?} provider={provider:?} selection={selection} usage={usage}"
         );
         let _ = std::fs::remove_dir_all(root);
-    }
-
-    /// Last bytes of the durable tool-chain trace, for failure evidence. The
-    /// trace captures every link of the live chain (request tools payload, raw
-    /// model stream events, dispatch decisions, mirror invocation outcomes) so
-    /// a failed live run names the broken link instead of a bare assert.
-    fn tool_chain_trace_tail() -> String {
-        let Ok(path) = std::env::var("DSH_TOOL_TRACE_LOG") else {
-            return "DSH_TOOL_TRACE_LOG unset".to_owned();
-        };
-        let Ok(content) = std::fs::read_to_string(&path) else {
-            return format!("trace log {path} unreadable");
-        };
-        let tail = content
-            .char_indices()
-            .rev()
-            .nth(8192)
-            .map(|(index, _)| &content[index..])
-            .unwrap_or(&content);
-        format!("trace {path} tail:\n{tail}")
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    #[ignore = "requires a real NVIDIA_NIM_API_KEY, network access, and a materialized legacy payload"]
-    async fn nvidia_nim_legacy_write_tool_turn_writes_durable_tool_events() {
-        assert!(
-            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
-            "NVIDIA_NIM_API_KEY is required"
-        );
-        let payload = std::env::var("DSH_TEST_LEGACY_PAYLOAD")
-            .expect("DSH_TEST_LEGACY_PAYLOAD payload root required");
-        let root = test_root();
-        if std::env::var("DSH_TOOL_TRACE_LOG").is_err() {
-            // The trace sink is process-global by design; this ignored proof
-            // never runs beside another live tool-chain consumer in one process.
-            unsafe {
-                std::env::set_var(
-                    "DSH_TOOL_TRACE_LOG",
-                    root.join("tool-chain-trace.jsonl").display().to_string(),
-                )
-            };
-        }
-        let backend = BrowserBackend::open_with_options(
-            &root,
-            BrowserBackendOptions {
-                legacy_tools: Some(LegacyToolingConfig {
-                    payload_root: PathBuf::from(payload),
-                    entries: vec![
-                        LegacyToolingEntry {
-                            id: "fs-local".into(),
-                            specifier: "@deepseek-ai/dsh-fs-local".into(),
-                            config: json!({}),
-                        },
-                        LegacyToolingEntry {
-                            id: "tool-fs".into(),
-                            specifier: "@deepseek-ai/dsh-tool-fs".into(),
-                            config: json!({ "readImage": false }),
-                        },
-                    ],
-                }),
-                ..Default::default()
-            },
-        )
-        .await
-        .expect("open backend with legacy tooling");
-        let work =
-            std::env::temp_dir().join(format!("dsh-nim-legacy-write-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&work).expect("work dir");
-        let created = backend
-            .session_create(SessionCreateRequest {
-                workspace_id: None,
-                cwd: Some(work.display().to_string()),
-                session_id: None,
-                agent_preset: None,
-            })
-            .await
-            .expect("create session");
-        let session_id = created["sessionId"]
-            .as_str()
-            .expect("session id")
-            .to_owned();
-        // The prompt carries the absolute target path because per-session
-        // working-directory resolution is a documented JS-interop gap: mirrored
-        // executions cross the bridge without an agent projection, so the
-        // oracle fs-local backend can only fall back to its activation cwd
-        // (the process cwd) for relative paths. The mirror unit test
-        // (`oracle_tool_fs_activates_and_executes_through_mirror`) pins the
-        // same absolute-path contract for exactly this reason.
-        let target = work.join("nim-legacy-proof.txt");
-        backend.session_prompt(SessionPromptRequest {
-            request_id: "request-nim-legacy-write".into(), session_id: session_id.as_str().into(),
-            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
-            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
-                text: format!(
-                    "Use the write tool exactly once to create a file at the absolute path {} containing exactly the text vm4-legacy-tool-ok. After the tool result returns, reply with only the word done.",
-                    target.display()
-                ),
-            }], client_time_zone: None,
-        }, None).await.expect("prompt accepted");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
-        loop {
-            let (_header, events) = backend
-                .read_session(&session_id)
-                .await
-                .expect("read session");
-            let kinds = events
-                .iter()
-                .map(|event| event.kind.as_str())
-                .collect::<Vec<_>>();
-            if kinds.contains(&"turn/end") {
-                assert!(
-                    kinds.contains(&"tool/call"),
-                    "missing tool/call in {kinds:?}\n{}",
-                    tool_chain_trace_tail()
-                );
-                assert!(
-                    kinds.contains(&"tool/result"),
-                    "missing tool/result in {kinds:?}\n{}",
-                    tool_chain_trace_tail()
-                );
-                let calls = events
-                    .iter()
-                    .filter(|event| event.kind == "tool/call")
-                    .map(|event| serde_json::to_string(&event.data).expect("call json"))
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                assert!(
-                    calls.contains("\"write\"") || calls.contains("write"),
-                    "expected oracle write tool call: {calls}\n{}",
-                    tool_chain_trace_tail()
-                );
-                let written = work.join("nim-legacy-proof.txt");
-                let content = std::fs::read_to_string(&written).unwrap_or_else(|error| {
-                    panic!(
-                        "oracle write tool must have created {}: {error}\n{}",
-                        written.display(),
-                        tool_chain_trace_tail()
-                    )
-                });
-                assert!(
-                    content.contains("vm4-legacy-tool-ok"),
-                    "written file missing marker: {content}"
-                );
-                println!(
-                    "durable-legacy-tool-events-ok session={session_id} root={} file={} kinds={kinds:?}",
-                    root.display(),
-                    written.display()
-                );
-                break;
-            }
-            if std::time::Instant::now() >= deadline {
-                panic!(
-                    "turn did not settle; kinds={kinds:?}\n{}",
-                    tool_chain_trace_tail()
-                );
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-        }
-        let _ = std::fs::remove_dir_all(root);
-        let _ = std::fs::remove_dir_all(work);
     }
 
     fn remote_request(
