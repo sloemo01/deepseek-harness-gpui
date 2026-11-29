@@ -1553,7 +1553,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { format as formatNode } from 'node:util';
 import { Duplex, Readable } from 'node:stream';
 
 const writeRaw = process.stdout.write.bind(process.stdout);
@@ -1569,6 +1568,254 @@ console.info = writeErr;
 console.warn = writeErr;
 console.error = writeErr;
 console.debug = writeErr;
+
+// ---------------------------------------------------------------------------
+// Cordis logger surface (vendor/cordis/src/logger.ts).
+//
+// The worker keeps the oracle's one-process logger service semantics: loggers
+// are lightweight named facades, every severity fan-outs structured Message
+// objects to registered exporter sinks, and exporter registration is a fiber
+// effect. Two independent bounded memories are intentional: the oracle-shaped
+// service buffer retains at most 1000 structured messages, while each bridge
+// activation's diagnostic report retains at most 1000 rendered lines. Custom
+// exporter queues belong to the plugin that registered them; the bridge never
+// spools messages elsewhere, so slow sinks apply natural synchronous
+// backpressure to the logging plugin exactly as they do in the oracle.
+// ---------------------------------------------------------------------------
+
+const LOGGER_LEVELS = { error: 0, warn: 1, info: 2, debug: 3 };
+const LOGGER_TYPES = ['error', 'info', 'warn', 'debug'];
+const LOGGER_BUFFER_LIMIT = 1000;
+const C16 = [6, 2, 3, 4, 5, 1];
+const C256 = [
+  20, 21, 26, 27, 32, 33, 38, 39, 40, 41, 42, 43, 44, 45, 56, 57, 62,
+  63, 68, 69, 74, 75, 76, 77, 78, 79, 80, 81, 92, 93, 98, 99, 112, 113,
+  129, 134, 135, 148, 149, 160, 161, 162, 163, 164, 165, 166, 167, 168,
+  169, 170, 171, 172, 173, 178, 179, 184, 185, 196, 197, 198, 199, 200,
+  201, 202, 203, 204, 205, 206, 207, 208, 209, 214, 215, 220, 221,
+];
+
+function pushBounded(list, item, limit) {
+  list.push(item);
+  const overflow = list.length - limit;
+  if (overflow === 1) list.shift();
+  else if (overflow > 1) list.splice(0, overflow);
+}
+
+function hyphenate(source) {
+  const output = [];
+  let state = 'delim';
+  for (let i = 0; i < source.length; i++) {
+    const code = source.charCodeAt(i);
+    if (code >= 65 && code <= 90) {
+      if (state === 'upper') {
+        const next = source.charCodeAt(i + 1);
+        if (next >= 97 && next <= 122) output.push(45);
+        output.push(code + 32);
+      } else {
+        if (state !== 'delim') output.push(45);
+        output.push(code + 32);
+      }
+      state = 'upper';
+    } else if (code >= 97 && code <= 122) {
+      output.push(code);
+      state = 'lower';
+    } else if (code === 45 || code === 95) {
+      if (state !== 'delim') output.push(45);
+      state = 'delim';
+    } else {
+      output.push(code);
+    }
+  }
+  return String.fromCharCode(...output);
+}
+
+function resolveFiberDisplayName(fiber, fallback = 'root') {
+  let current = fiber;
+  while (current) {
+    if (current.runtime?.name) return current.runtime.name;
+    const next = current.parent?.fiber ?? current.parent;
+    if (!next || next === current) break;
+    current = next;
+  }
+  return fallback;
+}
+
+function loggerColor(exporter, code, value, decoration = '') {
+  if (!exporter.colors) return '' + value;
+  return `\u001b[3${code < 8 ? code : '8;5;' + code}${exporter.colors >= 2 ? decoration : ''}m${value}\u001b[0m`;
+}
+
+function loggerCode(name, level) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = ((hash << 3) - hash) + name.charCodeAt(i) + 13;
+    hash |= 0;
+  }
+  const colors = !level ? [] : level >= 2 ? C256 : C16;
+  return colors[Math.abs(hash) % colors.length];
+}
+
+const defaultLoggerFormatters = {
+  s: (value) => String(value),
+  d: (value) => Math.trunc(Number(value)),
+  i: (value) => Math.trunc(Number(value)),
+  f: (value) => Number(value),
+  o: (value) => JSON.stringify(value),
+  O: (value) => JSON.stringify(value),
+  c: () => '',
+  C: (value, exporter, message) => loggerColor(exporter, loggerCode(message.name, exporter.colors), value),
+};
+
+function formatLoggerMessage(exporter, message) {
+  const args = message.args.slice();
+  if (args[0] instanceof Error) {
+    args[0] = args[0].stack || args[0].message;
+    args.unshift('%s');
+  } else if (typeof args[0] !== 'string') {
+    args.unshift('%o');
+  }
+
+  let format = args.shift();
+  format = format.replace(/%([a-zA-Z%])/g, (match, char) => {
+    if (match === '%%') return '%';
+    const formatter = exporter.formatters?.[char] ?? defaultLoggerFormatters[char];
+    if (typeof formatter === 'function') {
+      const value = args.shift();
+      return formatter(value, exporter, message);
+    }
+    return match;
+  });
+
+  const objectFormatter = exporter.formatters?.o ?? defaultLoggerFormatters.o;
+  for (let arg of args) {
+    if (typeof arg === 'object' && arg) {
+      arg = objectFormatter(arg, exporter, message);
+    }
+    format += ' ' + arg;
+  }
+
+  const { maxLength = 10240 } = exporter;
+  return format.split(/\r?\n/g).map((line) => {
+    return line.slice(0, maxLength) + (line.length > maxLength ? '...' : '');
+  }).join('\n');
+}
+
+function isAggregateLogError(error) {
+  return error instanceof Error && Array.isArray(error.errors);
+}
+
+const bridgeLoggerState = {
+  snMessage: 0,
+  snExporter: 0,
+  exporters: new Map(),
+  buffer: [],
+  bufferSize: LOGGER_BUFFER_LIMIT,
+};
+
+function exportLoggerMessage(logger, type, args, sinks) {
+  if (args.length === 1 && args[0] instanceof Error) {
+    if (args[0].cause) {
+      exportLoggerMessage(logger, type, [args[0].cause], sinks);
+    } else if (isAggregateLogError(args[0]) && args[0].errors.length) {
+      for (const error of args[0].errors) {
+        exportLoggerMessage(logger, type, [error], sinks);
+      }
+      return;
+    }
+  }
+
+  const level = LOGGER_LEVELS[type];
+  const sn = ++bridgeLoggerState.snMessage;
+  const ts = Date.now();
+  for (const exporter of sinks()) {
+    const targetLevel = exporter.levels?.[logger.name] ?? exporter.levels?.default ?? logger.level ?? LOGGER_LEVELS.info;
+    if (targetLevel < level) continue;
+    const message = { sn, ts, type, level, name: logger.name, ...logger.meta, args };
+    exporter.export(message);
+  }
+}
+
+function makeLoggerFacade(service, options) {
+  const logger = {
+    name: options.name,
+    meta: options.meta,
+    level: options.level,
+  };
+  for (const type of LOGGER_TYPES) {
+    logger[type] = (...args) => exportLoggerMessage(logger, type, args, service.activeSinks);
+  }
+  return logger;
+}
+
+function createLoggerService({ fallbackName, fiberRef, interceptRef, isActive, registerEffect, capture }) {
+  const captureExporter = {
+    export(message) {
+      const rendered = formatLoggerMessage(captureExporter, message);
+      capture({
+        level: message.type,
+        message: message.name ? `${message.name}: ${rendered}` : rendered,
+      });
+    },
+  };
+  const service = {
+    activeSinks() {
+      return [captureExporter, ...bridgeLoggerState.exporters.values()];
+    },
+  };
+  const loggerService = (name) => {
+    const intercept = interceptRef?.()?.logger ?? {};
+    const fiber = fiberRef?.();
+    const resolvedName = name ?? intercept.name ?? hyphenate(fallbackName() ?? 'root');
+    return makeLoggerFacade(service, {
+      name: resolvedName,
+      level: intercept.level,
+      meta: { fiber: fiber && typeof WeakRef === 'function' ? new WeakRef(fiber) : fiber },
+    });
+  };
+  for (const type of LOGGER_TYPES) {
+    Object.defineProperty(loggerService, type, {
+      value: (...args) => loggerService()[type](...args),
+      writable: true,
+      configurable: true,
+    });
+  }
+  Object.defineProperty(loggerService, 'exporter', {
+    value(exporter) {
+      if (!isActive()) throw new Error('INACTIVE_EFFECT');
+      const id = ++bridgeLoggerState.snExporter;
+      bridgeLoggerState.exporters.set(id, exporter);
+      let disposed = false;
+      const dispose = () => {
+        if (disposed) return;
+        disposed = true;
+        bridgeLoggerState.exporters.delete(id);
+      };
+      registerEffect(dispose);
+      return dispose;
+    },
+    writable: true,
+    configurable: true,
+  });
+  loggerService.buffer = bridgeLoggerState.buffer;
+  Object.defineProperty(loggerService, 'bufferSize', {
+    get: () => bridgeLoggerState.bufferSize,
+    set: (value) => {
+      bridgeLoggerState.bufferSize = value;
+    },
+    configurable: true,
+  });
+  loggerService.exporters = bridgeLoggerState.exporters;
+  return loggerService;
+}
+
+// Install the oracle service's built-in bounded buffer exporter. It has no id
+// removal API because it belongs to the root service for the worker lifetime.
+bridgeLoggerState.exporters.set(++bridgeLoggerState.snExporter, {
+  export(message) {
+    pushBounded(bridgeLoggerState.buffer, message, bridgeLoggerState.bufferSize);
+  },
+});
 
 // ---------------------------------------------------------------------------
 // Electron compatibility surface.
@@ -4399,12 +4646,14 @@ let workerRootContext = null;
 function getWorkerRootContext() {
   if (workerRootContext) return workerRootContext;
   const root = Object.create(null);
-  const rootLogger = {
-    debug: (...args) => writeErr(...args),
-    info: (...args) => writeErr(...args),
-    warn: (...args) => writeErr(...args),
-    error: (...args) => writeErr(...args),
-  };
+  const rootLogger = createLoggerService({
+    fallbackName: () => resolveFiberDisplayName(root.fiber),
+    fiberRef: () => root.fiber,
+    interceptRef: () => root[CORDIS_INTERCEPT_SYMBOL],
+    isActive: () => true,
+    registerEffect: () => {},
+    capture: (entry) => writeErr(entry.message),
+  });
   Object.assign(root, {
     loader: makeBridgeLoaderProjection(),
     logger: rootLogger,
@@ -4894,28 +5143,18 @@ async function handleActivate(params) {
     }
   };
 
-  const formatLog = (args) => formatNode(...args);
-  const makeNamedLogger = (name) => {
-    const prefix = typeof name === 'string' && name.length > 0 ? `${name}: ` : '';
-    return {
-      debug: (...args) => activation.logs.push({ level: 'debug', message: prefix + formatLog(args) }),
-      info: (...args) => activation.logs.push({ level: 'info', message: prefix + formatLog(args) }),
-      warn: (...args) => activation.logs.push({ level: 'warn', message: prefix + formatLog(args) }),
-      error: (...args) => activation.logs.push({ level: 'error', message: prefix + formatLog(args) }),
-    };
-  };
   // Oracle logger service is itself callable; severity methods live directly
-  // on the callable and delegate to its unnamed logger. Keep the methods as
-  // normal own properties because some bundlers freeze or proxy plugin exports.
-  const loggerService = (name) => makeNamedLogger(name);
-  const defaultLogger = makeNamedLogger();
-  for (const level of ['error', 'info', 'warn', 'debug']) {
-    Object.defineProperty(loggerService, level, {
-      value: (...args) => defaultLogger[level](...args),
-      writable: true,
-      configurable: true,
-    });
-  }
+  // on the callable and delegate to a fresh fiber-named logger. Exporter sinks
+  // receive the structured Message object before the bridge renders its bounded
+  // activation diagnostic copy.
+  const loggerService = createLoggerService({
+    fallbackName: () => resolveFiberDisplayName(pluginCtx.fiber, resolvedName),
+    fiberRef: () => pluginCtx.fiber,
+    interceptRef: () => pluginCtx[CORDIS_INTERCEPT_SYMBOL],
+    isActive: () => activation.active,
+    registerEffect: registerDisposer,
+    capture: (entry) => pushBounded(activation.logs, entry, LOGGER_BUFFER_LIMIT),
+  });
 
   // Late-bound to the service-resolving proxy once constructed: oracle
   // inject callbacks receive the same context object apply received, so
@@ -5067,17 +5306,14 @@ async function handleActivate(params) {
         webUpgradeCaptures: activation.webUpgradeCaptures,
       };
       const childPendingEffects = [];
-      const childLogger = (name) => {
-        const named = makeNamedLogger(name);
-        return named;
-      };
-      for (const level of ['error', 'info', 'warn', 'debug']) {
-        Object.defineProperty(childLogger, level, {
-          value: (...args) => makeNamedLogger()[level](...args),
-          writable: true,
-          configurable: true,
-        });
-      }
+      const childLogger = createLoggerService({
+        fallbackName: () => resolveFiberDisplayName(childFiber, nestedPlugin?.name ?? resolvedName),
+        fiberRef: () => childFiber,
+        interceptRef: () => childBase[CORDIS_INTERCEPT_SYMBOL],
+        isActive: () => childActivation.active,
+        registerEffect: (fn) => childDisposerRegister(fn),
+        capture: (entry) => pushBounded(activation.logs, entry, LOGGER_BUFFER_LIMIT),
+      });
       const childDisposerRegister = (fn) => {
         if (typeof fn !== 'function') return () => false;
         if (!childActivation.active) {
