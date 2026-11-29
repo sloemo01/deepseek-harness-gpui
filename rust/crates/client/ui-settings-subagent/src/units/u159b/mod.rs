@@ -712,6 +712,7 @@ impl SubagentModelSelectionController {
         let Some(pending) = self.pending_save.take() else {
             return;
         };
+        self.saving = false;
         if self.accepted.enabled == pending.enabled
             && same_routes(&self.accepted.allowed_models, &pending.routes)
         {
@@ -833,8 +834,8 @@ impl SubagentModelSelectionController {
         if !self.saving {
             return;
         }
-        self.saving = false;
         if !accepted {
+            self.saving = false;
             self.pending_save = None;
             self.failed = true;
             return;
@@ -1224,7 +1225,7 @@ mod tests {
         let mutation = ctrl.begin_save().expect("dirty model draft saves");
         ctrl.finish_save(true);
         assert!(ctrl.state().dirty);
-        assert!(!ctrl.state().saving);
+        assert!(ctrl.state().saving);
         assert!(!ctrl.state().failed);
 
         ctrl.publish_accepted(ModelSelectionSnapshot {
@@ -1235,6 +1236,7 @@ mod tests {
             allowed_models: mutation.allowed_models.clone(),
         });
         assert!(!ctrl.state().dirty);
+        assert!(!ctrl.state().saving);
         assert!(!ctrl.state().failed);
         assert!(!ctrl.state().conflicted);
 
