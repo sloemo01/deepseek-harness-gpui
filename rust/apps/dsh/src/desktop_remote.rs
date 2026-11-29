@@ -1946,8 +1946,8 @@ mod tests {
         let inventory_backend = dsh_app_web::backend::BrowserBackend::open(inventory_root.path())
             .await
             .expect("inventory backend opens");
-        let inventory =
-            dsh_app_web::backend::compose_dispatcher_with_backend(inventory_backend).unary_endpoints();
+        let inventory = dsh_app_web::backend::compose_dispatcher_with_backend(inventory_backend)
+            .unary_endpoints();
         assert!(
             !inventory.is_empty(),
             "the dispatcher implements a unary surface"
@@ -1970,6 +1970,10 @@ mod tests {
             missing.is_empty(),
             "desktop router is missing dispatcher-implemented unary routes: {missing:?}"
         );
+        assert!(
+            !probe.has_endpoint("workspace/state"),
+            "workspace/state is not in the oracle workspace unary surface"
+        );
 
         // Oracle anchor: the desktop client names these unary endpoints
         // (oracle `packages/experimental/liveshare/src/endpoint-classification.ts`
@@ -1991,10 +1995,11 @@ mod tests {
             "session/modelCatalog",
             "session/updateQueue",
             "workspace/initializeDefault",
-            "workspace/state",
             "workspace/create",
             "workspace/rename",
             "workspace/delete",
+            "workspace/insertBefore",
+            "workspace/insertSessionBefore",
             "workspace/archiveSession",
             "workspace/unarchiveSession",
             "workspace/pinSession",
@@ -2095,6 +2100,5 @@ mod tests {
             listed["result"]["value"].is_array(),
             "commands/list returns the name-sorted descriptor array: {listed}"
         );
-
     }
 }
