@@ -275,18 +275,20 @@ mod server {
         };
 
         let (io, socket) = dsh_host_webserver::units::u007c::web_upgrade_socket_pair();
-        let handler = route.handler.clone();
         let invocation = dsh_host_webserver::units::u007c::WebUpgradeInvocation {
             request: auth_request,
             peer,
             socket: socket.clone(),
             head: Vec::new(),
         };
+        let dispatch_server = webserver.clone();
         tokio::spawn(async move {
             match upgrade_future.await {
                 Ok(upgraded) => {
                     tokio::spawn(drive_upgraded_socket(upgraded, io));
-                    handler(invocation).await;
+                    // Oracle `webserver/upgrade`: admitted upgrades pass through
+                    // the listener waterfall before their protocol handler.
+                    dispatch_server.dispatch_upgrade(route, invocation).await;
                 }
                 Err(error) => {
                     socket.mark_destroyed();
