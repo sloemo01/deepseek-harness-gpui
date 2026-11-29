@@ -320,7 +320,7 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
         }
         if controlled.len() >= self.config.max_agent_terminals {
             return Err(TerminalControllerError::Remote(
-                RemoteError::terminal_limit_reached(self.config.max_agent_terminals),
+                RemoteError::terminal_agent_limit_reached(self.config.max_agent_terminals),
             ));
         }
         let id = dsh_prelude::uuid::Uuid::new_v4().to_string();

@@ -196,26 +196,53 @@ pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request
         .headers
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok());
+    // Oracle order: the webserver authorizes the route before its handler runs,
+    // so admission precedes every endpoint, media-type, and body check; denials
+    // carry `Cache-Control: no-store` and the oracle's reason-specific body.
+    let peer = match &state.remote.admission {
+        Some(admission) => admission.admit(&parts.headers, &parts.method, &parts.uri),
+        None => Err(Rejection::Unauthorized),
+    };
+    let no_store = [(header::CACHE_CONTROL, "no-store")];
+    let peer = match peer {
+        Ok(peer) => peer,
+        Err(Rejection::Unauthorized) => {
+            return (StatusCode::UNAUTHORIZED, no_store, "unauthorized").into_response();
+        }
+        Err(Rejection::Forbidden) => {
+            return (StatusCode::FORBIDDEN, no_store, "forbidden").into_response();
+        }
+        Err(Rejection::Unavailable) => {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                no_store,
+                "authentication unavailable",
+            )
+                .into_response();
+        }
+    };
+    // Oracle order: the bridge refuses an over-cap Content-Length before the
+    // fetch handler validates method, endpoint, or media type. A malformed
+    // Content-Length is NaN in the oracle comparison and falls through to the
+    // streaming cap below, exactly as an unparsable value does here.
+    let declared_length = parts
+        .headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.trim().parse::<u64>().ok());
+    if declared_length.is_some_and(|length| length > MAX_REQUEST_BODY_BYTES as u64) {
+        return (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            [(header::CONNECTION, "close")],
+        )
+            .into_response();
+    }
     let endpoint = match check_unary_http(API_PATH, parts.method.as_str(), uri.path(), content_type)
     {
         Ok(endpoint) => endpoint,
         Err(rejection) => {
             let status = StatusCode::from_u16(rejection.status()).unwrap();
             return (status, rejection.body()).into_response();
-        }
-    };
-    let peer = match &state.remote.admission {
-        Some(admission) => admission.admit(&parts.headers, &parts.method, &parts.uri),
-        None => Err(Rejection::Unauthorized),
-    };
-    let peer = match peer {
-        Ok(peer) => peer,
-        Err(Rejection::Unauthorized) => {
-            return (StatusCode::UNAUTHORIZED, "unauthorized").into_response();
-        }
-        Err(Rejection::Forbidden) => return (StatusCode::FORBIDDEN, "forbidden").into_response(),
-        Err(Rejection::Unavailable) => {
-            return (StatusCode::SERVICE_UNAVAILABLE, "service unavailable").into_response();
         }
     };
     let Some(handler) = state

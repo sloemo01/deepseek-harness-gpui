@@ -59,13 +59,15 @@ impl UnaryHttpRejection {
         }
     }
 
-    /// Plain-text body.
+    /// Plain-text body. The oracle bridge answers `413` with headers only
+    /// (`res.writeHead(413, { connection: 'close' }); res.end()`), so the
+    /// payload-too-large body is empty.
     pub fn body(&self) -> String {
         match self {
             Self::NotFound => "not found".to_owned(),
             Self::UnsupportedMediaType => "content type must be application/json".to_owned(),
             Self::BodyNotJson => "body is not JSON".to_owned(),
-            Self::PayloadTooLarge => "payload too large".to_owned(),
+            Self::PayloadTooLarge => String::new(),
             Self::HandlerFailure(message) => format!("handler failure: {message}"),
         }
     }
@@ -423,6 +425,14 @@ pub fn parse_remote_call(
 mod tests {
     use super::*;
     use crate::admission::Interactions;
+
+    #[test]
+    fn payload_too_large_body_is_empty_like_the_oracle_bridge() {
+        // Oracle http-bridge.ts: `res.writeHead(413, { connection: 'close' }); res.end()`.
+        assert_eq!(UnaryHttpRejection::PayloadTooLarge.body(), "");
+        assert_eq!(UnaryHttpRejection::PayloadTooLarge.status(), 413);
+        assert!(UnaryHttpRejection::PayloadTooLarge.closes_connection());
+    }
 
     #[test]
     fn paths_and_channels() {
