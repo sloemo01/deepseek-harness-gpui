@@ -2335,8 +2335,23 @@ const workerEvents = {
     return undefined;
   },
   waterfall(...args) {
-    const [thisArg, callbacks] = resolveEventDispatch('waterfall', args);
-    const inner = args.pop() ?? (() => undefined);
+    const [thisArg, callbacks, name] = resolveEventDispatch('waterfall', args);
+    const fallback = args.pop() ?? (() => undefined);
+    let inner = fallback;
+    const invocation = invocationContext.getStore();
+    const request = args[0];
+    if (name === 'user-questions/request' && invocation?.invocationId
+        && request?.agent && request.agent === invocation.exec?.agent) {
+      const { agent, signal, ...payload } = request;
+      inner = async () => {
+        signal?.throwIfAborted();
+        const outcome = await hostInvoke('waterfall', name, { ...payload, callId: invocation.exec.callId });
+        if (outcome?.error) {
+          throw Object.assign(new Error(outcome.error.message), outcome.error);
+        }
+        return outcome?.value ?? fallback();
+      };
+    }
     const pending = [...callbacks];
     const dispatch = () => {
       const callback = pending.shift();
@@ -2553,6 +2568,7 @@ function mirrorAgent(id) {
       header: {
         parentSession: facts.parentSessionId,
         cwd: facts.cwd,
+        origin: facts.isSubagent ? 'subagent' : undefined,
       },
       inheritedEventCount: 0,
       seq: 0,
@@ -2632,11 +2648,17 @@ function mirrorAgent(id) {
 }
 
 function applyAgentFacts(facts) {
+  const previous = agentFactsById.get(facts.id);
+  if (previous?.scopeKey !== facts.scopeKey) {
+    agentMirror.get(facts.id)?.ctx.__dispose();
+    agentMirror.delete(facts.id);
+  }
   agentFactsById.set(facts.id, facts);
   const agent = agentMirror.get(facts.id);
   if (agent !== undefined) {
     agent.session.header.parentSession = facts.parentSessionId;
     agent.session.header.cwd = facts.cwd;
+    agent.session.header.origin = facts.isSubagent ? 'subagent' : undefined;
   }
 }
 
@@ -6195,21 +6217,9 @@ async function handleInvoke(params) {
   const facts = exec ?? {};
   const token = typeof facts.token === 'number' ? Symbol(`tool-exec-${facts.token}`) : Symbol('tool-exec');
   const parent = typeof facts.parent === 'number' ? Symbol(`tool-exec-${facts.parent}`) : undefined;
-  const agentFacts = facts.agent ?? undefined;
-  let agent = agentFacts;
-  if (agentFacts && typeof agentFacts === 'object') {
-    const sessionFacts = agentFacts.session && typeof agentFacts.session === 'object' ? agentFacts.session : {};
-    const session = Object.assign({}, sessionFacts, {
-      requestHeader() {
-        return sessionFacts.requestHeader ?? null;
-      },
-    });
-    agent = Object.assign({}, agentFacts, { session });
-  }
   const execShim = Object.assign({}, facts, {
     rootCallId: facts.rootCallId ?? facts.callId,
     arguments: args,
-    agent,
     token,
     parent,
     signal: controller.signal,
@@ -6224,7 +6234,34 @@ async function handleInvoke(params) {
   delete execShim.cwd;
   const invokeBody = async () => {
     try {
-      const result = await definition.execute(args, execShim);
+      const agentFacts = facts.agent ?? undefined;
+      let agent;
+      if (agentFacts && typeof agentFacts === 'object') {
+        const sessionFacts = agentFacts.session ?? {};
+        if (serviceOwners.get('agents') === 'bridge-projection' && agentFacts.scopeKey) {
+          const live = await hostServiceCall('agents/resolveToolAgent', {
+            agentId: agentFacts.id,
+            scopeKey: agentFacts.scopeKey,
+          });
+          if (!live) throw new Error('the calling agent is no longer live');
+          applyAgentFacts(live);
+          agent = mirrorAgent(live.id);
+          agent.session.id = sessionFacts.id;
+          agent.session.workingDirectory = sessionFacts.workingDirectory;
+          agent.session.header.id = sessionFacts.header?.id;
+        } else {
+          const session = Object.assign({}, sessionFacts);
+          agent = Object.assign({}, agentFacts, { session });
+        }
+        agent.session.requestHeader = () => sessionFacts.requestHeader ?? null;
+      }
+      controller.signal.throwIfAborted();
+      execShim.agent = agent;
+      const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+      const result = await invocationContext.run(
+        { invocationId, exec: execShim, workingDirectory },
+        () => definition.execute(args, execShim),
+      );
       return {
         value: sanitizeJson(result),
         deferredContexts,
@@ -6236,8 +6273,7 @@ async function handleInvoke(params) {
       }
     }
   };
-  const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
-  return await invocationContext.run({ invocationId, exec: execShim, workingDirectory }, invokeBody);
+  return await invokeBody();
 }
 
 async function handleInvokeCommand(params) {
@@ -7679,6 +7715,65 @@ try {
       || result.data.aborted || failure.error.code !== 'INSPECT_METHOD_NOT_FOUND'
       || activeInvocations.size !== 0) {
     throw new Error('Cordis inspection bridge lost provider, agent, or error facts');
+  }
+
+  serviceRegistry.agents = makeAgentsProjection();
+  serviceOwners.set('agents', 'bridge-projection');
+  const live = { id: 'live-agent', scopeKey: '1', isSubagent: true };
+  hostServiceCall = async (service, params) =>
+    service === 'agents/resolveToolAgent' && params.agentId === live.id && params.scopeKey === live.scopeKey
+      ? { ...live } : null;
+  toolCallbacks.set('agent-identity-test', {
+    execute(_args, exec) {
+      return exec.agent === serviceRegistry.agents.get(live.id) && exec.agent.session.header.origin === 'subagent';
+    },
+  });
+  const invocation = {
+    callbackId: 'agent-identity-test',
+    invocationId: 'agent-identity-invocation',
+    exec: { agent: { id: live.id, scopeKey: live.scopeKey } },
+  };
+  if (!(await handleInvoke(invocation)).value) throw new Error('tool agent did not match the roster');
+  const previousAgent = serviceRegistry.agents.get(live.id);
+  live.scopeKey = '2';
+  let staleRejected = false;
+  try {
+    await handleInvoke(invocation);
+  } catch (error) {
+    staleRejected = error.message.includes('no longer live');
+  }
+  invocation.exec.agent.scopeKey = live.scopeKey;
+  if (!staleRejected || !(await handleInvoke(invocation)).value
+      || previousAgent === serviceRegistry.agents.get(live.id) || activeInvocations.size !== 0) {
+    throw new Error('tool agent identity survived its generation');
+  }
+  const answer = { answers: [{ id: 'pick', selected: ['Alpha'] }] };
+  hostInvoke = async (service, name, request) => {
+    if (service !== 'waterfall' || name !== 'user-questions/request'
+        || request.agent || request.signal || request.callId !== 'test-call') {
+      throw new Error('invalid scoped waterfall projection');
+    }
+    return { value: answer };
+  };
+  const localCalls = [];
+  const remove = registerEventListener('user-questions/request', (_request, next) => {
+    localCalls.push('before-forwarding');
+    return next();
+  });
+  toolCallbacks.set('question-waterfall-test', {
+    async execute(_args, exec) {
+      return await workerEvents.waterfall({}, 'user-questions/request', {
+        agent: exec.agent, signal: exec.signal, questions: [{ id: 'pick', question: 'Pick one' }],
+      }, () => { throw new Error('unexpected delegation'); });
+    },
+  });
+  const question = await handleInvoke({
+    ...invocation, callbackId: 'question-waterfall-test',
+    exec: { ...invocation.exec, callId: 'test-call' },
+  });
+  remove();
+  if (question.value.answers?.[0]?.selected?.[0] !== 'Alpha' || localCalls.length !== 1) {
+    throw new Error('scoped Host waterfall did not settle after local listeners');
   }
   console.log('worker-memory-assertions-passed');
   process.exit(0);

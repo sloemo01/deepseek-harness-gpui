@@ -18,10 +18,15 @@ use dsh_credentials_credentials::units::u007a::CredentialKey;
 use crate::runtime_boot::PermissionPresetComposition;
 use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRuntime};
 use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+use dsh_api_gateway::units::u001::protocol::REMOTE_EVENT_RESULT_ENDPOINT;
 use dsh_api_gateway::units::u001::types::{
     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
 };
+use dsh_api_remotes::units::u010b::events::{
+    AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
+};
 use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
+use dsh_core_agent::LiveAgentRegistry;
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
@@ -757,14 +762,14 @@ pub async fn install_desktop_remote(
     agent_presets: Option<Arc<AgentPresetRegistry>>,
     permission_presets: Option<PermissionPresetComposition>,
     plugin_manager: Option<Arc<PluginManager>>,
-    profile_tools: Option<Arc<ToolRegistry>>,
+    profile_tools: Option<(Arc<ToolRegistry>, LiveAgentRegistry)>,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
     let profile_tooling = profile_tools
-        .map(|tools| {
+        .map(|(tools, agents)| {
             let presets = agent_presets.clone().ok_or_else(|| {
                 anyhow::anyhow!("booted desktop profile does not provide agentPresets")
             })?;
-            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling { tools, presets })
+            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling { tools, presets, agents })
         })
         .transpose()?;
     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
@@ -823,7 +828,10 @@ pub async fn install_desktop_remote(
     // left unregistered. The inventory is bounded by the dispatcher's
     // registered method set, and each registration is an Arc-owned endpoint
     // dropped with the router.
-    for endpoint in dispatcher_unary_endpoints {
+    for endpoint in dispatcher_unary_endpoints
+        .into_iter()
+        .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
+    {
         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
             endpoint: endpoint.clone(),
             gateway: gateway.clone(),
@@ -832,6 +840,61 @@ pub async fn install_desktop_remote(
     }
 
     Ok(gateway)
+}
+
+struct ToolEventLifetime(CancelToken);
+
+impl Drop for ToolEventLifetime {
+    fn drop(&mut self) {
+        self.0.cancel("tool is no longer waiting for the Client");
+    }
+}
+
+pub(crate) fn install_desktop_tool_events(
+    tools: &ToolRegistry,
+    agents: LiveAgentRegistry,
+    plane: Arc<dsh_cordis::EventPlane>,
+) {
+    const QUESTION_EVENT: &str = "user-questions/request";
+    let waterfall = plane
+        .shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>(QUESTION_EVENT);
+    tools.install_mirrored_event_handler(Arc::new(move |agent, signal, event, request| {
+        let waterfall = waterfall.clone();
+        let agents = agents.clone();
+        Box::pin(async move {
+            if event != QUESTION_EVENT {
+                return Ok(Value::Null);
+            }
+            if agent.is_subagent()
+                || agent.is_disposed()
+                || !agents.get(&agent.id()).is_some_and(|live| Arc::ptr_eq(&live, &agent))
+            {
+                return Err("user questions require the exact live root agent".into());
+            }
+            let Value::Object(fields) = request else {
+                return Err("invalid user question request".into());
+            };
+            let lifetime = ToolEventLifetime(CancelToken::new());
+            let subject = AgentHandle::new(agent.id().to_string(), lifetime.0.clone());
+            let call = WaterfallCall {
+                carrier_agent: Some(subject.clone()),
+                request: ForwardedWaterfallRequest {
+                    fields,
+                    agent: Some(subject),
+                    signal: None,
+                },
+            };
+            let dispatch = waterfall.dispatch(call, |_| Box::pin(async { Ok(None) }));
+            tokio::select! {
+                _ = signal.wait() => Err("question was cancelled".into()),
+                result = dispatch => Ok(match result {
+                    Ok(Some(value)) => json!({ "value": value }),
+                    Ok(None) => Value::Null,
+                    Err(error) => json!({ "error": error.to_rejection() }),
+                }),
+            }
+        })
+    }));
 }
 
 #[cfg(test)]
@@ -1694,6 +1757,154 @@ mod tests {
             "production DeepSeek model absent: {catalog}"
         );
         boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn desktop_mux_delivers_forwarded_user_questions() {
+        use std::time::Duration;
+
+        use dsh_api_remotes::units::u010b::host::ApiRemotesPlugin;
+        use dsh_cordis::{EventPlaneProvider, Runtime};
+        use futures::{SinkExt, StreamExt};
+        use tokio_tungstenite::tungstenite::Message;
+
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway =
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                .await
+                .expect("desktop remote composition installs");
+        let plane = Arc::new(dsh_cordis::EventPlane::new());
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&EventPlaneProvider::new(plane.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&ApiRemotesPlugin::new(gateway.clone()))
+            .await
+            .unwrap();
+        let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let server = tokio::spawn(dsh_host::serve_until(
+            dsh_host::HostOptions::desktop(),
+            state.clone(),
+            async move {
+                let _ = stopped.await;
+            },
+        ));
+        let deadline = Duration::from_secs(5);
+        let address = tokio::time::timeout(deadline, state.lifecycle().ready())
+            .await
+            .expect("host becomes ready")
+            .expect("host listens");
+        let (mut socket, _) = tokio::time::timeout(
+            deadline,
+            tokio_tungstenite::connect_async(format!("ws://{address}/api/remote.mux")),
+        )
+        .await
+        .expect("desktop mux upgrade completes")
+        .expect("desktop mux upgrade succeeds");
+        socket
+            .send(Message::Text(
+                json!({
+                    "type": "open",
+                    "streamId": "questions",
+                    "endpoint": "$events",
+                    "payload": {"args": {}},
+                })
+                .to_string()
+                .into(),
+            ))
+            .await
+            .unwrap();
+        let read_frame = async |socket: &mut tokio_tungstenite::WebSocketStream<
+            tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+        >| {
+            loop {
+                match socket.next().await.expect("mux remains open").unwrap() {
+                    Message::Text(text) => break serde_json::from_str::<Value>(&text).unwrap(),
+                    Message::Ping(_) | Message::Pong(_) => {}
+                    other => panic!("unexpected mux message: {other:?}"),
+                }
+            }
+        };
+        let ready = tokio::time::timeout(deadline, read_frame(&mut socket))
+            .await
+            .expect("event stream readiness");
+        assert_eq!(ready["type"], "item", "{ready}");
+        assert_eq!(ready["streamId"], "questions");
+        assert_eq!(ready["value"]["type"], "ready", "{ready}");
+        assert!(gateway.has_live_client(), "mux client can answer waterfalls");
+
+        let event = "user-questions/request";
+        let request = json!({
+            "callId": "question-call-1",
+            "questions": [{"question": "Which label?", "options": [{"label": "Alpha"}]}],
+        });
+        let agent = AgentHandle::new("question-agent-1", CancelToken::new());
+        let waterfall = plane
+            .shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>(event);
+        let dispatch = waterfall.dispatch(
+            WaterfallCall {
+                carrier_agent: Some(agent.clone()),
+                request: ForwardedWaterfallRequest {
+                    fields: request.as_object().unwrap().clone(),
+                    agent: Some(agent),
+                    signal: None,
+                },
+            },
+            |_| Box::pin(async { Ok(None) }),
+        );
+        tokio::pin!(dispatch);
+        let frame = tokio::time::timeout(deadline, async {
+            tokio::select! {
+                frame = read_frame(&mut socket) => frame,
+                result = &mut dispatch => panic!("waterfall settled before delivery: {result:?}"),
+            }
+        })
+        .await
+        .unwrap_or_else(|_| {
+            panic!(
+                "question did not reach mux: live_client={}, pending={:?}",
+                gateway.has_live_client(),
+                gateway.pending_remote_events()
+            )
+        });
+        assert_eq!(frame["type"], "item", "{frame}");
+        assert_eq!(frame["streamId"], "questions");
+        let question = &frame["value"];
+        assert_eq!(question["type"], "waterfall", "{frame}");
+        assert_eq!(question["event"], event);
+        assert_eq!(question["agentId"], "question-agent-1");
+        assert_eq!(question["request"], request);
+        let event_id = question["eventId"].as_str().expect("broker event id");
+        assert!(!event_id.is_empty());
+        let answer = json!({"answers": [{"selected": ["Alpha"]}]});
+        let result = unary(
+            state,
+            "$events/result",
+            json!({
+                "clientId": ready["value"]["clientId"],
+                "eventId": event_id,
+                "outcome": {"kind": "result", "value": answer},
+            }),
+        )
+        .await;
+        assert_eq!(result["result"]["ok"], true, "{result}");
+        assert_eq!(
+            tokio::time::timeout(deadline, dispatch).await.unwrap().unwrap(),
+            Some(answer)
+        );
+        socket.close(None).await.unwrap();
+        drop(socket);
+        stop.send(()).unwrap();
+        tokio::time::timeout(deadline, server)
+            .await
+            .expect("host stops")
+            .unwrap()
+            .unwrap();
+        runtime.shutdown().await;
     }
 
     #[tokio::test]
