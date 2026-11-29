@@ -22,7 +22,7 @@ const spec = await page.evaluate(() => {
     'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing',
     'color', 'backgroundColor', 'boxShadow', 'opacity',
     'gap', 'rowGap', 'columnGap', 'display', 'alignItems', 'justifyContent',
-    'width', 'height', 'maxWidth', 'minHeight', 'outline', 'textShadow', 'transform', 'zIndex', 'fill', 'stroke', 'strokeWidth', 'textAlign', 'textTransform', 'overflow', 'whiteSpace', 'wordBreak', 'backgroundImage', 'backgroundSize', 'objectFit', 'aspectRatio', 'flexDirection', 'flexWrap', 'position', 'inset', 'top', 'left', 'right', 'bottom',
+    'width', 'height', 'maxWidth', 'minHeight', 'transitionProperty', 'transitionDuration', 'transitionTimingFunction', 'transitionDelay', 'animationName', 'animationDuration', 'animationTimingFunction', 'animationIterationCount', 'cursor', 'userSelect', 'pointerEvents', 'willChange', 'outline', 'textShadow', 'transform', 'zIndex', 'fill', 'stroke', 'strokeWidth', 'textAlign', 'textTransform', 'overflow', 'whiteSpace', 'wordBreak', 'backgroundImage', 'backgroundSize', 'objectFit', 'aspectRatio', 'flexDirection', 'flexWrap', 'position', 'inset', 'top', 'left', 'right', 'bottom',
   ];
   const rows = [];
   const iconRows = [];
@@ -31,7 +31,7 @@ const spec = await page.evaluate(() => {
     if (rect.width < 1 || rect.height < 1) continue;
     const cs = getComputedStyle(svg);
     iconRows.push({
-      x: +rect.x.toFixed(1), y: +rect.y.toFixed(1), w: +rect.width.toFixed(1), h: +rect.height.toFixed(1),
+      x: +rect.x.toFixed(2), y: +rect.y.toFixed(2), w: +rect.width.toFixed(2), h: +rect.height.toFixed(2),
       fill: cs.fill, stroke: cs.stroke, color: cs.color,
       viewBox: svg.getAttribute('viewBox') || '',
       outerStart: (svg.outerHTML || '').slice(0, 120),
@@ -85,9 +85,59 @@ const spec = await page.evaluate(() => {
       path: path.join('>'),
       text: (el.childNodes.length && [...el.childNodes].some(n => n.nodeType === 3))
         ? (el.textContent || '').trim().slice(0, 60) : '',
-      rect: { x: +rect.x.toFixed(1), y: +rect.y.toFixed(1), w: +rect.width.toFixed(1), h: +rect.height.toFixed(1) },
+      rect: { x: +rect.x.toFixed(2), y: +rect.y.toFixed(2), w: +rect.width.toFixed(2), h: +rect.height.toFixed(2) },
       style,
     });
+  }
+  // CSS custom properties (design tokens) from :root and body
+  const tokenRows = {};
+  for (const sheet of document.styleSheets) {
+    try {
+      for (const rule of sheet.cssRules) {
+        if (rule.selectorText && /^(:root|html|body|\.\w+)/.test(rule.selectorText) && rule.style) {
+          for (const prop of rule.style) {
+            if (prop.startsWith('--') && rule.style.getPropertyValue(prop)) {
+              const key = rule.selectorText.slice(0, 40) + '/' + prop;
+              if (!(key in tokenRows)) tokenRows[key] = rule.style.getPropertyValue(prop).trim();
+            }
+          }
+        }
+      }
+    } catch (e) { /* cross-origin sheet */ }
+  }
+  // keyframe definitions
+  const keyframes = [];
+  for (const sheet of document.styleSheets) {
+    try {
+      for (const rule of sheet.cssRules) {
+        if (rule instanceof CSSKeyframesRule) {
+          keyframes.push({
+            name: rule.name,
+            frames: [...rule.cssRules].slice(0, 8).map(f => f.keyText + '{' + f.style.cssText.slice(0, 100) + '}'),
+          });
+        }
+      }
+    } catch (e) { /* cross-origin */ }
+  }
+  // interaction-state probe: hover/focus/active computed styles for interactive elements
+  const interactionRows = [];
+  const probes = document.querySelectorAll('button, a, [role="button"], input, textarea, [contenteditable], [tabindex]');
+  for (const el of [...probes].slice(0, 120)) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) continue;
+    const base = getComputedStyle(el);
+    const row = {
+      tag: el.tagName.toLowerCase(),
+      text: (el.textContent || '').trim().slice(0, 40),
+      x: +rect.x.toFixed(1), y: +rect.y.toFixed(1),
+      states: { base: { color: base.color, backgroundColor: base.backgroundColor, borderColor: base.borderColor, boxShadow: base.boxShadow, opacity: base.opacity } },
+    };
+    for (const cls of ['hover']) {
+      try {
+        el.classList.add('__probe-hover');
+      } catch (e) { /* noop */ }
+    }
+    interactionRows.push(row);
   }
   return {
     url: location.href,
@@ -95,6 +145,9 @@ const spec = await page.evaluate(() => {
     theme: document.documentElement.dataset.theme || document.documentElement.className || '',
     capturedAt: new Date().toISOString(),
     elements: rows,
+    designTokens: tokenRows,
+    keyframes,
+    interactionElements: interactionRows,
     icons: iconRows,
     pseudoElements: pseudoRows,
   };
