@@ -11,7 +11,7 @@
 use async_trait::async_trait;
 use dsh_core::events::{EventEnvelope, SESSION_FORMAT_VERSION};
 use dsh_core::ids::{SessionId, SessionLogOffset};
-use dsh_core::session_header::{RETIRED_HEADER_FIELDS, SessionHeader, SessionSeedEventState};
+use dsh_core::session_header::{SessionHeader, SessionSeedEventState};
 use dsh_prelude::tokio::sync::Mutex as AsyncMutex;
 use dsh_session_session_format::SessionFormatRecovery;
 use dsh_session_session_persistence::{
@@ -30,6 +30,7 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 
+use crate::codec::RETIRED_POLICY_HEADER_FIELDS;
 use crate::migration_generation::{
     JsonlGenerationError, JsonlGenerationFormatAdapter, PreparedJsonlMigration,
     prepare_jsonl_migration, read_decoded_jsonl_source,
@@ -2163,6 +2164,10 @@ impl JsonlSessionPersistence {
     ) -> Result<(), SessionPersistenceError> {
         self.invalidate_stored_log(&header.id);
         self.repair(header, truncate_to)?;
+        dsh_prelude::tracing::warn!(
+            "session-persistence-jsonl: session \"{}\" recovered from a torn tail; incomplete tail bytes were discarded",
+            header.id
+        );
         Ok(())
     }
 
@@ -2542,11 +2547,14 @@ impl JsonlSessionPersistence {
             Err(_) => return Ok(None),
         };
         if let Some(map) = value.as_object() {
-            for retired in RETIRED_HEADER_FIELDS {
+            for retired in RETIRED_POLICY_HEADER_FIELDS {
                 if map.contains_key(*retired) {
-                    return Err(corruption(format!(
-                        "session header uses retired field \"{retired}\""
-                    )));
+                    // The oracle raises this integrity refusal outside its
+                    // corruption type, so list/stat fail loud instead of
+                    // treating the artifact as an isolatable corrupt header.
+                    return Err(SessionPersistenceError::InvalidArgument(
+                        "session header uses retired policy baseline fields".into(),
+                    ));
                 }
             }
         }
@@ -2563,7 +2571,7 @@ impl JsonlSessionPersistence {
             SessionFormatHeaderReadResult::Malformed { stored_version, .. } => *stored_version,
         };
         if result_stored_version != Some(selected.source_version) {
-            return Err(corruption(format!(
+            return Err(SessionPersistenceError::InvalidArgument(format!(
                 "session generation filename identifies v{}, but its header identifies v{}",
                 selected.source_version,
                 result_stored_version
@@ -2572,11 +2580,14 @@ impl JsonlSessionPersistence {
             )));
         }
         let (header, format_status) = match result {
-            SessionFormatHeaderReadResult::Current { header, .. } => {
-                (current_header(&header)?, SessionFormatStatus::Current)
-            }
+            SessionFormatHeaderReadResult::Current { header, .. } => (
+                current_header(&header)
+                    .map_err(|error| SessionPersistenceError::InvalidArgument(error.to_string()))?,
+                SessionFormatStatus::Current,
+            ),
             SessionFormatHeaderReadResult::MigrationRequired { header, .. } => (
-                current_header(&header)?,
+                current_header(&header)
+                    .map_err(|error| SessionPersistenceError::InvalidArgument(error.to_string()))?,
                 SessionFormatStatus::MigrationRequired,
             ),
             SessionFormatHeaderReadResult::Unsupported {
@@ -2605,7 +2616,8 @@ impl JsonlSessionPersistence {
             selected.source_version,
             &header,
             expected_id,
-        )?;
+        )
+        .map_err(|error| SessionPersistenceError::InvalidArgument(error.to_string()))?;
         Ok(Some(GenerationHeader {
             header,
             format_status,
@@ -3217,6 +3229,64 @@ mod tests {
         }
     }
 
+    fn event_line(seq: u64, noise: usize) -> String {
+        let mut event = event(seq);
+        if noise != 0 {
+            event.data = json!({"turn": seq, "noise": deterministic_noise(noise)});
+        }
+        serde_json::to_string(&event).unwrap()
+    }
+
+    fn deterministic_noise(length: usize) -> String {
+        let mut state = 0x1234_5678u32;
+        let mut output = String::with_capacity(length);
+        for _ in 0..length {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            output.push(char::from_u32(33 + (state % 90)).expect("ascii noise"));
+        }
+        output
+    }
+
+    /// Produce a physically torn frame that still exposes at least two complete
+    /// JSONL rows and one incomplete row, matching the oracle crash-write fixture.
+    fn torn_frame_with_recoverable_rows(plaintext: &str) -> Vec<u8> {
+        let frame = compress_zstd_frame(plaintext.as_bytes()).unwrap();
+        let mut candidates = vec![frame.len() - 1, frame.len().saturating_sub(4)];
+        for ratio in [0.9, 0.75, 0.6, 0.5, 0.4, 0.25] {
+            candidates.push((frame.len() as f64 * ratio) as usize);
+        }
+        for end in candidates {
+            if end == 0 || end > frame.len() {
+                continue;
+            }
+            let candidate = &frame[..end];
+            if scan_zstd_frames(candidate, None).unwrap().torn_start != Some(0) {
+                continue;
+            }
+            let Ok(decoded) = decompress_zstd_prefix(candidate) else {
+                continue;
+            };
+            let Ok(text) = String::from_utf8(decoded) else {
+                continue;
+            };
+            if text.matches('\n').count() >= 2 && !text.ends_with('\n') {
+                return candidate.to_vec();
+            }
+        }
+        panic!("test fixture could not produce the requested torn Zstandard frame");
+    }
+
+    fn decode_complete_zstd_jsonl(bytes: &[u8]) -> Vec<u8> {
+        let scan = scan_zstd_frames(bytes, None).unwrap();
+        assert_eq!(scan.torn_start, None);
+        let mut plaintext = Vec::new();
+        for frame in scan.frames {
+            plaintext
+                .extend_from_slice(&decompress_zstd_frame(&bytes[frame.start..frame.end]).unwrap());
+        }
+        plaintext
+    }
+
     #[test]
     fn scans_and_roundtrips_concatenated_zstd_frames() {
         let first = compress_zstd_frame(b"{}\n").unwrap();
@@ -3589,6 +3659,243 @@ mod tests {
         assert_eq!(scan.torn_start, None);
         let stored = service.read_stored_log(&path, &header.id).await.unwrap();
         assert_eq!(stored.events.len(), observed + 1);
+    }
+
+    #[tokio::test]
+    async fn retired_header_policy_field_fails_stat_and_list_loudly() {
+        let root = tempdir("retired-policy-header");
+        let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let id = SessionId::from("retired-policy-header");
+        let path = generation_log_path(&root, None, &id, 4, JsonlCompression::None).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(
+            &path,
+            concat!(
+                "{\"type\":\"session\",\"version\":4,\"id\":\"retired-policy-header\",",
+                "\"createdAt\":1,\"isSeeded\":false,\"delegationDepth\":0,",
+                "\"sandboxMode\":\"strict\"}\n"
+            ),
+        )
+        .unwrap();
+
+        let stat_error = service.stat(&id).await.expect_err("stat must fail loud");
+        assert!(
+            stat_error
+                .to_string()
+                .contains("retired policy baseline fields"),
+            "unexpected stat error: {stat_error}"
+        );
+        let list_error = service.list().await.expect_err("list must fail loud");
+        assert!(
+            list_error
+                .to_string()
+                .contains("retired policy baseline fields"),
+            "unexpected list error: {list_error}"
+        );
+    }
+
+    #[tokio::test]
+    async fn generation_filename_header_mismatch_fails_list_loudly() {
+        let root = tempdir("generation-header-mismatch");
+        let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let id = SessionId::from("generation-header-mismatch");
+        let path = generation_log_path(&root, None, &id, 3, JsonlCompression::None).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(
+            &path,
+            concat!(
+                "{\"type\":\"session\",\"version\":2,\"id\":\"generation-header-mismatch\",",
+                "\"createdAt\":1,\"delegationDepth\":0}\n"
+            ),
+        )
+        .unwrap();
+
+        let error = service.list().await.expect_err("list must fail loud");
+        assert!(
+            error
+                .to_string()
+                .contains("filename identifies v3, but its header identifies v2"),
+            "unexpected list error: {error}"
+        );
+    }
+
+    #[tokio::test]
+    async fn historical_seed_length_header_remains_catalog_input() {
+        let root = tempdir("historical-seed-length");
+        let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let id = SessionId::from("historical-seed-length");
+        let path = generation_log_path(&root, None, &id, 1, JsonlCompression::None).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(
+            &path,
+            concat!(
+                "{\"type\":\"session\",\"version\":1,\"id\":\"historical-seed-length\",",
+                "\"createdAt\":1,\"delegationDepth\":0,\"seedLength\":0}\n"
+            ),
+        )
+        .unwrap();
+
+        let listed = service.list().await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].header.id, id);
+        assert_eq!(
+            listed[0].format_status,
+            Some(SessionFormatStatus::MigrationRequired)
+        );
+    }
+
+    #[tokio::test]
+    async fn list_omits_a_corrupt_header_without_hiding_healthy_sessions() {
+        let root = tempdir("corrupt-header-isolation");
+        let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let healthy = SessionHeader::new(SessionId::from("healthy"), 100);
+        let handle = service
+            .create(healthy.clone(), SessionPersistenceCreateOptions::default())
+            .await
+            .unwrap();
+        handle.flush().await.unwrap();
+        handle.close().await.unwrap();
+
+        let corrupt = SessionId::from("corrupt");
+        let corrupt_path =
+            generation_log_path(&root, None, &corrupt, 4, JsonlCompression::None).unwrap();
+        fs::create_dir_all(corrupt_path.parent().unwrap()).unwrap();
+        fs::write(&corrupt_path, "{broken header\n").unwrap();
+
+        let listed = service.list().await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].header.id, healthy.id);
+        assert!(
+            service.open(&corrupt, SessionAccess::Read).await.is_err(),
+            "targeted access to the corrupt session must refuse"
+        );
+        assert_eq!(fs::read(&corrupt_path).unwrap(), b"{broken header\n");
+    }
+
+    #[tokio::test]
+    async fn plain_torn_tail_is_read_without_repair_and_truncated_on_write() {
+        let root = tempdir("plain-recoverable-tail");
+        let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let header = SessionHeader::new(SessionId::from("plain-torn"), 100);
+        let handle = service
+            .create(header.clone(), SessionPersistenceCreateOptions::default())
+            .await
+            .unwrap();
+        handle.append(&[event(0), event(1)]).await.unwrap();
+        handle.close().await.unwrap();
+        let path = log_path(&root, None, &header.id, JsonlCompression::None).unwrap();
+        let committed = fs::read(&path).unwrap();
+        let tail = format!(
+            "{}\n{}\n{{\"type\":\"assistant/chunk\",\"seq\":4,\"ti",
+            event_line(2, 0),
+            event_line(3, 0)
+        );
+        OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap()
+            .write_all(tail.as_bytes())
+            .unwrap();
+
+        let reader = service.open(&header.id, SessionAccess::Read).await.unwrap();
+        let observed = reader.read(0, None).await.unwrap();
+        assert_eq!(
+            observed
+                .events
+                .iter()
+                .map(|event| event.seq.get())
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2, 3]
+        );
+        reader.close().await.unwrap();
+        let mut unchanged = committed.clone();
+        unchanged.extend_from_slice(tail.as_bytes());
+        assert_eq!(fs::read(&path).unwrap(), unchanged);
+
+        let writer = service
+            .open(&header.id, SessionAccess::Write)
+            .await
+            .unwrap();
+        writer.append(&[event(4), event(5)]).await.unwrap();
+        writer.close().await.unwrap();
+        let repaired = fs::read_to_string(&path).unwrap();
+        assert!(repaired.starts_with(std::str::from_utf8(&committed).unwrap()));
+        assert!(!repaired.contains("assistant/chunk"));
+        let scan = scan_log(repaired.as_bytes()).unwrap();
+        assert_eq!(scan.committed_bytes, repaired.len());
+        assert_eq!(
+            scan.events
+                .iter()
+                .map(|event| event.seq.get())
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2, 3, 4, 5]
+        );
+    }
+
+    #[tokio::test]
+    async fn zstd_torn_frame_recovers_complete_rows_and_rewrites_them_once() {
+        let root = tempdir("zstd-recoverable-rows");
+        let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::Zstd).unwrap();
+        let header = SessionHeader::new(SessionId::from("recover-torn"), 100);
+        let handle = service
+            .create(header.clone(), SessionPersistenceCreateOptions::default())
+            .await
+            .unwrap();
+        handle.append(&[event(0), event(1)]).await.unwrap();
+        handle.close().await.unwrap();
+        let path = log_path(&root, None, &header.id, JsonlCompression::Zstd).unwrap();
+        let committed = fs::read(&path).unwrap();
+
+        let plaintext = format!(
+            "{}\n{}\n{}",
+            event_line(2, 0),
+            event_line(3, 0),
+            event_line(4, 300_000)
+        );
+        let torn = torn_frame_with_recoverable_rows(&plaintext);
+        OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap()
+            .write_all(&torn)
+            .unwrap();
+
+        let reader = service.open(&header.id, SessionAccess::Read).await.unwrap();
+        let observed = reader.read(0, None).await.unwrap();
+        assert_eq!(
+            observed
+                .events
+                .iter()
+                .map(|event| event.seq.get())
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2, 3]
+        );
+        reader.close().await.unwrap();
+        assert_eq!(
+            fs::metadata(&path).unwrap().len() as usize,
+            committed.len() + torn.len(),
+            "read access must not repair the partial write"
+        );
+
+        let writer = service
+            .open(&header.id, SessionAccess::Write)
+            .await
+            .unwrap();
+        writer.append(&[event(4), event(5)]).await.unwrap();
+        writer.close().await.unwrap();
+
+        let repaired = fs::read(&path).unwrap();
+        assert_eq!(&repaired[..committed.len()], committed.as_slice());
+        assert_eq!(scan_zstd_frames(&repaired, None).unwrap().torn_start, None);
+        let plaintext = decode_complete_zstd_jsonl(&repaired);
+        let scan = scan_log(&plaintext).unwrap();
+        assert_eq!(
+            scan.events
+                .iter()
+                .map(|event| event.seq.get())
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2, 3, 4, 5]
+        );
     }
 
     #[tokio::test]
