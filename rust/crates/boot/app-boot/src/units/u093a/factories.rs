@@ -1188,6 +1188,12 @@ impl Plugin for SubagentPlugin {
             .ok_or_else(|| anyhow!("subagent: missing required service systemPrompt"))?;
         let composition = TurnCompositionServices::nvidia_nim_smoke(tools.clone())
             .with_system_prompt(system_prompt);
+        let composition = match ctx.get::<dsh_cordis::js_bridge::JsCompatFacade>(
+            dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
+        ) {
+            Some(facade) => composition.with_js_bridge(facade.bridge().clone()),
+            None => composition,
+        };
         let service = NativeSubagentService::new(
             (*agents).clone(),
             persistence.as_ref().clone(),
