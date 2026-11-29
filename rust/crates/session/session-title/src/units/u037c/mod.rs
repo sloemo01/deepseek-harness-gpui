@@ -554,6 +554,31 @@ impl SessionTitleService {
             .clone()
     }
 
+    /// Drive one pending automatic revision returned by
+    /// [`Self::on_request_header`]: resolve the current registration and run
+    /// the provider to acceptance. This is the integration layer's
+    /// non-blocking entry point mirroring the oracle's `startPending` tail;
+    /// staleness of the revision, registration, session, or service is
+    /// re-validated inside [`Self::run_provider`] before any durable append.
+    pub async fn run_automatic(
+        &self,
+        session: Arc<dyn TitleSession>,
+        revision: u64,
+        through_seq: SessionSeq,
+        route: Option<SessionTitleModelIdentity>,
+    ) -> Result<Option<SessionTitleSnapshot>, SessionTitleError> {
+        let registration = self.registration().ok_or_else(|| {
+            SessionTitleError("session-title provider is not registered".to_string())
+        })?;
+        if registration.closing.load(AtomicOrdering::SeqCst) {
+            return Err(SessionTitleError(
+                "session-title provider is closing".to_string(),
+            ));
+        }
+        self.run_provider(session, registration, revision, through_seq, route, None)
+            .await
+    }
+
     /// Abort older active work and reserve the next session-local revision.
     fn supersede(&self, session_id: &str) -> u64 {
         let mut work = self.work.lock().expect("work poisoned");
