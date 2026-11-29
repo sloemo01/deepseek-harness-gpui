@@ -1072,6 +1072,19 @@ unsafe extern "C" {
     fn flock(fd: i32, operation: i32) -> i32;
 }
 
+fn lease_lock_failure(error: std::io::Error, id: &SessionId) -> SessionPersistenceError {
+    // flock(2) reports contention as EAGAIN; some libcs spell it EWOULDBLOCK.
+    // Rust normalizes both raw spellings to WouldBlock. Every other kernel or
+    // filesystem refusal is not ownership evidence and must keep its io diagnostic.
+    if error.kind() == std::io::ErrorKind::WouldBlock {
+        SessionPersistenceError::AlreadyOwned {
+            session_id: id.clone(),
+        }
+    } else {
+        error.into()
+    }
+}
+
 /// Cross-process write-ownership lock on `session.lock` beside the log.
 pub struct SessionWriteLease {
     file: File,
@@ -1101,9 +1114,7 @@ impl SessionWriteLease {
                 .open(&path)?;
             let result = unsafe { flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) };
             if result != 0 {
-                return Err(SessionPersistenceError::AlreadyOwned {
-                    session_id: id.clone(),
-                });
+                return Err(lease_lock_failure(std::io::Error::last_os_error(), id));
             }
             let held = file.metadata()?;
             let current = match fs::metadata(&path) {
@@ -1269,10 +1280,11 @@ impl JsonlSessionHandle {
         if state.lease.is_none() {
             state.lease = Some(self.service.acquire_write_lease(&self.header).await?);
         }
-        if let Some(lease) = &state.lease {
-            let dir = session_dir(&self.service.root(), self.header.cwd.as_deref(), &self.id)?;
-            lease.verify(&dir)?;
-        }
+        // The oracle verifies the locked inode only while acquiring it. It
+        // deliberately does not re-verify or expire a held lease before later
+        // appends: a wedged process remains the owner until exit, while manual
+        // removal of the POSIX lock file is outside the harness and forfeits
+        // exclusion for both holders.
         let cursor = SessionLogOffset::try_from(state.cursor).unwrap_or(SessionLogOffset::ZERO);
         assert_contiguous(&self.id, batch, cursor)?;
         if let Some(truncate_to) = state.torn_truncate_to {
@@ -2241,7 +2253,12 @@ impl JsonlSessionPersistence {
         content: &[u8],
     ) -> Result<PathBuf, SessionPersistenceError> {
         let random = dsh_prelude::uuid::Uuid::new_v4().simple().to_string();
-        let tmp = final_path.with_extension(format!("{}.tmp", &random[..12.min(random.len())]));
+        // Oracle staging keeps the complete final filename as the temp prefix
+        // (`<final>.<12-hex>.tmp`). Path::with_extension would replace the log
+        // suffix instead, losing the exact publication residue shape.
+        let mut tmp_name = final_path.as_os_str().to_os_string();
+        tmp_name.push(format!(".{}.tmp", &random[..12.min(random.len())]));
+        let tmp = PathBuf::from(tmp_name);
         let mut file = OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -3611,6 +3628,143 @@ mod tests {
             .await
             .unwrap();
         writer2.close().await.unwrap();
+    }
+
+    #[test]
+    fn flock_failure_classification_preserves_non_contention_io_errors() {
+        let id = SessionId::from("lock-errors");
+        assert!(matches!(
+            lease_lock_failure(std::io::Error::from(std::io::ErrorKind::WouldBlock), &id),
+            SessionPersistenceError::AlreadyOwned { .. }
+        ));
+        assert!(matches!(
+            lease_lock_failure(
+                std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+                &id
+            ),
+            SessionPersistenceError::Io(_)
+        ));
+    }
+
+    #[tokio::test]
+    async fn independent_backends_exclude_simultaneous_pending_creators() {
+        let root = tempdir("cross-backend-pending-create");
+        let first = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let second = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let header = SessionHeader::new(SessionId::from("same-session"), 100);
+
+        let winner = first
+            .create(header.clone(), SessionPersistenceCreateOptions::default())
+            .await
+            .unwrap();
+        let loser = second
+            .create(header.clone(), SessionPersistenceCreateOptions::default())
+            .await
+            .unwrap();
+        winner.append(&[event(0), event(1)]).await.unwrap();
+        assert!(matches!(
+            loser.append(&[event(0), event(1)]).await,
+            Err(SessionPersistenceError::AlreadyOwned { .. })
+        ));
+        loser.close().await.unwrap();
+        winner.close().await.unwrap();
+
+        let successor = second.open(&header.id, SessionAccess::Write).await.unwrap();
+        successor.append(&[event(2)]).await.unwrap();
+        successor.close().await.unwrap();
+
+        let reader = second.open(&header.id, SessionAccess::Read).await.unwrap();
+        let stored = reader.read(0, None).await.unwrap();
+        assert_eq!(stored.events.len(), 3);
+        assert_eq!(
+            stored
+                .events
+                .iter()
+                .map(|event| u64::from(event.seq))
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
+        reader.close().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn materialization_never_overwrites_a_concurrently_committed_log() {
+        let root = tempdir("atomic-materialization");
+        let first = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let second = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let header = SessionHeader::new(SessionId::from("same-committed"), 100);
+
+        let winner = first
+            .create(header.clone(), SessionPersistenceCreateOptions::default())
+            .await
+            .unwrap();
+        let loser = second
+            .create(header.clone(), SessionPersistenceCreateOptions::default())
+            .await
+            .unwrap();
+        winner.append(&[event(0), event(1)]).await.unwrap();
+        winner.close().await.unwrap();
+        let path = log_path(&root, None, &header.id, JsonlCompression::None).unwrap();
+        let committed = std::fs::read(&path).unwrap();
+
+        // The loser can now acquire the free kernel lock, but exclusive
+        // link(2) publication must still lose to the committed generation
+        // rather than renaming over it.
+        assert!(loser.append(&[event(0), event(1)]).await.is_err());
+        loser.close().await.unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), committed);
+        let directory = path.parent().unwrap();
+        assert!(
+            !std::fs::read_dir(directory).unwrap().any(|entry| entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .ends_with(".tmp")),
+            "failed exclusive publication must clean its staged temporary"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn unlinked_lock_inode_admits_a_successor_without_clobbering_the_log() {
+        let root = tempdir("orphaned-lock-inode");
+        let first = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let second = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let header = SessionHeader::new(SessionId::from("wedged"), 100);
+        let wedged = first
+            .create(header.clone(), SessionPersistenceCreateOptions::default())
+            .await
+            .unwrap();
+        wedged.append(&[event(0), event(1)]).await.unwrap();
+
+        std::fs::remove_file(
+            session_dir(&root, None, &header.id)
+                .unwrap()
+                .join(LEASE_FILENAME),
+        )
+        .unwrap();
+        let successor = second.open(&header.id, SessionAccess::Write).await.unwrap();
+        successor.append(&[event(2)]).await.unwrap();
+        successor.close().await.unwrap();
+        wedged.close().await.unwrap();
+
+        let reader = second.open(&header.id, SessionAccess::Read).await.unwrap();
+        assert_eq!(reader.read(0, None).await.unwrap().events.len(), 3);
+        reader.close().await.unwrap();
+    }
+
+    #[test]
+    fn materialization_stage_name_keeps_the_complete_final_log_filename() {
+        let root = tempdir("stage-name");
+        let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let final_path = root.join("session.v4.jsonl");
+        let staged = service
+            .write_synced_temp_file(&final_path, b"staged")
+            .unwrap();
+        let name = staged.file_name().unwrap().to_string_lossy();
+        assert!(name.starts_with("session.v4.jsonl."));
+        assert!(name.ends_with(".tmp"));
+        std::fs::remove_file(staged).unwrap();
     }
 }
 
