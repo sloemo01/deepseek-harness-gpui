@@ -3609,6 +3609,37 @@ textarea {
 .dsh-workspace-menu button[data-selected]::after { content: "✓"; flex: none; margin-left: auto; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 20px; }
 .dsh-workspace-menu button > span { display: flex; min-width: 0; max-width: 280px; flex-direction: column; gap: 2px; }
 .dsh-workspace-menu button > span strong { overflow: hidden; color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 400; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+/* Oracle MenuRow shortcut chrome: keycaps right-aligned at the row end,
+   caption-colored, hidden on coarse pointers outside keyboard modality. */
+.dsh-workspace-menu button > span.dsh-menuShortcut {
+  display: inline-flex;
+  flex: none;
+  flex-direction: row;
+  max-width: none;
+  margin-inline-start: auto;
+}
+.dsh-menuKeys {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  color: var(--dsw-alias-label-caption, var(--dsw-alias-label-tertiary));
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.dsh-menuKey {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-family: inherit;
+}
+@media (pointer: coarse) {
+  html:not([data-input-modality='keyboard']) .dsh-menuShortcut {
+    display: none;
+  }
+}
 .dsh-workspace-menu button > span small { color: var(--dsw-alias-label-caption); font-size: 12px; line-height: 16px; white-space: normal; }
 .dsh-connection-banner { position: absolute; z-index: 40; top: 48px; right: 20px; max-width: 420px; padding: 6px 10px; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-toast-bg); color: var(--dsw-alias-toast-label); font-size: 12px; line-height: 18px; box-shadow: var(--dsw-elevation-soft); }
 .dsh-visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important; border: 0 !important; }
@@ -9427,22 +9458,26 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
-/* Oracle IconActions transcript chrome. */
+/* Oracle IconActions transcript chrome
+   (ui-chat MessageIconActions.module.css). Actions are persistently visible;
+   only earlier user/steering flow rows gate visibility behind hover or focus,
+   and devices without hover keep every row visible. */
 .mia-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
-  height: 22px;
-  margin-top: 2px;
+  gap: 8px;
+  height: calc(28px + var(--dsh-content-font-delta, 0px));
   color: var(--dsw-alias-label-tertiary);
-  opacity: 0;
-  transition: opacity 120ms ease;
 }
-.tm-userRow:hover .mia-actions,
-.tm-assistantRow:hover .mia-actions,
-.mia-actions:focus-within,
-.mia-actions[data-clock='start'] {
-  opacity: 1;
+@media (hover: hover) {
+  [data-chat-flow-kind='user']:has(~ [data-chat-flow-kind='user']) .mia-actions {
+    opacity: 0;
+    transition: opacity 80ms ease;
+  }
+  [data-chat-flow-kind='user']:has(~ [data-chat-flow-kind='user']):hover .mia-actions,
+  [data-chat-flow-kind='user']:has(~ [data-chat-flow-kind='user']):focus-within .mia-actions {
+    opacity: 1;
+  }
 }
 .tm-userStack .mia-actions {
   justify-content: flex-end;
@@ -9451,32 +9486,56 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
+  width: calc(28px + var(--dsh-content-font-delta, 0px));
+  height: calc(28px + var(--dsh-content-font-delta, 0px));
+  padding: 6px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--dsw-radius-sm, 5px);
   background: transparent;
-  color: inherit;
+  color: var(--dsw-alias-label-tertiary);
   cursor: pointer;
 }
-.mia-action:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
+.mia-action svg {
+  width: calc(15px + var(--dsh-content-font-delta, 0px));
+  height: calc(15px + var(--dsh-content-font-delta, 0px));
 }
+.mia-actions[data-clock='end'] .mia-action svg {
+  flex: none;
+  width: calc(16px + var(--dsh-content-font-delta, 0px));
+  height: calc(16px + var(--dsh-content-font-delta, 0px));
+}
+@media (hover: hover) {
+  .mia-action:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-secondary);
+  }
+}
+/* A recorded rating stays legible without hover (ui-message-feedback). */
 .mia-action[data-active] {
-  color: var(--dsw-alias-state-business-primary);
+  color: var(--dsw-alias-label-tertiary);
 }
-.mia-time,
+.mia-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mia-timeStart {
+  padding-right: 12px;
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+  color: var(--dsw-alias-label-tertiary);
+}
+.mia-timeEnd {
+  font-size: calc(var(--dsh-content-font-size-secondary, 13px) - 1px);
+  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+  color: inherit;
+}
 .mia-endInfo {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 4px;
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--dsw-alias-label-caption);
-  font-variant-numeric: tabular-nums;
+  gap: 8px;
+  min-width: 0;
+  margin-left: 8px;
+  color: var(--dsw-alias-label-tertiary);
 }
 .tm-assistantActionRow {
   display: flex;
@@ -9582,26 +9641,115 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
   color: var(--dsw-alias-label-tertiary);
 }
 .tb-inspectButton {
-  position: absolute;
-  right: 24px;
-  bottom: 7px;
-  z-index: 3;
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   gap: 4px;
-  height: 22px;
-  padding: 0 8px;
-  border: .5px solid var(--dsw-alias-border-l1);
+  margin: 4px 0 2px 4px;
+  padding: 2px 8px;
+  border: .5px solid var(--dsw-alias-border-l4, var(--dsw-alias-border-l1));
   border-radius: 999px;
-  background: var(--dsw-alias-surface-l2, var(--dsw-specific-sidebar-fill));
+  background: var(--dsw-alias-bg-base, var(--dsw-alias-surface-l1));
   color: var(--dsw-alias-label-secondary);
   font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity 100ms ease;
 }
-.dsc-row:hover .tb-inspectButton,
+.dsc-root:hover .tb-inspectButton,
 .tb-inspectButton:focus-visible {
   opacity: 1;
+}
+
+/* Oracle step-process group chrome (ui-chat ChatGroupSeat.module.css). */
+.pg-root {
+  min-width: 0;
+}
+.pg-title {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: var(--dsh-content-font-size, 14px);
+  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+  text-align: left;
+  cursor: pointer;
+  transition: color 100ms ease;
+}
+@media (hover: hover) {
+  .pg-title:hover {
+    color: var(--dsw-alias-label-secondary);
+  }
+}
+.pg-leading {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(16px + var(--dsh-content-font-delta, 0px));
+  height: calc(16px + var(--dsh-content-font-delta, 0px));
+  color: inherit;
+}
+.pg-leading svg {
+  width: calc(14px + var(--dsh-content-font-delta, 0px));
+  height: calc(14px + var(--dsh-content-font-delta, 0px));
+}
+.pg-activityIcon,
+.pg-chevron {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 100ms ease;
+}
+.pg-activityIcon { opacity: 1; }
+.pg-chevron { opacity: 0; }
+.pg-title:focus-visible .pg-activityIcon { opacity: 0; }
+@media (hover: hover) {
+  .pg-title:hover .pg-activityIcon { opacity: 0; }
+}
+.pg-title:focus-visible .pg-chevron { opacity: 1; }
+@media (hover: hover) {
+  .pg-title:hover .pg-chevron { opacity: 1; }
+}
+.pg-title[aria-expanded="true"] .pg-activityIcon { opacity: 0; }
+.pg-title[aria-expanded="true"] .pg-chevron { opacity: 1; }
+.pg-title[aria-expanded="true"] { padding-bottom: 8px; }
+.pg-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-body {
+  --dsh-chat-flow-gap: 4px;
+  max-height: min(400px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+  scrollbar-gutter: stable;
+}
+.pg-content {
+  display: flex;
+  flex-direction: column;
+}
+.pg-content > * { flex-shrink: 0; }
+.pg-content > :not([hidden]):not(:empty) ~ :not([hidden]):not(:empty) {
+  margin-top: var(--dsh-chat-flow-gap, 4px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-title,
+  .pg-activityIcon,
+  .pg-chevron {
+    transition: none;
+  }
 }
 
 /* Oracle trajectory ledger/timeline swimlane surface. */
@@ -9834,7 +9982,4 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
 .sb-root.sb-collapsed .wbb-root .wbb-sectionHeader {
   margin: 0;
   padding: 0;
-}
-.dsc-root:hover .tb-inspectButton {
-  opacity: 1;
 }
