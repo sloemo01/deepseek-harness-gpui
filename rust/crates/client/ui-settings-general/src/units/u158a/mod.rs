@@ -302,41 +302,36 @@ pub fn render_trigger(
 
     if wide {
         if let Some(conn) = connection_indicator {
-            let (label, color) = match conn {
-                ConnectionIndicatorState::Connecting => (
-                    copy(locale, "connection.connecting"),
-                    p.alias_label_secondary,
-                ),
-                ConnectionIndicatorState::Disconnected => (
-                    copy(locale, "connection.error"),
-                    p.alias_state_error_primary,
-                ),
-                ConnectionIndicatorState::Recovered => {
-                    (copy(locale, "connection.connected"), p.alias_brand_primary)
-                }
+            // Oracle ConnectionIndicator: recovery is passive status, while the
+            // outage and retry-attempt states are one button whose click
+            // requests an immediate reconnect (both phases, not only outage).
+            use dsh_client_ui_primitives::units::u131a::behavior::ConnectionIndicatorState as PrimitiveState;
+            use dsh_client_ui_primitives::units::u131a::render::{
+                ConnectionIndicatorLabels, UiAction, connection_indicator as primitive_indicator,
             };
-            let pill = div()
-                .flex()
-                .items_center()
-                .gap(px(4.0))
-                .px(px(8.0))
-                .py(px(3.0))
-                .rounded(px(radius::PILL))
-                .bg(p.alias_interactive_bg_hover)
-                .text_size(px(12.0))
-                .text_color(color)
-                .child(label);
-            if conn == ConnectionIndicatorState::Disconnected {
-                row = row.child(interactive_row(
-                    "settings-reconnect",
-                    pill,
-                    Gesture::Reconnect,
-                    dispatch,
-                    cx,
-                ));
-            } else {
-                row = row.child(pill);
-            }
+            let primitive_state = match conn {
+                ConnectionIndicatorState::Connecting => PrimitiveState::Connecting,
+                ConnectionIndicatorState::Disconnected => PrimitiveState::Disconnected,
+                ConnectionIndicatorState::Recovered => PrimitiveState::Recovered,
+            };
+            let labels = ConnectionIndicatorLabels {
+                disconnected: copy(locale, "connection.error"),
+                connecting: copy(locale, "connection.connecting"),
+                recovered: copy(locale, "connection.connected"),
+                reconnect_action: copy(locale, "connection.reconnect"),
+                restart_action: copy(locale, "connection.restart"),
+            };
+            let reconnect_dispatch = dispatch.clone();
+            let reconnect: UiAction = Rc::new(move |window, cx| {
+                reconnect_dispatch(Gesture::Reconnect, window, cx);
+            });
+            row = row.child(primitive_indicator(
+                primitive_state,
+                &labels,
+                false,
+                reconnect,
+                cx,
+            ));
         }
         let installing = desktop_update
             .presentation
