@@ -25,6 +25,15 @@ use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory
 use dsh_cordis::js_bridge::{
     EvalScope, JsBridge, JsCompatFacade, JsHostServiceHandler, NodeJsBridge, NodeJsBridgeConfig,
 };
+use dsh_cordis::{Context as CordisContext, EVENT_PLANE_SERVICE_KEY, EventPlane, Plugin, WeakServices};
+use dsh_core::events::EventEnvelope;
+use dsh_core::ids::SessionId;
+use dsh_core::session_header::SessionHeader;
+use dsh_core_session::units::u023a::{LiveSession, SessionStore};
+use dsh_session_session_persistence::{
+    ParentForkSource, SessionAccess, SessionHandle, SessionPersistenceCreateOptions,
+    SessionPersistenceService,
+};
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
 use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
@@ -1101,12 +1110,18 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     let host_agent_plane_slot = Arc::new(Mutex::new(None));
     let host_settings_slot = Arc::new(Mutex::new(None));
     let host_gateway_slot = Arc::new(Mutex::new(None));
+    let host_services_slot = Arc::new(Mutex::new(None));
     install_host_service_bridge(
         &node_bridge,
         host_agent_plane_slot.clone(),
         host_settings_slot.clone(),
         host_gateway_slot.clone(),
+        host_services_slot.clone(),
     );
+    let services_capture = RuntimeServicesCapture {
+        slot: host_services_slot,
+        bridge: node_bridge.clone(),
+    };
     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
 
     let profile_directory = composition.directory.clone();
@@ -1165,7 +1180,12 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         &options.cwd,
         &options.home,
         &required,
-        &[&plugin_packages, &launcher, &profile_context_provider],
+        &[
+            &plugin_packages,
+            &launcher,
+            &profile_context_provider,
+            &services_capture,
+        ],
     )
     .await;
     let booted = match booted {
@@ -1554,11 +1574,44 @@ struct JsRuntimeHostServiceHandler {
     agent_plane: Arc<Mutex<Option<JsAgentPlaneServiceHandler>>>,
     settings: Arc<Mutex<Option<Arc<SettingsForms>>>>,
     gateway: Arc<Mutex<Option<Arc<TypertGateway>>>>,
+    // Late service lookup captured before activation starts, so worker bridge
+    // calls issued DURING activation (the workspace registry's init reads
+    // `sessionPersistence.list`, for example) resolve against the live root
+    // service view instead of a post-boot slot that activation ordering can
+    // never wait on. Weak lookup deliberately does not retain the runtime.
+    services: Arc<Mutex<Option<WeakServices>>>,
+    // Worker-open session persistence handles keyed by the issued handle id.
+    // Bounded because worker object lifetimes cannot be reference-counted
+    // across the process boundary: oracle handles release write ownership on
+    // close, so the map shrinks on every faithful close and overflow is loud
+    // rather than an unbounded leak of single-writer ownership.
+    persistence_handles: Mutex<HashMap<String, Arc<tokio::sync::Mutex<Box<dyn SessionHandle>>>>>,
     // Worker presentation registrations are bounded because worker object
     // identities cannot be reference-counted across the process boundary. A
     // profile has far fewer plugin fibers than this fixed seat count; overflow
     // is loud rather than an unbounded map.
     presentations: Mutex<HashMap<String, PresentationDisposer>>,
+}
+
+/// Maximum simultaneous worker-open persistence handles. Far above any
+/// profile's real working set of cold-read handles; exhaustion fails the open
+/// loudly instead of leaking write ownership without bound.
+const MAX_PERSISTENCE_HANDLES: usize = 256;
+
+fn live_session_facts(sessions: &SessionStore) -> dsh_prelude::serde_json::Value {
+    dsh_prelude::serde_json::Value::Array(
+        sessions
+            .list()
+            .iter()
+            .map(|session| {
+                dsh_prelude::serde_json::json!({
+                    "id": session.id().to_string(),
+                    "header": session.header(),
+                    "inheritedEventCount": u64::from(session.inherited_event_count()),
+                })
+            })
+            .collect(),
+    )
 }
 
 async fn wait_for_service<T>(slot: &Arc<Mutex<Option<Arc<T>>>>) -> Option<Arc<T>> {
@@ -1663,6 +1716,237 @@ impl JsRuntimeHostServiceHandler {
             "prepareDocument" => Ok(Some(Value::String(
                 settings.document_path().to_string_lossy().into_owned(),
             ))),
+            _ => Ok(None),
+        }
+    }
+
+    fn persistence_service(&self) -> Result<Arc<SessionPersistenceService>, String> {
+        let services = self
+            .services
+            .lock()
+            .expect("js host services slot poisoned")
+            .clone()
+            .ok_or_else(|| "host service view is unavailable".to_owned())?;
+        services
+            .get_str::<SessionPersistenceService>("sessionPersistence")
+            .ok_or_else(|| "sessionPersistence service is unavailable".to_owned())
+    }
+
+    fn admit_persistence_handle(
+        &self,
+        handle: Box<dyn SessionHandle>,
+    ) -> Result<dsh_prelude::serde_json::Value, String> {
+        let descriptor = dsh_prelude::serde_json::json!({
+            "id": handle.id().to_string(),
+            "header": handle.header(),
+            "inheritedEventCount": u64::from(handle.inherited_event_count()),
+            "access": handle.access(),
+        });
+        let handle_id = uuid::Uuid::new_v4().to_string();
+        let mut handles = self
+            .persistence_handles
+            .lock()
+            .expect("js persistence handles poisoned");
+        if handles.len() >= MAX_PERSISTENCE_HANDLES {
+            return Err("session persistence handle capacity exhausted".to_owned());
+        }
+        handles.insert(handle_id.clone(), Arc::new(tokio::sync::Mutex::new(handle)));
+        let mut descriptor = descriptor;
+        descriptor["handleId"] = dsh_prelude::serde_json::Value::String(handle_id);
+        Ok(descriptor)
+    }
+
+    async fn call_persistence(
+        &self,
+        method: &str,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        use dsh_prelude::serde_json::Value;
+        let persistence = self.persistence_service()?;
+        match method {
+            "list" => {
+                let snapshots = persistence
+                    .list()
+                    .await
+                    .map_err(|error| error.to_string())?;
+                Ok(Some(
+                    dsh_prelude::serde_json::to_value(snapshots)
+                        .map_err(|error| error.to_string())?,
+                ))
+            }
+            "stat" => {
+                let id = param_str(&params, "id")
+                    .ok_or_else(|| "sessionPersistence stat requires a session id".to_owned())?;
+                let snapshot = persistence
+                    .stat(&SessionId::from(id.to_owned()))
+                    .await
+                    .map_err(|error| error.to_string())?;
+                Ok(Some(match snapshot {
+                    Some(snapshot) => dsh_prelude::serde_json::to_value(snapshot)
+                        .map_err(|error| error.to_string())?,
+                    None => Value::Null,
+                }))
+            }
+            "flush" => {
+                persistence
+                    .flush()
+                    .await
+                    .map_err(|error| error.to_string())?;
+                Ok(Some(Value::Null))
+            }
+            "open" => {
+                let id = param_str(&params, "id")
+                    .ok_or_else(|| "sessionPersistence open requires a session id".to_owned())?;
+                let access = match param_str(&params, "access").unwrap_or("read") {
+                    "read" => SessionAccess::Read,
+                    "write" => SessionAccess::Write,
+                    other => {
+                        return Err(format!(
+                            "sessionPersistence open access must be read or write, got {other}"
+                        ))
+                    }
+                };
+                let handle = persistence
+                    .open(&SessionId::from(id.to_owned()), access)
+                    .await
+                    .map_err(|error| error.to_string())?;
+                Ok(Some(self.admit_persistence_handle(handle)?))
+            }
+            "create" => {
+                let header_value = params
+                    .get("header")
+                    .cloned()
+                    .ok_or_else(|| "sessionPersistence create requires a header".to_owned())?;
+                let header: SessionHeader = dsh_prelude::serde_json::from_value(header_value)
+                    .map_err(|error| format!("invalid session header projection: {error}"))?;
+                let mut options = SessionPersistenceCreateOptions::default();
+                if let Some(count) = params.get("inheritedEventCount").and_then(Value::as_u64) {
+                    options.inherited_event_count = Some(
+                        dsh_core::ids::SessionLogOffset::try_from(count)
+                            .map_err(|error| error.to_owned())?,
+                    );
+                }
+                if let Some(parent) = params.get("parentSource").filter(|v| v.is_object()) {
+                    let parent_id = parent
+                        .get("sessionId")
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| "fork source requires a session id".to_owned())?;
+                    let end_seq = parent
+                        .get("endSeq")
+                        .and_then(Value::as_u64)
+                        .ok_or_else(|| "fork source requires an end seq".to_owned())?;
+                    let events: Vec<EventEnvelope> = dsh_prelude::serde_json::from_value(
+                        parent.get("events").cloned().unwrap_or(Value::Array(vec![])),
+                    )
+                    .map_err(|error| format!("invalid fork event projection: {error}"))?;
+                    options.parent_source = Some(ParentForkSource {
+                        session_id: SessionId::from(parent_id.to_owned()),
+                        end_seq: dsh_core::ids::SessionLogOffset::try_from(end_seq)
+                            .map_err(|error| error.to_owned())?,
+                        events,
+                    });
+                }
+                let handle = persistence
+                    .create(header, options)
+                    .await
+                    .map_err(|error| error.to_string())?;
+                Ok(Some(self.admit_persistence_handle(handle)?))
+            }
+            "handle" => {
+                let handle_id = param_str(&params, "handleId")
+                    .ok_or_else(|| "persistence handle operation requires a handle id".to_owned())?
+                    .to_owned();
+                let op = param_str(&params, "op")
+                    .ok_or_else(|| "persistence handle operation requires an op".to_owned())?;
+                let handle = self
+                    .persistence_handles
+                    .lock()
+                    .expect("js persistence handles poisoned")
+                    .get(&handle_id)
+                    .cloned();
+                let Some(handle) = handle else {
+                    // Oracle close is idempotent; every other operation on a
+                    // closed handle rejects.
+                    if op == "close" {
+                        return Ok(Some(Value::Null));
+                    }
+                    return Err("session handle is closed".to_owned());
+                };
+                if op == "close" {
+                    self.persistence_handles
+                        .lock()
+                        .expect("js persistence handles poisoned")
+                        .remove(&handle_id);
+                    handle
+                        .lock()
+                        .await
+                        .close()
+                        .await
+                        .map_err(|error| error.to_string())?;
+                    return Ok(Some(Value::Null));
+                }
+                // Per-handle async mutex serializes operations exactly like the
+                // oracle's single-owner handle ordering, without holding the
+                // registry lock across backend I/O.
+                let guard = handle.lock().await;
+                let result = match op {
+                    "read" => {
+                        let offset = params.get("offset").and_then(Value::as_u64).unwrap_or(0);
+                        let length = params
+                            .get("length")
+                            .and_then(Value::as_u64)
+                            .map(|value| value as usize);
+                        guard
+                            .read(offset, length)
+                            .await
+                            .map(|result| {
+                                dsh_prelude::serde_json::json!({
+                                    "eventState": result.event_state,
+                                    "events": result.events,
+                                })
+                            })
+                            .map_err(|error| error.to_string())
+                    }
+                    "append" => {
+                        let events: Vec<EventEnvelope> = dsh_prelude::serde_json::from_value(
+                            params.get("events").cloned().unwrap_or(Value::Array(vec![])),
+                        )
+                        .map_err(|error| format!("invalid append event projection: {error}"))?;
+                        guard
+                            .append(&events)
+                            .await
+                            .map(|()| Value::Null)
+                            .map_err(|error| error.to_string())
+                    }
+                    "flush" => guard
+                        .flush()
+                        .await
+                        .map(|()| Value::Null)
+                        .map_err(|error| error.to_string()),
+                    other => Err(format!("unknown persistence handle op {other}")),
+                }?;
+                Ok(Some(result))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    async fn call_sessions(
+        &self,
+        method: &str,
+        _params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        let services = self
+            .services
+            .lock()
+            .expect("js host services slot poisoned")
+            .clone()
+            .ok_or_else(|| "host service view is unavailable".to_owned())?;
+        let sessions = services
+            .get_str::<SessionStore>("sessions")
+            .ok_or_else(|| "sessions service is unavailable".to_owned())?;
+        match method {
+            "snapshot" => Ok(Some(live_session_facts(&sessions))),
             _ => Ok(None),
         }
     }
@@ -1772,6 +2056,13 @@ impl JsHostServiceHandler for JsRuntimeHostServiceHandler {
         if let Some(method) = service.strip_prefix("typertGateway/") {
             return self.call_gateway(method, params).await;
         }
+        if let Some(method) = service.strip_prefix("sessionPersistence/") {
+            return self.call_persistence(method, params).await;
+        }
+        if let Some(method) = service.strip_prefix("sessions/") {
+            return self.call_sessions(method, params).await;
+        }
+        tracing::debug!(service, "js host service call reached composite dispatch");
         let agent_plane = self
             .agent_plane
             .lock()
@@ -1780,6 +2071,7 @@ impl JsHostServiceHandler for JsRuntimeHostServiceHandler {
         if let Some(agent_plane) = agent_plane {
             return agent_plane.call(service, params).await;
         }
+        tracing::debug!(service, "js host service call unmatched");
         Ok(None)
     }
 }
@@ -1794,13 +2086,82 @@ fn install_host_service_bridge(
     agent_plane: Arc<Mutex<Option<JsAgentPlaneServiceHandler>>>,
     settings: Arc<Mutex<Option<Arc<SettingsForms>>>>,
     gateway: Arc<Mutex<Option<Arc<TypertGateway>>>>,
+    services: Arc<Mutex<Option<WeakServices>>>,
 ) {
     node_bridge.set_host_service_handler(Some(Arc::new(JsRuntimeHostServiceHandler {
         agent_plane,
         settings,
         gateway,
+        services,
+        persistence_handles: Mutex::new(HashMap::new()),
         presentations: Mutex::new(HashMap::new()),
     })));
+}
+
+/// Boot-time provider that captures the root service view for the worker
+/// host-service bridge and wires live Session store mirror pushes. Mounted
+/// before activation so worker calls issued DURING activation resolve against
+/// the same service map the loader's own injection ordering observes.
+struct RuntimeServicesCapture {
+    slot: Arc<Mutex<Option<WeakServices>>>,
+    bridge: Arc<NodeJsBridge>,
+}
+
+#[dsh_prelude::async_trait]
+impl Plugin for RuntimeServicesCapture {
+    fn name(&self) -> &'static str {
+        "runtime-services-capture"
+    }
+
+    async fn apply(&self, ctx: &CordisContext) -> Result<()> {
+        *self.slot.lock().expect("js host services slot poisoned") = Some(ctx.weak_services());
+        // The event plane and the live session store activate after this
+        // provider. Poll for both, then mirror the canonical store into the
+        // worker: one initial snapshot plus one replacement push per creation
+        // or disposal, exactly the agent-plane mirror cadence. Polling stops
+        // at activation teardown; the boot-time composition always settles
+        // both services within seconds.
+        let weak = ctx.weak_services();
+        let bridge = self.bridge.clone();
+        let activation = ctx.clone();
+        tokio::spawn(async move {
+            for _ in 0..1200 {
+                let plane = weak.get_str::<EventPlane>(EVENT_PLANE_SERVICE_KEY);
+                let sessions = weak.get_str::<SessionStore>("sessions");
+                if let (Some(plane), Some(sessions)) = (plane, sessions) {
+                    let push = {
+                        let bridge = bridge.clone();
+                        let sessions = sessions.clone();
+                        move || {
+                            let facts = live_session_facts(&sessions);
+                            let bridge = bridge.clone();
+                            tokio::spawn(async move {
+                                bridge.push_event("sessions/snapshot", facts).await;
+                            });
+                        }
+                    };
+                    push();
+                    let plane = plane.clone();
+                    for event in ["session/created", "session/disposed"] {
+                        let push = push.clone();
+                        if let Err(error) = plane
+                            .event::<LiveSession>(event)
+                            .on(&activation, false, move |_session: &LiveSession| {
+                                push();
+                                Ok(())
+                            })
+                        {
+                            tracing::warn!(event, error = %error, "session mirror listener registration failed");
+                        }
+                    }
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            tracing::warn!("session mirror wiring timed out: event plane or session store never appeared");
+        });
+        Ok(())
+    }
 }
 
 fn install_agent_plane_mirror(
