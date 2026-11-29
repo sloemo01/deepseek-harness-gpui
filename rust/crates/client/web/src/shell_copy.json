@@ -4788,5 +4788,17 @@
       "ru": "Session link copied",
       "pt": "Session link copied"
     }
+  },
+  "pluginMarket": {
+    "emptyDescription": {
+      "zh": "添加一个插件索引，即可在这里浏览和安装其中的插件",
+      "en": "Add a plugin index to browse and install its plugins here.",
+      "ja": "プラグインインデックスを追加すると、ここでそのプラグインを閲覧してインストールできます。",
+      "es": "Agregue un índice de complementos para explorar e instalar sus complementos aquí.",
+      "fr": "Ajoutez un index de plugins pour parcourir et installer ses plugins ici.",
+      "de": "Einen Plugin-Index hinzufügen, um dessen Plugins hier zu durchsuchen und zu installieren.",
+      "ru": "Добавьте индекс плагинов, чтобы просматривать и устанавливать его плагины здесь.",
+      "pt": "Adicione um índice de plug-ins para navegar e instalar seus plug-ins aqui."
+    }
   }
 }
