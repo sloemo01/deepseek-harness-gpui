@@ -40,13 +40,66 @@ pub enum FinishReason {
     Other(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+/// Canonical disjoint token buckets parsed from one OpenAI-compatible usage
+/// object. `input_tokens` is the uncached prompt remainder exactly as in
+/// pi-ai: providers report `prompt_tokens` as the complete prompt, while cache
+/// hits and writes are disjoint rows subtracted into their own buckets.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Usage {
-    #[serde(rename = "prompt_tokens")]
     pub input_tokens: u64,
-    #[serde(rename = "completion_tokens")]
     pub output_tokens: u64,
     pub total_tokens: Option<u64>,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+}
+
+#[derive(Default, Deserialize)]
+struct PromptUsageDetails {
+    cached_tokens: Option<u64>,
+    cache_write_tokens: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct UsageWire {
+    prompt_tokens: Option<u64>,
+    completion_tokens: Option<u64>,
+    prompt_tokens_details: Option<PromptUsageDetails>,
+    prompt_cache_hit_tokens: Option<u64>,
+    cached_tokens: Option<u64>,
+}
+
+impl<'de> Deserialize<'de> for Usage {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let wire = UsageWire::deserialize(deserializer)?;
+        let details = wire.prompt_tokens_details.unwrap_or_default();
+        let cache_read = details
+            .cached_tokens
+            .or(wire.prompt_cache_hit_tokens)
+            .or(wire.cached_tokens)
+            .unwrap_or(0);
+        let cache_write = details.cache_write_tokens.unwrap_or(0);
+        let input = wire
+            .prompt_tokens
+            .unwrap_or(0)
+            .saturating_sub(cache_read)
+            .saturating_sub(cache_write);
+        let output = wire.completion_tokens.unwrap_or(0);
+        Ok(Self {
+            input_tokens: input,
+            output_tokens: output,
+            total_tokens: Some(
+                input
+                    .saturating_add(output)
+                    .saturating_add(cache_read)
+                    .saturating_add(cache_write),
+            ),
+            cache_read_tokens: cache_read,
+            cache_write_tokens: cache_write,
+        })
+    }
 }
 
 #[derive(Deserialize)]
