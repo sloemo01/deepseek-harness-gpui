@@ -2395,11 +2395,263 @@ fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration
         .map_err(|error| format!("native bash tool registration failed: {error}"))
 }
 
+/// Canonical model-facing output schema of the oracle `skill` tool, compiled
+/// from the TypeScript value-schema declaration.
+fn skill_tool_output_schema() -> Value {
+    // Author-facing value-schema DSL: requiredness is declared per property.
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+            "name": { "type": "string", "required": true },
+            "provider": { "type": "string", "required": true },
+            "resourceBase": {
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "kind": { "type": "string", "const": "directory", "required": true },
+                            "path": { "type": "string", "required": true },
+                        },
+                    },
+                    {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "kind": { "type": "string", "const": "url", "required": true },
+                            "url": { "type": "string", "required": true },
+                        },
+                    },
+                    {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "kind": { "type": "string", "const": "opaque", "required": true },
+                            "description": { "type": "string", "required": true },
+                        },
+                    },
+                ],
+            },
+            "content": { "type": "string", "required": true },
+        },
+    })
+}
+
+fn skill_resource_base_json(
+    base: Option<&dsh_skill_skill::units::u031c::SkillResourceBase>,
+) -> Option<Value> {
+    match base {
+        Some(dsh_skill_skill::units::u031c::SkillResourceBase::Directory { path }) => Some(json!({
+            "kind": "directory",
+            "path": path,
+        })),
+        Some(dsh_skill_skill::units::u031c::SkillResourceBase::Url { url }) => Some(json!({
+            "kind": "url",
+            "url": url,
+        })),
+        Some(dsh_skill_skill::units::u031c::SkillResourceBase::Opaque { description }) => {
+            Some(json!({
+                "kind": "opaque",
+                "description": description,
+            }))
+        }
+        None => None,
+    }
+}
+
+fn skill_resource_base_from_json(
+    value: Option<&Value>,
+) -> Option<dsh_skill_skill::units::u031c::SkillResourceBase> {
+    let base = value?;
+    match base.get("kind").and_then(Value::as_str) {
+        Some("directory") => Some(
+            dsh_skill_skill::units::u031c::SkillResourceBase::Directory {
+                path: base
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+            },
+        ),
+        Some("url") => Some(dsh_skill_skill::units::u031c::SkillResourceBase::Url {
+            url: base
+                .get("url")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+        }),
+        Some("opaque") => Some(dsh_skill_skill::units::u031c::SkillResourceBase::Opaque {
+            description: base
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+        }),
+        _ => None,
+    }
+}
+
+/// Oracle `tool-skill` model-facing `skill` loader tool: policy-checked
+/// registry load with the canonical `<skill_content>` render frame.
+fn register_native_skill_tool(
+    registry: &ToolRegistry,
+    skills: Arc<dsh_skill_skill::units::u031c::SkillRegistry>,
+    cwd_by_scope: crate::session_content::SessionCwdByScope,
+    fallback_cwd: String,
+) -> Result<ToolRegistration, String> {
+    use dsh_skill_skill::units::u031c as skill_registry;
+    let execute_skills = skills.clone();
+    let definition = define_tool(DefineToolOptions {
+        name: "skill".into(),
+        description: "Load the full instructions for a skill. Call it before acting on a task that names or clearly matches a skill in the session skill catalog.".into(),
+        parameters: json!({
+            "name": {"type":"string","required":true,"description":"The exact skill name from the available skills list."}
+        }),
+        output_schema: skill_tool_output_schema(),
+        render: Arc::new(|_args, value| {
+            let name = value.get("name").and_then(Value::as_str).unwrap_or_default();
+            let provider = value
+                .get("provider")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let content = value
+                .get("content")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let resource_base = skill_resource_base_from_json(value.get("resourceBase"));
+            Ok(vec![ContentBlock::Text {
+                text: skill_registry::render_skill_content(
+                    name,
+                    provider,
+                    resource_base.as_ref(),
+                    content,
+                ),
+                extra: Default::default(),
+            }])
+        }),
+        presentation_meta: None,
+        defer_loading: None,
+        timeout_ms: Some(30_000.0),
+        is_concurrency_safe: Some(Arc::new(|_| true)),
+        execute: Arc::new(move |args, exec| {
+            let skills = execute_skills.clone();
+            let cwd_by_scope = cwd_by_scope.clone();
+            let fallback_cwd = fallback_cwd.clone();
+            Box::pin(async move {
+                if exec.signal().aborted() {
+                    return Err(HarnessError::abort(
+                        "tool call aborted before dispatch",
+                        "ABORTED_BEFORE_DISPATCH",
+                    ));
+                }
+                let name = args
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| HarnessError::type_error("skill name must be a string"))?
+                    .to_owned();
+                if !skill_registry::is_skill_name(&name) {
+                    return Err(HarnessError::named(
+                        "ToolArgsError",
+                        format!("invalid arguments: invalid skill name \"{name}\""),
+                        "INVALID_ARGS",
+                    ));
+                }
+                let cwd = exec
+                    .agent
+                    .as_ref()
+                    .and_then(|agent| {
+                        cwd_by_scope
+                            .lock()
+                            .expect("session cwd map poisoned")
+                            .get(&agent.scope_key())
+                            .cloned()
+                    })
+                    .unwrap_or(fallback_cwd);
+                let options = skill_registry::SkillViewOptions {
+                    cwd: Some(cwd),
+                    ..Default::default()
+                };
+                let not_found = || {
+                    HarnessError::named(
+                        "SkillError",
+                        format!("skill \"{name}\" is unknown or no longer available"),
+                        "SKILL_NOT_FOUND",
+                    )
+                };
+                let not_model_invocable = || {
+                    HarnessError::named(
+                        "SkillError",
+                        format!("skill \"{name}\" is not available for model invocation"),
+                        "SKILL_NOT_MODEL_INVOCABLE",
+                    )
+                };
+                let summaries = skills.list(&options).await.map_err(|error| {
+                    HarnessError::named("SkillError", error.to_string(), "SKILL_REGISTRY_ERROR")
+                })?;
+                let summary = summaries.iter().find(|skill| skill.name == name);
+                let Some(summary) = summary else {
+                    return Err(not_found());
+                };
+                if !summary.invocation.model_invocable {
+                    return Err(not_model_invocable());
+                }
+                let skill = skills
+                    .get(&name, &options)
+                    .await
+                    .map_err(|error| {
+                        HarnessError::named("SkillError", error.to_string(), "SKILL_REGISTRY_ERROR")
+                    })?
+                    .ok_or_else(not_found)?;
+                if !skill.summary.invocation.model_invocable {
+                    return Err(not_model_invocable());
+                }
+                let mut output = json!({
+                    "name": skill.summary.name,
+                    "provider": skill.summary.provider,
+                });
+                if let Some(base) = skill_resource_base_json(skill.summary.resource_base.as_ref())
+                {
+                    output["resourceBase"] = base;
+                }
+                output["content"] = json!(skill.content);
+                Ok(output)
+            })
+        }),
+        project_content: None,
+        finalize_content: None,
+        present_call: Some(Arc::new(|args| {
+            let name = args.get("name")?.as_str()?;
+            let mut view = dsh_core_tools::units::u022b::presentation::ToolCallView::generic(
+                format!("Load skill {name}"),
+            );
+            if let dsh_core_tools::units::u022b::presentation::ToolCallView::Generic(
+                ref mut generic,
+            ) = view
+            {
+                generic.kind = Some(
+                    dsh_core_tools::units::u022b::presentation::ToolCallKind::Read,
+                );
+                generic.raw_input = Some(json!(name));
+            }
+            Some(view)
+        })),
+        present_result: None,
+    })
+    .map_err(|error| format!("native skill tool definition failed: {error}"))?;
+    registry
+        .register(Arc::new(definition))
+        .map_err(|error| format!("native skill tool registration failed: {error}"))
+}
+
 /// Oracle `bundleCatalogEntry` rows of the recommendation skills' dynamic
-/// catalog suffix: official, optional, usable bundles only.
+/// catalog suffix. `eligible_only` selects the `official-plugins` filter
+/// (official, optional, usable bundles); the `personalized-pages` splice
+/// passes every official bundle.
 fn recommendation_plugin_catalog_json(
     state_root: &Path,
     picker_kind: DirectoryPickerBackendKind,
+    eligible_only: bool,
 ) -> String {
     let picker = match picker_kind {
         DirectoryPickerBackendKind::Native => {
@@ -2418,10 +2670,11 @@ fn recommendation_plugin_catalog_json(
         .iter()
         .filter(|bundle| {
             bundle.get("official").and_then(Value::as_bool) == Some(true)
-                && bundle.get("optional").and_then(Value::as_bool) == Some(true)
-                && bundle.get("availability").and_then(Value::as_str) != Some("missing")
-                && bundle.get("readOnlyReason").is_none()
-                && bundle.get("error").is_none()
+                && (!eligible_only
+                    || (bundle.get("optional").and_then(Value::as_bool) == Some(true)
+                        && bundle.get("availability").and_then(Value::as_str) != Some("missing")
+                        && bundle.get("readOnlyReason").is_none()
+                        && bundle.get("error").is_none()))
         })
         .map(|bundle| {
             let meta = bundle.get("meta").cloned().unwrap_or(Value::Null);
@@ -2966,6 +3219,22 @@ impl BrowserBackend {
                 })
             })
             .transpose()?;
+        let bundled_skill_dir = crate::skill_assets::materialize_skill_assets(state_root)?;
+        let recommendation_catalogs = {
+            let official_root = state_root.to_path_buf();
+            let pages_root = state_root.to_path_buf();
+            let picker = options.directory_picker;
+            crate::skills::RecommendationCatalogs {
+                official_plugins: Arc::new(move || {
+                    recommendation_plugin_catalog_json(&official_root, picker, true)
+                }),
+                personalized_pages: Arc::new(move || {
+                    recommendation_plugin_catalog_json(&pages_root, picker, false)
+                }),
+            }
+        };
+        let browser_skills =
+            crate::skills::BrowserSkills::new(&bundled_skill_dir, recommendation_catalogs)?;
         let (tool_registry, live_presets, builtin_tool_registrations) =
             match standalone_tooling.or(options.profile_tooling) {
                 Some(profile) => {
@@ -2980,7 +3249,13 @@ impl BrowserBackend {
                 None => {
                     let registry = Arc::new(ToolRegistry::new());
                     let bash = register_native_bash_tool(&registry)?;
-                    (registry, None, vec![bash])
+                    let skill = register_native_skill_tool(
+                        &registry,
+                        browser_skills.registry(),
+                        session_cwd_by_scope.clone(),
+                        cwd.clone(),
+                    )?;
+                    (registry, None, vec![bash, skill])
                 }
             };
         if live_presets.is_some() {
@@ -3129,7 +3404,6 @@ impl BrowserBackend {
         ));
         let (schedule, schedule_storage_registration) =
             crate::schedule::open_schedule_service(state_root, schedule_host.clone()).await?;
-        let browser_skills = crate::skills::BrowserSkills::new()?;
         let session_content_hooks = Arc::new(crate::session_content::SessionContentHooks::new(
             session_cwd_by_scope,
             session_web_url,

@@ -193,3 +193,27 @@ pub static SKILL_ASSETS: &[(&str, &str)] = &[
         include_str!("../assets/skills/office/SKILL.md"),
     ),
 ];
+
+/// Write every embedded asset under `root`, creating parent directories and
+/// rewriting only files whose bytes differ so live watchers are not
+/// invalidated by an unchanged backend reopen. Returns the materialized
+/// skills directory.
+pub fn materialize_skill_assets(root: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let dir = root.join("bundled-skills");
+    for (relative, content) in SKILL_ASSETS {
+        let path = dir.join(relative);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|error| format!("skill asset directory {}: {error}", parent.display()))?;
+        }
+        let unchanged = std::fs::read(&path)
+            .map(|existing| existing == content.as_bytes())
+            .unwrap_or(false);
+        if unchanged {
+            continue;
+        }
+        std::fs::write(&path, content)
+            .map_err(|error| format!("skill asset {}: {error}", path.display()))?;
+    }
+    Ok(dir)
+}
