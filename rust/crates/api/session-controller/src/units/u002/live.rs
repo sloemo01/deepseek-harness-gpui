@@ -633,6 +633,8 @@ pub struct LiveAgentHost {
     presets: Option<Arc<LiveAgentPresetRegistryFacade>>,
     projections: Option<ProjectionRegistry>,
     projection_observers: Arc<Mutex<HashMap<String, u64>>>,
+    session_event_observers:
+        Arc<Mutex<Vec<Arc<dyn Fn(&LiveSession, &EventEnvelope) + Send + Sync>>>>,
     persistence: Option<SessionPersistenceRuntime>,
     composers: Arc<Mutex<HashMap<CoreSessionId, Arc<AgentTurnComposer>>>>,
     assistant_streams: Arc<SessionAssistantStreamsListener>,
@@ -716,10 +718,60 @@ impl LiveAgentHost {
             presets: None,
             projections: None,
             projection_observers,
+            session_event_observers: Arc::new(Mutex::new(Vec::new())),
             persistence: None,
             composers,
             assistant_streams,
         }
+    }
+
+    /// Observe the exact live Session whenever a new Agent becomes available.
+    /// This is the process-local analogue of the oracle's agent-availability
+    /// publication: activation is visible before any caller can continue into
+    /// workspace attachment or prompt execution.
+    pub fn observe_agent_session_created(
+        &self,
+        observer: impl Fn(&LiveSession) + Send + Sync + 'static,
+    ) {
+        self.registry.observe_lifecycle(move |agent, edge| {
+            if edge == AgentLifecycleEdge::Created {
+                observer(&agent.session());
+            }
+        });
+    }
+
+    /// Observe committed live-agent status transitions as `(session id, running)`.
+    /// Registration follows newly created agents; observer storage is bounded by
+    /// the live-agent set and is dropped with each agent, so neither the host nor
+    /// individual agents retain completed-session observers beyond their lifetime.
+    pub fn observe_agent_status(&self, observer: impl Fn(&str, bool) + Send + Sync + 'static) {
+        let observer = Arc::new(observer);
+        self.registry.observe_lifecycle(move |agent, edge| {
+            if edge != AgentLifecycleEdge::Created {
+                return;
+            }
+            let observer = observer.clone();
+            let session_id = agent.id().as_str().to_owned();
+            agent.observe_status(move |status| {
+                observer(
+                    &session_id,
+                    status == dsh_core_agent::units::u031b::AgentRuntimeStatus::Running,
+                );
+            });
+        });
+    }
+
+    /// Observe every committed event after it lands in an activated live Session.
+    /// Host-level observers are bounded by composition; per-session observer handles
+    /// use the same disposal map as projection drives and are removed on agent disposal.
+    pub fn observe_session_events(
+        &self,
+        observer: impl Fn(&LiveSession, &EventEnvelope) + Send + Sync + 'static,
+    ) {
+        self.session_event_observers
+            .lock()
+            .expect("session event observers poisoned")
+            .push(Arc::new(observer));
     }
 
     /// Attach production turn-execution services to every facade this host creates.
@@ -806,16 +858,28 @@ impl LiveAgentHost {
     }
 
     fn attach_projection_drive(&self, session: &LiveSession) {
-        let Some(projections) = &self.projections else {
-            return;
-        };
         let view = LiveSessionProjectionView::new(session.clone());
-        projections.notify_session_created(&view);
-        let projections = projections.clone();
+        if let Some(projections) = &self.projections {
+            projections.notify_session_created(&view);
+        }
+        let projections = self.projections.clone();
+        let event_observers = self.session_event_observers.clone();
+        let observed_session = session.clone();
         let observer = session.observe(Arc::new(move |event| {
-            let event = projection_event(event);
-            if let Err(error) = projections.drive(&view, &event) {
-                dsh_prelude::tracing::warn!(%error, "session projection drive failed");
+            if let Some(projections) = &projections {
+                let projection = projection_event(event);
+                if let Err(error) = projections.drive(&view, &projection) {
+                    dsh_prelude::tracing::warn!(%error, "session projection drive failed");
+                }
+            }
+            let observers = event_observers
+                .lock()
+                .expect("session event observers poisoned")
+                .iter()
+                .cloned()
+                .collect::<Vec<_>>();
+            for observer in observers {
+                observer(&observed_session, event);
             }
         }));
         self.projection_observers

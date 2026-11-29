@@ -310,7 +310,7 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         .ok_or_else(|| "authentication runtime did not produce a launch token".to_owned())?;
     let tls_enabled = config.tls.is_some();
     let admission = AdmissionController::from_runtime(&config, authentication);
-    let (dispatcher, _backend) = dsh_app_web::backend::compose_dispatcher_for_host(
+    let (dispatcher, backend) = dsh_app_web::backend::compose_dispatcher_for_host(
         &config.bind.ip().to_string(),
         config
             .trusted_hosts
@@ -318,10 +318,9 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
             .any(|entry| dsh_client_connection::units::u139a::trust::is_remote_authority(entry)),
     )
     .await?;
-    let gateway = Arc::new(TypertGatewayRuntime::new(
-        dispatcher,
-        RemoteEventBroker::new(None),
-    ));
+    let events = RemoteEventBroker::new(None);
+    backend.install_settings_event_broker(events.clone());
+    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
     let state = WebHostState::with_admission(config, Some(gateway), Some(admission))
         .map_err(|error| error.to_string())?;
 

@@ -1805,6 +1805,73 @@ fn upsert_session_rows(rows: &mut Vec<SessionRow>, incoming: Vec<SessionRow>) {
     rows.extend(incoming.into_iter().take(MAX_SESSION_ROWS));
 }
 
+fn merge_session_rows(rows: &mut Vec<SessionRow>, incoming: Vec<SessionRow>) {
+    for row in incoming {
+        if let Some(existing) = rows.iter_mut().find(|existing| existing.id == row.id) {
+            *existing = row;
+        } else {
+            rows.push(row);
+        }
+    }
+    rows.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
+    rows.truncate(MAX_SESSION_ROWS);
+}
+
+fn apply_session_remote_emit(state: ShellState, event: &str, args: &[Value]) {
+    match event {
+        "api-session/added" => {
+            if let Some(summary) = args.first() {
+                state.sessions.update(|rows| {
+                    merge_session_rows(rows, parse_session_rows(&json!([summary.clone()])));
+                });
+                ensure_current_workspace_expanded(state);
+            }
+        }
+        "api-session/removed" => {
+            if let Some(session_id) = args.first().and_then(Value::as_str) {
+                state.sessions.update(|rows| {
+                    if rows
+                        .iter()
+                        .any(|row| row.id == session_id && row.origin_subagent)
+                    {
+                        for row in rows.iter_mut().filter(|row| row.id == session_id) {
+                            row.running = false;
+                        }
+                    } else {
+                        rows.retain(|row| row.id != session_id);
+                    }
+                });
+            }
+        }
+        "api-session/status" => {
+            if let (Some(session_id), Some(running)) = (
+                args.first().and_then(Value::as_str),
+                args.get(1).and_then(Value::as_bool),
+            ) {
+                state.sessions.update(|rows| {
+                    for row in rows.iter_mut().filter(|row| row.id == session_id) {
+                        row.running = running;
+                    }
+                });
+            }
+        }
+        "api-session/activity" => {
+            if let (Some(session_id), Some(updated_at)) = (
+                args.first().and_then(Value::as_str),
+                args.get(1).and_then(Value::as_u64),
+            ) {
+                state.sessions.update(|rows| {
+                    for row in rows.iter_mut().filter(|row| row.id == session_id) {
+                        row.updated_at = updated_at;
+                    }
+                    rows.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
+                });
+            }
+        }
+        _ => {}
+    }
+}
+
 fn ensure_current_workspace_expanded(state: ShellState) {
     let Some(session_id) = state.session_id.get_untracked() else {
         return;
@@ -3356,7 +3423,10 @@ fn spawn_remote_event_listener(state: ShellState) {
                     Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Cancel {
                         event_id,
                     }) => remove_pending_interaction(state, &event_id),
-                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Emit { .. }) => {}
+                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Emit {
+                        event,
+                        args,
+                    }) => apply_session_remote_emit(state, &event, &args),
                     Err(error) => state
                         .connection_error
                         .set(Some(format!("remote events: {error}"))),
@@ -3378,6 +3448,50 @@ fn spawn_remote_event_listener(state: ShellState) {
             }
             gloo_timers::future::TimeoutFuture::new(retry_ms).await;
             retry_ms = (retry_ms.saturating_mul(2)).min(5_000);
+        }
+    });
+}
+
+fn spawn_workspace_follow_listener(state: ShellState) {
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            let mux = match BrowserWebSocketMux::current_origin(true) {
+                Ok(mux) => mux,
+                Err(error) => {
+                    state
+                        .connection_error
+                        .set(Some(format!("workspace/follow: {error}")));
+                    gloo_timers::future::TimeoutFuture::new(500).await;
+                    continue;
+                }
+            };
+            let mut stream = match mux.open("workspace/follow", json!({"args":{}})).await {
+                Ok(stream) => stream,
+                Err(error) => {
+                    if error.is_carrier_loss() {
+                        mux.reconnect();
+                    }
+                    gloo_timers::future::TimeoutFuture::new(500).await;
+                    continue;
+                }
+            };
+            loop {
+                match stream.next().await {
+                    Ok(Some(Some(_frame))) => {
+                        // The oracle feed broadcasts every committed workspace mutation
+                        // to every follower. Refreshing both query-backed list planes at
+                        // that invalidation point keeps membership ordering host-owned
+                        // rather than per-client mutation-dependent.
+                        refresh_workspace_state(state).await;
+                        refresh_sessions(state).await;
+                    }
+                    Ok(Some(None)) => {}
+                    Ok(None) | Err(_) => break,
+                }
+            }
+            stream.cancel();
+            mux.reconnect();
+            gloo_timers::future::TimeoutFuture::new(500).await;
         }
     });
 }
@@ -11065,6 +11179,7 @@ fn BrowserApp() -> impl IntoView {
     });
     install_menu_lifecycle(state);
     spawn_remote_event_listener(state);
+    spawn_workspace_follow_listener(state);
     wasm_bindgen_futures::spawn_local(async move {
         if let Some(window) = web_sys::window() {
             if let Ok(search) = window.location().search() {
