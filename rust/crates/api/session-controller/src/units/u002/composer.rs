@@ -2175,7 +2175,7 @@ impl ToolResolver for CanonicalToolResolver {
             visible.retain(|definition| !unavailable.contains(&definition.name));
         }
         let tool_set = ResolvedToolSet::for_owner(visible.iter().cloned(), scope);
-        let definitions = visible
+        let mut definitions: Vec<_> = visible
             .iter()
             .map(|definition| {
                 let schema = definition.schema();
@@ -2187,6 +2187,7 @@ impl ToolResolver for CanonicalToolResolver {
                 }
             })
             .collect();
+        definitions.sort_by(|left, right| left.name.encode_utf16().cmp(right.name.encode_utf16()));
         Ok(Box::new(CanonicalStepTools {
             agent: self.agent.clone(),
             registry: self.registry.clone(),
