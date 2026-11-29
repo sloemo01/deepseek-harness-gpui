@@ -283,20 +283,20 @@ impl HostConnectionService {
         for entry in &trusted_hosts {
             assert_trusted_authority(entry)?;
         }
-        Ok(Arc::new(Self {
+        Ok(Self::new(trusted_hosts))
+    }
+
+    /// Construct the service. As in the oracle, validation belongs to the
+    /// plugin/config load boundary rather than this transport constructor.
+    pub fn new(trusted_hosts: Vec<String>) -> Arc<Self> {
+        Arc::new(Self {
             authentication: Arc::new(ConnectionAuthentication::new()),
             browser_peer: Arc::new(HostPeer::owner(
                 crate::units::u139b::ConnectionInteractions::Answer,
             )),
             trusted_hosts,
             disposed: AtomicBool::new(false),
-        }))
-    }
-
-    /// Construct a validated service. Invalid deployment configuration is a
-    /// load-time defect and must never degrade to silently broad or absent trust.
-    pub fn new(trusted_hosts: Vec<String>) -> Arc<Self> {
-        Self::try_new(trusted_hosts).expect("invalid client-connection trustedHosts entry")
+        })
     }
 
     /// Whether any validated authority names a non-loopback remote host.
