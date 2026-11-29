@@ -11,7 +11,10 @@
 //! worker through the bridge, preserving the oracle's routing behavior
 //! because the same JavaScript closures perform it.
 
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
 
 use base64::Engine as _;
 use dsh_cordis::js_bridge::{
@@ -33,14 +36,14 @@ use super::server::{
 /// stale behavior.
 pub struct WebServerRouteMirror {
     server: Arc<WebServer>,
-    registrations: Mutex<Vec<RegistrationGuard>>,
+    registrations: Mutex<HashMap<String, RegistrationGuard>>,
 }
 
 impl WebServerRouteMirror {
     pub fn new(server: Arc<WebServer>) -> Arc<Self> {
         Arc::new(Self {
             server,
-            registrations: Mutex::new(Vec::new()),
+            registrations: Mutex::new(HashMap::new()),
         })
     }
 
@@ -77,7 +80,7 @@ impl JsWebRouteMirror for WebServerRouteMirror {
     ) -> Result<(), String> {
         let auth = auth_rule(capture)?;
         let callback_id = capture.callback_id.clone();
-        let resource = resource(move |request, _peer| {
+        let resource = resource(move |request, peer| {
             let bridge = bridge.clone();
             let callback_id = callback_id.clone();
             async move {
@@ -91,6 +94,7 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                     url: request.url,
                     headers: request.headers,
                     body_base64,
+                    peer_id: peer.as_ref().map(|peer| peer.id.clone()),
                 };
                 match bridge.invoke_web_route(&callback_id, wire).await {
                     Ok(response) => {
@@ -147,10 +151,17 @@ impl JsWebRouteMirror for WebServerRouteMirror {
             }
         }
         .map_err(|error| error.to_string())?;
-        self.registrations
+        let mut registrations = self
+            .registrations
             .lock()
-            .expect("web route mirror poisoned")
-            .push(guard);
+            .expect("web route mirror poisoned");
+        if registrations.contains_key(&capture.callback_id) {
+            return Err(format!(
+                "duplicate web capture callback id {:?}",
+                capture.callback_id
+            ));
+        }
+        registrations.insert(capture.callback_id.clone(), guard);
         Ok(())
     }
 
@@ -190,10 +201,17 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                 auth,
             })
             .map_err(|error| error.to_string())?;
-        self.registrations
+        let mut registrations = self
+            .registrations
             .lock()
-            .expect("web route mirror poisoned")
-            .push(guard);
+            .expect("web route mirror poisoned");
+        if registrations.contains_key(&capture.callback_id) {
+            return Err(format!(
+                "duplicate web capture callback id {:?}",
+                capture.callback_id
+            ));
+        }
+        registrations.insert(capture.callback_id.clone(), guard);
         Ok(())
     }
 
@@ -214,11 +232,29 @@ impl JsWebRouteMirror for WebServerRouteMirror {
             })
         });
         let guard = self.server.tap_index_async(tap);
+        let mut registrations = self
+            .registrations
+            .lock()
+            .expect("web route mirror poisoned");
+        if registrations.contains_key(&capture.callback_id) {
+            return Err(format!(
+                "duplicate web capture callback id {:?}",
+                capture.callback_id
+            ));
+        }
+        registrations.insert(capture.callback_id.clone(), guard);
+        Ok(())
+    }
+
+    fn dispose_capture(&self, callback_id: &str) -> Result<(), String> {
         self.registrations
             .lock()
             .expect("web route mirror poisoned")
-            .push(guard);
-        Ok(())
+            .remove(callback_id)
+            .map(|guard| {
+                drop(guard);
+            })
+            .ok_or_else(|| format!("unknown web capture callback id {callback_id:?}"))
     }
 }
 
@@ -599,6 +635,147 @@ export function apply(ctx) {
         let outcome = runtime.mount(&JsBridgePlugin::new(duplicate)).await;
         assert!(outcome.is_err());
 
+        runtime.shutdown().await;
+    }
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn post_activation_web_registration_reaches_native_tables() {
+        let dir = temp_dir("dynamic");
+        std::fs::write(
+            dir.join("dynamic-route.mjs"),
+            r#"
+export const name = 'dynamic-route-fixture';
+export const inject = ['webServer'];
+export function apply(ctx) {
+  setTimeout(() => {
+    ctx.webServer.register({
+      kind: 'prefix',
+      path: '/hub/late',
+      auth: 'anonymous',
+      resource: async (request) => new Response('late:' + new URL(request.url).pathname),
+    });
+  }, 20);
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let mirror = WebServerRouteMirror::new(server.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("dynamic-route-fixture", "./dynamic-route.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
+
+        let mut response = server
+            .serve_http(read("GET", "http://x/hub/late/state", &[]))
+            .await;
+        for _ in 0..100 {
+            if response.status != 404 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            response = server
+                .serve_http(read("GET", "http://x/hub/late/state", &[]))
+                .await;
+        }
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"late:/hub/late/state");
+        runtime.shutdown().await;
+    }
+
+    struct ConnectionPresence;
+    #[async_trait]
+    impl Plugin for ConnectionPresence {
+        fn name(&self) -> &'static str {
+            "connection-presence"
+        }
+
+        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+            ctx.provide("connection", Arc::new(()))?;
+            Ok(())
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn connection_fetch_register_reaches_fetch_closure_with_post_body() {
+        let dir = temp_dir("connection-fetch");
+        std::fs::write(
+            dir.join("fetch-route.mjs"),
+            r#"
+export const name = 'fetch-route-fixture';
+export const inject = ['connection'];
+export function apply(ctx) {
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: '/api/fetch-echo',
+    methods: ['POST'],
+    requestBody: 'buffered',
+    async fetch(request) {
+      return new Response(JSON.stringify({ method: request.method, body: await request.text() }), {
+        status: 202,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  }));
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let _auth_seat = server.on_authorize(Arc::new(|_request: &WebAuthRequest, _policy| {
+            Some(crate::units::u007c::server::WebAdmission::allow(Some(
+                WebPeer {
+                    id: "owner-fixture".into(),
+                    signal: tokio_util::sync::CancellationToken::new(),
+                },
+            )))
+        }));
+        let mirror = WebServerRouteMirror::new(server.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        runtime.mount(&ConnectionPresence).await.unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("fetch-route-fixture", "./fetch-route.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
+
+        let response = server
+            .serve_http(read("POST", "http://x/api/fetch-echo", b"payload"))
+            .await;
+        assert_eq!(response.status, 202);
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(body["method"], "POST");
+        assert_eq!(body["body"], "payload");
         runtime.shutdown().await;
     }
 }
