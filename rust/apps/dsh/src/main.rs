@@ -6,10 +6,20 @@ mod runtime_boot;
 
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
+    install_anchor,
+};
+use dsh_app_cli::units::u019a::{
+    VersionCommand, allow_version_warning, dsh_help, initialize_profile_from_default,
+    is_git_hosted_plugin_spec, parse_version_command, version_command_success,
+};
+use dsh_boot_app_boot::units::u093a::{
+    self as app_boot, ComposeProfile, Platform, compose_profile, dsh_runtime_version,
+    read_profile_compatibility, set_profile_version_exemption, template,
 };
 use dsh_boot_plugin_manager::units::u094c::{
     InstallLogStream, PackageOperationContext, PackageOperationOptions, run_plugin_command,
 };
+use dsh_util_atomic_write::{FileLockOptions, with_file_lock_io};
 use dsh_bundle_web_app::units::u099c::{
     WEB_STARTUP_SERVICE, WebAppConfig, WebServerFacts, WebStartup, validate_web_mount,
 };
@@ -26,14 +36,34 @@ use tokio::sync::oneshot;
 async fn main() -> anyhow::Result<ExitCode> {
     match config::parse(std::env::args().skip(1))? {
         config::Command::Help => {
-            println!("{}", config::USAGE);
+            print!("{}", dsh_help(&dsh_runtime_version()));
+            Ok(ExitCode::SUCCESS)
+        }
+        config::Command::PluginHelp => {
+            print!("{}", config::PLUGIN_HELP);
+            Ok(ExitCode::SUCCESS)
+        }
+        config::Command::Version => {
+            println!("{}", dsh_runtime_version());
             Ok(ExitCode::SUCCESS)
         }
         config::Command::Serve {
             profile,
             args,
             overlays,
-        } => serve_web(profile, args, overlays).await,
+            from_default_profile,
+        } => serve_web(profile, args, overlays, from_default_profile).await,
+        config::Command::DumpConfig {
+            profile,
+            default_only,
+            overlays,
+            from_default_profile,
+        } => run_dump_config(&profile, default_only, &overlays, from_default_profile.as_deref()),
+        config::Command::DumpConfigSchema { .. } => {
+            anyhow::bail!(
+                "--dump-config-schema is not supported by the Rust Host yet; use the TypeScript dsh for schema dumps"
+            )
+        }
         config::Command::Plugin { profile, args } => run_plugin(profile, args).await,
         config::Command::DesktopHost {
             runtime_dir,
@@ -48,9 +78,174 @@ async fn main() -> anyhow::Result<ExitCode> {
     }
 }
 
+/// Shipped profile templates as `(name, bundles)` pairs, matching the oracle's
+/// `PROFILE_TEMPLATES` table in `@deepseek-ai/dsh-official-bundles`.
+fn shipped_profile_templates() -> Vec<(String, Vec<String>)> {
+    ["acp", "web", "headless", "sdk", "sdk-minimal"]
+        .iter()
+        .filter_map(|name| {
+            template(name).map(|bundles| {
+                (
+                    (*name).to_owned(),
+                    bundles.iter().map(|bundle| (*bundle).to_owned()).collect(),
+                )
+            })
+        })
+        .collect()
+}
+
+/// Replace a custom profile with a fresh copy of a shipped template before it
+/// is loaded. Oracle: `prepareProfile` in `apps/cli/src/profile-boot.ts`.
+fn replace_profile_from_default(
+    profile: &str,
+    from_default_profile: Option<&str>,
+) -> anyhow::Result<()> {
+    let Some(template_name) = from_default_profile else {
+        return Ok(());
+    };
+    let home = harness_home(None)?;
+    initialize_profile_from_default(profile, template_name, &home, &shipped_profile_templates())
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+    Ok(())
+}
+
+/// Print the composed profile tree without booting. The composition runs the
+/// same loader-independent patch algorithm as the boot path, so the dump is
+/// the tree the same invocation would mount. Oracle: `runDumpConfig` in
+/// `apps/cli/src/dump-config.ts`.
+fn run_dump_config(
+    profile: &str,
+    default_only: bool,
+    overlays: &[PathBuf],
+    from_default_profile: Option<&str>,
+) -> anyhow::Result<ExitCode> {
+    replace_profile_from_default(profile, from_default_profile)?;
+    let home = harness_home(None)?;
+    let install_directory = discover_install_directory();
+    let cwd = std::env::current_dir()?;
+    let composition = compose_profile(ComposeProfile {
+        name: profile,
+        home: &home,
+        install_directory: &install_directory,
+        cwd: &cwd,
+        overlays,
+        default_only,
+        platform: Platform::current(),
+        admission: None,
+    })?;
+    print!("{}", composition.dump());
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Run one `allow-version`/`revoke-version`/`version-exemptions` command under
+/// the profile package lock. Oracle: `versionCommand` in `apps/cli/src/plugin.ts`.
+async fn run_version_command(
+    profile: &str,
+    command: &VersionCommand,
+    dir: &std::path::Path,
+) -> anyhow::Result<ExitCode> {
+    if matches!(command, VersionCommand::Allow { .. }) {
+        eprint!("{}", allow_version_warning());
+    }
+    std::fs::create_dir_all(dir)?;
+    let outcome = with_file_lock_io(
+        dir.join("package.json"),
+        || async {
+            if !dir.join("package.json").exists() {
+                let bundles: Vec<String> = template(profile)
+                    .map(|bundles| bundles.iter().map(|bundle| (*bundle).to_owned()).collect())
+                    .unwrap_or_else(|| vec!["@deepseek-ai/dsh-base".to_owned()]);
+                let refs: Vec<&str> = bundles.iter().map(String::as_str).collect();
+                app_boot::init_profile(dir, profile, &refs)
+                    .map_err(|error| std::io::Error::other(error.to_string()))?;
+            }
+            match command {
+                VersionCommand::ListExemptions => {
+                    let compatibility = read_profile_compatibility(dir);
+                    for warning in &compatibility.warnings {
+                        eprintln!("dsh: warning: {warning}");
+                    }
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&compatibility.exemptions)
+                            .map_err(std::io::Error::other)?
+                    );
+                }
+                VersionCommand::Allow {
+                    package_version,
+                    runtime_version,
+                    accept_risk,
+                } => {
+                    set_profile_version_exemption(
+                        dir,
+                        package_version,
+                        runtime_version,
+                        true,
+                        *accept_risk,
+                        &dsh_runtime_version(),
+                    )
+                    .map_err(std::io::Error::other)?;
+                    if let Some(line) = version_command_success(command) {
+                        print!("{line}");
+                    }
+                }
+                VersionCommand::Revoke {
+                    package_version,
+                    runtime_version,
+                } => {
+                    set_profile_version_exemption(
+                        dir,
+                        package_version,
+                        runtime_version,
+                        false,
+                        false,
+                        &dsh_runtime_version(),
+                    )
+                    .map_err(std::io::Error::other)?;
+                    if let Some(line) = version_command_success(command) {
+                        print!("{line}");
+                    }
+                }
+            }
+            Ok(())
+        },
+        FileLockOptions {
+            wait_ms: Some(120_000),
+        },
+    )
+    .await;
+    match outcome {
+        Ok(()) => Ok(ExitCode::SUCCESS),
+        Err(error) => {
+            eprintln!("dsh: {error}");
+            Ok(ExitCode::from(1))
+        }
+    }
+}
+
 async fn run_plugin(profile: String, args: Vec<String>) -> anyhow::Result<ExitCode> {
     let home = harness_home(None)?;
-    let install_anchor = crate::runtime_boot::install_anchor(&discover_install_directory());
+    // DSH-owned exemption commands run before anything is forwarded to pnpm.
+    // Oracle: `versionCommand` in `apps/cli/src/plugin.ts`.
+    match parse_version_command(&args) {
+        Err(message) => {
+            eprintln!("dsh: {message}");
+            return Ok(ExitCode::from(1));
+        }
+        Ok(Some(command)) => {
+            let dir = home.join("profiles").join(&profile);
+            return run_version_command(&profile, &command, &dir).await;
+        }
+        Ok(None) => {}
+    }
+    let dir = home.join("profiles").join(&profile);
+    if dir.join("package.json").exists() {
+        for warning in read_profile_compatibility(&dir).warnings {
+            eprintln!("dsh: warning: {warning}");
+        }
+    }
+    let install_anchor = install_anchor(&discover_install_directory());
+    let profile_dir = home.join("profiles").join(&profile);
     let context = PackageOperationContext {
         profile,
         dir: None,
@@ -91,6 +286,15 @@ async fn run_plugin(profile: String, args: Vec<String>) -> anyhow::Result<ExitCo
             "dsh: plugin command failed; diagnostics: {}",
             result.log_path
         );
+        if args
+            .iter()
+            .any(|argument| is_git_hosted_plugin_spec(argument))
+        {
+            eprintln!(
+                "dsh: git-hosted plugins build on install via their prepare script, which pnpm blocks until allowed — add the exact key pnpm printed above under allowBuilds in {}, then re-run",
+                profile_dir.join("pnpm-workspace.yaml").display()
+            );
+        }
     }
     Ok(ExitCode::from(result.exit_code.clamp(0, 255) as u8))
 }
@@ -176,7 +380,9 @@ async fn serve_web(
     profile: String,
     args: Vec<String>,
     overlays: Vec<PathBuf>,
+    from_default_profile: Option<String>,
 ) -> anyhow::Result<ExitCode> {
+    replace_profile_from_default(&profile, from_default_profile.as_deref())?;
     init_tracing();
     let mut signals = Signals::install()?;
     let home = harness_home(None)?;
