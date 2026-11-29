@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, rc::Rc};
 
 use dsh_ui_prelude::gpui::{KeyDownEvent, KeyUpEvent, Keystroke, Modifiers};
 
-use super::{Chord, Down, Key, Modifier, Platform, Recorder, Runtime};
+use super::{Chord, Down, Key, Modifier, Platform, Recorder, Runtime, normalize_chord};
 
 pub struct KeyIdentity {
     pub code: String,
@@ -171,7 +171,7 @@ impl Capture {
             },
             focused,
             writing,
-            |chord| (!chord.code.is_empty()).then_some(chord),
+            |chord| normalize_chord(&chord),
         )
     }
 
