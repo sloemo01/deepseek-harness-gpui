@@ -1688,14 +1688,29 @@ function resolveEventDispatch(type, args) {
   const filter = thisArg?.[CORDIS_FILTER_SYMBOL];
   const callbacks = [...(lifecycleListeners.get(name) ?? [])]
     .filter((hook) => hook.global || !filter || filter.call(thisArg, hook.ctx))
-    .map((hook) => hook.callback);
+    .map((hook) => {
+      if (hook.activation === undefined) return hook.callback;
+      // Oracle listener execution resumes the registering fiber. Registrations
+      // made by a lazy `internal/service` listener therefore belong to that
+      // listener's activation, not to whichever provider activation emitted
+      // the service binding.
+      return function (...args) {
+        const previous = currentActivation;
+        currentActivation = hook.activation;
+        try {
+          return Reflect.apply(hook.callback, this, args);
+        } finally {
+          currentActivation = previous;
+        }
+      };
+    });
   return [thisArg, callbacks, name];
 }
 
 function registerEventListener(name, listener, options, ctx) {
   if (typeof listener !== 'function') return () => false;
   const normalized = normalizeListenerOptions(options);
-  const hook = { ctx, callback: listener, ...normalized };
+  const hook = { ctx, callback: listener, activation: currentActivation, ...normalized };
   const hooks = lifecycleListeners.get(name) ?? [];
   if (!lifecycleListeners.has(name)) lifecycleListeners.set(name, hooks);
   if (normalized.prepend) hooks.unshift(hook);
@@ -4523,6 +4538,7 @@ async function handleActivate(params) {
       };
       registerDisposer(unpublish);
       firePendingInjects();
+      workerEvents.emit('internal/service', key, value);
       return unpublish;
     },
     effect(callback) {
@@ -4628,6 +4644,7 @@ async function handleActivate(params) {
         };
         childDisposerRegister(unpublish);
         firePendingInjects();
+        workerEvents.emit('internal/service', key, value);
         return unpublish;
       };
       childBase.effect = (effectCallback) => {
