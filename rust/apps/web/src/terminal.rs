@@ -5,7 +5,8 @@
 //! process primitives. `portable-pty` supplies the PTY allocation and child
 //! launch; POSIX foreground/process-group operations stay cfg-gated.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -24,6 +25,11 @@ use dsh_api_terminal_controller::units::u004b::types::{
     SandboxExecutionPolicy, SessionId, SubprocessOutcome, SubprocessPlatform,
     SubprocessTerminalActivity, SubprocessTerminalActivityState, SubprocessTerminalEnvironment,
     SubprocessTerminalForeground, SubprocessTerminalSignal,
+};
+use dsh_subprocess_subprocess::units::u111c::SubprocessTerminalPlatform;
+use dsh_subprocess_subprocess_local::units::u104a::{
+    ShellActivity, ShellLaunchSpec, TerminalActivityState as LocalActivityState,
+    local_terminal_environment, prepare_shell_activity, terminal_child_environment,
 };
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tokio::sync::{mpsc, watch};
@@ -60,26 +66,14 @@ impl TerminalShellRuntime for LocalTerminalRuntime {
         cancellation: &CancelToken,
     ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
         Self::cancellation_error(cancellation)?;
-        #[cfg(windows)]
-        {
-            let default_shell = std::env::var("ComSpec")
-                .ok()
-                .filter(|value| !value.is_empty());
-            return Ok(SubprocessTerminalEnvironment {
-                platform: SubprocessPlatform::Windows,
-                default_shell,
-            });
-        }
-        #[cfg(not(windows))]
-        {
-            let default_shell = std::env::var("SHELL")
-                .ok()
-                .filter(|value| !value.is_empty());
-            return Ok(SubprocessTerminalEnvironment {
-                platform: SubprocessPlatform::Posix,
-                default_shell,
-            });
-        }
+        let environment = local_terminal_environment();
+        Ok(SubprocessTerminalEnvironment {
+            platform: match environment.platform {
+                SubprocessTerminalPlatform::Windows => SubprocessPlatform::Windows,
+                SubprocessTerminalPlatform::Posix => SubprocessPlatform::Posix,
+            },
+            default_shell: environment.default_shell,
+        })
     }
 
     async fn resolve_executable(
@@ -105,13 +99,10 @@ impl TerminalShellRuntime for LocalTerminalRuntime {
             )));
         }
         let path_env = std::env::var_os("PATH").unwrap_or_default();
+        let host_cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         for directory in std::env::split_paths(&path_env) {
             Self::cancellation_error(cancellation)?;
-            let directory = if directory.as_os_str().is_empty() {
-                std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
-            } else {
-                directory
-            };
+            let directory = absolutize_path(&directory, &host_cwd);
             #[cfg(windows)]
             let candidates = windows_executable_candidates(&directory, executable);
             #[cfg(not(windows))]
@@ -124,6 +115,33 @@ impl TerminalShellRuntime for LocalTerminalRuntime {
         }
         Self::cancellation_error(cancellation)?;
         Ok(None)
+    }
+}
+
+fn absolutize_path(directory: &Path, host_cwd: &Path) -> PathBuf {
+    let combined = if directory.as_os_str().is_empty() || directory.is_relative() {
+        host_cwd.join(directory)
+    } else {
+        directory.to_path_buf()
+    };
+    let mut normalized = PathBuf::new();
+    for component in combined.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                if normalized.as_os_str().is_empty() {
+                    normalized.push("..");
+                } else {
+                    normalized.pop();
+                }
+            }
+            part => normalized.push(part.as_os_str()),
+        }
+    }
+    if normalized.as_os_str().is_empty() {
+        host_cwd.to_path_buf()
+    } else {
+        normalized
     }
 }
 
@@ -142,9 +160,16 @@ fn windows_executable_candidates(directory: &Path, executable: &str) -> Vec<Path
 
 #[cfg(unix)]
 fn is_executable_file(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path)
-        .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    if !std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file()) {
+        return false;
+    }
+    let Ok(path) = CString::new(path.as_os_str().as_bytes()) else {
+        return false;
+    };
+    unsafe { libc::access(path.as_ptr(), libc::X_OK) == 0 }
 }
 
 #[cfg(not(unix))]
@@ -178,12 +203,8 @@ impl TerminalHostRuntime for LocalTerminalRuntime {
                 "terminal working directory {cwd:?} is not a directory"
             ));
         }
-        tokio::fs::canonicalize(&cwd)
-            .await
-            .map(|path| path.display().to_string())
-            .map_err(|error| {
-                format!("terminal working directory {cwd:?} does not resolve: {error}")
-            })
+        cancellation.throw_if_aborted().map_err(|error| error.0)?;
+        Ok(cwd)
     }
 
     async fn spawn_terminal(
@@ -230,12 +251,76 @@ struct PortablePtyProcess {
     grace_ms: u64,
     terminate_started: AtomicBool,
     activity_revision: AtomicU64,
+    activity_key: Mutex<String>,
+    shell_activity: Mutex<Option<ShellActivity>>,
+}
+
+fn prepare_terminal_launch(
+    spec: &TerminalSpawnSpec,
+) -> Result<
+    (
+        Vec<String>,
+        BTreeMap<OsString, OsString>,
+        Option<ShellActivity>,
+    ),
+    String,
+> {
+    if spec
+        .argv
+        .first()
+        .filter(|program| !program.is_empty())
+        .is_none()
+    {
+        return Err("subprocess-local: terminal argv must contain a program".to_owned());
+    }
+
+    let mut target_env = terminal_child_environment(spec.env.clone());
+    let activity_env: BTreeMap<String, String> = target_env
+        .iter()
+        .filter_map(|(key, value)| Some((key.to_str()?.to_owned(), value.to_str()?.to_owned())))
+        .collect();
+    let shell_activity = prepare_shell_activity(
+        &ShellLaunchSpec {
+            argv: spec.argv.clone(),
+            shell_activity: spec.shell_activity,
+        },
+        &activity_env,
+        cfg!(windows),
+    )
+    .map_err(|error| format!("subprocess-local: shell activity preparation failed: {error}"))?;
+    let argv = shell_activity
+        .as_ref()
+        .map(|activity| activity.argv.clone())
+        .unwrap_or_else(|| spec.argv.clone());
+    if let Some(activity) = &shell_activity {
+        target_env.extend(
+            activity
+                .env
+                .iter()
+                .map(|(key, value)| (OsString::from(key), OsString::from(value))),
+        );
+    }
+    Ok((argv, target_env, shell_activity))
 }
 
 impl PortablePtyProcess {
     fn spawn(spec: TerminalSpawnSpec) -> Result<Self, String> {
-        let program = spec
-            .argv
+        let (argv, target_env, shell_activity) = prepare_terminal_launch(&spec)?;
+        let mut process = Self::spawn_process(&spec, argv, target_env);
+        if let Ok(process) = &mut process {
+            process.shell_activity = Mutex::new(shell_activity);
+        } else if let Some(activity) = shell_activity {
+            activity.dispose();
+        }
+        process
+    }
+
+    fn spawn_process(
+        spec: &TerminalSpawnSpec,
+        argv: Vec<String>,
+        env: BTreeMap<OsString, OsString>,
+    ) -> Result<Self, String> {
+        let program = argv
             .first()
             .filter(|program| !program.is_empty())
             .ok_or_else(|| "subprocess-local: terminal argv must contain a program".to_owned())?;
@@ -249,13 +334,13 @@ impl PortablePtyProcess {
             })
             .map_err(|error| error.to_string())?;
         let mut command = CommandBuilder::new(program);
-        command.args(spec.argv.iter().skip(1));
+        command.args(argv.iter().skip(1));
         command.cwd(&spec.cwd);
-        for (key, value) in &spec.env {
+        command.env_clear();
+        for (key, value) in &env {
             command.env(key, value);
         }
         command.env("TERM", &spec.terminal_type);
-        command.env("PWD", &spec.cwd);
         let mut child = pair
             .slave
             .spawn_command(command)
@@ -293,7 +378,51 @@ impl PortablePtyProcess {
             grace_ms: spec.grace_ms,
             terminate_started: AtomicBool::new(false),
             activity_revision: AtomicU64::new(0),
+            activity_key: Mutex::new(String::new()),
+            shell_activity: Mutex::new(None),
         })
+    }
+
+    fn publish_activity(
+        &self,
+        state: SubprocessTerminalActivityState,
+        evidence_revision: u64,
+    ) -> SubprocessTerminalActivity {
+        let key = format!("{evidence_revision}:{state:?}");
+        let mut observed = self
+            .activity_key
+            .lock()
+            .expect("terminal activity key poisoned");
+        if *observed != key {
+            *observed = key;
+            self.activity_revision.fetch_add(1, Ordering::Relaxed);
+        }
+        SubprocessTerminalActivity {
+            state,
+            revision: self.activity_revision.load(Ordering::Relaxed),
+        }
+    }
+
+    fn invalidate_shell_activity(&self) {
+        if let Some(activity) = self
+            .shell_activity
+            .lock()
+            .expect("terminal shell activity poisoned")
+            .as_mut()
+        {
+            activity.invalidate();
+        }
+    }
+
+    fn dispose_shell_activity(&self) {
+        if let Some(activity) = self
+            .shell_activity
+            .lock()
+            .expect("terminal shell activity poisoned")
+            .take()
+        {
+            activity.dispose();
+        }
     }
 
     async fn wait_outcome_for(&self, duration: std::time::Duration) -> bool {
@@ -411,6 +540,7 @@ impl BrowserTerminalProcess for PortablePtyProcess {
     }
 
     async fn write(&self, data: &str) -> Result<(), String> {
+        self.invalidate_shell_activity();
         let mut writer = self.writer.lock().expect("terminal writer poisoned");
         writer
             .write_all(data.as_bytes())
@@ -432,22 +562,35 @@ impl BrowserTerminalProcess for PortablePtyProcess {
     }
 
     async fn inspect_activity(&self) -> Result<SubprocessTerminalActivity, String> {
-        let revision = self.activity_revision.fetch_add(1, Ordering::Relaxed) + 1;
         #[cfg(unix)]
         {
-            let state = match self.foreground_process_group() {
+            let foreground = self.foreground_process_group();
+            if foreground == Some(self.pid) {
+                let shell = self
+                    .shell_activity
+                    .lock()
+                    .expect("terminal shell activity poisoned")
+                    .as_mut()
+                    .map(|activity| activity.inspect(self.pid));
+                if let Some(shell) = shell {
+                    let state = match shell.state {
+                        LocalActivityState::Idle => SubprocessTerminalActivityState::Idle,
+                        LocalActivityState::Busy => SubprocessTerminalActivityState::Busy,
+                        LocalActivityState::Unknown => SubprocessTerminalActivityState::Unknown,
+                    };
+                    return Ok(self.publish_activity(state, shell.revision));
+                }
+            }
+            let state = match foreground {
                 Some(group) if group == self.pid => SubprocessTerminalActivityState::Idle,
                 Some(_) => SubprocessTerminalActivityState::Busy,
                 None => SubprocessTerminalActivityState::Unknown,
             };
-            return Ok(SubprocessTerminalActivity { state, revision });
+            return Ok(self.publish_activity(state, 0));
         }
         #[cfg(not(unix))]
         {
-            Ok(SubprocessTerminalActivity {
-                state: SubprocessTerminalActivityState::Unknown,
-                revision,
-            })
+            Ok(self.publish_activity(SubprocessTerminalActivityState::Unknown, 0))
         }
     }
 
@@ -468,6 +611,7 @@ impl BrowserTerminalProcess for PortablePtyProcess {
     }
 
     async fn signal_foreground(&self, signal: SubprocessTerminalSignal) -> Result<u32, String> {
+        self.invalidate_shell_activity();
         #[cfg(unix)]
         {
             let group = self
@@ -514,6 +658,7 @@ impl BrowserTerminalProcess for PortablePtyProcess {
             .wait_outcome_for(std::time::Duration::from_millis(self.grace_ms))
             .await
         {
+            self.dispose_shell_activity();
             return Ok(());
         }
         #[cfg(unix)]
@@ -523,6 +668,7 @@ impl BrowserTerminalProcess for PortablePtyProcess {
             .expect("terminal killer poisoned")
             .kill()
             .map_err(|error| error.to_string())?;
+        self.dispose_shell_activity();
         Ok(())
     }
 }
@@ -530,6 +676,152 @@ impl BrowserTerminalProcess for PortablePtyProcess {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn ensure_working_directory_preserves_the_recorded_symlink_path() {
+        let root =
+            std::env::temp_dir().join(format!("dsh-terminal-cwd-test-{}", uuid::Uuid::new_v4()));
+        let real = root.join("real");
+        let link = root.join("link");
+        std::fs::create_dir_all(&real).unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let session = "session-symlink".to_owned();
+        let cwds = Arc::new(Mutex::new(HashMap::from([(
+            session.clone(),
+            link.display().to_string(),
+        )])));
+        let runtime = LocalTerminalRuntime::new(root.display().to_string(), cwds);
+        let cwd = runtime
+            .ensure_working_directory(&session, &CancelToken::new())
+            .await
+            .expect("symlinked working directory validates");
+        assert_eq!(cwd, link.display().to_string());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn relative_path_entries_resolve_against_the_host_cwd_like_the_oracle() {
+        assert_eq!(
+            absolutize_path(Path::new("bin/../lib"), Path::new("/host/work")),
+            PathBuf::from("/host/work/lib")
+        );
+        assert_eq!(
+            absolutize_path(Path::new(""), Path::new("/host/work")),
+            PathBuf::from("/host/work")
+        );
+        assert_eq!(
+            absolutize_path(Path::new("/opt/../bin"), Path::new("/host/work")),
+            PathBuf::from("/bin")
+        );
+    }
+
+    #[test]
+    fn terminal_launch_layers_explicit_env_over_scrubbed_parent_and_prepares_zsh() {
+        unsafe {
+            std::env::set_var("DSH_TERMINAL_V38_AMBIENT_TEST", "stale");
+            std::env::set_var("TERMINAL_V38_AMBIENT_TOKEN", "secret");
+        }
+        let spec = TerminalSpawnSpec {
+            argv: vec!["/bin/zsh".into(), "-i".into()],
+            cwd: "/".into(),
+            rows: 24,
+            cols: 80,
+            terminal_type: "xterm-256color".into(),
+            env: BTreeMap::from([
+                ("DSH_SESSION_ID".to_owned(), "session".to_owned()),
+                (
+                    "TERMINAL_V38_EXPLICIT_TOKEN".to_owned(),
+                    "deliberate".to_owned(),
+                ),
+            ]),
+            shell_activity: true,
+            grace_ms: 100,
+        };
+        let prepared = prepare_terminal_launch(&spec);
+        unsafe {
+            std::env::remove_var("DSH_TERMINAL_V38_AMBIENT_TEST");
+            std::env::remove_var("TERMINAL_V38_AMBIENT_TOKEN");
+        }
+        let (argv, env, activity) = prepared.expect("zsh launch preparation");
+        assert_eq!(argv, vec!["/bin/zsh", "-i"]);
+        assert_eq!(
+            env.get(std::ffi::OsStr::new("DSH_SESSION_ID"))
+                .and_then(|value| value.to_str()),
+            Some("session")
+        );
+        assert_eq!(
+            env.get(std::ffi::OsStr::new("TERMINAL_V38_EXPLICIT_TOKEN"))
+                .and_then(|value| value.to_str()),
+            Some("deliberate")
+        );
+        assert!(!env.contains_key(std::ffi::OsStr::new("DSH_TERMINAL_V38_AMBIENT_TEST")));
+        assert!(!env.contains_key(std::ffi::OsStr::new("TERMINAL_V38_AMBIENT_TOKEN")));
+        let activity = activity.expect("zsh shell activity integration");
+        let private = activity
+            .env
+            .get("ZDOTDIR")
+            .expect("zsh integration redirects ZDOTDIR")
+            .clone();
+        assert!(Path::new(&private).exists());
+        activity.dispose();
+        assert!(!Path::new(&private).exists());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn zsh_shell_activity_reaches_idle_and_input_invalidates_prompt_evidence() {
+        if !is_executable_file(Path::new("/bin/zsh")) {
+            return;
+        }
+        let home =
+            std::env::temp_dir().join(format!("dsh-terminal-zsh-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(home.join(".zshrc"), "").unwrap();
+        let process = PortablePtyProcess::spawn(TerminalSpawnSpec {
+            argv: vec!["/bin/zsh".into(), "-i".into()],
+            cwd: home.display().to_string(),
+            rows: 24,
+            cols: 80,
+            terminal_type: "xterm-256color".into(),
+            env: BTreeMap::from([("HOME".to_owned(), home.display().to_string())]),
+            shell_activity: true,
+            grace_ms: 100,
+        })
+        .expect("interactive zsh spawns");
+        let private = process
+            .shell_activity
+            .lock()
+            .expect("terminal shell activity poisoned")
+            .as_ref()
+            .and_then(|activity| activity.env.get("ZDOTDIR").cloned())
+            .expect("zsh integration redirects ZDOTDIR");
+
+        let mut state = SubprocessTerminalActivityState::Unknown;
+        for _ in 0..40 {
+            state = process
+                .inspect_activity()
+                .await
+                .expect("activity inspection succeeds")
+                .state;
+            if state == SubprocessTerminalActivityState::Idle {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_eq!(state, SubprocessTerminalActivityState::Idle);
+
+        process.write("sleep 1\r").await.expect("input writes");
+        let invalidated = process
+            .inspect_activity()
+            .await
+            .expect("post-input inspection succeeds")
+            .state;
+        assert_ne!(invalidated, SubprocessTerminalActivityState::Idle);
+        process.terminate().await.expect("zsh terminates");
+        assert!(!Path::new(&private).exists());
+        std::fs::remove_dir_all(&home).unwrap();
+    }
 
     #[tokio::test]
     async fn local_shell_discovery_resolves_posix_shell() {
