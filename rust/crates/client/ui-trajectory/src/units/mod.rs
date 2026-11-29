@@ -5,3 +5,4 @@ pub mod u135b;
 pub mod u135c;
 pub mod u136b;
 pub mod u140b;
+pub mod u142a;
