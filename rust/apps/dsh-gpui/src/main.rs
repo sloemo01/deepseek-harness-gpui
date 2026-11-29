@@ -74,6 +74,10 @@ use dsh_client_ui_agent_preset::units::u154b::{
     PresetFormSnapshot, SnapshotStore as AgentPresetSnapshotStore,
     seat_store::{AgentPresetStage, SeatSession, SharedStage},
 };
+use dsh_client_ui_attachment::units::u146a::{
+    Attachment as RailAttachment, AttachmentEvent as RailAttachmentEvent, AttachmentView,
+    Presentation as AttachmentPresentation, Upload as RailUpload,
+};
 use dsh_client_ui_chat::browser::{
     BrowserEvent, BrowserTranscriptAssembler, BrowserTranscriptRow, BrowserTranscriptSnapshot,
 };
@@ -3620,6 +3624,10 @@ struct HarnessShell {
     composer_placeholder_mode: ComposerPlaceholderMode,
     composer_submitting: bool,
     composer_submit_gate: Rc<Cell<bool>>,
+    composer_focus_key: Option<String>,
+    composer_attachment_view: Entity<AttachmentView>,
+    composer_attachment_projection_key: String,
+    _composer_attachment_view_events: Subscription,
     composer_controller: Option<ConversationController>,
     composer_attachment_ids: Vec<String>,
     composer_attachment_session: Option<String>,
@@ -4038,8 +4046,6 @@ impl HarnessShell {
                 cx,
             )
         });
-        let composer_focus = composer.read(cx).editor().read(cx).focus_handle(cx);
-        window.focus(&composer_focus);
         let composer_events = cx.subscribe_in(
             &composer,
             window,
@@ -4054,6 +4060,9 @@ impl HarnessShell {
                         composer_draft_files_from_paths(paths.clone()),
                         cx,
                     );
+                }
+                InputBarEvent::PasteFiles(files) => {
+                    this.add_composer_draft_files(files.clone(), cx);
                 }
                 InputBarEvent::Submit { draft, mode, .. } => {
                     let trimmed = draft.trim();
@@ -4271,6 +4280,26 @@ impl HarnessShell {
         let central_engine = CentralConversationEngine::new(registry);
 
         let entity = cx.entity();
+        let composer_attachment_view = cx.new(|cx| {
+            AttachmentView::new(
+                AttachmentPresentation::Composer,
+                cx.global::<Catalog>().locale(),
+                cx,
+            )
+        });
+        let composer_attachment_view_events = cx.subscribe(
+            &composer_attachment_view,
+            |this, _, event, cx| match event {
+                RailAttachmentEvent::Retry(id) => {
+                    let id = id.clone();
+                    this.retry_composer_upload(&id, cx);
+                }
+                RailAttachmentEvent::Remove(id) => {
+                    let id = id.clone();
+                    this.remove_composer_attachment(&id, cx);
+                }
+            },
+        );
         let sidebar_entity = entity.clone();
         let sidebar_dispatch: sidebar_shell::Dispatch = Rc::new(move |action, window, cx| {
             let _ = sidebar_entity.update(cx, |this, cx| {
@@ -5059,6 +5088,10 @@ impl HarnessShell {
             composer_placeholder_mode: ComposerPlaceholderMode::Hero,
             composer_submitting: false,
             composer_submit_gate,
+            composer_focus_key: None,
+            composer_attachment_view,
+            composer_attachment_projection_key: String::new(),
+            _composer_attachment_view_events: composer_attachment_view_events,
             composer_controller: None,
             composer_attachment_ids: Vec::new(),
             composer_attachment_session: None,
@@ -10571,10 +10604,8 @@ impl HarnessShell {
         .detach();
     }
 
-    fn new_session(&mut self, _: &NewSession, window: &mut Window, cx: &mut Context<Self>) {
+    fn new_session(&mut self, _: &NewSession, _window: &mut Window, cx: &mut Context<Self>) {
         self.reset_session(cx);
-        let focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
-        window.focus(&focus);
         cx.notify();
     }
 
@@ -17046,19 +17077,121 @@ impl HarnessShell {
             )
     }
 
-    fn composer_attachment_slot(&mut self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+    fn composer_attachment_slot(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::AnyElement> {
         let attachments = self.composer_attachments();
         if attachments.is_empty() && self.composer_claim.is_none() {
             return None;
         }
-        let p = cx.theme().palette;
-        let uploading = cx.t(ns::CONVERSATION, "file.uploading");
-        let failed = cx.t(ns::CONVERSATION, "file.uploadFailed");
-        let pending = cx.t(ns::CONVERSATION, "file.pending");
+        let language = cx.global::<Catalog>().locale().code().to_owned();
+        let locale = cx.global::<Catalog>().locale();
+        let limits = self.current_composer_image_limits(cx);
+        let mut items = Vec::with_capacity(attachments.len());
+        let mut projection_key = String::new();
+        for attachment in &attachments {
+            let id = attachment.id().to_owned();
+            let name = attachment.file().name.clone();
+            let upload = self.composer_uploads.get(&id);
+            projection_key.push_str(&id);
+            projection_key.push(':');
+            match upload {
+                Some(DraftFileUpload::Uploading { loaded, total }) => {
+                    projection_key.push_str(&format!("u{loaded}/{total:?};"))
+                }
+                Some(DraftFileUpload::Ready { receipt_id, .. }) => {
+                    projection_key.push_str(&format!("r{receipt_id};"))
+                }
+                Some(DraftFileUpload::Error { message, reason }) => {
+                    projection_key.push_str(&format!("e{message}/{reason:?};"))
+                }
+                None => projection_key.push_str("n;"),
+            }
+            let upload_state = match upload {
+                Some(DraftFileUpload::Uploading { loaded, total }) => {
+                    RailUpload::Loading(total.and_then(|total| {
+                        (total > 0).then_some((*loaded as f32 / total as f32).clamp(0.0, 1.0))
+                    }))
+                }
+                Some(DraftFileUpload::Ready { .. }) => RailUpload::Ready,
+                Some(DraftFileUpload::Error { reason, .. }) => RailUpload::Failed {
+                    retryable: !attachment.is_image() || reason.is_none(),
+                },
+                None if attachment.is_image() => RailUpload::Ready,
+                None => RailUpload::Loading(None),
+            };
+            let refusal = match upload {
+                Some(DraftFileUpload::Error {
+                    reason: Some(reason),
+                    ..
+                }) if attachment.is_image() => Some(
+                    dsh_client_ui_conversation::units::u119c::input_bar::attachment_error_text(
+                        &language, reason, limits,
+                    ),
+                ),
+                _ => None,
+            };
+            let mut item = match attachment {
+                ComposerAttachment::Image(image) => {
+                    let source =
+                        gpui::ImageFormat::from_mime_type(&image.file.media_type).map(|format| {
+                            gpui::ImageSource::Image(Arc::new(gpui::Image::from_bytes(
+                                format,
+                                image.file.bytes.clone(),
+                            )))
+                        });
+                    if let Some(source) = source {
+                        let mut item = RailAttachment::image(
+                            id.clone(),
+                            name.clone(),
+                            source.clone(),
+                            source,
+                            upload_state,
+                        );
+                        item.width = image.width;
+                        item.height = image.height;
+                        item
+                    } else {
+                        RailAttachment::file(
+                            id.clone(),
+                            name.clone(),
+                            image.file.bytes.len() as f64,
+                            upload_state,
+                        )
+                    }
+                }
+                ComposerAttachment::File(file) => RailAttachment::file(
+                    id.clone(),
+                    name.clone(),
+                    file.file.bytes.len() as f64,
+                    upload_state,
+                ),
+            };
+            item.refusal = refusal;
+            items.push(item);
+        }
+        let accepting = !self.composer_upload_denied && self.composer_controller.is_some();
+        let drop_limits = limits.map(|limits| {
+            (
+                limits.max_images_per_message,
+                dsh_client_ui_conversation::units::u119c::input_bar::image_size_text(
+                    limits.max_image_bytes,
+                ),
+            )
+        });
+        projection_key.push_str(&format!("|{accepting}|{drop_limits:?}|{}", locale.code()));
+        if projection_key != self.composer_attachment_projection_key {
+            self.composer_attachment_projection_key = projection_key;
+            self.composer_attachment_view.update(cx, |view, cx| {
+                view.project(items, locale, accepting, drop_limits, window, cx);
+            });
+        }
+
         let mut rail = div()
             .id("composer-attachments")
             .flex()
-            .flex_wrap()
             .items_center()
             .gap(px(6.0))
             .pb(px(6.0));
@@ -17070,72 +17203,8 @@ impl HarnessShell {
                 cx,
             ));
         }
-        for attachment in attachments {
-            let id = attachment.id().to_owned();
-            let name = attachment.file().name.clone();
-            let upload = self.composer_uploads.get(&id).cloned();
-            let (status, retryable) = match upload {
-                Some(DraftFileUpload::Uploading { .. }) => (uploading.clone(), false),
-                Some(DraftFileUpload::Error { .. }) => (failed.clone(), true),
-                Some(DraftFileUpload::Ready { .. }) => (SharedString::from(""), false),
-                None if attachment.is_image() => (SharedString::from(""), false),
-                None => (pending.clone(), false),
-            };
-            let remove_id = id.clone();
-            let retry_id = id.clone();
-            let mut card = div()
-                .id(SharedString::from(format!("composer-attachment-{id}")))
-                .flex()
-                .items_center()
-                .gap(px(6.0))
-                .rounded(px(radius::MD))
-                .border_1()
-                .border_color(p.alias_border_l2)
-                .bg(p.alias_bg_layer_2)
-                .px(px(8.0))
-                .py(px(5.0))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .min_w(px(0.0))
-                        .child(truncated(SharedString::from(name)))
-                        .when(!status.is_empty(), |row| {
-                            row.child(
-                                div()
-                                    .text_size(px(10.0))
-                                    .text_color(if retryable {
-                                        p.alias_state_error_primary
-                                    } else {
-                                        p.alias_label_tertiary
-                                    })
-                                    .child(status),
-                            )
-                        }),
-                )
-                .child(
-                    div()
-                        .id(SharedString::from(format!(
-                            "composer-attachment-remove-{id}"
-                        )))
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.remove_composer_attachment(&remove_id, cx);
-                        }))
-                        .child(
-                            icon("close-outline")
-                                .size(13.0)
-                                .color(p.alias_label_secondary),
-                        ),
-                );
-            if retryable {
-                card = card
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.retry_composer_upload(&retry_id, cx);
-                    }));
-            }
-            rail = rail.child(card);
+        if !attachments.is_empty() {
+            rail = rail.child(self.composer_attachment_view.clone());
         }
         Some(rail.into_any_element())
     }
@@ -17145,7 +17214,7 @@ impl HarnessShell {
         hero: bool,
         column: f32,
         transcript: &BrowserTranscriptSnapshot,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let performance_mode = self
@@ -17420,8 +17489,25 @@ impl HarnessShell {
             context_pressure: projections.context_pressure,
             context_breakdown: projections.context_breakdown,
         };
+        let composer_decision = derive_input_bar(&facts);
+        if composer_decision.editable {
+            let key = self
+                .runtime
+                .read(cx)
+                .active_session_id
+                .as_ref()
+                .map(|session_id| session_id.as_str().to_owned())
+                .unwrap_or_else(|| "session".to_owned());
+            if self.composer_focus_key.as_deref() != Some(key.as_str()) {
+                self.composer_focus_key = Some(key);
+                let focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+                window.defer(cx, move |window, _| focus.focus(window));
+            }
+        } else {
+            self.composer_focus_key = None;
+        }
         let permission_current = self.permission_session_current(cx);
-        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+        self.project_permission_session_picker(composer_decision.locked, cx);
         let permission_seat = self.permission_session_picker.clone();
         let command_menu = if reference_trigger_open {
             self.reference_menu
@@ -17472,7 +17558,7 @@ impl HarnessShell {
             None
         };
         let command_menu = Rc::new(RefCell::new(command_menu));
-        let attachment_slot = Rc::new(RefCell::new(self.composer_attachment_slot(cx)));
+        let attachment_slot = Rc::new(RefCell::new(self.composer_attachment_slot(window, cx)));
         let stats_renderer = stats_pills_dock_slot_renderer(
             activity,
             usage,
@@ -17805,7 +17891,6 @@ impl HarnessShell {
                 .items_center()
                 .justify_center()
                 .min_w_0()
-                .px(px(conv::HERO_PADDING_X))
                 .child(
                     div()
                         .flex()
@@ -19621,8 +19706,14 @@ mod tests {
                 .debug_bounds("conversation-column")
                 .map(|bounds| f32::from(bounds.size.width))
                 .expect("conversation column bounds");
-            let expected_card = (column_width - 2.0 * (conv::HERO_PADDING_X + cm::SIDE_CLEARANCE))
-                .min(cm::card_max_width(column_width));
+            let axis = dsh_client_ui_conversation::units::u119c::conversation_width_axis(
+                column_width,
+                None,
+                false,
+            );
+            let expected_card = (column_width - 2.0 * axis.side_clearance)
+                .min(axis.composer_card_max_width)
+                .max(0.0);
             if (card_width - expected_card).abs() > 1.0 {
                 mismatches.push(format!(
                     "viewport {width}: card {card_width} expected {expected_card} column {column_width}"

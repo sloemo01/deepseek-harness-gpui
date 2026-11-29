@@ -4756,6 +4756,7 @@ dependencies = [
  "dsh-client-ui-account-notifications",
  "dsh-client-ui-action-cards",
  "dsh-client-ui-agent-preset",
+ "dsh-client-ui-attachment",
  "dsh-client-ui-chat",
  "dsh-client-ui-conversation",
  "dsh-client-ui-directory-picker-native",

@@ -396,6 +396,7 @@ impl QuestionComposerEntity {
                 }
             }
             ComposerInputEvent::Submit { .. } => this.continue_flow(cx),
+            ComposerInputEvent::PasteImages(_) => {}
         });
         self.editors.insert(index, (editor.clone(), subscription));
         editor

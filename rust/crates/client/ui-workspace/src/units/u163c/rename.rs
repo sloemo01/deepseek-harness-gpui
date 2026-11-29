@@ -153,6 +153,7 @@ impl SessionRenameView {
                 ComposerInputEvent::Submit { .. } => {
                     view.confirm(cx);
                 }
+                ComposerInputEvent::PasteImages(_) => {}
             }));
         self.input = Some(input);
         self.needs_input_focus = true;

@@ -58,6 +58,7 @@ impl InlineEditor {
                     ComposerInputEvent::Submit { .. } => {
                         (this.on_save.clone())(window, cx);
                     }
+                    ComposerInputEvent::PasteImages(_) => {}
                 },
             );
         window.focus(&input.read(cx).focus_handle(cx));
