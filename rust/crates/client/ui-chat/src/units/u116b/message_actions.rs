@@ -123,11 +123,17 @@ fn clock_element(model: &MessageIconActionsModel, locale: Locale, cx: &App) -> O
     let time = model.time?;
     let palette = cx.theme().palette;
     let start = model.clock == MessageClockSide::Start;
+    let content_delta = cx.theme().typography.delta();
+    let secondary_size = cx.theme().typography.secondary_size();
     Some(
         div()
             .when(start, |element| element.pr(px(12.0)))
-            .text_size(px(if start { 13.0 } else { 12.0 }))
-            .line_height(px(24.0))
+            .text_size(px(if start {
+                secondary_size
+            } else {
+                secondary_size - 1.0
+            }))
+            .line_height(px(24.0 + content_delta))
             .whitespace_nowrap()
             .text_color(if start {
                 palette.alias_label_tertiary
@@ -162,12 +168,12 @@ fn action_button(
             .flex()
             .items_center()
             .justify_center()
-            .size(px(28.0))
+            .size(px(28.0 + cx.theme().typography.delta()))
             .p(px(6.0))
             .rounded(px(6.0))
             .text_color(palette.alias_label_tertiary)
             .when(unavailable, |element| element.opacity(0.4))
-            .child(icon(glyph).size(icon_size)),
+            .child(icon(glyph).size(icon_size + cx.theme().typography.delta())),
         callback,
         cx,
     );
@@ -224,7 +230,7 @@ pub fn render_message_icon_actions(
         .flex_row()
         .items_center()
         .gap(px(8.0))
-        .h(px(28.0))
+        .h(px(28.0 + cx.theme().typography.delta()))
         .min_w_0();
     if let Some(clock) = clock_start {
         row = row.child(clock);

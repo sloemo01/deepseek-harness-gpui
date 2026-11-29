@@ -360,15 +360,44 @@ fn content_text(content: &[ContentBlock]) -> String {
         .join("")
 }
 
-fn user_row(node: &ChatNode, _steering: bool, cx: &App) -> AnyElement {
+fn has_later_user_or_steering(projection: &ChatProjection, node: &ChatNode) -> bool {
+    let Some(index) = projection.order.iter().position(|key| key == &node.key) else {
+        return false;
+    };
+    projection.order[index + 1..].iter().any(|key| {
+        projection.nodes.get(key).is_some_and(|candidate| {
+            matches!(
+                candidate.data,
+                ChatNodeData::User(_) | ChatNodeData::Steering(_)
+            )
+        })
+    })
+}
+
+fn user_row(
+    node: &ChatNode,
+    _steering: bool,
+    projection: Option<&ChatProjection>,
+    dispatch: &ChatDispatch,
+    cx: &App,
+) -> AnyElement {
     let p = cx.theme().palette;
-    // Steering and user rows deliberately share one visual language; the two
-    // durable node structs differ only in message-id cardinality.
-    let (content, reference_labels, skill_names) = match &node.data {
-        ChatNodeData::User(data) => (&data.content, &data.reference_labels, &data.skill_names),
-        ChatNodeData::Steering(data) => (&data.content, &data.reference_labels, &data.skill_names),
+    let (content, reference_labels, skill_names, time) = match &node.data {
+        ChatNodeData::User(data) => (
+            &data.content,
+            &data.reference_labels,
+            &data.skill_names,
+            data.time,
+        ),
+        ChatNodeData::Steering(data) => (
+            &data.content,
+            &data.reference_labels,
+            &data.skill_names,
+            data.time,
+        ),
         _ => unreachable!("user_row requires user or steering"),
     };
+    let text = content_text(content);
     let mut bubble = div()
         .flex()
         .flex_col()
@@ -383,7 +412,7 @@ fn user_row(node: &ChatNode, _steering: bool, cx: &App) -> AnyElement {
         .text_color(p.alias_label_primary)
         .text_size(px(14.0))
         .line_height(px(22.0))
-        .child(content_text(content));
+        .child(text.clone());
     if let Some(labels) = reference_labels {
         bubble = bubble.child(
             div()
@@ -415,12 +444,50 @@ fn user_row(node: &ChatNode, _steering: bool, cx: &App) -> AnyElement {
             }),
         ));
     }
+
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0);
+    let mut action_model = crate::units::u116b::message_actions::MessageIconActionsModel::new(
+        text,
+        Some(time as i64),
+        now_ms,
+        crate::units::u116b::message_actions::MessageClockSide::Start,
+    );
+    action_model.branch = crate::units::u116b::message_actions::BranchAction::Hidden;
+    let copy_dispatch = dispatch.clone();
+    let copy_text = action_model.text.clone();
+    let copy_action: crate::units::u116b::controls::RowCallback = Rc::new(move |window, cx| {
+        copy_dispatch(ChatGesture::CopyText(copy_text.clone()), window, cx)
+    });
+    let actions = crate::units::u116b::message_actions::render_message_icon_actions(
+        &node.key,
+        &action_model,
+        copy_action,
+        None,
+        Vec::new(),
+        None,
+        Locale::detect(),
+        cx,
+    );
+    let hide_at_rest =
+        projection.is_some_and(|projection| has_later_user_or_steering(projection, node));
+    let mut action_row = div().child(actions);
+    if hide_at_rest {
+        action_row = action_row
+            .opacity(0.0)
+            .group_hover("user-message-row", |style| style.opacity(1.0));
+    }
     div()
+        .group("user-message-row")
         .w_full()
         .flex()
         .flex_col()
         .items_end()
+        .gap(px(6.0))
         .child(bubble)
+        .child(action_row)
         .into_any_element()
 }
 
@@ -911,48 +978,42 @@ fn process_group_row(
     dispatch: &ChatDispatch,
     cx: &App,
 ) -> AnyElement {
-    let first = group
-        .data
-        .summary
-        .running
-        .or_else(|| group.data.summary.counts.first().map(|count| count.kind))
-        .unwrap_or(ProcessActivity::Tools);
     let locale = Locale::detect();
-    click(
-        dsh_ui_prelude::gpui::ElementId::Name(format!("process-group-{}", group.key).into()),
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(6.0))
-            .h(px(24.0))
-            .text_size(px(13.0))
-            .line_height(px(20.0))
-            .text_color(if group.data.summary.running.is_some() {
-                cx.theme().palette.alias_label_deep_diving
-            } else {
-                cx.theme().palette.alias_label_secondary
+    let live =
+        crate::units::u116b::process_group::LiveProcessTitle::from_summary(&group.data.summary);
+    let activity = if group.data.closed {
+        group
+            .data
+            .summary
+            .counts
+            .first()
+            .map(|count| {
+                crate::units::u116b::process_group::ProcessTitleActivity::Activity(count.kind)
             })
-            .child(icon(activity_glyph(first)).size(14.0))
-            .child(process_summary_text(group, live_detail, locale))
-            .child(
-                div()
-                    .ml_auto()
-                    .text_color(cx.theme().palette.alias_label_tertiary)
-                    .child(
-                        icon(if open {
-                            "chevron-up-outline"
-                        } else {
-                            "chevron-down-outline"
-                        })
-                        .size(14.0),
-                    ),
-            ),
-        ChatGesture::ToggleProcessGroup(group.key.clone()),
-        dispatch,
+            .unwrap_or(crate::units::u116b::process_group::ProcessTitleActivity::Thinking)
+    } else {
+        live.activity
+    };
+    let title = crate::units::u116b::process_group::process_group_header_text(
+        &group.data,
+        &live,
+        live_detail,
+        locale,
+    );
+    let toggle_dispatch = dispatch.clone();
+    let key = group.key.clone();
+    crate::units::u116b::process_group::render_process_group_header(
+        &group.key,
+        &title,
+        activity,
+        !group.data.closed,
+        open,
+        Rc::new(move |window, cx| {
+            toggle_dispatch(ChatGesture::ToggleProcessGroup(key.clone()), window, cx)
+        }),
+        cx.theme().typography.delta(),
         cx,
     )
-    .into_any_element()
 }
 
 fn turn_process_input<'a>(
@@ -1127,6 +1188,7 @@ fn usage_lines(usage: &TurnTokenUsage, locale: Locale) -> Vec<(String, String)> 
 
 fn turn_tail_row_with_state(
     node: &ChatNode,
+    projection: Option<&ChatProjection>,
     store: &ChatStoreState,
     dispatch: &ChatDispatch,
     cx: &App,
@@ -1135,146 +1197,61 @@ fn turn_tail_row_with_state(
         unreachable!()
     };
     let locale = Locale::detect();
-    let p = cx.theme().palette;
     let now_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0);
-    let mut row = div()
-        .flex()
-        .flex_col()
-        .gap(px(4.0))
-        .min_h(px(28.0))
-        .text_size(px(12.0))
-        .line_height(px(18.0))
-        .text_color(p.alias_label_tertiary);
-    let closing = data.closing.clone();
-    let mut actions = div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(4.0))
-        .h(px(28.0));
-    if let Some(closing) = &closing {
-        let text = closing
-            .blocks
-            .iter()
-            .filter_map(|block| match block {
-                AssistantBlock::Text { text } => Some(text.clone()),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        actions = actions
-            .child(click(
-                dsh_ui_prelude::gpui::ElementId::Name(
-                    format!("turn-tail-{}-copy", data.turn).into(),
-                ),
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(24.0))
-                    .rounded(px(6.0))
-                    .child(icon("copy-outline").size(13.0)),
-                ChatGesture::CopyText(text),
-                dispatch,
-                cx,
-            ))
-            .child(click(
-                dsh_ui_prelude::gpui::ElementId::Name(
-                    format!("turn-tail-{}-branch", data.turn).into(),
-                ),
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(24.0))
-                    .rounded(px(6.0))
-                    .opacity(if data.branch_unavailable { 0.45 } else { 1.0 })
-                    .child(icon("branch-outline").size(13.0)),
-                ChatGesture::ForkAt(data.seq),
-                dispatch,
-                cx,
-            ));
-    }
-    if let Some(usage) = &data.token_usage {
-        let total = usage_count(usage.total_tokens, locale, true);
-        let usage_button = click(
-            dsh_ui_prelude::gpui::ElementId::Name(format!("turn-usage-{}", data.turn).into()),
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(4.0))
-                .px(px(6.0))
-                .h(px(22.0))
-                .rounded(px(6.0))
-                .child(icon("database-outline").size(13.0))
-                .child(t_with(
-                    locale,
-                    "message.turnUsage.consumed",
-                    &[("total", total)],
-                )),
-            ChatGesture::ToggleTurnUsage(data.turn),
-            dispatch,
-            cx,
-        );
-        actions = actions.child(div().ml_auto().child(usage_button));
-        if store.turn_usage_open(data.turn) {
-            row = row.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .rounded(px(8.0))
-                    .border(px(0.5))
-                    .border_color(p.alias_border_l2)
-                    .bg(p.alias_bg_layer_1)
-                    .px(px(10.0))
-                    .py(px(8.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .justify_between()
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(p.alias_label_primary)
-                                    .child(t(locale, "message.turnUsage.title")),
-                            )
-                            .child(usage_count(usage.total_tokens, locale, false)),
-                    )
-                    .child(div().h(px(0.5)).bg(p.alias_border_l2))
-                    .children(
-                        usage_lines(usage, locale)
-                            .into_iter()
-                            .map(|(label, value)| {
-                                div()
-                                    .flex()
-                                    .flex_row()
-                                    .justify_between()
-                                    .gap(px(16.0))
-                                    .child(div().text_color(p.alias_label_tertiary).child(label))
-                                    .child(div().text_color(p.alias_label_secondary).child(value))
-                            }),
-                    ),
-            );
+    let mut snapshot = crate::units::u116b::turn_tail::TurnTailSnapshot::default();
+    if let Some(projection) = projection {
+        let keys = projection.locations.get_turn(data.turn).to_vec();
+        for key in &keys {
+            if let Some(node) = projection.nodes.get(key) {
+                snapshot.nodes.insert(key.clone(), node.clone());
+            }
         }
-    } else {
-        actions = actions.child(div().ml_auto());
+        snapshot.turn_keys.insert(data.turn, keys);
+        snapshot.turn_order = projection.timeline.turn_order.clone();
     }
-    if let Some(closing) = &closing {
-        actions = actions.child(
-            div()
-                .ml(px(4.0))
-                .text_color(p.alias_label_tertiary)
-                .child(format_message_clock(closing.time as i64, now_ms, locale)),
-        );
-    }
-    row.child(actions).into_any_element()
+    let model = crate::units::u116b::turn_tail::TurnTailViewModel {
+        detailed_usage: true,
+        fork_allowed: true,
+        has_later_chat_node: snapshot.has_later_chat_node(data),
+        ends_with_response: snapshot.ends_with_response(data),
+        usage_open: store.turn_usage_open(data.turn),
+        copied: false,
+        now_ms,
+    };
+    let copy_text = data
+        .closing
+        .as_ref()
+        .map(|closing| crate::units::u116b::turn_tail::assistant_text(&closing.blocks))
+        .unwrap_or_default();
+    let copy_dispatch = dispatch.clone();
+    let copy_action: crate::units::u116b::controls::RowCallback = Rc::new(move |window, cx| {
+        copy_dispatch(ChatGesture::CopyText(copy_text.clone()), window, cx)
+    });
+    let branch_dispatch = dispatch.clone();
+    let branch_seq = data.seq;
+    let branch_action: crate::units::u116b::controls::RowCallback =
+        Rc::new(move |window, cx| branch_dispatch(ChatGesture::ForkAt(branch_seq), window, cx));
+    let usage_dispatch = dispatch.clone();
+    let usage_turn = data.turn;
+    let usage_toggle: crate::units::u116b::controls::RowCallback = Rc::new(move |window, cx| {
+        usage_dispatch(ChatGesture::ToggleTurnUsage(usage_turn), window, cx)
+    });
+    crate::units::u116b::turn_tail::render_turn_tail_node(
+        &node.key,
+        data,
+        &model,
+        None,
+        Vec::new(),
+        None,
+        copy_action,
+        branch_action,
+        usage_toggle,
+        locale,
+        cx,
+    )
 }
 
 fn context_row(node: &ChatNode, cx: &App) -> AnyElement {
@@ -1415,6 +1392,7 @@ fn render_visible_node(
             &chrome.presentation,
             &chrome.store,
             node_turn(node).and_then(|turn| projection.process.get(&turn)),
+            Some(projection),
             dispatch,
             cx,
         )
@@ -1429,12 +1407,13 @@ fn render_chat_node_with_process(
     policy: &ChatPresentationPolicy,
     store: &ChatStoreState,
     process: Option<&ChatTurnProcessPresentation>,
+    projection: Option<&ChatProjection>,
     dispatch: &ChatDispatch,
     cx: &App,
 ) -> AnyElement {
     match &node.data {
-        ChatNodeData::User(_) => user_row(node, false, cx),
-        ChatNodeData::Steering(_) => user_row(node, true, cx),
+        ChatNodeData::User(_) => user_row(node, false, projection, dispatch, cx),
+        ChatNodeData::Steering(_) => user_row(node, true, projection, dispatch, cx),
         ChatNodeData::AssistantStep(_) => {
             assistant_row(node, group_part, policy, store, dispatch, cx)
         }
@@ -1453,7 +1432,9 @@ fn render_chat_node_with_process(
         ChatNodeData::TurnProcess(_) => {
             turn_process_row(node, process, policy, store, dispatch, cx)
         }
-        ChatNodeData::TurnTail(_) => turn_tail_row_with_state(node, store, dispatch, cx),
+        ChatNodeData::TurnTail(_) => {
+            turn_tail_row_with_state(node, projection, store, dispatch, cx)
+        }
     }
 }
 
@@ -1469,7 +1450,7 @@ pub fn render_chat_node_with_state(
     dispatch: &ChatDispatch,
     cx: &App,
 ) -> AnyElement {
-    render_chat_node_with_process(node, group_part, policy, store, None, dispatch, cx)
+    render_chat_node_with_process(node, group_part, policy, store, None, None, dispatch, cx)
 }
 
 /// Compatibility wrapper using a fresh, all-collapsed disclosure state.
@@ -1889,21 +1870,20 @@ pub fn render_chat(
                         ));
                     }
                     if !grouped || open {
-                        seat =
-                            seat.child(div().flex().flex_col().gap(px(4.0)).ml(px(20.0)).children(
-                                group.members.iter().filter_map(|member| {
-                                    projection.nodes.get(&member.key).and_then(|node| {
-                                        render_visible_node(
-                                            projection,
-                                            chrome,
-                                            node,
-                                            member.group_part.as_deref(),
-                                            dispatch,
-                                            cx,
-                                        )
-                                    })
-                                }),
-                            ));
+                        seat = seat.child(div().flex().flex_col().gap(px(4.0)).children(
+                            group.members.iter().filter_map(|member| {
+                                projection.nodes.get(&member.key).and_then(|node| {
+                                    render_visible_node(
+                                        projection,
+                                        chrome,
+                                        node,
+                                        member.group_part.as_deref(),
+                                        dispatch,
+                                        cx,
+                                    )
+                                })
+                            }),
+                        ));
                     }
                     flow = flow.child(seat);
                 }
