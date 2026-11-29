@@ -11677,6 +11677,78 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn model_catalog_admits_executable_fallback_when_profile_catalog_is_empty() {
+        let root = labeled_root("model-catalog-profile-fallback");
+        let state = root.join("state");
+        std::fs::create_dir_all(&state).unwrap();
+        std::fs::write(
+            state.join(".credentials.yaml"),
+            "version: 1\nrefs:\n  NVIDIA_NIM_API_KEY: test-key\n",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(
+                state.join(".credentials.yaml"),
+                std::fs::Permissions::from_mode(0o600),
+            )
+            .unwrap();
+        }
+        let backend = BrowserBackend::open_with_options(
+            &state,
+            BrowserBackendOptions {
+                profile_llm: Some(Arc::new(LlmRuntime::new())),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let route = backend.default_model.clone();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let catalog = invoke(&dispatcher, "session", "modelCatalog", json!({}))
+            .await
+            .expect("profile-backed browser catalog succeeds");
+        assert_eq!(
+            catalog["routableProviders"],
+            json!([route.provider.clone()])
+        );
+        assert_eq!(
+            catalog["groups"][0]["models"][0]["id"],
+            json!(route.model.clone())
+        );
+
+        let session = invoke(
+            &dispatcher,
+            "session",
+            "create",
+            json!({"request": {"cwd": root.display().to_string()}}),
+        )
+        .await
+        .expect("session creates");
+        let session_id = session["sessionId"].as_str().expect("session id");
+        let selected = invoke(
+            &dispatcher,
+            "session",
+            "selectModel",
+            json!({"request": {
+                "sessionId": session_id,
+                "provider": route.provider,
+                "model": route.model,
+            }}),
+        )
+        .await
+        .expect("the executable fallback selection is admitted");
+        assert_eq!(selected["selected"]["provider"], json!("nvidia-nim"));
+        assert_eq!(
+            selected["selected"]["model"],
+            json!("nvidia/nemotron-3.5-bolt-e4b")
+        );
+
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
     async fn model_catalog_reads_live_default_and_projects_real_provider_data() {
         let root = labeled_root("model-catalog-live-default");
         let llm = Arc::new(LlmRuntime::new());
