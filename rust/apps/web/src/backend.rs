@@ -388,7 +388,7 @@ enum SessionCreateResolution {
     },
 }
 
-fn workspace_header(header: &CoreSessionHeader) -> WorkspaceSessionHeader {
+pub(crate) fn workspace_header(header: &CoreSessionHeader) -> WorkspaceSessionHeader {
     WorkspaceSessionHeader {
         version: header.version,
         id: WorkspaceSessionId::from(header.id.as_str()),
@@ -2696,6 +2696,7 @@ impl BrowserBackend {
         };
         let (services, shared) = crate::command_plane::command_plane_services(
             workspace.clone(),
+            catalog.clone(),
             projections.clone(),
             settings.clone(),
             api_key_resolver.clone(),
@@ -9093,6 +9094,16 @@ mod tests {
     async fn production_command_plane_executes_fork_attachment_and_queue_through_real_carrier() {
         use base64::Engine as _;
         let (backend, session_id, root) = backend_with_session().await;
+        let (header, _) = backend.read_session(&session_id).await.expect("source session");
+        let workspace = backend
+            .workspace_create(WorkspaceCreateRequest { path: header.cwd.expect("source cwd") })
+            .await
+            .expect("workspace for source");
+        let workspace_id = workspace["workspace"]["workspaceId"].as_str().expect("workspace id");
+        let workspace = backend.workspace
+            .get(&dsh_workspace_workspace::units::u036b::WorkspaceId::from(workspace_id))
+            .expect("workspace");
+        workspace.attach_session(session_id.as_str()).await.expect("attach source session");
 
         // 1. A text prompt is admitted through the real command plane.
         let prompt = carrier_call(
@@ -9135,6 +9146,7 @@ mod tests {
         .expect("fork executes through the production command plane");
         let child_id = fork["sessionId"].as_str().expect("child id").to_owned();
         assert_ne!(child_id, session_id);
+        assert!(workspace.session_ids().iter().any(|id| id.as_str() == child_id));
         let (child_header, child_events) = backend
             .read_session(&child_id)
             .await

@@ -51,11 +51,13 @@ use dsh_client_file_upload::units::u167a::live_agent::LiveAgentRegistryFacade as
 use dsh_client_file_upload::units::u167a::types::{
     FileUploadReceiptId, SessionId as UploadSessionId, StagedAttachment,
 };
+use dsh_core::ids::SessionId;
+use dsh_session_session_persistence::SessionPersistenceRuntime;
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
 use dsh_session_session_projection::units::u038a::{ProjectionEvent, SessionProjection};
-use dsh_workspace_workspace::units::u036b::{Workspace, WorkspaceRegistry};
+use dsh_workspace_workspace::units::u036b::{MemorySessionCatalog, Workspace, WorkspaceRegistry};
 
-use crate::backend::{BackendModelApiKeyResolver, SettingsBackend};
+use crate::backend::{BackendModelApiKeyResolver, SettingsBackend, workspace_header};
 
 /// Convert a value between two wire-shape serde types through their shared
 /// JSON representation. Both sides are field-for-field ports of the same
@@ -74,6 +76,8 @@ fn wire_convert<In: serde::Serialize, Out: serde::de::DeserializeOwned>(
 
 struct BackendWorkspace {
     workspace: Workspace,
+    catalog: Arc<MemorySessionCatalog>,
+    runtime: SessionPersistenceRuntime,
 }
 
 #[async_trait]
@@ -95,6 +99,10 @@ impl WorkspaceFacade for BackendWorkspace {
     }
 
     async fn attach_session(&self, session_id: &str) -> Result<(), String> {
+        let id = SessionId::from(session_id);
+        if let Some(session) = self.runtime.materialized_session(&id) {
+            self.catalog.add_live(workspace_header(&session.header()));
+        }
         self.workspace
             .attach_session(session_id.to_owned())
             .await
@@ -105,11 +113,21 @@ impl WorkspaceFacade for BackendWorkspace {
 /// Workspace registry facade over the backend's canonical `WorkspaceRegistry`.
 pub struct BackendWorkspaceRegistry {
     registry: WorkspaceRegistry,
+    catalog: Arc<MemorySessionCatalog>,
+    runtime: SessionPersistenceRuntime,
 }
 
 impl BackendWorkspaceRegistry {
-    pub fn new(registry: WorkspaceRegistry) -> Self {
-        Self { registry }
+    fn new(registry: WorkspaceRegistry, catalog: Arc<MemorySessionCatalog>, runtime: SessionPersistenceRuntime) -> Self {
+        Self { registry, catalog, runtime }
+    }
+
+    fn workspace(&self, workspace: Workspace) -> Arc<dyn WorkspaceFacade> {
+        Arc::new(BackendWorkspace {
+            workspace,
+            catalog: self.catalog.clone(),
+            runtime: self.runtime.clone(),
+        })
     }
 }
 
@@ -119,14 +137,14 @@ impl WorkspaceRegistryFacade for BackendWorkspaceRegistry {
             .get(&dsh_workspace_workspace::units::u036b::WorkspaceId::new(
                 workspace_id,
             ))
-            .map(|workspace| Arc::new(BackendWorkspace { workspace }) as Arc<dyn WorkspaceFacade>)
+            .map(|workspace| self.workspace(workspace))
     }
 
     fn list(&self) -> Vec<Arc<dyn WorkspaceFacade>> {
         self.registry
             .list()
             .into_iter()
-            .map(|workspace| Arc::new(BackendWorkspace { workspace }) as Arc<dyn WorkspaceFacade>)
+            .map(|workspace| self.workspace(workspace))
             .collect()
     }
 
@@ -865,11 +883,12 @@ pub struct CommandPlaneShared {
 /// fork-query and upload facades resolve through it at request time only.
 pub fn command_plane_services(
     workspace: WorkspaceRegistry,
+    catalog: Arc<MemorySessionCatalog>,
     projections: Arc<SessionProjectionRuntime>,
     settings: SettingsBackend,
     api_keys: Arc<BackendModelApiKeyResolver>,
     attachments: Arc<dyn AttachmentStore>,
-    runtime: dsh_session_session_persistence::SessionPersistenceRuntime,
+    runtime: SessionPersistenceRuntime,
     turn_composition: dsh_api_session_controller::units::u002::composer::TurnCompositionServices,
     route: ComposedModelRoute,
     default_cwd: String,
@@ -894,12 +913,12 @@ pub fn command_plane_services(
     ));
     let services = NativeSessionServices {
         materialized: Arc::new(runtime.clone()),
-        persistence: Some(runtime),
+        persistence: Some(runtime.clone()),
         default_model_provider: Arc::new(move || current_model.current_model()),
         fs: None,
         turn_composition,
         presets: None,
-        workspaces: Arc::new(BackendWorkspaceRegistry::new(workspace)),
+        workspaces: Arc::new(BackendWorkspaceRegistry::new(workspace, catalog, runtime)),
         llm: Arc::new(ComposedLlmRegistry::new(ComposedModelRoute {
             provider: route.provider.clone(),
             model: route.model.clone(),

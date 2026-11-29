@@ -17,7 +17,7 @@ use dsh_client_ui_agent_preset::browser_model::{BrowserAgentPresetDocument, Brow
 use dsh_client_ui_core::chat::browser_transcript::{
     BrowserAssistantRow, BrowserChatRow, BrowserSurfaceRow, BrowserToolPhase, BrowserToolRow,
     BrowserTranscriptBudget, BrowserTranscriptProjection, BrowserTurnEndKind, BrowserTurnUsage,
-    browser_running_status_label, browser_turn_status_content, project_browser_transcript,
+    browser_branch_at, browser_running_status_label, browser_turn_status_content, project_browser_transcript,
 };
 use dsh_client_ui_core::chat::format::{
     format_cache_hit_percent, format_exact_tokens, format_tokens,
@@ -201,9 +201,6 @@ fn like_icon(size: u32, filled: bool) -> impl IntoView {
 fn dislike_icon(size: u32, filled: bool) -> impl IntoView {
     let fill = if filled { "currentColor" } else { "none" };
     view! { <svg width=size height=size viewBox="0 0 16 16" fill=fill stroke="currentColor" stroke-width="1" stroke-linejoin="round" aria-hidden="true"><path d="M11.3 2.5h1.9c.7 0 1.3.6 1.3 1.3v4.8c0 .7-.6 1.3-1.3 1.3h-1.9m0-7.4v7.4m0-7.4H5.2c-1.3 0-2.4.9-2.7 2.2l-.7 3c-.3 1.4.7 2.7 2.1 2.7h2.7l-.7 2.7c-.2.9.4 1.8 1.3 2 .8.2 1.7-.3 2-1.1l1.3-3.9"/></svg> }
-}
-fn share_icon(size: u32) -> impl IntoView {
-    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10.5V2.5"/><path d="M4.8 5.7 8 2.5l3.2 3.2"/><path d="M4 9.5v3.2c0 .4.4.8.8.8h6.4c.4 0 .8-.4.8-.8V9.5"/></svg> }
 }
 /// Exact oracle `mail-unread-outline` regular artwork (ui-primitives icons/artwork.ts).
 fn mail_unread_icon(size: u32) -> impl IntoView {
@@ -2157,14 +2154,22 @@ async fn toggle_archive_session(state: ShellState, session_id: String, archived:
     }
 }
 
-/// Oracle forkSession: fork without changing the current selection; the
-/// rows refresh picks up the child in place.
-async fn fork_session(state: ShellState, session_id: String) {
-    let result = unary_call("session/fork", json!({"request":{"sessionId":session_id}})).await;
+/// The transcript opens the child; the sidebar fork leaves selection intact.
+async fn fork_session(state: ShellState, session_id: String, at_seq: Option<i64>) {
+    let mut request = json!({"sessionId":session_id});
+    if let Some(at_seq) = at_seq {
+        request["atSeq"] = json!(at_seq);
+    }
+    let result = unary_call("session/fork", json!({"request":request})).await;
     match result {
-        Ok(_) => {
+        Ok(value) => {
             state.notice.set(None);
             refresh_sessions(state).await;
+            if at_seq.is_some() && state.session_id.get_untracked().as_deref() == Some(&session_id) {
+                if let Some(child) = value.get("sessionId").and_then(Value::as_str) {
+                    select_session(state, child.to_owned());
+                }
+            }
         }
         Err(error) => {
             state.notice.set(Some(format!("Fork failed: {error}")));
@@ -4799,7 +4804,7 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                         let fork_id = fork_id.clone();
                         move |_| {
                           state.session_menu.set(None);
-                          wasm_bindgen_futures::spawn_local(fork_session(state, fork_id.clone()));
+                          wasm_bindgen_futures::spawn_local(fork_session(state, fork_id.clone(), None));
                         }
                       }>{fork_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.fork")}</strong></span>{menu_shortcut_hint(state, "session.fork")}</button>
                       <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
@@ -6129,7 +6134,7 @@ fn run_browser_shortcut(state: ShellState, command: &str, target: Option<&web_sy
                         session_id: row.id, draft: row.title.trim().to_owned(), busy: false, error: None,
                     }));
                 }
-                "session.fork" if !row.blank => wasm_bindgen_futures::spawn_local(fork_session(state, row.id)),
+                "session.fork" if !row.blank => wasm_bindgen_futures::spawn_local(fork_session(state, row.id, None)),
                 "session.fork" => notice("workspace:shortcut.noCompletedTurn"),
                 "session.archive" => wasm_bindgen_futures::spawn_local(toggle_archive_session(state, row.id, archived)),
                 "session.toggleRead" if archived => notice("workspace:shortcut.archivedReading"),
@@ -7146,7 +7151,7 @@ fn browser_message_clock(time_ms: i64) -> String {
 }
 
 /// Shared oracle message IconActions chrome: copy plus message-time metadata;
-/// assistant rows additionally carry the feedback/share action cluster. The
+/// assistant rows additionally carry the feedback actions. The
 /// actions stay mounted (not text) so row hover can reveal them without layout shifts.
 #[component]
 fn BrowserMessageActions(
@@ -7156,33 +7161,48 @@ fn BrowserMessageActions(
     assistant: bool,
     locale: Locale,
     #[prop(optional_no_strip)] sequence: Option<i64>,
+    #[prop(optional_no_strip)] branch: Option<(i64, bool)>,
 ) -> impl IntoView {
     let copied = RwSignal::new(false);
-    let copy_text = text.clone();
-    let share_label = copy_value(&locale.code(), "message:action.share");
+    let copy_pending = RwSignal::new(false);
     let time = browser_message_clock(time_ms);
     view! {
         <div class="mia-actions" data-clock=if assistant { "end" } else { "start" }>
             {(!assistant).then(|| view! { <span class="mia-time mia-timeStart">{time.clone()}</span> })}
             <button type="button" class="mia-action" aria-label=move || copy_value(&locale.code(), if copied.get() { "message:action.copied" } else { "message:action.copy" }) on:click={
-                let text = copy_text.clone();
                 move |_| {
-                    clipboard_write_text(text.clone());
-                    copied.set(true);
+                    if copied.get_untracked() || copy_pending.get_untracked() {
+                        return;
+                    }
+                    let Some(window) = web_sys::window() else { return; };
+                    let write = window.navigator().clipboard().write_text(&text);
+                    copy_pending.set(true);
+                    wasm_bindgen_futures::spawn_local(async move {
+                        let result = wasm_bindgen_futures::JsFuture::from(write).await;
+                        copy_pending.try_set(false);
+                        if result.is_ok() {
+                            copied.try_set(true);
+                            gloo_timers::future::TimeoutFuture::new(1000).await;
+                            copied.try_set(false);
+                        }
+                    });
                 }
             }>{move || if copied.get() { check_icon(15).into_any() } else { copy_icon(15).into_any() }}</button>
-            {assistant.then(|| {
-                let share_label = share_label.clone();
-                view! { <>
-                    {sequence.map(|sequence| view! { <BrowserMessageFeedback state=state locale=locale sequence=sequence/> })}
-                    <button type="button" class="mia-action" aria-label=share_label.clone() on:click=move |_| {
-                        if let Some(window) = web_sys::window() {
-                            let url = window.location().href().unwrap_or_default();
-                            clipboard_write_text(url);
-                            state.notice.set(Some(copy_value(&state.locale.get_untracked(), "message:action.linkCopied")));
+            {sequence.filter(|_| assistant).map(|sequence| view! {
+                <BrowserMessageFeedback state=state locale=locale sequence=sequence/>
+            })}
+            {branch.map(|(at_seq, available)| view! {
+                <button type="button" class="mia-action"
+                    aria-label=chat_t(locale, "message.branch")
+                    title=chat_t(locale, if available { "message.branch" } else { "message.branchUnavailable" })
+                    aria-disabled=(!available).then_some("true")
+                    data-unavailable=(!available).then_some("")
+                    on:click=move |_| {
+                        if available && let Some(session_id) = state.session_id.get_untracked() {
+                            wasm_bindgen_futures::spawn_local(fork_session(state, session_id, Some(at_seq)));
                         }
-                    }>{share_icon(16)}</button>
-                </> }
+                    }
+                >{fork_icon(16)}</button>
             })}
             {assistant.then(|| view! { <span class="mia-endInfo"><span class="mia-time mia-timeEnd">{time.clone()}</span></span> })}
         </div>
@@ -7634,6 +7654,12 @@ fn BrowserChatRowView(
             let reasoning = row.reasoning.clone();
             let interrupted = row.interrupted;
             let usage = row.usage.clone();
+            let sequence = (!row.streaming).then_some(row.seq as i64);
+            let turn = row.turn;
+            let branch_sequence = sequence.filter(|_| !row.text.trim().is_empty());
+            let branch = Memo::new(move |_| branch_sequence.and_then(|seq|
+                state.transcript_events.with(|events| browser_branch_at(events, turn, seq))
+            ));
             view! {
                 <div class="tm-assistantRow" data-key=row.key data-turn=row.turn.to_string() data-step=row.step.to_string()>
                     {(!reasoning.is_empty()).then(|| {
@@ -7670,7 +7696,9 @@ fn BrowserChatRowView(
                     })}
                     <div class="tm-assistantText"><Markdown source=row.text.clone()/></div>
                     {interrupted.then(|| view! { <span class="tm-stopped">{chat_t(locale, "message.stopped")}</span> })}
-                    <div class="tm-assistantActionRow"><BrowserMessageActions state=state text=row.text.clone() time_ms=row.time_ms assistant=true locale=locale sequence=(!row.streaming).then_some(row.seq as i64)/></div>
+                    <div class="tm-assistantActionRow">{move || {
+                        view! { <BrowserMessageActions state=state text=row.text.clone() time_ms=row.time_ms assistant=true locale=locale sequence=sequence branch=branch.get()/> }
+                    }}</div>
                     {usage.and_then(|usage| detailed_usage.then(|| view! { <div class="tt-actions"><BrowserUsagePanel usage=usage locale=locale/></div> }))}
                 </div>
             }.into_any()
@@ -7828,15 +7856,31 @@ fn BrowserChatRowView(
                     }.into_any()
                 }
             }
-            "turn-error" => view! {
-                <div class="tm-turnErrorRow" data-key=row.key data-event-kind=row.kind role="alert">
+            "turn-error" => {
+                let code = row.data.get("code").and_then(Value::as_str).map(str::to_owned);
+                let title = match code.as_deref() {
+                    Some("ACCOUNT_SIGNED_OUT" | "INTERRUPTED") => "message.taskStopped",
+                    _ => "message.turnError",
+                };
+                let message = match code.as_deref() {
+                    Some("AUTH") => chat_t(locale, "message.failure.auth"),
+                    Some("ACCOUNT_SIGNED_OUT") => chat_t(locale, "message.failure.accountSignedOut"),
+                    Some("INTERRUPTED") => chat_t(locale, "message.failure.interrupted"),
+                    Some("ACCOUNT_SIGN_IN_REQUIRED") => chat_t(locale, "message.failure.accountSignInRequired"),
+                    Some("QUOTA" | "ACCOUNT_QUOTA") => chat_t(locale, "message.failure.quota"),
+                    _ => row.text,
+                };
+                view! {
+                <div class="tm-turnErrorRow" data-key=row.key data-event-kind=row.kind role="status">
                     <span class="tm-stateDot tm-stateError" aria-hidden="true"></span>
                     <div class="tm-turnErrorCopy">
-                        <span class="tm-turnErrorTitle">{chat_t(locale, "message.turnError")}</span>
-                        <span class="tm-turnErrorMessage">{row.text}</span>
+                        <span class="tm-turnErrorTitle">{chat_t(locale, title)}</span>
+                        <span class="tm-turnErrorMessage">{message}</span>
                     </div>
+                    {code.filter(|code| code != "INTERRUPTED").map(|code| view! { <code class="tm-turnErrorCode">{code}</code> })}
                 </div>
-            }.into_any(),
+                }.into_any()
+            },
             _ => view! {
                 <div class="tm-surfaceRow" data-key=row.key data-event-kind=row.kind>{row.text}</div>
             }.into_any(),
