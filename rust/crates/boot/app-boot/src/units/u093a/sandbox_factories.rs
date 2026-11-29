@@ -25,8 +25,8 @@ use dsh_core_system_prompt::units::u042a::render::{
 use dsh_core_system_prompt::units::u042a::{
     ContributionText, PromptContext, PromptSection, SystemPrompt,
 };
-use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_core_tools::units::u022a::json_schema::validate_json_schema_value;
+use dsh_core_tools::units::u022a::{TOOL_REGISTRATION_SCOPE_SERVICE, ToolRegistry};
 use dsh_core_tools::units::u022b::{
     BoxFuture, ContentBlock, HarnessError, ToolDefinition, ToolOutputDefinition, ToolRunContext,
     tool_args_error,
@@ -171,7 +171,7 @@ fn legacy_policy(policy: &ComposedSandboxPolicy) -> Policy {
     }
 }
 
-fn render_policy_context(policy: &ComposedSandboxPolicy) -> String {
+pub(super) fn render_policy_context(policy: &ComposedSandboxPolicy) -> String {
     match policy.mode {
         SandboxMode::ReadOnly => "Current DSH file policy: read-only. Any available operation enforced by the DSH file sandbox cannot modify files in the standing mode. Do not refuse a required modification from this policy alone: try an available tool normally and follow any denial and escalation guidance it returns.".into(),
         SandboxMode::WorkspaceWrite => {
@@ -321,6 +321,16 @@ impl Plugin for SandboxPolicyPlugin {
             projections,
         )?);
         ctx.provide("sandboxPolicy", service.clone())?;
+        ctx.provide(
+            "sandboxPolicyDefaults",
+            Arc::new(dsh_cordis::js_bridge::JsServiceValue(
+                super::agent_plane_bridge::sandbox_policy_facts(
+                    service
+                        .resolve(None, None)
+                        .map_err(dsh_prelude::anyhow::Error::msg)?,
+                ),
+            )),
+        )?;
         let system_prompt = ctx
             .get::<SystemPrompt>("systemPrompt")
             .ok_or_else(|| anyhow!("sandbox-policy: missing required service systemPrompt"))?;
@@ -739,6 +749,35 @@ impl ShellToolKind {
     }
 }
 
+/// JavaScript `trim` whitespace: the exact Unicode set `String.prototype.trim`
+/// strips, which excludes characters Rust's `char::is_whitespace` treats as
+/// whitespace (such as NEL U+0085). Mirrors the sandbox crate's crate-private
+/// helper for the bash escalation-argument normalization.
+fn is_javascript_trim_whitespace(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n'
+            | '\u{000b}'
+            | '\u{000c}'
+            | '\r'
+            | '\u{0020}'
+            | '\u{00a0}'
+            | '\u{1680}'
+            | '\u{2000}'
+            ..='\u{200a}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{202f}'
+                | '\u{205f}'
+                | '\u{3000}'
+                | '\u{feff}'
+    )
+}
+
+fn javascript_trim(value: &str) -> &str {
+    value.trim_matches(is_javascript_trim_whitespace)
+}
+
 fn shell_tool_description(kind: ShellToolKind) -> String {
     let shell = match kind {
         ShellToolKind::Bash => "bash",
@@ -749,8 +788,21 @@ fn shell_tool_description(kind: ShellToolKind) -> String {
     )
 }
 
-fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
+fn shell_parameters(kind: ShellToolKind, promote: bool) -> Map<String, Value> {
     let command_name = kind.tool_name();
+    let timeout_description = if promote {
+        "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed."
+    } else {
+        "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
+    };
+    let background_description = match kind {
+        ShellToolKind::Bash => {
+            "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies."
+        }
+        ShellToolKind::Pwsh => {
+            "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it."
+        }
+    };
     json!({
         "type": "object",
         "additionalProperties": false,
@@ -766,7 +818,7 @@ fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
             },
             "timeoutMs": {
                 "type": "number",
-                "description": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
+                "description": timeout_description
             },
             "workdir": {
                 "type": "string",
@@ -774,7 +826,7 @@ fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
             },
             "run_in_background": {
                 "type": "boolean",
-                "description": "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it."
+                "description": background_description
             },
             "sandbox_permissions": {
                 "type": "string",
@@ -1850,7 +1902,7 @@ async fn execute_composed_shell(
         .unwrap_or(false);
     if run_in_background && !tool_config.enable_run_in_background {
         return Err(shell_arg_error(
-            "invalid run_in_background: background execution is disabled by tool configuration",
+            "run_in_background is disabled for this deployment (enableRunInBackground: false)",
         ));
     }
     if kind == ShellToolKind::Bash && run_in_background && jobs.is_none() {
@@ -1871,7 +1923,18 @@ async fn execute_composed_shell(
     let bash_effective_mode_noop =
         kind == ShellToolKind::Bash && requested_mode == Some(policy.mode.as_str());
     if !bash_effective_mode_noop {
-        validate_escalation_args(requested_mode, justification)
+        // Oracle `validateBashArgs` normalization (bash only — pwsh validates
+        // the raw justification): a blank orphan justification is treated as
+        // absent before the pairing checks, so it neither errors nor forces one.
+        let validation_justification = if kind == ShellToolKind::Bash
+            && requested_mode.is_none()
+            && justification.is_some_and(|text| javascript_trim(text).is_empty())
+        {
+            None
+        } else {
+            justification
+        };
+        validate_escalation_args(requested_mode, validation_justification)
             .map_err(harness_from_sandbox_error)?;
     }
     if let Some(requested) = requested_mode {
@@ -2114,8 +2177,26 @@ fn shell_tool_definition(
     jobs: Option<Arc<JobsService>>,
     tool_config: ShellToolConfig,
 ) -> Result<ToolDefinition, HarnessError> {
-    let parameters = shell_parameters(kind);
+    let bash_background =
+        kind == ShellToolKind::Bash && tool_config.enable_run_in_background && jobs.is_some();
+    let parameters = shell_parameters(kind, bash_background && tool_config.promote_on_timeout);
     let parameter_validation = Value::Object(parameters.clone());
+    let parameters = if kind == ShellToolKind::Bash {
+        let mut properties = parameters["properties"]
+            .as_object()
+            .expect("shell properties")
+            .clone();
+        if !bash_background {
+            properties.remove("run_in_background");
+        }
+        Map::from_iter([
+            ("type".into(), parameters["type"].clone()),
+            ("properties".into(), Value::Object(properties)),
+            ("required".into(), parameters["required"].clone()),
+        ])
+    } else {
+        parameters
+    };
     let execute = Arc::new(
         move |args: Value,
               exec: ToolRunContext|
@@ -2196,6 +2277,10 @@ impl Plugin for ShellToolPlugin {
             .ok_or_else(|| anyhow!("{}: missing required service shellEnv", self.name()))?;
         let services = ctx.weak_services();
         let jobs = ctx.get::<JobsService>("jobs");
+        let scope = ctx
+            .get::<dsh_core_scope::units::u041a::ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE)
+            .as_deref()
+            .copied();
         if let Some(system_prompt) = ctx.get::<SystemPrompt>("systemPrompt") {
             let (order, text) = match self.kind {
                 ShellToolKind::Bash => (
@@ -2214,7 +2299,7 @@ impl Plugin for ShellToolPlugin {
                 self.kind.tool_name()
             ));
             system_prompt
-                .section(ctx, None, section)
+                .section(ctx, scope, section)
                 .map_err(|error| anyhow!(error.to_string()))?;
         }
         let definition = shell_tool_definition(
@@ -2228,7 +2313,7 @@ impl Plugin for ShellToolPlugin {
         )
         .map_err(|error| anyhow!(error.to_string()))?;
         let registration = tools
-            .register(Arc::new(definition))
+            .register_in_context(ctx, Arc::new(definition))
             .map_err(|error| anyhow!(error.to_string()))?;
         ctx.effect(move || async move {
             drop(registration);

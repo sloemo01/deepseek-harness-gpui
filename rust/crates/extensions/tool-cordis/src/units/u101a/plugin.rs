@@ -140,6 +140,30 @@ impl ToolCordisPlugin {
     pub const fn new() -> Self {
         Self
     }
+
+    pub async fn apply_with_tools(&self, ctx: &Context, tools: &CordisToolsHandle) -> Result<()> {
+        let inspect = ctx
+            .get::<CordisInspectHandle>("cordisInspect")
+            .ok_or_else(|| {
+                anyhow!("{SESSION_PLUGIN_NAME} requires injected service cordisInspect")
+            })?;
+        self.apply_with_services(ctx, tools, &inspect).await
+    }
+
+    pub async fn apply_with_services(
+        &self,
+        ctx: &Context,
+        tools: &CordisToolsHandle,
+        inspect: &CordisInspectHandle,
+    ) -> Result<()> {
+        let registration = tools
+            .register_cordis_inspect(CordisInspectTool::new(inspect.0.clone()))
+            .map_err(|message| anyhow!("{message}"))?;
+        ctx.effect(move || async move {
+            registration.dispose();
+        })?;
+        Ok(())
+    }
 }
 
 impl Default for ToolCordisPlugin {
@@ -158,18 +182,7 @@ impl Plugin for ToolCordisPlugin {
         let tools = ctx
             .get::<CordisToolsHandle>("tools")
             .ok_or_else(|| anyhow!("{SESSION_PLUGIN_NAME} requires injected service tools"))?;
-        let inspect = ctx
-            .get::<CordisInspectHandle>("cordisInspect")
-            .ok_or_else(|| {
-                anyhow!("{SESSION_PLUGIN_NAME} requires injected service cordisInspect")
-            })?;
-        let registration = tools
-            .register_cordis_inspect(CordisInspectTool::new(inspect.0.clone()))
-            .map_err(|message| anyhow!("{message}"))?;
-        ctx.effect(move || async move {
-            registration.dispose();
-        })?;
-        Ok(())
+        self.apply_with_tools(ctx, &tools).await
     }
 }
 
@@ -246,8 +259,8 @@ mod tests {
             }))
         }
 
-        fn list(&self) -> Vec<CordisInspectProviderView> {
-            vec![]
+        async fn list(&self) -> Result<Vec<CordisInspectProviderView>, InspectQueryFailure> {
+            Ok(vec![])
         }
 
         async fn query(

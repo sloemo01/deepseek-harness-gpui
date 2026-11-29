@@ -501,18 +501,27 @@ impl PiAiAdapter {
             }
             return Err(error);
         }
-        Ok(profile
+        Ok(Self::profile_models(profile))
+    }
+
+    pub fn configured_models(&self, provider: &str) -> Result<Vec<LlmModelInfo>, LlmError> {
+        let snapshot = self.current();
+        Ok(Self::profile_models(self.profile_of(&snapshot, provider)?))
+    }
+
+    fn profile_models(profile: &ResolvedPiAiProviderProfile) -> Vec<LlmModelInfo> {
+        profile
             .models
             .iter()
             .map(|model| LlmModelInfo {
-                provider: provider.into(),
+                provider: profile.provider.clone(),
                 id: model.id.clone(),
                 name: model.name.clone(),
                 description: None,
                 input_modalities: Some(model.input.clone()),
                 badge: None,
             })
-            .collect())
+            .collect()
     }
 
     pub fn model_info(

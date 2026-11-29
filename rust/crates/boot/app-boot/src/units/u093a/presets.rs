@@ -1,8 +1,9 @@
-use super::{NativeFactory, Registry};
+use super::{NativeFactory, Registry, subagent_service::NativeSubagentService};
 use dsh_cordis::{
     Context, Plugin, Runtime,
     js_bridge::{EvalScope, JsBridge},
 };
+use dsh_core_scope::units::u041a::{PRESET_REGISTRATION_SCOPE_SERVICE, ScopeKey};
 use dsh_prelude::{
     anyhow::{Result, anyhow},
     async_trait,
@@ -15,23 +16,7 @@ use dsh_preset_agent_preset_registry::units::u103b::{
 use dsh_preset_persona::units::u103b as persona;
 use std::sync::Arc;
 
-pub(crate) const PRESET_ROUTING_SCOPE_SERVICE: &str = "agentPresetRoutingScope";
-
-/// Semantic scope identity of the preset runtime currently activating a row.
-/// Cordis allocation keys are runtime-local, so rooted preset runtimes cannot
-/// use them for cross-runtime routing; this value is minted in the same
-/// process-wide key space as agent execution scopes.
-pub(crate) struct PresetRoutingScope {
-    key: u64,
-}
-
-impl PresetRoutingScope {
-    pub(crate) fn key(&self) -> u64 {
-        self.key
-    }
-}
-
-struct PresetRoutingScopeProvider(u64);
+struct PresetRoutingScopeProvider(ScopeKey);
 
 #[async_trait]
 impl Plugin for PresetRoutingScopeProvider {
@@ -40,10 +25,7 @@ impl Plugin for PresetRoutingScopeProvider {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
-        ctx.provide(
-            PRESET_ROUTING_SCOPE_SERVICE,
-            Arc::new(PresetRoutingScope { key: self.0 }),
-        )?;
+        ctx.provide(PRESET_REGISTRATION_SCOPE_SERVICE, Arc::new(self.0))?;
         Ok(())
     }
 }
@@ -53,6 +35,10 @@ struct PresetRegistryFactory(Arc<dyn PresetMounter>);
 impl NativeFactory for PresetRegistryFactory {
     fn required_services(&self) -> &[String] {
         &[]
+    }
+
+    fn supports_live_config(&self) -> bool {
+        true
     }
 
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
@@ -277,14 +263,22 @@ impl PresetMounter for LoaderPresetMounter {
         definition: &presets::Definition,
     ) -> Result<Arc<dyn presets::MountedPreset>> {
         let snapshot = ServiceSnapshotProvider(ctx.erased_service_snapshot());
-        let routing_key = dsh_core_scope::units::u041a::ScopeKey::new().id();
-        let routing_provider = PresetRoutingScopeProvider(routing_key);
+        let scope = ScopeKey::new();
+        let routing_key = scope.id();
+        let routing_provider = PresetRoutingScopeProvider(scope);
         let rows = prepare_preset_entries(&definition.id, &definition.plugins)?;
+        let mut scope = self
+            .base_scope
+            .clone()
+            .with_service(PRESET_REGISTRATION_SCOPE_SERVICE, Value::from(routing_key));
+        if let Some(service) = ctx.get::<NativeSubagentService>("subagents.runtime") {
+            scope = scope.with_service("subagentSnapshot", service.mirror_snapshot());
+        }
         let booted = dsh_vendor_loader::units::u101b::activate_scoped_with(
             rows,
             &self.registry,
             self.bridge.clone(),
-            self.base_scope.clone(),
+            scope,
             &[],
             &[&routing_provider, &snapshot],
         )

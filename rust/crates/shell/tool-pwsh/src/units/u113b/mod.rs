@@ -46,31 +46,59 @@ pub struct AdvertisedArgs {
     pub background: bool,
 }
 
+/// JavaScript `trim` whitespace: the exact Unicode set `String.prototype.trim`
+/// strips, which excludes characters Rust's `char::is_whitespace` treats as
+/// whitespace (such as NEL U+0085).
+fn is_javascript_trim_whitespace(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n'
+            | '\u{000b}'
+            | '\u{000c}'
+            | '\r'
+            | '\u{0020}'
+            | '\u{00a0}'
+            | '\u{1680}'
+            | '\u{2000}'
+            ..='\u{200a}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{202f}'
+                | '\u{205f}'
+                | '\u{3000}'
+                | '\u{feff}'
+    )
+}
+
+fn javascript_trim(value: &str) -> &str {
+    value.trim_matches(is_javascript_trim_whitespace)
+}
+
+/// Oracle `validateEscalationArgs` from `@deepseek-ai/dsh-sandbox`: pairing
+/// checks a tool schema cannot express. Fails fast on the first violation
+/// with the oracle's exact message; the mode VALUE is never validated here —
+/// an unsupported or not-wider target is the execution-time strict-widening
+/// failure (`SANDBOX_ESCALATION_INVALID_ARGUMENT`) inside `approveEscalation`.
 pub fn validate_escalation_args(
     permissions: Option<&str>,
     justification: Option<&str>,
 ) -> Result<(), ToolArgsError> {
-    let mut errors = Vec::new();
-    let known = matches!(
-        permissions,
-        None | Some("read-only") | Some("workspace-write") | Some("danger-full-access")
-    );
-    if !known {
-        errors.push(format!("invalid sandbox_permissions: expected read-only, workspace-write, or danger-full-access, got {:?}", permissions.unwrap_or("")));
+    if permissions.is_some() && justification.is_none() {
+        return Err(invalid(
+            "invalid escalation: sandbox_permissions requires a justification",
+        ));
     }
-    if permissions.is_some() && justification.is_none_or(|text| text.trim().is_empty()) {
-        errors.push(
-            "justification is required when sandbox_permissions requests a wider mode".into(),
-        );
+    if justification.is_some() && permissions.is_none() {
+        return Err(invalid(
+            "invalid escalation: justification is only valid together with sandbox_permissions",
+        ));
     }
-    if permissions.is_none() && justification.is_some_and(|text| !text.trim().is_empty()) {
-        errors.push("justification requires sandbox_permissions".into());
+    if justification.is_some_and(|text| javascript_trim(text).is_empty()) {
+        return Err(invalid(
+            "invalid justification: expected a non-empty sentence",
+        ));
     }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(ToolArgsError(errors))
-    }
+    Ok(())
 }
 
 pub fn validate_args(
@@ -96,7 +124,7 @@ pub fn validate_args(
             || args
                 .justification
                 .as_deref()
-                .is_some_and(|text| !text.trim().is_empty()))
+                .is_some_and(|text| !javascript_trim(text).is_empty()))
     {
         return Err(invalid(
             "sandbox_permissions and justification are not available in this composition (no sandboxing executor to escalate)",
@@ -107,20 +135,15 @@ pub fn validate_args(
             "run_in_background is disabled for this deployment (enableRunInBackground: false)",
         ));
     }
-    if args.sandbox_permissions.as_deref() == effective_mode {
-        return Ok(());
-    }
-    let justification = if args.sandbox_permissions.is_none()
-        && args
-            .justification
-            .as_deref()
-            .is_some_and(|text| text.trim().is_empty())
-    {
-        None
-    } else {
-        args.justification.as_deref()
-    };
-    validate_escalation_args(args.sandbox_permissions.as_deref(), justification)
+    // Oracle `validatePwshArgs` validates the escalation pairing directly:
+    // unlike tool-bash it has NO effective-mode exemption and no blank-orphan
+    // justification normalization, so a repeated mode still requires a
+    // justification and a blank orphan justification is rejected.
+    let _ = effective_mode;
+    validate_escalation_args(
+        args.sandbox_permissions.as_deref(),
+        args.justification.as_deref(),
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -169,7 +192,7 @@ pub fn sandbox_denial_marker(mode: &str) -> String {
 
 pub fn escalation_hint_marker(subject: &str) -> String {
     format!(
-        "[sandbox escalation available: retry this exact {subject} once with sandbox_permissions set to a wider mode and a justification if the user approves]"
+        "[sandbox: escalation available — retry this exact {subject} once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
     )
 }
 
@@ -513,6 +536,72 @@ mod tests {
                 body: "body[exit code: 3]".into(),
                 exit_code: 0
             }
+        );
+    }
+
+    fn args_with(permissions: Option<&str>, justification: Option<&str>) -> ShellToolArgs {
+        ShellToolArgs {
+            command: "Write-Output ok".into(),
+            description: "Print ok".into(),
+            timeout_ms: None,
+            workdir: None,
+            run_in_background: false,
+            sandbox_permissions: permissions.map(str::to_owned),
+            justification: justification.map(str::to_owned),
+        }
+    }
+
+    const ADVERTISED: AdvertisedArgs = AdvertisedArgs {
+        escalation: true,
+        background: true,
+    };
+
+    /// Oracle matrix for `validatePwshArgs` escalation scoping. Unlike
+    /// tool-bash, pwsh has NO effective-mode exemption and no blank-orphan
+    /// normalization: pairing validation always runs on the raw arguments.
+    #[test]
+    fn escalation_validation_matches_the_oracle_matrix() {
+        // Repeating the effective mode still requires a justification.
+        let error = validate_args(
+            &args_with(Some("workspace-write"), None),
+            Some("workspace-write"),
+            ADVERTISED,
+        )
+        .expect_err("pwsh has no effective-mode exemption");
+        assert_eq!(
+            error.0[0],
+            "invalid escalation: sandbox_permissions requires a justification"
+        );
+        // A blank orphan justification is rejected, not normalized away.
+        let error = validate_args(
+            &args_with(None, Some("   ")),
+            Some("workspace-write"),
+            ADVERTISED,
+        )
+        .expect_err("pwsh does not normalize a blank orphan justification");
+        assert_eq!(
+            error.0[0],
+            "invalid escalation: justification is only valid together with sandbox_permissions"
+        );
+        // Unknown mode values pass argument validation (execution-time width check).
+        assert!(
+            validate_args(
+                &args_with(Some("nonsense-mode"), Some("reason")),
+                Some("workspace-write"),
+                ADVERTISED
+            )
+            .is_ok()
+        );
+        // A blank justification paired with permissions hits the sentence rule.
+        let error = validate_args(
+            &args_with(Some("danger-full-access"), Some("  ")),
+            Some("workspace-write"),
+            ADVERTISED,
+        )
+        .expect_err("blank justification");
+        assert_eq!(
+            error.0[0],
+            "invalid justification: expected a non-empty sentence"
         );
     }
 

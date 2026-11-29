@@ -24,6 +24,8 @@ use super::u022b::{
 pub mod js_mirror;
 pub mod json_schema;
 
+pub use dsh_core_scope::units::u041a::PRESET_REGISTRATION_SCOPE_SERVICE as TOOL_REGISTRATION_SCOPE_SERVICE;
+
 pub use json_schema::{
     JsonSchemaError, UNSUPPORTED_SCHEMA, assert_object_json_schema, assert_supported_json_schema,
     validate_json_schema_value,
@@ -75,8 +77,8 @@ impl RegistryState {
         true
     }
 
-    fn get(&self, name: &str, scope: Option<ScopeKey>) -> Option<Arc<ToolDefinition>> {
-        if let Some(scope) = scope {
+    fn get(&self, name: &str, chain: &[ScopeKey]) -> Option<Arc<ToolDefinition>> {
+        for &scope in chain {
             let scoped = RegistrationKey {
                 scope: Some(scope),
                 name: name.to_owned(),
@@ -93,7 +95,7 @@ impl RegistryState {
             .cloned()
     }
 
-    fn visible(&self, scope: Option<ScopeKey>) -> Vec<Arc<ToolDefinition>> {
+    fn visible(&self, chain: &[ScopeKey]) -> Vec<Arc<ToolDefinition>> {
         let mut visible = HashMap::<String, Arc<ToolDefinition>>::new();
         let mut order = Vec::<String>::new();
         for key in &self.order {
@@ -106,9 +108,9 @@ impl RegistryState {
                 visible.insert(key.name.clone(), definition.clone());
             }
         }
-        if scope.is_some() {
+        for &scope in chain.iter().rev() {
             for key in &self.order {
-                if key.scope == scope
+                if key.scope == Some(scope)
                     && let Some(definition) = self.entries.get(key)
                 {
                     if !visible.contains_key(&key.name) {
@@ -191,6 +193,7 @@ impl std::fmt::Debug for ToolRegistration {
 
 struct RegistryExecutionSource {
     state: Arc<RwLock<RegistryState>>,
+    scope_graph: ScopeGraph,
 }
 
 impl ToolExecutionSource for RegistryExecutionSource {
@@ -204,10 +207,11 @@ impl ToolExecutionSource for RegistryExecutionSource {
         if let Some(tool_set) = tool_set {
             return tool_set.get_for(name, scope.as_ref());
         }
+        let chain = self.scope_graph.scope_chain_of(scope);
         self.state
             .read()
             .expect("tool registry lock poisoned")
-            .get(name, scope)
+            .get(name, &chain)
     }
 }
 
@@ -264,6 +268,8 @@ pub struct ToolRegistry {
     scope_graph: ScopeGraph,
     root_executor: Arc<RwLock<Option<Arc<ExecutorRecord>>>>,
     scoped_executors: Arc<RwLock<HashMap<ScopeKey, Arc<ExecutorRecord>>>>,
+    mirrored_event_handler: Arc<RwLock<Option<js_mirror::ToolEventHandler>>>,
+    mirrored_file_intent: Arc<RwLock<Option<js_mirror::FileIntentHandler>>>,
 }
 
 impl Default for ToolRegistry {
@@ -273,6 +279,17 @@ impl Default for ToolRegistry {
 }
 
 impl ToolRegistry {
+    pub fn register_in_context(
+        &self,
+        ctx: &dsh_cordis::Context,
+        definition: Arc<ToolDefinition>,
+    ) -> Result<ToolRegistration, HarnessError> {
+        match ctx.get::<ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE) {
+            Some(scope) => self.register_scoped(*scope, definition),
+            None => self.register(definition),
+        }
+    }
+
     pub fn new() -> Self {
         Self::with_scope_graph(ScopeGraph::new())
     }
@@ -287,12 +304,29 @@ impl ToolRegistry {
             scope_graph,
             root_executor: Arc::new(RwLock::new(None)),
             scoped_executors: Arc::new(RwLock::new(HashMap::new())),
+            mirrored_event_handler: Arc::new(RwLock::new(None)),
+            mirrored_file_intent: Arc::new(RwLock::new(None)),
         }
     }
 
     /// The scope graph backing scoped executor selection.
     pub fn scope_graph(&self) -> ScopeGraph {
         self.scope_graph.clone()
+    }
+
+    /// Install the application owner of Host events raised by mirrored tools.
+    pub fn install_mirrored_event_handler(&self, handler: js_mirror::ToolEventHandler) {
+        *self
+            .mirrored_event_handler
+            .write()
+            .expect("tool event handler lock poisoned") = Some(handler);
+    }
+
+    pub fn install_mirrored_file_intent_handler(&self, handler: js_mirror::FileIntentHandler) {
+        *self
+            .mirrored_file_intent
+            .write()
+            .expect("file intent handler lock poisoned") = Some(handler);
     }
 
     /// Observe every authoritative final result from pipelines constructed by
@@ -354,20 +388,22 @@ impl ToolRegistry {
         })
     }
 
-    /// Read the currently visible definition for one exact scope.
+    /// Read the nearest visible definition, then fall back to the global layer.
     pub fn get(&self, name: &str, scope: Option<ScopeKey>) -> Option<Arc<ToolDefinition>> {
+        let chain = self.scope_graph.scope_chain_of(scope);
         self.state
             .read()
             .expect("tool registry lock poisoned")
-            .get(name, scope)
+            .get(name, &chain)
     }
 
-    /// The visible definitions for one exact scope, with scoped shadowing applied.
+    /// The visible definitions across the scope chain, with scoped shadowing applied.
     pub fn definitions(&self, scope: Option<ScopeKey>) -> Vec<Arc<ToolDefinition>> {
+        let chain = self.scope_graph.scope_chain_of(scope);
         self.state
             .read()
             .expect("tool registry lock poisoned")
-            .visible(scope)
+            .visible(&chain)
     }
 
     /// Model-facing schemas for the visible definitions, already stripped of
@@ -398,6 +434,7 @@ impl ToolRegistry {
             ResolvedToolSet::empty(),
             Arc::new(RegistryExecutionSource {
                 state: self.state.clone(),
+                scope_graph: self.scope_graph.clone(),
             }),
         );
         pipeline.use_result_observers(self.result_observers.clone());
@@ -474,12 +511,13 @@ impl ToolRegistry {
         scope: Option<ScopeKey>,
     ) -> Result<Arc<dyn ToolExecutor>, HarnessError> {
         let record = if scope.is_some() {
+            let chain = self.scope_graph.scope_chain_of(scope);
             let scoped = self
                 .scoped_executors
                 .read()
                 .expect("scoped executor lock poisoned");
             let mut found = None;
-            for key in self.scope_graph.scope_chain_of(scope) {
+            for key in chain {
                 if let Some(record) = scoped.get(&key) {
                     found = Some(record.clone());
                     break;
@@ -669,5 +707,46 @@ mod tests {
             dsh_prelude::serde_json::to_value(&result.content).expect("serialize content"),
             json!([{ "type": "text", "text": "hello" }])
         );
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn preset_parent_routes_schema_admission_and_execution() {
+        let registry = ToolRegistry::new();
+        let agent = agent("scoped-preset-agent");
+        let scope = Some(agent.scope_key());
+        let preset = ScopeKey::new();
+        let graph = registry.scope_graph();
+        let binding = graph
+            .bind_dynamic_scope_parent(agent.scope_key(), Arc::new(move || Some(preset)))
+            .unwrap();
+        let _registration = registry
+            .register_scoped(preset, echo_definition())
+            .expect("register");
+        assert!(registry.schemas(None).is_empty());
+        assert_eq!(registry.schemas(scope)[0].name, "echo");
+        assert!(registry.get("echo", scope).is_some());
+        let admission = registry.resolve_for_agent(&agent);
+        let pipeline = registry.execution_pipeline();
+        let mut input = ToolExecutionInput::root(
+            "preset-echo",
+            "echo",
+            json!({ "text": "routed" }),
+            ToolSignal::new(),
+        );
+        input.agent = Some(agent);
+        for snapshot in [None, Some(admission)] {
+            input.tool_set = snapshot;
+            let ScheduledToolPreparation::Dispatch { exec } = pipeline.prepare(input.clone()).await
+            else {
+                panic!("expected dispatch through preset parent");
+            };
+            let outcome = pipeline.dispatch(exec.clone()).await;
+            assert_eq!(
+                pipeline.complete(exec, outcome).await.value,
+                Some(json!("routed"))
+            );
+        }
+        drop(binding);
+        assert!(registry.schemas(scope).is_empty());
     }
 }

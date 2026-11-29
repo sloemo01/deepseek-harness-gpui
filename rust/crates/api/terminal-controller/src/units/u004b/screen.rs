@@ -4,7 +4,9 @@
 //! contract natively: carriage-return rewrites, wrapping and wide-cell occupancy, scrollback trimming, cursor
 //! movement, erasure, insertion/deletion, scroll regions and alternate-screen switching.
 
-use super::types::{TerminalScreenMarkLines, TerminalScreenPage, TerminalScreenRequest};
+use super::types::{
+    TerminalScreenMarkLines, TerminalScreenPage, TerminalScreenRequest, TerminalStyledScreen,
+};
 
 /// Whether a buffer is the normal scrollback buffer or the alternate application buffer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -409,6 +411,22 @@ impl TerminalEmulator {
         }
     }
 
+    /// Release retained screen storage at terminal close. Rust drops memory
+    /// automatically, but marks and attachments can retain the shared terminal
+    /// state after process close; truncation here provides the xterm dispose
+    /// oracle's resource-release guarantee instead of keeping bounded scrollback
+    /// alive for those external references.
+    pub fn dispose(&mut self) {
+        self.normal.rows = Vec::new();
+        self.alternate.rows = Vec::new();
+        self.normal.rows.shrink_to_fit();
+        self.alternate.rows.shrink_to_fit();
+        self.normal.origin = 0;
+        self.alternate.origin = 0;
+        self.parser = ParserState::Ground;
+        self.saved_cursor = None;
+    }
+
     /// Write decoded terminal output. The parser is incremental; incomplete sequences remain pending.
     pub fn write(&mut self, data: &str) {
         for character in data.chars() {
@@ -426,6 +444,40 @@ impl TerminalEmulator {
             return String::new();
         }
         render_lines(&buffer, 0, end as usize + 1).join("\r\n")
+    }
+
+    /// Project the complete bounded active buffer for attachment recovery.
+    ///
+    /// Rows are dense scrollback-then-viewport storage. The projection clones at most
+    /// `(scrollback + rows) * cols` cells for the requesting attachment and does not retain
+    /// that copy after the snapshot frame is consumed. The native parser does not yet model
+    /// SGR or cursor visibility; those wire fields therefore carry their honest defaults.
+    pub fn styled_screen(&self) -> TerminalStyledScreen {
+        let state = self.state();
+        let viewport_start = state.rows.len().saturating_sub(self.rows);
+        TerminalStyledScreen {
+            rows: state
+                .rows
+                .iter()
+                .map(|row| super::types::TerminalRow {
+                    cells: row
+                        .cells
+                        .iter()
+                        .map(|cell| super::types::TerminalCell {
+                            text: cell.text.clone(),
+                            width: cell.width,
+                            continuation: cell.continuation,
+                            style: Default::default(),
+                        })
+                        .collect(),
+                    wrapped: row.wrapped,
+                })
+                .collect(),
+            scrollback_len: viewport_start,
+            cursor_row: viewport_start + state.cursor_y,
+            cursor_col: state.cursor_x,
+            cursor_hidden: false,
+        }
     }
 
     /// Render a page from the active buffer as applied so far.
@@ -1133,5 +1185,42 @@ mod tests {
         let buffer = terminal.buffer();
         let end = last_content_row(&buffer) as usize + 1;
         assert_eq!(render_lines(&buffer, 0, end), vec!["full screen app"]);
+    }
+
+    #[test]
+    fn styled_recovery_projects_bounded_scrollback_then_viewport_rows() {
+        let mut terminal = TerminalEmulator::new(10, 3, 2);
+        for line in ["one", "two", "three", "four", "five", "six", "seven"] {
+            terminal.write(line);
+            terminal.write("\r\n");
+        }
+        let screen = terminal.styled_screen();
+        assert_eq!(screen.rows.len(), 5);
+        assert_eq!(screen.scrollback_len, 2);
+        assert_eq!(screen.cursor_row, 4);
+        let text = screen
+            .rows
+            .iter()
+            .map(|row| {
+                row.cells
+                    .iter()
+                    .filter(|cell| !cell.continuation)
+                    .map(|cell| cell.text.as_str())
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            text.contains("five"),
+            "newest rows survived trimming: {text}"
+        );
+        assert!(
+            text.contains("seven"),
+            "cursor row survived trimming: {text}"
+        );
+        assert!(
+            !text.contains("one"),
+            "oldest row exceeded the row bound: {text}"
+        );
     }
 }

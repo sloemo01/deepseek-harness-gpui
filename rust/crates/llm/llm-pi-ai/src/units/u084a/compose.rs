@@ -291,6 +291,29 @@ impl CanonicalAdapter for CanonicalPiAiAdapter {
             .collect()
     }
 
+    fn configured_models(
+        &self,
+        provider: &str,
+    ) -> Result<Vec<canonical_types::LlmModelInfo>, canonical_runtime::LlmError> {
+        let models = self
+            .adapter
+            .configured_models(provider)
+            .map_err(canonical_error)?;
+        models
+            .into_iter()
+            .map(|model| {
+                serde_json::to_value(model)
+                    .ok()
+                    .and_then(|value| serde_json::from_value(value).ok())
+                    .ok_or_else(|| {
+                        canonical_conversion_error(
+                            "pi-ai model metadata could not enter the canonical LLM plane",
+                        )
+                    })
+            })
+            .collect()
+    }
+
     async fn resolve_model(
         &self,
         provider: &str,

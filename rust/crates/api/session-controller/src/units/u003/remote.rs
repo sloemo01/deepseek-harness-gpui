@@ -134,6 +134,11 @@ pub trait SessionNamespace: Send + Sync {
         signal: Option<CancelToken>,
     ) -> RemoteResult<SessionSearchValue>;
     async fn create(&self, request: SessionCreateRequest) -> RemoteResult<SessionCreateValue>;
+    async fn model_catalog(&self) -> RemoteResult<ModelCatalog>;
+    async fn select_model(
+        &self,
+        request: SessionSelectModelRequest,
+    ) -> RemoteResult<SessionSelectModelValue>;
     async fn fork(&self, request: SessionForkRequest) -> RemoteResult<SessionForkValue>;
     async fn projections(
         &self,

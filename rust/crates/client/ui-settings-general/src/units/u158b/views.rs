@@ -1,13 +1,14 @@
 //! GPUI presentations for Desktop updates, channel feedback, the current
 //! version row, and the Host release-change prompt.
 
-use std::collections::BTreeMap;
+use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 
 use dsh_ui_prelude::gpui::{
-    AnyElement, App, Div, FocusHandle, FontWeight, MouseButton, ScrollHandle, Stateful, Window,
-    prelude::*,
+    AnyElement, App, Bounds, DispatchPhase, Div, FocusHandle, FontWeight, HitboxBehavior,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollHandle, Stateful,
+    Window, canvas, fill, prelude::*,
 };
-use dsh_ui_prelude::metrics::radius;
+use dsh_ui_prelude::metrics::{radius, scrollbar};
 use dsh_ui_prelude::{ActiveTheme, Elevation, Locale, Platform, components, div, icon, px};
 
 use super::composition::SettingsSectionRegistry;
@@ -730,6 +731,8 @@ pub struct SettingsPanelFocus {
     pub panel: FocusHandle,
     pub title: FocusHandle,
     pub nav: BTreeMap<String, FocusHandle>,
+    last_nav_focus: Option<FocusHandle>,
+    options_drag: Rc<Cell<Option<Pixels>>>,
 }
 
 impl SettingsPanelFocus {
@@ -738,6 +741,8 @@ impl SettingsPanelFocus {
             panel: cx.focus_handle().tab_stop(false),
             title: cx.focus_handle().tab_stop(false),
             nav: BTreeMap::new(),
+            last_nav_focus: None,
+            options_drag: Rc::default(),
         }
     }
 
@@ -758,6 +763,31 @@ impl SettingsPanelFocus {
         active
             .and_then(|id| self.nav.get(id))
             .unwrap_or(&self.title)
+    }
+
+    pub fn scroll_to_new_focus(
+        &mut self,
+        rows: &[SettingsSectionRow],
+        scroll: &ScrollHandle,
+        window: &Window,
+    ) {
+        let focused = rows.iter().enumerate().find_map(|(index, row)| {
+            self.nav
+                .get(&row.id)
+                .filter(|handle| handle.is_focused(window))
+                .map(|handle| (index, handle.clone()))
+        });
+        if let Some((index, handle)) = &focused
+            && self.last_nav_focus.as_ref() != Some(handle)
+        {
+            scroll.scroll_to_item(*index);
+        }
+        self.last_nav_focus = focused.map(|(_, handle)| handle);
+    }
+
+    pub fn reset_interaction(&mut self) {
+        self.last_nav_focus = None;
+        self.options_drag.set(None);
     }
 
     pub fn traversal_focus(&self, rows: &[SettingsSectionRow]) -> &FocusHandle {
@@ -829,6 +859,93 @@ fn nav_scroller(scroller: Stateful<Div>, handle: &ScrollHandle, compact: bool) -
     }
 }
 
+fn settings_thumb_travel(height: Pixels, max: Pixels) -> Pixels {
+    height * (1.0 - (height / (height + max)).clamp(0.05, 1.0))
+}
+
+fn settings_thumb_drag_offset(position: Pixels, travel: Pixels, max: Pixels) -> Pixels {
+    -max * (position / travel).clamp(0.0, 1.0)
+}
+
+fn settings_options_scrollbar(
+    handle: &ScrollHandle,
+    drag: Rc<Cell<Option<Pixels>>>,
+    cx: &App,
+) -> impl IntoElement {
+    let scroll = handle.clone();
+    let color = cx.theme().scrollbar_thumb(Elevation::L2, false);
+    let hover = cx.theme().scrollbar_thumb(Elevation::L2, true);
+    canvas(
+        move |mut track, window, _| {
+            let max = scroll.max_offset().height;
+            if max <= px(0.5) || track.size.height <= px(0.0) {
+                drag.set(None);
+                return None;
+            }
+            let travel = settings_thumb_travel(track.size.height, max);
+            track.origin.y += travel * (-scroll.offset().y / max).clamp(0.0, 1.0);
+            track.size.height -= travel;
+            let thumb = window.insert_hitbox(track, HitboxBehavior::BlockMouseExceptScroll);
+            Some((thumb, travel, max, scroll, drag))
+        },
+        move |track: Bounds<Pixels>, state, window, _| {
+            let Some((thumb, travel, max, scroll, drag)) = state else {
+                return;
+            };
+            let active = thumb.is_hovered(window) || drag.get().is_some();
+            window.paint_quad(
+                fill(thumb.bounds, if active { hover } else { color })
+                    .corner_radii(px(scrollbar::WIDTH)),
+            );
+            let start = drag.clone();
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase == DispatchPhase::Bubble
+                    && event.button == MouseButton::Left
+                    && thumb.is_hovered(window)
+                {
+                    start.set(Some(event.position.y - thumb.bounds.top()));
+                    cx.stop_propagation();
+                    window.refresh();
+                }
+            });
+            let dragging = drag.clone();
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                if phase == DispatchPhase::Capture
+                    && let Some(grab) = dragging.get()
+                {
+                    if event.pressed_button == Some(MouseButton::Left) && travel > px(0.0) {
+                        let mut offset = scroll.offset();
+                        offset.y = settings_thumb_drag_offset(
+                            event.position.y - track.top() - grab,
+                            travel,
+                            max,
+                        );
+                        scroll.set_offset(offset);
+                        cx.stop_propagation();
+                    } else {
+                        dragging.set(None);
+                    }
+                    window.refresh();
+                }
+            });
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                if phase == DispatchPhase::Capture
+                    && event.button == MouseButton::Left
+                    && drag.take().is_some()
+                {
+                    cx.stop_propagation();
+                    window.refresh();
+                }
+            });
+        },
+    )
+    .absolute()
+    .top_0()
+    .bottom_0()
+    .right_0()
+    .w(px(scrollbar::WIDTH))
+}
+
 /// Render the responsive settings dialog shell. GPUI does not yet expose ARIA
 /// role primitives; the shell therefore implements the complete keyboard focus
 /// lifetime explicitly and keeps the visually hidden close label in the tree
@@ -874,9 +991,6 @@ pub fn render_settings_panel(
         .when(!compact, |d| d.flex_col());
     for (idx, row) in rows.iter().enumerate() {
         let is_active = active == Some(row.id.as_str());
-        if is_active {
-            nav_scroll.scroll_to_item(idx);
-        }
         let cell = div()
             .flex()
             .items_center()
@@ -1054,13 +1168,28 @@ pub fn render_settings_panel(
         .min_h_0()
         .when(compact, |d| d.px(px(16.0)).pb(px(24.0)))
         .when(!compact, |d| d.px(px(24.0)).pb(px(24.0)))
-        .child(components::scroll_area(
-            "settings-options-scroll",
-            options_scroll,
-            Elevation::L2,
-            active_section_body,
-            cx,
-        ));
+        .child(
+            div()
+                .relative()
+                .flex()
+                .flex_col()
+                .size_full()
+                .child(
+                    div()
+                        .id("settings-options-scroll")
+                        .flex()
+                        .flex_col()
+                        .size_full()
+                        .overflow_y_scroll()
+                        .track_scroll(options_scroll)
+                        .child(div().flex_none().child(active_section_body)),
+                )
+                .child(settings_options_scrollbar(
+                    options_scroll,
+                    focus.options_drag.clone(),
+                    cx,
+                )),
+        );
 
     let panel_body = if compact {
         div()
@@ -1233,6 +1362,22 @@ mod tests {
         assert!(!uses_compact_panel(768.0, Platform::Linux));
         assert!(!uses_compact_panel(390.0, Platform::MacOs));
         assert!(!uses_compact_panel(390.0, Platform::Windows));
+    }
+
+    #[test]
+    fn settings_thumb_drag_reaches_both_scroll_boundaries() {
+        let max = px(600.0);
+        let travel = settings_thumb_travel(px(200.0), max);
+        assert_eq!(travel, px(150.0));
+        assert_eq!(settings_thumb_drag_offset(px(-5.0), travel, max), px(0.0));
+        assert_eq!(
+            settings_thumb_drag_offset(travel * 0.5, travel, max),
+            px(-300.0)
+        );
+        assert_eq!(
+            settings_thumb_drag_offset(travel + px(5.0), travel, max),
+            -max
+        );
     }
 
     #[test]

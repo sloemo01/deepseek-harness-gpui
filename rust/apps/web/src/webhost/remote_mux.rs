@@ -193,6 +193,7 @@ mod tests {
 #[cfg(test)]
 mod integration_tests {
     use crate::webhost::admission::AdmissionController;
+    use crate::webhost::remote_events::{ForwardedRemoteEvents, activate_forwarded_remote_events};
     use crate::webhost::{WebHostConfig, WebHostState, serve_until};
     use dsh_api_gateway::units::u001::gateway::TypertGatewayDispatcher;
     use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
@@ -214,6 +215,7 @@ mod integration_tests {
         String,
         tokio::sync::oneshot::Sender<()>,
         tokio::task::JoinHandle<std::io::Result<()>>,
+        ForwardedRemoteEvents,
     ) {
         let config = WebHostConfig::ephemeral();
         let credentials = InMemoryCredentialProvider::default();
@@ -236,14 +238,16 @@ mod integration_tests {
             TypertGatewayDispatcher::new(),
             RemoteEventBroker::new(None),
         ));
-        let state = WebHostState::with_admission(config, Some(gateway), Some(admission)).unwrap();
+        let state =
+            WebHostState::with_admission(config, Some(gateway.clone()), Some(admission)).unwrap();
+        let forwarded_events = activate_forwarded_remote_events(gateway).await.unwrap();
         let server_state = state.clone();
         let (stop, stopped) = tokio::sync::oneshot::channel();
         let server = tokio::spawn(serve_until(server_state, async move {
             let _ = stopped.await;
         }));
         let address = state.lifecycle().ready().await.unwrap();
-        (address, token, stop, server)
+        (address, token, stop, server, forwarded_events)
     }
 
     async fn connect_cookie(address: std::net::SocketAddr, token: &str) -> String {
@@ -251,7 +255,7 @@ mod integration_tests {
         socket
             .write_all(
                 format!(
-                    "GET /connect?token={token} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
+                    "GET /connect?token={token}&interactions=answer HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
                 )
                 .as_bytes(),
             )
@@ -289,7 +293,7 @@ mod integration_tests {
 
     #[tokio::test]
     async fn axum_upgrade_carries_canonical_binary_close() {
-        let (address, token, stop, server) = running_host().await;
+        let (address, token, stop, server, forwarded_events) = running_host().await;
         let cookie = connect_cookie(address, &token).await;
         let (mut socket, _) = tokio_tungstenite::connect_async(websocket_request(address, &cookie))
             .await
@@ -319,11 +323,12 @@ mod integration_tests {
         assert_eq!(frame.reason.as_str(), "text messages required");
         let _ = stop.send(());
         server.await.unwrap().unwrap();
+        forwarded_events.shutdown().await;
     }
 
     #[tokio::test]
     async fn wrong_origin_upgrade_is_denied_before_websocket_open() {
-        let (address, token, stop, server) = running_host().await;
+        let (address, token, stop, server, forwarded_events) = running_host().await;
         let cookie = connect_cookie(address, &token).await;
         let mut request = websocket_request(address, &cookie);
         request
@@ -334,5 +339,85 @@ mod integration_tests {
         assert!(text.contains("403"), "{text}");
         let _ = stop.send(());
         server.await.unwrap().unwrap();
+        forwarded_events.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn events_logical_stream_opens_with_a_ready_frame() {
+        let (address, token, stop, server, forwarded_events) = running_host().await;
+        let cookie = connect_cookie(address, &token).await;
+        let (mut socket, _) = tokio_tungstenite::connect_async(websocket_request(address, &cookie))
+            .await
+            .unwrap();
+        socket
+            .send(tungstenite::Message::Text(
+                serde_json::json!({
+                    "type": "open",
+                    "streamId": "events",
+                    "endpoint": "$events",
+                    "payload": { "args": {} },
+                })
+                .to_string()
+                .into(),
+            ))
+            .await
+            .unwrap();
+        let text = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                match socket.next().await {
+                    Some(Ok(tungstenite::Message::Text(text))) => break text,
+                    Some(Ok(tungstenite::Message::Ping(_) | tungstenite::Message::Pong(_))) => {}
+                    other => panic!("unexpected websocket item while opening $events: {other:?}"),
+                }
+            }
+        })
+        .await
+        .unwrap();
+        let frame: serde_json::Value = serde_json::from_str(text.as_str()).unwrap();
+        assert_eq!(frame["type"], "item", "{frame}");
+        assert_eq!(frame["streamId"], "events", "{frame}");
+        assert_eq!(frame["value"]["type"], "ready", "{frame}");
+        assert!(
+            frame["value"]["clientId"]
+                .as_str()
+                .is_some_and(|client_id| !client_id.is_empty()),
+            "{frame}"
+        );
+        assert!(frame.get("error").is_none(), "{frame}");
+
+        forwarded_events
+            .plane()
+            .event::<Vec<serde_json::Value>>("commands/change")
+            .emit(&vec![serde_json::json!({ "revision": 1 })])
+            .unwrap();
+        let text = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                match socket.next().await {
+                    Some(Ok(tungstenite::Message::Text(text))) => break text,
+                    Some(Ok(tungstenite::Message::Ping(_) | tungstenite::Message::Pong(_))) => {}
+                    other => {
+                        panic!("unexpected websocket item while forwarding an event: {other:?}")
+                    }
+                }
+            }
+        })
+        .await
+        .unwrap();
+        let forwarded: serde_json::Value = serde_json::from_str(text.as_str()).unwrap();
+        assert_eq!(forwarded["type"], "item", "{forwarded}");
+        assert_eq!(forwarded["streamId"], "events", "{forwarded}");
+        assert_eq!(forwarded["value"]["type"], "emit", "{forwarded}");
+        assert_eq!(
+            forwarded["value"]["event"], "commands/change",
+            "{forwarded}"
+        );
+        assert_eq!(
+            forwarded["value"]["args"],
+            serde_json::json!([{ "revision": 1 }]),
+            "{forwarded}"
+        );
+        let _ = stop.send(());
+        server.await.unwrap().unwrap();
+        forwarded_events.shutdown().await;
     }
 }

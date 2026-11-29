@@ -579,6 +579,52 @@ mod tests {
     }
 
     #[test]
+    fn sums_multiple_steps_and_preserves_distinct_attributed_routes() {
+        let second_usage = usage();
+        let events = vec![
+            event(1, "turn/start", json!({"turn":1})),
+            event(2, "step/start", json!({"turn":1,"step":1})),
+            message(3),
+            event(4, "step/end", json!({"turn":1,"step":1})),
+            event(5, "step/start", json!({"turn":1,"step":2})),
+            event(
+                6,
+                "assistant/message",
+                json!({
+                    "turn":1,
+                    "step":2,
+                    "stream":[],
+                    "usage":second_usage,
+                    "message":{
+                        "id":"m6","role":"assistant","content":[],
+                        "source":{"kind":"model","provider":"openai","model":"gpt-5"}
+                    }
+                }),
+            ),
+            event(7, "step/end", json!({"turn":1,"step":2})),
+            event(8, "turn/end", json!({"turn":1})),
+        ];
+        let result = derive_turn_token_usage(&events).unwrap();
+        assert_eq!(result.uncached_input_tokens, 200);
+        assert_eq!(result.output_tokens, 40);
+        assert_eq!(result.total_tokens, 340);
+        assert_eq!(result.cache_read_tokens, Some(100));
+        assert_eq!(
+            result.routes.unwrap(),
+            vec![
+                TurnTokenUsageRoute {
+                    provider: "deepseek".into(),
+                    model: "deepseek-chat".into(),
+                },
+                TurnTokenUsageRoute {
+                    provider: "openai".into(),
+                    model: "gpt-5".into(),
+                },
+            ]
+        );
+    }
+
+    #[test]
     fn rejects_integral_count_overflow_and_contradictory_exact_totals() {
         let mut data = message(3).data.clone();
         data["usage"] = json!({

@@ -121,7 +121,7 @@ pub trait CordisInspectFacade: Send + Sync {
     ) -> Result<Box<dyn RegistrationDisposer>, String>;
 
     /// Host providers followed by the mirrored Client providers.
-    fn list(&self) -> Vec<CordisInspectProviderView>;
+    async fn list(&self) -> Result<Vec<CordisInspectProviderView>, InspectQueryFailure>;
 
     /// Execute one provider method on its owning platform, forwarding Agent and
     /// cancellation identity exactly.

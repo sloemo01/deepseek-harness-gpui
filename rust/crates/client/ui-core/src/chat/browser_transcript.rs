@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::chat::format::{RunDurationPart, format_run_duration};
 use crate::chat::locale::{t, t_with};
+use crate::conversation::browser::SessionWireEvent;
 use crate::locale::Locale;
 
 /// Browser transcript rows retained at once. The browser product pages older
@@ -277,6 +278,41 @@ fn event_parts(record: &Value) -> Option<(&Value, &str, f64, i64, &Value)> {
     Some((event, kind, seq, time, data))
 }
 
+pub fn browser_branch_at(
+    events: &[SessionWireEvent],
+    turn: u64,
+    sequence: i64,
+) -> Option<(i64, bool)> {
+    let mut available = true;
+    for event in events.iter().filter(|event| {
+        event.seq > sequence && event.data.get("turn").and_then(Value::as_u64) == Some(turn)
+    }) {
+        match event.event_type.as_str() {
+            "turn/end" => {
+                return Some((
+                    event.seq,
+                    available && turn_reason_kind(&event.data) != BrowserTurnEndKind::Error,
+                ));
+            }
+            "assistant/message" => {
+                let (text, _, _) = content_text(
+                    event
+                        .data
+                        .pointer("/message/content")
+                        .unwrap_or(&Value::Null),
+                );
+                if !text.trim().is_empty() {
+                    return None;
+                }
+                available = false;
+            }
+            "tool/call" | "llm/retry" => available = false,
+            _ => {}
+        }
+    }
+    None
+}
+
 fn cap_text(
     text: impl Into<String>,
     budget: BrowserTranscriptBudget,
@@ -429,6 +465,48 @@ pub fn project_browser_transcript(
                 turn_ends
                     .entry(turn)
                     .or_insert((seq, time, turn_reason_kind(data)));
+                let reason = &data["reason"];
+                let failure = match reason["kind"].as_str() {
+                    Some("error") => {
+                        let error = &reason["error"];
+                        let code = error.get("code").and_then(Value::as_str);
+                        let message = if code == Some("AUTH") {
+                            ""
+                        } else {
+                            error
+                                .get("message")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                        };
+                        Some((code, message))
+                    }
+                    Some("interrupted") => Some((Some("INTERRUPTED"), "")),
+                    Some("aborted")
+                        if reason.pointer("/reason/kind").and_then(Value::as_str)
+                            == Some("hook")
+                            && reason.pointer("/reason/reason").and_then(Value::as_str)
+                                == Some("deepseek-account/signed-out") =>
+                    {
+                        Some((Some("ACCOUNT_SIGNED_OUT"), ""))
+                    }
+                    _ => None,
+                };
+                if let Some((code, message)) = failure {
+                    let text = cap_text(message, budget, &mut projection.truncated_bytes);
+                    push_row(
+                        &mut rows,
+                        BrowserChatRow::Surface(BrowserSurfaceRow {
+                            key: format!("turn-error:{seq}"),
+                            seq,
+                            time_ms: time,
+                            kind: "turn-error".into(),
+                            text,
+                            data: serde_json::json!({ "code": code }),
+                        }),
+                        budget,
+                        &mut projection.dropped_rows,
+                    );
+                }
             }
             "user/message" => {
                 let source_kind = data
@@ -729,6 +807,10 @@ pub fn project_browser_transcript(
         left.seq()
             .partial_cmp(&right.seq())
             .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| {
+                matches!(right, BrowserChatRow::Turn(_))
+                    .cmp(&matches!(left, BrowserChatRow::Turn(_)))
+            })
             .then_with(|| left.key().cmp(right.key()))
     });
     projection.rows = rows;
@@ -858,6 +940,67 @@ mod tests {
             )),
             "Completed in 48s"
         );
+    }
+
+    #[test]
+    fn branch_uses_turn_end_and_failure_replays_from_the_same_boundary() {
+        let records = [
+            event(
+                "assistant/message",
+                1.0,
+                1_000,
+                json!({"turn":1,"message":{"content":[{"type":"text","text":"Opening"}]}}),
+            ),
+            event(
+                "assistant/message",
+                2.0,
+                2_000,
+                json!({"turn":1,"message":{"content":[{"type":"text","text":"Closing"}]}}),
+            ),
+            event(
+                "turn/end",
+                3.0,
+                3_000,
+                json!({"turn":1,"reason":{"kind":"completed"}}),
+            ),
+            event(
+                "assistant/message",
+                4.0,
+                4_000,
+                json!({"turn":2,"message":{"content":[{"type":"text","text":"Partial"}]}}),
+            ),
+            event(
+                "turn/end",
+                5.0,
+                5_000,
+                json!({"turn":2,"reason":{"kind":"error","error":{"code":"AUTH","message":"Authentication failed"}}}),
+            ),
+        ];
+        let events = records
+            .iter()
+            .map(|record| {
+                let (_, kind, seq, time, data) = event_parts(record).unwrap();
+                SessionWireEvent {
+                    event_type: kind.to_owned(),
+                    seq: seq as i64,
+                    time,
+                    data: data.clone(),
+                    ignorable: None,
+                }
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(browser_branch_at(&events, 1, 1), None);
+        assert_eq!(browser_branch_at(&events, 1, 2), Some((3, true)));
+        assert_eq!(browser_branch_at(&events, 2, 4), Some((5, false)));
+        let projection = project_browser_transcript(&records, BrowserTranscriptBudget::default());
+        assert!(projection.rows.iter().any(|row| matches!(row,
+            BrowserChatRow::Surface(row) if row.kind == "turn-error"
+                && row.seq == 5.0 && row.text.is_empty() && row.data["code"] == "AUTH"
+        )));
+        assert!(matches!(&projection.rows[projection.rows.len() - 2..],
+            [BrowserChatRow::Turn(turn), BrowserChatRow::Surface(error)]
+                if turn.turn == 2 && error.kind == "turn-error"
+        ));
     }
 
     #[test]

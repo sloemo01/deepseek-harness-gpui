@@ -344,6 +344,10 @@ impl Driver<'_> {
                 self.progress.header_logged = true;
                 self.progress.request_surface_generation = generation;
             }
+            session
+                .record_request_context(&effective, model.context_window())
+                .await
+                .map_err(|failure| session_error("record request context", failure))?;
             let model_messages = session
                 .model_messages()
                 .await

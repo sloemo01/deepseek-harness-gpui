@@ -656,6 +656,7 @@ impl ModelsSettingsSection {
                     .text_color(p.alias_state_success_primary)
                     .child(
                         div()
+                            .flex_none()
                             .size(px(8.))
                             .rounded(px(radius::PILL))
                             .bg(p.alias_state_success_primary),

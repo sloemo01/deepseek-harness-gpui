@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use dsh_core_session::units::u023a::LiveSession;
+use dsh_core_session::units::u023a::{LiveSession, WeakLiveSession};
 use dsh_prelude::serde_json::Value;
 
 use super::service::SessionStatusService;
@@ -11,7 +11,7 @@ use super::service::SessionStatusService;
 /// at attachment time only, so restored or replayed history is not republished;
 /// dropping the connector unregisters the exact observer registration.
 pub struct CoreSessionStatusConnector {
-    session: LiveSession,
+    session: WeakLiveSession,
     observer_id: u64,
 }
 
@@ -34,7 +34,7 @@ impl CoreSessionStatusConnector {
             service.complete_turn(session_id.clone(), turn, failed);
         }));
         Self {
-            session,
+            session: session.downgrade(),
             observer_id,
         }
     }
@@ -42,6 +42,8 @@ impl CoreSessionStatusConnector {
 
 impl Drop for CoreSessionStatusConnector {
     fn drop(&mut self) {
-        self.session.unobserve(self.observer_id);
+        if let Some(session) = self.session.upgrade() {
+            session.unobserve(self.observer_id);
+        }
     }
 }

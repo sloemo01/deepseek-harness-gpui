@@ -9,10 +9,15 @@ publish = false
 dsh-prelude = { path = "../../crates/prelude" }
 dsh-ui-prelude = { path = "../../crates/ui-prelude" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
+dsh-api-remotes = { path = "../../crates/api/remotes" }
+dsh-app-cli = { path = "../cli" }
+dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
+dsh-boot-config-editor = { path = "../../crates/boot/config-editor" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-client-connection = { path = "../../crates/client/connection" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
 dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
 dsh-client-web = { path = "../../crates/client/web" }
 dsh-host = { path = "../../crates/host" }
 dsh-host-authentication-token = { path = "../../crates/host/authentication-token" }
@@ -21,36 +26,47 @@ dsh-host-directory-picker-browse = { path = "../../crates/host/directory-picker-
 dsh-host-directory-picker-native = { path = "../../crates/host/directory-picker-native" }
 dsh-host-frontend-static = { path = "../../crates/host/frontend-static" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
+dsh-host-plugin-inventory = { path = "../../crates/host/plugin-inventory" }
+dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
 dsh-core = { path = "../../crates/core" }
 dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
 dsh-core-session = { path = "../../crates/core/session" }
 dsh-core-scope = { path = "../../crates/core/scope" }
+dsh-core-system-prompt = { path = "../../crates/core/system-prompt" }
 dsh-core-tools = { path = "../../crates/core/tools" }
+dsh-preset-agent-preset-registry = { path = "../../crates/preset/agent-preset-registry" }
+dsh-feedback-message-feedback = { path = "../../crates/feedback/message-feedback" }
+dsh-deliverables-workspace-changes = { path = "../../crates/deliverables/workspace-changes" }
 dsh-cordis = { path = "../../crates/cordis" }
 dsh-llm-llm = { path = "../../crates/llm/llm" }
+dsh-settings-settings = { path = "../../crates/settings/settings" }
+dsh-vendor-include = { path = "../../crates/vendor/include" }
+dsh-vendor-loader = { path = "../../crates/vendor/loader" }
 dsh-api-session-controller = { path = "../../crates/api/session-controller" }
 dsh-core-agent-loop = { path = "../../crates/core/agent-loop" }
-dsh-core-system-prompt = { path = "../../crates/core/system-prompt" }
 dsh-context-time-context = { path = "../../crates/context/time-context" }
 dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
+dsh-api-workspace-files = { path = "../../crates/api/workspace-files" }
 dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
 dsh-subprocess-subprocess = { path = "../../crates/subprocess/subprocess" }
 dsh-subprocess-subprocess-local = { path = "../../crates/subprocess/subprocess-local" }
 dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
-dsh-api-remotes = { path = "../../crates/api/remotes" }
-dsh-host-plugin-inventory = { path = "../../crates/host/plugin-inventory" }
-dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
-dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
 dsh-credentials-credentials-local = { path = "../../crates/credentials/credentials-local" }
 dsh-session-session-projection = { path = "../../crates/session/session-projection" }
+dsh-interaction-permission-presets = { path = "../../crates/interaction/permission-presets" }
+dsh-interaction-user-approval = { path = "../../crates/interaction/user-approval" }
 dsh-session-session-title = { path = "../../crates/session/session-title" }
 dsh-session-session-title-first-prompt-llm = { path = "../../crates/session/session-title-first-prompt-llm" }
 dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+dsh-client-ui-session-status = { path = "../../crates/client/ui-session-status" }
 dsh-core-agent = { path = "../../crates/core/agent" }
 dsh-session-session-persistence = { path = "../../crates/session/session-persistence" }
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }
+dsh-skill-skill = { path = "../../crates/skill/skill" }
+dsh-skill-skill-filesystem = { path = "../../crates/skill/skill-filesystem" }
 dsh-util-native-command = { path = "../../crates/util/native-command" }
+dsh-util-ripgrep = { path = "../../crates/util/ripgrep" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
 dsh-schedule-schedule = { path = "../../crates/schedule/schedule" }
 dsh-storage-storage = { path = "../../crates/storage/storage" }
@@ -84,6 +100,7 @@ resvg = "0.45.1"
 usvg = "0.45.1"
 libc = "0.2"
 portable-pty = "0.9.0"
+notify = "8"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

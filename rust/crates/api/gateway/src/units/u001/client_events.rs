@@ -15,7 +15,7 @@ use crate::units::u001::protocol::{
 use crate::units::u001::types::CancelToken;
 use dsh_prelude::serde_json::{Map, Value, json};
 use futures::future::BoxFuture;
-use futures::stream::BoxStream;
+use futures::stream::{BoxStream, FuturesUnordered};
 use futures::{FutureExt, StreamExt};
 use std::collections::HashMap;
 use std::fmt;
@@ -311,7 +311,7 @@ impl ClientRemoteEvents {
         );
         let mut client_id: Option<String> = None;
         let active = Arc::new(Mutex::new(HashMap::<String, CancelToken>::new()));
-        let mut tasks = Vec::<JoinHandle<()>>::new();
+        let mut tasks = FuturesUnordered::<JoinHandle<()>>::new();
         let mut stream_error: Option<RemoteFailure> = None;
         let failed = CancelToken::new();
         let source = (self.open_stream)(
@@ -324,6 +324,13 @@ impl ClientRemoteEvents {
             let item = tokio::select! {
                 _ = generation.wait() => None,
                 item = source.next() => item,
+                completed = tasks.next(), if !tasks.is_empty() => {
+                    // Reap finished waterfall deliveries as they complete. The oracle
+                    // removes each settled task from its active set immediately; retaining
+                    // handles here would grow for the whole connection generation.
+                    drop(completed);
+                    continue;
+                }
             };
             let Some(item) = item else { break };
             match item {
@@ -395,7 +402,8 @@ impl ClientRemoteEvents {
                                 }
                                 if let Err(error) = outcome {
                                     if !cancel.is_cancelled() && !generation_task.is_cancelled() {
-                                        failed_task.cancel(error.message);
+                                        failed_task.cancel(error.message.clone());
+                                        generation_task.cancel(error.message);
                                     }
                                 }
                             });
@@ -412,9 +420,7 @@ impl ClientRemoteEvents {
         for controller in controllers {
             controller.cancel("client api: Remote event generation ended");
         }
-        for task in tasks {
-            let _ = task.await;
-        }
+        while tasks.next().await.is_some() {}
         if failed.is_cancelled() {
             return Err(RemoteFailure::new(
                 "gateway/internal",
@@ -538,4 +544,78 @@ fn spawn_combine(target: CancelToken, sources: Vec<CancelToken>) {
             target.cancel("Remote event generation ended");
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures::stream;
+
+    struct LiveContext;
+
+    impl ClientAgentContext for LiveContext {
+        fn live(&self) -> bool {
+            true
+        }
+    }
+
+    struct TestResolver;
+
+    impl ClientAgentResolver for TestResolver {
+        fn resolve(&self, _: &str) -> Result<Option<Arc<dyn ClientAgentContext>>, String> {
+            Ok(Some(Arc::new(LiveContext)))
+        }
+    }
+
+    struct FailingResultRpc;
+
+    #[dsh_prelude::async_trait]
+    impl ClientUnaryRpc for FailingResultRpc {
+        async fn call(
+            &self,
+            _: &str,
+            _: &str,
+            _: Value,
+            _: CancelToken,
+        ) -> Result<Result<Value, RemoteFailure>, RemoteFailure> {
+            Err(RemoteFailure::new("gateway/test", "result delivery failed"))
+        }
+    }
+
+    #[tokio::test]
+    async fn result_delivery_failure_ends_the_event_generation_promptly() {
+        let registry = Arc::new(ClientEventRegistry::default());
+        registry.on_waterfall(
+            "test/waterfall",
+            Arc::new(|_, _, _| async { ClientWaterfallOutcome::Result(None) }.boxed()),
+        );
+        let opener: RemoteEventStreamOpener = Arc::new(|_, _, _| {
+            stream::iter(vec![
+                Ok(json!({"type":"ready","clientId":"client-1","host":{"home":"/tmp"}})),
+                Ok(json!({
+                    "type":"waterfall",
+                    "event":"test/waterfall",
+                    "eventId":"event-1",
+                    "agentId":"agent-1",
+                    "request":{}
+                })),
+            ])
+            .chain(stream::pending())
+            .boxed()
+        });
+        let events = ClientRemoteEvents::new(
+            registry,
+            Arc::new(TestResolver),
+            Arc::new(FailingResultRpc),
+            opener,
+        );
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(1),
+            events.run_generation(CancelToken::new(), Arc::new(|_| {})),
+        )
+        .await
+        .expect("delivery failure invalidates the generation before the stream itself ends");
+        let error = result.expect_err("delivery failure is the generation failure");
+        assert_eq!(error.message, "result delivery failed");
+    }
 }

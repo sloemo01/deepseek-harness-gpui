@@ -563,15 +563,30 @@ impl Agent {
         TurnBoundaryProjection::from_events(&self.inner.session.events())
     }
 
-    /// `agent.model.current()` — the detached model choice for the next step:
-    /// recorded pending selection, then the last recorded request, then the
-    /// live options route fallback.
-    pub fn model_current(&self) -> Option<crate::units::u031b::ModelSelection> {
+    fn model_selection_projection(&self) -> crate::units::u031b::ModelSelectionProjectionState {
         let mut projection = crate::units::u031b::ModelSelectionProjectionState::default();
         for event in self.inner.session.events() {
             projection.apply(&event);
         }
-        projection.current(&self.options())
+        projection
+    }
+
+    /// `agent.model.current()` — the detached model choice for the next step:
+    /// recorded pending selection, then the last recorded request, then the
+    /// live options route fallback.
+    pub fn model_current(&self) -> Option<crate::units::u031b::ModelSelection> {
+        self.model_selection_projection().current(&self.options())
+    }
+
+    /// Whether `agent.model.select()` must append a durable record. Equality
+    /// with an options-only fallback does not suppress the record; equality
+    /// with a recorded pending/last-used selection does, exactly as the oracle.
+    pub fn model_selection_record_needed(
+        &self,
+        selection: &crate::units::u031b::ModelSelection,
+    ) -> bool {
+        self.model_selection_projection()
+            .selection_record_needed(selection)
     }
 
     /// The current lifecycle state: `running` while turn-driving owns the
@@ -1106,6 +1121,46 @@ impl Agent {
         self.inner.idle_watch.send_replace(false);
         self.publish_status();
         Ok(signal)
+    }
+
+    /// Renew cancellation ownership for the next turn inside one continuous
+    /// running driver phase. This mirrors the oracle replacing
+    /// `phase.abort` without publishing idle while its live driver drains a
+    /// queued tail. `carry_cause` is true only when the prior turn completed
+    /// without consuming cancellation; it preserves a cancellation that raced
+    /// the inter-turn boundary instead of attributing it to that completed
+    /// turn. A turn that already settled as aborted consumed its cause and
+    /// therefore renews with `carry_cause: false`.
+    ///
+    /// No cache or queue is retained here: the replaced `CancelSource` is
+    /// dropped when this frame returns, while previously issued receiver
+    /// clones remain owned by their settled turn.
+    pub fn renew_driver_turn(
+        &self,
+        turn: u64,
+        carry_cause: bool,
+    ) -> Result<Cancellation, AgentError> {
+        let (replacement, signal) = CancelSource::new();
+        let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+        match &mut guard.phase {
+            Phase::Running {
+                cancel,
+                turn: active_turn,
+                wake_requested,
+            } => {
+                if carry_cause && let Some(cause) = cancel.cause() {
+                    replacement.cancel(cause);
+                }
+                *cancel = replacement;
+                *active_turn = turn;
+                *wake_requested = false;
+                Ok(signal)
+            }
+            Phase::Idle { .. } | Phase::Maintenance { .. } => Err(AgentError::Busy(format!(
+                "agent \"{}\" has no running driver turn to renew",
+                self.id()
+            ))),
+        }
     }
 
     /// Release a running phase back to idle after the driver retires.
@@ -1725,6 +1780,27 @@ mod tests {
     }
 
     #[test]
+    fn renewing_a_driver_turn_replaces_cancellation_without_a_status_transition() {
+        let agent = compose("s-13-renewal");
+        let transitions = Arc::new(Mutex::new(Vec::new()));
+        let sink = transitions.clone();
+        agent.observe_status(move |status| {
+            sink.lock().unwrap().push(status);
+        });
+        let first = agent.begin_driver_turn(1).unwrap();
+        let renewed = agent.renew_driver_turn(2, false).unwrap();
+        assert_eq!(agent.active_turn(), Some(2));
+        agent.cancel(CancelCause::User, false).unwrap();
+        assert_eq!(first.cause(), None);
+        assert_eq!(renewed.cause(), Some(CancelCause::User));
+        assert_eq!(agent.status(), AgentRuntimeStatus::Running);
+        assert_eq!(
+            *transitions.lock().unwrap(),
+            vec![AgentRuntimeStatus::Running]
+        );
+    }
+
+    #[test]
     fn waking_input_after_abort_is_reclassified_to_next_turn() {
         let agent = compose("s-14");
         agent.begin_driver_turn(1).unwrap();
@@ -1828,8 +1904,16 @@ mod model_selection_tests {
             },
         )
         .unwrap();
-        // Live options supply the route before any recording.
+        // Live options supply the route before any recording, but they never
+        // suppress an explicit durable selection record.
         assert_eq!(agent.model_current().unwrap().model, "deepseek-chat");
+        assert!(
+            agent.model_selection_record_needed(&crate::units::u031b::ModelSelection {
+                provider: "deepseek".into(),
+                model: "deepseek-chat".into(),
+                reasoning_effort: None,
+            })
+        );
         agent
             .append_event(
                 "model/selection",
@@ -1837,5 +1921,12 @@ mod model_selection_tests {
             )
             .unwrap();
         assert_eq!(agent.model_current().unwrap().model, "deepseek-reasoner");
+        assert!(
+            !agent.model_selection_record_needed(&crate::units::u031b::ModelSelection {
+                provider: "deepseek".into(),
+                model: "deepseek-reasoner".into(),
+                reasoning_effort: None,
+            })
+        );
     }
 }

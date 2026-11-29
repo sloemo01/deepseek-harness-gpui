@@ -5,11 +5,11 @@
 
 use dsh_client_ui_model_selection::units::u142b::{
     ComposerSelectionDecision, DirectoryStatus, EffortChoice, LlmModelBadgeTone, ModelCatalogModel,
-    ModelDirectoryState, ModelMenuLastAction, ModelMenuPane, ModelMenuState, ModelProviderGroup,
-    ModelSelection, composer_effort_decision, composer_model_decision, current_model_choice,
-    effective_effort, effort_choices, filter_model_group, menu_surface_view, model_choices,
-    model_locale_copy, model_locale_dictionary, order_model_providers, show_model_search,
-    trigger_view,
+    ModelChoice, ModelDirectoryState, ModelMenuLastAction, ModelMenuPane, ModelMenuState,
+    ModelProviderGroup, ModelSelection, composer_effort_decision, composer_model_decision,
+    current_model_choice, effective_effort, effort_choices, filter_model_group, menu_surface_view,
+    model_choices, model_locale_copy, model_locale_dictionary, order_model_providers,
+    show_model_search, trigger_view,
 };
 use dsh_client_ui_primitives::units::u131b::controls::{
     StateDotAppearance, StateDotState, state_dot,
@@ -584,6 +584,18 @@ fn render_model_alert(
         )
 }
 
+fn composer_display_choice<'a>(
+    choices: &'a [ModelChoice],
+    selection: Option<&ModelSelection>,
+) -> Option<&'a ModelChoice> {
+    current_model_choice(choices, selection).or_else(|| {
+        let selection = selection.filter(|selected| selected.provider == "nvidia-nim")?;
+        choices
+            .iter()
+            .find(|choice| choice.provider_id == "nvidia" && choice.model.id == selection.model)
+    })
+}
+
 impl Render for ModelPicker {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
@@ -592,7 +604,7 @@ impl Render for ModelPicker {
         let dictionary = self.dictionary();
         let trigger = trigger_view(
             &self.state,
-            current_choice,
+            composer_display_choice(&choices, self.state.current.as_ref()),
             self.locked,
             self.menu.open,
             dictionary,
@@ -738,5 +750,51 @@ impl Render for ModelPicker {
             root = root.child(menu);
         }
         root
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn composer_label_resolves_the_native_nim_route_to_its_catalog_name() {
+        let mut choices = vec![ModelChoice {
+            provider_id: "nvidia".into(),
+            provider_name: "NVIDIA".into(),
+            model: ModelCatalogModel {
+                id: "nvidia/nemotron".into(),
+                name: "Nemotron".into(),
+                description: None,
+                reasoning: None,
+                badge: None,
+            },
+        }];
+        let mut selection = ModelSelection {
+            provider: "nvidia-nim".into(),
+            model: "nvidia/nemotron".into(),
+            reasoning_effort: None,
+        };
+        assert!(current_model_choice(&choices, Some(&selection)).is_none());
+        assert_eq!(
+            composer_display_choice(&choices, Some(&selection))
+                .map(|choice| choice.model.name.as_str()),
+            Some("Nemotron"),
+        );
+        choices.push(ModelChoice {
+            provider_id: selection.provider.clone(),
+            model: ModelCatalogModel {
+                name: "Dedicated NIM".into(),
+                ..choices[0].model.clone()
+            },
+            ..choices[0].clone()
+        });
+        assert_eq!(
+            composer_display_choice(&choices, Some(&selection))
+                .map(|choice| choice.model.name.as_str()),
+            Some("Dedicated NIM"),
+        );
+        selection.provider = "another-provider".into();
+        assert!(composer_display_choice(&choices, Some(&selection)).is_none());
     }
 }

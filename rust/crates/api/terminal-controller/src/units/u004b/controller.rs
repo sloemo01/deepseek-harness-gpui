@@ -5,17 +5,17 @@
 //! launch metadata, retention wiring, roster publication, rename/close ownership and agent access.
 
 use super::agent::{AgentTerminalHandle, AgentTerminalRequest};
-use super::retention::RetentionFuture;
+use super::retention::{RetentionFuture, TerminalRetention};
 use super::shells::{TerminalShellRuntime, discover_shells, find_shell, resolve_shell};
 use super::signal::CancelToken;
 use super::terminal::{BrowserTerminal, BrowserTerminalProcess, TerminalInputLimits};
 use super::types::{
     RemoteError, RemoteUplinkWindow, SandboxExecutionPolicy, SessionId,
-    SubprocessTerminalActivityState, TerminalCreateRequest, TerminalEnvironment, TerminalFrame,
-    TerminalInput, TerminalParty, TerminalProcessState, TerminalSandboxMode, TerminalScreenPage,
+    SubprocessTerminalActivityState, TerminalCreateRequest, TerminalEnvironment, TerminalInput,
+    TerminalParty, TerminalProcessState, TerminalSandboxMode, TerminalScreenPage,
     TerminalScreenRequest, TerminalShell, WebTerminalId, WebTerminalInfo, valid_terminal_identity,
 };
-use dsh_prelude::tokio::sync::{Mutex as AsyncMutex, Notify, mpsc};
+use dsh_prelude::tokio::sync::{Mutex as AsyncMutex, Notify, mpsc, watch};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
@@ -138,7 +138,8 @@ struct OwnedSession {
     lifetime: CancelToken,
     closed_ids: Mutex<HashSet<WebTerminalId>>,
     terminals: Mutex<HashMap<WebTerminalId, Arc<BrowserTerminal>>>,
-    allocations: Mutex<HashMap<WebTerminalId, WebTerminalInfo>>,
+    pending: Mutex<HashMap<WebTerminalId, Arc<PendingAllocation>>>,
+    allocations: Mutex<HashMap<WebTerminalId, TerminalAllocation>>,
     agent_pending: Mutex<HashSet<WebTerminalId>>,
     allocation_lock: AsyncMutex<()>,
 }
@@ -149,10 +150,131 @@ impl OwnedSession {
             lifetime: CancelToken::new(),
             closed_ids: Mutex::new(HashSet::new()),
             terminals: Mutex::new(HashMap::new()),
+            pending: Mutex::new(HashMap::new()),
             allocations: Mutex::new(HashMap::new()),
             agent_pending: Mutex::new(HashSet::new()),
             allocation_lock: AsyncMutex::new(()),
         }
+    }
+}
+
+/// Completion marker for the whole prepare/spawn/commit interval. Closing an
+/// identity awaits this marker before deciding that no process was allocated,
+/// matching the oracle's no-publication-gap ownership rule.
+struct PendingAllocation {
+    completion: watch::Sender<bool>,
+}
+
+impl PendingAllocation {
+    fn new() -> Self {
+        let (completion, _) = watch::channel(false);
+        Self { completion }
+    }
+
+    fn complete(&self) {
+        self.completion.send_replace(true);
+    }
+
+    async fn wait(&self) {
+        let mut completion = self.completion.subscribe();
+        if *completion.borrow() {
+            return;
+        }
+        // A dropped sender means the allocation guard completed during a panic
+        // or task cancellation; in either case waiting must not wedge cleanup.
+        let _ = completion.wait_for(|complete| *complete).await;
+    }
+}
+
+struct PendingAllocationGuard {
+    owner: Arc<OwnedSession>,
+    id: WebTerminalId,
+    pending: Arc<PendingAllocation>,
+}
+
+impl Drop for PendingAllocationGuard {
+    fn drop(&mut self) {
+        self.pending.complete();
+        let mut pending = self
+            .owner
+            .pending
+            .lock()
+            .expect("terminal pending poisoned");
+        if pending
+            .get(&self.id)
+            .is_some_and(|current| Arc::ptr_eq(current, &self.pending))
+        {
+            pending.remove(&self.id);
+        }
+    }
+}
+
+/// Failed allocation retained until its process cleanup succeeds. Its retention
+/// owner schedules cleanup retry independently of RPC or UI lifetimes.
+#[derive(Clone)]
+struct TerminalAllocation {
+    info: WebTerminalInfo,
+    cleanup: Arc<TerminalRetention>,
+}
+
+/// Combined allocation cancellation. The bridge task is bounded to one task per
+/// allocation and is disarmed by RAII when allocation settles, so successful
+/// terminals retain no extra tasks or cancellation state.
+struct AllocationCancellation {
+    token: CancelToken,
+    caller: CancelToken,
+    controller: CancelToken,
+    owner: CancelToken,
+    done: CancelToken,
+    task: dsh_prelude::tokio::task::JoinHandle<()>,
+}
+
+impl AllocationCancellation {
+    fn new(caller: &CancelToken, controller: &CancelToken, owner: &CancelToken) -> Self {
+        let token = CancelToken::new();
+        let done = CancelToken::new();
+        let caller = caller.clone();
+        let controller = controller.clone();
+        let owner = owner.clone();
+        let task_caller = caller.clone();
+        let task_controller = controller.clone();
+        let task_owner = owner.clone();
+        let combined = token.clone();
+        let finished = done.clone();
+        let task = dsh_prelude::tokio::spawn(async move {
+            dsh_prelude::tokio::select! {
+                _ = task_caller.cancelled() => combined.abort(task_caller.reason().unwrap_or_else(|| "Terminal allocation cancelled".into())),
+                _ = task_controller.cancelled() => combined.abort(task_controller.reason().unwrap_or_else(|| "Terminal controller disposed".into())),
+                _ = task_owner.cancelled() => combined.abort(task_owner.reason().unwrap_or_else(|| "Terminal Session owner disposed".into())),
+                _ = finished.cancelled() => {}
+            }
+        });
+        Self {
+            token,
+            caller,
+            controller,
+            owner,
+            done,
+            task,
+        }
+    }
+
+    /// Cancellation observed either through the asynchronous fan-in or directly
+    /// at a settlement point. The direct source read closes the tiny race where
+    /// a caller aborts just as allocation completion disarms the bridge task.
+    fn cancelled_reason(&self) -> Option<String> {
+        self.token
+            .reason()
+            .or_else(|| self.caller.reason())
+            .or_else(|| self.controller.reason())
+            .or_else(|| self.owner.reason())
+    }
+}
+
+impl Drop for AllocationCancellation {
+    fn drop(&mut self) {
+        self.done.abort("Terminal allocation settled");
+        self.task.abort();
     }
 }
 
@@ -255,6 +377,9 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .map_err(|error| TerminalControllerError::Cancelled(error.0))?;
         self.require_open(&owner, &request.id)?;
         let _allocation = owner.allocation_lock.lock().await;
+        // A close can win the race while this creation waited behind an
+        // unrelated allocation. Re-check before any process preparation begins.
+        self.require_open(&owner, &request.id)?;
         if let Some(existing) = owner
             .terminals
             .lock()
@@ -264,15 +389,19 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             return Ok(existing.info());
         }
         self.require_capacity(&owner)?;
+        let allocation_cancellation =
+            AllocationCancellation::new(cancellation, &self.lifetime, &owner.lifetime);
+        let allocation_token = allocation_cancellation.token.clone();
+        let _pending = Self::begin_pending(&owner, &request.id);
         let launch = self
-            .user_launch(session, &request, request.id.clone(), cancellation)
+            .user_launch(session, &request, request.id.clone(), &allocation_token)
             .await?;
         let terminal = self
             .allocate(
                 session,
                 Arc::clone(&owner),
                 request.id.clone(),
-                cancellation,
+                &allocation_cancellation,
                 launch,
             )
             .await?;
@@ -318,9 +447,23 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
                 controlled.insert(info.id);
             }
         }
+        for info in owner
+            .allocations
+            .lock()
+            .expect("terminal allocations poisoned")
+            .values()
+            .map(|allocation| allocation.info.clone())
+        {
+            if info.origin == TerminalParty::Agent
+                && info.control == TerminalParty::Agent
+                && info.state == TerminalProcessState::Running
+            {
+                controlled.insert(info.id);
+            }
+        }
         if controlled.len() >= self.config.max_agent_terminals {
             return Err(TerminalControllerError::Remote(
-                RemoteError::terminal_limit_reached(self.config.max_agent_terminals),
+                RemoteError::terminal_agent_limit_reached(self.config.max_agent_terminals),
             ));
         }
         let id = dsh_prelude::uuid::Uuid::new_v4().to_string();
@@ -329,17 +472,21 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .lock()
             .expect("agent pending poisoned")
             .insert(id.clone());
+        let allocation_cancellation =
+            AllocationCancellation::new(cancellation, &self.lifetime, &owner.lifetime);
+        let allocation_token = allocation_cancellation.token.clone();
+        let _pending = Self::begin_pending(&owner, &id);
         let result = async {
             let launch_request = AgentTerminalRequest { title, ..request };
             let launch = self
-                .agent_launch(session, &id, &launch_request, cancellation)
+                .agent_launch(session, &id, &launch_request, &allocation_token)
                 .await?;
             let terminal = self
                 .allocate(
                     session,
                     Arc::clone(&owner),
                     id.clone(),
-                    cancellation,
+                    &allocation_cancellation,
                     launch,
                 )
                 .await?;
@@ -445,6 +592,17 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .lock()
             .expect("terminal closed ids poisoned")
             .insert(id.clone());
+        // Creation reports its own failure; close still waits for the complete
+        // allocation interval so a post-spawn cancellation cannot escape ownership.
+        let pending = owner
+            .pending
+            .lock()
+            .expect("terminal pending poisoned")
+            .get(id)
+            .cloned();
+        if let Some(pending) = pending {
+            pending.wait().await;
+        }
         let terminal = owner
             .terminals
             .lock()
@@ -462,15 +620,25 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
                 .expect("terminal session terminals poisoned")
                 .remove(id);
         } else {
-            let had_allocation = owner
+            let allocation = owner
                 .allocations
                 .lock()
                 .expect("terminal allocations poisoned")
-                .remove(id)
-                .is_some();
-            if !had_allocation {
+                .get(id)
+                .cloned();
+            let Some(allocation) = allocation else {
                 return Ok(());
-            }
+            };
+            allocation
+                .cleanup
+                .close()
+                .await
+                .map_err(TerminalControllerError::Execution)?;
+            owner
+                .allocations
+                .lock()
+                .expect("terminal allocations poisoned")
+                .remove(id);
         }
         self.changed(session);
         Ok(())
@@ -575,15 +743,36 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .owners
             .lock()
             .expect("terminal controller owners poisoned")
-            .remove(session);
+            .get(session)
+            .cloned();
         let Some(owner) = owner else { return Ok(()) };
         owner.lifetime.abort("Terminal Session owner disposed");
+        // Owner cancellation settles every unpublished allocation before this
+        // owner drains committed terminals. Draining first would reopen exactly
+        // the spawn/dispose race the oracle closes with its pending map.
+        let pending: Vec<_> = owner
+            .pending
+            .lock()
+            .expect("terminal pending poisoned")
+            .values()
+            .cloned()
+            .collect();
+        for allocation in pending {
+            allocation.wait().await;
+        }
         let terminals: Vec<_> = owner
             .terminals
             .lock()
             .expect("terminal session terminals poisoned")
-            .drain()
-            .map(|(_, terminal)| terminal)
+            .values()
+            .cloned()
+            .collect();
+        let allocations: Vec<_> = owner
+            .allocations
+            .lock()
+            .expect("terminal allocations poisoned")
+            .values()
+            .cloned()
             .collect();
         let mut errors = Vec::new();
         for terminal in terminals {
@@ -591,11 +780,33 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
                 errors.push(error);
             }
         }
-        owner
-            .allocations
-            .lock()
-            .expect("terminal allocations poisoned")
-            .clear();
+        for allocation in allocations {
+            if let Err(error) = allocation.cleanup.dispose().await {
+                errors.push(error);
+            }
+        }
+        if errors.is_empty() {
+            owner
+                .terminals
+                .lock()
+                .expect("terminal session terminals poisoned")
+                .clear();
+            owner
+                .allocations
+                .lock()
+                .expect("terminal allocations poisoned")
+                .clear();
+            let mut owners = self
+                .owners
+                .lock()
+                .expect("terminal controller owners poisoned");
+            if owners
+                .get(session)
+                .is_some_and(|current| Arc::ptr_eq(current, &owner))
+            {
+                owners.remove(session);
+            }
+        }
         self.changed(session);
         if errors.is_empty() {
             Ok(())
@@ -656,17 +867,32 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
     }
 
     fn require_capacity(&self, owner: &OwnedSession) -> ControllerResult<()> {
-        let count = owner
-            .terminals
-            .lock()
-            .expect("terminal session terminals poisoned")
-            .len()
-            + owner
+        let mut ids = HashSet::new();
+        ids.extend(
+            owner
+                .terminals
+                .lock()
+                .expect("terminal session terminals poisoned")
+                .keys()
+                .cloned(),
+        );
+        ids.extend(
+            owner
+                .pending
+                .lock()
+                .expect("terminal pending poisoned")
+                .keys()
+                .cloned(),
+        );
+        ids.extend(
+            owner
                 .allocations
                 .lock()
                 .expect("terminal allocations poisoned")
-                .len();
-        if count >= self.config.max_terminals {
+                .keys()
+                .cloned(),
+        );
+        if ids.len() >= self.config.max_terminals {
             return Err(TerminalControllerError::Remote(
                 RemoteError::terminal_limit_reached(self.config.max_terminals),
             ));
@@ -679,27 +905,36 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
         session: &SessionId,
         owner: Arc<OwnedSession>,
         id: WebTerminalId,
-        cancellation: &CancelToken,
+        cancellation: &AllocationCancellation,
         launch: TerminalLaunch,
     ) -> ControllerResult<Arc<BrowserTerminal>> {
         let spec = TerminalSpawnSpec {
-            argv: launch.argv,
+            argv: launch.argv.clone(),
             cwd: launch.info.cwd.clone(),
             rows: launch.info.rows,
             cols: launch.info.cols,
             terminal_type: "xterm-256color".into(),
-            env: launch.env,
+            env: launch.env.clone(),
             shell_activity: true,
             grace_ms: self.config.dispose_grace_ms,
         };
         let handle = self
             .runtime
-            .spawn_terminal(spec, cancellation)
+            .spawn_terminal(spec, &cancellation.token)
             .await
             .map_err(TerminalControllerError::Execution)?;
-        cancellation
-            .throw_if_aborted()
-            .map_err(|error| TerminalControllerError::Cancelled(error.0))?;
+        if let Some(cancellation_reason) = cancellation.cancelled_reason() {
+            return Err(self
+                .cleanup_uncommitted_allocation(
+                    session,
+                    &owner,
+                    &id,
+                    handle,
+                    launch,
+                    cancellation_reason,
+                )
+                .await);
+        }
         let terminal = BrowserTerminal::start(
             handle,
             launch.info,
@@ -718,8 +953,6 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .expect("terminal allocations poisoned")
             .remove(&id);
 
-        let changed_controller = Arc::clone(self);
-        let changed_session = session.clone();
         let closed_ids_id = id.clone();
         let closing_owner = Arc::clone(&owner);
         let closing = Arc::new(move || {
@@ -760,10 +993,115 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             listener_controller.changed(&listener_session)
         }));
         self.changed(session);
-        self.require_open(&owner, &id)?;
-        let _ = changed_controller;
-        let _ = changed_session;
+        if let Err(error) = self.require_open(&owner, &id) {
+            // Rust multi-threaded close can win before the pending registration
+            // is visible. Ownership still requires rollback of the committed
+            // process rather than relying on a second close RPC.
+            if let Err(cleanup_error) = terminal.close().await {
+                return Err(TerminalControllerError::execution(format!(
+                    "terminal allocation was closed and rollback failed: {cleanup_error}"
+                )));
+            }
+            return Err(error);
+        }
         Ok(terminal)
+    }
+
+    fn begin_pending(owner: &Arc<OwnedSession>, id: &WebTerminalId) -> PendingAllocationGuard {
+        let pending = Arc::new(PendingAllocation::new());
+        owner
+            .pending
+            .lock()
+            .expect("terminal pending poisoned")
+            .insert(id.clone(), Arc::clone(&pending));
+        PendingAllocationGuard {
+            owner: Arc::clone(owner),
+            id: id.clone(),
+            pending,
+        }
+    }
+
+    /// Roll back a spawned process whose allocation lost cancellation before
+    /// publication. The failed allocation stays listed and retryable until the
+    /// complete provider-owned process range reaches quiescence.
+    async fn cleanup_uncommitted_allocation(
+        self: &Arc<Self>,
+        session: &SessionId,
+        owner: &Arc<OwnedSession>,
+        id: &WebTerminalId,
+        handle: Arc<dyn BrowserTerminalProcess>,
+        launch: TerminalLaunch,
+        cancellation_reason: String,
+    ) -> TerminalControllerError {
+        let mut info = launch.info.clone();
+        info.state = TerminalProcessState::Failed;
+        info.error = Some(cancellation_reason.clone());
+        let inspect_handle = Arc::clone(&handle);
+        let inspect: super::retention::InspectCallback = Arc::new(move || {
+            let handle = Arc::clone(&inspect_handle);
+            Box::pin(async move { handle.inspect_activity().await })
+        });
+        let terminate_owner = Arc::clone(owner);
+        let terminate_controller = Arc::clone(self);
+        let terminate_session = session.clone();
+        let terminate_id = id.clone();
+        let terminate: super::retention::TerminateCallback = Arc::new(move || {
+            let owner = Arc::clone(&terminate_owner);
+            let controller = Arc::clone(&terminate_controller);
+            let session = terminate_session.clone();
+            let id = terminate_id.clone();
+            let handle = Arc::clone(&handle);
+            let release = launch.release.clone();
+            Box::pin(async move {
+                owner
+                    .closed_ids
+                    .lock()
+                    .expect("terminal closed ids poisoned")
+                    .insert(id.clone());
+                handle.terminate().await?;
+                if let Some(release) = release {
+                    release().await;
+                }
+                owner
+                    .allocations
+                    .lock()
+                    .expect("terminal allocations poisoned")
+                    .remove(&id);
+                controller.changed(&session);
+                Ok(())
+            })
+        });
+        let failed = Arc::new(|error: String| {
+            dsh_prelude::tracing::error!(error = %error, "Browser terminal allocation cleanup failed");
+        });
+        let cleanup = TerminalRetention::start(
+            super::retention::TerminalRetentionPolicy {
+                unattended_timeout_ms: self.config.unattended_timeout_ms,
+                activity_poll_interval_ms: self.config.activity_poll_interval_ms,
+                cleanup_retry_ms: self.config.cleanup_retry_ms,
+            },
+            inspect,
+            terminate,
+            failed,
+        );
+        owner
+            .allocations
+            .lock()
+            .expect("terminal allocations poisoned")
+            .insert(
+                id.clone(),
+                TerminalAllocation {
+                    info,
+                    cleanup: Arc::clone(&cleanup),
+                },
+            );
+        self.changed(session);
+        if let Err(cleanup_error) = cleanup.close().await {
+            return TerminalControllerError::execution(format!(
+                "terminal allocation cleanup failed after cancellation ({cancellation_reason}): {cleanup_error}"
+            ));
+        }
+        TerminalControllerError::Cancelled(cancellation_reason)
     }
 
     async fn user_launch(
@@ -1014,7 +1352,7 @@ fn list_from_owners(
             .lock()
             .expect("terminal allocations poisoned")
             .values()
-            .cloned(),
+            .map(|allocation| allocation.info.clone()),
     );
     terminals
 }
@@ -1026,10 +1364,11 @@ mod tests {
         SubprocessOutcome, SubprocessPlatform, SubprocessTerminalActivity,
         SubprocessTerminalEnvironment, SubprocessTerminalForeground, SubprocessTerminalSignal,
     };
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     struct MockProcess {
         terminated: AtomicBool,
+        terminate_failures: AtomicUsize,
         notify: Notify,
     }
 
@@ -1037,6 +1376,7 @@ mod tests {
         fn new() -> Self {
             Self {
                 terminated: AtomicBool::new(false),
+                terminate_failures: AtomicUsize::new(0),
                 notify: Notify::new(),
             }
         }
@@ -1092,13 +1432,23 @@ mod tests {
         }
 
         async fn terminate(&self) -> Result<(), String> {
+            if self.terminate_failures.load(Ordering::SeqCst) > 0 {
+                self.terminate_failures.fetch_sub(1, Ordering::SeqCst);
+                return Err("injected termination failure".into());
+            }
             self.terminated.store(true, Ordering::SeqCst);
             self.notify.notify_waiters();
             Ok(())
         }
     }
 
-    struct MockRuntime;
+    #[derive(Default)]
+    struct MockRuntime {
+        spawn_started: Option<Arc<Notify>>,
+        release_spawn: Option<Arc<Notify>>,
+        wait_for_cancellation: bool,
+        processes: Mutex<Vec<Arc<MockProcess>>>,
+    }
 
     #[dsh_prelude::async_trait]
     impl TerminalShellRuntime for MockRuntime {
@@ -1139,9 +1489,23 @@ mod tests {
         async fn spawn_terminal(
             &self,
             _spec: TerminalSpawnSpec,
-            _cancellation: &CancelToken,
+            cancellation: &CancelToken,
         ) -> Result<Arc<dyn BrowserTerminalProcess>, String> {
-            Ok(Arc::new(MockProcess::new()))
+            if let Some(started) = &self.spawn_started {
+                started.notify_one();
+            }
+            if let Some(release) = &self.release_spawn {
+                release.notified().await;
+            }
+            if self.wait_for_cancellation {
+                cancellation.cancelled().await;
+            }
+            let process = Arc::new(MockProcess::new());
+            self.processes
+                .lock()
+                .expect("mock runtime processes poisoned")
+                .push(Arc::clone(&process));
+            Ok(process)
         }
 
         async fn confine(
@@ -1159,7 +1523,10 @@ mod tests {
     }
 
     fn controller() -> Arc<TerminalController<MockRuntime>> {
-        TerminalController::new(Arc::new(MockRuntime), TerminalControllerConfig::default())
+        TerminalController::new(
+            Arc::new(MockRuntime::default()),
+            TerminalControllerConfig::default(),
+        )
     }
 
     fn create_request(id: &str) -> TerminalCreateRequest {
@@ -1171,11 +1538,225 @@ mod tests {
         }
     }
 
+    fn gated_runtime() -> (Arc<MockRuntime>, Arc<Notify>, Arc<Notify>) {
+        let spawn_started = Arc::new(Notify::new());
+        let release_spawn = Arc::new(Notify::new());
+        let runtime = Arc::new(MockRuntime {
+            spawn_started: Some(Arc::clone(&spawn_started)),
+            release_spawn: Some(Arc::clone(&release_spawn)),
+            wait_for_cancellation: false,
+            processes: Mutex::new(Vec::new()),
+        });
+        (runtime, spawn_started, release_spawn)
+    }
+
+    #[tokio::test]
+    async fn close_waits_for_pending_spawn_and_terminates_process() {
+        let (runtime, spawn_started, release_spawn) = gated_runtime();
+        let controller =
+            TerminalController::new(runtime.clone(), TerminalControllerConfig::default());
+        let session: SessionId = "session-close-race".into();
+        let create_controller = Arc::clone(&controller);
+        let create_session = session.clone();
+        let create = dsh_prelude::tokio::spawn(async move {
+            create_controller
+                .create(
+                    &create_session,
+                    create_request("terminal-a"),
+                    &CancelToken::new(),
+                )
+                .await
+        });
+        dsh_prelude::tokio::time::timeout(
+            std::time::Duration::from_secs(1),
+            spawn_started.notified(),
+        )
+        .await
+        .expect("spawn did not start");
+
+        let close_controller = Arc::clone(&controller);
+        let close_session = session.clone();
+        let close = dsh_prelude::tokio::spawn(async move {
+            let id: WebTerminalId = "terminal-a".into();
+            close_controller.close(&close_session, &id).await
+        });
+        dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        assert!(
+            !close.is_finished(),
+            "close returned before allocation settled"
+        );
+
+        release_spawn.notify_one();
+        close
+            .await
+            .expect("close task panicked")
+            .expect("close failed");
+        let create_result = create.await.expect("create task panicked");
+        assert!(
+            create_result.is_err(),
+            "closed terminal unexpectedly committed"
+        );
+        assert!(
+            runtime
+                .processes
+                .lock()
+                .expect("mock runtime processes poisoned")[0]
+                .terminated
+                .load(Ordering::SeqCst),
+            "post-spawn process was not terminated"
+        );
+        assert!(controller.list(&session).is_empty());
+    }
+
+    #[tokio::test]
+    async fn post_spawn_cancellation_terminates_uncommitted_process() {
+        let spawn_started = Arc::new(Notify::new());
+        let runtime = Arc::new(MockRuntime {
+            spawn_started: Some(Arc::clone(&spawn_started)),
+            release_spawn: None,
+            wait_for_cancellation: true,
+            processes: Mutex::new(Vec::new()),
+        });
+        let controller =
+            TerminalController::new(runtime.clone(), TerminalControllerConfig::default());
+        let session: SessionId = "session-cancel-race".into();
+        let cancellation = CancelToken::new();
+        let create_controller = Arc::clone(&controller);
+        let create_session = session.clone();
+        let create_cancellation = cancellation.clone();
+        let create = dsh_prelude::tokio::spawn(async move {
+            create_controller
+                .create(
+                    &create_session,
+                    create_request("terminal-a"),
+                    &create_cancellation,
+                )
+                .await
+        });
+        dsh_prelude::tokio::time::timeout(
+            std::time::Duration::from_secs(1),
+            spawn_started.notified(),
+        )
+        .await
+        .expect("spawn did not start");
+        cancellation.abort("test cancellation");
+
+        let result = create.await.expect("create task panicked");
+        assert!(
+            matches!(result.as_ref(), Err(TerminalControllerError::Cancelled(_))),
+            "unexpected cancellation result: {result:?}"
+        );
+        assert!(
+            runtime
+                .processes
+                .lock()
+                .expect("mock runtime processes poisoned")[0]
+                .terminated
+                .load(Ordering::SeqCst),
+            "cancelled post-spawn process was not terminated"
+        );
+        assert!(controller.list(&session).is_empty());
+    }
+
+    #[tokio::test]
+    async fn owner_disposal_waits_for_pending_spawn_and_terminates_process() {
+        let (runtime, spawn_started, release_spawn) = gated_runtime();
+        let controller =
+            TerminalController::new(runtime.clone(), TerminalControllerConfig::default());
+        let session: SessionId = "session-dispose-race".into();
+        let create_controller = Arc::clone(&controller);
+        let create_session = session.clone();
+        let create = dsh_prelude::tokio::spawn(async move {
+            create_controller
+                .create(
+                    &create_session,
+                    create_request("terminal-a"),
+                    &CancelToken::new(),
+                )
+                .await
+        });
+        dsh_prelude::tokio::time::timeout(
+            std::time::Duration::from_secs(1),
+            spawn_started.notified(),
+        )
+        .await
+        .expect("spawn did not start");
+
+        let dispose_controller = Arc::clone(&controller);
+        let dispose_session = session.clone();
+        let dispose = dsh_prelude::tokio::spawn(async move {
+            dispose_controller.dispose_owner(&dispose_session).await
+        });
+        dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        assert!(
+            !dispose.is_finished(),
+            "owner disposal returned before allocation settled"
+        );
+        release_spawn.notify_one();
+        dispose
+            .await
+            .expect("dispose task panicked")
+            .expect("owner disposal failed");
+        let _ = create.await.expect("create task panicked");
+        assert!(
+            runtime
+                .processes
+                .lock()
+                .expect("mock runtime processes poisoned")[0]
+                .terminated
+                .load(Ordering::SeqCst),
+            "owner disposal left spawned process alive"
+        );
+        assert!(controller.list(&session).is_empty());
+    }
+
     #[test]
     fn title_validation_trims_and_bounds() {
         assert_eq!(terminal_title("  Build  ").unwrap(), "Build");
         assert!(terminal_title("   ").is_err());
         assert!(terminal_title(&"x".repeat(121)).is_err());
+    }
+
+    #[tokio::test]
+    async fn failed_close_remains_retryable_until_provider_cleanup_succeeds() {
+        let runtime = Arc::new(MockRuntime::default());
+        let controller =
+            TerminalController::new(runtime.clone(), TerminalControllerConfig::default());
+        let session: SessionId = "session-close-retry".into();
+        controller
+            .create(&session, create_request("terminal-a"), &CancelToken::new())
+            .await
+            .expect("create terminal");
+        runtime
+            .processes
+            .lock()
+            .expect("mock runtime processes poisoned")[0]
+            .terminate_failures
+            .store(1, Ordering::SeqCst);
+
+        let id: WebTerminalId = "terminal-a".into();
+        assert!(
+            controller.close(&session, &id).await.is_err(),
+            "injected provider failure should surface"
+        );
+        assert_eq!(
+            controller.list(&session).len(),
+            1,
+            "failed close dropped retry state"
+        );
+        controller
+            .close(&session, &id)
+            .await
+            .expect("close retry after provider failure");
+        assert!(controller.list(&session).is_empty());
+        assert!(
+            runtime
+                .processes
+                .lock()
+                .expect("mock runtime processes poisoned")[0]
+                .terminated
+                .load(Ordering::SeqCst)
+        );
     }
 
     #[tokio::test]
@@ -1322,22 +1903,45 @@ mod tests {
             .dispose_owner(&session)
             .await
             .expect("dispose owner");
-        let removed =
+        let mut removed =
             dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
                 .await
                 .expect("disposal roster timed out")
                 .expect("disposal roster missing");
+        for _ in 0..4 {
+            if removed.is_empty() {
+                break;
+            }
+            removed =
+                dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
+                    .await
+                    .expect("disposal roster timed out")
+                    .expect("disposal roster missing");
+        }
         assert!(removed.is_empty());
 
         controller
             .create(&session, create_request("terminal-b"), &CancelToken::new())
             .await
             .expect("create reconnected terminal");
-        let reconnected =
+        let mut reconnected =
             dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
                 .await
                 .expect("reconnected roster timed out")
                 .expect("reconnected roster missing");
+        for _ in 0..4 {
+            if reconnected
+                .iter()
+                .any(|terminal| terminal.id.as_str() == "terminal-b")
+            {
+                break;
+            }
+            reconnected =
+                dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
+                    .await
+                    .expect("reconnected roster timed out")
+                    .expect("reconnected roster missing");
+        }
         assert_eq!(
             reconnected
                 .iter()

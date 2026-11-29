@@ -12,10 +12,15 @@
 use crate::browser_settings::{
     welcome_acknowledge_args, welcome_acknowledgement_persisted, welcome_projection,
 };
+use dsh_client_ui_agent_preset::browser::AgentPresetSettingsCards;
+use dsh_client_ui_agent_preset::browser_model::{
+    BrowserAgentPresetDocument, BrowserAgentPresetRow,
+};
 use dsh_client_ui_core::chat::browser_transcript::{
     BrowserAssistantRow, BrowserChatRow, BrowserSurfaceRow, BrowserToolPhase, BrowserToolRow,
     BrowserTranscriptBudget, BrowserTranscriptProjection, BrowserTurnEndKind, BrowserTurnUsage,
-    browser_running_status_label, browser_turn_status_content, project_browser_transcript,
+    browser_branch_at, browser_running_status_label, browser_turn_status_content,
+    project_browser_transcript,
 };
 use dsh_client_ui_core::chat::format::{
     format_cache_hit_percent, format_exact_tokens, format_tokens,
@@ -50,6 +55,13 @@ use dsh_client_ui_core::interaction::{
 };
 use dsh_client_ui_core::layout::{RightbarPresentation, ShellLayout, ShellPlatform};
 use dsh_client_ui_core::locale::{BrowserChromeCopy, Locale, MessageCatalog};
+use dsh_client_ui_core::shortcuts::binding::{
+    ShortcutBinding, ShortcutCommandId, ShortcutModifier, ShortcutPlatform, ShortcutRuntime,
+    normalize_binding, present_binding, shortcut_profile,
+};
+use dsh_client_ui_core::shortcuts::configuration::{
+    ShortcutDefinition, ShortcutDocument, ShortcutEdit, effective_shortcuts,
+};
 use dsh_client_ui_core::theme::ThemePreference;
 use dsh_client_ui_core::theme::settings::{
     FontRole, ThemeSettings, is_font_size, normalize_font_family,
@@ -71,7 +83,8 @@ use uuid::Uuid;
 use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 
 use crate::webclient::settings::{
-    BrowserSettingsSnapshot, SettingsSectionId, credential_refs_for_snapshot,
+    BrowserSettingsSnapshot, ModelCatalogModel, SettingsPathOp, SettingsSectionId,
+    credential_refs_for_snapshot,
 };
 use crate::webclient::settings_leptos::BrowserWebSettingsController;
 use crate::webclient::transport::websocket::BrowserWebSocketMux;
@@ -226,9 +239,6 @@ fn like_icon(size: u32, filled: bool) -> impl IntoView {
 fn dislike_icon(size: u32, filled: bool) -> impl IntoView {
     let fill = if filled { "currentColor" } else { "none" };
     view! { <svg width=size height=size viewBox="0 0 16 16" fill=fill stroke="currentColor" stroke-width="1" stroke-linejoin="round" aria-hidden="true"><path d="M11.3 2.5h1.9c.7 0 1.3.6 1.3 1.3v4.8c0 .7-.6 1.3-1.3 1.3h-1.9m0-7.4v7.4m0-7.4H5.2c-1.3 0-2.4.9-2.7 2.2l-.7 3c-.3 1.4.7 2.7 2.1 2.7h2.7l-.7 2.7c-.2.9.4 1.8 1.3 2 .8.2 1.7-.3 2-1.1l1.3-3.9"/></svg> }
-}
-fn share_icon(size: u32) -> impl IntoView {
-    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10.5V2.5"/><path d="M4.8 5.7 8 2.5l3.2 3.2"/><path d="M4 9.5v3.2c0 .4.4.8.8.8h6.4c.4 0 .8-.4.8-.8V9.5"/></svg> }
 }
 /// Exact oracle `mail-unread-outline` regular artwork (ui-primitives icons/artwork.ts).
 fn mail_unread_icon(size: u32) -> impl IntoView {
@@ -673,6 +683,24 @@ fn workspace_label(row: &WorkspaceRow) -> String {
 }
 
 async fn unary_call(endpoint: &str, args: Value) -> Result<Value, String> {
+    unary_call_with_signal(endpoint, args, None).await
+}
+
+async fn unary_call_with_signal(
+    endpoint: &str,
+    args: Value,
+    signal: Option<&web_sys::AbortSignal>,
+) -> Result<Value, String> {
+    unary_call_detailed(endpoint, args, signal)
+        .await
+        .map_err(|(_, message)| message)
+}
+
+async fn unary_call_detailed(
+    endpoint: &str,
+    args: Value,
+    signal: Option<&web_sys::AbortSignal>,
+) -> Result<Value, (Option<String>, String)> {
     let body = json!({
         "type": "client-request",
         "rpcId": format!("browser-{}", Uuid::new_v4()),
@@ -682,25 +710,31 @@ async fn unary_call(endpoint: &str, args: Value) -> Result<Value, String> {
     .to_string();
     let response = Request::post(&format!("/api/{endpoint}"))
         .header("content-type", "application/json")
+        .abort_signal(signal)
         .body(body)
-        .map_err(|error| error.to_string())?
+        .map_err(|error| (None, error.to_string()))?
         .send()
         .await
-        .map_err(|error| error.to_string())?;
-    let text = response.text().await.map_err(|error| error.to_string())?;
-    let envelope: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
+        .map_err(|error| (None, error.to_string()))?;
+    let text = response
+        .text()
+        .await
+        .map_err(|error| (None, error.to_string()))?;
+    let envelope: Value = serde_json::from_str(&text).map_err(|error| (None, error.to_string()))?;
     let result = envelope
         .get("result")
-        .ok_or_else(|| "server response omitted result".to_owned())?;
+        .ok_or_else(|| (None, "server response omitted result".to_owned()))?;
     if result.get("ok").and_then(Value::as_bool) == Some(true) {
         Ok(result.get("value").cloned().unwrap_or(Value::Null))
     } else {
-        Err(result
-            .get("error")
-            .and_then(|error| error.get("message"))
-            .and_then(Value::as_str)
-            .unwrap_or("Remote invocation failed")
-            .to_owned())
+        let error = &result["error"];
+        Err((
+            error["code"].as_str().map(str::to_owned),
+            error["message"]
+                .as_str()
+                .unwrap_or("Remote invocation failed")
+                .to_owned(),
+        ))
     }
 }
 
@@ -1163,8 +1197,6 @@ struct SidebarFileEntry {
 struct SidebarFilesState {
     /// Root listing state: loading, ready, or error.
     status: String,
-    /// Workspace-relative root path. The files page root is empty.
-    path: String,
     /// Every listed workspace entry, flattened; hierarchy is derived from paths.
     entries: Vec<SidebarFileEntry>,
     error: Option<String>,
@@ -2164,6 +2196,8 @@ enum RightDockTabKind {
     Terminal,
     Browser,
     Plan,
+    ChangesReview,
+    ReviewFile,
 }
 
 impl RightDockTabKind {
@@ -2174,6 +2208,8 @@ impl RightDockTabKind {
             RightDockTabKind::Terminal => "terminal",
             RightDockTabKind::Browser => "browser",
             RightDockTabKind::Plan => "plan",
+            RightDockTabKind::ChangesReview => "changes-review",
+            RightDockTabKind::ReviewFile => "file",
         }
     }
 }
@@ -2201,6 +2237,18 @@ struct RightSidebarTab {
     terminal: Option<SidebarTerminalState>,
     browser: Option<SidebarBrowserState>,
     plan: Option<SidebarPlanState>,
+    changes_review: Option<SidebarChangesReview>,
+    review_file: Option<(String, String)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SidebarChangesReview {
+    session: String,
+    seq: i64,
+    summary: std::sync::Arc<Value>,
+    index: usize,
+    split: bool,
+    wrap: bool,
 }
 
 /// Pointer-opened tab menu state. The oracle context-menu service resolves the
@@ -2388,8 +2436,8 @@ struct ShellState {
     /// `(session id, rows)` of the host skill catalog once `skills/list`
     /// answered for that session; `None` until the first answer arrives.
     skill_catalog: RwSignal<Option<(String, Vec<SkillDescriptor>)>>,
-    /// Session identities whose skill fetch already ran (answered or not).
-    skill_catalog_attempted: RwSignal<Vec<String>>,
+    /// Session identity of the most recent skill fetch (answered or not).
+    skill_catalog_attempted: RwSignal<Option<String>>,
     workspaces: RwSignal<Vec<WorkspaceRow>>,
     selected_workspace: RwSignal<Option<String>>,
     workspace_expansion: RwSignal<Vec<(String, bool)>>,
@@ -2436,6 +2484,10 @@ struct ShellState {
     notice: RwSignal<Option<String>>,
     models: RwSignal<Vec<ModelRow>>,
     selected_model: RwSignal<Option<ModelRow>>,
+    /// Monotonic catalog generation. Refreshes are bounded to one retained
+    /// snapshot and stale overlapping responses are discarded, mirroring the
+    /// oracle's invalidate-then-reload behavior.
+    model_catalog_generation: RwSignal<u64>,
     conversation_view: RwSignal<String>,
     /// Cross-view Inspect handoff focus (oracle `viewRequest.focus`): the tool
     /// call id the trajectory surface must resolve, expand, and scroll to.
@@ -2457,7 +2509,13 @@ struct ShellState {
     busy_enter: RwSignal<InputSubmitMode>,
     theme_settings: RwSignal<ThemeSettings>,
     settings_open: RwSignal<bool>,
+    shortcuts_open: RwSignal<bool>,
+    directory_browse: RwSignal<Option<DirectoryListing>>,
+    directory_browse_error: RwSignal<Option<String>>,
+    directory_opening: RwSignal<bool>,
+    plugins_open: RwSignal<bool>,
     settings_snapshot: RwSignal<BrowserSettingsSnapshot>,
+    shortcut_document: RwSignal<ShortcutDocument>,
     settings_connection: RwSignal<BrowserSettingsConnection>,
     settings_connection_generation: RwSignal<u64>,
     settings_controller: StoredValue<BrowserWebSettingsController, LocalStorage>,
@@ -2640,6 +2698,15 @@ fn detect_locale() -> String {
         .language()
         .and_then(|tag| supported_locale(&tag))
         .unwrap_or_else(|| "en".to_owned())
+}
+
+fn browser_time_zone() -> Option<String> {
+    let formatter =
+        js_sys::Intl::DateTimeFormat::new(&js_sys::Array::new(), &js_sys::Object::new());
+    js_sys::Reflect::get(&formatter.resolved_options(), &"timeZone".into())
+        .ok()
+        .and_then(|zone| zone.as_string())
+        .filter(|zone| !zone.is_empty())
 }
 
 fn settings_copy(locale: &str, namespace: &str, key: &str) -> String {
@@ -2834,19 +2901,20 @@ fn select_settings_section(state: ShellState, section: SettingsSectionId) {
     let controller = state.settings_controller.get_value();
     controller.select_section(section);
     publish_settings_snapshot(state);
-    if matches!(
-        section,
-        SettingsSectionId::Models | SettingsSectionId::AgentPresets
-    ) {
+    if section == SettingsSectionId::Models {
         wasm_bindgen_futures::spawn_local(async move {
             let controller = state.settings_controller.get_value();
             let _ = controller.load_model_catalog().await;
-            let _ = controller.load_agent_presets().await;
             let refs = credential_refs_for_snapshot(&controller.snapshot());
             let _ = controller.load_credentials(&refs).await;
             publish_settings_snapshot(state);
         });
     }
+}
+
+fn open_plugins(state: ShellState) {
+    state.settings_open.set(false);
+    state.plugins_open.set(true);
 }
 
 fn permission_label(value: &str, locale: &str) -> String {
@@ -3031,32 +3099,53 @@ async fn refresh_sessions(state: ShellState) {
     }
 }
 
+/// Read one Workspace baseline through the oracle `workspace/follow` stream.
+/// The stream is cancelled immediately after its mandatory first frame: this
+/// preserves the browser shell's existing point-in-time refresh behavior without
+/// relying on the retired non-oracle `workspace/state` unary shortcut. The mux
+/// and logical stream are owned by this async scope and close on every return.
 async fn refresh_workspace_state(state: ShellState) {
-    let Ok(value) = unary_call("workspace/state", json!({})).await else {
+    let Ok(mux) = BrowserWebSocketMux::current_origin(false) else {
         return;
     };
-    let workspaces = value
-        .get("items")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(parse_workspace_view)
-        .take(MAX_WORKSPACES)
-        .collect::<Vec<_>>();
-    if !workspaces.is_empty() {
-        state.workspaces.set(workspaces);
+    let mut stream = match mux.open("workspace/follow", json!({"args":{}})).await {
+        Ok(stream) => stream,
+        Err(_) => {
+            mux.close();
+            return;
+        }
+    };
+    if let Ok(Some(Some(frame))) = stream.next().await {
+        let baseline = if frame.get("type").and_then(Value::as_str) == Some("baseline") {
+            frame.get("value")
+        } else {
+            None
+        };
+        if let Some(value) = baseline {
+            let workspaces = value
+                .get("items")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(parse_workspace_view)
+                .take(MAX_WORKSPACES)
+                .collect::<Vec<_>>();
+            state.workspaces.set(workspaces);
+            state.archived_sessions.set(parse_string_list(
+                value,
+                "archivedSessionIds",
+                MAX_SESSION_ROWS,
+            ));
+            state.pinned_sessions.set(parse_string_list(
+                value,
+                "pinnedSessionIds",
+                MAX_SESSION_ROWS,
+            ));
+            ensure_current_workspace_expanded(state);
+        }
     }
-    state.archived_sessions.set(parse_string_list(
-        &value,
-        "archivedSessionIds",
-        MAX_SESSION_ROWS,
-    ));
-    state.pinned_sessions.set(parse_string_list(
-        &value,
-        "pinnedSessionIds",
-        MAX_SESSION_ROWS,
-    ));
-    ensure_current_workspace_expanded(state);
+    stream.cancel();
+    mux.close();
 }
 
 fn apply_archive_pin_response(state: ShellState, value: &Value) {
@@ -3136,14 +3225,23 @@ async fn toggle_archive_session(state: ShellState, session_id: String, archived:
     }
 }
 
-/// Oracle forkSession: fork without changing the current selection; the
-/// rows refresh picks up the child in place.
-async fn fork_session(state: ShellState, session_id: String) {
-    let result = unary_call("session/fork", json!({"request":{"sessionId":session_id}})).await;
+/// The transcript opens the child; the sidebar fork leaves selection intact.
+async fn fork_session(state: ShellState, session_id: String, at_seq: Option<i64>) {
+    let mut request = json!({"sessionId":session_id});
+    if let Some(at_seq) = at_seq {
+        request["atSeq"] = json!(at_seq);
+    }
+    let result = unary_call("session/fork", json!({"request":request})).await;
     match result {
-        Ok(_) => {
+        Ok(value) => {
             state.notice.set(None);
             refresh_sessions(state).await;
+            if at_seq.is_some() && state.session_id.get_untracked().as_deref() == Some(&session_id)
+            {
+                if let Some(child) = value.get("sessionId").and_then(Value::as_str) {
+                    select_session(state, child.to_owned());
+                }
+            }
         }
         Err(error) => {
             state.notice.set(Some(format!("Fork failed: {error}")));
@@ -3183,6 +3281,20 @@ async fn submit_session_rename(state: ShellState) {
             }
         }),
     }
+}
+
+fn focus_session_search(state: ShellState) {
+    state.search_expanded.set(true);
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.query_selector(".wbb-searchInput").ok().flatten())
+            .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            let _ = element.focus();
+        }
+    });
 }
 
 async fn run_session_search(state: ShellState, query: String) {
@@ -3930,7 +4042,16 @@ fn preserve_systemic_surface_rows(
         }
         let seq = event.seq as f64;
         let data = &event.data;
+        let context_data = || {
+            let mut data = data.clone();
+            if let Some((turn, object)) = current_turn.zip(data.as_object_mut()) {
+                object.insert("turn".into(), json!(turn));
+            }
+            data
+        };
         match event.event_type.as_str() {
+            "turn/start" => current_turn = data.get("turn").and_then(Value::as_u64),
+            "turn/end" => current_turn = None,
             "system/message" => {
                 let text = wire_content_text(
                     data.get("message")
@@ -4061,7 +4182,6 @@ fn preserve_systemic_surface_rows(
         left.seq()
             .partial_cmp(&right.seq())
             .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| left.key().cmp(right.key()))
     });
     let budget = BrowserTranscriptBudget::default();
     while projection.rows.len() > budget.max_rows {
@@ -4185,6 +4305,8 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
     static REMOTE_EVENT_MUX: std::cell::RefCell<Option<BrowserWebSocketMux>> =
         const { std::cell::RefCell::new(None) };
+    static REMOTE_EVENT_ABORT: std::cell::RefCell<Option<web_sys::AbortController>> =
+        const { std::cell::RefCell::new(None) };
     static COMPOSITION_GUARD: CompositionGuard =
         CompositionGuard::new().expect("composition observer");
 }
@@ -4207,6 +4329,40 @@ fn remove_pending_interaction(state: ShellState, event_id: &str) {
 
 fn clear_pending_interactions(state: ShellState) {
     state.pending_interactions.set(Vec::new());
+}
+
+fn replace_remote_event_generation() -> Option<web_sys::AbortSignal> {
+    REMOTE_EVENT_ABORT.with(|slot| {
+        if let Some(previous) = slot.borrow_mut().take() {
+            previous.abort();
+        }
+        let controller = web_sys::AbortController::new().ok()?;
+        let signal = controller.signal();
+        *slot.borrow_mut() = Some(controller);
+        Some(signal)
+    })
+}
+
+fn current_remote_event_generation_signal() -> Option<web_sys::AbortSignal> {
+    REMOTE_EVENT_ABORT.with(|slot| slot.borrow().as_ref().map(web_sys::AbortController::signal))
+}
+
+fn end_remote_event_generation() {
+    REMOTE_EVENT_ABORT.with(|slot| {
+        if let Some(controller) = slot.borrow_mut().take() {
+            controller.abort();
+        }
+    });
+}
+
+fn spawn_connection_rehydration(state: ShellState) {
+    wasm_bindgen_futures::spawn_local(async move {
+        refresh_workspace_state(state).await;
+        refresh_sessions(state).await;
+        if let Some(session_id) = state.session_id.get_untracked() {
+            spawn_session_follow(state, session_id);
+        }
+    });
 }
 
 fn interaction_key(prefix: &str, agent_id: &str, call_id: Option<&str>, event_id: &str) -> String {
@@ -4466,8 +4622,13 @@ fn accept_remote_event_invocation(
     }
 }
 
-async fn post_remote_event_result(args: Value) -> Result<(), String> {
-    unary_call("$events/result", args).await.map(|_| ())
+async fn post_remote_event_result(
+    args: Value,
+    generation_signal: Option<web_sys::AbortSignal>,
+) -> Result<(), String> {
+    unary_call_with_signal("$events/result", args, generation_signal.as_ref())
+        .await
+        .map(|_| ())
 }
 
 fn spawn_answer_remote_event(
@@ -4489,8 +4650,9 @@ fn spawn_answer_remote_event(
         Some((code, message)) => remote_event_rejection_args(&client_id, &event_id, code, message),
         None => remote_event_result_args(&client_id, &event_id, outcome),
     };
+    let generation_signal = current_remote_event_generation_signal();
     wasm_bindgen_futures::spawn_local(async move {
-        let result = post_remote_event_result(args).await;
+        let result = post_remote_event_result(args, generation_signal).await;
         after(state, event_id, result);
     });
 }
@@ -4638,6 +4800,38 @@ fn update_question(
     });
 }
 
+async fn refresh_model_catalog(state: ShellState) {
+    state
+        .model_catalog_generation
+        .update(|generation| *generation += 1);
+    let generation = state.model_catalog_generation.get_untracked();
+    let Ok(value) = unary_call("session/modelCatalog", json!({})).await else {
+        return;
+    };
+    if state.model_catalog_generation.get_untracked() != generation {
+        return;
+    }
+    let rows = parse_model_catalog(&value);
+    if let Some(default) = value.get("default") {
+        let provider = default
+            .get("provider")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let model = default
+            .get("model")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if let Some(row) = rows
+            .iter()
+            .find(|row| row.provider == provider && row.model == model)
+            .or_else(|| rows.first())
+        {
+            state.selected_model.set(Some(row.clone()));
+        }
+    }
+    state.models.set(rows);
+}
+
 fn spawn_remote_event_listener(state: ShellState) {
     state
         .remote_event_generation
@@ -4697,8 +4891,10 @@ fn spawn_remote_event_listener(state: ShellState) {
                         client_id,
                     }) => {
                         retry_ms = 500;
+                        let _generation_signal = replace_remote_event_generation();
                         state.remote_event_client_id.set(Some(client_id));
                         state.connection_error.set(None);
+                        spawn_connection_rehydration(state);
                     }
                     Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Waterfall(
                         invocation,
@@ -4706,12 +4902,29 @@ fn spawn_remote_event_listener(state: ShellState) {
                     Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Cancel {
                         event_id,
                     }) => remove_pending_interaction(state, &event_id),
-                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Emit { .. }) => {}
+                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Emit {
+                        event,
+                        ..
+                    }) => {
+                        if matches!(
+                            event.as_str(),
+                            "llm/adapters-updated"
+                                | "llm/models-updated"
+                                | "settings/document-updated"
+                                | "credentials/record-updated"
+                                | "credentials/reference-updated"
+                        ) {
+                            wasm_bindgen_futures::spawn_local(async move {
+                                refresh_model_catalog(state).await;
+                            });
+                        }
+                    }
                     Err(error) => state
                         .connection_error
                         .set(Some(format!("remote events: {error}"))),
                 }
             }
+            end_remote_event_generation();
             clear_pending_interactions(state);
             state.remote_event_client_id.set(None);
             stream.cancel();
@@ -5430,6 +5643,32 @@ fn spawn_workspace_adopt(state: ShellState, path: String) {
     state.active_menu.set(None);
 }
 
+fn open_workspace_picker(state: ShellState) {
+    if state.directory_opening.get_untracked() || state.directory_browse.get_untracked().is_some() {
+        return;
+    }
+    state.active_menu.set(None);
+    state.directory_opening.set(true);
+    state.directory_browse_error.set(None);
+    wasm_bindgen_futures::spawn_local(async move {
+        match unary_call_detailed("directoryPicker/list", json!({"path":null}), None).await {
+            Ok(value) => state.directory_browse.set(parse_directory_listing(&value)),
+            Err((Some(code), _)) if code == "directory-picker/unavailable" => {
+                match unary_call("directoryPicker/pick", json!({})).await {
+                    Ok(path) => {
+                        if let Some(path) = path.as_str() {
+                            spawn_workspace_adopt(state, path.to_owned());
+                        }
+                    }
+                    Err(error) => state.notice.set(Some(error)),
+                }
+            }
+            Err((_, error)) => state.notice.set(Some(error)),
+        }
+        state.directory_opening.set(false);
+    });
+}
+
 fn open_session_menu(state: ShellState, session_id: String, title: String, x: f64, y: f64) {
     state.session_menu.set(Some(SessionMenuState {
         session_id,
@@ -5569,69 +5808,18 @@ fn OpenInApplicationMenuItem(
     }
 }
 
-fn browser_is_macos() -> bool {
-    web_sys::window()
-        .map(|window| {
-            window
-                .navigator()
-                .platform()
-                .unwrap_or_default()
-                .to_ascii_lowercase()
-                .contains("mac")
-        })
-        .unwrap_or(true)
-}
-
-/// Oracle shortcut presentation for the Session menu commands
-/// (shortcuts/presentBinding): macOS keycaps are adjacent symbols in
-/// control/alt/shift/meta order; Windows separates modifiers with plus signs.
-/// The browser shell is the `web` runtime, so the web default bindings apply.
-fn session_menu_shortcut(command: &str) -> (Vec<String>, String) {
-    let macos = browser_is_macos();
-    let (mac_keys, win_keys, code) = match command {
-        "session.rename" => (vec!["\u{2325}", "\u{2318}"], vec!["Ctrl", "Alt"], "G"),
-        "session.toggleRead" => (vec!["\u{21E7}", "\u{2318}"], vec!["Ctrl", "Shift"], "U"),
-        "session.fork" => (vec!["\u{21E7}", "\u{2318}"], vec!["Ctrl", "Shift"], "F"),
-        "session.archive" => (vec!["\u{2325}", "\u{2318}"], vec!["Ctrl", "Alt"], "A"),
-        _ => (Vec::new(), Vec::new(), ""),
-    };
-    if macos {
-        let aria_modifiers = match command {
-            "session.rename" | "session.archive" => "Alt+Meta",
-            _ => "Shift+Meta",
-        };
-        (
-            mac_keys
-                .iter()
-                .map(|key| key.to_string())
-                .chain(std::iter::once(code.to_string()))
-                .collect(),
-            format!("{aria_modifiers}+{code}"),
-        )
-    } else {
-        let mut keys = Vec::new();
-        for (index, modifier) in win_keys.iter().enumerate() {
-            if index > 0 {
-                keys.push("+".to_string());
-            }
-            keys.push(modifier.to_string());
-        }
-        keys.push("+".to_string());
-        keys.push(code.to_string());
-        (keys, format!("{}+{code}", win_keys.join("+")))
-    }
-}
-
 /// Oracle MenuRow shortcut chrome: right-aligned keycaps hidden from assistive
 /// technology while the button carries `aria-keyshortcuts`.
-fn menu_shortcut_hint(command: &'static str) -> impl IntoView {
-    let (keys, aria) = session_menu_shortcut(command);
-    view! {
-        <span class="dsh-menuShortcut" aria-hidden="true" data-shortcut-aria=aria>
+fn menu_shortcut_hint(state: ShellState, command: &'static str) -> impl IntoView {
+    move || {
+        let hint = browser_shortcut_hint(state, command);
+        view! {
+          <span class="dsh-menuShortcut" aria-hidden="true" data-shortcut-aria=hint.aria>
             <span class="dsh-menuKeys">
-                {keys.into_iter().map(|key| view! { <kbd class="dsh-menuKey">{key}</kbd> }).collect_view()}
+                {hint.keys.into_iter().map(|key| view! { <kbd class="dsh-menuKey">{key}</kbd> }).collect_view()}
             </span>
-        </span>
+          </span>
+        }
     }
 }
 
@@ -5714,7 +5902,7 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                           wasm_bindgen_futures::spawn_local(toggle_pin_session(state, pin_id.clone(), pinned));
                         }
                       }>{pin_icon(14)}<span><strong>{move || copy_value(&locale.get(), if pinned { "workspace:menu.unpinSession" } else { "workspace:menu.pinSession" })}</strong></span></button>
-                      <button type="button" role="menuitem" disabled=archived aria-keyshortcuts=session_menu_shortcut("session.rename").1 on:click={
+                      <button type="button" role="menuitem" disabled=archived aria-keyshortcuts=move || browser_shortcut_hint(state, "session.rename").aria on:click={
                         let rename_id = rename_id.clone();
                         let rename_title = menu_title.clone();
                         move |_| {
@@ -5726,7 +5914,7 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                             error: None,
                           }));
                         }
-                      }>{edit_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:rename")}</strong></span>{menu_shortcut_hint("session.rename")}</button>
+                      }>{edit_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:rename")}</strong></span>{menu_shortcut_hint(state, "session.rename")}</button>
                       {move || {
                         // Oracle `session.read-state` at order 250: archived rows read as
                         // read and offer no mark; the entry stays visible but disabled
@@ -5741,22 +5929,22 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                         let ready = state.reading_ready.get();
                         let icon = if unread { mail_read_icon(14).into_any() } else { mail_unread_icon(14).into_any() };
                         view! {
-                          <button type="button" role="menuitem" disabled=!ready aria-keyshortcuts=session_menu_shortcut("session.toggleRead").1 on:click={
+                          <button type="button" role="menuitem" disabled=!ready aria-keyshortcuts=move || browser_shortcut_hint(state, "session.toggleRead").aria on:click={
                             let mark_id = mark_id.clone();
                             move |_| {
                               state.session_menu.set(None);
                               wasm_bindgen_futures::spawn_local(mark_session_reading(state, mark_id.clone(), !unread));
                             }
-                          }>{icon}<span><strong>{move || copy_value(&locale.get(), if unread { "workspace:menu.markRead" } else { "workspace:menu.markUnread" })}</strong></span>{menu_shortcut_hint("session.toggleRead")}</button>
+                          }>{icon}<span><strong>{move || copy_value(&locale.get(), if unread { "workspace:menu.markRead" } else { "workspace:menu.markUnread" })}</strong></span>{menu_shortcut_hint(state, "session.toggleRead")}</button>
                         }.into_any()
                       }}
-                      <button type="button" role="menuitem" aria-keyshortcuts=session_menu_shortcut("session.fork").1 on:click={
+                      <button type="button" role="menuitem" aria-keyshortcuts=move || browser_shortcut_hint(state, "session.fork").aria on:click={
                         let fork_id = fork_id.clone();
                         move |_| {
                           state.session_menu.set(None);
-                          wasm_bindgen_futures::spawn_local(fork_session(state, fork_id.clone()));
+                          wasm_bindgen_futures::spawn_local(fork_session(state, fork_id.clone(), None));
                         }
-                      }>{fork_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.fork")}</strong></span>{menu_shortcut_hint("session.fork")}</button>
+                      }>{fork_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.fork")}</strong></span>{menu_shortcut_hint(state, "session.fork")}</button>
                       <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
                         let copy_id = copy_id.clone();
                         move |_| {
@@ -5770,13 +5958,13 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                           <OpenInMenu state=state session_id=session_id.clone()/>
                         </div>
                       </div>
-                      <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" aria-keyshortcuts=session_menu_shortcut("session.archive").1 on:click={
+                      <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" aria-keyshortcuts=move || browser_shortcut_hint(state, "session.archive").aria on:click={
                         let archive_id = archive_id.clone();
                         move |_| {
                           state.session_menu.set(None);
                           wasm_bindgen_futures::spawn_local(toggle_archive_session(state, archive_id.clone(), archived));
                         }
-                      }>{archive_icon(14)}<span><strong>{move || copy_value(&locale.get(), if archived { "workspace:menu.unarchiveSession" } else { "workspace:menu.archiveSession" })}</strong></span>{menu_shortcut_hint("session.archive")}</button>
+                      }>{archive_icon(14)}<span><strong>{move || copy_value(&locale.get(), if archived { "workspace:menu.unarchiveSession" } else { "workspace:menu.archiveSession" })}</strong></span>{menu_shortcut_hint(state, "session.archive")}</button>
                     </>
                   }
                 }}
@@ -6232,6 +6420,13 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
             let updated_at = session.updated_at;
             let archived = archived_ids.iter().any(|id| id == &session.id);
             let pinned = pinned_ids.iter().any(|id| id == &session.id);
+            let approval_session = session.id.clone();
+            let awaiting_approval = Memo::new(move |_| {
+                !archived && state.pending_interactions.with(|items| items.iter().any(|item| {
+                    matches!(item, BrowserPendingInteraction::Approval(approval)
+                        if approval.agent_id == approval_session)
+                }))
+            });
             view! {
               <div class=move || {
                   let selected = state.session_id.get().as_deref() == Some(selected_id.as_str());
@@ -6273,7 +6468,13 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
                     }
                   }
                 }>
-                <span class="wr-slot">{(!archived && running).then(|| state_dot("ongoing"))}</span>
+                <span class="wr-slot" aria-label=move || awaiting_approval.get().then(|| copy_value(&locale.get(), "workspace:status.waitingApproval"))>
+                  {move || if awaiting_approval.get() {
+                    Some(state_dot("warning"))
+                  } else {
+                    (!archived && running).then(|| state_dot("ongoing"))
+                  }}
+                </span>
                 <span class="wr-title" on:dblclick=move |event| {
                   if blank || archived {
                     return;
@@ -6287,8 +6488,12 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
                   }));
                 }>{display_title.clone()}</span>
                 {(!blank).then(|| view! {
-                  <span class="wr-rowResting"><span class="wr-time wr-timestamp">{move || relative_time_label(updated_at, &locale.get())}</span>{(pinned && !archived).then(|| view! { <span class="wr-pinIndicator" role="img" aria-label=move || copy_value(&locale.get(), "workspace:row.pinned") title=move || copy_value(&locale.get(), "workspace:row.pinned")>{pin_icon(14)}</span> })}</span>
-                  <span class="wr-rowActions" on:click=move |event| event.stop_propagation()><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.session.aria").replace("{name}", &aria_title) aria-haspopup="menu" on:click=move |event| {
+                  <span class="wr-rowResting"><span class=move || if awaiting_approval.get() { "wr-time" } else { "wr-time wr-timestamp" } aria-hidden=move || awaiting_approval.get().then_some("true")>{move || if awaiting_approval.get() {
+                    copy_value(&locale.get(), "workspace:status.compact.approval")
+                  } else {
+                    relative_time_label(updated_at, &locale.get())
+                  }}</span>{(pinned && !archived).then(|| view! { <span class="wr-pinIndicator" role="img" aria-label=move || copy_value(&locale.get(), "workspace:row.pinned") title=move || copy_value(&locale.get(), "workspace:row.pinned")>{pin_icon(14)}</span> })}</span>
+                  <span class="wr-rowActions" on:click=move |event| event.stop_propagation()><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.session.aria") aria-haspopup="menu" on:click=move |event| {
                     event.stop_propagation();
                     if action_id.is_empty() {
                       return;
@@ -6531,13 +6736,7 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
           </nav>
           <div class="sb-regionArea" aria-label=move || copy_value(&locale.get(), "sidebar:navigation.label")><div class="wbb-root">
             <div class="wbb-sectionHeader"><span class=move || if state.search_expanded.get() { "wbb-sectionLabel wbb-wide wbb-sectionLabelHidden" } else { "wbb-sectionLabel wbb-wide" }>{move || copy_value(&locale.get(), "sidebar:workspaces")}</span><div class=move || if state.search_expanded.get() { "wbb-searchSlot wbb-searchSlotExpanded" } else { "wbb-searchSlot" }><div class=move || if state.search_expanded.get() { "wbb-search wbb-searchExpanded" } else { "wbb-search" }><button type="button" class="wbb-searchButton" aria-label=move || copy_value(&locale.get(), "workspace:search.sessions.aria") aria-expanded=move || state.search_expanded.get().to_string() on:click=move |_| {
-                state.search_expanded.set(true);
-                wasm_bindgen_futures::spawn_local(async move {
-                  gloo_timers::future::TimeoutFuture::new(0).await;
-                  if let Some(element) = web_sys::window().and_then(|window| window.document()).and_then(|document| document.query_selector(".wbb-searchInput").ok().flatten()).and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok()) {
-                    let _ = element.focus();
-                  }
-                });
+                focus_session_search(state);
               }>{search_icon(14)}</button><input type="text" class="wbb-searchInput" aria-label=move || copy_value(&locale.get(), "workspace:search.sessions.aria") placeholder=move || copy_value(&locale.get(), "workspace:search.placeholder") tabindex=move || if state.search_expanded.get() { "0" } else { "-1" } prop:value=move || state.search_query.get() on:input=move |event| {
                 let value = event_target_value(&event);
                 state.search_query.set(value.clone());
@@ -6558,7 +6757,7 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
                 state.search_hits.set(Vec::new());
                 state.search_has_more.set(false);
                 state.search_expanded.set(false);
-              }>{close_icon(12)}</button></Show></div></div><div class=move || if state.search_expanded.get() { "wbb-headerActions wbb-headerActionsHidden" } else { "wbb-headerActions" }><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "sidebar:workspace.viewOptions")>{sliders_icon(16)}</button><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:menu.addWorkspace") on:click=move |_| open_menu(state, "workspace")>{project_add_icon(16)}</button></div></div>
+              }>{close_icon(12)}</button></Show></div></div><div class=move || if state.search_expanded.get() { "wbb-headerActions wbb-headerActionsHidden" } else { "wbb-headerActions" }><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "sidebar:workspace.viewOptions")>{sliders_icon(16)}</button><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:menu.addWorkspace") aria-keyshortcuts=move || browser_shortcut_hint(state, "workspace.add").aria on:click=move |_| open_workspace_picker(state)>{project_add_icon(16)}</button></div></div>
             <div class="wbb-listArea"><div class="wbb-list">
               {move || if state.search_query.get().trim().is_empty() {
                 view! { <div>{state.workspaces.get().into_iter().map(|row| view! { <WorkspaceSection row=row state=state/> }).collect_view()}</div> }.into_any()
@@ -6851,22 +7050,238 @@ fn open_menu(state: ShellState, menu: &'static str) {
     });
 }
 
-fn primary_modifier(event: &web_sys::KeyboardEvent) -> bool {
-    let macos = web_sys::window()
+const BROWSER_SHORTCUTS: [(&str, &str, &str, &str, &[ShortcutModifier]); 18] = {
+    use ShortcutModifier::*;
+    [
+        ("shortcuts.open", "shortcuts", "open", "Slash", &[Primary]),
+        (
+            "session.new",
+            "workspace",
+            "session.new",
+            "KeyN",
+            &[Primary, Alt],
+        ),
+        (
+            "sidebar.left.toggle",
+            "shortcuts.layout",
+            "toggle",
+            "KeyB",
+            &[Primary, Alt],
+        ),
+        (
+            "session.search",
+            "workspace",
+            "search.sessions.aria",
+            "KeyK",
+            &[Primary, Alt],
+        ),
+        (
+            "workspace.add",
+            "workspace",
+            "workspace.add",
+            "KeyO",
+            &[Primary, Alt],
+        ),
+        (
+            "session.rename",
+            "workspace",
+            "rename.session.title",
+            "KeyG",
+            &[Primary, Alt],
+        ),
+        (
+            "session.fork",
+            "workspace",
+            "menu.fork",
+            "KeyF",
+            &[Primary, Shift],
+        ),
+        (
+            "session.archive",
+            "workspace",
+            "menu.archiveSession",
+            "KeyA",
+            &[Primary, Alt],
+        ),
+        (
+            "settings.open",
+            "settings",
+            "shortcut.open",
+            "Comma",
+            &[Primary, Alt],
+        ),
+        (
+            "workspace.openLocal",
+            "open-in-app",
+            "open.tooltip",
+            "KeyO",
+            &[Primary, Shift],
+        ),
+        (
+            "sidebar.right.toggle",
+            "sidebarRight",
+            "command.toggle",
+            "KeyB",
+            &[Primary, Shift],
+        ),
+        (
+            "workspace.files",
+            "sidebarFiles",
+            "guide.title",
+            "KeyP",
+            &[Primary, Alt],
+        ),
+        (
+            "terminal.new",
+            "sidebarTerminal",
+            "new",
+            "Backquote",
+            &[Control],
+        ),
+        (
+            "pane.split",
+            "sidebarRight",
+            "dock.splitPane",
+            "Backslash",
+            &[Primary],
+        ),
+        (
+            "pane.fullscreen.toggle",
+            "sidebarRight",
+            "command.fullscreen",
+            "Enter",
+            &[Primary, Alt],
+        ),
+        (
+            "page.refresh",
+            "sidebarRight",
+            "command.refresh",
+            "KeyR",
+            &[Primary, Alt],
+        ),
+        (
+            "page.close",
+            "sidebarRight",
+            "command.close",
+            "KeyW",
+            &[Primary, Alt],
+        ),
+        (
+            "session.toggleRead",
+            "workspace",
+            "shortcut.toggleRead",
+            "KeyU",
+            &[Primary, Shift],
+        ),
+    ]
+};
+
+fn browser_shortcut_platform() -> ShortcutPlatform {
+    let platform = web_sys::window()
         .map(|window| {
             window
                 .navigator()
                 .platform()
                 .unwrap_or_default()
                 .to_ascii_lowercase()
-                .contains("mac")
         })
-        .unwrap_or(false);
-    if macos {
-        event.meta_key()
+        .unwrap_or_default();
+    if platform.contains("mac") {
+        ShortcutPlatform::Macos
+    } else if platform.contains("win") {
+        ShortcutPlatform::Windows
     } else {
-        event.ctrl_key()
+        ShortcutPlatform::Linux
     }
+}
+
+fn browser_shortcut_definitions() -> Vec<ShortcutDefinition> {
+    BROWSER_SHORTCUTS
+        .iter()
+        .map(|&(id, _, _, code, modifiers)| ShortcutDefinition {
+            id: ShortcutCommandId(id.to_owned()),
+            defaults: [
+                ShortcutPlatform::Macos,
+                ShortcutPlatform::Windows,
+                ShortcutPlatform::Linux,
+            ]
+            .into_iter()
+            .filter(|platform| match platform {
+                ShortcutPlatform::Macos => id != "page.refresh",
+                ShortcutPlatform::Linux => id == "shortcuts.open",
+                ShortcutPlatform::Windows => true,
+            })
+            .map(|platform| {
+                (
+                    shortcut_profile(ShortcutRuntime::Web, platform),
+                    ShortcutBinding {
+                        code: code.to_owned(),
+                        second_code: None,
+                        modifiers: modifiers.to_vec(),
+                    },
+                )
+            })
+            .collect(),
+            fixed: None,
+        })
+        .collect()
+}
+
+fn shortcut_event_binding(event: &web_sys::KeyboardEvent) -> ShortcutBinding {
+    use ShortcutModifier::*;
+    ShortcutBinding {
+        code: event.code(),
+        second_code: None,
+        modifiers: [
+            (event.ctrl_key(), Control),
+            (event.alt_key(), Alt),
+            (event.shift_key(), Shift),
+            (event.meta_key(), Meta),
+        ]
+        .into_iter()
+        .filter_map(|(held, modifier)| held.then_some(modifier))
+        .collect(),
+    }
+}
+
+fn browser_shortcut_hint(
+    state: ShellState,
+    id: &str,
+) -> dsh_client_ui_core::shortcuts::binding::PresentedBinding {
+    let platform = browser_shortcut_platform();
+    state.shortcut_document.with(|document| {
+        let rows = effective_shortcuts(
+            &browser_shortcut_definitions(),
+            document,
+            ShortcutRuntime::Web,
+            platform,
+        );
+        let binding = rows
+            .iter()
+            .find(|row| row.id.0 == id && row.issue.is_none() && row.conflicts.is_empty())
+            .and_then(|row| row.binding.as_ref());
+        present_binding(binding, platform)
+    })
+}
+
+async fn load_browser_shortcuts(state: ShellState) -> Result<Value, String> {
+    let snapshot = unary_call(
+        "shortcuts/get",
+        json!({
+            "definitions": browser_shortcut_definitions(),
+            "platform": browser_shortcut_platform(),
+        }),
+    )
+    .await?;
+    publish_browser_shortcuts(state, &snapshot)?;
+    Ok(snapshot)
+}
+
+fn publish_browser_shortcuts(state: ShellState, snapshot: &Value) -> Result<(), String> {
+    let document =
+        serde_json::from_value(snapshot["document"].clone()).map_err(|error| error.to_string())?;
+    let _ = state.shortcut_document.try_set(document);
+    Ok(())
 }
 
 fn menu_keydown(event: web_sys::KeyboardEvent) {
@@ -6950,6 +7365,232 @@ fn menu_keydown(event: web_sys::KeyboardEvent) {
     }
 }
 
+fn run_browser_shortcut(state: ShellState, command: &str, target: Option<&web_sys::Element>) {
+    let notice = move |key: &str| {
+        state
+            .notice
+            .set(Some(copy_value(&state.locale.get_untracked(), key)))
+    };
+    let current_session = || {
+        let id = state.session_id.get_untracked()?;
+        state
+            .sessions
+            .get_untracked()
+            .into_iter()
+            .find(|row| row.id == id)
+    };
+    let in_rightbar = target.is_some_and(|element| {
+        element
+            .closest("[data-dockkit-pane]")
+            .ok()
+            .flatten()
+            .is_some()
+    });
+    let settings = state.settings_open.get_untracked();
+    let shortcuts = state.shortcuts_open.get_untracked();
+    let other_modal = state.directory_browse.get_untracked().is_some()
+        || state.rename_dialog.get_untracked().is_some()
+        || state.workspace_dialog.get_untracked().is_some()
+        || target.is_some_and(|element| {
+            element
+                .closest("[data-modal-root]:not([data-shortcut-modal])")
+                .ok()
+                .flatten()
+                .is_some()
+        });
+    if shortcuts {
+        if matches!(command, "shortcuts.open" | "page.close") {
+            close_shortcut_editor(state);
+        }
+        return;
+    }
+    if other_modal {
+        if command == "page.close" {
+            if state.directory_browse.get_untracked().is_some() {
+                state.directory_browse.set(None);
+            } else if let Some(dialog) = state.rename_dialog.get_untracked() {
+                if !dialog.busy {
+                    state.rename_dialog.set(None);
+                }
+            } else if let Some(dialog) = state.workspace_dialog.get_untracked() {
+                if !dialog.busy {
+                    state.workspace_dialog.set(None);
+                }
+            }
+        }
+        return;
+    }
+    if settings {
+        match command {
+            "shortcuts.open" => state.shortcuts_open.set(true),
+            "settings.open" | "page.close" => state.settings_open.set(false),
+            _ => {}
+        }
+        return;
+    }
+    if matches!(
+        command,
+        "session.new"
+            | "session.search"
+            | "workspace.add"
+            | "session.rename"
+            | "session.fork"
+            | "session.archive"
+            | "session.toggleRead"
+            | "workspace.openLocal"
+            | "sidebar.left.toggle"
+    ) && target.is_some_and(|element| element.closest(".xterm").ok().flatten().is_some())
+    {
+        return;
+    }
+    match command {
+        "shortcuts.open" => state.shortcuts_open.set(true),
+        "workspace.add" => open_workspace_picker(state),
+        "session.new" => open_session_draft(state, None),
+        "session.search" => {
+            if state
+                .layout
+                .with_untracked(|layout| layout.frame().sidebar_collapsed)
+            {
+                state.layout.update(|layout| layout.toggle_sidebar());
+            }
+            focus_session_search(state);
+        }
+        "session.rename" | "session.fork" | "session.archive" | "session.toggleRead" => {
+            let Some(row) = current_session() else {
+                notice("workspace:shortcut.noSession");
+                return;
+            };
+            let archived = state
+                .archived_sessions
+                .with_untracked(|ids| ids.contains(&row.id));
+            match command {
+                "session.rename"
+                    if !row.blank && !archived && !state.plugins_open.get_untracked() =>
+                {
+                    state.rename_dialog.set(Some(RenameDialogState {
+                        session_id: row.id,
+                        draft: row.title.trim().to_owned(),
+                        busy: false,
+                        error: None,
+                    }));
+                }
+                "session.fork" if !row.blank => {
+                    wasm_bindgen_futures::spawn_local(fork_session(state, row.id, None))
+                }
+                "session.fork" => notice("workspace:shortcut.noCompletedTurn"),
+                "session.archive" => wasm_bindgen_futures::spawn_local(toggle_archive_session(
+                    state, row.id, archived,
+                )),
+                "session.toggleRead" if archived => notice("workspace:shortcut.archivedReading"),
+                "session.toggleRead" if !state.reading_ready.get_untracked() => {
+                    notice("workspace:shortcut.readingUnavailable")
+                }
+                "session.toggleRead" if !row.blank && !state.plugins_open.get_untracked() => {
+                    let unread = reading_row_for(state, &row.id).is_some_and(|row| row.unread());
+                    wasm_bindgen_futures::spawn_local(mark_session_reading(state, row.id, !unread));
+                }
+                _ => notice("workspace:shortcut.noSession"),
+            }
+        }
+        "workspace.openLocal" => {
+            let path = (!state.plugins_open.get_untracked())
+                .then(|| {
+                    current_session()
+                        .and_then(|row| browser_session_working_directory(state).or(row.cwd))
+                })
+                .flatten();
+            let Some(path) = path else {
+                notice("open-in-app:shortcut.unavailable");
+                return;
+            };
+            wasm_bindgen_futures::spawn_local(async move {
+                if unary_call(
+                    "session/openWorkspacePath",
+                    json!({"request":{"path":path}}),
+                )
+                .await
+                .is_err()
+                {
+                    notice("open-in-app:shortcut.unavailable");
+                }
+            });
+        }
+        "settings.open" => {
+            state.settings_open.set(true);
+            select_settings_section(state, SettingsSectionId::General);
+            focus_settings_dialog();
+        }
+        "sidebar.left.toggle" => state.layout.update(|layout| layout.toggle_sidebar()),
+        "sidebar.right.toggle" | "workspace.files" | "terminal.new" => {
+            if state.session_id.get_untracked().is_none() || state.plugins_open.get_untracked() {
+                notice("sidebarRight:command.noSession");
+                return;
+            }
+            match command {
+                "sidebar.right.toggle" if state.rightbar_expanded.get_untracked() => {
+                    state.rightbar_expanded.set(false)
+                }
+                "sidebar.right.toggle" => expand_rightbar(state),
+                "workspace.files" => open_sidebar_kind(state, RightDockTabKind::Files),
+                "terminal.new" => open_sidebar_kind(state, RightDockTabKind::Terminal),
+                _ => unreachable!(),
+            }
+        }
+        "pane.split" | "pane.fullscreen.toggle" | "page.close" | "page.refresh" => {
+            if !in_rightbar || !state.rightbar_expanded.get_untracked() {
+                notice(if command == "page.refresh" {
+                    "sidebarRight:command.noRefresh"
+                } else {
+                    "sidebarRight:command.noFocus"
+                });
+                return;
+            }
+            let id = active_rightbar_tab_id(state);
+            match command {
+                "pane.split" => split_rightbar(state),
+                "pane.fullscreen.toggle" => {
+                    state.rightbar_fullscreen.update(|value| *value = !*value)
+                }
+                "page.close" => {
+                    if state.rightbar_tabs.with_untracked(|tabs| {
+                        can_close_rightbar_tab(tabs, &id, state.rightbar_split.get_untracked())
+                    }) {
+                        close_rightbar_tab(state, id);
+                    } else {
+                        notice("sidebarRight:command.noFocus");
+                    }
+                }
+                "page.refresh" => {
+                    let tab = state
+                        .rightbar_tabs
+                        .with_untracked(|tabs| tabs.iter().find(|tab| tab.id == id).cloned());
+                    match tab {
+                        Some(tab) if tab.kind == RightDockTabKind::Files => {
+                            wasm_bindgen_futures::spawn_local(load_sidebar_files(
+                                state,
+                                id,
+                                String::new(),
+                            ));
+                        }
+                        Some(tab)
+                            if tab
+                                .browser
+                                .as_ref()
+                                .is_some_and(|browser| browser.committed_url.is_some()) =>
+                        {
+                            commit_browser_address(state, id)
+                        }
+                        _ => notice("sidebarRight:command.noRefresh"),
+                    }
+                }
+                _ => unreachable!(),
+            }
+        }
+        _ => unreachable!(),
+    }
+}
+
 fn install_menu_lifecycle(state: ShellState) {
     let Some(document) = web_sys::window().and_then(|window| window.document()) else {
         return;
@@ -7003,50 +7644,46 @@ fn install_menu_lifecycle(state: ShellState) {
     pointer.forget();
     let key_state = state;
     let last_escape = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
+    let shortcut_platform = browser_shortcut_platform();
+    let definitions = browser_shortcut_definitions();
+    let bindings = Memo::new(move |_| {
+        key_state.shortcut_document.with(|document| {
+            effective_shortcuts(
+                &definitions,
+                document,
+                ShortcutRuntime::Web,
+                shortcut_platform,
+            )
+        })
+    });
+    wasm_bindgen_futures::spawn_local(async move {
+        let _ = load_browser_shortcuts(key_state).await;
+    });
     let keydown =
         Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |event: web_sys::KeyboardEvent| {
-            let primary = primary_modifier(&event);
-            if event.ctrl_key()
-                && !event.meta_key()
-                && !event.alt_key()
-                && !event.shift_key()
-                && event.code() == "Backquote"
-            {
+            let command = (!event.default_prevented() && !event.is_composing() && !event.repeat())
+                .then(|| normalize_binding(&shortcut_event_binding(&event), shortcut_platform).ok())
+                .flatten()
+                .and_then(|binding| {
+                    bindings.with_untracked(|rows| {
+                        rows.iter()
+                            .find(|row| {
+                                row.issue.is_none()
+                                    && row.conflicts.is_empty()
+                                    && row.binding.as_ref() == Some(&binding)
+                            })
+                            .map(|row| row.id.0.clone())
+                    })
+                });
+            if let Some(command) = command {
+                let target = event
+                    .target()
+                    .and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+                run_browser_shortcut(key_state, &command, target.as_ref());
                 event.prevent_default();
-                open_sidebar_kind(key_state, RightDockTabKind::Terminal);
                 return;
             }
-            if primary && !event.alt_key() && event.shift_key() && event.code() == "KeyB" {
-                event.prevent_default();
-                if key_state.rightbar_expanded.get_untracked() {
-                    key_state.rightbar_expanded.set(false);
-                } else {
-                    expand_rightbar(key_state);
-                }
-                return;
-            }
-            if primary && event.alt_key() && !event.shift_key() && event.code() == "KeyP" {
-                event.prevent_default();
-                open_sidebar_kind(key_state, RightDockTabKind::Files);
-                return;
-            }
-            if primary && !event.alt_key() && !event.shift_key() && event.code() == "Backslash" {
-                event.prevent_default();
-                if key_state.rightbar_expanded.get_untracked() {
-                    split_rightbar(key_state);
-                }
-                return;
-            }
-            if primary && event.alt_key() && !event.shift_key() && event.code() == "Enter" {
-                event.prevent_default();
-                if key_state.rightbar_expanded.get_untracked() {
-                    key_state
-                        .rightbar_fullscreen
-                        .update(|value| *value = !*value);
-                }
-                return;
-            }
-            if event.key() == "Escape" {
+            if event.key() == "Escape" && !event.default_prevented() {
                 let had_menu = key_state.active_menu.get_untracked().is_some()
                     || key_state.session_menu.get_untracked().is_some()
                     || key_state.workspace_menu.get_untracked().is_some()
@@ -7712,6 +8349,10 @@ fn process_member_turn(row: &BrowserChatRow) -> Option<u64> {
     }
 }
 
+fn is_context_row(row: &BrowserChatRow) -> bool {
+    matches!(row, BrowserChatRow::Surface(row) if row.kind == "context")
+}
+
 /// Segment consecutive process members of one completed turn into a collapsed
 /// step-process group titled after its activity kinds, most frequent first
 /// (`processTitle` over the oracle activity classification). Rows of a running
@@ -7749,6 +8390,12 @@ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessR
                         None => counts.push(ProcessActivityCount { kind, count: 1 }),
                     }
                 }
+            }
+            if pending.iter().all(is_context_row) {
+                counts.push(ProcessActivityCount {
+                    kind: ProcessActivity::Context,
+                    count: pending.len() as u32,
+                });
             }
             // Stable sort keeps first-seen order among equal counts.
             counts.sort_by(|a, b| b.count.cmp(&a.count));
@@ -7797,7 +8444,11 @@ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessR
         };
         let groupable =
             injected_context || member_turn.is_some_and(|turn| completed_turns.contains(&turn));
-        if groupable && !pending.is_empty() && member_turn != Some(pending_turn) {
+        if groupable
+            && pending.first().is_some_and(|first| {
+                member_turn != Some(pending_turn) || is_context_row(first) != is_context_row(&row)
+            })
+        {
             flush(&mut pending, pending_turn, &mut out);
         }
         if groupable {
@@ -7964,7 +8615,7 @@ fn browser_message_clock(time_ms: i64) -> String {
 }
 
 /// Shared oracle message IconActions chrome: copy plus message-time metadata;
-/// assistant rows additionally carry the feedback/share action cluster. The
+/// assistant rows additionally carry the feedback actions. The
 /// actions stay mounted (not text) so row hover can reveal them without layout shifts.
 #[component]
 fn BrowserMessageActions(
@@ -7973,42 +8624,240 @@ fn BrowserMessageActions(
     time_ms: i64,
     assistant: bool,
     locale: Locale,
+    #[prop(optional_no_strip)] sequence: Option<i64>,
+    #[prop(optional_no_strip)] branch: Option<(i64, bool)>,
 ) -> impl IntoView {
     let copied = RwSignal::new(false);
-    let rating = RwSignal::new("");
-    let copy_text = text.clone();
-    let share_label = copy_value(&locale.code(), "message:action.share");
+    let copy_pending = RwSignal::new(false);
     let time = browser_message_clock(time_ms);
     view! {
         <div class="mia-actions" data-clock=if assistant { "end" } else { "start" }>
             {(!assistant).then(|| view! { <span class="mia-time mia-timeStart">{time.clone()}</span> })}
             <button type="button" class="mia-action" aria-label=move || copy_value(&locale.code(), if copied.get() { "message:action.copied" } else { "message:action.copy" }) on:click={
-                let text = copy_text.clone();
                 move |_| {
-                    clipboard_write_text(text.clone());
-                    copied.set(true);
+                    if copied.get_untracked() || copy_pending.get_untracked() {
+                        return;
+                    }
+                    let Some(window) = web_sys::window() else { return; };
+                    let write = window.navigator().clipboard().write_text(&text);
+                    copy_pending.set(true);
+                    wasm_bindgen_futures::spawn_local(async move {
+                        let result = wasm_bindgen_futures::JsFuture::from(write).await;
+                        copy_pending.try_set(false);
+                        if result.is_ok() {
+                            copied.try_set(true);
+                            gloo_timers::future::TimeoutFuture::new(1000).await;
+                            copied.try_set(false);
+                        }
+                    });
                 }
             }>{move || if copied.get() { check_icon(15).into_any() } else { copy_icon(15).into_any() }}</button>
-            {assistant.then(|| {
-                let share_label = share_label.clone();
-                view! { <>
-                    <button type="button" class="mia-action" data-active=move || (rating.get() == "positive").then_some("") aria-label=move || copy_value(&locale.code(), if rating.get() == "positive" { "message:action.likeActive" } else { "message:action.like" }) on:click=move |_| {
-                        rating.set(if rating.get_untracked() == "positive" { "" } else { "positive" });
-                    }>{move || like_icon(16, rating.get() == "positive")}</button>
-                    <button type="button" class="mia-action" data-active=move || (rating.get() == "negative").then_some("") aria-label=move || copy_value(&locale.code(), if rating.get() == "negative" { "message:action.dislikeActive" } else { "message:action.dislike" }) on:click=move |_| {
-                        rating.set(if rating.get_untracked() == "negative" { "" } else { "negative" });
-                    }>{move || dislike_icon(16, rating.get() == "negative")}</button>
-                    <button type="button" class="mia-action" aria-label=share_label.clone() on:click=move |_| {
-                        if let Some(window) = web_sys::window() {
-                            let url = window.location().href().unwrap_or_default();
-                            clipboard_write_text(url);
-                            state.notice.set(Some(copy_value(&state.locale.get_untracked(), "message:action.linkCopied")));
+            {sequence.filter(|_| assistant).map(|sequence| view! {
+                <BrowserMessageFeedback state=state locale=locale sequence=sequence/>
+            })}
+            {branch.map(|(at_seq, available)| view! {
+                <button type="button" class="mia-action"
+                    aria-label=chat_t(locale, "message.branch")
+                    title=chat_t(locale, if available { "message.branch" } else { "message.branchUnavailable" })
+                    aria-disabled=(!available).then_some("true")
+                    data-unavailable=(!available).then_some("")
+                    on:click=move |_| {
+                        if available && let Some(session_id) = state.session_id.get_untracked() {
+                            wasm_bindgen_futures::spawn_local(fork_session(state, session_id, Some(at_seq)));
                         }
-                    }>{share_icon(16)}</button>
-                </> }
+                    }
+                >{fork_icon(16)}</button>
             })}
             {assistant.then(|| view! { <span class="mia-endInfo"><span class="mia-time mia-timeEnd">{time.clone()}</span></span> })}
         </div>
+    }
+}
+
+fn feedback_message_id(events: &[SessionWireEvent], sequence: i64) -> Option<&str> {
+    events
+        .iter()
+        .find(|event| event.seq == sequence && event.event_type == "assistant/message")?
+        .data
+        .pointer("/message/id")
+        .and_then(Value::as_str)
+}
+
+fn current_message_feedback<'a>(
+    events: &'a [SessionWireEvent],
+    session_id: &str,
+    message_id: &str,
+) -> Option<&'a Value> {
+    events
+        .iter()
+        .rev()
+        .find_map(|event| {
+            if event.data.get("sessionId").and_then(Value::as_str) != Some(session_id) {
+                return None;
+            }
+            match event.event_type.as_str() {
+                "feedback/message-put"
+                    if event
+                        .data
+                        .pointer("/item/messageId")
+                        .and_then(Value::as_str)
+                        == Some(message_id) =>
+                {
+                    Some(event.data.get("item"))
+                }
+                "feedback/message-delete"
+                    if event.data.get("messageId").and_then(Value::as_str) == Some(message_id) =>
+                {
+                    Some(None)
+                }
+                _ => None,
+            }
+        })
+        .flatten()
+}
+
+fn message_feedback_copy(locale: Locale, key: &str) -> String {
+    copy_value(&locale.code(), &format!("messageFeedback:{key}"))
+}
+
+#[component]
+fn BrowserMessageFeedback(state: ShellState, locale: Locale, sequence: i64) -> impl IntoView {
+    let snapshot = Memo::new(move |_| {
+        let session_id = state.session_id.get()?;
+        state.transcript_events.with(|events| {
+            let message_id = feedback_message_id(events, sequence)?;
+            let current = current_message_feedback(events, &session_id, message_id).cloned();
+            Some((session_id, message_id.to_owned(), current))
+        })
+    });
+    let draft = RwSignal::new(None::<(&'static str, String, String, Option<String>)>);
+    let category = RwSignal::new(None::<&'static str>);
+    let note = RwSignal::new(String::new());
+    let pending = RwSignal::new(false);
+    let dialog_error = RwSignal::new(None::<String>);
+    let active = move |rating| {
+        snapshot.with(|snapshot| {
+            snapshot
+                .as_ref()
+                .and_then(|(_, _, item)| item.as_ref())
+                .and_then(|item| item.get("rating"))
+                .and_then(Value::as_str)
+                == Some(rating)
+        })
+    };
+    let choose = move |rating: &'static str| {
+        let Some((session_id, message_id, existing)) = snapshot.get_untracked() else {
+            return;
+        };
+        let version = existing
+            .as_ref()
+            .and_then(|item| item.get("version"))
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        if let Some(version) = version.as_ref().filter(|_| active(rating)) {
+            let request =
+                json!({"sessionId": session_id, "messageId": message_id, "ifVersion": version});
+            pending.set(true);
+            wasm_bindgen_futures::spawn_local(async move {
+                let result =
+                    unary_call("messageFeedback/delete", json!({"request": request})).await;
+                pending.try_set(false);
+                if !result.ok().is_some_and(|result| result["ok"] == true) {
+                    state
+                        .notice
+                        .set(Some(message_feedback_copy(locale, "generic")));
+                }
+            });
+        } else {
+            category.set(None);
+            note.set(String::new());
+            dialog_error.set(None);
+            draft.set(Some((rating, session_id, message_id, version)));
+        }
+    };
+    let dismiss = move || {
+        if !pending.get_untracked() {
+            draft.set(None);
+        }
+    };
+    let submit = move |event: web_sys::SubmitEvent| {
+        event.prevent_default();
+        let Some((rating, session_id, message_id, version)) = draft.get_untracked() else {
+            return;
+        };
+        let mut request = json!({"sessionId": session_id, "messageId": message_id, "rating": rating, "ifVersion": version});
+        let detail = note.get_untracked();
+        if !detail.trim().is_empty() {
+            request["note"] = json!(detail);
+        }
+        if let Some(selected) = category.get_untracked() {
+            request["category"] = json!(selected);
+        }
+        pending.set(true);
+        dialog_error.set(None);
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = unary_call("messageFeedback/put", json!({"request": request})).await;
+            pending.try_set(false);
+            match result {
+                Ok(result) if result["ok"] == true => {
+                    draft.try_set(None);
+                    state
+                        .notice
+                        .set(Some(message_feedback_copy(locale, "recorded")));
+                }
+                result => {
+                    let code = result
+                        .as_ref()
+                        .ok()
+                        .and_then(|value| value.pointer("/error/code"))
+                        .and_then(Value::as_str);
+                    let key = match code {
+                        Some("version-conflict") => "version-conflict",
+                        Some("note-too-large") => "note-too-large",
+                        _ => "generic",
+                    };
+                    if key == "version-conflict" {
+                        draft.try_set(None);
+                        state.notice.set(Some(message_feedback_copy(locale, key)));
+                    } else {
+                        dialog_error.try_set(Some(message_feedback_copy(locale, key)));
+                    }
+                }
+            }
+        });
+    };
+    const CATEGORIES: [&str; 7] = [
+        "task-result",
+        "instruction-following",
+        "product-interaction",
+        "service-stability",
+        "resource-cost",
+        "security-privacy-permission",
+        "other",
+    ];
+    view! {
+        <Show when=move || snapshot.with(Option::is_some)>
+            <button type="button" class="mia-action" disabled=move || pending.get() data-active=move || active("positive").then_some("") aria-label=move || message_feedback_copy(locale, if active("positive") { "retract" } else { "like" }) on:click=move |_| choose("positive")>{move || like_icon(16, active("positive"))}</button>
+            <button type="button" class="mia-action" disabled=move || pending.get() data-active=move || active("negative").then_some("") aria-label=move || message_feedback_copy(locale, if active("negative") { "retract" } else { "dislike" }) on:click=move |_| choose("negative")>{move || dislike_icon(16, active("negative"))}</button>
+        </Show>
+        <Show when=move || draft.with(Option::is_some)>
+            <Portal><div class="st-dialogScrim mf-scrim" on:click=move |_| dismiss()>
+                <form class="mf-dialog" role="dialog" aria-modal="true" aria-label=message_feedback_copy(locale, "title") on:submit=submit on:click=move |event| event.stop_propagation() on:keydown=move |event| {
+                    if event.key() == "Escape" { event.stop_propagation(); dismiss(); }
+                }>
+                    <header><h2>{message_feedback_copy(locale, "title")}</h2><button type="button" class="mia-action" autofocus aria-label=message_feedback_copy(locale, "close") on:click=move |_| dismiss()>{close_icon(18)}</button></header>
+                    <div>
+                        <div class="mf-categories" role="group" aria-label=message_feedback_copy(locale, "categories")>
+                            {CATEGORIES.into_iter().map(|id| view! {
+                                <button type="button" class="mf-chip" disabled=move || pending.get() aria-pressed=move || (category.get() == Some(id)).to_string() on:click=move |_| category.update(|current| *current = if *current == Some(id) { None } else { Some(id) })>{message_feedback_copy(locale, id)}</button>
+                            }).collect_view()}
+                        </div>
+                        <textarea class="mf-detail" aria-label=message_feedback_copy(locale, "detail") placeholder=message_feedback_copy(locale, "hint") readonly=move || pending.get() prop:value=move || note.get() on:input=move |event| note.set(event_target_value(&event))></textarea>
+                        {move || dialog_error.get().map(|message| view! { <div role="alert" class="mf-error">{message}</div> })}
+                    </div>
+                    <footer><button type="submit" disabled=move || pending.get()>{move || message_feedback_copy(locale, if pending.get() { "submitting" } else { "submit" })}</button></footer>
+                </form>
+            </div></Portal>
+        </Show>
     }
 }
 
@@ -8400,6 +9249,431 @@ fn surface_context_row_view(
 }
 
 #[component]
+fn WorkspaceFileDiff(
+    session: String,
+    seq: i64,
+    index: usize,
+    locale: Locale,
+    preview: bool,
+    #[prop(default = Signal::derive(|| false))] split: Signal<bool>,
+    #[prop(default = Signal::derive(|| false))] wrap: Signal<bool>,
+) -> impl IntoView {
+    let diff = LocalResource::new(move || {
+        let session = session.clone();
+        async move {
+            unary_call(
+                "workspaceChanges/diff",
+                json!({ "sessionId": session, "seq": seq, "index": index }),
+            )
+            .await
+        }
+    });
+    let label = move |key| MessageCatalog::new(locale).text("deliverables", key);
+    move || {
+        let notice = |key| view! { <p class="tm-diffNotice">{label(key)}</p> }.into_any();
+        let data = match diff.get() {
+            None => return notice("diff.loading"),
+            Some(Err(_)) => return notice("diff.error"),
+            Some(Ok(data)) => data,
+        };
+        match data.get("kind").and_then(Value::as_str) {
+            Some("binary") => return notice("diff.binary"),
+            Some("oversized") => return notice("diff.oversized"),
+            Some("text") => {}
+            _ => return notice("diff.missing"),
+        }
+        let status = if data["before"] == false {
+            Some("diff.created")
+        } else if data["after"] == false {
+            Some("diff.deleted")
+        } else if data["coarse"] == true {
+            Some("diff.coarse")
+        } else {
+            None
+        };
+        let hunks = data["hunks"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let changes = hunks
+            .iter()
+            .flat_map(|hunk| hunk["lines"].as_array().into_iter().flatten())
+            .filter_map(Value::as_str)
+            .fold((false, false), |(add, del), line| {
+                (add || line.starts_with('+'), del || line.starts_with('-'))
+            });
+        let split = split.get() && changes.0 && changes.1;
+        let wrap = wrap.get();
+        let mut rows = Vec::new();
+        let mut wrapped_rows = Vec::new();
+        let mut sides = [Vec::new(), Vec::new()];
+        let max_lines = if preview { 60 } else { 5_000 };
+        let mut remaining = max_lines;
+        let mut truncated = false;
+        for hunk in hunks {
+            let mut old = hunk["oldStart"].as_u64().unwrap_or_default();
+            let mut new = hunk["newStart"].as_u64().unwrap_or_default();
+            let mut deleted = Vec::new();
+            let mut added = Vec::new();
+            let header = format!(
+                "@@ -{},{} +{},{} @@",
+                hunk["oldStart"], hunk["oldLines"], hunk["newStart"], hunk["newLines"]
+            );
+            let heading = || view! { <div class="tm-diffHunk">{header.clone()}</div> }.into_any();
+            if !preview {
+                if split && !wrap {
+                    sides[0].push(heading());
+                    sides[1].push(heading());
+                } else if split {
+                    wrapped_rows.push(heading());
+                } else {
+                    rows.push(heading());
+                }
+            }
+            let mut pair = |left, right| {
+                if wrap {
+                    wrapped_rows.push(view! { <div class="tm-diffSplitLine">{split_diff_cell(left)}{split_diff_cell(right)}</div> }.into_any());
+                } else {
+                    sides[0].push(split_diff_cell(left));
+                    sides[1].push(split_diff_cell(right));
+                }
+            };
+            let mut flush = |deleted: &mut Vec<_>, added: &mut Vec<_>, context| {
+                let mut deleted = std::mem::take(deleted).into_iter();
+                let mut added = std::mem::take(added).into_iter();
+                while deleted.len() + added.len() > 0 {
+                    pair(deleted.next(), added.next());
+                }
+                if let Some((left, right)) = context {
+                    pair(Some(left), Some(right));
+                }
+            };
+            for line in hunk["lines"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+            {
+                if remaining == 0 {
+                    truncated = true;
+                    break;
+                }
+                remaining -= 1;
+                let (left, right, kind) = match line.as_bytes().first() {
+                    Some(b'+') => {
+                        new += 1;
+                        (None, Some(new - 1), "added")
+                    }
+                    Some(b'-') => {
+                        old += 1;
+                        (Some(old - 1), None, "deleted")
+                    }
+                    _ => {
+                        old += 1;
+                        new += 1;
+                        (Some(old - 1), Some(new - 1), "context")
+                    }
+                };
+                let contents = line.get(1..).unwrap_or(line);
+                if split {
+                    match kind {
+                        "deleted" => deleted.push((left, contents.to_owned(), kind)),
+                        "added" => added.push((right, contents.to_owned(), kind)),
+                        _ => flush(
+                            &mut deleted,
+                            &mut added,
+                            Some((
+                                (left, contents.to_owned(), kind),
+                                (right, contents.to_owned(), kind),
+                            )),
+                        ),
+                    }
+                } else {
+                    let sign = match kind {
+                        "added" => "+",
+                        "deleted" => "-",
+                        _ => "",
+                    };
+                    rows.push(view! {
+                        <div class="tm-diffLine" data-diff-kind=kind>
+                            <span>{left}</span><span>{right}</span><span>{sign}</span><code>{contents.to_owned()}</code>
+                        </div>
+                    }.into_any());
+                }
+            }
+            if split {
+                flush(&mut deleted, &mut added, None);
+            }
+            if truncated {
+                break;
+            }
+        }
+        view! {
+            {(!preview || hunks.is_empty()).then(|| status.map(notice)).flatten()}
+            {(hunks.is_empty() && status.is_none()).then(|| notice("diff.unchanged"))}
+            <div class="tm-diffLines" data-review-view=if split { "split" } else { "unified" } data-review-wrap=wrap.then_some("")>
+                {if split && !wrap {
+                    let [left, right] = sides;
+                    let offsets = StoredValue::new([(0, 0); 2]);
+                    view! {
+                        <div class="tm-diffColumns">
+                            <div data-diff-side="left" on:scroll=move |event| sync_diff_scroll(event, 0, offsets)>{left}</div>
+                            <div data-diff-side="right" on:scroll=move |event| sync_diff_scroll(event, 1, offsets)>{right}</div>
+                        </div>
+                    }.into_any()
+                } else if split { wrapped_rows.into_any() } else { rows.into_any() }}
+            </div>
+            {truncated.then(|| view! { <p class="tm-diffNotice">{label("diff.truncated").replace("{count}", &max_lines.to_string())}</p> })}
+        }.into_any()
+    }
+}
+
+fn split_diff_cell(line: Option<(Option<u64>, String, &'static str)>) -> AnyView {
+    let (number, text, kind) = line.unwrap_or_default();
+    view! { <div class="tm-diffCell" data-diff-kind=kind><span>{number}</span><code>{text}</code></div> }.into_any()
+}
+
+fn sync_diff_scroll(event: web_sys::Event, side: usize, offsets: StoredValue<[(i32, i32); 2]>) {
+    let Some(current) = event
+        .current_target()
+        .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+    else {
+        return;
+    };
+    let peer = if side == 0 {
+        current.next_element_sibling()
+    } else {
+        current.previous_element_sibling()
+    };
+    let Some(peer) = peer else { return };
+    offsets.update_value(|offsets| {
+        let x = current.scroll_left();
+        let y = current.scroll_top();
+        if x != offsets[side].0 {
+            peer.set_scroll_left(x);
+        }
+        if y != offsets[side].1 {
+            peer.set_scroll_top(y);
+        }
+        offsets[side] = (x, y);
+        offsets[1 - side] = (peer.scroll_left(), peer.scroll_top());
+    });
+}
+
+#[component]
+fn WorkspaceChangesTarget(
+    state: ShellState,
+    locale: Locale,
+    review: SidebarChangesReview,
+    title: String,
+    aria_label: String,
+    #[prop(optional)] header: bool,
+    preview_path: Option<String>,
+    children: Children,
+) -> impl IntoView {
+    let generation = RwSignal::new(0_u64);
+    let position = RwSignal::new(None::<(f64, f64, f64, f64, bool)>);
+    let dismiss = move || {
+        generation.update(|value| *value += 1);
+        position.set(None);
+    };
+    let session = review.session.clone();
+    let seq = review.seq;
+    let index = review.index;
+    let can_preview = preview_path.is_some();
+    view! {
+        <button
+            type="button"
+            class=if header { "tm-changesHeader" } else { "tm-changesRow" }
+            data-diff-previewable=can_preview.then_some("")
+            aria-label=aria_label
+            on:mouseenter=move |event: web_sys::MouseEvent| {
+                if !can_preview { return; }
+                let Some(anchor) = event.current_target().and_then(|target| target.dyn_into::<web_sys::Element>().ok()) else { return };
+                let token = generation.get_untracked().wrapping_add(1);
+                generation.set(token);
+                wasm_bindgen_futures::spawn_local(async move {
+                    gloo_timers::future::TimeoutFuture::new(500).await;
+                    if generation.try_get_untracked() != Some(token) { return; }
+                    let Some(window) = web_sys::window() else { return };
+                    let rect = anchor.get_bounding_client_rect();
+                    let width = window.inner_width().ok().and_then(|value| value.as_f64()).unwrap_or(0.0);
+                    let height = window.inner_height().ok().and_then(|value| value.as_f64()).unwrap_or(0.0);
+                    let bounds = anchor.closest(".tm-changesCard").ok().flatten()
+                        .map(|card| card.get_bounding_client_rect()).unwrap_or_else(|| anchor.get_bounding_client_rect());
+                    let card_width = (bounds.width() - 48.0).min(width - 16.0).max(0.0);
+                    let left = (bounds.left() + 24.0).min(width - card_width - 8.0).max(8.0);
+                    let below_top = (rect.bottom() + 8.0).max(8.0);
+                    let above = (rect.top() - 16.0).max(0.0);
+                    let below = (height - below_top - 8.0).max(0.0);
+                    let on_top = above >= below.min(420.0);
+                    let max_height = (if on_top { above } else { below }).min(420.0);
+                    let offset = if on_top { height - rect.top() + 8.0 } else { below_top };
+                    position.set(Some((left, offset, card_width, max_height, on_top)));
+                });
+            }
+            on:mouseleave=move |_| dismiss()
+            on:keydown=move |event: web_sys::KeyboardEvent| { if event.key() == "Escape" { dismiss(); } }
+            on:click=move |_| { dismiss(); open_changes_review(state, title.clone(), review.clone()); }
+        >{children()}</button>
+        {move || position.get().map(|(left, offset, width, max_height, on_top)| {
+            let path = preview_path.clone();
+            let session = session.clone();
+            view! { <Portal>
+                <div class="tm-changesPreview" data-changes-diff-preview="" style:left=format!("{left}px")
+                    style:top=(!on_top).then(|| format!("{offset}px")) style:bottom=on_top.then(|| format!("{offset}px"))
+                    style:width=format!("{width}px") style:max-height=format!("{max_height}px")>
+                    <div class="tm-diffPath">{path.clone()}</div>
+                    <WorkspaceFileDiff session=session.clone() seq=seq index=index locale=locale preview=true/>
+                </div>
+            </Portal> }
+        })}
+    }
+}
+
+#[component]
+fn WorkspaceChangesCard(
+    state: ShellState,
+    turn: u64,
+    sequence: i64,
+    locale: Locale,
+) -> impl IntoView {
+    let coordinate = Memo::new(move |_| {
+        let session = state.session_id.get()?;
+        let last_assistant = state.browser_transcript.with(|projection| {
+            projection.rows.iter().rev().find_map(|row| match row {
+                BrowserChatRow::Assistant(row) if row.turn == turn && !row.streaming => {
+                    Some(row.seq as i64)
+                }
+                _ => None,
+            })
+        });
+        if last_assistant != Some(sequence) {
+            return None;
+        }
+        state.transcript_events.with(|events| {
+            events
+                .iter()
+                .rev()
+                .find(|event| {
+                    event.event_type == "workspace/changes"
+                        && event.data.get("turn").and_then(Value::as_u64) == Some(turn)
+                })
+                .map(|event| (session, event.seq))
+        })
+    });
+    let summary = LocalResource::new(move || {
+        let coordinate = coordinate.get();
+        async move {
+            let (session, seq) = coordinate?;
+            unary_call(
+                "workspaceChanges/summary",
+                json!({ "sessionId": session, "seq": seq }),
+            )
+            .await
+            .ok()
+        }
+    });
+    move || {
+        let (session, seq) = coordinate.get()?;
+        let summary = summary.get()?.filter(|summary| {
+            summary
+                .get("total")
+                .and_then(Value::as_u64)
+                .is_some_and(|count| count > 0)
+        })?;
+        let catalog = MessageCatalog::new(locale);
+        let count = summary
+            .get("total")
+            .and_then(Value::as_u64)
+            .unwrap_or_default();
+        let single = (count == 1)
+            .then(|| {
+                summary
+                    .pointer("/files/0/display")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .flatten();
+        let title = if count == 1 {
+            let path = summary.pointer("/files/0/path").and_then(Value::as_str)?;
+            let basename = path.rsplit(['/', '\\']).next().unwrap_or(path);
+            catalog
+                .text("deliverables", "changes.singleTitle")
+                .replace("{name}", basename)
+        } else {
+            catalog
+                .text("deliverables", "changes.title")
+                .replace("{count}", &count.to_string())
+        };
+        let added = summary
+            .get("added")
+            .and_then(Value::as_u64)
+            .unwrap_or_default();
+        let deleted = summary
+            .get("deleted")
+            .and_then(Value::as_u64)
+            .unwrap_or_default();
+        let added = catalog
+            .text("deliverables", "changes.added")
+            .replace("{count}", &added.to_string());
+        let deleted = catalog
+            .text("deliverables", "changes.deleted")
+            .replace("{count}", &deleted.to_string());
+        let review_title = catalog
+            .text("deliverables", "review.title")
+            .replace("{turn}", &turn.to_string());
+        let aria_label = single.as_ref().map_or_else(
+            || catalog.text("deliverables", "changes.openReview"),
+            |display| {
+                catalog
+                    .text("deliverables", "changes.viewDiff")
+                    .replace("{name}", display)
+            },
+        );
+        let preview_hint = catalog.text("deliverables", "presented.preview");
+        let review = SidebarChangesReview {
+            session,
+            seq,
+            summary: std::sync::Arc::new(summary),
+            index: 0,
+            split: true,
+            wrap: false,
+        };
+        let header_review = review.clone();
+        let rows = if single.is_none() {
+            review.summary["files"].as_array().into_iter().flatten().enumerate().filter_map(|(index, file)| {
+                let display = file["display"].as_str()?.to_owned();
+                let aria_label = catalog.text("deliverables", "changes.viewDiff").replace("{name}", &display);
+                let review = SidebarChangesReview { index, ..review.clone() };
+                let plus = catalog.text("deliverables", "changes.added").replace("{count}", &file["added"].to_string());
+                let minus = catalog.text("deliverables", "changes.deleted").replace("{count}", &file["deleted"].to_string());
+                Some(view! {
+                    <WorkspaceChangesTarget state=state locale=locale review=review title=review_title.clone() aria_label=aria_label preview_path=Some(display.clone())>
+                        <span class="tm-changesTitle">{display}</span><span class="tm-changesCounts"><span>{plus}</span><span>{minus}</span></span>
+                    </WorkspaceChangesTarget>
+                })
+            }).collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        Some(view! {
+            <div class="tm-changesCard" data-workspace-changes="">
+                <WorkspaceChangesTarget state=state locale=locale review=header_review title=review_title aria_label=aria_label header=true preview_path=single>
+                    <span class="tm-changesIcon" aria-hidden="true">{file_icon(18)}</span>
+                    <span class="tm-changesText">
+                        <span class="tm-changesTitle">{title}</span>
+                        <span class="tm-changesCounts"><span>{added}</span><span>{deleted}</span></span>
+                        <span class="tm-changesPreviewHint">{preview_hint}</span>
+                    </span>
+                </WorkspaceChangesTarget>
+                {rows}
+            </div>
+        })
+    }
+}
+
+#[component]
 fn BrowserChatRowView(
     state: ShellState,
     row: BrowserChatRow,
@@ -8419,6 +9693,12 @@ fn BrowserChatRowView(
             let reasoning = row.reasoning.clone();
             let interrupted = row.interrupted;
             let usage = row.usage.clone();
+            let sequence = (!row.streaming).then_some(row.seq as i64);
+            let turn = row.turn;
+            let branch_sequence = sequence.filter(|_| !row.text.trim().is_empty());
+            let branch = Memo::new(move |_| branch_sequence.and_then(|seq|
+                state.transcript_events.with(|events| browser_branch_at(events, turn, seq))
+            ));
             view! {
                 <div class="tm-assistantRow" data-key=row.key data-turn=row.turn.to_string() data-step=row.step.to_string()>
                     {(!reasoning.is_empty()).then(|| {
@@ -8455,7 +9735,10 @@ fn BrowserChatRowView(
                     })}
                     <div class="tm-assistantText"><Markdown source=row.text.clone()/></div>
                     {interrupted.then(|| view! { <span class="tm-stopped">{chat_t(locale, "message.stopped")}</span> })}
-                    <div class="tm-assistantActionRow"><BrowserMessageActions state=state text=row.text.clone() time_ms=row.time_ms assistant=true locale=locale/></div>
+                    {sequence.map(|sequence| view! { <WorkspaceChangesCard state=state turn=turn sequence=sequence locale=locale/> })}
+                    <div class="tm-assistantActionRow">{move || {
+                        view! { <BrowserMessageActions state=state text=row.text.clone() time_ms=row.time_ms assistant=true locale=locale sequence=sequence branch=branch.get()/> }
+                    }}</div>
                     {usage.and_then(|usage| detailed_usage.then(|| view! { <div class="tt-actions"><BrowserUsagePanel usage=usage locale=locale/></div> }))}
                 </div>
             }.into_any()
@@ -8627,15 +9910,31 @@ fn BrowserChatRowView(
                     }.into_any()
                 }
             }
-            "turn-error" => view! {
-                <div class="tm-turnErrorRow" data-key=row.key data-event-kind=row.kind role="alert">
+            "turn-error" => {
+                let code = row.data.get("code").and_then(Value::as_str).map(str::to_owned);
+                let title = match code.as_deref() {
+                    Some("ACCOUNT_SIGNED_OUT" | "INTERRUPTED") => "message.taskStopped",
+                    _ => "message.turnError",
+                };
+                let message = match code.as_deref() {
+                    Some("AUTH") => chat_t(locale, "message.failure.auth"),
+                    Some("ACCOUNT_SIGNED_OUT") => chat_t(locale, "message.failure.accountSignedOut"),
+                    Some("INTERRUPTED") => chat_t(locale, "message.failure.interrupted"),
+                    Some("ACCOUNT_SIGN_IN_REQUIRED") => chat_t(locale, "message.failure.accountSignInRequired"),
+                    Some("QUOTA" | "ACCOUNT_QUOTA") => chat_t(locale, "message.failure.quota"),
+                    _ => row.text,
+                };
+                view! {
+                <div class="tm-turnErrorRow" data-key=row.key data-event-kind=row.kind role="status">
                     <span class="tm-stateDot tm-stateError" aria-hidden="true"></span>
                     <div class="tm-turnErrorCopy">
-                        <span class="tm-turnErrorTitle">{chat_t(locale, "message.turnError")}</span>
-                        <span class="tm-turnErrorMessage">{row.text}</span>
+                        <span class="tm-turnErrorTitle">{chat_t(locale, title)}</span>
+                        <span class="tm-turnErrorMessage">{message}</span>
                     </div>
+                    {code.filter(|code| code != "INTERRUPTED").map(|code| view! { <code class="tm-turnErrorCode">{code}</code> })}
                 </div>
-            }.into_any(),
+                }.into_any()
+            },
             _ => view! {
                 <div class="tm-surfaceRow" data-key=row.key data-event-kind=row.kind>{row.text}</div>
             }.into_any(),
@@ -8735,7 +10034,6 @@ enum GeneralSettingKind {
     PerformanceUsage,
     EnterBehavior,
     Language,
-    LinkOpening,
 }
 
 fn general_setting_spec(
@@ -8783,13 +10081,6 @@ fn general_setting_spec(
             "settings.enter.title",
             "settings.enter.description",
         ),
-        GeneralSettingKind::LinkOpening => (
-            "ui-chat",
-            "linkOpening",
-            "chat",
-            "settings.links.title",
-            "settings.links.description",
-        ),
         GeneralSettingKind::Language => (
             "locale",
             "preference",
@@ -8824,10 +10115,6 @@ fn general_setting_options(kind: GeneralSettingKind) -> Vec<(&'static str, &'sta
             ("queue", "settings.enter.queue"),
             ("steer", "settings.enter.steer"),
         ],
-        GeneralSettingKind::LinkOpening => vec![
-            ("sidebar", "settings.links.sidebar"),
-            ("new-tab", "settings.links.newTab"),
-        ],
         GeneralSettingKind::Language => vec![
             ("zh", "language.zh"),
             ("en", "language.en"),
@@ -8861,9 +10148,6 @@ fn general_setting_value(state: ShellState, kind: GeneralSettingKind) -> String 
         GeneralSettingKind::PerformanceUsage => state.performance_usage.get(),
         GeneralSettingKind::EnterBehavior => submit_mode_as_str(state.busy_enter.get()).to_owned(),
         GeneralSettingKind::Language => state.locale.get(),
-        GeneralSettingKind::LinkOpening => {
-            state.chat_settings.get().link_opening.as_str().to_owned()
-        }
     }
 }
 
@@ -8890,7 +10174,6 @@ fn general_setting_menu_id(kind: GeneralSettingKind) -> &'static str {
         GeneralSettingKind::PerformanceUsage => "settings-performance-usage",
         GeneralSettingKind::EnterBehavior => "settings-enter-behavior",
         GeneralSettingKind::Language => "settings-language",
-        GeneralSettingKind::LinkOpening => "settings-link-opening",
     }
 }
 
@@ -9201,12 +10484,258 @@ fn PluginGeneralSwitchRow(
 }
 
 #[component]
+fn UnavailablePreferenceRow(
+    state: ShellState,
+    namespace: &'static str,
+    title: &'static str,
+    description: &'static str,
+) -> impl IntoView {
+    view! {
+        <div class="st-prefRow">
+            <div class="st-prefText">
+                <div class="st-prefTitle">{move || settings_copy(&state.locale.get(), namespace, title)}</div>
+                <div class="st-prefDescription">{move || settings_copy(&state.locale.get(), namespace, description)}</div>
+            </div>
+            <button type="button" class="st-switch" role="switch" aria-checked="false"
+                aria-label=move || settings_copy(&state.locale.get(), namespace, title) disabled=true>
+                <span class="st-switchThumb"></span>
+            </button>
+        </div>
+    }
+}
+
+#[component]
 fn ShortcutsSettingsRow(state: ShellState) -> impl IntoView {
     view! {
         <div class="st-prefRow" data-settings-row="shortcuts">
             <div class="st-prefText"><div class="st-prefTitle">{move || settings_copy(&state.locale.get(),"shortcuts","settings")}</div><div class="st-prefDescription">{move || settings_copy(&state.locale.get(),"shortcuts","description")}</div></div>
-            <button type="button" class="st-outlineButton st-shortcutEdit" aria-label=move || settings_copy(&state.locale.get(),"shortcuts","view") on:click=move |_| state.notice.set(Some("Keyboard shortcut editing is not exposed by the Rust web backend".to_owned()))>{move || settings_copy(&state.locale.get(),"shortcuts","view")}</button>
+            <button type="button" class="st-outlineButton st-shortcutEdit" aria-haspopup="dialog"
+                aria-keyshortcuts=move || browser_shortcut_hint(state, "shortcuts.open").aria
+                aria-expanded=move || state.shortcuts_open.get().to_string()
+                on:click=move |_| state.shortcuts_open.set(true)>{move || settings_copy(&state.locale.get(),"shortcuts","view")}</button>
         </div>
+    }
+}
+
+fn close_shortcut_editor(state: ShellState) {
+    state.shortcuts_open.set(false);
+    if let Some(button) = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.query_selector(".st-shortcutEdit").ok().flatten())
+        .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+    {
+        let _ = button.focus();
+    }
+}
+
+#[component]
+fn BrowserShortcutEditor(state: ShellState, close: Callback<()>) -> impl IntoView {
+    let snapshot = RwSignal::new(None::<Value>);
+    let busy = RwSignal::new(false);
+    let issue = RwSignal::new(None::<String>);
+    let active = RwSignal::new(None::<&'static str>);
+    let draft = RwSignal::new(None::<ShortcutBinding>);
+    let search = RwSignal::new(String::new());
+    let search_input = NodeRef::<leptos::html::Input>::new();
+    Effect::new(move |_| {
+        if let Some(input) = search_input.get() {
+            let _ = input.focus();
+        }
+    });
+    let platform = browser_shortcut_platform();
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "shortcuts", key);
+    let load = move || {
+        busy.set(true);
+        issue.set(None);
+        wasm_bindgen_futures::spawn_local(async move {
+            match load_browser_shortcuts(state).await {
+                Ok(value) => {
+                    let _ = snapshot.try_set(Some(value));
+                }
+                Err(_) => {
+                    let _ = issue.try_set(Some("not-ready".to_owned()));
+                }
+            }
+            let _ = busy.try_set(false);
+        });
+    };
+    load();
+    let ready = move || {
+        snapshot.with(|value| {
+            value
+                .as_ref()
+                .is_some_and(|value| value["status"] == "ready")
+        }) && !busy.get()
+    };
+    let save = move |edit: ShortcutEdit| {
+        let Some(revision) = snapshot.with_untracked(|value| {
+            value
+                .as_ref()
+                .filter(|value| value["status"] == "ready")
+                .map(|value| value["revision"].clone())
+        }) else {
+            return;
+        };
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        issue.set(None);
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = unary_call(
+                "shortcuts/edit",
+                json!({"edit": edit, "revision": revision, "platform": platform}),
+            )
+            .await;
+            match result {
+                Ok(value) if publish_browser_shortcuts(state, &value["snapshot"]).is_ok() => {
+                    let _ = snapshot.try_set(Some(value["snapshot"].clone()));
+                    if value["status"] == "saved" {
+                        let _ = active.try_set(None);
+                        let _ = draft.try_set(None);
+                    } else {
+                        let key = match value["issue"].as_str().or(value["status"].as_str()) {
+                            Some(
+                                key @ ("reserved"
+                                | "unsupported-browser"
+                                | "modifier-required"
+                                | "unsupported-key"
+                                | "stale"
+                                | "write-failed"),
+                            ) => key,
+                            Some("conflict") => "reserved",
+                            _ => "not-ready",
+                        };
+                        let _ = issue.try_set(Some(key.to_owned()));
+                    }
+                }
+                _ => {
+                    let _ = issue.try_set(Some("write-failed".to_owned()));
+                }
+            }
+            let _ = busy.try_set(false);
+        });
+    };
+    let definitions = browser_shortcut_definitions();
+    let effective = Memo::new(move |_| {
+        state.shortcut_document.with(|document| {
+            effective_shortcuts(&definitions, document, ShortcutRuntime::Web, platform)
+        })
+    });
+    view! {
+      <div class="st-shortcutOverlay">
+        <div class="st-mask" aria-hidden="true" on:click=move |_| if !busy.get_untracked() { close.run(()); }></div>
+        <section class="st-shortcutEditor" role="dialog" aria-modal="true" data-modal-root data-shortcut-modal="shortcuts"
+            aria-label=move || copy("title") aria-busy=move || busy.get().to_string()
+            on:keydown=move |event: web_sys::KeyboardEvent| {
+                if event.key() != "Escape" { return; }
+                event.stop_propagation();
+                event.prevent_default();
+                if busy.get_untracked() { return; }
+                if active.get_untracked().is_some() {
+                    active.set(None); draft.set(None); issue.set(None);
+                    if let Some(input) = search_input.get_untracked() { let _ = input.focus(); }
+                } else { close.run(()); }
+            }>
+            <header><h2>{move || copy("title")}</h2>
+                <button type="button" class="st-close" aria-label=move || copy("close")
+                    disabled=move || busy.get() on:click=move |_| close.run(())>{close_icon(14)}</button>
+            </header>
+            <div class="st-shortcutSearch">
+                {search_icon(14)}
+                <input node_ref=search_input type="search" aria-label=move || copy("search") placeholder=move || copy("search") on:input=move |event| search.set(event_target_value(&event))/>
+            </div>
+            <div class="st-shortcutList">
+            <Show when=move || !ready() && !busy.get()>
+                <button type="button" class="st-outlineButton" on:click=move |_| load()>{move || copy("retry-save")}</button>
+            </Show>
+            {move || issue.get().map(|key| view! { <p role="alert">{copy(&key)}</p> })}
+            {BROWSER_SHORTCUTS.into_iter().map(|(id, namespace, key, _, _)| {
+                let label = move || settings_copy(&state.locale.get(), namespace, key);
+                let binding_label = move || {
+                    let keys = effective.with(|rows| {
+                        let binding = rows.iter().find(|row| row.id.0 == id).and_then(|row| row.binding.as_ref());
+                        present_binding(binding, platform).keys.join(" ")
+                    });
+                    if keys.is_empty() { copy("unbound") } else { keys }
+                };
+                view! {
+                    <div class="st-prefRow" hidden=move || {
+                        let query = search.get().trim().to_lowercase();
+                        !label().to_lowercase().contains(&query) && !id.to_lowercase().contains(&query)
+                            && !binding_label().to_lowercase().contains(&query)
+                    }>
+                        <span data-shortcut-id=id>{label}</span>
+                        <Show when=move || active.get() == Some(id) fallback=move || view! {
+                            <button type="button" class="st-outlineButton" disabled=move || !ready()
+                                aria-label=move || format!("{}: {}", label(), binding_label())
+                                on:click=move |_| { active.set(Some(id)); draft.set(None); issue.set(None); }>{binding_label}</button>
+                        }>
+                            <input type="text" readonly autofocus aria-label=move || copy("record") placeholder=move || copy("record")
+                                on:keydown=move |event: web_sys::KeyboardEvent| {
+                                    if event.key() == "Tab" { return; }
+                                    event.stop_propagation();
+                                    event.prevent_default();
+                                    if event.key() == "Escape" {
+                                        active.set(None); draft.set(None); issue.set(None);
+                                        if let Some(input) = search_input.get_untracked() { let _ = input.focus(); }
+                                        return;
+                                    }
+                                    let binding = shortcut_event_binding(&event);
+                                    if normalize_binding(&binding, platform).is_ok() { draft.set(Some(binding)); }
+                                }
+                                on:keyup=move |event: web_sys::KeyboardEvent| {
+                                    if let Some(binding) = draft.get_untracked().filter(|binding| binding.code == event.code()) {
+                                        draft.set(None);
+                                        save(ShortcutEdit::Set { id: ShortcutCommandId(id.to_owned()), binding: Some(binding) });
+                                    }
+                                }/>
+                            <button type="button" class="st-outlineButton" disabled=move || !ready() on:click=move |_| save(ShortcutEdit::Set { id: ShortcutCommandId(id.to_owned()), binding: None })>{move || copy("clear")}</button>
+                            <button type="button" class="st-outlineButton" disabled=move || !ready() on:click=move |_| save(ShortcutEdit::Reset { id: ShortcutCommandId(id.to_owned()) })>{move || copy("reset")}</button>
+                            <button type="button" class="st-outlineButton" on:click=move |_| { active.set(None); draft.set(None); issue.set(None); }>{move || copy("cancel")}</button>
+                        </Show>
+                    </div>
+                }
+            }).collect_view()}
+            {[
+                ("input", &[
+                    ("fixed.complementary", "conversation", "shortcut.complementary", "Primary + Enter"),
+                    ("fixed.mention", "conversation", "shortcut.mention", "@"),
+                    ("fixed.newline", "conversation", "shortcut.newline", "Shift + Enter"),
+                    ("fixed.send", "conversation", "input.send", "Enter"),
+                    ("fixed.slash", "conversation", "shortcut.slash", "/"),
+                    ("response.stop", "conversation", "input.stop", "Esc Esc"),
+                ][..]),
+                ("menus", &[("fixed.dismiss", "shortcuts", "dismiss", "Esc"), ("fixed.move", "shortcuts", "move", "↑ ↓"), ("fixed.select", "shortcuts", "select", "Enter")]),
+                ("approval", &[("approval.allow", "approval", "allow", "Enter"), ("approval.reject", "approval", "reject", "Esc")]),
+            ].into_iter().map(|(group, rows)| view! {
+                <section>
+                    <h3>{move || copy(group)}</h3>
+                    {rows.iter().map(|&(id, namespace, key, binding)| {
+                        let label = move || settings_copy(&state.locale.get(), namespace, key);
+                        let keys = if id == "fixed.complementary" || id == "fixed.newline" {
+                            let modifier = if id == "fixed.complementary" { ShortcutModifier::Primary } else { ShortcutModifier::Shift };
+                            let binding = ShortcutBinding { code: "Enter".to_owned(), second_code: None, modifiers: vec![modifier] };
+                            present_binding(normalize_binding(&binding, platform).ok().as_ref(), platform).keys.join(" ")
+                        } else { binding.to_owned() };
+                        let keys_query = keys.to_lowercase();
+                        view! {
+                            <div class="st-prefRow" hidden=move || {
+                                let query = search.get().trim().to_lowercase();
+                                !label().to_lowercase().contains(&query) && !id.contains(&query) && !keys_query.contains(&query)
+                            }><span data-shortcut-id=id>{label}</span><kbd>{keys}</kbd></div>
+                        }
+                    }).collect_view()}
+                </section>
+            }).collect_view()}
+            </div>
+            <footer><button type="button" class="st-outlineButton" disabled=move || !ready() ||
+                snapshot.with(|value| value.as_ref().and_then(|value|
+                    value["document"]["profiles"][shortcut_profile(ShortcutRuntime::Web, platform)].as_object())
+                    .is_none_or(|profile| profile.is_empty()))
+                on:click=move |_| save(ShortcutEdit::ResetAll)>{move || copy("reset-all")}</button></footer>
+        </section>
+      </div>
     }
 }
 
@@ -9216,36 +10745,137 @@ fn CurrentVersionSettingsRow(state: ShellState) -> impl IntoView {
 }
 
 #[component]
+fn GeneralSettingsGroup(
+    state: ShellState,
+    group: GeneralSettingsGroupKind,
+    children: Children,
+) -> impl IntoView {
+    view! {
+        <section class="st-generalGroup">
+            <h3 class="st-generalGroupTitle">{move || group.label(&state.locale.get())}</h3>
+            <div class="st-generalCard">{children()}</div>
+        </section>
+    }
+}
+
+#[derive(Clone, Copy)]
+enum GeneralSettingsGroupKind {
+    Preferences,
+    Chat,
+    Interaction,
+    Data,
+    Updates,
+}
+
+impl GeneralSettingsGroupKind {
+    fn label(self, locale: &str) -> &'static str {
+        let labels = match locale {
+            "zh" => ["常规", "会话偏好", "交互与快捷键", "版本与更新"],
+            "ja" => [
+                "環境設定",
+                "チャット体験",
+                "操作とキーボードショートカット",
+                "バージョンと更新",
+            ],
+            "es" => [
+                "Preferencias",
+                "Experiencia de chat",
+                "Interacción y atajos de teclado",
+                "Versión y actualizaciones",
+            ],
+            "fr" => [
+                "Préférences",
+                "Expérience de chat",
+                "Interaction et raccourcis clavier",
+                "Version et mises à jour",
+            ],
+            "de" => [
+                "Voreinstellungen",
+                "Chat-Erlebnis",
+                "Interaktion und Tastaturkürzel",
+                "Version und Updates",
+            ],
+            "ru" => [
+                "Предпочтения",
+                "Работа с чатом",
+                "Взаимодействие и сочетания клавиш",
+                "Версия и обновления",
+            ],
+            "pt" => [
+                "Preferências",
+                "Experiência de chat",
+                "Interação e atalhos de teclado",
+                "Versão e atualizações",
+            ],
+            _ => [
+                "Preferences",
+                "Chat experience",
+                "Interaction and shortcuts",
+                "Version and updates",
+            ],
+        };
+        labels[match self {
+            Self::Preferences => 0,
+            Self::Chat => 1,
+            Self::Interaction => 2,
+            Self::Updates => 3,
+            Self::Data => {
+                return match locale {
+                    "zh" => "数据管理",
+                    "ja" => "データ管理",
+                    "es" => "Gestión de datos",
+                    "fr" => "Gestion des données",
+                    "de" => "Datenverwaltung",
+                    "ru" => "Управление данными",
+                    "pt" => "Gerenciamento de dados",
+                    _ => "Data management",
+                };
+            }
+        }]
+    }
+}
+
+#[component]
 fn GeneralSettingsSection(state: ShellState) -> impl IntoView {
     let fonts_open = RwSignal::new(false);
     view! {
-        <div class="st-section" data-settings-section-view="general">
-            <PermissionSettingsRow state=state/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::Language/>
-            <AppearanceCubesRow state=state/>
-            <div class="st-fontGroup">
-                <FontSizeSettingRow state=state role=FontRole::Text expanded=Some((fonts_open, "st-font-details"))/>
-                <div id="st-font-details" hidden=move || !fonts_open.get()>
-                    <FontFamilySettingRow state=state role=FontRole::Text/>
-                    <FontFamilySettingRow state=state role=FontRole::Code/>
-                    <FontSizeSettingRow state=state role=FontRole::Code expanded=None/>
-                    <FontFamilySettingRow state=state role=FontRole::Terminal/>
-                    <FontSizeSettingRow state=state role=FontRole::Terminal expanded=None/>
+        <div class="st-section st-generalSection" data-settings-section-view="general">
+            <h2 class="st-generalTitle">{move || settings_copy(&state.locale.get(), "settings", "general.nav")}</h2>
+            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Preferences>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::Language/>
+                <AppearanceCubesRow state=state/>
+                <div class="st-fontGroup">
+                    <FontSizeSettingRow state=state role=FontRole::Text expanded=Some((fonts_open, "st-font-details"))/>
+                    <div id="st-font-details" hidden=move || !fonts_open.get()>
+                        <FontFamilySettingRow state=state role=FontRole::Text/>
+                        <FontFamilySettingRow state=state role=FontRole::Code/>
+                        <FontSizeSettingRow state=state role=FontRole::Code expanded=None/>
+                        <FontFamilySettingRow state=state role=FontRole::Terminal/>
+                        <FontSizeSettingRow state=state role=FontRole::Terminal expanded=None/>
+                    </div>
                 </div>
-            </div>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::TranscriptView/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::CollapseTiming/>
-            <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
-                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
-            </Show>
-            <DeveloperToolsSettingsRow state=state/>
-            <ShortcutsSettingsRow state=state/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::LinkOpening/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
-            <PluginGeneralSwitchRow state=state namespace="action-cards" title="Personalized recommendations" description="Shows recommendation cards below the answer for what you want from DSH"/>
-            <CurrentVersionSettingsRow state=state/>
-            <PluginGeneralSwitchRow state=state namespace="session-log-deepseek" title="Upload Session Log when using the official model API" description="Help improve DeepSeek models and products."/>
+            </GeneralSettingsGroup>
+            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Chat>
+                <PermissionSettingsRow state=state/>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::TranscriptView/>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::CollapseTiming/>
+                <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
+                    <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
+                </Show>
+                <UnavailablePreferenceRow state=state namespace="actionCards" title="settings.title" description="settings.description"/>
+                <DeveloperToolsSettingsRow state=state/>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
+            </GeneralSettingsGroup>
+            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Interaction>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
+                <ShortcutsSettingsRow state=state/>
+            </GeneralSettingsGroup>
+            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Data>
+                <UnavailablePreferenceRow state=state namespace="settings.sessionLog" title="title" description="description"/>
+            </GeneralSettingsGroup>
+            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Updates>
+                <CurrentVersionSettingsRow state=state/>
+            </GeneralSettingsGroup>
         </div>
     }
 }
@@ -9353,13 +10983,620 @@ fn SettingsSectionHeading(title: String, intro: String) -> impl IntoView {
 }
 
 #[component]
+fn ModelsSettingsCatalog(models: Vec<ModelCatalogModel>) -> impl IntoView {
+    view! {
+        <ul class="st-modelCatalog">
+            {models.into_iter().map(|model| view! {
+                <li><code>{model.id}</code><span>{model.name}</span></li>
+            }).collect_view()}
+        </ul>
+    }
+}
+
+#[component]
+fn PiAiModelEditorRow(
+    state: ShellState,
+    row: (u32, RwSignal<Value>),
+    models: RwSignal<Vec<(u32, RwSignal<Value>)>>,
+    dragged: RwSignal<Option<u32>>,
+    busy: RwSignal<bool>,
+    committed: RwSignal<bool>,
+) -> impl IntoView {
+    let (key, draft) = row;
+    let expanded = RwSignal::new(draft.with_untracked(|value| value["id"].as_str() == Some("")));
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "settings.models", key);
+    let text =
+        move |field: &str| draft.with(|value| value[field].as_str().unwrap_or_default().to_owned());
+    let disabled = move || busy.get() || committed.get();
+    view! {
+        <div class="st-editModel" draggable=move || (!expanded.get() && !disabled()).to_string()
+            on:dragstart=move |event| {
+                if let Some(data) = event.data_transfer() {
+                    let _ = data.set_data("text/plain", &key.to_string());
+                }
+                dragged.set(Some(key));
+            }
+            on:dragend=move |_| dragged.set(None)
+            on:dragover=move |event| { if dragged.get_untracked().is_some() { event.prevent_default(); } }
+            on:drop=move |event| {
+                event.prevent_default();
+                if let Some(source) = dragged.get_untracked().filter(|source| *source != key) {
+                    models.update(|rows| {
+                        let Some(from) = rows.iter().position(|row| row.0 == source) else { return };
+                        let Some(to) = rows.iter().position(|row| row.0 == key) else { return };
+                        let moved = rows.remove(from);
+                        rows.insert(to, moved);
+                    });
+                }
+                dragged.set(None);
+            }>
+            <div class="st-editModelHeader">
+                <button type="button" class="st-editModelSummary"
+                    aria-expanded=move || expanded.get().to_string()
+                    on:click=move |_| expanded.update(|open| *open = !*open)>
+                    <span>{move || { let id = text("id"); if id.is_empty() { copy("modelId") } else { id } }}</span>
+                    <span>{move || text("name")}</span>
+                    <span aria-hidden="true">{move || if expanded.get() { chevron_down_icon(14).into_any() } else { chevron_right_icon(14).into_any() }}</span>
+                </button>
+                <button type="button" class="st-outlineButton" disabled=disabled
+                    aria-label=move || copy("removeModel")
+                    on:click=move |_| models.update(|values| values.retain(|row| row.0 != key))>
+                    {trash_icon(14)}
+                </button>
+            </div>
+            <div class="st-editModelBody" hidden=move || !expanded.get()>
+                <div class="st-modelFieldPair">
+                    {[("id", "modelId"), ("name", "modelName")].into_iter().map(|(field, label)| view! {
+                        <label class="st-modelField">
+                            <span class="st-modelFieldLabel">{move || copy(label)}</span>
+                            <input class="st-modelInput" disabled=disabled prop:value=move || text(field)
+                                on:input=move |event| draft.update(|value| value[field] = json!(event_target_value(&event)))/>
+                        </label>
+                    }).collect_view()}
+                </div>
+                <div class="st-modelFieldPair">
+                    {[("contextWindow", "contextWindowPlaceholder"), ("maxTokens", "maxTokensPlaceholder")].into_iter().map(|(field, placeholder)| view! {
+                        <label class="st-modelField">
+                            <span class="st-modelFieldLabel">{move || copy(field)}</span>
+                            <input class="st-modelInput" inputmode="numeric" placeholder=move || copy(placeholder)
+                                disabled=disabled
+                                prop:value=move || draft.with(|value| match &value[field] {
+                                    Value::Number(number) => number.to_string(),
+                                    Value::String(value) => value.clone(),
+                                    _ => String::new(),
+                                })
+                                on:input=move |event| draft.update(|value| value[field] = json!(event_target_value(&event)))/>
+                        </label>
+                    }).collect_view()}
+                </div>
+                <div class="st-modelField">
+                    <span class="st-modelFieldLabel">{move || copy("modelInputTypes")}</span>
+                    <div class="st-modelInputTypes">
+                        {[("text", "modelInputText"), ("image", "modelInputImage")].into_iter().map(|(input, label)| view! {
+                            <label>
+                                <input type="checkbox" disabled=disabled
+                                    prop:checked=move || draft.with(|value| value["input"].as_array()
+                                        .map_or(input == "text", |values| values.iter().any(|value| value.as_str() == Some(input))))
+                                    on:change=move |event| draft.update(|value| {
+                                        let mut kinds = value["input"].as_array().cloned().unwrap_or_else(|| vec![json!("text")]);
+                                        if event_target_checked(&event) { kinds.push(json!(input)); }
+                                        else { kinds.retain(|kind| kind.as_str() != Some(input)); }
+                                        value["input"] = json!(kinds);
+                                    })/>
+                                {move || copy(label)}
+                            </label>
+                        }).collect_view()}
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+fn pi_ai_model_drafts(rows: &[(u32, RwSignal<Value>)]) -> Option<Vec<Value>> {
+    let mut seen = std::collections::HashSet::new();
+    rows.iter()
+        .map(|(_, draft)| {
+            let mut model = draft.get_untracked();
+            let fields = model.as_object_mut()?;
+            let id = fields.get("id")?.as_str()?.trim().to_owned();
+            if id.is_empty()
+                || !seen.insert(id.clone())
+                || fields
+                    .get("input")
+                    .and_then(Value::as_array)
+                    .is_some_and(Vec::is_empty)
+            {
+                return None;
+            }
+            fields.insert("id".into(), json!(id));
+            let name = fields
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .trim()
+                .to_owned();
+            if name.is_empty() {
+                fields.remove("name");
+            } else {
+                fields.insert("name".into(), json!(name));
+            }
+            for field in ["contextWindow", "maxTokens"] {
+                if let Some(Value::String(raw)) = fields.get(field) {
+                    if raw.trim().is_empty() {
+                        fields.remove(field);
+                    } else {
+                        let number = raw.trim().parse::<u64>().ok().filter(|value| *value > 0)?;
+                        fields.insert(field.into(), json!(number));
+                    }
+                }
+            }
+            Some(model)
+        })
+        .collect()
+}
+
+fn valid_pi_ai_route(route: &str) -> bool {
+    route.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+        && route.split('-').all(|part| {
+            !part.is_empty()
+                && part
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        })
+}
+
+fn pi_ai_credential_ref(provider: &str) -> String {
+    let mut result = String::new();
+    let mut separated = false;
+    for character in provider.to_uppercase().chars() {
+        if character.is_ascii_alphanumeric() {
+            result.push(character);
+            separated = false;
+        } else if !separated {
+            result.push('_');
+            separated = true;
+        }
+    }
+    result.push_str("_API_KEY");
+    result
+}
+
+#[component]
+fn PiAiProviderEditor(
+    state: ShellState,
+    provider: Option<String>,
+    profile: Value,
+    revision: u64,
+    taken: Vec<String>,
+    #[prop(default = false)] catalog: bool,
+    #[prop(default = RwSignal::new(false))] busy: RwSignal<bool>,
+    finished: Callback<()>,
+) -> impl IntoView {
+    let creating = provider.is_none();
+    let new_profile = creating || catalog;
+    let id = RwSignal::new(provider.unwrap_or_default());
+    let display = RwSignal::new(profile["displayName"].as_str().unwrap_or("").to_owned());
+    let base_url = RwSignal::new(profile["baseURL"].as_str().unwrap_or("").to_owned());
+    let protocols = [
+        ("openai-completions", "protocolOpenAiCompletions"),
+        ("openai-responses", "protocolOpenAiResponses"),
+        ("anthropic-messages", "protocolAnthropicMessages"),
+        ("google-generative-ai", "protocolGemini"),
+    ];
+    let api = RwSignal::new(
+        profile["api"]
+            .as_str()
+            .unwrap_or(if creating { protocols[0].0 } else { "" })
+            .to_owned(),
+    );
+    let models = RwSignal::new(
+        profile["models"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .map(|(index, row)| (index as u32, RwSignal::new(row.clone())))
+            .collect::<Vec<_>>(),
+    );
+    let next_row = RwSignal::new(models.with_untracked(Vec::len) as u32);
+    let dragged = RwSignal::new(None);
+    let retry_policy = RwSignal::new(profile["retryPolicy"].clone());
+    let key_draft = RwSignal::new(String::new());
+    let committed = RwSignal::new(false);
+    let error = RwSignal::new(None::<String>);
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "settings.models", key);
+    let route_taken =
+        move || creating && !committed.get() && taken.contains(&id.get().trim().to_owned());
+    let route_invalid = move || creating && !valid_pi_ai_route(&id.get());
+    let invalid = move || {
+        creating
+            && (route_invalid()
+                || base_url.get().trim().is_empty()
+                || models.with(Vec::is_empty)
+                || (api.get() == "google-generative-ai"
+                    && key_draft.with(|value| value.trim().is_empty())))
+    };
+    let api_options = StoredValue::new(
+        profile["api"]
+            .as_str()
+            .filter(|api| !protocols.iter().any(|(standard, _)| standard == api))
+            .map(str::to_owned),
+    );
+    let protocol_control = move || {
+        let api_options = api_options.get_value();
+        view! {
+            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customApi")}</span>
+                <select class="st-modelInput" aria-label=move || copy("customApi") disabled=move || busy.get() || committed.get() prop:value=move || api.get() on:change=move |event| api.set(event_target_value(&event))>
+                    <option value="" disabled=creating>{move || copy("customApiUnset")}</option>
+                    {protocols.into_iter().map(|(value, key)| view! { <option value=value>{move || copy(key)}</option> }).collect_view()}
+                    {api_options.map(|value| {
+                        let label = value.clone();
+                        view! { <option value=value>{label}</option> }
+                    })}
+                </select>
+            </label>
+        }
+    };
+    let create_protocol_control = protocol_control;
+    let base_url_placeholder = move || {
+        copy(match api.get().as_str() {
+            "anthropic-messages" => "customAnthropicBaseUrlPlaceholder",
+            "google-generative-ai" => "customGeminiBaseUrlPlaceholder",
+            _ => "customBaseUrlPlaceholder",
+        })
+    };
+    let submit = {
+        let route_taken = route_taken.clone();
+        move |event: web_sys::SubmitEvent| {
+            event.prevent_default();
+            if busy.get_untracked() || invalid() || route_taken() {
+                return;
+            }
+            let route = id.get_untracked().trim().to_owned();
+            let prefix = vec!["providers".into(), route];
+            let Some(next_models) = models.with_untracked(|rows| pi_ai_model_drafts(rows)) else {
+                error.set(Some(copy("modelIdRequired")));
+                return;
+            };
+            let display_name = display.get_untracked().trim().to_owned();
+            let url = base_url.get_untracked().trim().to_owned();
+            let protocol = api.get_untracked();
+            let key = key_draft.get_untracked().trim().to_owned();
+            let reference = profile["apiKeyEnv"]
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| pi_ai_credential_ref(&id.get_untracked()));
+            let policy = retry_policy.get_untracked();
+            let fields = [
+                (
+                    "displayName",
+                    (!display_name.is_empty()).then(|| json!(display_name)),
+                ),
+                ("baseURL", (!url.is_empty()).then(|| json!(url))),
+                ("api", (!protocol.is_empty()).then(|| json!(protocol))),
+                (
+                    "models",
+                    (!next_models.is_empty() || profile["models"].is_array())
+                        .then(|| json!(next_models)),
+                ),
+                ("retryPolicy", (!policy.is_null()).then_some(policy)),
+                (
+                    "apiKeyEnv",
+                    (!key.is_empty() || profile["apiKeyEnv"].is_string()).then(|| json!(reference)),
+                ),
+            ]
+            .into_iter();
+            let ops = if committed.get_untracked() {
+                Vec::new()
+            } else if new_profile {
+                let value = Value::Object(
+                    fields
+                        .filter_map(|(field, value)| value.map(|value| (field.into(), value)))
+                        .collect(),
+                );
+                vec![SettingsPathOp::Set {
+                    path: prefix,
+                    value,
+                }]
+            } else {
+                fields
+                    .filter_map(|(field, candidate)| {
+                        if profile.get(field) == candidate.as_ref() {
+                            return None;
+                        }
+                        let mut path = prefix.clone();
+                        path.push(field.into());
+                        Some(match candidate {
+                            Some(value) => SettingsPathOp::Set { path, value },
+                            None => SettingsPathOp::Unset { path },
+                        })
+                    })
+                    .collect()
+            };
+            if ops.is_empty() && key.is_empty() {
+                finished.run(());
+                return;
+            }
+            busy.set(true);
+            error.set(None);
+            let controller = state.settings_controller.get_value();
+            wasm_bindgen_futures::spawn_local(async move {
+                let result = async {
+                    if !ops.is_empty() {
+                        controller
+                            .mutate_settings_ops("model-provider", "llm-pi-ai", ops, Some(revision))
+                            .await?;
+                        let _ = committed.try_set(true);
+                    }
+                    if !key.is_empty() {
+                        controller
+                            .save_credential(&reference, &key, &[reference.clone()])
+                            .await?;
+                    }
+                    Ok::<_, crate::webclient::settings::SettingsPanelError>(())
+                }
+                .await;
+                if result.is_ok() {
+                    let _ = controller.load_model_catalog().await;
+                }
+                publish_settings_snapshot(state);
+                if busy.try_set(false).is_some() {
+                    return;
+                }
+                match result {
+                    Ok(_) => finished.run(()),
+                    Err(failure) => {
+                        let _ = error.try_set(Some(failure.message));
+                    }
+                }
+            });
+        }
+    };
+    view! {
+        <form class="st-modelEditor" on:submit=submit>
+            <Show when=move || creating>
+                <div class="st-modelFieldPair">
+                    <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customRoute")}</span><input class="st-modelInput" required aria-label=move || copy("customRoute") disabled=move || busy.get() || committed.get() prop:value=move || id.get() on:input=move |event| id.set(event_target_value(&event))/><span class="st-modelHelp">{move || copy("customRouteHint")}</span></label>
+                    <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customDisplayName")}</span><input class="st-modelInput" disabled=move || busy.get() || committed.get() placeholder=move || if id.with(String::is_empty) { copy("customDisplayName") } else { id.get() } prop:value=move || display.get() on:input=move |event| display.set(event_target_value(&event))/></label>
+                </div>
+                <div class="st-modelFieldPair">
+                    {create_protocol_control()}
+                    <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("baseUrl")}</span><input class="st-modelInput" type="url" required disabled=move || busy.get() || committed.get() placeholder=base_url_placeholder prop:value=move || base_url.get() on:input=move |event| base_url.set(event_target_value(&event))/></label>
+                </div>
+            </Show>
+            <label class="st-modelField">
+                <span class="st-modelFieldLabel">{move || copy("keyInput")}</span>
+                <input class="st-modelInput" type="password" autocomplete="off" spellcheck="false" disabled=move || busy.get()
+                    placeholder=move || copy("keyPlaceholder") prop:value=move || key_draft.get()
+                    on:input=move |event| key_draft.set(event_target_value(&event))/>
+            </label>
+            <details class="st-modelCustomized" open>
+                <summary>{move || copy("models")}</summary>
+                <div class="st-editModelList">
+                    <For each=move || models.get() key=|(key, _)| *key
+                        children=move |row| view! { <PiAiModelEditorRow state row models dragged busy committed/> }/>
+                    <button type="button" class="st-outlineButton st-editModelAdd" disabled=move || busy.get() || committed.get()
+                        on:click=move |_| {
+                            let key = next_row.get_untracked();
+                            next_row.set(key + 1);
+                            models.update(|rows| rows.push((key, RwSignal::new(json!({"id":""})))));
+                        }>
+                        {plus_icon(14)}{move || copy("addModel")}
+                    </button>
+                </div>
+            </details>
+            <details class="st-modelCustomized">
+                <summary>{move || copy("customized")}</summary>
+                <div class="st-modelAdvancedFields">
+                    <Show when=move || !creating>
+                        <Show when=move || !catalog>
+                            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customDisplayName")}</span><input class="st-modelInput" disabled=move || busy.get() || committed.get() prop:value=move || display.get() on:input=move |event| display.set(event_target_value(&event))/></label>
+                            {protocol_control()}
+                        </Show>
+                        <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("baseUrl")}</span><input class="st-modelInput" type="url" disabled=move || busy.get() || committed.get() prop:value=move || base_url.get() on:input=move |event| base_url.set(event_target_value(&event))/></label>
+                    </Show>
+                    <Show when=move || retry_policy.with(Value::is_object)>
+                        <details class="st-modelCustomized">
+                            <summary>{move || copy("retryBackoff")}</summary>
+                            <div class="st-modelFieldPair">
+                                {[("initialDelayMs", "retryInitialDelay", "2147483647"), ("maxDelayMs", "retryMaxDelay", "2147483647"), ("jitterRatio", "retryJitter", "1")].into_iter().map(|(field, label, max)| view! {
+                                    <label class="st-modelField">
+                                        <span class="st-modelFieldLabel">{move || copy(label)}</span>
+                                        <input class="st-modelInput" type="number" min="0" max=max step="any" disabled=move || busy.get() || committed.get()
+                                            prop:value=move || retry_policy.with(|policy| policy["backoff"][field].as_f64().map(|value| value.to_string()).unwrap_or_default())
+                                            on:input=move |event| retry_policy.update(|policy| {
+                                                if let Ok(value) = event_target_value(&event).parse::<f64>() {
+                                                    if !policy["backoff"].is_object() { policy["backoff"] = json!({}); }
+                                                    policy["backoff"][field] = json!(value);
+                                                } else if let Some(backoff) = policy["backoff"].as_object_mut() {
+                                                    backoff.remove(field);
+                                                }
+                                            })/>
+                                    </label>
+                                }).collect_view()}
+                            </div>
+                        </details>
+                    </Show>
+                    <label class="st-modelField">
+                        <span class="st-modelFieldLabel">{move || copy("retryPolicy")}</span>
+                        <select class="st-modelInput" aria-label=move || copy("retryPolicy") disabled=move || busy.get() || committed.get()
+                            prop:value=move || retry_policy.with(|policy| policy["mode"].as_str().unwrap_or_default().to_owned())
+                            on:change=move |event| match event_target_value(&event).as_str() {
+                                "" => retry_policy.set(Value::Null),
+                                mode => retry_policy.update(|policy| {
+                                    if !policy.is_object() { *policy = json!({}); }
+                                    policy["mode"] = json!(mode);
+                                    if mode == "always" {
+                                        if let Some(fields) = policy.as_object_mut() {
+                                            fields.remove("maxRetries");
+                                            fields.remove("retryableCodes");
+                                        }
+                                    }
+                                }),
+                            }>
+                            <option value="">{move || copy("retryModeDefault").replace("{mode}", &copy("retryModeNormal"))}</option>
+                            <option value="normal">{move || copy("retryModeNormal")}</option>
+                            <option value="always">{move || copy("retryModeAlways")}</option>
+                        </select>
+                    </label>
+                    <Show when=move || retry_policy.with(|policy| policy["mode"] == "normal")>
+                        <label class="st-modelField">
+                            <span class="st-modelFieldLabel">{move || copy("retryMaxRetries")}</span>
+                            <input class="st-modelInput" type="number" min="0" disabled=move || busy.get() || committed.get()
+                                prop:value=move || retry_policy.with(|policy| policy["maxRetries"].as_u64().map(|count| count.to_string()).unwrap_or_default())
+                                on:input=move |event| retry_policy.update(|policy| {
+                                    if let Some(fields) = policy.as_object_mut() {
+                                        if let Ok(count) = event_target_value(&event).parse::<u64>() {
+                                            fields.insert("maxRetries".into(), json!(count));
+                                        } else {
+                                            fields.remove("maxRetries");
+                                        }
+                                    }
+                                })/>
+                        </label>
+                    </Show>
+                </div>
+            </details>
+            <Show when=route_taken.clone()><p class="st-modelError" role="alert">{move || copy("customRouteTaken")}</p></Show>
+            <Show when=move || route_invalid() && !id.with(String::is_empty)><p class="st-modelError" role="alert">{move || copy("customRouteInvalid")}</p></Show>
+            {move || error.get().map(|message| view! { <p class="st-modelError" role="alert">{message}</p> })}
+            <footer class="st-modelActions">
+                <button type="button" class="st-outlineButton" disabled=move || busy.get() on:click=move |_| finished.run(())>{move || copy("cancel")}</button>
+                <button type="submit" class="st-primaryButton" disabled=move || busy.get() || invalid() || route_taken()>{move || match (creating, busy.get()) {
+                    (true, true) => copy("creating"),
+                    (true, false) => copy("create"),
+                    (false, true) => copy("applying"),
+                    (false, false) => copy("apply"),
+                }}</button>
+            </footer>
+        </form>
+    }
+}
+
+#[component]
+fn PiAiAddProviderCard(
+    state: ShellState,
+    revision: u64,
+    taken: Vec<String>,
+    catalog_offered: bool,
+    catalog: Vec<(String, String)>,
+    finished: Callback<()>,
+) -> impl IntoView {
+    let use_custom = RwSignal::new(catalog.is_empty());
+    let custom_visited = RwSignal::new(catalog.is_empty());
+    let selected = RwSignal::new(catalog.first().map(|choice| choice.0.clone()));
+    let catalog_busy = RwSignal::new(false);
+    let custom_busy = RwSignal::new(false);
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "settings.models", key);
+    let taken = StoredValue::new(taken);
+    view! {
+        <section class="st-modelCard st-addModelCard">
+            <Show when=move || catalog_offered fallback=move || view! {
+                <header class="st-modelCardHeader"><h3>{move || copy("addCustom")}</h3></header>
+            }>
+                <div class="st-modelTypes" role="group" aria-label=move || copy("addMode")>
+                    <button type="button" aria-pressed=move || (!use_custom.get()).to_string()
+                        disabled=move || selected.with(Option::is_none) || catalog_busy.get() || custom_busy.get()
+                        on:click=move |_| use_custom.set(false)>{move || copy("addCatalog")}</button>
+                    <button type="button" aria-pressed=move || use_custom.get().to_string()
+                        disabled=move || catalog_busy.get() || custom_busy.get()
+                        on:click=move |_| { custom_visited.set(true); use_custom.set(true); }>{move || copy("addCustom")}</button>
+                </div>
+            </Show>
+            <p class="st-modelHelp">{move || copy(if use_custom.get() { "addCustomHint" } else { "addCatalogHint" })}</p>
+            <div class="st-modelEditor" hidden=move || use_custom.get()>
+                <label class="st-modelField">
+                    <span class="st-modelFieldLabel">{move || copy("provider")}</span>
+                    <select class="st-modelInput" aria-label=move || copy("provider") disabled=move || catalog_busy.get()
+                        prop:value=move || selected.get().unwrap_or_default()
+                        on:change=move |event| selected.set(Some(event_target_value(&event)))>
+                        {catalog.into_iter().map(|(value, name)| view! { <option value=value>{name}</option> }).collect_view()}
+                    </select>
+                </label>
+                {move || selected.get().map(|provider| view! {
+                    <PiAiProviderEditor state provider=Some(provider) profile=Value::Null revision
+                        taken=Vec::new() catalog=true busy=catalog_busy finished/>
+                })}
+            </div>
+            <div hidden=move || !use_custom.get()>
+                <Show when=move || custom_visited.get()>
+                    <PiAiProviderEditor state provider=None profile=Value::Null revision taken=taken.get_value()
+                        busy=custom_busy finished/>
+                </Show>
+            </div>
+        </section>
+    }
+}
+
+#[component]
 fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
-    let customized_open = RwSignal::new(false);
     let editing = RwSignal::new(false);
     let saving = RwSignal::new(false);
     let key_value = RwSignal::new(String::new());
     let save_error = RwSignal::new(None::<String>);
-    let dismissed_setup = RwSignal::new(false);
+    let auth_help_open = RwSignal::new(false);
+    let provider_editor = RwSignal::new(None::<(Option<String>, Value, u64)>);
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "settings.models", key);
+    let directory = LocalResource::new(move || async {
+        unary_call("llm/listConfigurableProviders", json!({}))
+            .await
+            .ok()
+    });
+    let configured = LocalResource::new(move || async {
+        let value = unary_call(
+            "llm/listConfiguredModels",
+            json!({"provider": "deepseek-official"}),
+        )
+        .await
+        .ok()?;
+        serde_json::from_value::<Vec<ModelCatalogModel>>(value)
+            .ok()
+            .filter(|models| !models.is_empty())
+    });
+    let catalog = Memo::new(move |_| {
+        state
+            .settings_snapshot
+            .with(|snapshot| snapshot.catalog.clone())
+    });
+    let pi_ai = Memo::new(move |_| {
+        state.settings_snapshot.with(|snapshot| {
+            let settings = snapshot.settings.as_ref()?;
+            let row = settings
+                .namespaces
+                .iter()
+                .find(|row| row.ns == "llm-pi-ai")?;
+            Some((
+                settings.writable,
+                row.revision,
+                row.value["providers"]
+                    .as_object()
+                    .cloned()
+                    .unwrap_or_default(),
+            ))
+        })
+    });
+    let official_models = move || {
+        configured.get().flatten().or_else(|| {
+            catalog.with(|catalog| {
+                catalog
+                    .as_ref()?
+                    .groups
+                    .iter()
+                    .find(|group| group.id == "deepseek-official")
+                    .map(|group| group.models.clone())
+            })
+        })
+    };
+    let base_url = move || {
+        directory.get().flatten().and_then(|value| {
+            let provider = value
+                .as_array()?
+                .iter()
+                .find(|provider| provider["provider"] == "deepseek-official")?;
+            provider["defaultBaseURL"].as_str().map(str::to_owned)
+        })
+    };
     let credential = move || {
         state.settings_snapshot.with(|snapshot| {
             snapshot
@@ -9380,7 +11617,6 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
             wasm_bindgen_futures::spawn_local(async move {
                 saving.set(false);
                 editing.set(false);
-                dismissed_setup.set(true);
             });
             return;
         }
@@ -9390,39 +11626,46 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
                 .save_credential("DEEPSEEK_API_KEY", &value, &["DEEPSEEK_API_KEY".to_owned()])
                 .await;
             if result.is_ok() {
-                let _ = controller
-                    .load_credentials(&["DEEPSEEK_API_KEY".to_owned()])
-                    .await;
                 let _ = controller.load_model_catalog().await;
-                key_value.set(String::new());
-                editing.set(false);
+                let _ = key_value.try_set(String::new());
+                let _ = editing.try_set(false);
             }
             publish_settings_snapshot(state);
-            saving.set(false);
+            let _ = saving.try_set(false);
             if let Err(error) = result {
-                save_error.set(Some(error.message));
+                let _ = save_error.try_set(Some(error.message));
             }
         });
     };
     view! {
         <div class="st-section st-models" data-settings-section-view="models">
             <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "settings.models", "title") intro=settings_copy(&state.locale.get_untracked(), "settings.models", "intro")/>
-            <section class="st-modelCard st-modelRowCard" aria-label="DeepSeek API" hidden=move || !dismissed_setup.get()>
-                <div class="st-modelRowMain"><span class="st-modelStatus st-modelStatusMissing"></span><h3 class="st-modelProviderName">"DeepSeek API"</h3><span class="st-modelProviderId">"deepseek-official"</span></div>
-                <button type="button" class="st-outlineButton" on:click=move |_| dismissed_setup.set(false)>{move || settings_copy(&state.locale.get(), "settings.models", "edit")}</button>
-            </section>
-            <section class="st-modelCard" aria-label="DeepSeek API" hidden=move || dismissed_setup.get()>
+            <section class="st-modelCard" aria-label="DeepSeek API">
                 <header class="st-modelCardHeader"><div class="st-modelProviderHeading"><h3 class="st-modelProviderName">"DeepSeek API"</h3><span class="st-modelProviderId">"deepseek-official"</span></div></header>
-                <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "keyInput")}<button type="button" class="st-helpButton" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "authHelp")>"?"</button></span>
+                <div class="st-modelField"><span class="st-modelFieldLabel">{move || copy("keyInput")}<button type="button" class="st-helpButton" aria-label=move || copy("authHelp") aria-expanded=move || auth_help_open.get().to_string() on:click=move |_| auth_help_open.update(|open| *open = !*open)>"?"</button></span>
+                    <Show when=move || auth_help_open.get()>
+                        <p class="st-modelHelp">{move || copy("keyHelp").replace("{env}", "DEEPSEEK_API_KEY")}</p>
+                    </Show>
                     <input class="st-modelInput" type="password" autocomplete="off" spellcheck="false" readonly=move || credential().configured && !editing.get() placeholder=move || settings_copy(&state.locale.get(), "settings.models", "keyPlaceholderFallback").replace("{hint}", "DEEPSEEK_API_KEY") aria-label=move || settings_copy(&state.locale.get(), "settings.models", "keyInput") prop:value=move || if credential().configured && !editing.get() { credential().masked.unwrap_or_default() } else { key_value.get() } on:input=move |event| key_value.set(event_target_value(&event))/>
                     <p class="st-modelNotice">{move || if credential().configured { settings_copy(&state.locale.get(), "settings.models", "keySaved") } else { settings_copy(&state.locale.get(), "settings.models", "keyFallbackMissing").replace("{hint}", "DEEPSEEK_API_KEY") }}</p>
                     {move || save_error.get().map(|error| view!{<div class="st-modelError" role="alert">{error}<button type="button" class="st-textButton" on:click=apply>{move || settings_copy(&state.locale.get(),"settings.models","retry")}</button></div>})}
                 </div>
-                <details class="st-modelCustomized" open=move || customized_open.get() on:toggle=move |event| customized_open.set(event_target::<web_sys::HtmlDetailsElement>(&event).open())>
-                    <summary>{move || settings_copy(&state.locale.get(), "settings.models", "customized")}</summary>
-                    <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "baseUrl")}</span><input class="st-modelInput" placeholder="https://api.deepseek.com/v1" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "baseUrl")/></div>
-                    <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "retryPolicy")}</span><button type="button" class="st-selector st-modelSelect"><span class="st-selectorLabel">{move || settings_copy(&state.locale.get(), "settings.models", "retryModeAlways")}</span><span class="st-selectorChevron">{chevron_icon(14)}</span></button></div>
-                </details>
+                {move || official_models().map(|models| view! {
+                    <details class="st-modelCustomized" open>
+                        <summary>{move || copy("models")}</summary>
+                        <ModelsSettingsCatalog models/>
+                    </details>
+                })}
+                {move || base_url().map(|url| view! {
+                    <details class="st-modelCustomized">
+                        <summary>{move || copy("customized")}</summary>
+                        <div class="st-modelField">
+                            <label class="st-modelFieldLabel" for="st-official-endpoint">{move || copy("baseUrl")}</label>
+                            <input id="st-official-endpoint" class="st-modelInput" value=url readonly/>
+                            <p class="st-modelHelp">{move || copy("deepSeekEndpointHint")}</p>
+                        </div>
+                    </details>
+                })}
                 <footer class="st-modelActions">{move || if credential().configured && !editing.get() {
                     view!{<button type="button" class="st-outlineButton" on:click=move |_| {key_value.set(String::new());editing.set(true);save_error.set(None);}>{move || settings_copy(&state.locale.get(), "settings.models", "edit")}</button>}.into_any()
                 } else {
@@ -9432,7 +11675,60 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
                     </>}.into_any()
                 }}</footer>
             </section>
-            <button type="button" class="st-addProvider" on:click=move |_| state.notice.set(Some("Configurable provider discovery is not exposed by the Rust backend".to_owned()))>{plus_icon(16)}<span>{move || settings_copy(&state.locale.get(), "settings.models", "add")}</span></button>
+            {move || catalog.with(|catalog| catalog.as_ref().map(|catalog| {
+                let configured = pi_ai.with(|row| row.as_ref().map(|(_, _, providers)| providers.keys().cloned().collect::<Vec<_>>()).unwrap_or_default());
+                catalog.groups.iter().filter(|group| group.id != "deepseek-official" && !configured.contains(&group.id)).cloned().map(|group| view! {
+                    <details class="st-modelCard st-modelOtherProvider" data-provider=group.id>
+                        <summary>{group.name}</summary>
+                        <ModelsSettingsCatalog models=group.models/>
+                    </details>
+                }).collect_view()
+            }))}
+            {move || state.settings_snapshot.with(|snapshot| snapshot.catalog_error.as_ref().map(|_| view! {
+                <p class="st-error" role="alert">{move || copy("loadFailed")}</p>
+            }))}
+            {move || pi_ai.get().map(|(writable, revision, providers)| providers.into_iter().map(|(id, profile)| {
+                let name = profile["displayName"].as_str().unwrap_or(&id).to_owned();
+                let rows = profile["models"].as_array().into_iter().flatten()
+                    .filter_map(|model| serde_json::from_value::<ModelCatalogModel>(model.clone()).ok()).collect();
+                let edit = (Some(id.clone()), profile, revision);
+                let route = id.clone();
+                view! {
+                    <section class="st-modelCard" data-provider=route>
+                        <header class="st-modelCardHeader"><div class="st-modelProviderHeading"><h3>{name}</h3><span class="st-modelProviderId">{id}</span></div></header>
+                        <ModelsSettingsCatalog models=rows/>
+                        <footer class="st-modelActions"><button type="button" class="st-outlineButton" disabled=move || !writable || provider_editor.with(Option::is_some) on:click=move |_| provider_editor.set(Some(edit.clone()))>{move || copy("edit")}</button></footer>
+                    </section>
+                }
+            }).collect_view())}
+            {move || provider_editor.get().map(|(provider, profile, revision)| {
+                let finished = Callback::new(move |_| provider_editor.set(None));
+                if provider.is_some() {
+                    return view! {
+                        <section class="st-modelCard st-addModelCard">
+                            <header class="st-modelCardHeader"><h3>{copy("editProvider").replace("{provider}", provider.as_deref().unwrap_or_default())}</h3></header>
+                            <PiAiProviderEditor state provider profile revision taken=Vec::new() finished/>
+                        </section>
+                    }.into_any();
+                }
+                let rows = directory.get_untracked().flatten().and_then(|value| value.as_array().cloned()).unwrap_or_default();
+                let taken = rows.iter().filter_map(|row| row["provider"].as_str().map(str::to_owned)).collect();
+                let configured = pi_ai.get_untracked().map(|(_, _, profiles)| profiles).unwrap_or_default();
+                let catalog_offered = rows.iter().any(|row| row["settingsNs"] == "llm-pi-ai");
+                let choices = rows.iter().filter_map(|row| {
+                    let id = row["provider"].as_str()?;
+                    if row["settingsNs"] != "llm-pi-ai" || configured.contains_key(id) || row["declared"] == true {
+                        return None;
+                    }
+                    Some((id.to_owned(), row["displayName"].as_str().unwrap_or(id).to_owned()))
+                }).collect();
+                view! { <PiAiAddProviderCard state revision taken catalog_offered catalog=choices finished/> }.into_any()
+            })}
+            <button type="button" class="st-addProvider" disabled=move || provider_editor.with(Option::is_some) || !pi_ai.with(|row| row.as_ref().is_some_and(|(writable, _, _)| *writable)) on:click=move |_| {
+                if let Some((true, revision, _)) = pi_ai.get_untracked() {
+                    provider_editor.set(Some((None, Value::Null, revision)));
+                }
+            }>{plus_icon(16)}<span>{move || copy("add")}</span></button>
         </div>
     }
 }
@@ -9536,57 +11832,104 @@ fn AgentPresetCard(
 
 #[component]
 fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
+    let saving = RwSignal::new(false);
+    let viewed = RwSignal::new(None::<BrowserAgentPresetDocument>);
+    let read_only = Memo::new(move |_| {
+        state
+            .settings_snapshot
+            .with(|snapshot| snapshot.presets.is_none())
+    });
+    let rows = Memo::new(move |_| {
+        state.settings_snapshot.with(|snapshot| {
+            snapshot
+                .presets
+                .iter()
+                .flat_map(|roster| &roster.presets)
+                .cloned()
+                .map(|row| BrowserAgentPresetRow {
+                    id: row.id,
+                    name: row.name,
+                    description: row.description,
+                    order: row.order,
+                    broken: row.broken,
+                    is_default: row.is_default,
+                })
+                .collect()
+        })
+    });
+    let on_load = Callback::new(move |_| {
+        let controller = state.settings_controller.get_value();
+        wasm_bindgen_futures::spawn_local(async move {
+            let _ = controller.load_agent_presets().await;
+            publish_settings_snapshot(state);
+        });
+    });
+    let on_make_default = Callback::new(move |preset: String| {
+        saving.set(true);
+        let controller = state.settings_controller.get_value();
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Err(error) = controller.make_agent_preset_default(&preset, None).await {
+                controller.record_preset_error(error.message);
+            } else if let Some(roster) = controller.snapshot().presets {
+                let rows: Vec<_> = roster
+                    .presets
+                    .into_iter()
+                    .map(|row| PresetRow {
+                        label: row.name.unwrap_or_else(|| row.id.clone()),
+                        id: row.id,
+                        description: row.description,
+                        broken: row.broken,
+                        is_default: row.is_default,
+                    })
+                    .collect();
+                if let Some(default) = rows.iter().find(|row| row.is_default) {
+                    state.selected_preset.set(default.id.clone());
+                }
+                state.presets.set(rows);
+            }
+            publish_settings_snapshot(state);
+            let _ = saving.try_set(false);
+        });
+    });
+    let on_view = Callback::new(move |preset: String| {
+        let controller = state.settings_controller.get_value();
+        wasm_bindgen_futures::spawn_local(async move {
+            match controller.read_agent_preset(&preset).await {
+                Ok(()) => {
+                    let document = controller.snapshot().preset_document.map(|document| {
+                        BrowserAgentPresetDocument {
+                            agent_preset: document.agent_preset,
+                            content: document.content,
+                            name: document.name,
+                            description: document.description,
+                        }
+                    });
+                    let _ = viewed.try_set(document);
+                }
+                Err(error) => controller.record_preset_error(error.message),
+            }
+            publish_settings_snapshot(state);
+        });
+    });
     view! {
-        <div class="st-section st-presets" data-settings-section-view="agent-presets">
-            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "settings.agentPreset", "nav") intro=settings_copy(&state.locale.get_untracked(), "settings.agentPreset", "sectionIntro")/>
-            <h3 class="st-presetGroupTitle">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "builtInGroup")}</h3>
-            <div class="st-presetGrid">{move || {
-                let mut rows = state.settings_snapshot.with(|snapshot| snapshot.presets.clone().unwrap_or_default().presets);
-                if rows.is_empty() {
-                    rows = ["standard", "ptc", "minimal", "cordis"]
-                        .into_iter()
-                        .enumerate()
-                        .map(|(index, id)| crate::webclient::settings::AgentPresetRow {
-                            id: id.to_owned(),
-                            name: None,
-                            description: None,
-                            order: Some(index as f64),
-                            broken: None,
-                            is_default: id == "standard",
-                        })
-                        .collect();
-                }
-                rows.sort_by_key(|row| row.order.unwrap_or(0.0) as i64);
-                rows.into_iter().map(|row| view! { <AgentPresetCard state=state row=row/> }).collect_view()
-            }}</div>
-            <h3 class="st-presetGroupTitle">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "customGroup")}</h3>
-            <button type="button" class="st-presetCreate">{plus_icon(16)}<span>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "creatorDraft")}</span></button>
-            <Show when=move || state.preset_dialog_open.get()><Portal><div class="st-dialogScrim" role="presentation" on:click=move |_| state.preset_dialog_open.set(false)><section class="st-presetDialog" role="dialog" aria-modal="true" aria-label=move || settings_copy(&state.locale.get(),"settings.agentPreset","view") on:click=move |event| event.stop_propagation()>
-                <header class="st-dialogHeader"><h2>{move || state.settings_snapshot.with(|snapshot| snapshot.preset_document.as_ref().and_then(|doc| doc.name.clone()).unwrap_or_else(|| settings_copy(&state.locale.get(),"settings.agentPreset","view")))}</h2><button type="button" class="st-dialogClose" aria-label=move || settings_copy(&state.locale.get(),"settings.agentPreset","close") on:click=move |_| state.preset_dialog_open.set(false)>{close_icon(16)}</button></header>
-                <pre class="st-presetDocument">{move || state.settings_snapshot.with(|snapshot| snapshot.preset_document.as_ref().map(|doc| doc.content.clone()).unwrap_or_default())}</pre>
-            </section></div></Portal></Show>
-            {move || state.preset_guide.get().map(|(preset, page)| {
-                let locale = state.locale.get();
-                let title = settings_copy(&locale, "settings.agentPreset", &format!("preset{}Name", preset_title_case(&preset)));
-                let intro = settings_copy(&locale, "settings.agentPreset", &preset_guide_key(&preset, "Intro"));
-                let body_key = preset_guide_key(&preset, if page == "usage" { "Usage" } else { "Explanation" });
-                let body = preset_guide_plain(&settings_copy(&locale, "settings.agentPreset", &body_key));
-                let explanation_selected = page != "usage";
-                let usage_selected = page == "usage";
-                let explanation_preset = preset.clone();
-                let usage_preset = preset.clone();
-                view! {
-                    <Portal><div class="st-dialogScrim" role="presentation" on:click=move |_| state.preset_guide.set(None)><section class="st-presetDialog st-presetGuideDialog" role="dialog" aria-modal="true" aria-label=title.clone() on:click=move |event| event.stop_propagation()>
-                        <header class="st-guideHeader"><div class="st-dialogHeader st-guideTitleRow"><h2>{title.clone()}</h2><button type="button" class="st-dialogClose" aria-label=settings_copy(&locale,"settings.agentPreset","close") on:click=move |_| state.preset_guide.set(None)>{close_icon(18)}</button></div><p class="st-guideIntro">{intro.clone()}</p></header>
-                        <div class="st-guideTabs" role="tablist" aria-label=settings_copy(&locale,"settings.agentPreset","guideSections")>
-                            <button type="button" role="tab" class=if explanation_selected {"st-guideTab st-guideTabActive"} else {"st-guideTab"} aria-selected=explanation_selected.to_string() on:click={let preset=explanation_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "explanation".to_owned())))}>{settings_copy(&locale,"settings.agentPreset","modeExplanation")}</button>
-                            <button type="button" role="tab" class=if usage_selected {"st-guideTab st-guideTabActive"} else {"st-guideTab"} aria-selected=usage_selected.to_string() on:click={let preset=usage_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "usage".to_owned())))}>{settings_copy(&locale,"settings.agentPreset","howToUse")}</button>
-                        </div>
-                        <div class="st-presetGuideBody" role="tabpanel" tabindex="0" data-guide-page=page.clone()>{body.clone()}</div>
-                    </section></div></Portal>
-                }
-            })}
-        </div>
+        <AgentPresetSettingsCards
+            rows=Signal::from(rows)
+            developer_tools=Signal::derive(|| true)
+            saving=Signal::derive(move || saving.get())
+            error=Signal::derive(move || state.settings_snapshot.with(|snapshot| snapshot.preset_error.clone()))
+            locale=Signal::derive(move || state.locale.get())
+            viewed_document=Signal::derive(move || viewed.get())
+            on_load=on_load
+            on_make_default=on_make_default
+            on_view=on_view
+            on_close_view=Callback::new(move |_| viewed.set(None))
+            on_start_creator=Callback::new(move |_| {
+                state.selected_preset.set("cordis".to_owned());
+                open_session_draft(state, None);
+            })
+            on_close_settings=Callback::new(move |_| state.settings_open.set(false))
+            read_only=Signal::from(read_only)
+        />
     }
 }
 
@@ -10818,6 +13161,7 @@ fn RemoteConnectionSettingsSection(state: ShellState) -> impl IntoView {
             .map(str::to_owned)
             .collect::<Vec<_>>()
     };
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "remoteConnection", key);
     view! {
         <div class="st-section st-remote" data-settings-section-view="remote-connection">
             {move || if deployment_loading.get() {
@@ -10874,6 +13218,13 @@ fn RemoteConnectionSettingsSection(state: ShellState) -> impl IntoView {
 
 #[component]
 fn SettingsModal(state: ShellState) -> impl IntoView {
+    let section = Memo::new(move |_| {
+        state.settings_snapshot.with(|snapshot| {
+            snapshot
+                .active_section
+                .unwrap_or(SettingsSectionId::General)
+        })
+    });
     let close = move |_| state.settings_open.set(false);
     let open_document = move |_| {
         let controller = state.settings_controller.get_value();
@@ -10902,10 +13253,10 @@ fn SettingsModal(state: ShellState) -> impl IntoView {
                         <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.is_some())>
                             <p class="st-error" role="alert">{move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.clone().unwrap_or_default())}</p>
                         </Show>
-                        {move || match state.settings_snapshot.with(|snapshot| snapshot.active_section.unwrap_or(SettingsSectionId::General)) {
+                        {move || match section.get() {
                             SettingsSectionId::General => view! { <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings.is_some()) fallback=move || view! { <p role="status">{move || settings_copy(&state.locale.get(), "settings", "connection.connecting")}</p> }><GeneralSettingsSection state=state/></Show> }.into_any(),
                             SettingsSectionId::Models => view! { <ModelsSettingsSection state=state/> }.into_any(),
-                            SettingsSectionId::Plugins => view! { <PluginsSettingsSection state=state/> }.into_any(),
+                            SettingsSectionId::Plugins => ().into_any(),
                             SettingsSectionId::AgentPresets => view! { <AgentPresetsSettingsSection state=state/> }.into_any(),
                             SettingsSectionId::RemoteConnection => view! { <RemoteConnectionSettingsSection state=state/> }.into_any(),
                             SettingsSectionId::Account => view! { <p class="st-sectionIntro">"Account settings are unavailable while signed out."</p> }.into_any(),
@@ -10985,7 +13336,7 @@ fn continue_question_flow(state: ShellState, event_id: String) {
 
 #[component]
 fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) -> impl IntoView {
-    use dsh_client_ui_approval::browser::{ApprovalBrowserStyles, ApprovalCard, approval_answer};
+    use dsh_client_ui_approval::browser::{ApprovalCard, approval_answer};
     use dsh_client_ui_approval::units::u124a::locales::copy_for_language;
     let locale = state.locale;
     let event_id = approval.event_id.clone();
@@ -10999,6 +13350,9 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) 
             let state = state;
             let event_id = event_id.clone();
             async move {
+                let Some(client_id) = state.remote_event_client_id.get_untracked() else {
+                    return Err(());
+                };
                 let can_answer = state.pending_interactions.get_untracked().iter().any(|row| {
                     matches!(row, BrowserPendingInteraction::Approval(approval) if approval.event_id == event_id && !approval.answered)
                 });
@@ -11012,13 +13366,13 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) 
                         approval.answered = true;
                     }
                 });
-                let Some(client_id) = state.remote_event_client_id.get_untracked() else {
-                    return Err(());
-                };
                 let args =
                     remote_event_result_args(&client_id, &event_id, json!(decision.wire_value()));
-                let result = post_remote_event_result(args).await;
-                if result.is_err() {
+                let result =
+                    post_remote_event_result(args, current_remote_event_generation_signal()).await;
+                if result.is_ok() {
+                    remove_pending_interaction(state, &event_id);
+                } else {
                     state.pending_interactions.update(|rows| {
                         if let Some(BrowserPendingInteraction::Approval(approval)) =
                             rows.iter_mut().find(|row| row.event_id() == event_id)
@@ -11044,7 +13398,6 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) 
     let tool_name = approval.tool_name.clone();
     let display_reason = approval.display_reason.clone();
     view! {
-      <ApprovalBrowserStyles/>
       {move || {
         let copy = copy_for_language(&locale.get());
         let title = reason.clone().unwrap_or_else(|| copy.escalation(&tool_name));
@@ -11063,11 +13416,10 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) 
           }
           _ => (None, None),
         };
-        match (description, detail) {
-          (Some(description), Some(detail)) => view! { <ApprovalCard request_key=request_key.clone() title=title description=description detail=detail can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
-          (Some(description), None) => view! { <ApprovalCard request_key=request_key.clone() title=title description=description can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
-          (None, Some(detail)) => view! { <ApprovalCard request_key=request_key.clone() title=title detail=detail can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
-          (None, None) => view! { <ApprovalCard request_key=request_key.clone() title=title can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+        let title = description.unwrap_or(title);
+        match detail {
+          Some(detail) => view! { <ApprovalCard request_key=request_key.clone() title=title detail=detail can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+          None => view! { <ApprovalCard request_key=request_key.clone() title=title can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
         }
       }}
     }
@@ -11958,19 +14310,10 @@ async fn load_skill_catalog(state: ShellState, session_id: String) {
 }
 
 fn ensure_skill_catalog(state: ShellState, session_id: String) {
-    if state
-        .skill_catalog_attempted
-        .get_untracked()
-        .iter()
-        .any(|id| id == &session_id)
-    {
+    if state.skill_catalog_attempted.get_untracked().as_deref() == Some(session_id.as_str()) {
         return;
     }
-    state.skill_catalog_attempted.update(|ids| {
-        if ids.len() < MAX_SESSION_ROWS {
-            ids.push(session_id.clone());
-        }
-    });
+    state.skill_catalog_attempted.set(Some(session_id.clone()));
     wasm_bindgen_futures::spawn_local(load_skill_catalog(state, session_id));
 }
 
@@ -12747,6 +15090,30 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     let permission_confirmation = RwSignal::new(None::<String>);
     let permission_acknowledged = RwSignal::new(false);
     let model_query = RwSignal::new(String::new());
+    let model_picker = RwSignal::new(false);
+    let open_model_picker = move |event: web_sys::MouseEvent| {
+        event.stop_propagation();
+        model_picker.set(true);
+        focus_model_menu();
+    };
+    let model_menu_keydown = move |event: web_sys::KeyboardEvent| {
+        if event.key() == "Escape"
+            && model_picker.get_untracked()
+            && displayed_model_row(state).is_some()
+        {
+            event.prevent_default();
+            event.stop_propagation();
+            model_picker.set(false);
+            model_query.set(String::new());
+            focus_model_menu();
+        } else if !event
+            .target()
+            .is_some_and(|target| target.is_instance_of::<web_sys::HtmlInputElement>())
+            || matches!(event.key().as_str(), "ArrowDown" | "ArrowUp")
+        {
+            menu_keydown(event);
+        }
+    };
     view! {
       <div class=if hero { "ib-root ib-hero" } else { "ib-root" }>
         <div class="ib-dock">{(!hero).then(|| view! { <ActivityStatsPill state=state/> })}</div>
@@ -12867,35 +15234,83 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                 }).collect_view()}
               </div></Show>
             </span></div></div>
-            <div class="ib-trailing"><div class="ib-standardControls"><div class="ms-root" data-menu-root data-menu-anchor-for="model"><button type="button" class="ms-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("model")).to_string() aria-label=move || copy_value(&locale.get(), "model:trigger.selectAria") on:click=move |_| open_menu(state, "model")><span class="ms-triggerIcon">{data_icon(16)}</span><span class="ms-triggerLabel">{move || displayed_model_row(state).map(|row| row.label).unwrap_or_else(|| copy_value(&locale.get(), "model:trigger.fallback"))}</span>{move || displayed_model_row(state).and_then(|row| row.effort_label).map(|effort| view! { <span class="ms-triggerEffort">{effort}</span> })}<span class=move || if state.active_menu.get() == Some("model") { "ms-chevron ms-chevronOpen" } else { "ms-chevron" }>{chevron_icon(14)}</span></button>
-              <Show when=move || state.active_menu.get() == Some("model")><div class="dsh-workspace-menu dsh-menuComposerModel" data-menu="model" role="menu" on:keydown=menu_keydown>
-                <Show when=move || state.models.with(|rows| rows.len() > 4)><input class="hs-modalInput hs-modalInputMenu" placeholder=move || copy_value(&locale.get(), "model:search.placeholder") on:input=move |event| {
-                  if let Some(target) = event.target() { model_query.set(target.unchecked_into::<web_sys::HtmlInputElement>().value()); }
-                }/></Show>
+            <div class="ib-trailing"><div class="ib-standardControls"><div class="ms-root" data-menu-root><button type="button" class="ms-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("model")).to_string() aria-label=move || copy_value(&locale.get(), "model:trigger.selectAria") on:click=move |_| {
+                model_query.set(String::new());
+                model_picker.set(displayed_model_row(state).is_none());
+                open_menu(state, "model");
+                if state.active_menu.get_untracked() == Some("model") && model_picker.get_untracked() {
+                    focus_model_menu();
+                }
+              }><span class="ms-triggerIcon">{data_icon(16)}</span><span class="ms-triggerLabel">{move || displayed_model_row(state).map(|row| row.label).unwrap_or_else(|| copy_value(&locale.get(), "model:trigger.fallback"))}</span>{move || displayed_model_row(state).and_then(|row| row.effort_label).map(|effort| view! { <span class="ms-triggerEffort">{effort}</span> })}<span class=move || if state.active_menu.get() == Some("model") { "ms-chevron ms-chevronOpen" } else { "ms-chevron" }>{chevron_icon(14)}</span></button>
+              <Show when=move || state.active_menu.get() == Some("model")><div class="dsh-workspace-menu dsh-menuComposerModel" data-menu="model" role="menu" aria-label=move || copy_value(&locale.get(), "model:menu.aria") on:keydown:capture=model_menu_keydown>
+                <Show when=move || !model_picker.get()>
+                  <button type="button" role="menuitem" class="ms-modelCell" on:click=open_model_picker>
+                    <span>{move || copy_value(&locale.get(), "model:menu.model")}</span>
+                    <span class="ms-modelCellValue">{move || displayed_model_row(state).map(|row| row.label).unwrap_or_default()}</span>
+                    {chevron_right_icon(12)}
+                  </button>
+                </Show>
+                <Show when=move || model_picker.get()>
+                <Show when=move || state.models.with(|rows| rows.len() > 4)>
+                  <input type="search" class="hs-modalInput hs-modalInputMenu" aria-label=move || copy_value(&locale.get(), "model:search.placeholder") placeholder=move || copy_value(&locale.get(), "model:search.placeholder") prop:value=move || model_query.get() on:input=move |event| {
+                    if let Some(target) = event.target() { model_query.set(target.unchecked_into::<web_sys::HtmlInputElement>().value()); }
+                  }/>
+                </Show>
                 {move || {
                   let query = model_query.get().to_ascii_lowercase();
-                  state.models.get().into_iter().filter(|row| query.is_empty() || row.label.to_ascii_lowercase().contains(&query) || row.group.to_ascii_lowercase().contains(&query)).map(|row| {
+                  let models = state.models.get();
+                  let empty = models.is_empty();
+                  let selected_row = displayed_model_row(state);
+                  let mut groups: Vec<(String, String, Vec<ModelRow>)> = Vec::new();
+                  for row in models.into_iter().filter(|row| query.is_empty() || row.label.to_ascii_lowercase().contains(&query) || row.group.to_ascii_lowercase().contains(&query)) {
+                    if let Some((_, _, rows)) = groups.iter_mut().find(|(provider, _, _)| *provider == row.provider) {
+                      rows.push(row);
+                    } else {
+                      groups.push((row.provider.clone(), row.group.clone(), vec![row]));
+                    }
+                  }
+                  if groups.is_empty() {
+                    return view! { <div class="ms-empty" role="status">{copy_value(&locale.get(), if empty { "model:empty.models" } else { "model:search.empty" })}</div> }.into_any();
+                  }
+                  groups.into_iter().map(|(_, group, rows)| {
+                    let selected_row = selected_row.as_ref();
+                    let label = group.clone();
+                    view! { <div role="group" aria-label=label>
+                    <div class="ms-modelGroupLabel" aria-hidden="true">{group}</div>
+                    {rows.into_iter().map(|row| {
                     let provider = row.provider.clone(); let model = row.model.clone(); let row_select = row.clone();
-                    let selected = displayed_model_row(state)
+                    let selected = selected_row
                         .is_some_and(|selected| selected.provider == row.provider && selected.model == row.model);
                     view! { <button type="button" role="menuitem" data-selected=selected.then_some("true") on:click=move |_| {
                       state.active_menu.set(None);
-                      state.selected_model.set(Some(row_select.clone()));
-                      state.optimistic_model_selection.set(Some(BrowserModelSelection {
+                      if selected {
+                        return;
+                      }
+                      let requested = BrowserModelSelection {
                         provider: row_select.provider.clone(),
                         model: row_select.model.clone(),
                         effort: None,
-                      }));
+                      };
+                      state.optimistic_model_selection.set(Some(requested.clone()));
                       if let Some(session_id) = state.session_id.get_untracked() {
                         let provider = provider.clone(); let model = model.clone();
                         wasm_bindgen_futures::spawn_local(async move {
-                          let _ = unary_call("session/selectModel", json!({"request":{"sessionId":session_id,"provider":provider,"model":model}})).await;
+                          if unary_call("session/selectModel", json!({"request":{"sessionId":session_id,"provider":provider,"model":model}})).await.is_err()
+                            && state.optimistic_model_selection.get_untracked() == Some(requested)
+                          {
+                            // The oracle keeps the prior current selection when
+                            // selectModel fails; optimistic browser state must not
+                            // pin a route the Session never recorded.
+                            state.optimistic_model_selection.set(None);
+                          }
                         });
                       }
-                    }><span><strong>{row.label}</strong><br/><small>{format!("{}{}", row.group, row.effort.as_ref().map(|effort| format!(" · {effort}")).unwrap_or_default())}</small></span></button> }
-                  }).collect_view()
+                    }><span><strong>{row.label}</strong></span></button> }
+                    }).collect_view()}
+                    </div> }
+                  }).collect_view().into_any()
                 }}
-                <Show when=move || state.models.get().is_empty()><div class="ms-empty">{move || copy_value(&locale.get(), "model:empty.models")}</div></Show>
+                </Show>
               </div></Show>
             </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div>
               <Show when=move || current_session_running(state) && state.sending.get()>
@@ -12937,6 +15352,30 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     }
 }
 
+fn focus_model_menu() {
+    wasm_bindgen_futures::spawn_local(async {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+            return;
+        };
+        for selector in [
+            "[data-menu='model'] input",
+            "[data-menu='model'] button[data-selected]",
+            "[data-menu='model'] button",
+        ] {
+            if let Some(element) = document
+                .query_selector(selector)
+                .ok()
+                .flatten()
+                .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+            {
+                let _ = element.focus();
+                break;
+            }
+        }
+    });
+}
+
 fn guide_sidebar_tab(locale: &str, pane: u8) -> RightSidebarTab {
     RightSidebarTab {
         id: format!("guide-{}", Uuid::new_v4()),
@@ -12947,6 +15386,8 @@ fn guide_sidebar_tab(locale: &str, pane: u8) -> RightSidebarTab {
         terminal: None,
         browser: None,
         plan: None,
+        changes_review: None,
+        review_file: None,
     }
 }
 
@@ -13364,6 +15805,15 @@ fn workspace_file_root(state: ShellState, session_id: &str) -> Option<String> {
         })
 }
 
+fn workspace_file_scope(state: ShellState, session_id: &str) -> Option<Value> {
+    workspace_file_root(state, session_id).map(|workspace_root| {
+        json!({
+            "sessionId": session_id,
+            "workspaceRoot": workspace_root,
+        })
+    })
+}
+
 async fn load_sidebar_files(state: ShellState, tab_id: String, path: String) {
     let root = path.is_empty();
     update_rightbar_tab(state, &tab_id, |tab| {
@@ -13420,9 +15870,6 @@ async fn load_sidebar_files(state: ShellState, tab_id: String, path: String) {
                         files.status = "ready".to_owned();
                         files.error = None;
                         files.truncated = truncated;
-                        if let Some(listed) = value.get("path").and_then(Value::as_str) {
-                            files.path = listed.to_owned();
-                        }
                     }
                 }
                 Err(ref error) => {
@@ -13836,6 +16283,8 @@ fn open_sidebar_kind(state: ShellState, kind: RightDockTabKind) {
             ..SidebarBrowserState::default()
         }),
         plan: None,
+        changes_review: None,
+        review_file: None,
     };
     let active = active_id_for_pane(state, pane);
     state.rightbar_tabs.update(|tabs| {
@@ -13897,6 +16346,8 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
             title,
             markdown,
         }),
+        changes_review: None,
+        review_file: None,
     };
     let pane = tab.pane;
     let active = active_id_for_pane(state, pane);
@@ -13913,6 +16364,265 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
         }
     });
     set_active_tab(state, pane, Some(id));
+}
+
+fn open_changes_review(state: ShellState, title: String, mut review: SidebarChangesReview) {
+    expand_rightbar(state);
+    if let Some(existing) = state.rightbar_tabs.get_untracked().into_iter().find(|tab| {
+        tab.changes_review
+            .as_ref()
+            .is_some_and(|open| open.session == review.session && open.seq == review.seq)
+    }) {
+        update_rightbar_tab(state, &existing.id, |tab| {
+            if let Some(open) = &tab.changes_review {
+                review.split = open.split;
+                review.wrap = open.wrap;
+            }
+            tab.changes_review = Some(review);
+        });
+        set_active_tab(state, existing.pane, Some(existing.id));
+        return;
+    }
+    let pane = if state.rightbar_split.get_untracked() {
+        state.rightbar_focused_pane.get_untracked()
+    } else {
+        0
+    };
+    let id = format!("changes-review-{}", Uuid::new_v4());
+    let tab = RightSidebarTab {
+        id: id.clone(),
+        kind: RightDockTabKind::ChangesReview,
+        pane,
+        title,
+        files: None,
+        terminal: None,
+        browser: None,
+        plan: None,
+        changes_review: Some(review),
+        review_file: None,
+    };
+    let active = active_id_for_pane(state, pane);
+    state.rightbar_tabs.update(|tabs| {
+        let replacement = tabs.iter().position(|tab| {
+            active.as_ref() == Some(&tab.id)
+                && tab.pane == pane
+                && tab.kind == RightDockTabKind::Guide
+        });
+        if let Some(index) = replacement {
+            tabs[index] = tab;
+        } else if tabs.len() < MAX_SIDEBAR_TABS {
+            tabs.push(tab);
+        }
+    });
+    if state
+        .rightbar_tabs
+        .with_untracked(|tabs| tabs.iter().any(|tab| tab.id == id))
+    {
+        set_active_tab(state, pane, Some(id));
+    }
+}
+
+#[component]
+fn RightbarChangesReview(state: ShellState, tab_id: String) -> impl IntoView {
+    let current_id = tab_id.clone();
+    let tab = Memo::new(move |_| {
+        state.rightbar_tabs.with(|tabs| {
+            tabs.iter()
+                .find(|tab| tab.id == current_id)?
+                .changes_review
+                .clone()
+        })
+    });
+    let review = Memo::new(move |_| {
+        tab.with(|tab| {
+            tab.as_ref().map(|review| SidebarChangesReview {
+                split: false,
+                wrap: false,
+                ..review.clone()
+            })
+        })
+    });
+    let split =
+        Signal::derive(move || tab.with(|tab| tab.as_ref().is_some_and(|review| review.split)));
+    let wrap =
+        Signal::derive(move || tab.with(|tab| tab.as_ref().is_some_and(|review| review.wrap)));
+    move || {
+        let review = review.get()?;
+        let locale = Locale::from_tag(&state.locale.get()).unwrap_or_default();
+        let label = move |key| MessageCatalog::new(locale).text("deliverables", key);
+        let entries = review.summary["files"].as_array()?;
+        let selected = review.index;
+        let file = entries.get(selected)?;
+        let display = file["display"].as_str()?.to_owned();
+        let path = file["path"].as_str()?.to_owned();
+        let turn_cwd = review.summary["cwd"].as_str().unwrap_or_default();
+        let path = std::path::Path::new(turn_cwd)
+            .join(path)
+            .to_string_lossy()
+            .into_owned();
+        let session = review.session.clone();
+        let file_title = display
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or(&display)
+            .to_owned();
+        let added = label("changes.added").replace("{count}", &file["added"].to_string());
+        let deleted = label("changes.deleted").replace("{count}", &file["deleted"].to_string());
+        let select_id = tab_id.clone();
+        let split_id = tab_id.clone();
+        let wrap_id = tab_id.clone();
+        let options = entries.iter().enumerate().filter_map(|(index, file)| {
+            let display = file["display"].as_str()?.to_owned();
+            Some(view! { <option value=index.to_string() selected=index == selected>{display}</option> })
+        }).collect::<Vec<_>>();
+        Some(view! {
+            <div class="tm-changesReview" data-changes-review="">
+                <div class="tm-changesReviewHeader">
+                    <select aria-label=label("review.selectFile") title=display.clone() on:change=move |event| {
+                        if let Ok(index) = event_target_value(&event).parse() {
+                            update_rightbar_tab(state, &select_id, |tab| {
+                                if let Some(review) = &mut tab.changes_review { review.index = index; }
+                            });
+                        }
+                    }>{options}</select>
+                    <span class="tm-changesCounts"><span>{added}</span><span>{deleted}</span></span>
+                    <span class="tm-reviewTools">
+                        <button type="button" class="rs-iconButton" data-review-tool="split"
+                            aria-label=label("review.splitAria") aria-pressed=move || split.get().to_string()
+                            title=move || label(if split.get() { "review.unified" } else { "review.split" })
+                            on:click=move |_| update_rightbar_tab(state, &split_id, |tab| {
+                                if let Some(review) = &mut tab.changes_review { review.split = !review.split; }
+                            })>{split_icon(15)}</button>
+                        <button type="button" class="rs-iconButton" data-review-tool="wrap"
+                            aria-label=label("review.wrapAria") aria-pressed=move || wrap.get().to_string()
+                            title=move || label(if wrap.get() { "review.nowrap" } else { "review.wrap" })
+                            on:click=move |_| update_rightbar_tab(state, &wrap_id, |tab| {
+                                if let Some(review) = &mut tab.changes_review { review.wrap = !review.wrap; }
+                            })>
+                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M2 3.5h12M2 12.5h5"/>
+                                <path d=move || if wrap.get() { "M2 8h12M10 6l4 2-4 2" } else { "M2 8h9a2 2 0 1 1 0 4h-2m1.5-1.5L9 12l1.5 1.5" }/>
+                            </svg>
+                        </button>
+                        <button type="button" class="rs-iconButton" data-review-tool="open-file"
+                            aria-label=label("review.openFileAria").replace("{name}", &display) title=label("review.openFile")
+                            on:click=move |_| open_review_file(state, session.clone(), path.clone(), file_title.clone())>{inspect_icon(15)}</button>
+                    </span>
+                </div>
+                <WorkspaceFileDiff session=review.session seq=review.seq index=selected locale=locale preview=false split=split wrap=wrap/>
+            </div>
+        })
+    }
+}
+
+fn open_review_file(state: ShellState, session: String, path: String, title: String) {
+    let resource = Some((session, path));
+    if let Some(tab) = state
+        .rightbar_tabs
+        .get_untracked()
+        .into_iter()
+        .find(|tab| tab.review_file == resource)
+    {
+        set_active_tab(state, tab.pane, Some(tab.id));
+        return;
+    }
+    let pane = state.rightbar_focused_pane.get_untracked();
+    let id = format!("file-{}", Uuid::new_v4());
+    state.rightbar_tabs.update(|tabs| {
+        if tabs.len() < MAX_SIDEBAR_TABS {
+            tabs.push(RightSidebarTab {
+                id: id.clone(),
+                kind: RightDockTabKind::ReviewFile,
+                pane,
+                title,
+                files: None,
+                terminal: None,
+                browser: None,
+                plan: None,
+                changes_review: None,
+                review_file: resource,
+            });
+        }
+    });
+    if state
+        .rightbar_tabs
+        .with_untracked(|tabs| tabs.iter().any(|tab| tab.id == id))
+    {
+        set_active_tab(state, pane, Some(id));
+    }
+}
+
+#[component]
+fn RightbarReviewFile(state: ShellState, session: String, path: String) -> impl IntoView {
+    let content = LocalResource::new(move || {
+        let scope = workspace_file_scope(state, &session);
+        let session = session.clone();
+        let path = path.clone();
+        async move {
+            let scope =
+                scope.unwrap_or_else(|| json!({ "sessionId": session, "workspaceRoot": "" }));
+            unary_call(
+                "workspaceFiles/read",
+                json!({ "workspaceFileScope": scope, "path": path }),
+            )
+            .await
+        }
+    });
+    view! {
+        <div class="tm-reviewFile" data-review-file-content="">
+            {move || {
+                let locale = state.locale.get();
+                match content.get() {
+                    None => view! { <p class="tm-diffNotice" role="status">{copy_value(&locale, "sidebarFiles:loading")}</p> }.into_any(),
+                    Some(Ok(page)) => view! {
+                        <pre>{page["text"].as_str().unwrap_or_default().to_owned()}</pre>
+                        {(page["eof"] == false).then(|| view! { <p class="tm-diffNotice">{copy_value(&locale, "sidebarFiles:truncated")}</p> })}
+                    }.into_any(),
+                    Some(Err(_)) => view! { <p class="tm-diffNotice">{copy_value(&locale, "deliverables:diff.error")}</p> }.into_any(),
+                }
+            }}
+        </div>
+    }
+}
+
+fn strip_terminal_ansi(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch != '\u{1b}' {
+            output.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some('[') => {
+                for next in chars.by_ref() {
+                    if ('@'..='~').contains(&next) {
+                        break;
+                    }
+                }
+            }
+            Some(']') => {
+                let mut previous = '\0';
+                for next in chars.by_ref() {
+                    if next == '\u{7}' || (previous == '\u{1b}' && next == '\\') {
+                        break;
+                    }
+                    previous = next;
+                }
+            }
+            Some(_) => {}
+            None => break,
+        }
+    }
+    output
+}
+
+fn append_terminal_output(screen: &mut String, data: &str) {
+    screen.push_str(&strip_terminal_ansi(data));
+    if screen.chars().count() > MAX_TERMINAL_SCREEN_CHARS {
+        let excess = screen.chars().count() - MAX_TERMINAL_SCREEN_CHARS;
+        *screen = screen.chars().skip(excess).collect();
+    }
 }
 
 fn terminal_input_window(frame: &Value) -> (Option<usize>, usize) {
@@ -14553,17 +17263,17 @@ fn RightbarGuide(state: ShellState) -> impl IntoView {
     view! {
       <div class="rs-guide" data-sidebar-right-guide>
         <span class="rs-guideHero" aria-hidden="true">{compass_icon(56, "rs-compass")}</span>
-        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" aria-keyshortcuts="Alt+Meta+KeyP" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Files)>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" aria-keyshortcuts=move || browser_shortcut_hint(state, "workspace.files").aria on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Files)>
           <span class="rs-guideEntryIcon">{guide_files_artwork(26)}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarFiles:guide.description")}</span></span>
-          <span class="rs-guideShortcut" aria-hidden="true">"⌥⌘P"</span>
+          <span class="rs-guideShortcut" aria-hidden="true">{move || browser_shortcut_hint(state, "workspace.files").keys.join("")}</span>
         </button></div>
         <Show when=move || !state.guide_unpinned.get().iter().any(|entry| entry == "terminal:new")>
         <div class="rs-guideEntryCell rs-terminalGuideCell" data-sidebar-right-guide-entry="terminal">
-          <button type="button" class="rs-guideEntry rs-terminalMain" aria-label=move || format!("{} {}", copy_value(&locale.get(), "sidebarTerminal:new"), copy_value(&locale.get(), "sidebarTerminal:description")) on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Terminal)></button>
+          <button type="button" class="rs-guideEntry rs-terminalMain" aria-keyshortcuts=move || browser_shortcut_hint(state, "terminal.new").aria aria-label=move || format!("{} {}", copy_value(&locale.get(), "sidebarTerminal:new"), copy_value(&locale.get(), "sidebarTerminal:description")) on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Terminal)></button>
           <span class="rs-guideEntryIcon">{guide_terminal_artwork(26)}</span>
           <span class="rs-guideEntryText"><span class="rs-terminalTitleRow"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span><span class="rs-terminalMenuAnchor" data-menu-root data-menu-anchor-for="guide-terminal-shell"><button type="button" class="rs-terminalShellTrigger" aria-label=move || copy_value(&locale.get(), "sidebarTerminal:shell") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("guide-terminal-shell")).to_string() on:click=load_shells>{chevron_down_icon(14)}</button></span></span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarTerminal:description")}</span></span>
-          <span class="rs-guideShortcut" aria-hidden="true">"⌃`"</span>
+          <span class="rs-guideShortcut" aria-hidden="true">{move || browser_shortcut_hint(state, "terminal.new").keys.join("")}</span>
         </div>
         <Show when=move || state.active_menu.get() == Some("guide-terminal-shell")><Portal><div class="st-menu rs-shellMenu" data-menu="guide-terminal-shell" role="menu" on:keydown=menu_keydown>
           {move || {
@@ -14625,18 +17335,8 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
         };
         let query = files.query.trim().to_owned();
         let searching = !query.is_empty();
-        let workspace_path = state
-          .session_id
-          .get_untracked()
-          .and_then(|session_id| workspace_file_root(state, &session_id));
-        let current_path = workspace_path.unwrap_or_else(|| files.path.clone());
-        let display_path = if current_path.is_empty() {
-          "/".to_owned()
-        } else if current_path.starts_with('/') || current_path.starts_with('\\') {
-          current_path.clone()
-        } else {
-          format!("/{current_path}")
-        };
+        let workspace_path = session_environment_path(state).unwrap_or_default();
+        let workspace_title = workspace_path.clone();
         let retry_path = String::new();
         let tree_source = if searching { files.search_results.as_slice() } else { files.entries.as_slice() };
         let expanded_source = if searching {
@@ -14683,7 +17383,7 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
             }
           }>
             <div class="rs-filesHeader">
-              <span class="rs-filesPath" data-files-path title=display_path.clone()>{display_path.clone()}</span>
+              <span class="rs-filesPath" data-files-path title=workspace_title>{workspace_path}</span>
               <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:reload") data-files-reload on:click=move |_| wasm_bindgen_futures::spawn_local(load_sidebar_files(state, active_rightbar_tab_id(state), String::new()))>{refresh_icon(15)}</button>
               <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:search.placeholder") aria-expanded=search_bar_open.to_string() data-files-search-toggle on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
                 if let Some(files) = &mut tab.files { files.search_bar_open = !files.search_bar_open; }
@@ -15319,7 +18019,7 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
           }
         }
       >
-        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any() }}</span>{move || {
+        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any(), RightDockTabKind::ChangesReview | RightDockTabKind::ReviewFile => file_icon(15).into_any() }}</span>{move || {
           let current = state.rightbar_tabs.get().into_iter().find(|candidate| candidate.id == title_tab_id).unwrap_or_else(|| title_tab.clone());
           if current.kind != RightDockTabKind::Terminal {
             return view! { <span class="rs-tabTitleText">{current.title.clone()}</span> }.into_any();
@@ -15398,6 +18098,15 @@ fn rightbar_body(state: ShellState, tab: RightSidebarTab) -> AnyView {
             view! { <RightbarBrowser state=state tab_id=tab.id.clone()/> }.into_any()
         }
         RightDockTabKind::Plan => view! { <RightbarPlan state=state tab=tab.clone()/> }.into_any(),
+        RightDockTabKind::ChangesReview => {
+            view! { <RightbarChangesReview state=state tab_id=tab.id/> }.into_any()
+        }
+        RightDockTabKind::ReviewFile => tab
+            .review_file
+            .map(|(session, path)| {
+                view! { <RightbarReviewFile state=state session=session path=path/> }
+            })
+            .into_any(),
     }
 }
 
@@ -15423,7 +18132,7 @@ fn RightSidebarPane(state: ShellState, pane: u8) -> impl IntoView {
           })}
           <div class="rs-stripFill"></div>
           {if pane == 0 {
-            view! { <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") aria-keyshortcuts="Meta+Backslash" disabled=move || state.rightbar_split.get() on:click=move |_| split_rightbar(state)>{split_icon(15)}</button> }.into_any()
+            view! { <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") aria-keyshortcuts=move || browser_shortcut_hint(state, "pane.split").aria disabled=move || state.rightbar_split.get() on:click=move |_| split_rightbar(state)>{split_icon(15)}</button> }.into_any()
           } else {
             view! { <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.closeTab") on:click=move |_| close_secondary_rightbar_pane(state)>{rs_close_icon(15)}</button> }.into_any()
           }}
@@ -15635,7 +18344,14 @@ fn current_session_is_blank(state: ShellState) -> bool {
     let Some(row) = selected_session_row(state) else {
         return true;
     };
-    row.blank && state.transcript_events.get().is_empty() && state.transcript_rows.get().is_empty()
+    row.blank && !row.running && !state.sending.get() && conversation_transcript_is_empty(state)
+}
+
+fn conversation_transcript_is_empty(state: ShellState) -> bool {
+    state.transcript_rows.with(Vec::is_empty)
+        && state
+            .browser_transcript
+            .with(|projection| projection.rows.is_empty())
 }
 
 /// Oracle `ConversationMainPanel` phase derivation: the hero shows when no
@@ -15644,17 +18360,16 @@ fn current_session_is_blank(state: ShellState) -> bool {
 /// with the composer hidden rather than flashing the wrong layout; everything
 /// else is active.
 fn conversation_phase(state: ShellState) -> &'static str {
-    let Some(id) = state.session_id.get() else {
+    if state.session_id.get().is_none() {
         return "hero";
-    };
-    let row = state.sessions.get().into_iter().find(|row| row.id == id);
-    let empty = state.transcript_events.get().is_empty()
-        && state.transcript_rows.get().is_empty()
-        && state.browser_transcript.get().rows.is_empty();
-    match row {
-        Some(row) if row.blank && empty => "hero",
-        _ if empty => "settling",
-        _ => "active",
+    }
+    let empty = conversation_transcript_is_empty(state);
+    if current_session_is_blank(state) {
+        "hero"
+    } else if empty && !current_session_running(state) && !state.sending.get() {
+        "settling"
+    } else {
+        "active"
     }
 }
 
@@ -16126,8 +18841,6 @@ fn swim_motion_enabled() -> bool {
 
 #[component]
 fn Hero(state: ShellState) -> impl IntoView {
-    let browse = RwSignal::new(None::<DirectoryListing>);
-    let browse_error = RwSignal::new(None::<String>);
     let hovering = RwSignal::new(false);
     let locale = state.locale;
     view! {
@@ -16168,10 +18881,7 @@ fn Hero(state: ShellState) -> impl IntoView {
                 open_session_draft(state, Some(row.id.clone()));
               }><span class="dsh-menuItemIcon" aria-hidden="true">{folder_icon(16)}</span><span class="dsh-menuItemLabel">{workspace_label_copy(&row, &locale.get())}</span>{move || (state.selected_workspace.get().as_deref() == Some(id_check.as_str())).then(|| view! { <span class="dsh-menuItemCheck" aria-hidden="true">{check_icon(16)}</span> })}</button> }
             }).collect_view()}
-            <button type="button" role="menuitem" class="dsh-menuFooterItem" on:click=move |_| {
-              state.active_menu.set(None);
-              wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, None));
-            }><span class="dsh-menuItemIcon" aria-hidden="true">{plus_icon(16)}</span><span class="dsh-menuItemLabel">{move || copy_value(&locale.get(), "workspace:menu.addWorkspace")}</span></button>
+            <button type="button" role="menuitem" class="dsh-menuFooterItem" on:click=move |_| open_workspace_picker(state)><span class="dsh-menuItemIcon" aria-hidden="true">{plus_icon(16)}</span><span class="dsh-menuItemLabel">{move || copy_value(&locale.get(), "workspace:menu.addWorkspace")}</span></button>
           </div></Show>
           </span>
           <span class="ap-menuAnchor" data-menu-root><button type="button" class="ap-seat" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("preset")).to_string() title=move || copy_value(&locale.get(), "settings.agentPreset:seatHint") on:click=move |_| open_menu(state, "preset")><span class="ap-seatIcon">{agent_preset_icon(16)}</span><span class="ap-seatLabel">{move || {
@@ -16199,7 +18909,6 @@ fn Hero(state: ShellState) -> impl IntoView {
           {move || (state.session_id.get().is_some()).then(|| view! { <div class="cr-heroOptions"></div> })}
         </div>
         <Composer state=state hero=true/>
-        <DirectoryBrowserDialog state=state browse=browse browse_error=browse_error/>
       </div>
     }
 }
@@ -16227,7 +18936,7 @@ fn BrowserApp() -> impl IntoView {
         command_catalog: RwSignal::new(None),
         command_catalog_attempted: RwSignal::new(Vec::new()),
         skill_catalog: RwSignal::new(None),
-        skill_catalog_attempted: RwSignal::new(Vec::new()),
+        skill_catalog_attempted: RwSignal::new(None),
         workspaces: RwSignal::new(Vec::new()),
         selected_workspace: RwSignal::new(None),
         workspace_expansion: RwSignal::new(load_workspace_expansion()),
@@ -16265,6 +18974,7 @@ fn BrowserApp() -> impl IntoView {
         notice: RwSignal::new(None),
         models: RwSignal::new(Vec::new()),
         selected_model: RwSignal::new(None),
+        model_catalog_generation: RwSignal::new(0),
         conversation_view: RwSignal::new("chat".to_owned()),
         inspect_focus: RwSignal::new(None),
         session_panel_open: RwSignal::new(true),
@@ -16285,7 +18995,13 @@ fn BrowserApp() -> impl IntoView {
         busy_enter: RwSignal::new(InputSubmitMode::Queue),
         theme_settings: RwSignal::new(ThemeSettings::default()),
         settings_open: RwSignal::new(false),
+        shortcuts_open: RwSignal::new(false),
+        directory_browse: RwSignal::new(None),
+        directory_browse_error: RwSignal::new(None),
+        directory_opening: RwSignal::new(false),
+        plugins_open: RwSignal::new(false),
         settings_snapshot: RwSignal::new(BrowserSettingsSnapshot::default()),
+        shortcut_document: RwSignal::new(ShortcutDocument::default()),
         settings_connection: RwSignal::new(BrowserSettingsConnection::Connecting),
         settings_connection_generation: RwSignal::new(0),
         settings_controller: StoredValue::new_local(BrowserWebSettingsController::new(
@@ -16416,27 +19132,7 @@ fn BrowserApp() -> impl IntoView {
                 state.welcome_revision.set(revision);
             }
         }
-        if let Ok(value) = unary_call("session/modelCatalog", json!({})).await {
-            let rows = parse_model_catalog(&value);
-            if let Some(default) = value.get("default") {
-                let provider = default
-                    .get("provider")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                let model = default
-                    .get("model")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                if let Some(row) = rows
-                    .iter()
-                    .find(|row| row.provider == provider && row.model == model)
-                    .or_else(|| rows.first())
-                {
-                    state.selected_model.set(Some(row.clone()));
-                }
-            }
-            state.models.set(rows);
-        }
+        refresh_model_catalog(state).await;
         if let Ok(value) = unary_call("permissionPresets/catalog", json!({})).await {
             let rows = parse_permissions(&value, &state.locale.get_untracked());
             if let Some(default) = value.get("defaultPreset").and_then(Value::as_str) {
@@ -16477,6 +19173,7 @@ fn BrowserApp() -> impl IntoView {
     let conversation_scroll_ref = NodeRef::<leptos::html::Div>::new();
     let composer_seat_ref = NodeRef::<leptos::html::Div>::new();
     let resize_slot: BrowserResizeSlot = StoredValue::new_local(Vec::new());
+    let has_docked_composer = Memo::new(move |_| conversation_phase(state) != "hero");
 
     // Mirror the oracle's exact live measurements. These are CSSOM numeric custom
     // properties, never inline style text, preserving the strict CSP contract.
@@ -16566,6 +19263,9 @@ fn BrowserApp() -> impl IntoView {
         let resize_slot = resize_slot;
         let publish_measurements = Rc::clone(&publish_measurements);
         move |element| {
+            if !has_docked_composer.get() {
+                return;
+            }
             let callback = Closure::wrap(Box::new({
                 let publish_measurements = Rc::clone(&publish_measurements);
                 move || publish_measurements()
@@ -16657,12 +19357,8 @@ fn BrowserApp() -> impl IntoView {
                                 let mut missing: Vec<u64> = Vec::new();
                                 for row in durable_rows.iter().chain(live_rows.iter()) {
                                     if let BrowserChatRow::Turn(turn) = row {
-                                        if !matches!(
-                                            turn.end_kind,
-                                            BrowserTurnEndKind::Error
-                                                | BrowserTurnEndKind::Aborted
-                                                | BrowserTurnEndKind::Interrupted
-                                        ) && !existing.contains(&turn.turn)
+                                        if !matches!(turn.end_kind, BrowserTurnEndKind::Error | BrowserTurnEndKind::Aborted | BrowserTurnEndKind::Interrupted)
+                                            && !existing.contains(&turn.turn)
                                             && !expanded.contains(&turn.turn)
                                             && !missing.contains(&turn.turn)
                                         {
@@ -16719,11 +19415,17 @@ fn BrowserApp() -> impl IntoView {
                 view! { <div class="cr-composerSeat"><Hero state=state/></div> }.into_any()
               }}</div></div>
             </div>
-              }.into_any()
+            }.into_any()
             }}
           }.into_any())
           rightbar=std::sync::Arc::new(move || view! { <RightSidebar state=state/> }.into_any())
-          overlay=std::sync::Arc::new(move || view! { <WelcomeNotice state=state/><SessionContextMenu state=state/><WorkspaceContextMenu state=state/><WorkspaceHoverCard state=state/><SessionRenameDialog state=state/><WorkspaceActionDialog state=state/><SettingsModal state=state/> }.into_any())
+          overlay=std::sync::Arc::new(move || view! {
+            <WelcomeNotice state=state/><SessionContextMenu state=state/><WorkspaceContextMenu state=state/><WorkspaceHoverCard state=state/><SessionRenameDialog state=state/><WorkspaceActionDialog state=state/><SettingsModal state=state/>
+            <DirectoryBrowserDialog state=state browse=state.directory_browse browse_error=state.directory_browse_error/>
+            <Show when=move || state.shortcuts_open.get()>
+                <Portal><BrowserShortcutEditor state close=Callback::new(move |_| close_shortcut_editor(state))/></Portal>
+            </Show>
+          }.into_any())
           leading=std::sync::Arc::new(move || view! {
             <button type="button" class="sb-iconButton" aria-label=move || copy_value(&state.locale.get(), "sidebar:toggle.open") on:click=move |_| layout.update(|layout| layout.toggle_sidebar())>{panel_icon(16)}</button>
           }.into_any())

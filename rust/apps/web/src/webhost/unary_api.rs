@@ -531,6 +531,6 @@ mod host_tests {
         assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
         assert_eq!(response.headers()[header::CONNECTION], "close");
         let body = to_bytes(response.into_body(), 1024).await.unwrap();
-        assert_eq!(&body[..], b"payload too large");
+        assert!(body.is_empty());
     }
 }

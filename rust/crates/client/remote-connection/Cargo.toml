@@ -5,10 +5,14 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[features]
+default = ["client"]
+client = ["dep:dsh-ui-prelude", "dep:dsh-client-store"]
+
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
-dsh-ui-prelude = { path = "../../ui-prelude" }
-dsh-client-store = { path = "../store" }
+dsh-ui-prelude = { path = "../../ui-prelude", optional = true }
+dsh-client-store = { path = "../store", optional = true }
 
 serde = { workspace = true }
 serde_json = { workspace = true }

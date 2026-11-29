@@ -7,8 +7,10 @@
 //! compatibility, environment, patch composition, and metadata behavior are
 //! native Rust implementations of `packages/boot/app-boot`.
 
+pub mod agent_plane_bridge;
 pub mod compatibility;
 mod composition;
+mod deepseek_auth_bridge;
 mod environment;
 mod factories;
 mod host_factories;
@@ -16,6 +18,7 @@ pub mod inventory;
 pub mod jobs_factories;
 mod persistence;
 mod presets;
+mod remote_connection;
 mod sandbox_factories;
 #[path = "boot.rs"]
 pub mod startup;
@@ -27,7 +30,7 @@ pub use composition::{
     resolve_home, template,
 };
 pub use environment::{EnvironmentLayer, LaunchEnvironment, environment};
-pub use factories::{NativeAgentLoopService, register_core_factories};
+pub use factories::{NativeAgentLoopService, WebAppService, register_core_factories};
 pub use host_factories::register_host_factories;
 pub use inventory::{
     BootDiffResolution, BootDiffRow, CompositionInventoryRow, CompositionResolution,
@@ -38,6 +41,7 @@ pub use persistence::register_persistence_backends;
 pub use presets::{
     LoaderPresetMounter, prepare_preset_entries, register_preset_declarations, register_presets,
 };
+pub use remote_connection::RemoteConnectionService;
 
 pub mod env;
 pub mod patch;
@@ -88,7 +92,10 @@ use dsh_cordis::{
     js_bridge::{EvalScope, JsBridge},
 };
 use dsh_prelude::{anyhow::Result, serde_json::json};
-use std::{path::Path, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 /// Register every factory shipped by the composition root. Registrations are
 /// defaults so an embedding launcher can install a narrower test double first.
@@ -101,6 +108,66 @@ pub fn register_builtin_factories(registry: &mut Registry) {
     dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
     dsh_bundle_web_app::units::u099c::register_web_startup(registry);
+}
+
+fn legacy_module_path(specifier: &str, base_url: Option<&str>) -> Option<PathBuf> {
+    if specifier.starts_with("file:") {
+        return url::Url::parse(specifier)
+            .ok()
+            .and_then(|url| url.to_file_path().ok());
+    }
+    let path = Path::new(specifier);
+    if path.is_absolute() {
+        return Some(path.to_path_buf());
+    }
+    if specifier.starts_with("./") || specifier.starts_with("../") {
+        return base_url.map(|base| Path::new(base).join(specifier));
+    }
+    None
+}
+
+/// Seed dynamic browser package discovery after activation.
+///
+/// Oracle `client/modules` synchronously scans `ctx.loader.entries()` when the
+/// service is constructed. In this hybrid runtime native construction happens
+/// before external legacy fibers exist, so boot reconciles the successful
+/// activation snapshot once instead. The snapshot is bounded by the composed
+/// profile entry count; the registry itself owns bounded package/chunk caches.
+fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition) {
+    let Some(registry) = booted
+        .runtime
+        .get::<dsh_client_modules::units::u137b::ClientModuleRegistry>("clientModules")
+    else {
+        return;
+    };
+    let fallback_base = profile.directory.display().to_string();
+    let entries = booted
+        .activations
+        .iter()
+        .filter_map(|activation| {
+            let ActivationKind::Legacy {
+                specifier,
+                base_url,
+            } = &activation.kind
+            else {
+                return None;
+            };
+            let base = base_url.clone().unwrap_or_else(|| fallback_base.clone());
+            Some(dsh_client_modules::units::u137b::LoaderEntrySnapshot {
+                name: activation.name.clone(),
+                base_url: base.clone(),
+                disabled: false,
+                has_fiber: true,
+                module_path: legacy_module_path(specifier, Some(&base)),
+            })
+        })
+        .collect::<Vec<_>>();
+    if entries.is_empty() {
+        return;
+    }
+    if let Err(error) = registry.activate_entries(&entries) {
+        dsh_prelude::tracing::warn!(%error, "client-modules dynamic activation scan failed");
+    }
 }
 
 /// Mount the composed profile using the product's native factory registry.
@@ -175,15 +242,17 @@ pub async fn boot_with(
     activation_providers.push(&event_plane);
     activation_providers.push(&authentication_process_owner);
     activation_providers.extend_from_slice(providers);
-    dsh_vendor_loader::units::u101b::activate_with(
-        profile.tree.entries,
+    let booted = dsh_vendor_loader::units::u101b::activate_with(
+        profile.tree.entries.clone(),
         &registry,
         bridge,
         scope,
         required,
         &activation_providers,
     )
-    .await
+    .await?;
+    activate_dynamic_client_entries(&booted, &profile);
+    Ok(booted)
 }
 
 #[cfg(test)]
@@ -419,6 +488,21 @@ mod boot_tests {
             .runtime
             .get::<ToolRegistry>("tools")
             .expect("tools service");
+        let bash = tools
+            .definitions(None)
+            .into_iter()
+            .find(|tool| tool.name == "bash")
+            .expect("registered Bash tool");
+        assert!(!bash.parameters.contains_key("additionalProperties"));
+        let properties = &bash.parameters["properties"];
+        assert_eq!(
+            properties["timeoutMs"]["description"],
+            "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed."
+        );
+        assert_eq!(
+            properties["run_in_background"]["description"],
+            "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies."
+        );
         let result = tools
             .execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
                 "background-call",
@@ -1298,6 +1382,29 @@ mod boot_tests {
         assert_eq!(same_mode["value"]["exitCode"], 0, "{same_mode}");
         assert_eq!(same_mode["value"]["sandbox"]["mode"], "workspace-write");
         assert_eq!(same_mode["value"]["sandbox"]["denied"], false);
+
+        // Oracle `validateBashArgs` normalization: a blank orphan justification
+        // (no sandbox_permissions) is treated as absent, so the call validates.
+        let blank_orphan = unary_probe(state.clone(), "sandbox/probe", "matrix-blank-orphan-justification", json!({
+            "callId":"matrix-blank-orphan-justification","agent":true,
+            "arguments":{"description":"blank orphan justification tolerated","command":"printf blank-orphan","timeoutMs":5000,"justification":"   "}
+        })).await;
+        assert_eq!(blank_orphan["isError"], false, "{blank_orphan}");
+        assert_eq!(blank_orphan["value"]["exitCode"], 0, "{blank_orphan}");
+
+        // Oracle pairing rule: a non-blank orphan justification is rejected
+        // before anything executes, with the verbatim pairing message.
+        let orphan = unary_probe(state.clone(), "sandbox/probe", "matrix-orphan-justification", json!({
+            "callId":"matrix-orphan-justification","agent":true,
+            "arguments":{"description":"orphan justification rejected","command":"printf orphan","timeoutMs":5000,"justification":"orphan reason"}
+        })).await;
+        assert_eq!(orphan["isError"], true, "{orphan}");
+        assert!(
+            orphan["error"]["message"].as_str().unwrap().contains(
+                "invalid escalation: justification is only valid together with sandbox_permissions"
+            ),
+            "{orphan}"
+        );
 
         let outside = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
         let outside_path = outside.path().join("host-denied.txt");

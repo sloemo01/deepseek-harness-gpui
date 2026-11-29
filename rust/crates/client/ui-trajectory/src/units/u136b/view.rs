@@ -282,6 +282,8 @@ impl TrajectoryTable {
                     cx.emit(TrajectoryTableEvent::InspectApplied);
                 }
             }
+        } else {
+            self.applied_inspect_call_id = None;
         }
         self.apply_pending_scroll();
         cx.notify();

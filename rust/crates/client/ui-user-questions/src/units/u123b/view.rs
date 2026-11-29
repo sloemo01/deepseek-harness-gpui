@@ -1053,7 +1053,10 @@ pub fn question_reply_bubble(
         }
     }
     div()
-        .id(("question-reply", data.call_id.len() as u64))
+        .id(gpui::SharedString::from(format!(
+            "question-reply:{}",
+            data.call_id
+        )))
         .flex()
         .flex_col()
         .items_end()
@@ -1061,10 +1064,12 @@ pub fn question_reply_bubble(
         .child(
             div().max_w(px(525.0)).min_w(px(0.0)).child(
                 div()
-                    .rounded(px(radius::LG))
-                    .bg(p.alias_interactive_bg_active)
+                    .rounded(px(radius::XL))
+                    .bg(p.specific_bubble)
                     .text_color(p.alias_label_primary)
-                    .px(px(12.0))
+                    .text_size(px(14.0))
+                    .line_height(px(22.0))
+                    .px(px(16.0))
                     .py(px(10.0))
                     .child(content),
             ),

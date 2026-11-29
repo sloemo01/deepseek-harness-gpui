@@ -481,7 +481,7 @@ impl<'a> BatchSettlement<'a> {
     fn commit(
         &mut self,
         block: &ToolCallBlock,
-        mut result: ToolExecutionResult,
+        result: ToolExecutionResult,
         call_seq: Option<u64>,
     ) -> Result<(), anyhow::Error> {
         if let Some(log) = self.input.log {
@@ -516,12 +516,16 @@ impl<'a> BatchSettlement<'a> {
                 )
                 .map_err(|error| anyhow::anyhow!(error.to_string()))?;
         }
-        let additional_contexts = std::mem::take(&mut result.additional_contexts);
+        // The oracle preserves the execution-local `additionalContexts` on each
+        // per-call result while also collecting the same contexts into the
+        // batch aggregate in commit order. Rust ownership requires a bounded
+        // clone here; both collections are confined to this one model batch.
+        self.contexts
+            .extend(result.additional_contexts.iter().cloned());
         self.results.push(ToolCallResult {
             call_id: block.id.clone(),
             result,
         });
-        self.contexts.extend(additional_contexts);
         Ok(())
     }
 
@@ -607,6 +611,37 @@ mod tests {
         Arc::new(ToolExecutionPipeline::new(ResolvedToolSet::new([tool])))
     }
 
+    fn behavior_tool(
+        name: &str,
+        concurrency_safe: bool,
+        execute: Arc<ExecuteFn>,
+    ) -> Arc<crate::units::u022b::ToolDefinition> {
+        Arc::new(
+            define_tool(DefineToolOptions {
+                name: name.into(),
+                description: name.into(),
+                parameters: json!({}),
+                output_schema: json!({"type":"string"}),
+                render: Arc::new(|_args, value| {
+                    Ok(vec![ContentBlock::text_block(
+                        value.as_str().unwrap_or_default().to_owned(),
+                    )])
+                }),
+                presentation_meta: None,
+                defer_loading: None,
+                timeout_ms: None,
+                is_concurrency_safe: concurrency_safe
+                    .then(|| Arc::new(|_: &Value| true) as Arc<IsConcurrencySafeFn>),
+                execute,
+                project_content: None,
+                finalize_content: None,
+                present_call: None,
+                present_result: None,
+            })
+            .expect("behavior tool"),
+        )
+    }
+
     #[dsh_prelude::tokio::test]
     async fn parallel_calls_overlap_but_results_stay_model_ordered() {
         let (tool, max_active) = sleeping_tool("sleep", 40, true);
@@ -628,6 +663,141 @@ mod tests {
         assert_eq!(result.results[1].call_id, "second");
         assert!(result.results.iter().all(|entry| !entry.result.is_error));
         assert_eq!(max_active.load(Ordering::SeqCst), 2);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn out_of_order_settlement_still_returns_results_in_model_order() {
+        let completions = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let execute_completions = completions.clone();
+        let execute: Arc<ExecuteFn> = Arc::new(move |args, _exec| {
+            let completions = execute_completions.clone();
+            let label = args
+                .get("label")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            Box::pin(async move {
+                let delay = if label == "first" { 30 } else { 1 };
+                dsh_prelude::tokio::time::sleep(Duration::from_millis(delay)).await;
+                completions.lock().expect("completions").push(label.clone());
+                Ok(json!(label))
+            })
+        });
+        let pipeline = batch_pipeline(behavior_tool("out-of-order", true, execute));
+        let input = ToolBatchInput::new(
+            vec![
+                ToolCallBlock::new("first", "out-of-order", "{\"label\":\"first\"}"),
+                ToolCallBlock::new("second", "out-of-order", "{\"label\":\"second\"}"),
+            ],
+            ToolSignal::new(),
+        );
+
+        let result = execute_tool_batch(input, pipeline, || 2)
+            .await
+            .expect("batch succeeds");
+
+        assert_eq!(
+            completions.lock().expect("completions").as_slice(),
+            ["second".to_owned(), "first".to_owned()]
+        );
+        assert_eq!(
+            result
+                .results
+                .iter()
+                .map(|entry| entry.call_id.as_str())
+                .collect::<Vec<_>>(),
+            ["first", "second"]
+        );
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn one_tool_failure_does_not_stop_a_parallel_sibling() {
+        let execute: Arc<ExecuteFn> = Arc::new(move |args, _exec| {
+            let label = args
+                .get("label")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            Box::pin(async move {
+                if label == "fail" {
+                    Err(HarnessError::harness("partial failure", "PARTIAL_FAILURE"))
+                } else {
+                    dsh_prelude::tokio::time::sleep(Duration::from_millis(5)).await;
+                    Ok(json!(label))
+                }
+            })
+        });
+        let pipeline = batch_pipeline(behavior_tool("partial", true, execute));
+        let input = ToolBatchInput::new(
+            vec![
+                ToolCallBlock::new("failed", "partial", "{\"label\":\"fail\"}"),
+                ToolCallBlock::new("succeeded", "partial", "{\"label\":\"success\"}"),
+            ],
+            ToolSignal::new(),
+        );
+
+        let result = execute_tool_batch(input, pipeline, || 2)
+            .await
+            .expect("tool failure is a model-visible result");
+
+        assert_eq!(result.results.len(), 2);
+        assert!(result.results[0].result.is_error);
+        assert_eq!(
+            result.results[0]
+                .result
+                .error
+                .as_ref()
+                .and_then(|error| error.info.as_ref())
+                .map(|info| info.code.as_str()),
+            Some("PARTIAL_FAILURE")
+        );
+        assert!(!result.results[1].result.is_error);
+        assert_eq!(result.results[1].result.content[0].text(), Some("success"));
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn additional_contexts_stay_on_results_and_aggregate_in_model_order() {
+        let execute: Arc<ExecuteFn> = Arc::new(move |args, exec| {
+            let label = args
+                .get("label")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            Box::pin(async move {
+                let delay = if label == "first" { 20 } else { 1 };
+                dsh_prelude::tokio::time::sleep(Duration::from_millis(delay)).await;
+                exec.defer_context(UserMessage::new(
+                    format!("context-{label}"),
+                    vec![ContentBlock::text_block(format!("context-{label}"))],
+                    dsh_llm_llm::units::u085b::MessageSource::user(),
+                ));
+                Ok(json!(label))
+            })
+        });
+        let pipeline = batch_pipeline(behavior_tool("contexts", true, execute));
+        let input = ToolBatchInput::new(
+            vec![
+                ToolCallBlock::new("first", "contexts", "{\"label\":\"first\"}"),
+                ToolCallBlock::new("second", "contexts", "{\"label\":\"second\"}"),
+            ],
+            ToolSignal::new(),
+        );
+
+        let result = execute_tool_batch(input, pipeline, || 2)
+            .await
+            .expect("batch succeeds");
+
+        assert_eq!(result.additional_contexts.len(), 2);
+        assert_eq!(result.results[0].result.additional_contexts.len(), 1);
+        assert_eq!(result.results[1].result.additional_contexts.len(), 1);
+        assert_eq!(
+            result
+                .additional_contexts
+                .iter()
+                .map(|message| message.message().id())
+                .collect::<Vec<_>>(),
+            ["context-first", "context-second"]
+        );
     }
 
     #[dsh_prelude::tokio::test]

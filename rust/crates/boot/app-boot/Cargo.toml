@@ -51,6 +51,7 @@ dsh-bundle-web-app = { path = "../../bundle/web-app" }
 dsh-host-webserver = { path = "../../host/webserver" }
 dsh-client-modules = { path = "../../client/modules" }
 dsh-client-connection = { path = "../../client/connection" }
+dsh-client-remote-connection = { path = "../../client/remote-connection", default-features = false }
 dsh-client-connection-trust = { path = "../../client/connection-trust" }
 dsh-host-authentication-token = { path = "../../host/authentication-token" }
 dsh-preset-agent-preset = { path = "../../preset/agent-preset" }
@@ -61,6 +62,7 @@ dsh-session-session-persistence-jsonl = { path = "../../session/session-persiste
 dsh-session-session-projection = { path = "../../session/session-projection" }
 dsh-session-session-persistence-sqlite = { path = "../../session/session-persistence-sqlite" }
 dsh-extensions-tool-cordis = { path = "../../extensions/tool-cordis" }
+dsh-interaction-commands = { path = "../../interaction/commands" }
 dsh-interaction-user-approval = { path = "../../interaction/user-approval" }
 dsh-llm-llm = { path = "../../llm/llm" }
 dsh-llm-llm-pi-ai = { path = "../../llm/llm-pi-ai" }

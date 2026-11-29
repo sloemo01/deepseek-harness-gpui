@@ -1864,6 +1864,7 @@ dependencies = [
  "dsh-api-gateway",
  "dsh-api-remotes",
  "dsh-api-settings-controller",
+ "dsh-app-cli",
  "dsh-app-web",
  "dsh-boot-app-boot",
  "dsh-boot-cmdline",
@@ -1875,16 +1876,20 @@ dependencies = [
  "dsh-core",
  "dsh-core-agent",
  "dsh-core-agent-default-model",
+ "dsh-core-tools",
  "dsh-credentials-authorization",
  "dsh-credentials-credentials",
  "dsh-host",
  "dsh-host-webserver",
+ "dsh-interaction-commands",
  "dsh-interaction-permission-presets",
  "dsh-interaction-user-approval",
  "dsh-llm-llm",
+ "dsh-llm-llm-pi-ai",
  "dsh-prelude",
  "dsh-preset-agent-preset-registry",
  "dsh-settings-settings",
+ "dsh-subprocess-subprocess",
  "dsh-util-atomic-write",
  "dsh-vendor-include",
  "dsh-vendor-loader",
@@ -1893,6 +1898,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-tungstenite 0.27.0",
+ "tokio-util",
  "tower",
  "tracing",
  "tracing-subscriber",
@@ -2009,6 +2015,7 @@ dependencies = [
  "dsh-core-system-prompt",
  "dsh-core-tool-executor-native",
  "dsh-core-tools",
+ "dsh-deliverables-workspace-changes",
  "dsh-fs-fs",
  "dsh-llm-llm",
  "dsh-llm-llm-retry",
@@ -2019,6 +2026,8 @@ dependencies = [
  "dsh-session-session-persistence",
  "dsh-session-session-persistence-jsonl",
  "dsh-session-session-projection",
+ "dsh-session-session-title",
+ "dsh-session-session-title-first-prompt-llm",
  "futures",
  "rand 0.9.5",
  "serde",
@@ -2093,6 +2102,7 @@ dependencies = [
  "dsh-cordis",
  "dsh-prelude",
  "tempfile",
+ "tracing",
 ]
 
 [[package]]
@@ -2195,15 +2205,20 @@ dependencies = [
  "dsh-api-settings-controller",
  "dsh-api-terminal-controller",
  "dsh-api-workspace-controller",
+ "dsh-api-workspace-files",
+ "dsh-app-cli",
  "dsh-attachment-attachment",
  "dsh-attachment-attachment-local",
  "dsh-boot-app-boot",
+ "dsh-boot-config-editor",
  "dsh-boot-plugin-manager",
  "dsh-bundle-web-app",
  "dsh-client-connection",
  "dsh-client-connection-trust",
  "dsh-client-file-upload",
+ "dsh-client-shortcuts",
  "dsh-client-ui-model-selection",
+ "dsh-client-ui-session-status",
  "dsh-client-web",
  "dsh-context-time-context",
  "dsh-cordis",
@@ -2217,6 +2232,8 @@ dependencies = [
  "dsh-core-tools",
  "dsh-credentials-credentials",
  "dsh-credentials-credentials-local",
+ "dsh-deliverables-workspace-changes",
+ "dsh-feedback-message-feedback",
  "dsh-host",
  "dsh-host-authentication-token",
  "dsh-host-directory-picker-auto",
@@ -2226,14 +2243,20 @@ dependencies = [
  "dsh-host-plugin-inventory",
  "dsh-host-webserver",
  "dsh-interaction-commands",
+ "dsh-interaction-permission-presets",
+ "dsh-interaction-user-approval",
  "dsh-llm-llm",
  "dsh-prelude",
+ "dsh-preset-agent-preset-registry",
  "dsh-schedule-schedule",
  "dsh-session-session-persistence",
  "dsh-session-session-persistence-jsonl",
  "dsh-session-session-projection",
  "dsh-session-session-title",
  "dsh-session-session-title-first-prompt-llm",
+ "dsh-settings-settings",
+ "dsh-skill-skill",
+ "dsh-skill-skill-filesystem",
  "dsh-storage-storage",
  "dsh-storage-storage-domain",
  "dsh-storage-storage-json",
@@ -2241,10 +2264,14 @@ dependencies = [
  "dsh-subprocess-subprocess-local",
  "dsh-ui-prelude",
  "dsh-util-native-command",
+ "dsh-util-ripgrep",
+ "dsh-vendor-include",
+ "dsh-vendor-loader",
  "dsh-workspace-workspace",
  "futures",
  "image",
  "libc",
+ "notify",
  "portable-pty",
  "rand 0.8.8",
  "reqwest",
@@ -2317,6 +2344,7 @@ dependencies = [
  "dsh-client-connection",
  "dsh-client-connection-trust",
  "dsh-client-modules",
+ "dsh-client-remote-connection",
  "dsh-cordis",
  "dsh-core",
  "dsh-core-agent",
@@ -2337,6 +2365,7 @@ dependencies = [
  "dsh-host-directory-picker-native",
  "dsh-host-product-telemetry-otel",
  "dsh-host-webserver",
+ "dsh-interaction-commands",
  "dsh-interaction-user-approval",
  "dsh-jobs-jobs-local",
  "dsh-jobs-tool-jobs",
@@ -2814,6 +2843,7 @@ dependencies = [
  "dsh-client-ui-message-feedback",
  "dsh-client-ui-primitives",
  "dsh-client-ui-tool",
+ "dsh-client-ui-user-questions",
  "dsh-llm-token-meter",
  "dsh-prelude",
  "dsh-session-session-stats",
@@ -3072,6 +3102,7 @@ dependencies = [
 name = "dsh-client-ui-plugin-manager"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
  "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
@@ -3297,8 +3328,13 @@ dependencies = [
 name = "dsh-client-ui-sidebar-browser"
 version = "0.0.0"
 dependencies = [
+ "async-channel 2.5.0",
+ "block",
+ "cocoa 0.26.0",
  "dsh-prelude",
  "dsh-ui-prelude",
+ "objc",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "url",
@@ -3465,6 +3501,7 @@ dependencies = [
  "console_error_panic_hook",
  "dsh-client-connection",
  "dsh-client-modules",
+ "dsh-client-ui-agent-preset",
  "dsh-client-ui-approval",
  "dsh-client-ui-chat",
  "dsh-client-ui-core",
@@ -4818,6 +4855,7 @@ dependencies = [
  "dsh-client-ui-chat",
  "dsh-client-ui-context-menu",
  "dsh-client-ui-conversation",
+ "dsh-client-ui-core",
  "dsh-client-ui-directory-picker-native",
  "dsh-client-ui-dockkit",
  "dsh-client-ui-entry-customization",
@@ -4852,6 +4890,7 @@ dependencies = [
  "dsh-client-ui-subagent",
  "dsh-client-ui-theme",
  "dsh-client-ui-trajectory",
+ "dsh-client-ui-user-questions",
  "dsh-client-ui-workflow-run",
  "dsh-client-ui-workspace",
  "dsh-client-web",
@@ -4867,10 +4906,12 @@ dependencies = [
  "futures",
  "gpui",
  "libc",
+ "notify",
  "objc",
  "reqwest",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tokio-tungstenite 0.27.0",
  "uuid",
@@ -5095,7 +5136,9 @@ dependencies = [
 name = "dsh-interaction-commands"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
  "base64 0.22.1",
+ "dsh-cordis",
  "dsh-prelude",
  "serde",
  "serde_json",
@@ -5912,6 +5955,7 @@ dependencies = [
  "anyhow",
  "dsh-cordis",
  "dsh-core",
+ "dsh-core-agent",
  "dsh-core-session",
  "dsh-experimental-timeline",
  "dsh-llm-token-meter",
@@ -5919,6 +5963,7 @@ dependencies = [
  "dsh-session-query-session-query",
  "dsh-session-session-stats",
  "dsh-session-session-turn-outline",
+ "dsh-session-working-directory",
  "dsh-todo-tool-todo",
  "serde",
  "serde_json",
@@ -6137,6 +6182,7 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "dsh-fs-fs",
+ "dsh-jobs-jobs",
  "dsh-prelude",
  "dsh-shell-bash-local",
  "dsh-shell-shell",
@@ -7109,6 +7155,8 @@ dependencies = [
  "dsh-storage-storage",
  "dsh-storage-storage-domain",
  "dsh-storage-storage-json",
+ "icu_collator",
+ "icu_locale_core",
  "serde",
  "serde_json",
 ]
@@ -8992,6 +9040,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "inotify"
+version = "0.11.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4cc00ea907cab49550b7da656f80ebb97be1b997d931fbcd28d39734e17ce592"
+dependencies = [
+ "bitflags 2.13.2",
+ "inotify-sys",
+ "libc",
+]
+
+[[package]]
+name = "inotify-sys"
+version = "0.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c033f80b2c113cdf91ab7a33faa9cbc014726dcad99880c8609af2a370edf37d"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "inout"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9282,6 +9350,26 @@ name = "konst_macro_rules"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a4933f3f57a8e9d9da04db23fb153356ecaf00cbd14aee46279c33dc80925c37"
+
+[[package]]
+name = "kqueue"
+version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d763e5b24120b4ddf50de6c92308156765aabfbbccebf401da7cff2d70a41ea"
+dependencies = [
+ "kqueue-sys",
+ "libc",
+]
+
+[[package]]
+name = "kqueue-sys"
+version = "1.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "07293a4e297ac234359b510362495713f75ea345d5307140414f20c69ffeb087"
+dependencies = [
+ "bitflags 2.13.2",
+ "libc",
+]
 
 [[package]]
 name = "kurbo"
@@ -9832,6 +9920,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20521a903f02b0a573cd6840e9d0a5a0cc043d361fe924092cd70f8556cc9c4a"
 dependencies = [
  "libc",
+ "log",
  "wasi",
  "windows-sys 0.61.2",
 ]
@@ -10006,6 +10095,34 @@ name = "noop_proc_macro"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
+
+[[package]]
+name = "notify"
+version = "8.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c41a04a5f59df9322cc657286dd2d79f90816119b22c5f847607c850110205ab"
+dependencies = [
+ "bitflags 2.13.2",
+ "inotify",
+ "kqueue",
+ "libc",
+ "log",
+ "mio",
+ "notify-types",
+ "objc2-core-foundation",
+ "objc2-core-services",
+ "walkdir",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "notify-types"
+version = "2.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cbd044e85df3d939d8e32a1c35a3b737c7d0a4eeb7acd737bd207644e00f4e5f"
+dependencies = [
+ "bitflags 2.13.2",
+]
 
 [[package]]
 name = "ntapi"
@@ -10194,6 +10311,16 @@ dependencies = [
  "bitflags 2.13.2",
  "dispatch2",
  "objc2",
+]
+
+[[package]]
+name = "objc2-core-services"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "583300ad934cba24ff5292aee751ecc070f7ca6b39a574cc21b7b5e588e06a0b"
+dependencies = [
+ "libc",
+ "objc2-core-foundation",
 ]
 
 [[package]]

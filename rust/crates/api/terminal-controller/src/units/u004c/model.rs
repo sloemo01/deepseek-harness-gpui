@@ -703,6 +703,10 @@ impl TerminalView {
             ..self.state.get_snapshot()
         });
         self.detach();
+        // Even a refused or lost creation response may leave an allocation to
+        // close. Join the refresh/create critical section before issuing close,
+        // matching the oracle's `await this.creation` ordering.
+        let _creation = self.operation_lock.lock().await;
         match self.remote.close(&self.session_id, &self.id).await {
             Ok(()) => {
                 self.inventory.remove(&self.id);

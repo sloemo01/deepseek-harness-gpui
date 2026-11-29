@@ -119,18 +119,8 @@ impl NativeSchemaOps {
                                 })
                                 .unwrap_or_default(),
                         ),
-                        "inner" | "sKey" if child.is_number() => {
-                            if let Some(refs) = local_refs {
-                                child
-                                    .as_u64()
-                                    .and_then(|uid| refs.get(&uid.to_string()))
-                                    .map(|node| Self::resolve_schema(node, Some(refs), depth + 1))
-                                    .unwrap_or_else(|| child.clone())
-                            } else {
-                                child.clone()
-                            }
-                        }
-                        _ => Self::resolve_schema(child, local_refs, depth + 1),
+                        "inner" | "sKey" => Self::resolve_schema(child, local_refs, depth + 1),
+                        _ => child.clone(),
                     },
                 );
             }
@@ -2000,7 +1990,7 @@ enum EditorLayout {
 
 fn layout_of(ns: &str) -> EditorLayout {
     match ns {
-        DEEPSEEK => EditorLayout::DeepSeek,
+        DEEPSEEK | "llm-deepseek-api-key" | "llm-deepseek-account" => EditorLayout::DeepSeek,
         PI_AI => EditorLayout::PiAi,
         _ => EditorLayout::Unknown,
     }
@@ -2445,6 +2435,7 @@ pub(crate) struct NativeModelsSection {
     host: NativeHost,
     schema: Arc<NativeSchemaOps>,
     state: projection::ModelsSettingsState,
+    custom_enabled: bool,
     loading: bool,
     editing: Option<EditorTarget>,
     editor: Option<Entity<NativeProviderEditor>>,
@@ -2477,6 +2468,7 @@ impl NativeModelsSection {
             host,
             schema: Arc::new(NativeSchemaOps),
             state: projection::ModelsSettingsState::default(),
+            custom_enabled: false,
             loading: false,
             editing: None,
             editor: None,
@@ -2498,6 +2490,12 @@ impl NativeModelsSection {
         this
     }
 
+    pub(crate) fn ensure_loaded(&mut self, cx: &mut Context<Self>) {
+        if self.state.status == projection::ModelsStatus::Idle {
+            self.load(cx);
+        }
+    }
+
     fn load(&mut self, cx: &mut Context<Self>) {
         if self.loading {
             return;
@@ -2511,7 +2509,12 @@ impl NativeModelsSection {
             let _ = view.update(cx, |view, cx| {
                 view.loading = false;
                 match result {
-                    Ok(state) => view.state = state,
+                    Ok(state) => {
+                        view.custom_enabled =
+                            !protocol_choices(state.namespaces.get(PI_AI), view.schema.as_ref())
+                                .is_empty();
+                        view.state = state;
+                    }
                     Err(error) => {
                         view.state.status = projection::ModelsStatus::Error;
                         view.state.error = Some(error);
@@ -2633,8 +2636,8 @@ impl NativeModelsSection {
     }
 
     fn begin_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let addable = self.addable_rows();
-        let initial = if !addable.is_empty() {
+        let first = self.addable_rows().next().cloned();
+        let initial = if first.is_some() {
             AddMode::Catalog
         } else {
             AddMode::Custom
@@ -2645,24 +2648,36 @@ impl NativeModelsSection {
         self.saved_target = None;
         if initial == AddMode::Custom {
             self.open_custom_editor(window, cx);
-        } else if let Some((row, namespace)) = addable.first().cloned() {
-            self.open_provider_editor(target_of(&row), row, namespace, true, window, cx);
+        } else if let Some(row) = first {
+            self.open_addable(&row.entry.declaration.provider, window, cx);
         }
         cx.notify();
     }
 
-    fn addable_rows(&self) -> Vec<(projection::ProviderRow, SettingsNamespaceView)> {
-        self.state
-            .rows
-            .iter()
-            .filter(|row| !row.configured)
-            .filter_map(|row| {
-                self.state
+    fn addable_rows(&self) -> impl Iterator<Item = &projection::ProviderRow> {
+        self.state.rows.iter().filter(|row| {
+            !row.configured
+                && self
+                    .state
                     .namespaces
-                    .get(&row.entry.declaration.settings_ns)
-                    .map(|namespace| (row.clone(), namespace.clone()))
-            })
-            .collect()
+                    .contains_key(&row.entry.declaration.settings_ns)
+        })
+    }
+
+    fn open_addable(&mut self, provider: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let row = self
+            .addable_rows()
+            .find(|row| row.entry.declaration.provider == provider)
+            .cloned();
+        if let Some(row) = row
+            && let Some(namespace) = self
+                .state
+                .namespaces
+                .get(&row.entry.declaration.settings_ns)
+                .cloned()
+        {
+            self.open_provider_editor(target_of(&row), row, namespace, true, window, cx);
+        }
     }
 
     fn switch_add_mode(&mut self, mode: AddMode, window: &mut Window, cx: &mut Context<Self>) {
@@ -2673,10 +2688,14 @@ impl NativeModelsSection {
         self.visited.insert(mode);
         if mode == AddMode::Custom {
             self.open_custom_editor(window, cx);
-        } else if self.editor.is_none()
-            && let Some((row, namespace)) = self.addable_rows().first().cloned()
-        {
-            self.open_provider_editor(target_of(&row), row, namespace, true, window, cx);
+        } else if self.editor.is_none() {
+            let first = self
+                .addable_rows()
+                .next()
+                .map(|row| row.entry.declaration.provider.clone());
+            if let Some(provider) = first {
+                self.open_addable(&provider, window, cx);
+            }
         }
         cx.notify();
     }
@@ -2813,24 +2832,14 @@ impl Render for NativeModelsSection {
         }
         let any_usable = rows.iter().any(provider_usable);
         let configured: Vec<_> = rows.into_iter().filter(|row| row.configured).collect();
-        let addable = self.addable_rows();
-        let pi_ai = self.state.namespaces.get(PI_AI).cloned();
-        let protocols = pi_ai
-            .as_ref()
-            .map(|ns| protocol_choices(Some(ns), self.schema.as_ref()))
-            .unwrap_or_default();
-        let reasoning_levels = pi_ai
-            .as_ref()
-            .map(|ns| reasoning_level_choices(Some(ns), self.schema.as_ref()))
-            .unwrap_or_default();
         let catalog_offered = self.state.rows.iter().any(|row| {
             self.state
                 .namespaces
                 .contains_key(&row.entry.declaration.settings_ns)
         });
-        let custom_offered = pi_ai.is_some();
-        let catalog_enabled = !addable.is_empty();
-        let custom_enabled = !protocols.is_empty();
+        let custom_offered = self.state.namespaces.contains_key(PI_AI);
+        let catalog_enabled = self.addable_rows().next().is_some();
+        let custom_enabled = self.custom_enabled;
         let both_offered = catalog_offered && custom_offered;
         let mode = if both_offered {
             self.add_mode
@@ -2962,17 +2971,24 @@ impl Render for NativeModelsSection {
                             .child("●")
                             .child(copy.text("accountSignedIn")),
                     );
-                } else if row.api_key_env.is_some() {
-                    let configured_key = key_configured(&row);
+                } else if let Some(key) = &row.credential
+                    && (key.configured || row.api_key_env.is_some())
+                {
                     identity_row = identity_row.child(
                         div()
+                            .flex()
+                            .items_center()
+                            .gap(px(5.))
                             .text_size(px(12.))
-                            .text_color(if configured_key {
+                            .text_color(if key.configured {
                                 p.alias_state_success_primary
                             } else {
                                 p.alias_state_error_primary
                             })
-                            .child("●"),
+                            .child("●")
+                            .when(!key.configured, |node| {
+                                node.child(copy.text("credentialMissing"))
+                            }),
                     );
                 }
                 head = head.child(identity_row);
@@ -3127,6 +3143,7 @@ impl Render for NativeModelsSection {
                 cx,
             ));
             if mode == AddMode::Catalog || self.visited.contains(&AddMode::Catalog) {
+                let addable: Vec<_> = self.addable_rows().collect();
                 let mut panel = div()
                     .flex()
                     .flex_col()
@@ -3134,7 +3151,8 @@ impl Render for NativeModelsSection {
                     .when(mode != AddMode::Catalog, |node| node.hidden());
                 if addable.len() > 1 {
                     let mut picker = div().flex().flex_wrap().gap(px(6.));
-                    for (row, namespace) in addable.clone() {
+                    for row in addable {
+                        let provider = row.entry.declaration.provider.clone();
                         let selected = self.editing.as_ref().is_some_and(|target| {
                             target.identity.provider == row.entry.declaration.provider
                         });
@@ -3152,14 +3170,7 @@ impl Render for NativeModelsSection {
                             .when(selected, |node| node.border_color(p.alias_brand_primary))
                             .on_click(cx.listener(
                                 move |view, _, window, cx| {
-                                    view.open_provider_editor(
-                                        target_of(&row),
-                                        row.clone(),
-                                        namespace.clone(),
-                                        true,
-                                        window,
-                                        cx,
-                                    );
+                                    view.open_addable(&provider, window, cx);
                                 },
                             )),
                         );
@@ -3306,7 +3317,6 @@ impl Render for NativeModelsSection {
                     ),
             );
         }
-        let _ = reasoning_levels;
         body
     }
 }
@@ -3365,6 +3375,24 @@ mod tests {
             None
         );
         assert!(NativeSchemaOps.validate(&schema, &json!({})).is_some());
+    }
+
+    #[test]
+    fn serialized_schema_preserves_numeric_metadata_and_literals_that_match_uids() {
+        let serialized = json!({
+            "uid": 1,
+            "refs": {
+                "1": { "type": "object", "dict": { "number": 2, "literal": 3 } },
+                "2": { "type": "number", "meta": { "default": 2, "max": 3 } },
+                "3": { "type": "const", "value": 3 }
+            }
+        });
+        let schema = NativeSchemaOps.rehydrate(&serialized);
+        assert_eq!(
+            schema["dict"]["number"]["meta"],
+            json!({"default": 2, "max": 3})
+        );
+        assert_eq!(schema["dict"]["literal"]["value"], 3);
     }
 
     #[test]

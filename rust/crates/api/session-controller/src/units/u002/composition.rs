@@ -24,6 +24,7 @@ use dsh_prelude::async_trait;
 use dsh_prelude::serde::Serialize;
 use dsh_prelude::serde::de::DeserializeOwned;
 use dsh_prelude::serde_json::{Value, json};
+use dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry;
 
 use crate::units::u002::agent::{AgentPresetRegistryFacade, ApiSessionAgentController};
 use crate::units::u002::catalog::LlmRegistryFacade;
@@ -35,6 +36,7 @@ use crate::units::u002::commands::{
 use crate::units::u002::composer::TurnCompositionServices;
 use crate::units::u002::error::{RemoteError, RemoteResult};
 use crate::units::u002::live::{DefaultModelProvider, LiveAgentHost, MaterializedSessionProvider};
+use crate::units::u002::presets::LiveAgentPresetRegistryFacade;
 use crate::units::u003::host::{PromptSource, PromptSourceKind, SessionCommandPort};
 use crate::units::u003::wire as u3;
 use crate::units::u003::wire::RemoteFailure as HostFailure;
@@ -245,6 +247,24 @@ impl NativeSessionComposition {
     /// creates carries the production turn composer, so prompts admitted
     /// through the port drive real composed turns.
     pub fn compose(services: NativeSessionServices) -> Self {
+        Self::compose_with_live_presets(services, None)
+    }
+
+    pub fn compose_with_live_presets(
+        services: NativeSessionServices,
+        live_presets: Option<Arc<AgentPresetRegistry>>,
+    ) -> Self {
+        Self::compose_with_preset_binding(services, |agents| {
+            live_presets.map(|registry| LiveAgentPresetRegistryFacade::new(registry, agents))
+        })
+    }
+
+    pub fn compose_with_preset_binding(
+        mut services: NativeSessionServices,
+        bind: impl FnOnce(
+            &dsh_core_agent::LiveAgentRegistry,
+        ) -> Option<Arc<LiveAgentPresetRegistryFacade>>,
+    ) -> Self {
         let host = if let Some(persistence) = services.persistence {
             LiveAgentHost::with_persistence_runtime(
                 persistence,
@@ -260,6 +280,13 @@ impl NativeSessionComposition {
             )
         }
         .with_turn_composition(services.turn_composition);
+        let host = match bind(&host.live_registry()) {
+            Some(facade) => {
+                services.presets = Some(facade.clone());
+                host.with_presets(facade)
+            }
+            None => host,
+        };
         let agents = Arc::new(ApiSessionAgentController::new(
             Arc::new(host.clone()),
             services.presets,
@@ -311,6 +338,7 @@ mod tests {
         Cancellation, Failure, FinishReason, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
         PreparedModel, StreamChunk, TokenUsage,
     };
+    use dsh_core_system_prompt::units::u042a::{PromptSection, SystemPrompt};
     use dsh_core_tools::units::u022a::ToolRegistry;
     use dsh_prelude::futures::{StreamExt, stream};
     use std::time::{Duration, Instant};
@@ -519,15 +547,27 @@ mod tests {
     }
 
     fn composition() -> NativeSessionComposition {
+        composition_with_prompt(None, None)
+    }
+
+    fn composition_with_prompt(
+        bridge: Option<Arc<dyn dsh_cordis::js_bridge::JsBridge>>,
+        prompt: Option<Arc<SystemPrompt>>,
+    ) -> NativeSessionComposition {
+        let mut turn_composition =
+            TurnCompositionServices::new(Arc::new(ScriptedModel), Arc::new(ToolRegistry::new()));
+        if let Some(bridge) = bridge {
+            turn_composition = turn_composition.with_js_bridge(bridge);
+        }
+        if let Some(prompt) = prompt {
+            turn_composition = turn_composition.with_system_prompt(prompt);
+        }
         NativeSessionComposition::compose(NativeSessionServices {
             materialized: Arc::new(MaterializedSessionMap::new()),
             persistence: None,
             default_model_provider: Arc::new(StaticDefaultModel(model())),
             fs: None,
-            turn_composition: TurnCompositionServices::new(
-                Arc::new(ScriptedModel),
-                Arc::new(ToolRegistry::new()),
-            ),
+            turn_composition,
             presets: None,
             workspaces: Arc::new(NoWorkspaces),
             llm: Arc::new(FixtureLlm),
@@ -639,6 +679,230 @@ mod tests {
             .expect("command facade for live agent");
         let snapshot = CommandAgentFacade::inbox_snapshot(&*facade);
         assert_eq!(snapshot, CommandInboxSnapshot::default());
+    }
+
+    /// End-to-end bridge regression for oracle context-injection rows. The
+    /// fixture listener reproduces the oracle ordering contract downstream of
+    /// native runtime-context projection: skill catalog first, then time
+    /// context. Production uses the real legacy plugin listener bodies in the
+    /// same worker plane; this test proves the native loop invokes that plane
+    /// and commits the returned rows durably in order.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn bridge_pre_step_rows_commit_in_oracle_order() {
+        if std::process::Command::new("node")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("skipping JS bridge integration fixture: node is unavailable");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "dsh-context-injection-test-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).expect("fixture directory");
+        let plugin_path = dir.join("context-fixture.mjs");
+        std::fs::write(
+            &plugin_path,
+            r#"
+export const name = 'context-injection-fixture';
+export function apply(ctx) {
+  ctx.systemPrompt.section({ name: 'persona', order: 0, text: 'worker should not override native persona' });
+  ctx.systemPrompt.section({ name: 'fixture-section', order: 1, text: () => 'Worker for {{model}}' });
+  ctx.systemPrompt.context({ name: 'fixture-runtime', order: 0, text: 'fixture runtime context' });
+  ctx.on('agent/pre-step', async ({ agent, turn, step }, next) => {
+    const decision = await next();
+    if (decision.kind !== 'enter') return decision;
+    const row = (kind, form, extra = {}) => ({
+      id: `${kind}-${turn}-${step}`,
+      role: 'user',
+      content: [{ type: 'text', text: `${kind} fixture` }],
+      source: { kind, form, ...extra },
+    });
+    if (turn === 1 && step === 1) {
+      agent.session.append('workspace-root/change', { cwd: '/tmp' });
+      const pending = row('inbox-test', 'snapshot');
+      agent.inbox.prepend('next-step', pending);
+      if (agent.inbox.nextStep[0] !== pending || !agent.inbox.remove(pending.id)) {
+        throw new Error('pre-step inbox does not reflect its edits');
+      }
+    }
+    if (turn === 2 && !agent.session.events.some((event) => event.type === 'workspace-root/change')) {
+      throw new Error('native working directory write missing from session mirror');
+    }
+    decision.messages.push(row('skill-catalog', 'catalog', { entries: [{ name: 'fixture-skill', description: 'fixture' }] }));
+    decision.messages.push(row('time-context', 'snapshot', { sections: [{ name: 'time-context', text: 'time fixture' }] }));
+    return decision;
+  });
+}
+"#,
+        )
+        .expect("write fixture plugin");
+        let bridge: Arc<dyn dsh_cordis::js_bridge::JsBridge> =
+            Arc::new(dsh_cordis::js_bridge::NodeJsBridge::default());
+        bridge
+            .activate_plugin(
+                &dsh_cordis::js_bridge::JsPluginSpec::new(
+                    "context-fixture",
+                    plugin_path.to_string_lossy().to_string(),
+                ),
+                &dsh_cordis::js_bridge::EvalScope {
+                    service_names: vec!["systemPrompt".into()],
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("activate context fixture plugin");
+        struct ModelPersona(Arc<SystemPrompt>);
+
+        #[async_trait]
+        impl dsh_cordis::Plugin for ModelPersona {
+            fn name(&self) -> &'static str {
+                "model-persona"
+            }
+
+            async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+                self.0.section(
+                    ctx,
+                    None,
+                    PromptSection::static_text("persona", 0, "Model: {{provider}}/{{model}}"),
+                )?;
+                self.0.section(
+                    ctx,
+                    None,
+                    PromptSection::static_text("native-section", 2, "Native prompt ending"),
+                )?;
+                Ok(())
+            }
+        }
+
+        let mut runtime = dsh_cordis::Runtime::new();
+        let prompt = Arc::new(SystemPrompt::new());
+        runtime
+            .mount(&ModelPersona(prompt.clone()))
+            .await
+            .expect("mount persona");
+        let composition = composition_with_prompt(Some(bridge.clone()), Some(prompt));
+        let port: Arc<dyn SessionCommandPort> = composition.command_port.clone();
+        port.create(u3::SessionCreateRequest {
+            workspace_id: None,
+            cwd: Some("/tmp".into()),
+            session_id: Some("context-injection-session".into()),
+            agent_preset: None,
+        })
+        .await
+        .expect("create");
+        for request in 1..=2 {
+            port.prompt(
+                u3::SessionPromptRequest {
+                    request_id: format!("context-rpc-{request}").into(),
+                    session_id: "context-injection-session".into(),
+                    mode: PromptMode::Queue,
+                    content: vec![u3::PromptContentPart::Text {
+                        text: "hello".into(),
+                    }],
+                    client_time_zone: Some("UTC".into()),
+                },
+                prompt_source(),
+            )
+            .await
+            .expect("prompt");
+            let agent = composition
+                .host
+                .live_registry()
+                .get(&dsh_core::ids::SessionId::from("context-injection-session"))
+                .expect("agent");
+            tokio::time::timeout(Duration::from_secs(15), async {
+                while agent
+                    .events()
+                    .iter()
+                    .filter(|event| event.kind == "turn/end")
+                    .count()
+                    < request
+                {
+                    tokio::time::sleep(Duration::from_millis(25)).await;
+                }
+            })
+            .await
+            .expect("completed turn");
+        }
+        let agent = composition
+            .host
+            .live_registry()
+            .get(&dsh_core::ids::SessionId::from("context-injection-session"))
+            .expect("agent");
+        let rows = agent
+            .events()
+            .iter()
+            .filter(|event| event.kind == "user/message")
+            .filter_map(|event| {
+                event
+                    .data
+                    .pointer("/source/kind")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .collect::<Vec<_>>();
+        assert!(agent.events().iter().any(|event| {
+            event.kind == "system/message"
+                && event
+                    .data
+                    .pointer("/message/content/0/text")
+                    .and_then(Value::as_str)
+                    == Some("Model: fixture/fixture-model")
+                && event
+                    .data
+                    .pointer("/message/content/1/text")
+                    .and_then(Value::as_str)
+                    == Some("Worker for fixture-model")
+                && event
+                    .data
+                    .pointer("/message/content/2/text")
+                    .and_then(Value::as_str)
+                    == Some("Native prompt ending")
+        }));
+        assert!(
+            rows.windows(4).any(|window| {
+                window.iter().map(String::as_str).eq([
+                    "user",
+                    "runtime-context",
+                    "skill-catalog",
+                    "time-context",
+                ])
+            }),
+            "oracle context rows missing or out of order: {rows:?}; events: {:?}",
+            agent
+                .events()
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            rows.iter()
+                .filter(|kind| *kind == "runtime-context")
+                .count(),
+            1
+        );
+        assert!(agent.events().iter().any(|event| {
+            event.kind == "agent/inbox/spliced"
+                && event.data.pointer("/inserted/0/id").and_then(Value::as_str)
+                    == Some("inbox-test-1-1")
+        }));
+        assert!(agent.inbox_state().next_step.is_empty());
+        assert_eq!(
+            agent
+                .events()
+                .iter()
+                .filter(|event| {
+                    event.kind == "workspace-root/change" && event.data == json!({ "cwd": "/tmp" })
+                })
+                .count(),
+            1
+        );
+        bridge.shutdown().await.expect("shutdown bridge");
+        runtime.shutdown().await;
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

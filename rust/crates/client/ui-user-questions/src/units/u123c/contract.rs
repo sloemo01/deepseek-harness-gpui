@@ -733,9 +733,13 @@ impl PendingQuestion {
     }
 
     fn publish(&self) {
+        self.publish_at(epoch_ms_now());
+    }
+
+    fn publish_at(&self, now: u64) {
         let listeners = {
             let mut inner = self.inner.lock().expect("pending question poisoned");
-            inner.snapshot = Self::make_snapshot(&inner, epoch_ms_now());
+            inner.snapshot = Self::make_snapshot(&inner, now);
             inner.listeners.values().cloned().collect::<Vec<_>>()
         };
         self.reschedule();
@@ -801,7 +805,7 @@ impl PendingQuestion {
         if expired {
             self.timeout();
         } else {
-            self.publish();
+            self.publish_at(now);
         }
         self.inner
             .lock()
@@ -923,7 +927,7 @@ impl PendingQuestion {
             }
         };
         if changed {
-            self.publish();
+            self.publish_at(now);
         }
     }
 
@@ -946,7 +950,7 @@ impl PendingQuestion {
             }
         };
         if changed {
-            self.publish();
+            self.publish_at(now);
         }
     }
 
@@ -969,7 +973,7 @@ impl PendingQuestion {
             }
         };
         if changed {
-            self.publish();
+            self.publish_at(now);
         }
     }
 
@@ -1141,10 +1145,16 @@ mod tests {
                 running: false,
             })
         );
-        card.release_focus(Some(now + 20_000));
+        assert!(!card.tick(now + 70_000));
+        assert_eq!(card.snapshot().state, UserQuestionState::Open);
+        card.release_focus(Some(now + 70_000));
         let countdown = card.snapshot().countdown.unwrap();
         assert!(countdown.running);
-        assert!(countdown.remaining_ms <= 40_000);
+        assert_eq!(countdown.remaining_ms, 50_000);
+        assert!(card.tick(now + 119_999));
+        assert_eq!(card.snapshot().countdown.unwrap().remaining_ms, 1);
+        assert!(!card.tick(now + 120_000));
+        assert_eq!(card.snapshot().countdown, None);
     }
 
     #[test]

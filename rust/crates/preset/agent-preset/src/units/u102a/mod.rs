@@ -158,6 +158,9 @@ impl NativeFactory for Factory {
     fn defers_config_interpolation(&self) -> bool {
         true
     }
+    fn requires_settled_host(&self) -> bool {
+        true
+    }
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
         Ok(Arc::new(AgentPreset(parse_config(config)?)))
     }

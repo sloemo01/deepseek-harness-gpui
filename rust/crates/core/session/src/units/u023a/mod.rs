@@ -5,7 +5,8 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, RwLock, Weak};
+use std::sync::{Arc, Mutex, RwLock, Weak};
+use std::thread::{self, ThreadId};
 
 use dsh_cordis::EventPlane;
 use dsh_core::events::{
@@ -473,7 +474,8 @@ struct SessionInner {
     header_fold_seq: usize,
     context_fold: Option<RequestContext>,
     context_fold_seq: usize,
-    publishing: bool,
+    append_gate: Arc<Mutex<()>>,
+    publisher: Option<ThreadId>,
     observers: Vec<(u64, SessionObserver)>,
     next_observer_id: u64,
 }
@@ -573,7 +575,8 @@ impl LiveSession {
                 header_fold_seq: 0,
                 context_fold: None,
                 context_fold_seq: 0,
-                publishing: false,
+                append_gate: Arc::new(Mutex::new(())),
+                publisher: None,
                 observers: Vec::new(),
                 next_observer_id: 1,
             })),
@@ -674,7 +677,8 @@ impl LiveSession {
         guard.observers.retain(|(id, _)| *id != observer_id);
     }
 
-    /// Validate all inputs synchronously before mutating, append atomically, and notify observers.
+    /// Validate all inputs, append atomically, and notify observers in commit order.
+    /// Concurrent publishers wait; an observer cannot append from its publishing thread.
     pub fn append_many(
         &self,
         inputs: &[SessionEventInput],
@@ -682,11 +686,17 @@ impl LiveSession {
         if inputs.is_empty() {
             return Ok(Vec::new());
         }
-        let (committed, observers) = {
-            let mut guard = self.inner.write().expect("session lock poisoned");
-            if guard.publishing {
+        let caller = thread::current().id();
+        let append_gate = {
+            let guard = self.inner.read().expect("session lock poisoned");
+            if guard.publisher == Some(caller) {
                 return Err(SessionRuntimeError::ReentrantAppend);
             }
+            guard.append_gate.clone()
+        };
+        let _append = append_gate.lock().expect("session append lock poisoned");
+        let (committed, observers) = {
+            let mut guard = self.inner.write().expect("session lock poisoned");
             let base_seq = guard
                 .events
                 .read()
@@ -750,7 +760,7 @@ impl LiveSession {
                 .expect("session events lock poisoned")
                 .extend(staged.iter().cloned());
             guard.surface_manager.commit_prepared_batch(prepared);
-            guard.publishing = true;
+            guard.publisher = Some(caller);
             let obs: Vec<SessionObserver> =
                 guard.observers.iter().map(|(_, f)| f.clone()).collect();
             (staged, obs)
@@ -761,10 +771,7 @@ impl LiveSession {
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| obs(ev)));
             }
         }
-        self.inner
-            .write()
-            .expect("session lock poisoned")
-            .publishing = false;
+        self.inner.write().expect("session lock poisoned").publisher = None;
         Ok(committed)
     }
 
@@ -1243,6 +1250,64 @@ mod tests {
             .unwrap();
         assert_ne!(event.time, 1);
         assert_eq!(session.events()[0].time, event.time);
+    }
+
+    #[test]
+    fn concurrent_append_waits_for_observers_without_allowing_reentrant_append() {
+        use std::sync::{Barrier, mpsc};
+        use std::time::Duration;
+
+        let input = |kind: &str, data| SessionEventInput {
+            kind: kind.into(),
+            data,
+            surface_op: None,
+            source_event_seqs: None,
+            ignorable: None,
+            time: None,
+        };
+        let session = LiveSession::new(test_header("concurrent"), vec![]).unwrap();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let release = Arc::new(Barrier::new(2));
+        let (publishing, publishing_rx) = mpsc::channel();
+        let observer_session = session.downgrade();
+        let observer_release = release.clone();
+        let observer_seen = seen.clone();
+        session.observe(Arc::new(move |event| {
+            observer_seen.lock().unwrap().push(event.kind.clone());
+            if event.kind == "turn/start" {
+                let reentrant = observer_session
+                    .upgrade()
+                    .unwrap()
+                    .append(input("step/start", json!({ "turn": 1, "step": 1 })));
+                publishing.send(reentrant).unwrap();
+                observer_release.wait();
+            }
+        }));
+        let first = session.clone();
+        let publisher =
+            thread::spawn(move || first.append(input("turn/start", json!({ "turn": 1 }))));
+        let reentrant = publishing_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        let second = session.clone();
+        let (started, started_rx) = mpsc::channel();
+        let (appended, appended_rx) = mpsc::channel();
+        let contender = thread::spawn(move || {
+            started.send(()).unwrap();
+            appended
+                .send(second.append(input("step/start", json!({ "turn": 1, "step": 1 }))))
+                .unwrap();
+        });
+        started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        let during_publication = appended_rx.recv_timeout(Duration::from_millis(100));
+        release.wait();
+        publisher.join().unwrap().unwrap();
+        contender.join().unwrap();
+        assert_eq!(reentrant.unwrap_err(), SessionRuntimeError::ReentrantAppend);
+        assert!(matches!(
+            during_publication,
+            Err(mpsc::RecvTimeoutError::Timeout)
+        ));
+        assert_eq!(appended_rx.recv().unwrap().unwrap().seq.get(), 1);
+        assert_eq!(*seen.lock().unwrap(), ["turn/start", "step/start"]);
     }
 
     #[test]

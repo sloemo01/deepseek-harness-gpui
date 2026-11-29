@@ -29,6 +29,7 @@ use std::sync::{Arc, Mutex, Weak};
 
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId, SessionSeq};
+use dsh_core_agent::units::u031b::ModelSelectionProjectionState;
 use dsh_core_session::units::u023a::LiveSession;
 use dsh_experimental_timeline::units::u057a::{
     TIMELINE_PROJECTION_KEY, TIMELINE_STATE_VERSION, TimelineProjection, TimelineSessionEvent,
@@ -46,6 +47,10 @@ use dsh_session_session_stats::units::u028c::{
     SessionStatsProjectionDefinition, SessionStatsState,
 };
 use dsh_session_session_turn_outline::units::u032b as turn_outline;
+use dsh_session_working_directory::units::u030c::projection::{
+    WORKING_DIRECTORY_PROJECTION_KEY, WORKING_DIRECTORY_STATE_VERSION,
+    apply_working_directory_event, validate_directory_state,
+};
 use dsh_todo_tool_todo::units::u026c::projection as todos_projection;
 use dsh_todo_tool_todo::units::u026c::types::TODOS_PROJECTION_KEY;
 
@@ -53,6 +58,31 @@ use crate::units::u038a::{
     ProjectionDefinition, ProjectionEvent, ProjectionRegistration, ProjectionSession,
     ProjectionWire, SessionProjection, SessionProjectionRegistry,
 };
+
+fn title_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        key: "title".to_owned(),
+        init: Box::new(|_, _| Value::Null),
+        apply: Box::new(|state, event| {
+            if event.kind == "session/title" {
+                event
+                    .data
+                    .get("title")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+                    .map(Value::String)
+                    .unwrap_or_else(|| state.clone())
+            } else {
+                state.clone()
+            }
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(|state| state.clone()),
+            summary: true,
+        }),
+        state_version: 1,
+    }
+}
 
 /// Convert one committed session-log envelope into the registry's reduced
 /// fold input.
@@ -170,6 +200,11 @@ impl SessionProjectionRuntime {
         &self.registry
     }
 
+    /// Allocate a registry-wide identity for a live or cold projection facade.
+    pub fn allocate_facade_token(&self) -> u64 {
+        self.next_token.fetch_add(1, Ordering::Relaxed)
+    }
+
     /// Register one definition, recording the registration for the runtime's
     /// lifetime. Sharing/conflict failures propagate unchanged.
     pub fn register(
@@ -200,15 +235,17 @@ impl SessionProjectionRuntime {
         Ok(registration)
     }
 
-    /// Register every implementation-ready projection unit: `todos`
-    /// (tool-todo `u026c`), `turnOutline` (session-turn-outline `u032b`),
-    /// `sessionStats` (session-stats `u028c`), `timeline` (timeline `u057a`),
-    /// token-meter's measurement/usage/pressure/breakdown units, and
-    /// `sessionListMetadata` (session-query). Returns the registered keys in
+    /// Register every implementation-ready projection unit: `workingDirectory`
+    /// (working-directory `u030c`), `todos` (tool-todo `u026c`), `turnOutline`
+    /// (session-turn-outline `u032b`), `sessionStats` (session-stats `u028c`),
+    /// `timeline` (timeline `u057a`), token-meter's measurement/usage/pressure/
+    /// breakdown units, `sessionListMetadata` (session-query), and
+    /// `modelSelection` (core-agent `u031b`). Returns the registered keys in
     /// registration order.
     pub fn register_ready_units(&self) -> Result<Vec<String>, String> {
         let mut keys = Vec::new();
         for definition in [
+            working_directory_definition(),
             todos_definition(),
             turn_outline_definition(),
             session_stats_definition(),
@@ -218,6 +255,8 @@ impl SessionProjectionRuntime {
             context_pressure_definition(),
             context_breakdown_definition(),
             session_list_metadata_definition(),
+            title_definition(),
+            model_selection_definition(),
         ] {
             keys.push(self.register(definition)?.key);
         }
@@ -233,7 +272,7 @@ impl SessionProjectionRuntime {
     /// non-empty logs and the first driven event lazily folds the backlog in
     /// commit order before the live event, exactly the oracle's catch-up.
     pub fn attach(self: &Arc<Self>, session: &LiveSession) -> AttachedSession {
-        let token = self.next_token.fetch_add(1, Ordering::Relaxed);
+        let token = self.allocate_facade_token();
         let facade = Arc::new(LiveProjectionSession {
             token,
             session: session.clone(),
@@ -304,6 +343,91 @@ impl SessionProjectionRuntime {
             .expect("poisoned")
             .get(id)
             .and_then(Weak::upgrade)
+    }
+
+    /// Resolve a live attachment token back to its Session id. Projection
+    /// change listeners receive only the opaque token; this reverse lookup is
+    /// bounded by the live-session set and retains no additional state.
+    pub fn session_id_for_token(&self, token: u64) -> Option<SessionId> {
+        let mut sessions = self.sessions.lock().expect("poisoned");
+        sessions.retain(|_, facade| facade.upgrade().is_some());
+        sessions.iter().find_map(|(id, facade)| {
+            facade
+                .upgrade()
+                .filter(|facade| facade.token() == token)
+                .map(|_| id.clone())
+        })
+    }
+}
+
+/// The `modelSelection` projection unit of core-agent `u031b`, adapted onto
+/// the central registration contract without reimplementing its fold. Recorded
+/// selections are pending until a matching request header retires them; the
+/// client view is exactly `{ lastUsed, next }` with `next = pending ?? lastUsed`.
+pub fn model_selection_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        key: "modelSelection".to_string(),
+        init: Box::new(|_, _| {
+            serde_json::to_value(ModelSelectionProjectionState::default()).unwrap_or(Value::Null)
+        }),
+        apply: Box::new(|state, event| {
+            let mut folded: ModelSelectionProjectionState =
+                serde_json::from_value(state.clone()).unwrap_or_default();
+            let Ok(seq) = SessionSeq::try_from(event.seq) else {
+                return state.clone();
+            };
+            folded.apply(&EventEnvelope {
+                kind: event.kind.clone(),
+                seq,
+                time: event.time,
+                data: event.data.clone(),
+                ignorable: None,
+                surface_op: event.surface_op.clone(),
+                source_event_seqs: None,
+            });
+            serde_json::to_value(folded).unwrap_or_else(|_| state.clone())
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(|state| {
+                let folded: ModelSelectionProjectionState =
+                    serde_json::from_value(state.clone()).unwrap_or_default();
+                serde_json::to_value(folded.view()).unwrap_or(Value::Null)
+            }),
+            // The oracle omits `summary`, and omission means `true`.
+            summary: true,
+        }),
+        state_version: 3,
+    }
+}
+
+/// The `workingDirectory` projection unit of `dsh-session-working-directory`
+/// (`u030c`) adapted onto the central registration contract. The owner lane's
+/// fold is used verbatim: the immutable header starts the state, only
+/// `workspace-root/change` replaces it, and the wire view is the nullable
+/// directory string itself. Its summary inclusion is the oracle default.
+pub fn working_directory_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        key: WORKING_DIRECTORY_PROJECTION_KEY.to_string(),
+        init: Box::new(|header, _| {
+            serde_json::to_value(header.get("cwd").and_then(Value::as_str).map(str::to_owned))
+                .unwrap_or(Value::Null)
+        }),
+        apply: Box::new(|state, event| {
+            let Ok(decoded) = validate_directory_state(state) else {
+                return state.clone();
+            };
+            serde_json::to_value(apply_working_directory_event(
+                decoded,
+                &event.kind,
+                &event.data,
+            ))
+            .unwrap_or_else(|_| state.clone())
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(|state| state.clone()),
+            summary: true,
+        }),
+        state_version: u64::from(WORKING_DIRECTORY_STATE_VERSION),
     }
 }
 
@@ -802,6 +926,7 @@ mod tests {
         assert_eq!(
             keys,
             vec![
+                "workingDirectory",
                 "todos",
                 "turnOutline",
                 "sessionStats",
@@ -811,6 +936,7 @@ mod tests {
                 "contextPressure",
                 "contextBreakdown",
                 "sessionListMetadata",
+                "modelSelection",
             ]
         );
 
@@ -829,6 +955,12 @@ mod tests {
             .expect("append");
         session
             .append(input(
+                "workspace-root/change",
+                json!({ "cwd": "/workspace/moved" }),
+            ))
+            .expect("append workspace root");
+        session
+            .append(input(
                 "turn/end",
                 json!({ "turn": 1, "reason": { "kind": "completed" } }),
             ))
@@ -837,13 +969,64 @@ mod tests {
         let snapshot = runtime
             .registry()
             .snapshot(attached.facade().as_ref(), None);
-        assert_eq!(snapshot.as_of_seq, 2);
+        assert_eq!(snapshot.as_of_seq, 3);
+        assert_eq!(
+            snapshot.values["workingDirectory"],
+            json!("/workspace/moved")
+        );
         let todos = &snapshot.values["todos"];
         assert_eq!(todos[0]["content"], json!("wire it"));
         let stats = &snapshot.values["sessionStats"];
         assert_eq!(stats["steps"], json!(0));
         let timeline = &snapshot.values["timeline"];
         assert!(timeline.is_object());
+    }
+
+    #[test]
+    fn model_selection_projection_round_trips_pending_and_last_used() {
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let session = LiveSession::new(header("018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e78"), Vec::new())
+            .expect("session");
+        let attached = runtime.attach(&session);
+
+        session
+            .append(input(
+                "model/selection",
+                json!({ "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" }),
+            ))
+            .expect("append selection");
+        let snapshot = runtime
+            .registry()
+            .snapshot(attached.facade().as_ref(), None);
+        assert_eq!(
+            snapshot.values["modelSelection"],
+            json!({
+                "lastUsed": null,
+                "next": { "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" },
+            })
+        );
+
+        session
+            .append(input(
+                "request/header",
+                json!({
+                    "header": {
+                        "config": { "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" }
+                    }
+                }),
+            ))
+            .expect("append request header");
+        let snapshot = runtime
+            .registry()
+            .snapshot(attached.facade().as_ref(), None);
+        assert_eq!(
+            snapshot.values["modelSelection"],
+            json!({
+                "lastUsed": { "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" },
+                "next": { "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" },
+            })
+        );
     }
 
     #[test]

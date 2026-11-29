@@ -88,10 +88,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-client-remote-connection",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-client-resources",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
@@ -943,6 +939,7 @@ mod tests {
                 name: "@deepseek-ai/dsh-acp".into(),
                 kind: ActivationKind::Legacy {
                     specifier: "acp.js".into(),
+                    base_url: None,
                 },
             },
             ActivationRecord {
@@ -950,6 +947,7 @@ mod tests {
                 name: "@deepseek-ai/dsh-unexpected".into(),
                 kind: ActivationKind::Legacy {
                     specifier: "unexpected.js".into(),
+                    base_url: None,
                 },
             },
         ];

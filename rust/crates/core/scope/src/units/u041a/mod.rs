@@ -29,6 +29,8 @@ impl std::fmt::Display for ScopeError {
 
 impl std::error::Error for ScopeError {}
 
+pub const PRESET_REGISTRATION_SCOPE_SERVICE: &str = "agentPresetRoutingScope";
+
 /// An opaque, identity-compared scope key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ScopeKey(u64);
@@ -45,6 +47,11 @@ impl ScopeKey {
     pub fn id(self) -> u64 {
         self.0
     }
+
+    /// Recover a key issued by this process from its bridge routing identifier.
+    pub fn from_routing_id(id: u64) -> Self {
+        Self(id)
+    }
 }
 
 impl Default for ScopeKey {
@@ -57,6 +64,32 @@ impl Default for ScopeKey {
 #[derive(Debug, Default, Clone)]
 pub struct ScopeGraph {
     parents: Arc<RwLock<HashMap<ScopeKey, ScopeKey>>>,
+    dynamic_parents: Arc<RwLock<HashMap<ScopeKey, DynamicScopeParent>>>,
+}
+
+type ScopeParentResolver = Arc<dyn Fn() -> Option<ScopeKey> + Send + Sync>;
+
+struct DynamicScopeParent(ScopeParentResolver);
+
+impl std::fmt::Debug for DynamicScopeParent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DynamicScopeParent")
+    }
+}
+
+pub struct DynamicScopeParentBinding {
+    graph: ScopeGraph,
+    key: ScopeKey,
+}
+
+impl Drop for DynamicScopeParentBinding {
+    fn drop(&mut self) {
+        self.graph
+            .dynamic_parents
+            .write()
+            .expect("scope graph lock poisoned")
+            .remove(&self.key);
+    }
 }
 
 /// Privileged handle that alone may re-link a bound scope key to a new parent.
@@ -84,6 +117,13 @@ impl ScopeGraph {
     }
 
     fn link_scope_parent(&self, key: ScopeKey, parent: ScopeKey) -> Result<(), ScopeError> {
+        let dynamic = self
+            .dynamic_parents
+            .read()
+            .expect("scope graph lock poisoned");
+        if dynamic.contains_key(&key) {
+            return Err(ScopeError::AlreadyBound);
+        }
         let mut guard = self.parents.write().expect("scope graph lock poisoned");
         let mut cursor = Some(parent);
         while let Some(curr) = cursor {
@@ -117,6 +157,15 @@ impl ScopeGraph {
 
     /// Read one key's enclosing scope.
     pub fn scope_parent_of(&self, key: ScopeKey) -> Option<ScopeKey> {
+        let resolve = self
+            .dynamic_parents
+            .read()
+            .expect("scope graph lock poisoned")
+            .get(&key)
+            .map(|parent| parent.0.clone());
+        if let Some(resolve) = resolve {
+            return resolve();
+        }
         self.parents
             .read()
             .expect("scope graph lock poisoned")
@@ -124,14 +173,41 @@ impl ScopeGraph {
             .copied()
     }
 
+    pub fn bind_dynamic_scope_parent(
+        &self,
+        key: ScopeKey,
+        resolve: ScopeParentResolver,
+    ) -> Result<DynamicScopeParentBinding, ScopeError> {
+        let mut dynamic = self
+            .dynamic_parents
+            .write()
+            .expect("scope graph lock poisoned");
+        if dynamic.contains_key(&key)
+            || self
+                .parents
+                .read()
+                .expect("scope graph lock poisoned")
+                .contains_key(&key)
+        {
+            return Err(ScopeError::AlreadyBound);
+        }
+        dynamic.insert(key, DynamicScopeParent(resolve));
+        Ok(DynamicScopeParentBinding {
+            graph: self.clone(),
+            key,
+        })
+    }
+
     /// Chain from a key to its root ancestor, nearest-first: `[key, parent, grandparent, ...]`.
     pub fn scope_chain_of(&self, key: Option<ScopeKey>) -> Vec<ScopeKey> {
-        let guard = self.parents.read().expect("scope graph lock poisoned");
         let mut chain = Vec::new();
         let mut cursor = key;
         while let Some(curr) = cursor {
+            if chain.contains(&curr) {
+                break;
+            }
             chain.push(curr);
-            cursor = guard.get(&curr).copied();
+            cursor = self.scope_parent_of(curr);
         }
         chain
     }
@@ -145,15 +221,7 @@ impl ScopeGraph {
         let Some(tag) = listener_tag else {
             return true;
         };
-        let guard = self.parents.read().expect("scope graph lock poisoned");
-        let mut cursor = dispatch_key;
-        while let Some(curr) = cursor {
-            if curr == tag {
-                return true;
-            }
-            cursor = guard.get(&curr).copied();
-        }
-        false
+        self.scope_chain_of(dispatch_key).contains(&tag)
     }
 
     /// Build a routing-only event carrier for `dispatch_key`.

@@ -11,6 +11,10 @@ use dsh_client_ui_conversation::units::u117a::assembler::ConversationSnapshot;
 use dsh_client_ui_conversation::units::u117a::records::{
     AssistantBlock, CompactionProgress, ConversationNode, ToolCallBlock, content_text,
 };
+use dsh_client_ui_user_questions::units::u123b::{question_reply_bubble, question_reply_clipboard};
+use dsh_client_ui_user_questions::units::u123c::reply::{
+    QuestionReplyData, call_questions, reply_pairs_of, settled_reply_data,
+};
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{App, StyledText, Window};
 use dsh_ui_prelude::locale::Catalog;
@@ -73,6 +77,12 @@ pub struct SystemPromptInteraction {
 pub struct ProcessRowInteraction {
     pub open: bool,
     pub toggle: RowCallback,
+    pub inspect: Option<RowCallback>,
+}
+
+pub struct QuestionReplyInteraction {
+    pub copied: bool,
+    pub copy: RowCallback,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -83,6 +93,10 @@ pub enum Row {
         attachments: Vec<String>,
         actions_visible: bool,
     },
+    QuestionReply {
+        seq: u64,
+        data: Box<QuestionReplyData>,
+    },
     Assistant {
         seq: u64,
         text: String,
@@ -92,6 +106,7 @@ pub enum Row {
         seq: u64,
         text: String,
         language: String,
+        running: bool,
     },
     Process {
         seq: u64,
@@ -176,6 +191,7 @@ impl Row {
     pub fn seq(&self) -> u64 {
         match self {
             Self::User { seq, .. }
+            | Self::QuestionReply { seq, .. }
             | Self::Assistant { seq, .. }
             | Self::Reasoning { seq, .. }
             | Self::Process { seq, .. }
@@ -268,12 +284,13 @@ fn push_blocks(
     streaming: bool,
     lang: &str,
 ) {
-    for b in blocks {
+    for (index, b) in blocks.iter().enumerate() {
         match b {
             AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
                 seq,
                 text: r.clone(),
                 language: lang.to_owned(),
+                running: streaming && index + 1 == blocks.len(),
             }),
             AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
                 seq,
@@ -489,9 +506,36 @@ fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: 
         is_error: call.is_error,
         metadata,
     });
+    if let Some((seq, data)) = browser_tool_question_reply(call) {
+        rows(Row::QuestionReply {
+            seq,
+            data: Box::new(data),
+        });
+    }
     for child in &call.sub_calls {
         push_browser_tool(rows, child, depth + 1);
     }
+}
+
+fn browser_tool_question_reply(call: &BrowserToolCall) -> Option<(u64, QuestionReplyData)> {
+    let head = call.call.as_ref()?;
+    if head.name != "ask_user_question" || call.is_error {
+        return None;
+    }
+    let [content] = call.result_content.as_slice() else {
+        return None;
+    };
+    if content["type"] != "text" {
+        return None;
+    }
+    let questions = call_questions(&serde_json::from_str(&head.args_raw).ok()?)?;
+    let data = settled_reply_data(
+        &questions,
+        content["text"].as_str()?,
+        &call.call_id,
+        call.result_time? as u64,
+    )?;
+    Some((browser_seq(call.result_seq?), data))
 }
 
 fn surface_content_text(row: &BrowserSurfaceRow) -> String {
@@ -542,7 +586,7 @@ fn compaction_progress(value: Option<&serde_json::Value>) -> Option<CompactionPr
 fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
     match row {
         BrowserTranscriptRow::Assistant(row) => {
-            for block in &row.blocks {
+            for (index, block) in row.blocks.iter().enumerate() {
                 match block {
                     BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
                         out(Row::Assistant {
@@ -556,6 +600,7 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                             seq: browser_seq(row.anchor_seq),
                             text: text.clone(),
                             language: lang.to_owned(),
+                            running: row.status == "running" && index + 1 == row.blocks.len(),
                         });
                     }
                     _ => {}
@@ -592,6 +637,25 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                 }),
                 "context" => {
                     let source = row.source.clone().unwrap_or(serde_json::Value::Null);
+                    if source["kind"] == "user-question-reply"
+                        && source["outcome"] == "answered"
+                        && let Some(call_id) = source["callId"].as_str()
+                    {
+                        let text = surface_content_text(row);
+                        let pairs = reply_pairs_of(&text);
+                        out(Row::QuestionReply {
+                            seq,
+                            data: Box::new(QuestionReplyData {
+                                call_id: call_id.into(),
+                                outcome: "answered".into(),
+                                questions: pairs.questions,
+                                answers: pairs.answers,
+                                text,
+                                time: row.time as u64,
+                            }),
+                        });
+                        return;
+                    }
                     let producer = crate::units::u115c::context_producer(&source);
                     let form = crate::units::u115c::context_form(&source);
                     let content = row
@@ -827,6 +891,9 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
         Row::Assistant { text, .. } => {
             clip_budget(text, field_budget);
         }
+        Row::QuestionReply { data, .. } => {
+            clip_budget(&mut data.text, field_budget);
+        }
         Row::Reasoning { text, language, .. } => {
             clip_budget(text, field_budget);
             clip_budget(language, 32);
@@ -1052,6 +1119,27 @@ pub fn row_resident_bytes(row: &Row) -> usize {
             text, attachments, ..
         } => text.len() + attachments.iter().map(String::len).sum::<usize>(),
         Row::Assistant { text, .. } => text.len(),
+        Row::QuestionReply { data, .. } => {
+            data.text.len()
+                + data.call_id.len()
+                + data.outcome.len()
+                + data
+                    .questions
+                    .iter()
+                    .map(|q| {
+                        q.id.len() + q.question.len() + q.header.as_ref().map_or(0, String::len)
+                    })
+                    .sum::<usize>()
+                + data
+                    .answers
+                    .iter()
+                    .map(|a| {
+                        a.id.len()
+                            + a.selected.iter().map(String::len).sum::<usize>()
+                            + a.custom.as_ref().map_or(0, String::len)
+                    })
+                    .sum::<usize>()
+        }
         Row::Reasoning { text, language, .. } => text.len() + language.len(),
         Row::Notice { text, .. } | Row::SystemPrompt { text, .. } | Row::Error { text, .. } => {
             text.len()
@@ -1273,12 +1361,13 @@ pub fn render_row_with_interactions(
     turn_tail: Option<&TurnTailInteraction>,
     system_prompt: Option<&SystemPromptInteraction>,
     process: Option<&ProcessRowInteraction>,
+    question_reply: Option<&QuestionReplyInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
     if let Row::Compaction { .. } = row {
         return render_compaction_row(row, compaction, cx);
     }
-    render_row_impl(row, turn_tail, system_prompt, process, cx)
+    render_row_impl(row, turn_tail, system_prompt, process, question_reply, cx)
 }
 
 /// Render one row with an optional shell compaction opener. [`render_row`]
@@ -1288,7 +1377,7 @@ pub fn render_row_with_compaction(
     binding: Option<&CompactionRowBinding>,
     cx: &App,
 ) -> gpui::AnyElement {
-    render_row_with_interactions(row, binding, None, None, None, cx)
+    render_row_with_interactions(row, binding, None, None, None, None, cx)
 }
 
 /// Project only the tail that fits the shell residency budget.
@@ -1619,23 +1708,16 @@ fn reasoning_row(
     seq: u64,
     text: &str,
     language: &str,
+    running: bool,
     interaction: Option<&ProcessRowInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
     let open = interaction.is_some_and(|state| state.open);
     let noop: RowCallback = Rc::new(|_, _| {});
     let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
-    let model = reasoning_row_model(text, false, open, true);
+    let model = reasoning_row_model(text, running, open, true);
     let locale = Locale::from_tag(language).unwrap_or_default();
-    render_reasoning_row(
-        &format!("flat-{seq}"),
-        &model,
-        false,
-        None,
-        toggle,
-        locale,
-        cx,
-    )
+    render_reasoning_row(&format!("flat-{seq}"), &model, None, toggle, locale, cx)
 }
 
 fn skill_row(
@@ -1771,7 +1853,7 @@ fn native_tool_row(
             }
         }),
         open_file: None,
-        inspect: None,
+        inspect: interaction.and_then(|state| state.inspect.clone()),
         open_url: None,
         panel: None,
     };
@@ -1787,6 +1869,9 @@ fn native_tool_row(
         cx,
     );
     div()
+        .id(gpui::SharedString::from(format!(
+            "transcript-tool-{call_id}"
+        )))
         .pl(px((depth as f32) * 16.0))
         .child(row)
         .into_any_element()
@@ -1799,7 +1884,7 @@ pub fn render_row(
     interaction: Option<&TurnTailInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
-    render_row_impl(row, interaction, None, None, cx)
+    render_row_impl(row, interaction, None, None, None, cx)
 }
 
 fn render_row_impl(
@@ -1807,10 +1892,33 @@ fn render_row_impl(
     interaction: Option<&TurnTailInteraction>,
     system_prompt: Option<&SystemPromptInteraction>,
     process: Option<&ProcessRowInteraction>,
+    question_reply: Option<&QuestionReplyInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
     let c = cx.theme().palette;
     match row {
+        Row::QuestionReply { data, .. } => {
+            let locale = render_locale(cx);
+            if let Some(interaction) = question_reply {
+                return question_reply_bubble(
+                    data,
+                    locale,
+                    interaction.copied,
+                    interaction.copy.clone(),
+                    cx,
+                );
+            }
+            let text = question_reply_clipboard(data, locale);
+            question_reply_bubble(
+                data,
+                locale,
+                false,
+                Rc::new(move |_, cx| {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+                }),
+                cx,
+            )
+        }
         Row::TurnTail { data, .. } => {
             let interaction =
                 interaction.expect("rendering a turn-tail row requires shell interaction state");
@@ -1927,14 +2035,29 @@ fn render_row_impl(
             seq,
             text,
             language,
-            ..
-        } => reasoning_row(*seq, text, language, process, cx),
+            running,
+        } => reasoning_row(*seq, text, language, *running, process, cx),
         Row::Process {
+            seq,
             title,
             running,
             activity: process_activity,
             ..
         } => {
+            if let Some(state) = process {
+                return disclosure_process_row(
+                    format!("group-{seq}"),
+                    process_icon(*process_activity),
+                    running.as_ref().unwrap_or(title).clone(),
+                    String::new(),
+                    false,
+                    state.open,
+                    true,
+                    state.toggle.clone(),
+                    None,
+                    cx,
+                );
+            }
             let delta = cx.theme().typography.delta();
             div()
                 .flex()
@@ -2033,6 +2156,7 @@ fn render_row_impl(
             holding,
         } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
         Row::TurnStatus {
+            seq,
             label,
             duration,
             message_count,
@@ -2077,7 +2201,7 @@ fn render_row_impl(
                 content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
             }
             let mut root = div()
-                .id("turn-process-row")
+                .id(("turn-process-row", *seq))
                 .w_full()
                 .h(px(33. + delta))
                 .pb(px(8.))
@@ -2147,9 +2271,73 @@ pub fn render_transcript(snapshot: &ConversationSnapshot, lang: &str, cx: &App) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::browser::{BrowserEvent, BrowserTranscriptAssembler};
     use dsh_client_ui_conversation::units::u117a::assembler::{ConversationAssembler, Event};
     use dsh_ui_prelude::serde_json::json;
 
+    #[test]
+    fn only_the_trailing_reasoning_block_shimmers_while_streaming() {
+        let mut rows = Vec::new();
+        let blocks = [
+            AssistantBlock::Reasoning("first".into()),
+            AssistantBlock::Reasoning("second".into()),
+        ];
+        push_blocks(&mut rows, 1, &blocks, true, "en");
+        assert!(matches!(
+            rows.as_slice(),
+            [
+                Row::Reasoning { running: false, .. },
+                Row::Reasoning { running: true, .. }
+            ]
+        ));
+        rows.clear();
+        push_blocks(&mut rows, 1, &blocks, false, "en");
+        assert!(matches!(
+            rows.as_slice(),
+            [
+                Row::Reasoning { running: false, .. },
+                Row::Reasoning { running: false, .. }
+            ]
+        ));
+    }
+    #[test]
+    fn answered_ask_has_a_separate_reply_at_the_result() {
+        let mut assembler = BrowserTranscriptAssembler::new();
+        let arguments = serde_json::json!({
+            "questions": [{"id":"label","header":"Label selection","question":"Which label?"}]
+        });
+        let append = |kind, seq, data| BrowserEvent {
+            surface_op: Some(json!("append")),
+            ..BrowserEvent::durable(kind, seq, seq * 10.0, data)
+        };
+        assembler.apply(append(
+            "tool/call",
+            2.0,
+            serde_json::json!({
+                "turn":1,"step":1,"callId":"ask","name":"ask_user_question",
+                "arguments":arguments.to_string()
+            }),
+        ));
+        assert!(
+            !browser_rows(&assembler.snapshot(), "en")
+                .iter()
+                .any(|row| matches!(row, Row::QuestionReply { .. }))
+        );
+        assembler.apply(append(
+            "tool/result", 5.0,
+            serde_json::json!({
+                "turn":1,"step":1,"message":{"source":{"callId":"ask"},"content":[
+                    {"type":"text","text":r#"{"answers":[{"id":"label","selected":["Read Result"]}]}"#}
+                ],"isError":false}
+            }),
+        ));
+        let rows = browser_rows(&assembler.snapshot(), "en");
+        assert!(matches!(rows.as_slice(), [
+            Row::Tool { .. }, Row::QuestionReply { seq, data }
+        ] if *seq == browser_seq(5.0) && data.time == 50
+            && data.questions[0].question == "Which label?"
+            && data.answers[0].selected == ["Read Result"]));
+    }
     fn ev(seq: u64, kind: &str, data: dsh_ui_prelude::serde_json::Value) -> Event {
         Event {
             kind: kind.into(),

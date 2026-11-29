@@ -673,6 +673,6 @@ fn sandbox_denial_mapping_uses_exact_marker_and_escalation_hint() {
     assert_eq!(failure.code, "FS_SANDBOX_DENIED");
     assert_eq!(
         failure.message,
-        "[sandbox: file access denied under read-only mode]\n[sandbox escalation available: retry this exact operation once with sandbox_permissions set to a wider mode and a justification if the user approves]"
+        "[sandbox: file access denied under read-only mode]\n[sandbox: escalation available — retry this exact operation once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
     );
 }

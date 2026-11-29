@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use dsh_prelude::serde::{Deserialize, Serialize};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::CancellationToken;
 
 use super::injections::{IndexInjection, render_index_injections};
@@ -181,6 +181,12 @@ pub struct WebResourceRequest {
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
     pub signal: Option<CancellationToken>,
+    /// Socket peer/authority facts as observed by the HTTP owner. Handler-style
+    /// plugin routes receive these through the node:http facade; resource-style
+    /// Fetch routes do not depend on them. They are optional because in-process
+    /// readers and tests have no socket.
+    pub remote_addr: Option<String>,
+    pub local_addr: Option<String>,
 }
 
 /// Answers one GET or HEAD request with a response and its admitted Peer.
@@ -238,10 +244,20 @@ pub enum WebUpgradeSocketCommand {
 /// it must never grow an unbounded process-local queue.
 pub const WEB_UPGRADE_SOCKET_BUFFER_CHUNKS: usize = 64;
 
+/// Transport control state shared with the IO driver. This deliberately does
+/// not own either byte queue: when every protocol facade is dropped the queues
+/// must close instead of being kept alive by transport error bookkeeping.
+struct UpgradeSocketShared {
+    transport_error: Mutex<Option<String>>,
+    destroyed: AtomicBool,
+    read_paused: AtomicBool,
+    resume_read: Notify,
+}
+
 struct UpgradeSocketState {
     outbound: mpsc::Sender<WebUpgradeSocketCommand>,
     inbound: tokio::sync::Mutex<mpsc::Receiver<Vec<u8>>>,
-    destroyed: AtomicBool,
+    shared: Arc<UpgradeSocketShared>,
 }
 
 /// Transport endpoint owned by the socket integration. Dropping it closes the
@@ -252,6 +268,30 @@ pub struct WebUpgradeSocketIo {
     pub inbound: mpsc::Sender<Vec<u8>>,
     /// Protocol-to-transport command channel.
     pub outbound: mpsc::Receiver<WebUpgradeSocketCommand>,
+    /// Terminal transport-failure control owned by the IO driver.
+    pub control: WebUpgradeSocketTransportControl,
+}
+
+/// Transport-owner handle used to publish a terminal socket error out of band.
+/// The error is retained once per connection (one bounded diagnostic string);
+/// publishing also resumes a paused protocol reader so close cannot deadlock
+/// behind flow control.
+#[derive(Clone)]
+pub struct WebUpgradeSocketTransportControl {
+    shared: Arc<UpgradeSocketShared>,
+}
+
+impl WebUpgradeSocketTransportControl {
+    pub fn fail(&self, error: String) {
+        *self
+            .shared
+            .transport_error
+            .lock()
+            .expect("web upgrade transport error poisoned") = Some(error);
+        self.shared.destroyed.store(true, Ordering::SeqCst);
+        self.shared.read_paused.store(false, Ordering::SeqCst);
+        self.shared.resume_read.notify_waiters();
+    }
 }
 
 /// Protocol-owner facade of one upgraded byte stream.
@@ -283,10 +323,65 @@ impl WebUpgradeSocket {
         &self.id
     }
 
-    /// Read the next transport chunk, or `None` after transport close.
-    pub async fn read(&self) -> Option<Vec<u8>> {
+    /// Read the next transport chunk, `None` after peer EOF, or a terminal
+    /// transport error. EOF deliberately does not mark the socket destroyed:
+    /// oracle Duplex half-close leaves the write direction alive.
+    pub async fn read(&self) -> Result<Option<Vec<u8>>, String> {
         let mut inbound = self.state.inbound.lock().await;
-        inbound.recv().await
+        match inbound.recv().await {
+            Some(bytes) => Ok(Some(bytes)),
+            None => {
+                let error = self
+                    .state
+                    .shared
+                    .transport_error
+                    .lock()
+                    .expect("web upgrade transport error poisoned")
+                    .clone();
+                match error {
+                    Some(error) => {
+                        self.mark_destroyed();
+                        Err(error)
+                    }
+                    None => Ok(None),
+                }
+            }
+        }
+    }
+
+    /// Stop the mirrored consumer from taking inbound transport bytes. The
+    /// bounded channel and TCP receive window absorb the peer while paused.
+    pub fn pause_read(&self) {
+        self.state.shared.read_paused.store(true, Ordering::SeqCst);
+    }
+
+    /// Allow the mirrored consumer to take inbound transport bytes again.
+    pub fn resume_read(&self) {
+        self.state.shared.read_paused.store(false, Ordering::SeqCst);
+        self.state.shared.resume_read.notify_waiters();
+    }
+
+    /// Wait until the read side is flowing. The notification is enabled before
+    /// the second paused check so a resume racing the wait cannot be lost.
+    pub async fn wait_read_resumed(&self) {
+        loop {
+            let notified = self.state.shared.resume_read.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            if !self.state.shared.read_paused.load(Ordering::SeqCst) {
+                break;
+            }
+            notified.await;
+        }
+    }
+
+    /// Terminal transport errors are out-of-band so a full or paused byte
+    /// channel cannot prevent close propagation. Ordinary EOF remains ordered
+    /// after every queued byte because the sender simply closes.
+    pub fn transport_control(&self) -> WebUpgradeSocketTransportControl {
+        WebUpgradeSocketTransportControl {
+            shared: self.state.shared.clone(),
+        }
     }
 
     /// Queue bytes toward the transport. Awaiting the send is the bounded
@@ -319,6 +414,7 @@ impl WebUpgradeSocket {
     pub async fn destroy(&self) -> Result<(), String> {
         if self
             .state
+            .shared
             .destroyed
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .is_err()
@@ -334,13 +430,13 @@ impl WebUpgradeSocket {
 
     /// Whether destroy was requested or the transport has been marked dead.
     pub fn destroyed(&self) -> bool {
-        self.state.destroyed.load(Ordering::SeqCst)
+        self.state.shared.destroyed.load(Ordering::SeqCst)
     }
 
     /// Mark the transport dead after the IO owner exits. This is idempotent
     /// and lets writers fail fast instead of queueing bytes nobody can drain.
     pub fn mark_destroyed(&self) {
-        self.state.destroyed.store(true, Ordering::SeqCst);
+        self.state.shared.destroyed.store(true, Ordering::SeqCst);
     }
 }
 
@@ -349,19 +445,24 @@ pub fn web_upgrade_socket_pair() -> (WebUpgradeSocketIo, Arc<WebUpgradeSocket>) 
     let (inbound_tx, inbound_rx) = mpsc::channel(WEB_UPGRADE_SOCKET_BUFFER_CHUNKS);
     let (outbound_tx, outbound_rx) = mpsc::channel(WEB_UPGRADE_SOCKET_BUFFER_CHUNKS);
     let id = uuid::Uuid::new_v4().to_string();
+    let shared = Arc::new(UpgradeSocketShared {
+        transport_error: Mutex::new(None),
+        destroyed: AtomicBool::new(false),
+        read_paused: AtomicBool::new(false),
+        resume_read: Notify::new(),
+    });
+    let state = Arc::new(UpgradeSocketState {
+        outbound: outbound_tx,
+        inbound: tokio::sync::Mutex::new(inbound_rx),
+        shared: shared.clone(),
+    });
     (
         WebUpgradeSocketIo {
             inbound: inbound_tx,
             outbound: outbound_rx,
+            control: WebUpgradeSocketTransportControl { shared },
         },
-        Arc::new(WebUpgradeSocket {
-            id,
-            state: Arc::new(UpgradeSocketState {
-                outbound: outbound_tx,
-                inbound: tokio::sync::Mutex::new(inbound_rx),
-                destroyed: AtomicBool::new(false),
-            }),
-        }),
+        Arc::new(WebUpgradeSocket { id, state }),
     )
 }
 
@@ -373,6 +474,18 @@ pub struct WebUpgradeInvocation {
     pub socket: Arc<WebUpgradeSocket>,
     pub head: Vec<u8>,
 }
+
+/// Downstream half of one upgrade waterfall step. Calling it delegates to the
+/// next listener and finally the registered protocol handler; not calling it
+/// means the current listener owns the socket, exactly as the oracle waterfall.
+pub type WebUpgradeNext =
+    Arc<dyn Fn(WebUpgradeInvocation) -> BoxedWebFuture<()> + Send + Sync + 'static>;
+
+/// One admitted-upgrade listener in oracle `webserver/upgrade` order. The
+/// listener may own the socket itself or invoke the supplied next delegate,
+/// including performing cleanup after that delegate completes.
+pub type WebUpgradeHook =
+    Arc<dyn Fn(WebUpgradeInvocation, WebUpgradeNext) -> BoxedWebFuture<()> + Send + Sync + 'static>;
 
 /// One exact-path HTTP upgrade registration. The handler owns protocol
 /// negotiation and the byte stream after dispatch, exactly as the oracle's
@@ -584,11 +697,19 @@ struct Tables {
     /// resource answers only GET/HEAD. The fallback seat's marker key is the
     /// empty path it is stored under.
     handler_routes: HashSet<(WebRouteKind, String)>,
-    authorize_hooks: Vec<AuthorizeHook>,
-    request_hooks: Vec<WebRequestHook>,
-    entry_url_hooks: Vec<EntryUrlHook>,
-    injection_hooks: Vec<IndexInjectionHook>,
-    index_taps: Vec<AsyncIndexTap>,
+    // Hook rows carry monotonically allocated registration tokens. Disposal
+    // is identity-based, as in the oracle: removing an earlier listener must
+    // never strand a later one because its vector position shifted. The vec
+    // lengths are bounded by live plugin registrations; removal physically
+    // drops the row rather than tombstoning it, so repeated mount/unmount
+    // cycles cannot grow retained memory.
+    next_hook_id: u64,
+    authorize_hooks: Vec<(u64, AuthorizeHook)>,
+    request_hooks: Vec<(u64, WebRequestHook)>,
+    entry_url_hooks: Vec<(u64, EntryUrlHook)>,
+    injection_hooks: Vec<(u64, IndexInjectionHook)>,
+    index_taps: Vec<(u64, AsyncIndexTap)>,
+    upgrade_hooks: Vec<(u64, WebUpgradeHook)>,
 }
 
 /// Registration disposer. Dropping it removes the contribution; `dispose` is
@@ -847,15 +968,19 @@ impl WebServer {
     pub fn on_authorize(&self, hook: AuthorizeHook) -> RegistrationGuard {
         let weak = Arc::downgrade(&self.tables);
         let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
-        tables.authorize_hooks.push(hook.clone());
-        let index = tables.authorize_hooks.len() - 1;
+        let id = tables.next_hook_id;
+        tables.next_hook_id += 1;
+        tables.authorize_hooks.push((id, hook));
         drop(tables);
         RegistrationGuard::new(move || {
             if let Some(tables) = weak.upgrade()
                 && let Ok(mut tables) = tables.lock()
-                && index < tables.authorize_hooks.len()
+                && let Some(at) = tables
+                    .authorize_hooks
+                    .iter()
+                    .position(|(candidate, _)| *candidate == id)
             {
-                tables.authorize_hooks.remove(index);
+                tables.authorize_hooks.remove(at);
             }
         })
     }
@@ -865,15 +990,19 @@ impl WebServer {
     pub fn on_request(&self, hook: WebRequestHook) -> RegistrationGuard {
         let weak = Arc::downgrade(&self.tables);
         let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
-        tables.request_hooks.push(hook.clone());
-        let index = tables.request_hooks.len() - 1;
+        let id = tables.next_hook_id;
+        tables.next_hook_id += 1;
+        tables.request_hooks.push((id, hook));
         drop(tables);
         RegistrationGuard::new(move || {
             if let Some(tables) = weak.upgrade()
                 && let Ok(mut tables) = tables.lock()
-                && index < tables.request_hooks.len()
+                && let Some(at) = tables
+                    .request_hooks
+                    .iter()
+                    .position(|(candidate, _)| *candidate == id)
             {
-                tables.request_hooks.remove(index);
+                tables.request_hooks.remove(at);
             }
         })
     }
@@ -882,15 +1011,42 @@ impl WebServer {
     pub fn on_entry_url(&self, hook: EntryUrlHook) -> RegistrationGuard {
         let weak = Arc::downgrade(&self.tables);
         let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
-        tables.entry_url_hooks.push(hook.clone());
-        let index = tables.entry_url_hooks.len() - 1;
+        let id = tables.next_hook_id;
+        tables.next_hook_id += 1;
+        tables.entry_url_hooks.push((id, hook));
         drop(tables);
         RegistrationGuard::new(move || {
             if let Some(tables) = weak.upgrade()
                 && let Ok(mut tables) = tables.lock()
-                && index < tables.entry_url_hooks.len()
+                && let Some(at) = tables
+                    .entry_url_hooks
+                    .iter()
+                    .position(|(candidate, _)| *candidate == id)
             {
-                tables.entry_url_hooks.remove(index);
+                tables.entry_url_hooks.remove(at);
+            }
+        })
+    }
+
+    /// Add an admitted-upgrade waterfall listener. Listeners run in
+    /// registration order before the matched protocol handler; each disposer
+    /// removes only its own registration.
+    pub fn on_upgrade(&self, hook: WebUpgradeHook) -> RegistrationGuard {
+        let weak = Arc::downgrade(&self.tables);
+        let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
+        let id = tables.next_hook_id;
+        tables.next_hook_id += 1;
+        tables.upgrade_hooks.push((id, hook));
+        drop(tables);
+        RegistrationGuard::new(move || {
+            if let Some(tables) = weak.upgrade()
+                && let Ok(mut tables) = tables.lock()
+                && let Some(at) = tables
+                    .upgrade_hooks
+                    .iter()
+                    .position(|(candidate, _)| *candidate == id)
+            {
+                tables.upgrade_hooks.remove(at);
             }
         })
     }
@@ -899,15 +1055,19 @@ impl WebServer {
     pub fn on_index_inject(&self, hook: IndexInjectionHook) -> RegistrationGuard {
         let weak = Arc::downgrade(&self.tables);
         let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
-        tables.injection_hooks.push(hook.clone());
-        let index = tables.injection_hooks.len() - 1;
+        let id = tables.next_hook_id;
+        tables.next_hook_id += 1;
+        tables.injection_hooks.push((id, hook));
         drop(tables);
         RegistrationGuard::new(move || {
             if let Some(tables) = weak.upgrade()
                 && let Ok(mut tables) = tables.lock()
-                && index < tables.injection_hooks.len()
+                && let Some(at) = tables
+                    .injection_hooks
+                    .iter()
+                    .position(|(candidate, _)| *candidate == id)
             {
-                tables.injection_hooks.remove(index);
+                tables.injection_hooks.remove(at);
             }
         })
     }
@@ -930,15 +1090,19 @@ impl WebServer {
     pub fn tap_index_async(&self, tap: AsyncIndexTap) -> RegistrationGuard {
         let weak = Arc::downgrade(&self.tables);
         let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
-        tables.index_taps.push(tap.clone());
-        let index = tables.index_taps.len() - 1;
+        let id = tables.next_hook_id;
+        tables.next_hook_id += 1;
+        tables.index_taps.push((id, tap));
         drop(tables);
         RegistrationGuard::new(move || {
             if let Some(tables) = weak.upgrade()
                 && let Ok(mut tables) = tables.lock()
-                && index < tables.index_taps.len()
+                && let Some(at) = tables
+                    .index_taps
+                    .iter()
+                    .position(|(candidate, _)| *candidate == id)
             {
-                tables.index_taps.remove(index);
+                tables.index_taps.remove(at);
             }
         })
     }
@@ -969,7 +1133,7 @@ impl WebServer {
             .clone();
         let mut admission = hooks
             .iter()
-            .find_map(|hook| hook(request, policy))
+            .find_map(|(_, hook)| hook(request, policy))
             .unwrap_or_else(|| match policy {
                 WebAuthPolicy::Anonymous => WebAdmission::allow(None),
                 WebAuthPolicy::Required | WebAuthPolicy::Deny => WebAdmission::deny(503),
@@ -1029,6 +1193,19 @@ impl WebServer {
         let Some(responder) = self.responder_for(&pathname) else {
             return Ok(WebResponse::empty(404));
         };
+        // Oracle `readResource` answers only resource-owned responders. A
+        // matched raw handler — including a handler occupying the fallback
+        // seat — is 404 to an in-process read even though HTTP dispatch can
+        // still reach that handler.
+        if self
+            .tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .handler_routes
+            .contains(&(responder.kind, responder.path.clone()))
+        {
+            return Ok(WebResponse::empty(404));
+        }
         let auth_request = WebAuthRequest {
             headers: request.headers.clone(),
             method: Some(request.method.clone()),
@@ -1062,7 +1239,7 @@ impl WebServer {
             .expect("webserver route mutex poisoned")
             .request_hooks
             .clone();
-        for hook in request_hooks {
+        for (_, hook) in request_hooks {
             if let Some(response) = hook(request.clone()).await {
                 return response;
             }
@@ -1109,6 +1286,37 @@ impl WebServer {
         }
     }
 
+    /// Dispatch one admitted upgrade through the oracle waterfall and then
+    /// its registered protocol handler. The composed chain is per dispatch and
+    /// dropped when the socket operation settles; retained memory remains the
+    /// bounded live-listener table rather than one chain per connection.
+    pub async fn dispatch_upgrade(
+        &self,
+        route: Arc<WebUpgradeRoute>,
+        invocation: WebUpgradeInvocation,
+    ) {
+        let hooks = self
+            .tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .upgrade_hooks
+            .clone();
+        let handler = route.handler.clone();
+        let mut next: WebUpgradeNext = Arc::new(move |invocation| {
+            let handler = handler.clone();
+            Box::pin(async move { handler(invocation).await })
+        });
+        for (_, hook) in hooks.into_iter().rev() {
+            let downstream = next.clone();
+            next = Arc::new(move |invocation| {
+                let hook = hook.clone();
+                let downstream = downstream.clone();
+                Box::pin(async move { hook(invocation, downstream).await })
+            });
+        }
+        next(invocation).await;
+    }
+
     /// Collect browser entry URLs contributed by host integrations.
     pub fn collect_entry_urls(&self, base_url: &str) -> Vec<WebEntryUrl> {
         let hooks = self
@@ -1118,7 +1326,7 @@ impl WebServer {
             .entry_url_hooks
             .clone();
         let mut entries = Vec::new();
-        for hook in hooks {
+        for (_, hook) in hooks {
             hook(base_url, &mut entries);
         }
         entries
@@ -1133,7 +1341,7 @@ impl WebServer {
             .injection_hooks
             .clone();
         let mut table = Vec::new();
-        for hook in hooks {
+        for (_, hook) in hooks {
             hook(&mut table, peer);
         }
         table
@@ -1149,7 +1357,7 @@ impl WebServer {
             .index_taps
             .clone();
         let mut out = html.to_owned();
-        for tap in taps {
+        for (_, tap) in taps {
             out = tap(out).await?;
         }
         Ok(out)
@@ -1274,6 +1482,8 @@ mod tests {
             headers: vec![],
             body: vec![],
             signal: None,
+            remote_addr: None,
+            local_addr: None,
         };
         assert_eq!(
             server
@@ -1299,5 +1509,243 @@ mod tests {
                 .body,
             b"fallback"
         );
+    }
+
+    #[tokio::test]
+    async fn read_resource_never_answers_handler_owned_paths() {
+        let server = WebServer::new(config()).unwrap();
+        let anonymous = WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous);
+        let handler_body = resource(|_, _| async { WebResponse::new(200, b"handler".to_vec()) });
+        let fallback_body = resource(|_, _| async { WebResponse::new(200, b"fallback".to_vec()) });
+        let _route = server
+            .register_handler_resource(WebResourceRoute {
+                kind: WebRouteKind::Exact,
+                path: "/raw".into(),
+                resource: handler_body,
+                auth: anonymous.clone(),
+            })
+            .unwrap();
+        let _fallback = server
+            .register_fallback_handler(fallback_body, anonymous)
+            .unwrap();
+        let peer = WebPeer {
+            id: "reader".into(),
+            signal: CancellationToken::new(),
+        };
+        let read = |url: &str| WebResourceRequest {
+            method: "GET".into(),
+            url: url.into(),
+            headers: vec![],
+            body: vec![],
+            signal: None,
+            remote_addr: None,
+            local_addr: None,
+        };
+        assert_eq!(
+            server
+                .read_resource(read("http://x/raw"), peer.clone())
+                .await
+                .unwrap()
+                .status,
+            404
+        );
+        assert_eq!(
+            server
+                .read_resource(read("http://x/elsewhere"), peer)
+                .await
+                .unwrap()
+                .status,
+            404
+        );
+    }
+
+    #[tokio::test]
+    async fn upgrade_waterfall_wraps_the_protocol_handler_and_can_own_the_socket() {
+        let server = WebServer::new(config()).unwrap();
+        let events = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+        let handler_events = events.clone();
+        let _route_guard = server
+            .register_upgrade(WebUpgradeRoute {
+                path: "/mux".into(),
+                auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+                handler: Arc::new(move |_| {
+                    let events = handler_events.clone();
+                    Box::pin(async move {
+                        events
+                            .lock()
+                            .expect("upgrade events mutex poisoned")
+                            .push("handler");
+                    })
+                }),
+            })
+            .unwrap();
+        let route = server.upgrade_route("/mux").expect("registered upgrade");
+        let hook_events = events.clone();
+        let middleware = server.on_upgrade(Arc::new(move |invocation, next| {
+            let events = hook_events.clone();
+            Box::pin(async move {
+                events
+                    .lock()
+                    .expect("upgrade events mutex poisoned")
+                    .push("before");
+                next(invocation).await;
+                events
+                    .lock()
+                    .expect("upgrade events mutex poisoned")
+                    .push("after");
+            })
+        }));
+
+        let invocation =
+            |server_pair: &(WebUpgradeSocketIo, Arc<WebUpgradeSocket>)| WebUpgradeInvocation {
+                request: WebAuthRequest {
+                    headers: vec![],
+                    method: Some("GET".into()),
+                    url: "http://x/mux".into(),
+                    transport: WebTransport::Upgrade,
+                    signal: None,
+                    socket_destroyed: false,
+                },
+                peer: None,
+                socket: server_pair.1.clone(),
+                head: vec![],
+            };
+        let pair = web_upgrade_socket_pair();
+        server
+            .dispatch_upgrade(route.clone(), invocation(&pair))
+            .await;
+        assert_eq!(
+            *events.lock().expect("upgrade events mutex poisoned"),
+            vec!["before", "handler", "after"]
+        );
+
+        // A later listener that does not delegate owns the exchange: the
+        // protocol handler never runs, while the earlier listener still
+        // completes its after-next cleanup exactly as the oracle waterfall does.
+        let _veto = server.on_upgrade(Arc::new(|_invocation, _next| Box::pin(async {})));
+        events
+            .lock()
+            .expect("upgrade events mutex poisoned")
+            .clear();
+        let pair = web_upgrade_socket_pair();
+        server.dispatch_upgrade(route, invocation(&pair)).await;
+        assert_eq!(
+            *events.lock().expect("upgrade events mutex poisoned"),
+            vec!["before", "after"]
+        );
+        middleware.dispose();
+    }
+
+    #[tokio::test]
+    async fn listener_disposers_remove_their_own_hook_after_earlier_disposal() {
+        let server = WebServer::new(config()).unwrap();
+        let peer = WebPeer {
+            id: "peer".into(),
+            signal: CancellationToken::new(),
+        };
+
+        // Entry-url listeners are synchronous and make the positional-disposal
+        // defect directly observable. Oracle disposers are identity based and
+        // valid in any order.
+        let first_entry = server.on_entry_url(Arc::new(|_, entries| {
+            entries.push(WebEntryUrl {
+                label: "first".into(),
+                url: "http://first".into(),
+                open: false,
+            });
+        }));
+        let second_entry = server.on_entry_url(Arc::new(|_, entries| {
+            entries.push(WebEntryUrl {
+                label: "second".into(),
+                url: "http://second".into(),
+                open: false,
+            });
+        }));
+        first_entry.dispose();
+        second_entry.dispose();
+        assert!(server.collect_entry_urls("http://x").is_empty());
+
+        // The same independent-registration rule applies to asynchronous raw
+        // index taps: disposal of the earlier tap must not strand the later one.
+        let first_tap = server.tap_index(Arc::new(|html| format!("{html}<!--first-->")));
+        let second_tap = server.tap_index(Arc::new(|html| format!("{html}<!--second-->")));
+        first_tap.dispose();
+        second_tap.dispose();
+        assert_eq!(server.apply_index_taps("index").await.unwrap(), "index");
+
+        // Authorization listeners are a bail chain. Once both registrations are
+        // disposed a required route must fall back to the oracle's 503 denial,
+        // not retain the later listener because its vector index shifted.
+        let auth_peer = peer.clone();
+        let first_auth = server.on_authorize(Arc::new(move |_, _| {
+            Some(WebAdmission::allow(Some(auth_peer.clone())))
+        }));
+        let second_auth_peer = peer.clone();
+        let second_auth = server.on_authorize(Arc::new(move |_, _| {
+            Some(WebAdmission::allow(Some(second_auth_peer.clone())))
+        }));
+        first_auth.dispose();
+        second_auth.dispose();
+        let auth_request = WebAuthRequest {
+            headers: vec![],
+            method: Some("GET".into()),
+            url: "http://x/".into(),
+            transport: WebTransport::Http,
+            signal: None,
+            socket_destroyed: false,
+        };
+        assert!(matches!(
+            server.authorize(&auth_request, &WebAuthenticationRule::default()),
+            WebAdmission::Deny { status: 503 }
+        ));
+
+        // Request listeners delegate by returning None. Both disposals must
+        // restore ordinary route dispatch rather than leaving the later veto.
+        let first_request = server.on_request(Arc::new(|_| Box::pin(async { None })));
+        let second_request = server.on_request(Arc::new(|_| {
+            Box::pin(async { Some(WebResponse::empty(409)) })
+        }));
+        first_request.dispose();
+        second_request.dispose();
+        let response = server
+            .serve_http(WebResourceRequest {
+                method: "GET".into(),
+                url: "http://x/missing".into(),
+                headers: vec![],
+                body: vec![],
+                signal: None,
+                remote_addr: None,
+                local_addr: None,
+            })
+            .await;
+        assert_eq!(response.status, 404);
+    }
+
+    #[tokio::test]
+    async fn upgrade_socket_pause_is_transport_backpressure_and_error_wakes_reader() {
+        let (io, socket) = web_upgrade_socket_pair();
+        io.inbound.send(b"held".to_vec()).await.unwrap();
+        socket.pause_read();
+        let paused_socket = socket.clone();
+        let mut paused_read = tokio::spawn(async move {
+            paused_socket.wait_read_resumed().await;
+            paused_socket.read().await
+        });
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(20), &mut paused_read)
+                .await
+                .is_err(),
+            "paused transport read consumed bytes without flow-control demand"
+        );
+        socket.resume_read();
+        assert_eq!(paused_read.await.unwrap().unwrap(), Some(b"held".to_vec()));
+
+        let (io, socket) = web_upgrade_socket_pair();
+        let control = socket.transport_control();
+        socket.pause_read();
+        control.fail("peer reset".into());
+        drop(io.inbound);
+        socket.wait_read_resumed().await;
+        assert_eq!(socket.read().await.unwrap_err(), "peer reset");
     }
 }

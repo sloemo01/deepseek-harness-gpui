@@ -30,6 +30,7 @@ pub struct AppearanceRow {
     _runtime_observation: ThemeRuntimeObservation,
     locale: String,
     writable: bool,
+    single_column: bool,
     focus: FocusHandle,
 }
 
@@ -45,6 +46,7 @@ impl AppearanceRow {
             _runtime_observation: runtime_observation,
             locale: locale.into(),
             writable: false,
+            single_column: false,
             focus: cx.focus_handle().tab_stop(true),
         }
     }
@@ -75,13 +77,41 @@ impl Render for AppearanceRow {
         let snapshot = self.runtime.snapshot();
         let locale = self.locale.clone();
         let writable = self.writable;
+        let weak = cx.weak_entity();
         div()
+            .relative()
+            .w_full()
+            .min_w_0()
             .flex()
             .flex_col()
             .gap(px(8.0))
             .py(px(16.0))
             .border_b(px(0.5))
             .border_color(palette.alias_border_l2)
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .h(px(1.0))
+                    .opacity(0.0)
+                    .on_children_prepainted(move |bounds, window, cx| {
+                        let Some(bounds) = bounds.first() else {
+                            return;
+                        };
+                        let single_column = bounds.size.width <= px(359.0);
+                        let weak = weak.clone();
+                        window.defer(cx, move |_, cx| {
+                            let _ = weak.update(cx, |row, cx| {
+                                if row.single_column != single_column {
+                                    row.single_column = single_column;
+                                    cx.notify();
+                                }
+                            });
+                        });
+                    })
+                    .child(div().size_full()),
+            )
             .child(
                 div()
                     .text_size(px(14.0))
@@ -91,8 +121,8 @@ impl Render for AppearanceRow {
             )
             .child(
                 div()
-                    .flex()
-                    .flex_wrap()
+                    .grid()
+                    .grid_cols(if self.single_column { 1 } else { 3 })
                     .gap(px(8.0))
                     .children(
                         [
@@ -108,15 +138,17 @@ impl Render for AppearanceRow {
                         .map(|(preference, label_key, glyph)| {
                             let selected = snapshot.preference == preference;
                             div()
+                                .debug_selector(|| {
+                                    format!("appearance-{}", preference.as_str()).into()
+                                })
                                 .id(gpui::SharedString::from(format!(
                                     "appearance-{}",
                                     preference.as_str()
                                 )))
                                 .track_focus(&self.focus)
                                 .focus_ring(cx)
-                                .flex_1()
-                                .flex_basis(px(180.0))
-                                .px(px(32.0))
+                                .min_w_0()
+                                .px(px(12.0))
                                 .py(px(20.0))
                                 .rounded(px(dsh_ui_prelude::metrics::radius::XL))
                                 .border(px(0.5))

@@ -97,6 +97,16 @@ impl JsWebUpgradeSocketSink for MirroredUpgradeSocketSink {
     async fn destroy(&self) -> Result<(), String> {
         self.socket.destroy().await
     }
+
+    async fn pause(&self) -> Result<(), String> {
+        self.socket.pause_read();
+        Ok(())
+    }
+
+    async fn resume(&self) -> Result<(), String> {
+        self.socket.resume_read();
+        Ok(())
+    }
 }
 
 impl JsWebRouteMirror for WebServerRouteMirror {
@@ -122,6 +132,8 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                     headers: request.headers,
                     body_base64,
                     peer: peer_projection(&peer),
+                    remote_addr: request.remote_addr,
+                    local_addr: request.local_addr,
                 };
                 match bridge.invoke_web_route(&callback_id, wire).await {
                     Ok(response) => {
@@ -228,8 +240,9 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                 let forward_id = socket_id.clone();
                 tokio::spawn(async move {
                     loop {
+                        forward_socket.wait_read_resumed().await;
                         match forward_socket.read().await {
-                            Some(chunk) => {
+                            Ok(Some(chunk)) => {
                                 let encoded =
                                     base64::engine::general_purpose::STANDARD.encode(chunk);
                                 if forward_bridge
@@ -241,19 +254,34 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                                     .await
                                     .is_err()
                                 {
+                                    forward_bridge.detach_web_upgrade_socket(&forward_id);
+                                    forward_socket.mark_destroyed();
                                     break;
                                 }
                             }
-                            None => {
+                            Ok(None) => {
+                                // Peer EOF is the oracle Duplex readable half-close only.
+                                // The write sink stays attached until the worker ends or
+                                // destroys its side; bytes may legitimately continue outward.
                                 let _ = forward_bridge
-                                    .push_web_upgrade_socket_event(&forward_id, "close", None)
+                                    .push_web_upgrade_socket_event(&forward_id, "end", None)
                                     .await;
+                                break;
+                            }
+                            Err(error) => {
+                                let _ = forward_bridge
+                                    .push_web_upgrade_socket_event(
+                                        &forward_id,
+                                        "error",
+                                        Some(error),
+                                    )
+                                    .await;
+                                forward_bridge.detach_web_upgrade_socket(&forward_id);
+                                forward_socket.mark_destroyed();
                                 break;
                             }
                         }
                     }
-                    forward_bridge.detach_web_upgrade_socket(&forward_id);
-                    forward_socket.mark_destroyed();
                 });
 
                 let head_base64 = if invocation.head.is_empty() {
@@ -352,7 +380,8 @@ mod tests {
     use super::*;
     use crate::units::u007c::server::{
         WebAuthRequest, WebCompression, WebPeer, WebResourceRequest, WebServerConfig,
-        WebServerError,
+        WebServerError, WebTransport, WebUpgradeInvocation, WebUpgradeSocketCommand,
+        WebUpgradeSocketIo, web_upgrade_socket_pair,
     };
     use dsh_cordis::js_bridge::{
         JS_WEB_ROUTE_MIRROR_SERVICE_KEY, JsBridgePlugin, JsBridgeProvider, JsPluginSpec,
@@ -401,6 +430,10 @@ mod tests {
             // itself; its presence is what the worker's capture-projection
             // installation and the inject gate consume.
             ctx.provide("webServer", self.server.clone())?;
+            // The production composition also owns a connection service. Only
+            // its presence crosses this fixture scope; the worker installs the
+            // oracle-shaped projection used by legacy admission fences.
+            ctx.provide("connection", Arc::new(0_u8))?;
             let mirror: Arc<dyn JsWebRouteMirror> = self.mirror.clone();
             ctx.provide(
                 JS_WEB_ROUTE_MIRROR_SERVICE_KEY,
@@ -417,6 +450,8 @@ mod tests {
             headers: vec![("host".into(), "127.0.0.1".into())],
             body: body.to_vec(),
             signal: None,
+            remote_addr: None,
+            local_addr: None,
         }
     }
 
@@ -427,7 +462,7 @@ mod tests {
             dir.join("hub.mjs"),
             r#"
 export const name = 'hub-fixture';
-export const inject = ['webServer'];
+export const inject = ['webServer', 'connection'];
 export function apply(ctx) {
   ctx.effect(() => {
     const disposers = [];
@@ -461,6 +496,29 @@ export function apply(ctx) {
     }));
     disposers.push(ctx.webServer.register({
       kind: 'exact',
+      path: '/hub/submit-events',
+      auth: 'anonymous',
+      handler: async (request, response) => {
+        const chunks = [];
+        let body = '';
+        await new Promise((resolve, reject) => {
+          request.on('data', (chunk) => {
+            chunks.push(chunk);
+            body += chunk;
+          });
+          request.on('end', resolve);
+          request.on('error', reject);
+        });
+        response.writeHead(202, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({
+          method: request.method,
+          echo: body,
+          eventEcho: Buffer.concat(chunks).toString('utf8'),
+        }));
+      },
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
       path: '/hub/pocket-rpc',
       auth: 'anonymous',
       handler: async (request, response) => {
@@ -472,6 +530,34 @@ export function apply(ctx) {
         response.writeHead(wire.status, Object.fromEntries(wire.headers.entries()));
         for await (const chunk of wire.body) response.write(chunk);
         response.end();
+      },
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
+      path: '/hub/connection-shape',
+      auth: 'anonymous',
+      resource: async () => new Response(JSON.stringify({
+        requestRejection: typeof ctx.connection.requestRejection,
+      }), { headers: { 'content-type': 'application/json' } }),
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
+      path: '/hub/oversize',
+      auth: 'anonymous',
+      handler: async (request, response) => {
+        try {
+          for await (const chunk of request) {
+            response.writeHead(413, { 'content-type': 'application/json' });
+            response.end(JSON.stringify({ error: 'too large' }));
+            request.destroy();
+            return;
+          }
+          response.writeHead(200, { 'content-type': 'application/json' });
+          response.end(JSON.stringify({ error: 'unreachable' }));
+        } catch (error) {
+          response.writeHead(500, { 'content-type': 'application/json' });
+          response.end(JSON.stringify({ error: String(error?.message ?? error) }));
+        }
       },
     }));
     disposers.push(ctx.webServer.register({
@@ -505,12 +591,13 @@ export function apply(ctx) {
             })
             .await
             .unwrap();
+        runtime.mount(&ConnectionPresence).await.unwrap();
 
         let spec = JsPluginSpec::new("hub-fixture", "./hub.mjs")
             .with_base_url(dir.to_string_lossy().into_owned());
         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
 
-        assert_eq!(mirror.mirrored_count(), 6);
+        assert_eq!(mirror.mirrored_count(), 7);
 
         // Exact resource route: the oracle JS closure computes the response.
         let response = server
@@ -545,6 +632,27 @@ export function apply(ctx) {
         assert_eq!(body["method"], "POST");
         assert_eq!(body["echo"], "payload-bytes");
 
+        // A handler that rejects a request while reading may destroy the
+        // oracle node request after ending the response. The rejection already
+        // committed must remain the wire answer, exactly as modlens's oversized
+        // paste and config payload branches require.
+        let response = server
+            .serve_http(read("POST", "http://x/hub/oversize", b"payload"))
+            .await;
+        assert_eq!(response.status, 413);
+        assert_eq!(response.body, br#"{"error":"too large"}"#);
+
+        // Event-based body readers are the same oracle stream surface: the
+        // buffered request emits data and end instead of hanging the route.
+        let response = server
+            .serve_http(read("POST", "http://x/hub/submit-events", b"event-payload"))
+            .await;
+        assert_eq!(response.status, 202);
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(body["method"], "POST");
+        assert_eq!(body["echo"], "event-payload");
+        assert_eq!(body["eventEcho"], "event-payload");
+
         // Byte chunks written through a raw handler keep their binary value.
         // dsh-pocket's reverse RPC route reaches this path because Fetch
         // response streams yield Uint8Array chunks rather than strings.
@@ -559,6 +667,17 @@ export function apply(ctx) {
         assert_eq!(body["rpcId"], "probe");
         assert_eq!(body["result"]["ok"], true);
         assert_eq!(body["result"]["value"]["proxyRunning"], true);
+
+        // The connection projection exposes exactly the oracle service
+        // surface. HostConnectionService has no requestRejection helper, so
+        // pocket-style plugins take their oracle loopback fallback rather
+        // than a bridge-only peer shortcut.
+        let response = server
+            .serve_http(read("GET", "http://x/hub/connection-shape", &[]))
+            .await;
+        assert_eq!(response.status, 200);
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(body["requestRejection"], "undefined");
 
         // An omitted auth rule is the oracle default 'required'; with no
         // authorization listener composed, admission is unavailable.
@@ -596,7 +715,7 @@ export function apply(ctx) {
             dir.join("hub-fallback.mjs"),
             r#"
 export const name = 'hub-fallback-fixture';
-export const inject = ['webServer'];
+export const inject = ['webServer', 'connection'];
 export function apply(ctx) {
   ctx.webServer.registerFallback({
     auth: 'anonymous',
@@ -613,6 +732,17 @@ export function apply(ctx) {
     auth: 'required',
     handler: (_request, response, peer) => {
       response.end('raw-members-only:' + (peer?.id ?? 'missing-peer') + ':' + String(peer?.signal?.aborted));
+    },
+  });
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/hub/member-fence',
+    auth: 'required',
+    handler: (request, response) => {
+      const check = ctx.get('connection')?.requestRejection;
+      const cloned = { headers: request.headers };
+      const state = typeof check !== 'function' ? 'missing' : check(cloned) === undefined ? 'admitted' : 'rejected';
+      response.end('fence:' + state);
     },
   });
 }
@@ -655,7 +785,7 @@ export function apply(ctx) {
             .with_base_url(dir.to_string_lossy().into_owned());
         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
 
-        assert_eq!(mirror.mirrored_count(), 3);
+        assert_eq!(mirror.mirrored_count(), 4);
 
         // Required policy admitted with a live peer reaches the JS closure.
         let response = server
@@ -672,6 +802,15 @@ export function apply(ctx) {
             .await;
         assert_eq!(response.status, 200);
         assert_eq!(response.body, b"raw-members-only:peer-fixture:false");
+
+        // Admission provenance survives the legacy plugin fence idiom that
+        // re-presents the admitted request as a ConnectionTrustRequest-shaped
+        // `{ headers }` object before re-checking it.
+        let response = server
+            .serve_http(read("GET", "http://x/hub/member-fence", &[]))
+            .await;
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"fence:admitted");
 
         // Unmatched paths reach the fallback seat's JS resource.
         let response = server
@@ -876,6 +1015,183 @@ export function apply(ctx) {
 
         runtime.shutdown().await;
     }
+
+    fn start_upgrade(
+        server: &Arc<WebServer>,
+        path: &str,
+        headers: Vec<(String, String)>,
+        head: Vec<u8>,
+    ) -> (WebUpgradeSocketIo, tokio::task::JoinHandle<()>) {
+        let route = server
+            .upgrade_route(path)
+            .expect("upgrade route registered");
+        let (io, socket) = web_upgrade_socket_pair();
+        let invocation = WebUpgradeInvocation {
+            request: WebAuthRequest {
+                headers,
+                method: Some("GET".into()),
+                url: format!("http://x{path}"),
+                transport: WebTransport::Upgrade,
+                signal: None,
+                socket_destroyed: false,
+            },
+            peer: None,
+            socket,
+            head,
+        };
+        (io, tokio::spawn((route.handler)(invocation)))
+    }
+
+    async fn expect_socket_write(
+        outbound: &mut tokio::sync::mpsc::Receiver<WebUpgradeSocketCommand>,
+        expected: &[u8],
+    ) {
+        let command = tokio::time::timeout(std::time::Duration::from_secs(3), outbound.recv())
+            .await
+            .expect("timed out waiting for upgrade socket write")
+            .expect("upgrade socket command channel closed");
+        match command {
+            WebUpgradeSocketCommand::Write(bytes) => assert_eq!(bytes, expected),
+            other => panic!("expected socket write, got {other:?}"),
+        }
+    }
+
+    async fn expect_socket_end(
+        outbound: &mut tokio::sync::mpsc::Receiver<WebUpgradeSocketCommand>,
+    ) {
+        let command = tokio::time::timeout(std::time::Duration::from_secs(3), outbound.recv())
+            .await
+            .expect("timed out waiting for upgrade socket end")
+            .expect("upgrade socket command channel closed");
+        assert!(
+            matches!(command, WebUpgradeSocketCommand::End),
+            "expected socket end, got {command:?}"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn mirrored_upgrade_socket_streams_full_duplex_bytes_through_node_duplex() {
+        let dir = temp_dir("upgrade-duplex");
+        std::fs::write(
+            dir.join("upgrade-duplex.mjs"),
+            r#"
+import { PassThrough } from 'node:stream';
+export const name = 'upgrade-duplex-fixture';
+export const inject = ['webServer'];
+export function apply(ctx) {
+  ctx.webServer.registerUpgrade({
+    path: '/hub/pipe', auth: 'anonymous',
+    handler: (req, socket) => {
+      const upstream = new PassThrough();
+      socket.pipe(upstream).pipe(socket);
+    },
+  });
+  ctx.webServer.registerUpgrade({
+    path: '/hub/half-close', auth: 'anonymous',
+    handler: (req, socket) => {
+      socket.once('end', () => {
+        socket.write(Buffer.from([0xfe, 0x00, 0x61]));
+        socket.end();
+      });
+      socket.resume();
+    },
+  });
+  ctx.webServer.registerUpgrade({
+    path: '/hub/unshift', auth: 'anonymous',
+    handler: (req, socket, head) => {
+      socket.unshift(head);
+      socket.on('data', (chunk) => socket.write(chunk));
+      socket.resume();
+    },
+  });
+  ctx.webServer.registerUpgrade({
+    path: '/hub/wslike', auth: 'anonymous',
+    handler: (req, socket) => {
+      socket.setTimeout(0);
+      socket.setNoDelay();
+      socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+      socket.on('data', (chunk) => socket.write(chunk));
+      socket.resume();
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let mirror = WebServerRouteMirror::new(server.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("upgrade-duplex-fixture", "./upgrade-duplex.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
+
+        // Inspector-style proxying: the real Node pipe implementation carries
+        // bytes in both directions without the former unsupported-pipe throw.
+        let (io, pipe_handler) = start_upgrade(&server, "/hub/pipe", vec![], vec![]);
+        let mut outbound = io.outbound;
+        io.inbound.send(b"pipe-alpha".to_vec()).await.unwrap();
+        expect_socket_write(&mut outbound, b"pipe-alpha").await;
+        drop(io.inbound);
+        expect_socket_end(&mut outbound).await;
+        pipe_handler.await.unwrap();
+
+        // Peer EOF half-closes only the readable side. The oracle Duplex can
+        // still write a final reply and then end its writable side.
+        let (io, half_handler) = start_upgrade(&server, "/hub/half-close", vec![], vec![]);
+        let mut outbound = io.outbound;
+        drop(io.inbound);
+        expect_socket_write(&mut outbound, &[0xfe, 0x00, 0x61]).await;
+        expect_socket_end(&mut outbound).await;
+        half_handler.await.unwrap();
+
+        // ws-style head requeueing uses Node's real unshift/push machinery and
+        // preserves exact binary bytes through the echo path.
+        let (io, unshift_handler) =
+            start_upgrade(&server, "/hub/unshift", vec![], vec![0x00, 0xff, 0x62]);
+        let mut outbound = io.outbound;
+        expect_socket_write(&mut outbound, &[0x00, 0xff, 0x62]).await;
+        drop(io.inbound);
+        unshift_handler.await.unwrap();
+
+        // A ws-like handler emits the oracle's duplicate HTTP response head.
+        // The worker consumes that negotiation artifact but forwards following
+        // protocol bytes exactly, which is what the real ws handleUpgrade path
+        // requires when hyper owns the outer 101 response.
+        let (io, wslike_handler) = start_upgrade(
+            &server,
+            "/hub/wslike",
+            vec![("upgrade".into(), "websocket".into())],
+            vec![],
+        );
+        let mut outbound = io.outbound;
+        io.inbound
+            .send(vec![0x81, 0x03, b'w', b's', b'!'])
+            .await
+            .unwrap();
+        expect_socket_write(&mut outbound, &[0x81, 0x03, b'w', b's', b'!']).await;
+        drop(io.inbound);
+        wslike_handler.await.unwrap();
+
+        runtime.shutdown().await;
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn post_activation_web_registration_reaches_native_tables() {
         let dir = temp_dir("dynamic");

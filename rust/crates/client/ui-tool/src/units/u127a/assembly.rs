@@ -6,13 +6,14 @@
 
 use dsh_ui_prelude::gpui::{AnyElement, App, Window, div, prelude::*};
 
+use crate::units::u127a::ask::{AskQuestionInputs, ask_question_row_model};
 use crate::units::u127a::cards::{
     diff_card_model, image_card_model, read_card_model, search_card_model, terminal_card_model,
     web_card_model, web_fetch_href,
 };
 use crate::units::u127a::details::details_card_model;
 use crate::units::u127a::render::{ToolRowActions, ToolRowRenderModel, tool_row};
-use crate::units::u127a::row::tool_row_model;
+use crate::units::u127a::row::{ToolRowState, tool_row_model};
 use crate::units::u127a::types::{ToolCallBlock, TranslateFn, tr};
 
 /// Assemble the complete generic/specialized row input for one recorded block.
@@ -68,10 +69,26 @@ pub fn assemble_tool_row(
     } else {
         None
     };
-    let summary = details
+    let ask = (tool_name == "ask_user_question"
+        && (base.state == ToolRowState::Running || block.is_result()))
+    .then(|| {
+        ask_question_row_model(
+            block.call_id(),
+            tool_name,
+            block,
+            &AskQuestionInputs::default(),
+            t,
+        )
+    });
+    let summary = ask
         .as_ref()
-        .and_then(|details| details.summary.clone())
-        .unwrap_or(base.summary);
+        .map(|ask| ask.summary.clone())
+        .unwrap_or_else(|| {
+            details
+                .as_ref()
+                .and_then(|details| details.summary.clone())
+                .unwrap_or(base.summary)
+        });
     ToolRowRenderModel {
         variant: base.variant,
         tool_name: Some(tool_name.to_string()),
@@ -80,7 +97,7 @@ pub fn assemble_tool_row(
         summary_suffix: None,
         body_raw: base.body_raw,
         output: base.output,
-        ask_question: None,
+        ask_question: ask.as_ref().and_then(|ask| ask.transcript.clone()),
         error_summary: base.error_summary,
         terminal,
         diff,
@@ -89,7 +106,7 @@ pub fn assemble_tool_row(
         search,
         web,
         details,
-        state: base.state,
+        state: ask.map_or(base.state, |ask| ask.state),
         file_path: base.file_path,
         file_path_line: None,
         file_targets: base.file_targets,
@@ -152,4 +169,89 @@ pub fn render_tool_call_block(
         t,
         cx,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u127a::ask::AskQuestionCardModel;
+    use crate::units::u127a::types::{
+        RunningPhase, RunningToolCall, ToolArgs, ToolCallHead, ToolContentBlock, ToolResultNode,
+    };
+
+    #[test]
+    fn started_ask_question_shows_waiting_without_replacing_raw_input() {
+        let name = "ask_user_question";
+        let args = r#"{"questions":[{"question":"Which label?"}]}"#;
+        let call = RunningToolCall {
+            phase: RunningPhase::Start,
+            call_id: "ask-1".into(),
+            parent_call_id: None,
+            name: name.into(),
+            args: ToolArgs::streaming(args),
+            args_raw: Some(args.into()),
+            sub_calls: Vec::new(),
+        };
+        let translate = |key: &str, _: &[(&str, String)]| key.to_owned();
+        let started = assemble_tool_row(
+            &ToolCallBlock::Running(call.clone()),
+            name,
+            None,
+            None,
+            "en",
+            true,
+            &translate,
+        );
+        assert_eq!(started.summary, "ask.waiting");
+        assert_eq!(started.body_raw.as_deref(), Some(args));
+
+        let preparing = assemble_tool_row(
+            &ToolCallBlock::Running(RunningToolCall {
+                phase: RunningPhase::Preparing,
+                ..call
+            }),
+            name,
+            None,
+            None,
+            "en",
+            false,
+            &translate,
+        );
+        assert_ne!(preparing.summary, "ask.waiting");
+    }
+
+    #[test]
+    fn settled_ask_question_shows_answer_card() {
+        let name = "ask_user_question";
+        let args = r#"{"questions":[{"id":"choice","question":"Which label?"}]}"#;
+        let content =
+            ToolContentBlock::text(r#"{"answers":[{"id":"choice","selected":["Alpha"]}]}"#);
+        let block = ToolCallBlock::Result(ToolResultNode {
+            kind: "tool-result".into(),
+            seq: 1,
+            time: 1,
+            call_id: "ask-1".into(),
+            parent_call_id: None,
+            name: name.into(),
+            args: ToolArgs::streaming(args),
+            call: Some(ToolCallHead {
+                name: name.into(),
+                args_raw: args.into(),
+            }),
+            call_time: Some(0),
+            content: vec![content],
+            is_error: false,
+            error: None,
+            meta: None,
+            sub_calls: Vec::new(),
+        });
+        let translate = |key: &str, _: &[(&str, String)]| key.to_owned();
+        let row = assemble_tool_row(&block, name, None, None, "en", true, &translate);
+        assert_eq!(row.summary, "ask.answered");
+        let Some(AskQuestionCardModel::Answered { questions, .. }) = row.ask_question else {
+            panic!("expected answered question card");
+        };
+        assert_eq!(questions[0].question, "Which label?");
+        assert_eq!(questions[0].answers, ["Alpha"]);
+    }
 }

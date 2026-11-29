@@ -980,11 +980,17 @@ impl BrowserTranscriptAssembler {
             push_context_match(&mut context.context.matches, conversation_match);
             return;
         }
-        let state = context.context.state.clone();
-        if let Some(state) = state {
-            let mut update_context = context.context.clone();
-            update_context.state = Some(state);
-            context.context.state = Some(assistant::update(&update_context, &conversation_match));
+        if exact.event_type == "assistant/live-chunk" {
+            if let Some(chunk) = exact.stream_chunk() {
+                assistant::apply_chunk(
+                    context.context.state.as_mut().expect("state checked above"),
+                    &chunk,
+                    exact.seq,
+                    exact.time,
+                );
+            }
+        } else {
+            context.context.state = Some(assistant::update(&context.context, &conversation_match));
         }
         push_context_match(&mut context.context.matches, conversation_match);
     }
@@ -1021,10 +1027,7 @@ impl BrowserTranscriptAssembler {
             push_context_match(&mut context.context.matches, conversation_match);
             return;
         }
-        let state = context.context.state.clone().unwrap_or_default();
-        let mut update_context = context.context.clone();
-        update_context.state = Some(state);
-        context.context.state = Some(tool::update(&update_context, &conversation_match));
+        context.context.state = Some(tool::update(&context.context, &conversation_match));
         push_context_match(&mut context.context.matches, conversation_match);
     }
 
@@ -1058,14 +1061,10 @@ impl BrowserTranscriptAssembler {
             push_context_match(&mut context.context.matches, conversation_match);
             return;
         }
-        let state = context
-            .context
-            .state
-            .clone()
-            .unwrap_or_else(|| turn_process::initial_turn_process_state(0));
-        let mut update_context = context.context.clone();
-        update_context.state = Some(state);
-        context.context.state = Some(turn_process::update(&update_context, &conversation_match));
+        turn_process::apply_process_event(
+            context.context.state.as_mut().expect("state checked above"),
+            &conversation_match.event,
+        );
         push_context_match(&mut context.context.matches, conversation_match);
     }
 

@@ -1,6 +1,7 @@
 //! Positional surface pricing: plan/commit pairs with attachment occurrences.
 
 use dsh_llm_llm::units::u085a::{ContentBlock, FileAttachmentRef, Message};
+use dsh_llm_llm::units::u085b::serialize_ts_number;
 use serde::{Deserialize, Serialize};
 
 use super::estimate::{estimate_message, estimate_structural_block};
@@ -161,11 +162,17 @@ pub fn commit_surface_tokens<Node>(nodes: &mut Vec<Node>, plan: SurfaceTokenPlan
 }
 
 /// Public positional token node returned by route pricing.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+///
+/// Route prices are TypeScript `number` arithmetic: integral heuristic values
+/// stay exact, while a provider-declared fractional visual price remains
+/// fractional instead of being truncated. Positional nodes are rebuilt per
+/// measurement and never retained in projection checkpoints.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenSurfaceNode {
     pub seq: SessionSeq,
-    pub tokens: u64,
+    #[serde(serialize_with = "serialize_ts_number")]
+    pub tokens: f64,
     pub heuristic_tokens: u64,
 }
 

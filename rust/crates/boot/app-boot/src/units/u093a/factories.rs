@@ -15,14 +15,20 @@ use dsh_account_deepseek_auth::units::u004a::{
 };
 use dsh_api_session_controller::units::u002::composer::TurnCompositionServices;
 use dsh_bundle_headless::units::u103a::runner::HeadlessTreeWorkService;
-use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};
-use dsh_cordis::{Context, Plugin};
-use dsh_core_agent::LiveAgentRegistry;
+use dsh_client_modules::units::u137b::{
+    BundleRequest, ClientModuleRegistry, boot_injections, release_for_version,
+};
+use dsh_cordis::{
+    Context, Plugin,
+    js_bridge::{JS_BRIDGE_SERVICE_KEY, JsBridge, JsCompatFacade},
+};
+use dsh_core_agent::{Agent, LiveAgentRegistry};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_agent_loop::units::u029a::{
     ConfiguredAgentIdentity, DEFAULT_MAX_PARALLEL_TOOL_CALLS, assert_agent_max_tokens,
     validate_configured_agents,
 };
+use dsh_core_scope::units::u041a::ScopeKey;
 use dsh_core_session::units::u023a::SessionStore;
 use dsh_core_session::{SESSION_FORMAT_VERSION, SessionHeader};
 use dsh_core_system_prompt::units::u042a::{
@@ -32,9 +38,24 @@ use dsh_core_system_prompt::units::u042a::{
         PERSONA_PREFIX_SECTION, PERSONA_SUFFIX_SECTION,
     },
 };
-use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_core_tools::units::u022a::{
+    TOOL_REGISTRATION_SCOPE_SERVICE, ToolRegistration, ToolRegistry,
+};
+use dsh_core_tools::units::u022b::{
+    HarnessError, ToolDefinition, ToolOutputDefinition, ToolRunContext,
+};
 use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
-use dsh_host_webserver::units::u007c::{WebServer, WebServerConfig};
+use dsh_extensions_tool_cordis::units::u101a::{
+    AbortSignal, AgentHandle, CordisInspectFacade, CordisInspectHandle, CordisInspectProviderView,
+    CordisInspectTool, CordisToolsFacade, CordisToolsHandle, HostCordisInspectProviderRegistration,
+    InspectPlatform, InspectQueryFailure, RegistrationDisposer, ToolExecutionContext,
+};
+use dsh_host_webserver::units::u007c::{
+    IndexInjection, IndexInjectionPlacement, WebAuthPolicy, WebAuthenticationRule,
+    WebResourceRoute, WebResponse, WebRouteKind, WebServer, WebServerConfig, resource,
+};
+use dsh_interaction_commands::units::u007c::CommandRuntime;
+use dsh_interaction_commands::units::u007c::js_mirror::CommandRuntimeMirror;
 use dsh_interaction_user_approval::units::u009c::{
     ApprovalConfig, ApprovalPlugin, ApprovalService as UserApprovalService,
     ToolPipelineApprovalService,
@@ -47,7 +68,7 @@ use dsh_llm_llm_pi_ai::units::u084b::plugin::PiAiPlugin;
 use dsh_prelude::{
     anyhow::{Result, anyhow},
     async_trait,
-    serde_json::{self, Value},
+    serde_json::{self, Value, json},
 };
 use dsh_session_session_checkpoint_policy::units::u038a::SessionCheckpointPolicyPlugin;
 use dsh_session_session_projection::integration::{
@@ -194,12 +215,16 @@ impl Plugin for AgentDefaultModelPlugin {
     }
 }
 
-struct PiAiFactory([String; 2]);
+struct PiAiFactory([String; 1]);
 struct DeepSeekAuthFactory;
 struct DeepSeekApiKeyFactory([String; 2]);
 struct DeepSeekAccountFactory([String; 2]);
 
 impl NativeFactory for PiAiFactory {
+    fn supports_live_config(&self) -> bool {
+        true
+    }
+
     fn required_services(&self) -> &[String] {
         &self.0
     }
@@ -283,6 +308,10 @@ struct DeepSeekApiKeyRowConfig {
 }
 
 impl NativeFactory for DeepSeekApiKeyFactory {
+    fn supports_live_config(&self) -> bool {
+        true
+    }
+
     fn required_services(&self) -> &[String] {
         &self.0
     }
@@ -316,6 +345,10 @@ struct DeepSeekAccountRowConfig {
 }
 
 impl NativeFactory for DeepSeekAccountFactory {
+    fn supports_live_config(&self) -> bool {
+        true
+    }
+
     fn required_services(&self) -> &[String] {
         &self.0
     }
@@ -378,18 +411,26 @@ impl Plugin for WebServerPlugin {
 
 /// Native `webApp` projection. The socket owner records its bound port on the
 /// `webServer` service after listen; URL consumers therefore read a live fact
-/// rather than an activation-time guess.
-struct WebAppService {
+/// rather than an activation-time guess. The retained startup config is one
+/// small immutable row value, not a cache; it carries the exact print/open
+/// decisions made by composition for the transport owner.
+pub struct WebAppService {
     server: Arc<WebServer>,
-    public_url: Option<String>,
+    config: dsh_bundle_web_app::units::u099c::WebAppConfig,
 }
 
 impl WebAppService {
-    fn advertised_url(&self) -> std::result::Result<String, String> {
-        if let Some(public_url) = &self.public_url {
+    pub fn advertised_url(&self) -> std::result::Result<String, String> {
+        if let Some(public_url) = &self.config.public_url {
             return Ok(public_url.clone());
         }
         self.server.origin().map_err(|error| error.to_string())
+    }
+
+    /// Effective `web-runtime` row configuration after composition and patch
+    /// evaluation. The clone is bounded by the row's single optional URL.
+    pub fn startup_config(&self) -> dsh_bundle_web_app::units::u099c::WebAppConfig {
+        self.config.clone()
     }
 }
 
@@ -428,7 +469,12 @@ impl Plugin for WebRuntimePlugin {
             "webApp",
             Arc::new(WebAppService {
                 server,
-                public_url: self.config.public_url.clone(),
+                config: dsh_bundle_web_app::units::u099c::WebAppConfig {
+                    open_browser: self.config.open_browser,
+                    print_url: self.config.print_url,
+                    surface_context: self.config.surface_context,
+                    public_url: self.config.public_url.clone(),
+                },
             }),
         )?;
         Ok(())
@@ -471,6 +517,90 @@ impl Plugin for ClientModulesPlugin {
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
         ctx.provide("clientModules", self.registry.clone())?;
+        if let Some(webserver) = ctx.get::<WebServer>("webServer") {
+            let registry = self.registry.clone();
+            let route = WebResourceRoute {
+                kind: WebRouteKind::Prefix,
+                path: dsh_client_modules::units::u137b::PLUGIN_ROUTE.to_owned(),
+                auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+                resource: resource(move |request, _peer| {
+                    let registry = registry.clone();
+                    async move {
+                        let if_none_match = request
+                            .headers
+                            .iter()
+                            .find(|(name, _)| name.eq_ignore_ascii_case("if-none-match"))
+                            .map(|(_, value)| value.clone());
+                        let response = registry
+                            .fetch_bundle(&BundleRequest {
+                                method: request.method,
+                                url: request.url,
+                                if_none_match,
+                            })
+                            .await;
+                        let mut out = WebResponse::empty(response.status);
+                        for (name, value) in response.headers {
+                            out = out.header(name, value);
+                        }
+                        out.body = response.body.unwrap_or_default();
+                        out
+                    }
+                }),
+            };
+            let route_guard = webserver
+                .register(route)
+                .map_err(|error| anyhow!("{error}"))?;
+            ctx.effect(move || async move {
+                route_guard.dispose();
+            })?;
+
+            let registry = self.registry.clone();
+            let injection_guard = webserver.on_index_inject(Arc::new(move |rows, _peer| {
+                for row in boot_injections(&registry.graph_for(None)) {
+                    let converted = match row.kind.as_str() {
+                        "global" => row
+                            .name
+                            .zip(row.value)
+                            .map(|(name, value)| IndexInjection::Global { name, value }),
+                        "script" => row.text.map(|text| IndexInjection::Script {
+                            placement: if row.placement.as_deref() == Some("body") {
+                                IndexInjectionPlacement::Body
+                            } else {
+                                IndexInjectionPlacement::Head
+                            },
+                            text,
+                        }),
+                        "script-src" => row.src.map(|src| IndexInjection::ScriptSrc {
+                            placement: if row.placement.as_deref() == Some("body") {
+                                IndexInjectionPlacement::Body
+                            } else {
+                                IndexInjectionPlacement::Head
+                            },
+                            src,
+                        }),
+                        "script-preload" => {
+                            row.src.map(|src| IndexInjection::ScriptPreload { src })
+                        }
+                        "style" => row.text.map(|text| IndexInjection::Style { text }),
+                        "html" => row.text.map(|html| IndexInjection::Html {
+                            placement: if row.placement.as_deref() == Some("body") {
+                                IndexInjectionPlacement::Body
+                            } else {
+                                IndexInjectionPlacement::Head
+                            },
+                            html,
+                        }),
+                        _ => None,
+                    };
+                    if let Some(converted) = converted {
+                        rows.push(converted);
+                    }
+                }
+            }));
+            ctx.effect(move || async move {
+                injection_guard.dispose();
+            })?;
+        }
         Ok(())
     }
 }
@@ -595,7 +725,247 @@ impl NativeFactory for ToolCordisFactory {
     }
 
     fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
-        Ok(Arc::new(ToolCordisPlugin::new()))
+        Ok(Arc::new(NativeToolCordisPlugin))
+    }
+}
+
+struct NativeToolCordisPlugin;
+
+#[async_trait]
+impl Plugin for NativeToolCordisPlugin {
+    fn name(&self) -> &'static str {
+        dsh_extensions_tool_cordis::units::u101a::SESSION_PLUGIN_NAME
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let registry = ctx
+            .get::<ToolRegistry>("tools")
+            .ok_or_else(|| anyhow!("tool-cordis requires injected service tools"))?;
+        let scope = ctx
+            .get::<ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE)
+            .as_deref()
+            .copied();
+        let tools = CordisToolsHandle::new(Arc::new(CordisToolRegistry { registry, scope }));
+        let inspect = match ctx.get::<CordisInspectHandle>("cordisInspect") {
+            Some(inspect) => (*inspect).clone(),
+            None => {
+                let bridge = ctx
+                    .get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY)
+                    .ok_or_else(|| {
+                        anyhow!("tool-cordis requires injected service cordisInspect")
+                    })?;
+                let inspect = BridgeCordisInspect {
+                    bridge: bridge.bridge().clone(),
+                    scope,
+                };
+                inspect.list().await?;
+                CordisInspectHandle::new(Arc::new(inspect))
+            }
+        };
+        ToolCordisPlugin::new()
+            .apply_with_services(ctx, &tools, &inspect)
+            .await
+    }
+}
+
+struct BridgeCordisInspect {
+    bridge: Arc<dyn JsBridge>,
+    scope: Option<ScopeKey>,
+}
+
+struct CordisInspectInvocation {
+    bridge: Arc<dyn JsBridge>,
+    id: String,
+    pending: bool,
+}
+
+impl Drop for CordisInspectInvocation {
+    fn drop(&mut self) {
+        if self.pending {
+            let bridge = self.bridge.clone();
+            let id = self.id.clone();
+            if let Ok(runtime) = dsh_prelude::tokio::runtime::Handle::try_current() {
+                runtime.spawn(async move {
+                    if let Err(error) = bridge.abort_invocation(&id, None).await {
+                        dsh_prelude::tracing::debug!(%error, "Cordis inspect cancellation failed");
+                    }
+                });
+            }
+        }
+    }
+}
+
+fn inspect_bridge_failure(error: impl std::fmt::Display) -> InspectQueryFailure {
+    InspectQueryFailure::new(error.to_string(), Some("INSPECT_FAILED".into()))
+}
+
+impl BridgeCordisInspect {
+    async fn invoke(&self, request: Value) -> Result<Value, InspectQueryFailure> {
+        let mut invocation = CordisInspectInvocation {
+            bridge: self.bridge.clone(),
+            id: dsh_prelude::uuid::Uuid::new_v4().to_string(),
+            pending: request["kind"] == "query",
+        };
+        let result = self
+            .bridge
+            .invoke_cordis_inspect(&invocation.id, request)
+            .await
+            .map_err(inspect_bridge_failure)?;
+        invocation.pending = false;
+        if let Some(error) = result.get("error") {
+            return Err(InspectQueryFailure {
+                message: error["message"]
+                    .as_str()
+                    .unwrap_or("Cordis inspection failed")
+                    .to_owned(),
+                code: error["code"].as_str().map(str::to_owned),
+                name: error["name"].as_str().map(str::to_owned),
+            });
+        }
+        result
+            .get("data")
+            .cloned()
+            .ok_or_else(|| inspect_bridge_failure("missing Cordis inspection result"))
+    }
+}
+
+#[async_trait]
+impl CordisInspectFacade for BridgeCordisInspect {
+    fn register(
+        &self,
+        _: HostCordisInspectProviderRegistration,
+    ) -> Result<Box<dyn RegistrationDisposer>, String> {
+        Err("Cordis inspect providers are owned by the Host worker".into())
+    }
+
+    async fn list(&self) -> Result<Vec<CordisInspectProviderView>, InspectQueryFailure> {
+        serde_json::from_value(self.invoke(json!({"kind": "list"})).await?)
+            .map_err(inspect_bridge_failure)
+    }
+
+    async fn query(
+        &self,
+        platform: InspectPlatform,
+        provider: &str,
+        method: &str,
+        input: Option<Value>,
+        agent: AgentHandle,
+        signal: AbortSignal,
+    ) -> Result<Value, InspectQueryFailure> {
+        if signal.is_aborted() {
+            return Err(InspectQueryFailure::new(
+                "Cordis inspection aborted",
+                Some("TOOL_ABORTED".into()),
+            ));
+        }
+        let agent = agent
+            .downcast_ref::<Agent>()
+            .ok_or_else(|| inspect_bridge_failure("Cordis inspection requires a native Agent"))?;
+        let mut request = json!({
+            "kind": "query",
+            "platform": platform,
+            "provider": provider,
+            "method": method,
+            "agent": { "id": agent.id().as_str(), "routingKey": self.scope.map(ScopeKey::id) },
+        });
+        if let Some(input) = input {
+            request["input"] = input;
+        }
+        self.invoke(request).await
+    }
+}
+
+struct CordisToolRegistry {
+    registry: Arc<ToolRegistry>,
+    scope: Option<ScopeKey>,
+}
+
+struct CordisToolRegistration(ToolRegistration);
+
+impl RegistrationDisposer for CordisToolRegistration {
+    fn dispose(self: Box<Self>) {
+        drop(self.0);
+    }
+}
+
+impl CordisToolsFacade for CordisToolRegistry {
+    fn register_cordis_inspect(
+        &self,
+        tool: CordisInspectTool,
+    ) -> std::result::Result<Box<dyn RegistrationDisposer>, String> {
+        let schema = tool.schema();
+        let execute = tool.clone();
+        let render = tool.clone();
+        let definition = Arc::new(ToolDefinition {
+            name: schema.name.to_owned(),
+            description: schema.description.to_owned(),
+            parameters: schema
+                .parameters
+                .as_object()
+                .expect("tool parameter object")
+                .clone(),
+            defer_loading: None,
+            timeout_ms: None,
+            output: ToolOutputDefinition {
+                schema: tool.output_schema(),
+                render: Arc::new(move |args, value| {
+                    serde_json::from_value(Value::Array(render.render_output(args, value))).map_err(
+                        |error| {
+                            HarnessError::named(
+                                "HarnessError",
+                                error.to_string(),
+                                "CORDIS_INSPECT_OUTPUT",
+                            )
+                        },
+                    )
+                }),
+                presentation_meta: None,
+            },
+            execute: Arc::new(move |args, exec: ToolRunContext| {
+                let tool = execute.clone();
+                Box::pin(async move {
+                    let caller = exec.signal();
+                    let signal = AbortSignal::new();
+                    let context = ToolExecutionContext {
+                        agent: exec.agent.map(|agent| agent as AgentHandle),
+                        signal: signal.clone(),
+                    };
+                    dsh_prelude::tokio::select! {
+                        biased;
+                        _ = caller.wait() => {
+                            signal.abort();
+                            Err(caller.reason().unwrap_or_else(|| HarnessError::named(
+                                "AbortError", "tool call aborted", dsh_core_tools::units::u022b::TOOL_ABORTED,
+                            )))
+                        }
+                        result = tool.execute(&args, context) => result.map_err(|error| {
+                            HarnessError::named(
+                                "HarnessError", error.to_string(), error.harness_code().unwrap_or("CORDIS_INSPECT_FAILED"),
+                            )
+                        }),
+                    }
+                })
+            }),
+            project_content: None,
+            finalize_content: None,
+            is_concurrency_safe: Some(Arc::new(move |args| tool.is_concurrency_safe(args))),
+            present_call: None,
+            present_result: None,
+        });
+        let registration = match self.scope {
+            Some(scope) => self.registry.register_scoped(scope, definition),
+            None => self.registry.register(definition),
+        }
+        .map_err(|error| error.message)?;
+        Ok(Box::new(CordisToolRegistration(registration)))
+    }
+
+    fn schemas(&self, agent: &AgentHandle) -> Value {
+        let scope = agent
+            .downcast_ref::<Agent>()
+            .map(Agent::scope_key)
+            .or(self.scope);
+        serde_json::to_value(self.registry.schemas(scope)).expect("tool schemas serialize")
     }
 }
 
@@ -855,9 +1225,7 @@ impl NativeFactory for SystemPromptFactory {
     }
 }
 
-struct ToolsPlugin {
-    registry: Arc<ToolRegistry>,
-}
+struct ToolsPlugin;
 
 #[async_trait]
 impl Plugin for ToolsPlugin {
@@ -866,8 +1234,57 @@ impl Plugin for ToolsPlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
-        ctx.provide("tools", self.registry.clone())?;
+        let prompt = ctx
+            .get::<SystemPrompt>("systemPrompt")
+            .ok_or_else(|| anyhow!("tools requires the systemPrompt service"))?;
+        let registry = ToolRegistry::with_scope_graph(prompt.scope_graph());
+        ctx.provide("tools", Arc::new(registry.clone()))?;
+        // Captured legacy-JS tool registrations commit into this exact native
+        // registry, just as the oracle's `ctx.tools.register` commits inside
+        // plugin apply. The mirror owns no per-invocation state after settlement.
+        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
+            dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new(registry);
+        ctx.provide(
+            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+        )?;
         Ok(())
+    }
+}
+
+struct CommandsPlugin {
+    runtime: Arc<CommandRuntime>,
+}
+
+#[async_trait]
+impl Plugin for CommandsPlugin {
+    fn name(&self) -> &'static str {
+        "commands"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        ctx.provide("commands", self.runtime.clone())?;
+        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+            CommandRuntimeMirror::new(self.runtime.clone());
+        ctx.provide(
+            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+        )?;
+        Ok(())
+    }
+}
+
+struct CommandsFactory;
+
+impl NativeFactory for CommandsFactory {
+    fn required_services(&self) -> &[String] {
+        &[]
+    }
+
+    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+        Ok(Arc::new(CommandsPlugin {
+            runtime: Arc::new(CommandRuntime::new()),
+        }))
     }
 }
 
@@ -921,9 +1338,7 @@ impl NativeFactory for ToolsFactory {
     }
 
     fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
-        Ok(Arc::new(ToolsPlugin {
-            registry: Arc::new(ToolRegistry::new()),
-        }))
+        Ok(Arc::new(ToolsPlugin))
     }
 }
 
@@ -1139,6 +1554,12 @@ impl Plugin for SubagentPlugin {
             .ok_or_else(|| anyhow!("subagent: missing required service systemPrompt"))?;
         let composition = TurnCompositionServices::nvidia_nim_smoke(tools.clone())
             .with_system_prompt(system_prompt);
+        let composition = match ctx.get::<dsh_cordis::js_bridge::JsCompatFacade>(
+            dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
+        ) {
+            Some(facade) => composition.with_js_bridge(facade.bridge().clone()),
+            None => composition,
+        };
         let service = NativeSubagentService::new(
             (*agents).clone(),
             persistence.as_ref().clone(),
@@ -1277,6 +1698,7 @@ pub fn register_core_factories(registry: &mut Registry) {
         "@deepseek-ai/dsh-system-prompt",
         Arc::new(SystemPromptFactory(["sessionProjections".into()])),
     );
+    registry.register_default("@deepseek-ai/dsh-commands", Arc::new(CommandsFactory));
     registry.register_default(
         "@deepseek-ai/dsh-tools",
         Arc::new(ToolsFactory(["systemPrompt".into()])),
@@ -1314,7 +1736,7 @@ pub fn register_core_factories(registry: &mut Registry) {
     );
     registry.register_default(
         "@deepseek-ai/dsh-llm-pi-ai",
-        Arc::new(PiAiFactory(["llm".into(), "authorization".into()])),
+        Arc::new(PiAiFactory(["llm".into()])),
     );
     registry.register_default(
         "@deepseek-ai/dsh-deepseek-auth",
@@ -1378,6 +1800,10 @@ pub fn register_core_factories(registry: &mut Registry) {
     registry.register_default(
         "@deepseek-ai/dsh-web-app",
         Arc::new(WebRuntimeFactory(["webServer".into()])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-client-remote-connection",
+        Arc::new(super::remote_connection::RemoteConnectionFactory::new()),
     );
     registry.register_default(
         "@deepseek-ai/dsh-client-modules",
@@ -1446,6 +1872,11 @@ mod tests {
                 }
             }),
             json!({
+                "id": "remote-connection",
+                "name": "@deepseek-ai/dsh-client-remote-connection",
+                "config": { "pollIntervalMs": 750 }
+            }),
+            json!({
                 "id": "modules",
                 "name": "@deepseek-ai/dsh-client-modules"
             }),
@@ -1488,6 +1919,7 @@ mod tests {
             &[
                 "webserver".into(),
                 "web-runtime".into(),
+                "remote-connection".into(),
                 "modules".into(),
                 "connection".into(),
                 "credentials-local".into(),
@@ -1514,10 +1946,35 @@ mod tests {
                 .any(|row| row == "authentication-token")
         );
         assert!(booted.runtime.has("connection.authentication"));
+        let web_app = booted
+            .runtime
+            .get::<WebAppService>("webApp")
+            .expect("webApp service mounted");
+        let startup_config = web_app.startup_config();
+        assert!(!startup_config.open_browser);
+        assert!(!startup_config.print_url);
+        assert!(startup_config.surface_context);
+        assert_eq!(startup_config.public_url, None);
         let webserver = booted
             .runtime
             .get::<WebServer>("webServer")
             .expect("webServer service mounted");
+        webserver.set_listened_port(3081);
+        let remote = booted
+            .runtime
+            .get::<super::super::RemoteConnectionService>("remoteConnection")
+            .expect("remoteConnection service mounted");
+        let status = remote
+            .status(None)
+            .expect("deployment is available after bind");
+        assert_eq!(status["url"], "http://127.0.0.1:3081/");
+        assert_eq!(status["availability"], "unreachable-host");
+        assert_eq!(status["ticket"], "none");
+        assert_eq!(status["pollIntervalMs"], 750);
+        assert_eq!(
+            remote.pairing_requests(),
+            json!({"requests": [], "pollIntervalMs": 2000})
+        );
         let guard = webserver
             .register(dsh_host_webserver::units::u007c::WebResourceRoute {
                 kind: dsh_host_webserver::units::u007c::WebRouteKind::Exact,
@@ -1537,6 +1994,8 @@ mod tests {
                 headers: vec![("host".into(), "127.0.0.1:3080".into())],
                 body: Vec::new(),
                 signal: None,
+                remote_addr: None,
+                local_addr: None,
             })
             .await;
         assert_eq!(response.status, 401);
@@ -1547,6 +2006,8 @@ mod tests {
                 headers: vec![("host".into(), "127.0.0.1:3080".into())],
                 body: Vec::new(),
                 signal: None,
+                remote_addr: None,
+                local_addr: None,
             })
             .await;
         assert_eq!(connect.status, 401);

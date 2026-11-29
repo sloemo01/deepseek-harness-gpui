@@ -416,6 +416,161 @@ fn decode(target: &FsTarget, verb: &str, bytes: Vec<u8>, sample: usize) -> FsRes
     Ok(text)
 }
 
+/// Oracle `writeIoError`: inside the atomic-write seam every permission
+/// refusal is `FS_PERMISSION_DENIED` and every other I/O failure — including
+/// `ENOENT` from a concurrently removed parent — is `FS_IO_ERROR` carrying the
+/// underlying message. Diagnostics always use the `write` verb because the
+/// oracle's `writeFileAtomic` owns them for both writes and edits.
+fn write_io_error(display: &Path, error: io::Error) -> FsError {
+    if error.kind() == io::ErrorKind::PermissionDenied {
+        FsError::at(
+            FsErrorCode::PermissionDenied,
+            "write",
+            display,
+            "permission denied",
+        )
+    } else {
+        FsError::at(FsErrorCode::IoError, "write", display, &error.to_string())
+    }
+}
+
+fn not_observed_at(display: &Path) -> FsError {
+    FsError::new(
+        FsErrorCode::NotObserved,
+        format!(
+            "cannot overwrite existing \"{}\" without reading it first",
+            display.display()
+        ),
+    )
+}
+
+/// Oracle staging creation: a private sibling directory hardened to `0o700`
+/// after creation (creation modes are umask-masked, so the oracle chmods
+/// explicitly). `tempfile` cleans the directory up recursively on drop, which
+/// is the oracle's failure-path staging removal; residue after a committed
+/// write cannot turn the write into a failure.
+fn create_staging_dir(parent: &Path) -> io::Result<tempfile::TempDir> {
+    let dir = tempfile::tempdir_in(parent)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(dir)
+}
+
+/// Oracle `throwGuardedCreateFailure`: link errno values vary by platform and
+/// filesystem, so any no-clobber publication failure inspects the target
+/// entry before choosing a diagnostic. An existing non-file entry is
+/// `FS_NOT_REGULAR_FILE`; an existing file (or an `AlreadyExists` errno whose
+/// entry vanished before the inspection) is the blind-overwrite refusal
+/// `FS_NOT_OBSERVED`; an inspection failure other than absence is
+/// `FS_IO_ERROR`; anything else rethrows as the oracle's generic write error.
+fn guarded_create_error(display: &Path, key: &Path, error: io::Error) -> FsError {
+    match fs::symlink_metadata(key) {
+        Ok(existing) => {
+            if !existing.is_file() {
+                FsError::at(
+                    FsErrorCode::NotRegularFile,
+                    "write",
+                    display,
+                    "not a regular file",
+                )
+            } else {
+                not_observed_at(display)
+            }
+        }
+        Err(inspect)
+            if matches!(
+                inspect.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+            ) =>
+        {
+            if error.kind() == io::ErrorKind::AlreadyExists {
+                not_observed_at(display)
+            } else {
+                write_io_error(display, error)
+            }
+        }
+        Err(inspect) => FsError::at(FsErrorCode::IoError, "write", display, &inspect.to_string()),
+    }
+}
+
+/// Oracle `writeFileAtomic`: stage the full content in an owner-only private
+/// sibling directory (dir `0o700`, file `0o600` — both chmodded explicitly
+/// because creation modes are umask-masked), fsync, apply the destination
+/// mode masked to `0o777` (setuid/setgid/sticky bits never survive an oracle
+/// write), then atomically publish by rename, or by no-clobber hard link for
+/// a guarded create. The original target is never partially written: a
+/// failure before publication leaves it byte-identical and removes the
+/// staging tree through `tempfile` RAII. `mode` is `None` for a new file,
+/// which keeps the owner-only `0o600` default.
+pub(crate) fn write_file_atomic(
+    key: &Path,
+    display: &Path,
+    content: &str,
+    #[cfg_attr(not(unix), allow(unused_variables))] mode: Option<u32>,
+    create_if_absent: bool,
+) -> FsResult<()> {
+    let parent = key.parent().ok_or_else(|| {
+        FsError::at(
+            FsErrorCode::NotRegularFile,
+            "write",
+            display,
+            "not a regular file",
+        )
+    })?;
+    fs::create_dir_all(parent).map_err(|error| write_io_error(display, error))?;
+    let staging_dir = create_staging_dir(parent).map_err(|error| write_io_error(display, error))?;
+    let mut staging = tempfile::NamedTempFile::new_in(staging_dir.path())
+        .map_err(|error| write_io_error(display, error))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        staging
+            .as_file()
+            .set_permissions(fs::Permissions::from_mode(0o600))
+            .map_err(|error| write_io_error(display, error))?;
+    }
+    staging
+        .write_all(content.as_bytes())
+        .map_err(|error| write_io_error(display, error))?;
+    staging
+        .as_file()
+        .sync_all()
+        .map_err(|error| write_io_error(display, error))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Some(mode) = mode {
+            staging
+                .as_file()
+                .set_permissions(fs::Permissions::from_mode(mode & 0o777))
+                .map_err(|error| write_io_error(display, error))?;
+        }
+    }
+    if create_if_absent {
+        staging
+            .persist_noclobber(key)
+            .map_err(|error| guarded_create_error(display, key, error.error))?;
+    } else {
+        staging
+            .persist(key)
+            .map_err(|error| write_io_error(display, error.error))?;
+    }
+    Ok(())
+}
+
+/// Existing-file mode bits for publication, mirroring the oracle's probe
+/// `mode & 0o777` source. The mask itself is applied at chmod time inside
+/// [`write_file_atomic`]; extraction here keeps the raw permission bits so
+/// the non-unix path stays a no-op.
+#[cfg(unix)]
+fn mode_bits(metadata: &Metadata) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    metadata.permissions().mode()
+}
+
 fn publish(
     target: &FsTarget,
     text: &str,
@@ -423,66 +578,42 @@ fn publish(
     intent: Option<WriteIntent<'_>>,
     verb: &str,
 ) -> FsResult<FsVersion> {
-    let from_io = |error| FsError::from_io(verb, &target.display_path, error);
-    let parent = target
-        .key
-        .parent()
-        .ok_or_else(|| not_regular(target, verb))?;
-    fs::create_dir_all(parent).map_err(from_io)?;
-    let staging_dir = tempfile::tempdir_in(parent).map_err(from_io)?;
-    let mut staging = tempfile::NamedTempFile::new_in(staging_dir.path()).map_err(from_io)?;
-    staging.write_all(text.as_bytes()).map_err(from_io)?;
-    staging.as_file().sync_all().map_err(from_io)?;
-    if let Some(metadata) = existing {
-        staging
-            .as_file()
-            .set_permissions(metadata.permissions())
-            .map_err(from_io)?;
+    if let Some(WriteIntent::ReplaceIfVersion(expected)) = intent {
+        let actual =
+            probe(fs::metadata(&target.key), verb, &target.display_path)?.ok_or_else(|| {
+                stale(
+                    target,
+                    verb,
+                    if verb == "write" {
+                        "file no longer exists"
+                    } else {
+                        "file changed since it was read"
+                    },
+                )
+            })?;
+        if &version(&actual) != expected {
+            return Err(stale(target, verb, "file changed since it was read"));
+        }
     }
-    let committed = match intent {
-        Some(WriteIntent::CreateIfAbsent) => {
-            staging.persist_noclobber(&target.key).map_err(|error| {
-                if error.error.kind() == io::ErrorKind::AlreadyExists {
-                    not_observed(target)
-                } else {
-                    from_io(error.error)
-                }
-            })?
-        }
-        other => {
-            if let Some(WriteIntent::ReplaceIfVersion(expected)) = other {
-                let actual = probe(fs::metadata(&target.key), verb, &target.display_path)?
-                    .ok_or_else(|| {
-                        stale(
-                            target,
-                            verb,
-                            if verb == "write" {
-                                "file no longer exists"
-                            } else {
-                                "file changed since it was read"
-                            },
-                        )
-                    })?;
-                if &version(&actual) != expected {
-                    return Err(stale(target, verb, "file changed since it was read"));
-                }
-            }
-            staging
-                .persist(&target.key)
-                .map_err(|error| from_io(error.error))?
-        }
-    };
-    committed
-        .metadata()
-        .map(|metadata| version(&metadata))
-        .map_err(|error| {
-            FsError::at(
-                FsErrorCode::IoError,
-                verb,
-                &target.display_path,
-                &format!("file was published, but its version could not be read: {error}"),
-            )
-        })
+    #[cfg(unix)]
+    let mode = existing.map(mode_bits);
+    #[cfg(not(unix))]
+    let mode: Option<u32> = None;
+    write_file_atomic(
+        &target.key,
+        &target.display_path,
+        text,
+        mode,
+        matches!(intent, Some(WriteIntent::CreateIfAbsent)),
+    )?;
+    // Oracle `versionAfterWrite`: the published version comes from a fresh
+    // post-write probe, falling back to the `missing:` sentinel when a
+    // concurrent unlink beats the stat.
+    let after = probe(fs::metadata(&target.key), "write", &target.display_path)?;
+    Ok(after.map_or_else(
+        || FsVersion(format!("missing:{}", target.key.display())),
+        |metadata| version(&metadata),
+    ))
 }
 
 #[cfg(test)]
@@ -546,6 +677,197 @@ mod tests {
             .unwrap();
         assert_eq!(replaced.before.as_deref(), Some("dog\ndog\n"));
         assert!(!replaced.created);
+    }
+
+    #[cfg(unix)]
+    fn mode_of(path: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path).unwrap().permissions().mode() & 0o7777
+    }
+
+    /// Oracle atomicity/backup semantics: a failed write must leave the target
+    /// and directory exactly as they were — no partial target, no staging
+    /// residue — and surface the typed permission failure.
+    #[cfg(unix)]
+    #[test]
+    fn failed_write_leaves_no_target_or_staging_residue() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let subdir = root.path().join("locked");
+        fs::create_dir(&subdir).unwrap();
+        fs::set_permissions(&subdir, fs::Permissions::from_mode(0o555)).unwrap();
+        let local = LocalFileSystem::new(root.path(), 64).unwrap();
+        let target = local.resolve(Path::new("locked/file.txt")).unwrap();
+        let error = local.write_text(&target, "content", None).unwrap_err();
+        fs::set_permissions(&subdir, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(error.code, FsErrorCode::PermissionDenied);
+        assert!(!target.key.exists(), "no partial target may survive");
+        let residue: Vec<_> = fs::read_dir(&subdir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert!(residue.is_empty(), "staging residue leaked: {residue:?}");
+    }
+
+    /// Oracle failure atomicity for overwrites: a publication failure never
+    /// destroys or truncates the pre-write content.
+    #[cfg(unix)]
+    #[test]
+    fn failed_overwrite_preserves_original_content() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let subdir = root.path().join("locked");
+        fs::create_dir(&subdir).unwrap();
+        let local = LocalFileSystem::new(root.path(), 64).unwrap();
+        let target = local.resolve(Path::new("locked/file.txt")).unwrap();
+        local
+            .write_text(&target, "original", Some(WriteIntent::CreateIfAbsent))
+            .unwrap();
+        // Remove write permission from the directory: staging creation fails
+        // before publication, and the original must remain byte-identical.
+        fs::set_permissions(&subdir, fs::Permissions::from_mode(0o555)).unwrap();
+        let error = local.write_text(&target, "replacement", None).unwrap_err();
+        let edit_error = local
+            .edit_text(
+                &target,
+                EditRequest {
+                    old: "original",
+                    new: "replaced",
+                    replace_all: false,
+                },
+                None,
+            )
+            .unwrap_err();
+        fs::set_permissions(&subdir, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(error.code, FsErrorCode::PermissionDenied);
+        assert_eq!(edit_error.code, FsErrorCode::PermissionDenied);
+        assert_eq!(fs::read_to_string(&target.key).unwrap(), "original");
+    }
+
+    /// Oracle permissions preservation: a new file is owner-only (0o600); an
+    /// overwrite preserves the existing mode masked to 0o777 — setuid/sticky
+    /// bits do not survive oracle writes.
+    #[cfg(unix)]
+    #[test]
+    fn write_modes_match_oracle_masking() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let local = LocalFileSystem::new(root.path(), 64).unwrap();
+        let target = local.resolve(Path::new("file")).unwrap();
+        local
+            .write_text(&target, "one", Some(WriteIntent::CreateIfAbsent))
+            .unwrap();
+        assert_eq!(mode_of(&target.key), 0o600, "new files are owner-only");
+        fs::set_permissions(&target.key, fs::Permissions::from_mode(0o640)).unwrap();
+        local.write_text(&target, "two", None).unwrap();
+        assert_eq!(mode_of(&target.key), 0o640, "overwrite preserves the mode");
+        fs::set_permissions(&target.key, fs::Permissions::from_mode(0o4755)).unwrap();
+        local.write_text(&target, "three", None).unwrap();
+        assert_eq!(
+            mode_of(&target.key),
+            0o755,
+            "oracle masks modes to 0o777: setuid does not survive a write"
+        );
+    }
+
+    /// Edit writes carry the same mode preservation as full writes.
+    #[cfg(unix)]
+    #[test]
+    fn edit_preserves_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let local = LocalFileSystem::new(root.path(), 64).unwrap();
+        let target = local.resolve(Path::new("file")).unwrap();
+        local
+            .write_text(&target, "alpha", Some(WriteIntent::CreateIfAbsent))
+            .unwrap();
+        fs::set_permissions(&target.key, fs::Permissions::from_mode(0o754)).unwrap();
+        local
+            .edit_text(
+                &target,
+                EditRequest {
+                    old: "alpha",
+                    new: "beta",
+                    replace_all: false,
+                },
+                None,
+            )
+            .unwrap();
+        assert_eq!(mode_of(&target.key), 0o754);
+    }
+
+    /// Oracle symlink semantics: writing through a symlink updates the target
+    /// file and never replaces the link itself; the version guard observes the
+    /// canonical identity shared by both paths.
+    #[cfg(unix)]
+    #[test]
+    fn write_through_symlink_updates_target_preserving_link() {
+        let root = tempfile::tempdir().unwrap();
+        let local = LocalFileSystem::new(root.path(), 64).unwrap();
+        let real = local.resolve(Path::new("real.txt")).unwrap();
+        local
+            .write_text(&real, "target", Some(WriteIntent::CreateIfAbsent))
+            .unwrap();
+        std::os::unix::fs::symlink("real.txt", root.path().join("link.txt")).unwrap();
+        let link = local.resolve(Path::new("link.txt")).unwrap();
+        assert_eq!(link.key, real.key, "canonical identity is shared");
+        local.write_text(&link, "updated", None).unwrap();
+        assert_eq!(fs::read_to_string(&real.key).unwrap(), "updated");
+        assert!(
+            fs::symlink_metadata(root.path().join("link.txt"))
+                .unwrap()
+                .file_type()
+                .is_symlink(),
+            "the link entry itself must survive the write"
+        );
+        // Edits through the link carry the same write-through semantics.
+        local
+            .edit_text(
+                &link,
+                EditRequest {
+                    old: "updated",
+                    new: "edited",
+                    replace_all: false,
+                },
+                None,
+            )
+            .unwrap();
+        assert_eq!(fs::read_to_string(&real.key).unwrap(), "edited");
+        assert!(
+            fs::symlink_metadata(root.path().join("link.txt"))
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+    }
+
+    /// Oracle `createIfAbsent` publication preserves a concurrent creator's
+    /// file: the guarded create rejects and the existing bytes survive.
+    #[cfg(unix)]
+    #[test]
+    fn create_if_absent_never_clobbers() {
+        let root = tempfile::tempdir().unwrap();
+        let local = LocalFileSystem::new(root.path(), 64).unwrap();
+        let target = local.resolve(Path::new("file")).unwrap();
+        fs::write(&target.key, "concurrent").unwrap();
+        let error = local
+            .write_text(&target, "clobber", Some(WriteIntent::CreateIfAbsent))
+            .unwrap_err();
+        assert_eq!(error.code, FsErrorCode::NotObserved);
+        assert_eq!(fs::read_to_string(&target.key).unwrap(), "concurrent");
+    }
+
+    /// Oracle staging hardening: the private staging directory is owner-only
+    /// `0o700` even under a permissive umask, and it lives beside the target.
+    #[cfg(unix)]
+    #[test]
+    fn staging_dir_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let staging = create_staging_dir(root.path()).unwrap();
+        let mode = fs::metadata(staging.path()).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+        assert_eq!(staging.path().parent(), Some(root.path()));
     }
 
     #[test]

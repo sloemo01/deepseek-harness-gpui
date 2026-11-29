@@ -11,3 +11,4 @@ dsh-boot-cmdline = { path = "../../crates/boot/cmdline" }
 dsh-cordis = { path = "../../crates/cordis" }
 dsh-prelude = { path = "../../crates/prelude" }
 tempfile = "3"
+tracing = { workspace = true }

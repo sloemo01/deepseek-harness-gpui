@@ -77,11 +77,24 @@ pub fn fold_working_directory(
 ) -> Option<String> {
     let mut state = header_cwd.map(str::to_string);
     for event in events {
-        if event.type_ == "workspace-root/change" {
-            if let Some(cwd) = event.data.get("cwd").and_then(Value::as_str) {
-                state = Some(cwd.to_string());
-            }
-        }
+        state = apply_working_directory_event(state, &event.type_, &event.data);
     }
     state
+}
+
+/// Apply one durable event to the projection state. Only the Host-owned
+/// `workspace-root/change` discriminant moves the directory; malformed or
+/// foreign payloads are no-ops at this total fold boundary.
+pub fn apply_working_directory_event(
+    state: Option<String>,
+    event_type: &str,
+    data: &Value,
+) -> Option<String> {
+    if event_type != "workspace-root/change" {
+        return state;
+    }
+    data.get("cwd")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .or(state)
 }

@@ -8,83 +8,7 @@ use crate::browser_model::{
     is_built_in_preset, message, preset_display_text, section_rows, selectable_menu_rows,
 };
 
-pub const AGENT_PRESET_BROWSER_CSS: &str = r#"
-.dsh-ap-section{display:flex;flex-direction:column;gap:24px;max-width:720px;color:var(--dsw-alias-label-primary)}
-.dsh-ap-section-header{display:flex;flex-direction:column;gap:4px}
-.dsh-ap-title{margin:0;font-size:16px;font-weight:500;line-height:24px}
-.dsh-ap-intro{margin:0;font-size:14px;color:var(--dsw-alias-label-tertiary);line-height:22px}
-.dsh-ap-error{margin:0;font-size:12px;color:var(--dsw-alias-state-error-primary)}
-.dsh-ap-group{display:flex;flex-direction:column;gap:10px}
-.dsh-ap-group+.dsh-ap-group{margin-top:8px}
-.dsh-ap-group-head{margin:0;font-size:12px;font-weight:500;color:var(--dsw-alias-label-tertiary)}
-.dsh-ap-cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(268px,1fr));gap:12px}
-.dsh-ap-card{border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);display:flex;flex-direction:column;background:var(--dsw-alias-settings-card-fill);transition:border-color .16s,background .16s}
-@media (hover:hover){.dsh-ap-card:hover:not(.dsh-ap-card-active){background:var(--dsw-alias-interactive-bg-hover)}}
-.dsh-ap-card-active{background:var(--dsw-alias-bg-module-platform);border-color:var(--dsw-alias-border-selected)}
-.dsh-ap-card-broken{border-color:var(--dsw-alias-state-error-primary)}
-@media (hover:hover){.dsh-ap-card-broken:hover{border-color:var(--dsw-alias-state-error-primary)}}
-.dsh-ap-broken-badge{border-radius:999px;corner-shape:round;padding:1px 8px;font-size:11px;line-height:17px;white-space:nowrap;font-weight:500;background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-bg-layer-3)}
-.dsh-ap-broken-tip{position:absolute;top:calc(100% + 6px);left:0;z-index:1;width:max-content;max-width:100%;padding:6px 8px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3);font-size:11px;font-weight:400;line-height:1.5;text-align:left;white-space:pre-line;overflow-wrap:anywhere;opacity:0;pointer-events:none;transition:opacity .12s}
-.dsh-ap-card-main:focus-visible .dsh-ap-broken-tip{opacity:1}
-@media (hover:hover){.dsh-ap-broken-badge:hover .dsh-ap-broken-tip{opacity:1}}
-.dsh-ap-card-main[aria-disabled="true"]{cursor:default}
-.dsh-ap-card-main:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}
-.dsh-ap-card-broken-reason{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (hover:none){.dsh-ap-card-broken-reason{position:static;display:block;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal}}
-.dsh-ap-card-main{flex:1;appearance:none;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:12px;padding:14px 16px 12px;border-radius:var(--dsw-radius-xl) var(--dsw-radius-xl) 0 0}
-.dsh-ap-card-main:disabled{cursor:default}
-.dsh-ap-card-head{display:flex;align-items:flex-start;gap:12px;position:relative}
-.dsh-ap-card-identity{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
-.dsh-ap-card-name{min-width:0;font-size:15px;font-weight:600;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsh-ap-tag{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:20px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:500;line-height:17px;white-space:nowrap;border:.5px solid transparent}
-.dsh-ap-tag-solid{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3)}
-.dsh-ap-tag-outline{background:transparent;color:var(--dsw-alias-label-tertiary);border-color:var(--dsw-alias-border-l3)}
-.dsh-ap-card-desc{margin:0;font-size:13px;line-height:1.55;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere}
-@media (pointer:coarse){.dsh-ap-card-desc{-webkit-line-clamp:unset}}
-.dsh-ap-card-id{flex-shrink:0;max-width:35%;font-family:var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:11px;line-height:21px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsh-ap-card-foot{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:2px;padding:6px 10px;border-top:.5px solid var(--dsw-alias-border-l2)}
-.dsh-ap-card-help{display:flex;align-items:center;gap:4px;margin-right:auto}
-.dsh-ap-help-button{appearance:none;border:0;border-radius:var(--dsw-radius-sm);background:transparent;padding:5px 6px;min-height:36px;font:inherit;font-size:12px;font-weight:400;line-height:22px;color:var(--dsw-alias-label-tertiary);cursor:pointer}
-.dsh-ap-help-button:focus-visible{color:var(--dsw-alias-label-primary)}
-@media (hover:hover){.dsh-ap-help-button:hover{color:var(--dsw-alias-label-primary)}}
-.dsh-ap-icon-button{position:relative;appearance:none;border:0;border-radius:var(--dsw-radius-sm);padding:6px;background:none;color:var(--dsw-alias-label-tertiary);cursor:pointer;display:inline-flex;align-items:center}
-@media (hover:hover){.dsh-ap-icon-button:hover{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}}
-.dsh-ap-icon-button:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}
-.dsh-ap-icon-button::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:3px 8px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3);font-size:11px;line-height:17px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
-.dsh-ap-icon-button:focus-visible::after{opacity:1}
-@media (hover:hover){.dsh-ap-icon-button:hover::after{opacity:1}}
-.dsh-ap-dialog-scrim{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-0,#000) 36%,transparent)}
-.dsh-ap-dialog{box-sizing:border-box;width:min(720px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:0 16px 48px rgb(0 0 0 / .28)}
-.dsh-ap-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
-.dsh-ap-dialog-header h2{margin:0;font-size:15px;font-weight:600;line-height:22px}
-.dsh-ap-dialog-close{appearance:none;border:0;border-radius:var(--dsw-radius-sm);padding:5px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;display:inline-flex}
-.dsh-ap-dialog-close:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
-.dsh-ap-viewer-code{margin:12px 16px 16px;padding:12px;max-height:min(60vh,560px);overflow:auto;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-family:var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12.5px;line-height:1.5;white-space:pre;tab-size:2}
-.dsh-ap-creator-button{box-sizing:border-box;align-self:stretch;display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-lg);font:inherit;font-size:14px;line-height:22px;background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}
-@media (hover:hover){.dsh-ap-creator-button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
-.dsh-ap-creator-button:disabled{opacity:.4;cursor:default}
-.dsh-ap-seat-menu-anchor{min-width:54px;max-width:100%}
-.dsh-ap-seat{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:min(100%,240px);min-height:28px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;cursor:pointer}
-.dsh-ap-seat[aria-expanded="true"],.dsh-ap-seat:not(:disabled):hover{background:var(--dsw-alias-interactive-bg-hover)}
-.dsh-ap-seat:disabled{cursor:default;color:var(--dsw-alias-label-quaternary,var(--dsw-alias-label-dimmed))}
-.dsh-ap-seat-icon{flex:none;color:var(--dsw-alias-label-primary)}
-.dsh-ap-seat-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsh-ap-chevron{flex:none;color:var(--dsw-alias-label-caption)}
-.dsh-ap-menu-item{display:flex;flex-direction:column;gap:2px;max-width:280px}
-.dsh-ap-menu-item-name{font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
-.dsh-ap-menu-item-desc{font-size:12px;line-height:16px;color:var(--dsw-alias-label-caption);white-space:normal}
-.dsh-ap-create-copy{display:flex;flex-direction:column;gap:2px;min-width:0;white-space:normal}
-.dsh-ap-create-description{display:-webkit-box;max-height:36px;overflow:hidden;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.dsh-ap-guide-layout{display:flex;flex-direction:column;min-height:0}
-.dsh-ap-guide-header{padding:16px 16px 10px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
-.dsh-ap-guide-title-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.dsh-ap-guide-title{margin:0;font-size:16px;font-weight:600;line-height:24px}
-.dsh-ap-guide-intro{margin:6px 0 0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}
-.dsh-ap-guide-tabs{display:flex;gap:4px;padding:10px 16px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
-.dsh-ap-guide-tab{appearance:none;border:0;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:13px;line-height:20px;padding:5px 9px;cursor:pointer}
-.dsh-ap-guide-tab-active{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dsh-ap-guide-panel{margin:0;padding:14px 16px;overflow:auto;white-space:pre-wrap;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.55;max-height:min(62vh,580px)}
-"#;
+pub const AGENT_PRESET_BROWSER_CSS: &str = include_str!("browser.css");
 
 fn browse_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4.9375 5.90295H11.0625" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M4.9375 9.02991H8.27841" stroke="currentColor"></path><path d="M12.5 1.32617C13.3039 1.32617 14 1.95171 14 2.77637V13.2246C13.9996 14.0489 13.3036 14.6738 12.5 14.6738H3.5C2.69637 14.6738 2.00042 14.0489 2 13.2246V2.77637C2 1.95171 2.69613 1.32617 3.5 1.32617H12.5ZM3.5 2.32617C3.1993 2.32617 3 2.55186 3 2.77637V13.2246C3.00044 13.4489 3.19963 13.6738 3.5 13.6738H12.5C12.8004 13.6738 12.9996 13.4489 13 13.2246V2.77637C13 2.55186 12.8007 2.32617 12.5 2.32617H3.5Z" fill="currentColor"></path></svg> }
@@ -116,6 +40,7 @@ fn AgentPresetCard(
     row: BrowserAgentPresetRow,
     locale: Signal<String>,
     saving: Signal<bool>,
+    read_only: Signal<bool>,
     on_make_default: Callback<String>,
     on_view: Callback<String>,
     guide: RwSignal<Option<(String, String)>>,
@@ -187,7 +112,7 @@ fn AgentPresetCard(
     let broken_for_disabled = broken.clone();
     view! {
         <li data-agent-preset-id=id.clone() class=card_class>
-            <button type="button" class="dsh-ap-card-main" aria-pressed=row.is_default.to_string() disabled=move || row.is_default || (broken_for_disabled.is_none() && saving.get()) aria-disabled=broken.is_some().to_string() aria-label=aria title=selection_action on:click=click_default>
+            <button type="button" class="dsh-ap-card-main" aria-pressed=row.is_default.to_string() disabled=move || row.is_default || read_only.get() || (broken_for_disabled.is_none() && saving.get()) aria-disabled=broken.is_some().to_string() aria-label=aria title=selection_action on:click=click_default>
                 <span class="dsh-ap-card-head">
                     <span class="dsh-ap-card-identity">
                         <span class="dsh-ap-card-name" title=text.name.clone()>{text.name.clone()}</span>
@@ -206,7 +131,7 @@ fn AgentPresetCard(
                         <button type="button" class="dsh-ap-help-button" aria-label=format!("{}: {}", message(&locale.get_untracked(), "howToUse"), text.name.clone()) on:click={let preset=id.clone(); move |_| guide.set(Some((preset.clone(), "usage".to_owned())))}>{move || message(&locale.get(), "howToUse")}</button>
                     </div>
                 })}
-                <button type="button" class="dsh-ap-icon-button" data-tip=move || message(&locale.get(), "view") aria-label=format!("{}: {}", message(&locale.get_untracked(), "view"), text.name.clone()) on:click=click_view>{browse_icon(16)}</button>
+                <button type="button" class="dsh-ap-icon-button" disabled=move || read_only.get() data-tip=move || message(&locale.get(), "view") aria-label=format!("{}: {}", message(&locale.get_untracked(), "view"), text.name.clone()) on:click=click_view>{browse_icon(16)}</button>
             </div>
         </li>
     }
@@ -269,7 +194,9 @@ pub fn AgentPresetSettingsCards(
     on_close_view: Callback<()>,
     #[prop(optional)] on_start_creator: Option<Callback<()>>,
     #[prop(optional)] on_close_settings: Option<Callback<()>>,
+    #[prop(optional)] read_only: Option<Signal<bool>>,
 ) -> impl IntoView {
+    let read_only = Signal::derive(move || read_only.is_some_and(|signal| signal.get()));
     Effect::new(move |_| on_load.run(()));
     let guide = RwSignal::new(None::<(String, String)>);
     let close_view = move |_| on_close_view.run(());
@@ -284,7 +211,7 @@ pub fn AgentPresetSettingsCards(
                 let all_rows = rows.get();
                 let tools = developer_tools.get();
                 let (built_in, custom) = section_rows(&all_rows, tools);
-                let creator = on_start_creator.filter(|_| all_rows.iter().any(|row| row.id == "cordis"));
+                let creator = on_start_creator.filter(|_| !read_only.get() && all_rows.iter().any(|row| row.id == "cordis" && row.broken.is_none()));
                 vec![(true, built_in, None), (false, custom, creator)].into_iter().map(|(system, group_rows, creator)| {
                     if group_rows.is_empty() && creator.is_none() {
                         return view! {}.into_any();
@@ -294,7 +221,7 @@ pub fn AgentPresetSettingsCards(
                             <h3 class="dsh-ap-group-head">{move || message(&locale.get(), if system { "builtInGroup" } else { "customGroup" })}</h3>
                             {(!group_rows.is_empty()).then(|| view! {
                                 <ul class="dsh-ap-cards">
-                                    {group_rows.into_iter().map(|row| view! { <AgentPresetCard row=row locale=locale saving=saving on_make_default=on_make_default on_view=on_view guide=guide/> }).collect_view()}
+                                    {group_rows.into_iter().map(|row| view! { <AgentPresetCard row=row locale=locale saving=saving read_only=read_only on_make_default=on_make_default on_view=on_view guide=guide/> }).collect_view()}
                                 </ul>
                             })}
                             {creator.map(|start| view! {
@@ -314,6 +241,7 @@ pub fn AgentPresetSettingsCards(
                         <section class="dsh-ap-dialog" role="dialog" aria-modal="true" aria-label=format!("{} · {}", message(&locale.get(), "view"), title) on:click=move |event| event.stop_propagation()>
                             <header class="dsh-ap-dialog-header"><h2>{format!("{} · {}", message(&locale.get(), "view"), title)}</h2><button type="button" class="dsh-ap-dialog-close" aria-label=move || message(&locale.get(), "close") on:click=close_view>{close_icon(16)}</button></header>
                             <pre class="dsh-ap-viewer-code">{document.content.clone()}</pre>
+                            <footer class="dsh-ap-viewer-footer"><button type="button" autofocus on:click=close_view>{move || message(&locale.get(), "close")}</button></footer>
                         </section>
                     </div></Portal>
                 }

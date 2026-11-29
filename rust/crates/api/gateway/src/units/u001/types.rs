@@ -297,6 +297,9 @@ pub enum TypertCodec {
     SrcJson,
     /// Generated strict codec.
     Strict(Arc<dyn StrictCodec>),
+    /// A unary method whose business result is JavaScript `undefined`. This
+    /// variant is valid only in result position; the carrier omits `value`.
+    Void,
 }
 
 impl TypertCodec {
@@ -305,6 +308,7 @@ impl TypertCodec {
         match self {
             Self::SrcJson => Ok(value),
             Self::Strict(codec) => codec.parse(value),
+            Self::Void => Err("void result codec cannot decode an input value".to_owned()),
         }
     }
 
@@ -314,6 +318,7 @@ impl TypertCodec {
         match self {
             Self::SrcJson => Ok(value),
             Self::Strict(codec) => codec.parse_uplink(value),
+            Self::Void => Err("void result codec cannot decode an uplink item".to_owned()),
         }
     }
 
@@ -322,6 +327,7 @@ impl TypertCodec {
         match self {
             Self::SrcJson => Ok(value),
             Self::Strict(codec) => codec.encode(value),
+            Self::Void => Err("void result codec cannot encode a present JSON value".to_owned()),
         }
     }
 
@@ -330,13 +336,14 @@ impl TypertCodec {
         match self {
             Self::SrcJson => Ok(value),
             Self::Strict(codec) => codec.decode_output(value),
+            Self::Void => Err("void result codec cannot decode a present JSON value".to_owned()),
         }
     }
 
     /// Strict generated type identity, when present.
     pub fn type_symbol(&self) -> Option<&str> {
         match self {
-            Self::SrcJson => None,
+            Self::SrcJson | Self::Void => None,
             Self::Strict(codec) => Some(codec.type_symbol()),
         }
     }
@@ -344,6 +351,11 @@ impl TypertCodec {
     /// Whether this descriptor came from conservative source reflection.
     pub fn is_src_json(&self) -> bool {
         matches!(self, Self::SrcJson)
+    }
+
+    /// Whether this is a result-only `undefined` codec.
+    pub fn is_void_result(&self) -> bool {
+        matches!(self, Self::Void)
     }
 }
 

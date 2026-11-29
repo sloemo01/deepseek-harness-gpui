@@ -478,6 +478,7 @@ mod tests {
         assert_eq!(
             keys,
             vec![
+                "workingDirectory",
                 "todos",
                 "turnOutline",
                 "sessionStats",
@@ -486,7 +487,9 @@ mod tests {
                 "tokenUsage",
                 "contextPressure",
                 "contextBreakdown",
-                "sessionListMetadata"
+                "sessionListMetadata",
+                "title",
+                "modelSelection"
             ]
         );
     }
@@ -512,6 +515,7 @@ mod tests {
             "timeline",
             "tokenUsage",
             "sessionListMetadata",
+            "modelSelection",
         ] {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
