@@ -2339,6 +2339,7 @@ pub struct BrowserBackend {
     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
     agent_host: LiveAgentHost,
     agent_presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>>,
+    profile_llm: Option<Arc<LlmRuntime>>,
     default_model: AgentModelSelection,
     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
     model_registry: Arc<dyn LlmRegistryFacade>,
@@ -2656,6 +2657,7 @@ impl BrowserBackend {
             api_key_resolver.clone(),
         );
         let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
+        let profile_llm = profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm"));
         let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
             let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
             turn_composition = turn_composition.with_system_prompt(system_prompt);
@@ -2737,6 +2739,7 @@ impl BrowserBackend {
             plugin_manager: SyncMutex::new(plugin_manager),
             agent_host,
             agent_presets: live_presets,
+            profile_llm,
             default_model,
             default_model_service,
             model_registry,
@@ -6091,8 +6094,9 @@ fn finish_dispatcher(
         },
     );
 
+    let settings_llm = llm.clone().or_else(|| backend.profile_llm.clone());
     register_unary(&mut dispatcher, "llm", "listProviders", vec![], {
-        let llm = llm.clone();
+        let llm = settings_llm.clone();
         Arc::new(move |_args, _invocation| {
             let llm = llm.clone();
             Box::pin(async move {
@@ -6107,7 +6111,7 @@ fn finish_dispatcher(
         "listConfigurableProviders",
         vec![],
         {
-            let llm = llm.clone();
+            let llm = settings_llm.clone();
             Arc::new(move |_args, _invocation| {
                 let llm = llm.clone();
                 Box::pin(async move {
@@ -6117,13 +6121,26 @@ fn finish_dispatcher(
             })
         },
     );
+    register_unary(&mut dispatcher, "llm", "listConfiguredModels", vec!["provider"], {
+        let llm = settings_llm.clone();
+        Arc::new(move |args, _invocation| {
+            let llm = llm.clone();
+            Box::pin(async move {
+                let provider: String = decode(&args, 0, "llm/listConfiguredModels provider")?;
+                let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                encode(llm.configured_models(&provider).map_err(|error| {
+                    failure("llm/catalog-unavailable", error.failure.message)
+                })?)
+            })
+        })
+    });
     register_unary_cancellable(
         &mut dispatcher,
         "llm",
         "discoverModels",
         vec!["settingsNs", "request"],
         {
-            let llm = llm.clone();
+            let llm = settings_llm;
             Arc::new(move |args, invocation| {
                 let llm = llm.clone();
                 Box::pin(async move {
@@ -9875,6 +9892,23 @@ mod tests {
             }
         }
 
+        fn configured_models(
+            &self,
+            provider: &str,
+        ) -> Result<
+            Vec<dsh_llm_llm::units::u085b::types::LlmModelInfo>,
+            dsh_llm_llm::units::u085c::error::LlmError,
+        > {
+            Ok(vec![dsh_llm_llm::units::u085b::types::LlmModelInfo {
+                provider: provider.to_owned(),
+                id: "unlisted-model".into(),
+                name: "Unlisted model".into(),
+                description: None,
+                input_modalities: None,
+                badge: None,
+            }])
+        }
+
         async fn list_models(
             &self,
             provider: &str,
@@ -9958,6 +9992,15 @@ mod tests {
             first["groups"][0]["models"][0]["badge"]["tone"],
             json!("info")
         );
+        let configured = invoke(
+            &dispatcher,
+            "llm",
+            "listConfiguredModels",
+            json!({"provider": "fixture"}),
+        )
+        .await
+        .expect("the editor can read configured models independently of discovery");
+        assert_eq!(configured[0]["id"], json!("unlisted-model"));
 
         default_model
             .apply_volatile(dsh_core_agent_default_model::units::u041a::ModelSelection {

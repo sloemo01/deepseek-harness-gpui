@@ -8568,10 +8568,17 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
     let directory = LocalResource::new(move || async {
         unary_call("llm/listConfigurableProviders", json!({})).await.ok()
     });
-    let catalog = Memo::new(move |_| state.settings_snapshot.with(|snapshot| snapshot.catalog.clone()));
-    let official_models = move || catalog.with(|catalog| {
-        catalog.as_ref()?.groups.iter().find(|group| group.id == "deepseek-official").map(|group| group.models.clone())
+    let configured = LocalResource::new(move || async {
+        let value = unary_call(
+            "llm/listConfiguredModels",
+            json!({"provider": "deepseek-official"}),
+        ).await.ok()?;
+        serde_json::from_value::<Vec<ModelCatalogModel>>(value).ok().filter(|models| !models.is_empty())
     });
+    let catalog = Memo::new(move |_| state.settings_snapshot.with(|snapshot| snapshot.catalog.clone()));
+    let official_models = move || configured.get().flatten().or_else(|| catalog.with(|catalog| {
+        catalog.as_ref()?.groups.iter().find(|group| group.id == "deepseek-official").map(|group| group.models.clone())
+    }));
     let base_url = move || directory.get().flatten().and_then(|value| {
         let provider = value.as_array()?.iter().find(|provider| provider["provider"] == "deepseek-official")?;
         provider["defaultBaseURL"].as_str().map(str::to_owned)

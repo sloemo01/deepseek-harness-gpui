@@ -117,6 +117,11 @@ pub trait LlmAdapter: Send + Sync + 'static {
         Ok(Vec::new())
     }
 
+    /// Models from local provider configuration, independent of credentials or discovery.
+    fn configured_models(&self, _provider: &str) -> Result<Vec<LlmModelInfo>, LlmError> {
+        Ok(Vec::new())
+    }
+
     /// Resolve all metadata available for one exact model.
     async fn resolve_model(
         &self,
@@ -1141,6 +1146,14 @@ impl LlmRuntime {
             out.push(model);
         }
         Ok(out)
+    }
+
+    /// Read one registered provider's local catalog for the settings editor.
+    pub fn configured_models(&self, provider: &str) -> Result<Vec<LlmModelInfo>, LlmError> {
+        self.inner
+            .adapter_registration(provider)?
+            .adapter
+            .configured_models(provider)
     }
 
     /// Resolve and validate all metadata from the adapter owning one exact route.

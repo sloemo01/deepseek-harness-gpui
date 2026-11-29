@@ -154,6 +154,26 @@ impl canonical_runtime::LlmAdapter for DeepSeekRouteAdapter {
             .and_then(|value| serde_json::from_value(value).ok())
     }
 
+    fn configured_models(
+        &self,
+        provider: &str,
+    ) -> Result<Vec<canonical_types::LlmModelInfo>, canonical_runtime::LlmError> {
+        let connection = (self.dependencies.options)().map_err(|error| canonical_error(&error))?;
+        Ok(connection
+            .protocol
+            .models
+            .iter()
+            .map(|model| canonical_types::LlmModelInfo {
+                provider: provider.to_owned(),
+                id: model.id.clone(),
+                name: model.name.clone().unwrap_or_else(|| model.id.clone()),
+                description: model.description.clone(),
+                input_modalities: None,
+                badge: None,
+            })
+            .collect())
+    }
+
     async fn list_models(
         &self,
         provider: &str,
