@@ -8377,12 +8377,16 @@ mod tests {
             .unwrap();
         let session_id = created["sessionId"].as_str().unwrap().to_owned();
         let dispatcher = compose_dispatcher_with_backend(backend);
+        let scope = json!({
+            "sessionId": session_id,
+            "workspaceRoot": workspace_path.display().to_string(),
+        });
 
         let listing = invoke(
             &dispatcher,
             "workspaceFiles",
             "list",
-            json!({"workspaceFileScopeId": session_id, "path": "."}),
+            json!({"workspaceFileScope": scope, "path": "."}),
         )
         .await
         .expect("workspace root listing");
@@ -8401,7 +8405,7 @@ mod tests {
             &dispatcher,
             "workspaceFiles",
             "list",
-            json!({"workspaceFileScopeId": session_id, "path": "src"}),
+            json!({"workspaceFileScope": scope, "path": "src"}),
         )
         .await
         .expect("nested workspace listing");
@@ -8411,7 +8415,7 @@ mod tests {
             &dispatcher,
             "workspaceFiles",
             "list",
-            json!({"workspaceFileScopeId": session_id, "path": workspace_path.display().to_string()}),
+            json!({"workspaceFileScope": scope, "path": workspace_path.display().to_string()}),
         )
         .await
         .expect("absolute in-workspace listing");
@@ -8421,7 +8425,7 @@ mod tests {
             &dispatcher,
             "workspaceFiles",
             "list",
-            json!({"workspaceFileScopeId": session_id, "path": ".."}),
+            json!({"workspaceFileScope": scope, "path": ".."}),
         )
         .await
         .expect_err("workspace escape rejected");
@@ -8430,11 +8434,11 @@ mod tests {
             &dispatcher,
             "workspaceFiles",
             "list",
-            json!({"workspaceFileScopeId": "missing-session", "path": "."}),
+            json!({"workspaceFileScope": {"sessionId": "missing-session", "workspaceRoot": scope["workspaceRoot"]}, "path": "."}),
         )
         .await
         .expect_err("unknown Session lookup rejected");
-        assert_eq!(unknown.code, "gateway/lookup-not-found");
+        assert_eq!(unknown.code, "workspace-file/not-found");
         std::fs::remove_dir_all(root).unwrap();
     }
 

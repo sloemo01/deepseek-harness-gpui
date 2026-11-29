@@ -1138,8 +1138,6 @@ struct SidebarFileEntry {
 struct SidebarFilesState {
     /// Root listing state: loading, ready, or error.
     status: String,
-    /// Workspace-relative root path. The files page root is empty.
-    path: String,
     /// Every listed workspace entry, flattened; hierarchy is derived from paths.
     entries: Vec<SidebarFileEntry>,
     error: Option<String>,
@@ -10980,9 +10978,6 @@ async fn load_sidebar_files(state: ShellState, tab_id: String, path: String) {
                         files.status = "ready".to_owned();
                         files.error = None;
                         files.truncated = truncated;
-                        if let Some(listed) = value.get("path").and_then(Value::as_str) {
-                            files.path = listed.to_owned();
-                        }
                     }
                 }
                 Err(ref error) => {
@@ -12211,7 +12206,8 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
         };
         let query = files.query.trim().to_owned();
         let searching = !query.is_empty();
-        let current_path = files.path.clone();
+        let workspace_path = session_environment_path(state).unwrap_or_default();
+        let workspace_title = workspace_path.clone();
         let retry_path = String::new();
         let tree_source = if searching { files.search_results.as_slice() } else { files.entries.as_slice() };
         let expanded_source = if searching {
@@ -12258,7 +12254,7 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
             }
           }>
             <div class="rs-filesHeader">
-              <span class="rs-filesPath" data-files-path title=if current_path.is_empty() { "/".to_owned() } else { format!("/{current_path}") }>{if current_path.is_empty() { "/".to_owned() } else { format!("/{current_path}") }}</span>
+              <span class="rs-filesPath" data-files-path title=workspace_title>{workspace_path}</span>
               <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:reload") data-files-reload on:click=move |_| wasm_bindgen_futures::spawn_local(load_sidebar_files(state, active_rightbar_tab_id(state), String::new()))>{refresh_icon(15)}</button>
               <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:search.placeholder") aria-expanded=search_bar_open.to_string() data-files-search-toggle on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
                 if let Some(files) = &mut tab.files { files.search_bar_open = !files.search_bar_open; }
