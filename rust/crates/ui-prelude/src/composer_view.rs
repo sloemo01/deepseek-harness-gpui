@@ -55,6 +55,7 @@ pub struct ComposerInput {
     preferred_x: Option<Pixels>,
     can_submit: DraftGate,
     claim_enter: DraftGate,
+    menu_open: DraftGate,
 }
 
 impl ComposerInput {
@@ -68,6 +69,7 @@ impl ComposerInput {
             preferred_x: None,
             can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
             claim_enter: Box::new(|_| false),
+            menu_open: Box::new(|_| false),
         }
     }
 
@@ -119,6 +121,11 @@ impl ComposerInput {
         self.claim_enter = Box::new(claim);
     }
 
+    /// Return true while a trigger/completion menu owns navigation keys.
+    pub fn set_menu_open(&mut self, open: impl FnMut(&Draft) -> bool + 'static) {
+        self.menu_open = Box::new(open);
+    }
+
     fn edited(&mut self, changed: bool, cx: &mut Context<Self>) {
         self.preferred_x = None;
         if changed {
@@ -135,15 +142,21 @@ impl ComposerInput {
         // this editor entity. GPUI key propagation does not cross that entity
         // boundary into the owner, so the focused editor publishes their owned
         // keys explicitly instead of relying on bubble propagation.
-        if matches!(
-            key,
-            "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
-        ) && (self.claim_enter)(&self.draft)
-        {
-            cx.emit(ComposerInputEvent::CommandKey(key.to_owned()));
-            window.prevent_default();
-            cx.stop_propagation();
-            return;
+        let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();
+        if menu_open {
+            let menu_key = match key {
+                "up" | "down" | "escape" => Some(key),
+                "tab" if mods.shift || (self.claim_enter)(&self.draft) => {
+                    Some(if mods.shift { "tabBack" } else { "tab" })
+                }
+                _ => None,
+            };
+            if let Some(menu_key) = menu_key {
+                cx.emit(ComposerInputEvent::CommandKey(menu_key.to_owned()));
+                window.prevent_default();
+                cx.stop_propagation();
+                return;
+            }
         }
         if key == "escape" {
             cx.emit(ComposerInputEvent::Escape(ComposerEscapeKey {
@@ -170,7 +183,8 @@ impl ComposerInput {
                 ..EnterGesture::default()
             };
             if gesture.resolve() == EnterAction::Consume {
-                gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
+                gesture.claimed_by_overlay =
+                    !gesture.composing && (self.claim_enter)(&self.draft);
                 overlay_claimed_enter = gesture.claimed_by_overlay;
                 if !gesture.claimed_by_overlay && !gesture.repeat {
                     gesture.can_submit = (self.can_submit)(&self.draft);
@@ -178,7 +192,11 @@ impl ComposerInput {
             }
             match gesture.resolve() {
                 EnterAction::Pass => return,
-                EnterAction::Consume => {}
+                EnterAction::Consume => {
+                    if overlay_claimed_enter {
+                        cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));
+                    }
+                }
                 EnterAction::Newline => {
                     let changed = self.draft.insert("\n");
                     self.edited(changed, cx);
