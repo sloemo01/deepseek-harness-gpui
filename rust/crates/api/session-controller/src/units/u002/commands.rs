@@ -195,7 +195,11 @@ pub trait ForkSessionQueryFacade: Send + Sync {
 /// Rust port of `packages/core/session/src/fork.ts`; this controller does not
 /// approximate open-turn closing or inheritance metadata locally.
 pub trait ForkSeedFacade: Send + Sync {
-    fn build_fork_seed(&self, events: &[SessionWireEvent], boundary: i64) -> Vec<SessionWireEvent>;
+    fn build_fork_seed(
+        &self,
+        events: &[SessionWireEvent],
+        boundary: i64,
+    ) -> Result<Vec<SessionWireEvent>, String>;
 }
 
 /// Dependencies shared by Session commands.
@@ -469,7 +473,15 @@ impl SessionCommandController {
             ));
         }
         let boundary = boundary.expect("validated");
-        let seed = self.fork_seed.build_fork_seed(&source.events, boundary);
+        let seed = self
+            .fork_seed
+            .build_fork_seed(&source.events, boundary)
+            .map_err(|error| {
+                RemoteError::internal(format!(
+                    "failed to fork session \"{}\": {error}",
+                    request.session_id
+                ))
+            })?;
         let end_seq = usize::try_from(boundary + 1).unwrap_or(usize::MAX).min(
             source
                 .persisted_event_count
