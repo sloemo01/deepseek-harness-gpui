@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-deliverables-workspace-changes = { path = "../../deliverables/workspace-changes" }
 dsh-prelude = { path = "../../prelude" }
 dsh-cordis = { path = "../../cordis" }
 dsh-api-gateway = { path = "../gateway" }

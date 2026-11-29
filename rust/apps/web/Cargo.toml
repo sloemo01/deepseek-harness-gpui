@@ -35,6 +35,7 @@ dsh-core-system-prompt = { path = "../../crates/core/system-prompt" }
 dsh-core-tools = { path = "../../crates/core/tools" }
 dsh-preset-agent-preset-registry = { path = "../../crates/preset/agent-preset-registry" }
 dsh-feedback-message-feedback = { path = "../../crates/feedback/message-feedback" }
+dsh-deliverables-workspace-changes = { path = "../../crates/deliverables/workspace-changes" }
 dsh-cordis = { path = "../../crates/cordis" }
 dsh-llm-llm = { path = "../../crates/llm/llm" }
 dsh-settings-settings = { path = "../../crates/settings/settings" }

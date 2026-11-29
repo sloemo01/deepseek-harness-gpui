@@ -364,6 +364,10 @@ async fn open_profile(
     let mut registry = Registry::default();
     register_builtin_factories(&mut registry);
     registry.register_default(
+        "@deepseek-ai/dsh-workspace-changes",
+        Arc::new(dsh_app_web::workspace_changes::WorkspaceChangesFactory),
+    );
+    registry.register_default(
         "@deepseek-ai/dsh-plugin-manager",
         Arc::new(PluginManagerNativeFactory::default()),
     );

@@ -525,6 +525,8 @@ pub struct JsToolExecFacts {
     pub session_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
+    #[serde(default)]
+    pub capture_file_intents: bool,
 }
 
 /// Outcome of invoking one JS tool `execute` callback.

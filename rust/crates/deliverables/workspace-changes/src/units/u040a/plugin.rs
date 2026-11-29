@@ -84,7 +84,8 @@ pub fn locale_meta(locale: &str) -> Option<PluginLocaleMeta> {
 }
 
 /// Snapshot, capture, and comparison bounds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Config {
     /// Milliseconds one git command may run before the turn's record is abandoned.
     pub timeout_ms: u64,
@@ -471,14 +472,32 @@ impl WorkspaceChangesRegistry {
             .get(&execution_id)
             .cloned();
         let Some(session_id) = session_id else { return };
+        self.capture_session_intent(&session_id, process_path).await;
+    }
+
+    /// Capture an intent whose execution is already bound to an exact live session.
+    pub async fn capture_session_intent(&self, session_id: &str, process_path: String) {
         let recorder = self
             .recorders
             .read()
             .expect("workspace registry lock poisoned")
-            .get(&session_id)
+            .get(session_id)
             .cloned();
         if let Some(recorder) = recorder {
             recorder.capture(process_path);
+            recorder.settled().await;
+        }
+    }
+
+    /// Wait for committed turn starts and workspace changes to finish snapshotting.
+    pub async fn settle_session(&self, session_id: &str) {
+        let recorder = self
+            .recorders
+            .read()
+            .expect("workspace registry lock poisoned")
+            .get(session_id)
+            .cloned();
+        if let Some(recorder) = recorder {
             recorder.settled().await;
         }
     }
@@ -513,14 +532,16 @@ impl WorkspaceChangesRegistry {
     }
 
     /// Dispose one session's recorder and forget its records.
-    pub async fn dispose_session(&self, session_id: &str) {
+    pub fn dispose_session(&self, session_id: &str) -> impl std::future::Future<Output = ()> + use<> {
         let recorder = self
             .recorders
             .write()
             .expect("workspace registry lock poisoned")
             .remove(session_id);
-        if let Some(recorder) = recorder {
-            recorder.dispose().await;
+        async move {
+            if let Some(recorder) = recorder {
+                recorder.dispose().await;
+            }
         }
     }
 

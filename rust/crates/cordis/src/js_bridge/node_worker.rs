@@ -2428,6 +2428,13 @@ const workerEvents = {
       };
       return Reflect.apply(callback, thisArg, [...args, next]);
     };
+    if (invocation?.captureFileIntents && args[1] === invocation.exec
+        && (name === 'fs/write-intent' || name === 'fs/edit-intent' || name === 'fs/delete-intent')) {
+      return Promise.resolve(dispatch()).then(async intent => {
+        await hostInvoke('filesystem', 'captureIntent', serviceRegistry.fs.processPath(request));
+        return intent;
+      });
+    }
     return dispatch();
   },
   on(name, listener, options) {
@@ -6462,6 +6469,7 @@ async function handleInvoke(params) {
   });
   delete execShim.sessionId;
   delete execShim.cwd;
+  delete execShim.captureFileIntents;
   const invokeBody = async () => {
     try {
       const agentFacts = facts.agent ?? undefined;
@@ -6489,7 +6497,8 @@ async function handleInvoke(params) {
       execShim.agent = agent;
       const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
       const result = await invocationContext.run(
-        { invocationId, exec: execShim, workingDirectory, sandboxPolicy: params.sandboxPolicy },
+        { invocationId, exec: execShim, workingDirectory, sandboxPolicy: params.sandboxPolicy,
+          captureFileIntents: facts.captureFileIntents },
         () => definition.execute(args, execShim),
       );
       return {
