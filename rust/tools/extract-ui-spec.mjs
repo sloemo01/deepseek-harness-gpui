@@ -128,6 +128,34 @@ const spec = await page.evaluate((regionFilter) => {
     return 'surface';
   };
   // --- end region detection ------------------------------------------------
+  // Nested/effective text capture: the oracle wraps localized strings in
+  // localization wrapper elements (often display:contents or otherwise
+  // rect-less), so the rect-bearing row element has no direct text node and
+  // direct-text-only capture dropped visible oracle rows entirely — the
+  // differ then reported the symmetric clone rows as phantom
+  // missing-in-oracle. Effective text = direct text nodes, plus (only when no
+  // direct text node exists) text of descendant chains that carry no rect of
+  // their own; rect-bearing descendants own their text as their own rows.
+  const nestedText = (el) => {
+    let out = '';
+    for (const child of el.childNodes) {
+      if (child.nodeType === 3) { out += child.textContent; continue; }
+      if (child.nodeType !== 1) continue;
+      const ccs = getComputedStyle(child);
+      if (ccs.display === 'none' || ccs.visibility === 'hidden') continue;
+      const cr = child.getBoundingClientRect();
+      if (cr.width < 1 || cr.height < 1 || ccs.display === 'contents') {
+        out += ' ' + nestedText(child);
+      }
+    }
+    return out;
+  };
+  const effectiveText = (el) => {
+    if (el.childNodes.length && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) {
+      return (el.textContent || '').trim().slice(0, 60);
+    }
+    return nestedText(el).trim().slice(0, 60);
+  };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
   let node;
   let id = 0;
@@ -156,8 +184,7 @@ const spec = await page.evaluate((regionFilter) => {
       id: id++,
       region: classify(el, rect),
       path: path.join('>'),
-      text: (el.childNodes.length && [...el.childNodes].some(n => n.nodeType === 3))
-        ? (el.textContent || '').trim().slice(0, 60) : '',
+      text: effectiveText(el),
       rect: { x: +rect.x.toFixed(2), y: +rect.y.toFixed(2), w: +rect.width.toFixed(2), h: +rect.height.toFixed(2) },
       style,
     });

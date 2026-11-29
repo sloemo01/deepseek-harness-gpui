@@ -125,6 +125,7 @@ def main():
         if t:
             oracle_texts.setdefault(t, []).append(row)
     matched, missing, diffs = 0, 0, []
+    oracle_matched_ids = set()
     for row in clone["elements"]:
         t = norm(row.get("text"))
         if not t:
@@ -144,9 +145,17 @@ def main():
                 key=lambda r: abs(r["rect"]["x"] - cx) + abs(r["rect"]["y"] - cy),
             )
         matched += 1
+        oracle_matched_ids.add(id(oracle_row))
         for prop, ov, cv, mag in compare_rows(oracle_row, row, tol):
             diffs.append({"text": t, "prop": prop, "oracle": ov, "clone": cv, "delta": mag, "region": row_region})
-    oracle_only = len(oracle_texts) - matched
+    # Oracle-only rows: text-bearing oracle rows no clone row matched. These
+    # were previously counted but never enumerated, which made phantom-vs-real
+    # reconciliation guesswork — list them explicitly for debugging.
+    oracle_only_rows = [
+        row for row in oracle["elements"]
+        if norm(row.get("text")) and id(row) not in oracle_matched_ids
+    ]
+    oracle_only = len(oracle_only_rows)
     # state-landmark check: mismatched captures produce noise, not findings.
     # warn loudly when element counts diverge strongly or landmark text overlap is poor.
     state_warnings = []
@@ -193,6 +202,15 @@ def main():
     lines.append("")
     for d in noise[:100]:
         lines.append(fmt(d))
+    lines.append("")
+    lines.append(f"## Oracle-only rows (visible in oracle, unmatched in clone): {len(oracle_only_rows)}")
+    lines.append("")
+    for row in oracle_only_rows[:150]:
+        r = row["rect"]
+        lines.append(
+            f"- `{norm(row.get('text'))[:50]}` region={row.get('region', 'unknown')} "
+            f"rect=({r['x']:.0f},{r['y']:.0f} {r['w']:.0f}x{r['h']:.0f})"
+        )
     report = "\n".join(lines)
     if report_path:
         with open(report_path, "w") as f:
