@@ -1296,16 +1296,16 @@ mod fixture_tool_turn {
         let active = Arc::new(AtomicUsize::new(0));
         let max_active = Arc::new(AtomicUsize::new(0));
         let tools = Arc::new(ToolRegistry::new());
-        let _one = tools
+        let _two = tools
             .register(Arc::new(parallel_tool(
-                "parallel_one",
+                "parallel_two",
                 active.clone(),
                 max_active.clone(),
             )))
             .unwrap();
-        let _two = tools
+        let _one = tools
             .register(Arc::new(parallel_tool(
-                "parallel_two",
+                "parallel_one",
                 active.clone(),
                 max_active.clone(),
             )))
@@ -1328,6 +1328,17 @@ mod fixture_tool_turn {
         }
         assert_eq!(max_active.load(Ordering::SeqCst), 2);
         let events = agent.events();
+        let header = events
+            .iter()
+            .find(|event| event.kind == "request/header")
+            .unwrap();
+        let names: Vec<_> = header.data["header"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["parallel_one", "parallel_two"]);
         let results = events
             .iter()
             .filter(|event| event.kind == "tool/result")
