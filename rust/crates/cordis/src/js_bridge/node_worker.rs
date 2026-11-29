@@ -1696,12 +1696,197 @@ function makeScopedProcess(scope, effectiveEnv) {
 
 const serviceRegistry = Object.create(null);
 const serviceOwners = new Map();
+// Oracle isolation labels are symbols. Scoped provisions live outside the
+// root serviceRegistry so an isolated child neither overwrites nor observes
+// the parent scope accidentally. The outer map is bounded by live scope
+// labels and entries are removed when their owning activation is disposed.
+const scopedServiceRegistry = new Map();
+const contextProps = Object.create(null);
+// Runtime records are retained only while at least one fiber is live;
+// registerRuntimeFiber removes empty records during activation teardown.
+const pluginRuntimes = new Map();
 const pendingInjects = [];
 const lifecycleListeners = new Map();
 const CORDIS_ROOT_SYMBOL = Symbol.for('cordis.root');
+const CORDIS_EFFECT_SYMBOL = Symbol.for('cordis.effect');
 const CORDIS_ISOLATE_SYMBOL = Symbol.for('cordis.isolate');
 const CORDIS_INTERCEPT_SYMBOL = Symbol.for('cordis.intercept');
 const CORDIS_FILTER_SYMBOL = Symbol.for('cordis.filter');
+const CORDIS_SHADOW_SYMBOL = Symbol.for('cordis.shadow');
+
+function ownOrInherited(object, key) {
+  return object != null && key in object;
+}
+
+function contextIsolateTable(ctx) {
+  return ctx?.[CORDIS_ISOLATE_SYMBOL] ?? getWorkerRootContext()[CORDIS_ISOLATE_SYMBOL];
+}
+
+function isolationLabel(ctx, name, create = false) {
+  const rootTable = getWorkerRootContext()[CORDIS_ISOLATE_SYMBOL];
+  if (create && rootTable[name] === undefined) rootTable[name] = Symbol(name);
+  const table = contextIsolateTable(ctx);
+  return ownOrInherited(table, name) ? table[name] : rootTable[name];
+}
+
+function hasIsolationBoundary(ctx, name) {
+  const table = ctx?.[CORDIS_ISOLATE_SYMBOL];
+  return table != null && Object.prototype.hasOwnProperty.call(table, name);
+}
+
+function scopedLabelStore(label) {
+  let store = scopedServiceRegistry.get(label);
+  if (!store) {
+    store = new Map();
+    scopedServiceRegistry.set(label, store);
+  }
+  return store;
+}
+
+function serviceRecordInScope(ctx, name) {
+  const label = isolationLabel(ctx, name);
+  const scoped = label === undefined ? undefined : scopedServiceRegistry.get(label)?.get(name);
+  if (scoped) return { present: true, value: scoped.value, scoped: true };
+  if (hasIsolationBoundary(ctx, name)) return { present: false, value: undefined, scoped: true };
+  if (serviceOwners.has(name)) return { present: true, value: serviceRegistry[name], scoped: false };
+  return { present: false, value: undefined, scoped: false };
+}
+
+function lookupScopedService(ctx, name) {
+  const label = isolationLabel(ctx, name);
+  const scoped = label === undefined ? undefined : scopedServiceRegistry.get(label)?.get(name);
+  if (scoped) return scoped.value;
+  // An own isolate entry is a hard lookup boundary in cordis: even when the
+  // label coincidentally matches an ancestor label, the child does not fall
+  // back to an injected ancestor implementation.
+  if (hasIsolationBoundary(ctx, name)) return undefined;
+  return serviceRegistry[name];
+}
+
+function publishScopedService(ctx, name, value, owner) {
+  const label = isolationLabel(ctx, name, true);
+  const rootLabel = getWorkerRootContext()[CORDIS_ISOLATE_SYMBOL][name];
+  if (hasIsolationBoundary(ctx, name) || label !== rootLabel) {
+    const store = scopedLabelStore(label);
+    if (store.has(name)) throw new Error(`service "${name}" has been registered`);
+    store.set(name, { value, owner });
+    const unpublish = () => {
+      const store = scopedServiceRegistry.get(label);
+      const current = store?.get(name);
+      if (current?.owner !== owner) return false;
+      store.delete(name);
+      if (store.size === 0) scopedServiceRegistry.delete(label);
+      return true;
+    };
+    unpublish.scoped = true;
+    return unpublish;
+  }
+  if (serviceOwners.has(name)) throw new Error(`service "${name}" has been registered`);
+  serviceRegistry[name] = value;
+  serviceOwners.set(name, owner);
+  const unpublish = () => {
+    if (serviceOwners.get(name) !== owner) return false;
+    delete serviceRegistry[name];
+    serviceOwners.delete(name);
+    return true;
+  };
+  unpublish.scoped = false;
+  return unpublish;
+}
+
+function writeServiceValue(ctx, name, value, owner) {
+  const label = isolationLabel(ctx, name);
+  const scoped = label === undefined ? undefined : scopedServiceRegistry.get(label)?.get(name);
+  if (scoped) {
+    if (scoped.owner !== owner) throw new Error(`cannot set property "${name}" in multiple fibers`);
+    scoped.value = value;
+    return true;
+  }
+  if (!serviceOwners.has(name)) throw new Error(`cannot set property "${name}" without provide`);
+  if (serviceOwners.get(name) !== owner) throw new Error(`cannot set property "${name}" in multiple fibers`);
+  serviceRegistry[name] = value;
+  return true;
+}
+
+function serviceOwnerInScope(ctx, name) {
+  const label = isolationLabel(ctx, name);
+  const scoped = label === undefined ? undefined : scopedServiceRegistry.get(label)?.get(name);
+  if (scoped) return scoped.owner;
+  return serviceOwners.get(name);
+}
+
+function normalizePluginRuntime(plugin) {
+  const callback = typeof plugin === 'function'
+    ? plugin
+    : plugin && typeof plugin.apply === 'function'
+      ? plugin.apply
+      : undefined;
+  if (!callback) return undefined;
+  let runtime = pluginRuntimes.get(callback);
+  if (!runtime) {
+    const fibers = [];
+    runtime = {
+      name: plugin.name === 'apply' ? undefined : plugin.name,
+      fibers,
+      callback,
+      Config: plugin.Config,
+    };
+    pluginRuntimes.set(callback, runtime);
+  }
+  return runtime;
+}
+
+function registerRuntimeFiber(plugin, fiber) {
+  const runtime = normalizePluginRuntime(plugin);
+  if (!runtime) return undefined;
+  runtime.fibers.push(fiber);
+  fiber.runtime = runtime;
+  return () => {
+    const index = runtime.fibers.indexOf(fiber);
+    if (index >= 0) runtime.fibers.splice(index, 1);
+    if (runtime.fibers.length === 0) pluginRuntimes.delete(runtime.callback);
+  };
+}
+
+function makeRegistryService(getCtx) {
+  return {
+    get counter() {
+      return nextLoaderFiberUid++;
+    },
+    get size() {
+      return pluginRuntimes.size;
+    },
+    resolve(plugin) {
+      try {
+        if (typeof plugin === 'function') return plugin;
+        if (plugin && typeof plugin.apply === 'function') return plugin.apply;
+      } catch {}
+      return undefined;
+    },
+    get(plugin) {
+      const key = this.resolve(plugin);
+      return key && pluginRuntimes.get(key);
+    },
+    has(plugin) {
+      const key = this.resolve(plugin);
+      return !!key && pluginRuntimes.has(key);
+    },
+    delete(plugin) {
+      const key = this.resolve(plugin);
+      const runtime = key && pluginRuntimes.get(key);
+      if (!runtime) return undefined;
+      pluginRuntimes.delete(key);
+      for (const fiber of [...runtime.fibers]) void fiber.dispose?.();
+      return runtime;
+    },
+    keys() { return pluginRuntimes.keys(); },
+    values() { return pluginRuntimes.values(); },
+    entries() { return pluginRuntimes.entries(); },
+    forEach(callback) { return pluginRuntimes.forEach(callback); },
+    inject(deps, callback) { return getCtx().inject(deps, callback); },
+    plugin(plugin, config) { return getCtx().plugin(plugin, config); },
+  };
+}
 
 function isBailed(value) {
   return value !== null && value !== false && value !== undefined;
@@ -1831,7 +2016,7 @@ function forgetPendingInject(pending) {
   if (index >= 0) pendingInjects.splice(index, 1);
 }
 
-function servicePresent(name, scopeServices, serviceNames) {
+function servicePresent(name, scopeServices, serviceNames, ctx) {
   // Injection is a live-service dependency, not topology knowledge. Native
   // service names cross in serviceNames so `!!js` feature tests can observe
   // the composition, but their objects do not exist inside this worker unless
@@ -1839,7 +2024,8 @@ function servicePresent(name, scopeServices, serviceNames) {
   // the service here. Treating the bare name as present fired callbacks with
   // the `{}` lookup placeholder before the real legacy provider activated.
   void serviceNames;
-  if (serviceRegistry[name] !== undefined) return true;
+  if (ctx !== undefined) return serviceRecordInScope(ctx, name).present;
+  if (serviceOwners.has(name)) return true;
   if (scopeServices && Object.prototype.hasOwnProperty.call(scopeServices, name)) return true;
   return false;
 }
@@ -1876,7 +2062,7 @@ function scheduleInjectCallback(pending) {
 function firePendingInjects() {
   for (let index = pendingInjects.length - 1; index >= 0; index -= 1) {
     const pending = pendingInjects[index];
-    if (pending.deps.every((dep) => servicePresent(dep, pending.scopeServices, pending.serviceNames))) {
+    if (pending.deps.every((dep) => servicePresent(dep, pending.scopeServices, pending.serviceNames, pending.ctx))) {
       pendingInjects.splice(index, 1);
       scheduleInjectCallback(pending);
     }
@@ -4185,6 +4371,30 @@ function makeBridgeLoaderProjection() {
   };
 }
 
+function extendCordisContext(ctx, meta = {}) {
+  const shadow = Object.getOwnPropertyDescriptor(ctx, CORDIS_SHADOW_SYMBOL)?.value;
+  const self = Object.create(ctx);
+  for (const prop of Reflect.ownKeys(meta)) {
+    Object.defineProperty(self, prop, Object.getOwnPropertyDescriptor(meta, prop));
+  }
+  if (!shadow) return self;
+  return Object.assign(Object.create(self), { [CORDIS_SHADOW_SYMBOL]: shadow });
+}
+
+function isolateCordisContext(ctx, name, label) {
+  if (typeof name !== 'string' || name.length === 0) throw new TypeError('isolate expects a service name');
+  const shadow = Object.create(contextIsolateTable(ctx));
+  shadow[name] = label ?? Symbol(name);
+  return extendCordisContext(ctx, { [CORDIS_ISOLATE_SYMBOL]: shadow });
+}
+
+function interceptCordisContext(ctx, name, config) {
+  if (typeof name !== 'string' || name.length === 0) throw new TypeError('intercept expects a service name');
+  const intercept = Object.create(ctx?.[CORDIS_INTERCEPT_SYMBOL] ?? null);
+  intercept[name] = config;
+  return extendCordisContext(ctx, { [CORDIS_INTERCEPT_SYMBOL]: intercept });
+}
+
 let workerRootContext = null;
 function getWorkerRootContext() {
   if (workerRootContext) return workerRootContext;
@@ -4199,16 +4409,20 @@ function getWorkerRootContext() {
     loader: makeBridgeLoaderProjection(),
     logger: rootLogger,
     events: workerEvents,
-    registry: { counter: 0 },
+    registry: undefined,
     baseUrl: '',
     get(name) {
-      return serviceRegistry[name];
+      return lookupScopedService(root, name);
     },
+    extend(meta) { return extendCordisContext(this, meta); },
+    isolate(name, label) { return isolateCordisContext(this, name, label); },
+    intercept(name, config) { return interceptCordisContext(this, name, config); },
     emit(event, ...args) {
       workerEvents.emit(event, ...args);
       notifyHost(event, args);
     },
   });
+  root.registry = makeRegistryService(() => root);
   root[CORDIS_ROOT_SYMBOL] = root;
   root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);
   root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
@@ -4629,7 +4843,7 @@ async function handleActivate(params) {
   installBridgeProjections(scope);
   hydrateBridgeLoaderEntries(scope);
   configureBridgeLoaderBaseUrl(scope, baseUrl);
-  const { ctxObj, services, serviceNames } = makeContextView(scope, effectiveEnv);
+  const { ctxObj, services, serviceNames, lookup } = makeContextView(scope, effectiveEnv);
   const providedServices = Object.create(null);
   const activation = {
     disposers: [],
@@ -4648,25 +4862,34 @@ async function handleActivate(params) {
   const pendingEffects = [];
 
   const registerDisposer = (fn) => {
-    if (typeof fn !== 'function') return;
+    if (typeof fn !== 'function') return () => false;
     if (!activation.active) {
       Promise.resolve().then(() => fn()).catch(() => {});
-      return;
+      return () => false;
     }
     activation.disposers.push(fn);
+    let registered = true;
+    return () => {
+      if (!registered) return false;
+      registered = false;
+      const index = activation.disposers.indexOf(fn);
+      if (index < 0) return false;
+      activation.disposers.splice(index, 1);
+      return true;
+    };
   };
 
-  const collectEffectResult = async (result) => {
+  const collectEffectResult = async (result, collect = registerDisposer) => {
     const resolved = await result;
     if (typeof resolved === 'function') {
-      registerDisposer(resolved);
+      collect(resolved);
     } else if (resolved && typeof resolved[Symbol.iterator] === 'function') {
       for (const item of resolved) {
-        if (typeof item === 'function') registerDisposer(item);
+        if (typeof item === 'function') collect(item);
       }
     } else if (resolved && typeof resolved[Symbol.asyncIterator] === 'function') {
       for await (const item of resolved) {
-        if (typeof item === 'function') registerDisposer(item);
+        if (typeof item === 'function') collect(item);
       }
     }
   };
@@ -4699,43 +4922,102 @@ async function handleActivate(params) {
   // `host.webServer` style property access resolves live worker services.
   let serviceHostCtx = null;
   const pluginCtx = Object.assign(ctxObj, {
-    provide(key, value) {
+    provide(key, value, check) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
-      providedServices[key] = sanitizeJson(value);
-      serviceRegistry[key] = value;
-      serviceOwners.set(key, activationId);
+      if (typeof key !== 'string' || key.length === 0) throw new TypeError('provide expects a service name');
+      if (contextProps[key] && contextProps[key].type !== 'service') {
+        throw new Error(`property "${key}" is already declared as ${contextProps[key].type}`);
+      }
+      contextProps[key] = { type: 'service' };
+      const receiver = this && this !== pluginCtx ? this : (serviceHostCtx ?? pluginCtx);
+      const unpublishScope = publishScopedService(receiver, key, value, activationId);
+      if (!unpublishScope.scoped) providedServices[key] = sanitizeJson(value);
+      // Availability predicates are part of the oracle service record. The
+      // bridge has no passive dependent loader to poll them, but retaining the
+      // predicate keeps the surface inspectable and preserves the argument contract.
+      if (check !== undefined && typeof check !== 'function') {
+        throw new TypeError('provide check expects a function');
+      }
+      const removeRegistration = registerDisposer(unpublishScope);
+      let unpublished = false;
       const unpublish = () => {
-        delete providedServices[key];
-        if (serviceOwners.get(key) === activationId) {
-          delete serviceRegistry[key];
-          serviceOwners.delete(key);
-        }
+        if (unpublished) return false;
+        unpublished = true;
+        if (!unpublishScope.scoped) delete providedServices[key];
+        removeRegistration();
+        return unpublishScope();
       };
-      registerDisposer(unpublish);
       firePendingInjects();
-      workerEvents.emit('internal/service', key, value);
+      workerEvents.emit(receiver, 'internal/service', key, value);
       return unpublish;
     },
-    effect(callback) {
+    get(name) {
+      const scoped = lookupScopedService(this, name);
+      if (scoped !== undefined || hasIsolationBoundary(this, name)) return scoped;
+      return lookup(name);
+    },
+    set(name, value) {
+      return writeServiceValue(this, name, value, activationId);
+    },
+    accessor(name, options) {
+      return pluginCtx.reflect.accessor(name, options);
+    },
+    mixin(source, mixins) {
+      return pluginCtx.reflect.mixin(source, mixins);
+    },
+    extend(meta) {
+      return extendCordisContext(this, meta);
+    },
+    isolate(name, label) {
+      return isolateCordisContext(this, name, label);
+    },
+    intercept(name, config) {
+      return interceptCordisContext(this, name, config);
+    },
+    effect(callback, label = 'anonymous') {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
+      const produced = [];
+      let disposed = false;
+      let disposalTask;
+      const collect = (fn) => {
+        if (typeof fn !== 'function') return;
+        if (disposed) {
+          Promise.resolve().then(() => fn()).catch(() => {});
+          return;
+        }
+        const remove = registerDisposer(fn);
+        produced.push({ fn, remove });
+      };
       const result = callback();
       if (result && (typeof result.then === 'function' || typeof result[Symbol.asyncIterator] === 'function')) {
-        pendingEffects.push(collectEffectResult(result));
+        pendingEffects.push(collectEffectResult(result, collect));
       } else if (typeof result === 'function') {
-        registerDisposer(result);
+        collect(result);
       } else if (result && typeof result[Symbol.iterator] === 'function') {
-        for (const item of result) {
-          if (typeof item === 'function') registerDisposer(item);
-        }
+        for (const item of result) collect(item);
+      } else if (result !== undefined && result !== null) {
+        throw new TypeError('Invalid effect');
       }
-      return () => {};
+      const dispose = () => {
+        if (disposed) return disposalTask;
+        disposed = true;
+        disposalTask = (async () => {
+          for (const item of produced.splice(0).reverse()) {
+            item.remove();
+            await item.fn();
+          }
+        })();
+        return disposalTask;
+      };
+      dispose[CORDIS_EFFECT_SYMBOL] = { label, children: [] };
+      return dispose;
     },
     inject(deps, callback) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
       const hostCtx = serviceHostCtx ?? pluginCtx;
       const pending = { deps: list, callback, activationId, activation, ctx: hostCtx, scopeServices: services, serviceNames };
-      if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
+      if (list.every((dep) => servicePresent(dep, services, serviceNames, hostCtx))) {
         scheduleInjectCallback(pending);
       } else {
         pendingInjects.push(pending);
@@ -4797,47 +5079,92 @@ async function handleActivate(params) {
         });
       }
       const childDisposerRegister = (fn) => {
-        if (typeof fn !== 'function') return;
-        if (childActivation.active) childActivation.disposers.push(fn);
-        else Promise.resolve().then(() => fn()).catch(() => {});
+        if (typeof fn !== 'function') return () => false;
+        if (!childActivation.active) {
+          Promise.resolve().then(() => fn()).catch(() => {});
+          return () => false;
+        }
+        childActivation.disposers.push(fn);
+        let registered = true;
+        return () => {
+          if (!registered) return false;
+          registered = false;
+          const index = childActivation.disposers.indexOf(fn);
+          if (index < 0) return false;
+          childActivation.disposers.splice(index, 1);
+          return true;
+        };
       };
-      const collectChildEffect = async (result) => {
+      const collectChildEffect = async (result, collect = childDisposerRegister) => {
         const resolved = await result;
-        if (typeof resolved === 'function') childDisposerRegister(resolved);
+        if (typeof resolved === 'function') collect(resolved);
         else if (resolved && typeof resolved[Symbol.iterator] === 'function') {
-          for (const item of resolved) if (typeof item === 'function') childDisposerRegister(item);
+          for (const item of resolved) if (typeof item === 'function') collect(item);
         } else if (resolved && typeof resolved[Symbol.asyncIterator] === 'function') {
-          for await (const item of resolved) if (typeof item === 'function') childDisposerRegister(item);
+          for await (const item of resolved) if (typeof item === 'function') collect(item);
         }
       };
       const childBase = Object.create(proxiedCtx);
       childBase.logger = childLogger;
-      childBase.provide = (key, value) => {
+      childBase.provide = (key, value, check) => {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
-        serviceRegistry[key] = value;
-        serviceOwners.set(key, activationId);
+        if (typeof key !== 'string' || key.length === 0) throw new TypeError('provide expects a service name');
+        if (check !== undefined && typeof check !== 'function') throw new TypeError('provide check expects a function');
+        if (contextProps[key] && contextProps[key].type !== 'service') {
+          throw new Error(`property "${key}" is already declared as ${contextProps[key].type}`);
+        }
+        contextProps[key] = { type: 'service' };
+        const unpublishScope = publishScopedService(childProxy, key, value, activationId);
+        if (!unpublishScope.scoped) providedServices[key] = sanitizeJson(value);
+        let unpublished = false;
         const unpublish = () => {
-          if (serviceOwners.get(key) === activationId) {
-            delete serviceRegistry[key];
-            serviceOwners.delete(key);
-          }
+          if (unpublished) return false;
+          unpublished = true;
+          if (!unpublishScope.scoped) delete providedServices[key];
+          return unpublishScope();
         };
         childDisposerRegister(unpublish);
         firePendingInjects();
-        workerEvents.emit('internal/service', key, value);
+        workerEvents.emit(childProxy, 'internal/service', key, value);
         return unpublish;
       };
-      childBase.effect = (effectCallback) => {
+      childBase.effect = (effectCallback, label = 'anonymous') => {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
+        const produced = [];
+        let disposed = false;
+        let disposalTask;
+        const collect = (fn) => {
+          if (typeof fn !== 'function') return;
+          if (disposed) {
+            Promise.resolve().then(() => fn()).catch(() => {});
+            return;
+          }
+          const remove = childDisposerRegister(fn);
+          produced.push({ fn, remove });
+        };
         const result = effectCallback();
         if (result && (typeof result.then === 'function' || typeof result[Symbol.asyncIterator] === 'function')) {
-          childPendingEffects.push(collectChildEffect(result));
+          childPendingEffects.push(collectChildEffect(result, collect));
         } else if (typeof result === 'function') {
-          childDisposerRegister(result);
+          collect(result);
         } else if (result && typeof result[Symbol.iterator] === 'function') {
-          for (const item of result) if (typeof item === 'function') childDisposerRegister(item);
+          for (const item of result) collect(item);
+        } else if (result !== undefined && result !== null) {
+          throw new TypeError('Invalid effect');
         }
-        return () => {};
+        const dispose = () => {
+          if (disposed) return disposalTask;
+          disposed = true;
+          disposalTask = (async () => {
+            for (const item of produced.splice(0).reverse()) {
+              item.remove();
+              await item.fn();
+            }
+          })();
+          return disposalTask;
+        };
+        dispose[CORDIS_EFFECT_SYMBOL] = { label, children: [] };
+        return dispose;
       };
       childBase.on = (event, listener, options) => {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
@@ -4845,7 +5172,10 @@ async function handleActivate(params) {
           childDisposerRegister(listener);
           return () => false;
         }
-        const unsubscribe = registerEventListener(event, listener, options, childProxy);
+        const normalized = normalizeListenerOptions(options);
+        const replacement = workerEvents.bail(childProxy, 'internal/listener', event, listener, normalized);
+        if (replacement) return replacement;
+        const unsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, childProxy);
         childDisposerRegister(unsubscribe);
         return unsubscribe;
       };
@@ -4861,7 +5191,7 @@ async function handleActivate(params) {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
         const pending = { deps: list, callback: injectCallback, activationId, activation: childActivation, ctx: childProxy, scopeServices: services, serviceNames };
-        if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
+        if (list.every((dep) => servicePresent(dep, services, serviceNames, childProxy))) {
           scheduleInjectCallback(pending);
         } else {
           pendingInjects.push(pending);
@@ -4886,11 +5216,36 @@ async function handleActivate(params) {
         async dispose() { await disposeChild(); },
       };
       childBase.fiber = childFiber;
+      const unregisterChildRuntime = registerRuntimeFiber(nestedPlugin, childFiber);
       const childProxy = new Proxy(childBase, {
-        get(target, prop) {
-          if (typeof prop === 'string' && prop in target) return target[prop];
-          if (typeof prop === 'string' && serviceRegistry[prop] !== undefined) return serviceRegistry[prop];
-          return target[prop];
+        get(target, prop, receiver) {
+          if (typeof prop === 'string' && Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
+          if (typeof prop === 'string') {
+            const def = contextProps[prop];
+            if (def?.type === 'accessor') {
+              return def.get.call(receiver, receiver, new Error(`cannot get property "${prop}" without inject`));
+            }
+            const scoped = lookupScopedService(receiver, prop);
+            if (scoped !== undefined || hasIsolationBoundary(receiver, prop)) return scoped;
+            if (serviceRegistry[prop] !== undefined) return serviceRegistry[prop];
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+        set(target, prop, value, receiver) {
+          if (typeof prop === 'string') {
+            const def = contextProps[prop];
+            if (def?.type === 'accessor') {
+              if (!def.set) return false;
+              return def.set.call(receiver, value, receiver, new Error(`cannot set property "${prop}" without provide`));
+            }
+            if (def?.type === 'service') return writeServiceValue(receiver, prop, value, activationId);
+          }
+          return Reflect.set(target, prop, value, receiver);
+        },
+        has(target, prop) {
+          if (prop in target) return true;
+          if (typeof prop === 'string' && contextProps[prop]) return true;
+          return typeof prop === 'string' && lookupScopedService(target, prop) !== undefined;
         },
       });
       childBase.plugin = (pluginValue, pluginConfig) => pluginCtx.plugin(pluginValue, pluginConfig);
@@ -4900,6 +5255,7 @@ async function handleActivate(params) {
         childDisposed = true;
         childActivation.active = false;
         childFiber.state = FIBER_STATE.DISPOSED;
+        unregisterChildRuntime?.();
         await runDisposers(childActivation);
         const index = activation.children.indexOf(disposeChild);
         if (index >= 0) activation.children.splice(index, 1);
@@ -4949,7 +5305,11 @@ async function handleActivate(params) {
         registerDisposer(listener);
         return () => false;
       }
-      const unsubscribe = registerEventListener(event, listener, options, serviceHostCtx ?? pluginCtx);
+      const normalized = normalizeListenerOptions(options);
+      const receiver = serviceHostCtx ?? pluginCtx;
+      const replacement = workerEvents.bail(receiver, 'internal/listener', event, listener, normalized);
+      if (replacement) return replacement;
+      const unsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, receiver);
       registerDisposer(unsubscribe);
       return unsubscribe;
     },
@@ -4980,13 +5340,94 @@ async function handleActivate(params) {
       return workerEvents.bail(...args);
     },
     reflect: {
+      props: contextProps,
       // cordis Service-class constructors register through ctx.reflect.provide;
       // the live instance (with methods) enters the shared worker registry
       // exactly like a plain ctx.provide.
-      provide(key, instance) {
-        return pluginCtx.provide(key, instance);
+      provide(key, instance, check) {
+        return pluginCtx.provide(key, instance, check);
+      },
+      get(name, strict = true) {
+        const value = pluginCtx.get(name);
+        if (!strict || value === undefined) return value;
+        const owner = serviceOwnerInScope(serviceHostCtx ?? pluginCtx, name);
+        if (owner === 'cordis-core' || owner === 'bridge-projection') return value;
+        const ownerActivation = typeof owner === 'string' ? activations.get(owner) : undefined;
+        return ownerActivation && !ownerActivation.active ? undefined : value;
+      },
+      set(name, value) {
+        return writeServiceValue(serviceHostCtx ?? pluginCtx, name, value, activationId);
+      },
+      accessor(name, options) {
+        if (!activation.active) throw new Error('INACTIVE_EFFECT');
+        if (name in contextProps) {
+          throw new Error(`property "${name}" is already declared as ${contextProps[name].type}`);
+        }
+        if (!options || typeof options.get !== 'function') {
+          throw new TypeError('accessor expects a get hook');
+        }
+        contextProps[name] = { type: 'accessor', ...options };
+        const remove = registerDisposer(() => {
+          if (contextProps[name]?.type === 'accessor') delete contextProps[name];
+        });
+        return () => {
+          const existed = contextProps[name]?.type === 'accessor';
+          if (existed) delete contextProps[name];
+          remove();
+          return existed;
+        };
+      },
+      mixin(source, mixins) {
+        if (!activation.active) throw new Error('INACTIVE_EFFECT');
+        const entries = Array.isArray(mixins) ? mixins.map((key) => [key, key]) : Object.entries(mixins ?? {});
+        const disposers = [];
+        for (const [key, exposed] of entries) {
+          disposers.push(this.accessor(exposed, {
+            get(receiver) {
+              const target = typeof source === 'string' ? (serviceHostCtx ?? pluginCtx).get(source) : source;
+              if (target == null) return target;
+              const value = Reflect.get(target, key, receiver ?? target);
+              return typeof value === 'function' ? value.bind(target) : value;
+            },
+            set(value, receiver) {
+              const target = typeof source === 'string' ? (serviceHostCtx ?? pluginCtx).get(source) : source;
+              if (target == null) return false;
+              return Reflect.set(target, key, value, receiver ?? target);
+            },
+          }));
+        }
+        return () => disposers.map((dispose) => dispose()).some(Boolean);
+      },
+      notify(names, filter) {
+        firePendingInjects();
+        for (const name of names) {
+          const value = pluginCtx.get(name);
+          if (typeof filter === 'function' && !filter(serviceHostCtx ?? pluginCtx, name)) continue;
+          workerEvents.emit(serviceHostCtx ?? pluginCtx, 'internal/service', name, value);
+        }
+      },
+      trace(value) {
+        return value;
+      },
+      bind(callback) {
+        return new Proxy(callback, {
+          apply: (target, thisArg, args) => Reflect.apply(target, thisArg, args),
+          construct: (target, args, newTarget) => Reflect.construct(target, args, newTarget),
+        });
       },
     },
+    events: {
+      dispatch(type, args) { return workerEvents.dispatch(type, args); },
+      parallel(...args) { return pluginCtx.parallel(...args); },
+      emit(...args) { return pluginCtx.emit(...args); },
+      serial(...args) { return pluginCtx.serial(...args); },
+      bail(...args) { return pluginCtx.bail(...args); },
+      waterfall(...args) { return pluginCtx.waterfall(...args); },
+      on(...args) { return pluginCtx.on(...args); },
+      once(...args) { return pluginCtx.once(...args); },
+    },
+    registry: undefined,
+    runtime: undefined,
     root: undefined,
     logger: loggerService,
     [CORDIS_ROOT_SYMBOL]: getWorkerRootContext(),
@@ -4999,24 +5440,56 @@ async function handleActivate(params) {
   // deliberate shadow) win first, then the live worker registry, then the
   // serializable service facts supplied in the activation scope.
   const ctxMethodNames = new Set([
-    'provide', 'effect', 'inject', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber',
+    'provide', 'effect', 'inject', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber', 'set', 'accessor', 'mixin', 'extend', 'isolate', 'intercept', 'runtime', 'registry',
     'get', 'ctx', 'dshHomePath', 'dshPath',
   ]);
   const proxiedCtx = new Proxy(pluginCtx, {
-    get(target, prop) {
+    get(target, prop, receiver) {
       if (typeof prop === 'string' && !ctxMethodNames.has(prop)) {
-        if (prop in target) return target[prop];
-        const resolved = target.get(prop);
-        if (resolved !== undefined) return resolved;
+        if (Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
+        const def = contextProps[prop];
+        if (def?.type === 'accessor') {
+          return def.get.call(receiver, receiver, new Error(`cannot get property "${prop}" without inject`));
+        }
+        const error = new Error(`cannot get property "${prop}" without inject`);
+        return workerEvents.waterfall(receiver, 'internal/get', receiver, prop, error, () => {
+          const resolved = target.get.call(receiver, prop);
+          if (resolved !== undefined) return resolved;
+          return undefined;
+        });
       }
-      const value = target[prop];
-      return value;
+      return Reflect.get(target, prop, receiver);
+    },
+    set(target, prop, value, receiver) {
+      if (typeof prop !== 'string' || prop.startsWith('_') || prop === 'prototype' || prop === 'then') {
+        return Reflect.set(target, prop, value, receiver);
+      }
+      const def = contextProps[prop];
+      if (def?.type === 'accessor') {
+        if (!def.set) return false;
+        return def.set.call(receiver, value, receiver, new Error(`cannot set property "${prop}" without provide`));
+      }
+      if (def?.type === 'service') {
+        const error = new Error(`cannot set property "${prop}" without provide`);
+        return workerEvents.waterfall(receiver, 'internal/set', receiver, prop, value, error, () => {
+          return target.reflect.set.call(receiver, prop, value);
+        });
+      }
+      return Reflect.set(target, prop, value, receiver);
     },
     has(target, prop) {
       if (prop in target) return true;
+      if (typeof prop === 'string' && contextProps[prop]) return true;
       return typeof prop === 'string' && target.get(prop) !== undefined;
     },
   });
+  Object.defineProperty(pluginCtx, 'runtime', {
+    configurable: true,
+    get() {
+      return pluginCtx.fiber?.runtime;
+    },
+  });
+  pluginCtx.registry = makeRegistryService(() => proxiedCtx);
   serviceHostCtx = proxiedCtx;
 
   // Oracle loader semantics (`vendor/loader/src/config/tree.ts`): the
@@ -5044,6 +5517,8 @@ async function handleActivate(params) {
   const loaderEntry = registerBridgeLoaderEntry(activationId, params.id, resolvedName, config ?? {});
   activation.loaderEntry = loaderEntry;
   attachBridgeFiber(loaderEntry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig);
+  const unregisterRuntime = registerRuntimeFiber(plugin, pluginCtx.fiber);
+  if (unregisterRuntime) registerDisposer(unregisterRuntime);
 
   try {
     let applyResult;
@@ -6090,7 +6565,9 @@ export function apply() {{}}
             let metadata = bridge
                 .inspect_plugin(&path.to_string_lossy(), None)
                 .await
-                .unwrap_or_else(|error| panic!("{specifier} must inspect through the shim: {error:?}"));
+                .unwrap_or_else(|error| {
+                    panic!("{specifier} must inspect through the shim: {error:?}")
+                });
             assert!(metadata.resolved_name.contains("electron-probe"));
         }
 
