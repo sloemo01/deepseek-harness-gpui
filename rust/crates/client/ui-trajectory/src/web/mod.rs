@@ -7,11 +7,13 @@
 //! [`TRAJECTORY_CSS`] into the artifact stylesheet cascade.
 
 pub mod ledger;
+pub mod table;
 pub mod timeline;
 pub mod toolbar;
 pub mod view;
 
 pub use ledger::{TrajectoryCellRow, TrajectoryGroupHeaderRow, TrajectoryTurnHeaderRow};
+pub use table::TrajectoryDenseTable;
 pub use timeline::TrajectoryTimeline;
 pub use toolbar::TrajectoryToolbar;
 pub use view::{SwimlaneInputRow, SwimlaneRowKind, TrajectorySwimlaneView, build_turn_models};
