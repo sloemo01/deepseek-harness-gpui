@@ -85,7 +85,10 @@ impl TerminalWindowHold {
     }
 
     /// Release this window's stream and all acknowledgement waiters.
-    pub async fn dispose(&self) {
+    /// The operation is synchronous internally; the async facade preserves the
+    /// client lifecycle contract while shutdown races use `abort` when they
+    /// cannot register another task.
+    pub fn abort(&self) {
         self.reject("Terminal window hold released");
         self.cancellation.abort("Terminal window hold released");
         if let Some(task) = self
@@ -96,6 +99,11 @@ impl TerminalWindowHold {
         {
             task.abort();
         }
+    }
+
+    /// Release this window's stream and all acknowledgement waiters.
+    pub async fn dispose(&self) {
+        self.abort();
     }
 
     async fn supervise(

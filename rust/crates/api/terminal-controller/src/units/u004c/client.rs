@@ -12,6 +12,7 @@ use super::storage::KeyValueStorage;
 use super::store::SnapshotStore;
 use crate::units::u004b::types::{SessionId, TerminalShell, WebTerminalId, WebTerminalInfo};
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Host-discovered shell menu with the browser's remembered available choice.
@@ -43,13 +44,15 @@ pub struct ClientTerminals {
     remote: Arc<dyn TerminalRemote>,
     storage: Arc<dyn KeyValueStorage>,
     requests: Arc<TerminalCloseRequests>,
-    closing: Mutex<HashSet<WebTerminalId>>,
+    closing: Mutex<HashMap<WebTerminalId, dsh_prelude::tokio::task::JoinHandle<()>>>,
     closed: Mutex<HashSet<WebTerminalId>>,
     disposed: Mutex<bool>,
     views: Mutex<HashMap<SessionId, HashMap<String, Arc<TerminalView>>>>,
     inventories: Mutex<HashMap<SessionId, Arc<TerminalInventory>>>,
     bindings: Arc<TerminalBindings>,
     holds: Mutex<HashMap<SessionId, HashMap<WebTerminalId, Arc<TerminalWindowHold>>>>,
+    releasing: Arc<Mutex<HashMap<u64, dsh_prelude::tokio::task::JoinHandle<()>>>>,
+    next_releasing: AtomicU64,
     rosters: Arc<TerminalRosters>,
     adopted: Mutex<HashSet<WebTerminalId>>,
     open_tabs: Mutex<Vec<TerminalOpenTab>>,
@@ -73,13 +76,15 @@ impl ClientTerminals {
                 remote: Arc::clone(&remote),
                 storage,
                 requests,
-                closing: Mutex::new(HashSet::new()),
+                closing: Mutex::new(HashMap::new()),
                 closed: Mutex::new(closed),
                 disposed: Mutex::new(false),
                 views: Mutex::new(HashMap::new()),
                 inventories: Mutex::new(HashMap::new()),
                 bindings: Arc::new(TerminalBindings::new(storage_for_bindings)),
                 holds: Mutex::new(HashMap::new()),
+                releasing: Arc::new(Mutex::new(HashMap::new())),
+                next_releasing: AtomicU64::new(1),
                 rosters: TerminalRosters::new(
                     runtime.clone(),
                     Arc::clone(&remote),
@@ -196,7 +201,7 @@ impl ClientTerminals {
                 .closing
                 .lock()
                 .expect("client terminal closing poisoned")
-                .contains(id)
+                .contains_key(id)
         {
             return true;
         }
@@ -411,7 +416,31 @@ impl ClientTerminals {
         holds.retain(|_, session_holds| !session_holds.is_empty());
         drop(holds);
         for hold in releasing {
-            self.runtime.spawn(async move { hold.dispose().await });
+            // Release work is part of terminal resource ownership. Register it
+            // before spawn can complete and re-check disposal under the same
+            // registry lock so shutdown either joins the task or prevents it.
+            let mut tasks = self
+                .releasing
+                .lock()
+                .expect("client terminal releasing poisoned");
+            if *self
+                .disposed
+                .lock()
+                .expect("client terminal disposed poisoned")
+            {
+                hold.abort();
+                continue;
+            }
+            let id = self.next_releasing.fetch_add(1, Ordering::Relaxed);
+            let releasing_tasks = Arc::clone(&self.releasing);
+            let task = self.runtime.spawn(async move {
+                hold.dispose().await;
+                releasing_tasks
+                    .lock()
+                    .expect("client terminal releasing poisoned")
+                    .remove(&id);
+            });
+            tasks.insert(id, task);
         }
     }
 
@@ -460,11 +489,14 @@ impl ClientTerminals {
     }
 
     fn cleanup(self: &Arc<Self>, record: TerminalCloseRequest, view: Option<Arc<TerminalView>>) {
-        if self
+        // Keep the registry locked across the disposal check and spawn+publication.
+        // That makes dispose either observe this saved close intent or cause the
+        // intent to be refused, never miss it in the gap between the two checks.
+        let mut closing = self
             .closing
             .lock()
-            .expect("client terminal closing poisoned")
-            .contains(&record.id)
+            .expect("client terminal closing poisoned");
+        if closing.contains_key(&record.id)
             || *self
                 .disposed
                 .lock()
@@ -479,12 +511,10 @@ impl ClientTerminals {
                 .filter(|failure| failure.id != record.id)
                 .collect(),
         );
-        self.closing
-            .lock()
-            .expect("client terminal closing poisoned")
-            .insert(record.id.clone());
         let service = Arc::clone(self);
-        self.runtime.spawn(async move {
+        let cleanup_id = record.id.clone();
+        let insertion_id = record.id.clone();
+        let task = self.runtime.spawn(async move {
             let result = async {
                 if let Some(view) = view.as_ref() {
                     view.close().await?;
@@ -527,8 +557,9 @@ impl ClientTerminals {
                 .closing
                 .lock()
                 .expect("client terminal closing poisoned")
-                .remove(&record.id);
+                .remove(&cleanup_id);
         });
+        closing.insert(insertion_id, task);
     }
 
     /// Stop Client work on plugin unload without closing Host terminals.
@@ -559,5 +590,29 @@ impl ClientTerminals {
             hold.dispose().await;
         }
         self.rosters.dispose().await;
+        // A tab close is a saved user intent, not transient UI work. Plugin or
+        // application shutdown joins its in-flight Host cleanup exactly as the
+        // oracle joins `closing` promises; no terminal process is abandoned to
+        // a dropped runtime task.
+        let closing: Vec<_> = self
+            .closing
+            .lock()
+            .expect("client terminal closing poisoned")
+            .drain()
+            .map(|(_, task)| task)
+            .collect();
+        for task in closing {
+            let _ = task.await;
+        }
+        let releasing: Vec<_> = self
+            .releasing
+            .lock()
+            .expect("client terminal releasing poisoned")
+            .drain()
+            .map(|(_, task)| task)
+            .collect();
+        for task in releasing {
+            let _ = task.await;
+        }
     }
 }

@@ -3727,10 +3727,18 @@ impl HarnessShell {
             view
         });
         let terminal_shutdown = cx.on_app_quit(|this, _| {
+            let terminals = this.terminals.clone();
             for presentation in this.terminal_presentations.values_mut() {
                 presentation.unmount();
             }
-            async move {}
+            async move {
+                // Application shutdown releases terminal attachments and joins
+                // close intents already saved by the user. Host terminals not
+                // explicitly closed remain retained by the Host oracle.
+                if let Some(terminals) = terminals {
+                    terminals.dispose().await;
+                }
+            }
         });
         let workspace_events = cx.subscribe(&workspace_browser, |this, _, event, cx| {
             this.handle_workspace_browser_event(event.clone(), cx);
