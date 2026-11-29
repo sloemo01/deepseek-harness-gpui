@@ -1746,6 +1746,59 @@ fn surface_tool_call(
     }
 }
 
+/// Oracle cross-view Inspect target view id. `inspectCall` in the oracle
+/// resolves the first registered conversation view definition carrying a
+/// `toolCallFocus`; the shipped trajectory view is that target.
+pub const BROWSER_INSPECT_TARGET_VIEW: &str = "trajectory";
+
+/// Oracle cross-view Inspect handoff. The oracle `inspectCall(callId)` applies
+/// the target view's `toolCallFocus` and opens the view with the returned
+/// focus; the trajectory view's focus transform is the identity
+/// (`toolCallFocus: callId => callId`), so the focus is always the inspected
+/// tool call id verbatim. The trajectory surface then resolves the record for
+/// the call, opens its summary, scrolls it into the center, and keeps retrying
+/// while history pages in — so the focus is published even when the row is not
+/// yet resident in the loaded window.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserInspectTarget {
+    pub view: String,
+    pub focus: String,
+}
+
+/// Oracle `inspectCall`: the target is available whenever a tool-call-focus
+/// view is registered, which the browser transcript surface always satisfies.
+/// Inspect buttons are therefore offered on every tool and skill row.
+pub fn browser_inspect_target(call_id: &str) -> BrowserInspectTarget {
+    BrowserInspectTarget {
+        view: BROWSER_INSPECT_TARGET_VIEW.to_owned(),
+        focus: call_id.to_owned(),
+    }
+}
+
+/// Locate the tool row an Inspect handoff refers to, recursing into PTC
+/// subcalls exactly like the oracle's flattened record scan. The returned
+/// anchor is the row's transcript position; `None` means the row is outside
+/// the loaded window, in which case the oracle leaves the request pending
+/// until history paging surfaces it.
+pub fn resolve_inspect_row(rows: &[BrowserTranscriptRow], call_id: &str) -> Option<f64> {
+    fn in_call(call: &BrowserToolCall, call_id: &str) -> bool {
+        call.call_id == call_id || call.sub_calls.iter().any(|sub| in_call(sub, call_id))
+    }
+    rows.iter().find_map(|row| match row {
+        BrowserTranscriptRow::Tool(tool) if in_call(&tool.call, call_id) => Some(tool.anchor_seq),
+        BrowserTranscriptRow::Assistant(assistant)
+            if assistant.blocks.iter().any(|block| match block {
+                BrowserAssistantBlock::ToolCall { call_id: id, .. } => id == call_id,
+                _ => false,
+            }) =>
+        {
+            Some(assistant.anchor_seq)
+        }
+        _ => None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2250,5 +2303,60 @@ mod tests {
         assert_eq!(assembler.turn_facts.len(), MAX_TURN_FACTS);
         assert_eq!(assembler.turn_facts.keys().next(), Some(&76));
         assert_eq!(assembler.snapshot().turn_facts.len(), MAX_TURN_FACTS);
+    }
+
+    #[test]
+    fn inspect_target_focus_is_the_call_id_verbatim() {
+        let target = browser_inspect_target("call-42");
+        assert_eq!(target.view, BROWSER_INSPECT_TARGET_VIEW);
+        assert_eq!(target.focus, "call-42");
+    }
+
+    #[test]
+    fn resolve_inspect_row_matches_root_and_nested_calls() {
+        let rows = vec![BrowserTranscriptRow::Tool(BrowserToolRow {
+            key: "tool:root".into(),
+            anchor_seq: 7.0,
+            call: BrowserToolCall {
+                call_id: "root".into(),
+                parent_call_id: None,
+                name: "ptc".into(),
+                turn: 1,
+                step: 1,
+                time: 7.0,
+                phase: "completed".into(),
+                args_raw: String::new(),
+                call: None,
+                call_time: None,
+                result_seq: None,
+                result_time: None,
+                result_content: Vec::new(),
+                is_error: false,
+                error: None,
+                meta: None,
+                sub_calls: vec![BrowserToolCall {
+                    call_id: "nested".into(),
+                    parent_call_id: Some("root".into()),
+                    name: "bash".into(),
+                    turn: 1,
+                    step: 1,
+                    time: 8.0,
+                    phase: "completed".into(),
+                    args_raw: String::new(),
+                    call: None,
+                    call_time: None,
+                    result_seq: None,
+                    result_time: None,
+                    result_content: Vec::new(),
+                    is_error: false,
+                    error: None,
+                    meta: None,
+                    sub_calls: Vec::new(),
+                }],
+            },
+        })];
+        assert_eq!(resolve_inspect_row(&rows, "root"), Some(7.0));
+        assert_eq!(resolve_inspect_row(&rows, "nested"), Some(7.0));
+        assert_eq!(resolve_inspect_row(&rows, "missing"), None);
     }
 }

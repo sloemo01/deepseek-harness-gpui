@@ -13,8 +13,8 @@ use crate::browser_settings::{
     welcome_acknowledge_args, welcome_acknowledgement_persisted, welcome_projection,
 };
 use dsh_client_ui_core::chat::browser_transcript::{
-    BrowserAssistantRow, BrowserChatRow, BrowserToolPhase, BrowserToolRow, BrowserTranscriptBudget,
-    BrowserTranscriptProjection, BrowserTurnEndKind, BrowserTurnUsage,
+    BrowserAssistantRow, BrowserChatRow, BrowserSurfaceRow, BrowserToolPhase, BrowserToolRow,
+    BrowserTranscriptBudget, BrowserTranscriptProjection, BrowserTurnEndKind, BrowserTurnUsage,
     browser_running_status_label, browser_turn_status_content, project_browser_transcript,
 };
 use dsh_client_ui_core::chat::format::{
@@ -38,16 +38,15 @@ use dsh_client_ui_core::conversation::{
     TranscriptRowContent, TranscriptRowKind,
 };
 use dsh_client_ui_core::interaction::{
-    ASK_CANCELLED_MESSAGE, ASK_TIMED_OUT_MESSAGE, ApprovalDecision, ApprovalKeyboardEffect,
-    ApprovalKeyboardEvent, MAX_PENDING_INTERACTIONS, PlanReview, QuestionCountdownAction,
-    QuestionDraftAnswer, QuestionItem, UserQuestionProjectionView, UserQuestionState,
-    approval_keyboard_effect, choose_option, edit_custom, fold_user_question_events_with_baseline,
-    initial_question_drafts, localized_text, markdown_plain_text, parse_approval_request,
-    parse_question_items, parse_remote_event_downlink, parse_user_questions_view, plan_review_of,
-    question_answer_value, question_attach_deadline, question_countdown_action,
-    question_custom_enter_continues, question_engage_countdown, question_hold_focus_countdown,
-    question_release_focus_countdown, question_reply_pairs, question_reply_values,
-    remote_event_rejection_args, remote_event_result_args, skip_draft,
+    ASK_CANCELLED_MESSAGE, ASK_TIMED_OUT_MESSAGE, ApprovalDecision, MAX_PENDING_INTERACTIONS,
+    PlanReview, QuestionCountdownAction, QuestionDraftAnswer, QuestionItem,
+    UserQuestionProjectionView, UserQuestionState, choose_option, edit_custom,
+    fold_user_question_events_with_baseline, initial_question_drafts, localized_text,
+    markdown_plain_text, parse_approval_request, parse_question_items, parse_remote_event_downlink,
+    parse_user_questions_view, plan_review_of, question_answer_value, question_attach_deadline,
+    question_countdown_action, question_custom_enter_continues, question_engage_countdown,
+    question_hold_focus_countdown, question_release_focus_countdown, question_reply_pairs,
+    question_reply_values, remote_event_rejection_args, remote_event_result_args, skip_draft,
 };
 use dsh_client_ui_core::layout::{RightbarPresentation, ShellLayout, ShellPlatform};
 use dsh_client_ui_core::locale::{BrowserChromeCopy, Locale, MessageCatalog};
@@ -231,14 +230,6 @@ fn download_icon(size: u32) -> impl IntoView {
 }
 fn close_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M3.5 3.5L12.5 12.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.5 3.5L3.5 12.5" stroke="currentColor"></path></svg> }
-}
-
-fn shield_icon(size: u32) -> impl IntoView {
-    view! {
-        <svg width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path vector-effect="non-scaling-stroke" d="M6.80132 2.14853C7.70663 1.80917 8.70422 1.80919 9.60952 2.14859L14.1296 3.84317V7.11961C14.1296 11.6089 10.7615 13.5975 8.20543 14.5779C5.64931 13.5975 2.28052 11.6089 2.28052 7.11961V3.84317L6.80132 2.14853Z" stroke="currentColor" stroke-linejoin="round"></path>
-        </svg>
-    }
 }
 
 fn question_icon(size: u32) -> impl IntoView {
@@ -1445,6 +1436,9 @@ struct ShellState {
     models: RwSignal<Vec<ModelRow>>,
     selected_model: RwSignal<Option<ModelRow>>,
     conversation_view: RwSignal<String>,
+    /// Cross-view Inspect handoff focus (oracle `viewRequest.focus`): the tool
+    /// call id the trajectory surface must resolve, expand, and scroll to.
+    inspect_focus: RwSignal<Option<String>>,
     session_panel_open: RwSignal<bool>,
     session_panel_overlay: RwSignal<bool>,
     session_stats_baseline: RwSignal<Option<(i64, BrowserSessionStats)>>,
@@ -2846,12 +2840,183 @@ fn bound_transcript_event_cache(events: &mut Vec<SessionWireEvent>) {
     }
 }
 
+/// Oracle text extraction for message content blocks (`extractTextContent`):
+/// text blocks join with newlines; non-text blocks contribute nothing.
+fn wire_content_text(content: &Value) -> String {
+    content
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|block| block.get("type").and_then(Value::as_str) == Some("text"))
+        .filter_map(|block| block.get("text").and_then(Value::as_str))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Oracle retention of systemic events the shared bounded projection does not
+/// classify. The oracle's chat and trajectory surfaces fold `system/message`,
+/// non-user `user/message` and `developer/message` context injections, and the
+/// compaction lifecycle into first-class rows; dropping them starves the
+/// trajectory density lanes of their input/system/compaction rows. Compaction
+/// starts and their end/summary settle into one row keyed by `compactionId`,
+/// mirroring the oracle compaction Definition's start/update correlation.
+fn preserve_systemic_surface_rows(
+    projection: &mut BrowserTranscriptProjection,
+    events: &[SessionWireEvent],
+) {
+    let mut extra: Vec<BrowserChatRow> = Vec::new();
+    let mut compactions: HashMap<String, usize> = HashMap::new();
+    for event in events {
+        let seq = event.seq as f64;
+        let data = &event.data;
+        match event.event_type.as_str() {
+            "system/message" => {
+                let text = wire_content_text(
+                    data.get("message")
+                        .and_then(|message| message.get("content"))
+                        .or_else(|| data.get("content"))
+                        .unwrap_or(&Value::Null),
+                );
+                if text.trim().is_empty() {
+                    continue;
+                }
+                extra.push(BrowserChatRow::Surface(BrowserSurfaceRow {
+                    key: format!("system:{seq}"),
+                    seq,
+                    time_ms: event.time,
+                    kind: "system".into(),
+                    text,
+                    data: data.clone(),
+                }));
+            }
+            "developer/message" => {
+                let message = data.get("message").unwrap_or(data);
+                let text = wire_content_text(message.get("content").unwrap_or(&Value::Null));
+                if text.trim().is_empty() {
+                    continue;
+                }
+                extra.push(BrowserChatRow::Surface(BrowserSurfaceRow {
+                    key: format!("context:{seq}"),
+                    seq,
+                    time_ms: event.time,
+                    kind: "context".into(),
+                    text,
+                    data: data.clone(),
+                }));
+            }
+            "user/message" => {
+                let source_kind = data
+                    .get("source")
+                    .and_then(|source| source.get("kind"))
+                    .and_then(Value::as_str);
+                // Oracle trajectory-input-message: non-user sources are context
+                // injections. Genuine user input and retries project as user
+                // rows upstream; answered question replies already surface.
+                if source_kind.is_none() || matches!(source_kind, Some("user" | "retry")) {
+                    continue;
+                }
+                if source_kind == Some("user-question-reply")
+                    && data.pointer("/source/outcome").and_then(Value::as_str) == Some("answered")
+                {
+                    continue;
+                }
+                let text = wire_content_text(data.get("content").unwrap_or(&Value::Null));
+                if text.trim().is_empty() {
+                    continue;
+                }
+                extra.push(BrowserChatRow::Surface(BrowserSurfaceRow {
+                    key: format!("context:{seq}"),
+                    seq,
+                    time_ms: event.time,
+                    kind: "context".into(),
+                    text,
+                    data: data.clone(),
+                }));
+            }
+            "compaction/start" | "compaction/end" | "compaction/summary" => {
+                if data.get("sourceCommandId").is_some() {
+                    continue;
+                }
+                let Some(compaction_id) = data.get("compactionId").and_then(Value::as_str) else {
+                    continue;
+                };
+                let index = match compactions.get(compaction_id) {
+                    Some(index) => *index,
+                    None => {
+                        let index = extra.len();
+                        compactions.insert(compaction_id.to_owned(), index);
+                        extra.push(BrowserChatRow::Surface(BrowserSurfaceRow {
+                            key: format!("compaction:{compaction_id}"),
+                            seq,
+                            time_ms: event.time,
+                            kind: "compaction".into(),
+                            text: String::new(),
+                            data: json!({"status": "running"}),
+                        }));
+                        index
+                    }
+                };
+                let BrowserChatRow::Surface(row) = &mut extra[index] else {
+                    continue;
+                };
+                match event.event_type.as_str() {
+                    "compaction/end" => {
+                        let error = data.get("error").and_then(Value::as_str);
+                        row.data = json!({
+                            "status": if error.is_some() { "error" } else { "complete" },
+                            "error": error,
+                        });
+                        row.time_ms = event.time;
+                    }
+                    "compaction/summary" => {
+                        let summary = data
+                            .get("summary")
+                            .and_then(Value::as_str)
+                            .map(str::to_owned)
+                            .or_else(|| {
+                                data.get("message")
+                                    .and_then(|message| message.get("content"))
+                                    .map(|content| wire_content_text(content))
+                                    .filter(|text| !text.is_empty())
+                            });
+                        if let Some(summary) = summary {
+                            row.text = summary.clone();
+                            if let Some(object) = row.data.as_object_mut() {
+                                object.insert("summary".into(), Value::String(summary));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    if extra.is_empty() {
+        return;
+    }
+    projection.rows.extend(extra);
+    projection.rows.sort_by(|left, right| {
+        left.seq()
+            .partial_cmp(&right.seq())
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| left.key().cmp(right.key()))
+    });
+    let budget = BrowserTranscriptBudget::default();
+    while projection.rows.len() > budget.max_rows {
+        projection.rows.remove(0);
+        projection.dropped_rows += 1;
+    }
+}
+
 fn project_wire_transcript(events: &[SessionWireEvent]) -> BrowserTranscriptProjection {
     let records = events
         .iter()
         .filter_map(|event| serde_json::to_value(event).ok())
         .collect::<Vec<_>>();
-    project_browser_transcript(&records, BrowserTranscriptBudget::default())
+    let mut projection = project_browser_transcript(&records, BrowserTranscriptBudget::default());
+    preserve_systemic_surface_rows(&mut projection, events);
+    projection
 }
 
 fn refresh_browser_transcript_projection(state: ShellState) {
@@ -3267,39 +3432,6 @@ fn spawn_answer_remote_event(
         let result = post_remote_event_result(args).await;
         after(state, event_id, result);
     });
-}
-
-fn settle_approval(state: ShellState, event_id: String, decision: ApprovalDecision) {
-    let can_answer = state.pending_interactions.get_untracked().iter().any(|row| {
-        matches!(row, BrowserPendingInteraction::Approval(approval) if approval.event_id == event_id && !approval.answered)
-    });
-    if !can_answer {
-        return;
-    }
-    state.pending_interactions.update(|rows| {
-        if let Some(BrowserPendingInteraction::Approval(approval)) =
-            rows.iter_mut().find(|row| row.event_id() == event_id)
-        {
-            approval.answered = true;
-        }
-    });
-    spawn_answer_remote_event(
-        state,
-        event_id,
-        json!(decision.wire_value()),
-        None,
-        |state, event_id, result| {
-            if result.is_err() {
-                state.pending_interactions.update(|rows| {
-                    if let Some(BrowserPendingInteraction::Approval(approval)) =
-                        rows.iter_mut().find(|row| row.event_id() == event_id)
-                    {
-                        approval.answered = false;
-                    }
-                });
-            }
-        },
-    );
 }
 
 fn settle_question(state: ShellState, event_id: String, answer: Value, remote_channel: bool) {
@@ -6102,6 +6234,33 @@ fn format_tool_body(args_raw: &str) -> String {
     }
 }
 
+/// Oracle `inspectCall` handoff (ui-conversation apply.ts): the target view is
+/// the registered tool-call-focus view — the trajectory view — and its focus
+/// transform is the identity on the call id. The trajectory surface owns the
+/// resolve/expand/scroll application of the pending focus.
+fn apply_inspect_focus(state: ShellState, call_id: String) {
+    // `dsh_client_ui_chat::browser::browser_inspect_target` owns the exact
+    // oracle seam for ui-chat consumers; the WASM shell cannot link that crate
+    // (its native dependency chain is tokio-bound) and therefore applies the
+    // same identity focus transform onto the same target view verbatim.
+    state.conversation_view.set("trajectory".to_owned());
+    state.inspect_focus.set(Some(call_id));
+}
+
+/// Oracle ToolRow Inspect pill: rendered inside the expanded body whenever the
+/// inspection target view exists, which the browser trajectory view always
+/// does. Hidden until the card hover reveals it, exactly like the oracle
+/// stylesheet.
+fn inspect_pill(state: ShellState, call_id: String, label: String) -> AnyView {
+    view! {
+        <button type="button" class="tb-inspectButton" data-inspect-call=call_id.clone() on:click=move |event| {
+            event.stop_propagation();
+            apply_inspect_focus(state, call_id.clone());
+        }>{inspect_icon(14)}<span>{label.clone()}</span></button>
+    }
+    .into_any()
+}
+
 /// Oracle GenericToolCard generic slice: variant icon, localized title, args-derived
 /// one-line summary, error rows replace it with the first output line, and the
 /// expanded body carries IN/OUT sections in one card.
@@ -6151,6 +6310,8 @@ fn generic_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) 
     };
     let input_label = copy_value(locale, "conversation:row.input");
     let output_label = copy_value(locale, "conversation:row.output");
+    let inspect_label = copy_value(locale, "conversation:row.inspect");
+    let inspect_call_id = call.call_id.clone();
     let error_tone = row_state == "error";
     let build_body = move || {
         view! {
@@ -6172,6 +6333,7 @@ fn generic_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) 
                     })}
                 </div>
             })}
+            {inspect_pill(state, inspect_call_id.clone(), inspect_label.clone())}
         </div>
     }
     .into_any()
@@ -6235,6 +6397,8 @@ fn skill_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) ->
         "dsc-summary"
     };
     let instructions = copy_value(locale, "skill:row.instructions");
+    let inspect_label = copy_value(locale, "conversation:row.inspect");
+    let inspect_call_id = call.call_id.clone();
     let error_tone = row_state == "error";
     let build_body = move || {
         view! {
@@ -6243,6 +6407,7 @@ fn skill_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) ->
                 <div class="skl-instructionsHeader">{instructions.clone()}</div>
                 <pre class="skl-instructions" data-error=error_tone.then_some("")>{output.clone().unwrap_or_default()}</pre>
             </section>
+            {inspect_pill(state, inspect_call_id.clone(), inspect_label.clone())}
         </div>
     }
     .into_any()
@@ -6748,10 +6913,43 @@ fn terminal_prompt_label(cwd: Option<&str>) -> String {
         .to_owned()
 }
 
+/// Recover a settled call's result metadata from the raw wire events. The
+/// bounded row projection flattens result text but cannot carry the metadata
+/// object; the oracle terminal card reads the recorded absolute `cwd` from it
+/// (`recorded_absolute_path(result.meta, "cwd")`), so the detail surface
+/// rejoins it here at the browser boundary.
+fn wire_tool_result_meta(events: &[SessionWireEvent], call_id: &str) -> Option<Value> {
+    events.iter().rev().find_map(|event| {
+        if event.event_type != "tool/result" {
+            return None;
+        }
+        let message = event.data.get("message").unwrap_or(&event.data);
+        let id = message
+            .get("source")
+            .and_then(|source| source.get("callId"))
+            .and_then(Value::as_str)
+            .or_else(|| event.data.get("callId").and_then(Value::as_str))?;
+        if id != call_id {
+            return None;
+        }
+        message
+            .get("meta")
+            .cloned()
+            .or_else(|| event.data.get("meta").cloned())
+    })
+}
+
+/// Oracle `recorded_absolute_path`: only absolute recorded paths apply.
+fn recorded_absolute_cwd(meta: Option<&Value>) -> Option<String> {
+    let cwd = meta?.get("cwd")?.as_str()?;
+    (cwd.starts_with('/') || cwd.chars().nth(1) == Some(':')).then(|| cwd.to_owned())
+}
+
 /// Oracle terminal-card extraction for ordinary foreground bash/pwsh calls.
 fn browser_terminal_model(
     call: &BrowserToolRow,
     session_cwd: Option<String>,
+    result_meta: Option<&Value>,
 ) -> Option<BrowserTerminalModel> {
     if call.name != "bash" && call.name != "pwsh" {
         return None;
@@ -6768,11 +6966,12 @@ fn browser_terminal_model(
     // Persistent shell providers omit description and follow the generic IN/OUT body.
     description.as_ref()?;
     let background = args.get("run_in_background").and_then(Value::as_bool) == Some(true);
-    let workdir = args
-        .get("workdir")
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .or(session_cwd);
+    let workdir = recorded_absolute_cwd(result_meta).or_else(|| {
+        args.get("workdir")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or(session_cwd)
+    });
     let running = matches!(
         call.phase,
         BrowserToolPhase::Preparing | BrowserToolPhase::Running
@@ -6816,7 +7015,9 @@ fn bash_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) -> 
                 .find(|row| row.id == selected)
         })
         .and_then(|row| row.cwd);
-    let model = browser_terminal_model(&call, cwd)?;
+    let result_meta =
+        wire_tool_result_meta(&state.transcript_events.get_untracked(), &call.call_id);
+    let model = browser_terminal_model(&call, cwd, result_meta.as_ref())?;
     let row_state = tool_row_state(&call);
     let title = copy_value(locale, variant_title_key("bash"));
     let mut summary = model
@@ -6865,8 +7066,10 @@ fn bash_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) -> 
     let done_label = copy_value(locale, "conversation:terminal.done");
     let failed_label = copy_value(locale, "conversation:terminal.failed");
     let inspect_label = copy_value(locale, "conversation:row.inspect");
+    let inspect_call_id = call.call_id.clone();
     let build_body = move || {
         let terminal = terminal.clone();
+        let inspect_call_id = inspect_call_id.clone();
         let copied = RwSignal::new(false);
         let output_copy = if terminal.output.is_empty() {
             terminal.command.clone()
@@ -6928,9 +7131,9 @@ fn bash_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) -> 
                         }
                     })}
                 </div>
-                <button type="button" class="tb-inspectButton" on:click=move |event| {
+                <button type="button" class="tb-inspectButton" data-inspect-call=inspect_call_id.clone() on:click=move |event| {
                     event.stop_propagation();
-                    state.conversation_view.set("trajectory".to_owned());
+                    apply_inspect_focus(state, inspect_call_id.clone());
                 }>{inspect_icon(14)}<span>{inspect_label.clone()}</span></button>
             </div>
         }.into_any()
@@ -8205,88 +8408,91 @@ fn continue_question_flow(state: ShellState, event_id: String) {
 
 #[component]
 fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) -> impl IntoView {
+    use dsh_client_ui_approval::browser::{ApprovalBrowserStyles, ApprovalCard, approval_answer};
+    use dsh_client_ui_approval::units::u124a::locales::copy_for_language;
     let locale = state.locale;
     let event_id = approval.event_id.clone();
-    let title = approval.reason.clone().unwrap_or_else(|| {
-        copy_value(&locale.get(), "approval:escalation").replace("{toolName}", &approval.tool_name)
-    });
-    let detail_keydown_id = event_id.clone();
-    let approval_key = approval.key.clone();
-    let display_reason = approval.display_reason.clone();
-    let disabled_reject_id = event_id.clone();
-    let disabled_allow_id = event_id.clone();
-    view! {
-      <div class="aq-frame" data-approval-key=approval_key on:keydown=move |event: web_sys::KeyboardEvent| {
-        let target_element = event.target().and_then(|target| target.dyn_into::<web_sys::Element>().ok());
-        let editable = target_element.as_ref().and_then(|target| target.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']").ok().flatten()).is_some();
-        let activation = target_element.as_ref().and_then(|target| target.closest("button, a[href], [role='button']").ok().flatten()).is_some();
-        let composition_guarded = COMPOSITION_GUARD.with(|guard| guard.guards(&event));
-        if composition_guarded && (event.key() == "Enter" || event.key() == "Escape") {
-          event.prevent_default();
-          event.stop_propagation();
-          return;
-        }
-        let effect = approval_keyboard_effect(&ApprovalKeyboardEvent {
-          key: event.key(),
-          default_prevented: event.default_prevented(),
-          focus_within: true,
-          target_editable: editable,
-          target_activation: activation,
-          control: event.ctrl_key(),
-          meta: event.meta_key(),
-          alt: event.alt_key(),
-          shift: event.shift_key(),
-          repeat: event.repeat(),
-          composing: false,
-          composition_ended: false,
-          native_composing: event.is_composing(),
-          key_code: event.key_code(),
-        });
-        match effect {
-          ApprovalKeyboardEffect::Ignore => {}
-          ApprovalKeyboardEffect::Consume => {
-            event.prevent_default();
-            event.stop_propagation();
-          }
-          ApprovalKeyboardEffect::Answer(decision) => {
-            event.prevent_default();
-            event.stop_propagation();
-            settle_approval(state, detail_keydown_id.clone(), decision);
-          }
-        }
-      }>
-        <div class="aq-card">
-          <div class="aq-head"><span class="aq-icon" aria-hidden="true">{shield_icon(16)}</span><span class="aq-title">{title}</span></div>
-          {move || {
-            let display = display_reason.clone();
-            match display.as_ref().and_then(|display| display.get("kind").and_then(Value::as_str)) {
-              Some("markdown") => {
-                let text = display.as_ref().expect("display kind checked").get("content").and_then(Value::as_str).unwrap_or_default().to_owned();
-                view! { <div class="aq-detail aq-detailMarkdown" aria-label=copy_value(&locale.get(), "approval:detail.aria")><Markdown source=text/></div> }.into_any()
-              }
-              Some("text") => {
-                let text = display.as_ref().expect("display kind checked").get("content").and_then(Value::as_str).unwrap_or_default().to_owned();
-                view! { <p class="aq-detail">{text}</p> }.into_any()
-              }
-              _ if display.is_some() => {
-                let text = localized_text(display.as_ref().expect("checked"), &locale.get()).unwrap_or_default();
-                if text.is_empty() { ().into_view().into_any() } else { view! { <p class="aq-detail">{text}</p> }.into_any() }
-              }
-              _ => ().into_view().into_any(),
+    // Oracle `answer` channel: the card locks synchronously and reopens when
+    // the settlement attempt fails; the shell-level `answered` fact mirrors the
+    // same lifecycle so concurrent paths stay coherent.
+    let answer_for = move |decision: ApprovalDecision| {
+        let state = state;
+        let event_id = event_id.clone();
+        approval_answer(move || {
+            let state = state;
+            let event_id = event_id.clone();
+            async move {
+                let can_answer = state.pending_interactions.get_untracked().iter().any(|row| {
+                    matches!(row, BrowserPendingInteraction::Approval(approval) if approval.event_id == event_id && !approval.answered)
+                });
+                if !can_answer {
+                    return Err(());
+                }
+                state.pending_interactions.update(|rows| {
+                    if let Some(BrowserPendingInteraction::Approval(approval)) =
+                        rows.iter_mut().find(|row| row.event_id() == event_id)
+                    {
+                        approval.answered = true;
+                    }
+                });
+                let Some(client_id) = state.remote_event_client_id.get_untracked() else {
+                    return Err(());
+                };
+                let args =
+                    remote_event_result_args(&client_id, &event_id, json!(decision.wire_value()));
+                let result = post_remote_event_result(args).await;
+                if result.is_err() {
+                    state.pending_interactions.update(|rows| {
+                        if let Some(BrowserPendingInteraction::Approval(approval)) =
+                            rows.iter_mut().find(|row| row.event_id() == event_id)
+                        {
+                            approval.answered = false;
+                        }
+                    });
+                }
+                result.map_err(|_| ())
             }
-          }}
-          <div class="aq-actions">
-            <button type="button" class="dsh-button dsh-button-outline aq-reject" disabled=move || state.pending_interactions.get().iter().any(|row| matches!(row, BrowserPendingInteraction::Approval(row) if row.event_id == disabled_reject_id && row.answered)) on:click={
-              let id = event_id.clone();
-              move |_| settle_approval(state, id.clone(), ApprovalDecision::Rejected)
-            }>{move || copy_value(&locale.get(), "approval:reject")}</button>
-            <button type="button" class="dsh-button dsh-button-primary" disabled=move || state.pending_interactions.get().iter().any(|row| matches!(row, BrowserPendingInteraction::Approval(row) if row.event_id == disabled_allow_id && row.answered)) on:click={
-              let id = event_id.clone();
-              move |_| settle_approval(state, id.clone(), ApprovalDecision::AllowedOnce)
-            }>{move || copy_value(&locale.get(), "approval:allowOnce")}</button>
-          </div>
-        </div>
-      </div>
+        })
+    };
+    let on_allow = answer_for(ApprovalDecision::AllowedOnce);
+    let on_reject = answer_for(ApprovalDecision::Rejected);
+    let can_answer_id = approval.event_id.clone();
+    let can_answer = UnsyncCallback::new(move |_: ()| {
+        state.pending_interactions.get().iter().any(|row| {
+            matches!(row, BrowserPendingInteraction::Approval(approval) if approval.event_id == can_answer_id && !approval.answered)
+        })
+    });
+    let request_key = approval.key.clone();
+    let reason = approval.reason.clone();
+    let tool_name = approval.tool_name.clone();
+    let display_reason = approval.display_reason.clone();
+    view! {
+      <ApprovalBrowserStyles/>
+      {move || {
+        let copy = copy_for_language(&locale.get());
+        let title = reason.clone().unwrap_or_else(|| copy.escalation(&tool_name));
+        let (description, detail) = match display_reason.as_ref().and_then(|display| display.get("kind").and_then(Value::as_str)) {
+          Some("markdown") => {
+            let text = display_reason.as_ref().expect("display kind checked").get("content").and_then(Value::as_str).unwrap_or_default().to_owned();
+            (None, Some(view! { <Markdown source=text/> }.into_any()))
+          }
+          Some("text") => {
+            let text = display_reason.as_ref().expect("display kind checked").get("content").and_then(Value::as_str).unwrap_or_default().to_owned();
+            (if text.is_empty() { None } else { Some(text) }, None)
+          }
+          _ if display_reason.is_some() => {
+            let text = localized_text(display_reason.as_ref().expect("checked"), &locale.get()).unwrap_or_default();
+            (if text.is_empty() { None } else { Some(text) }, None)
+          }
+          _ => (None, None),
+        };
+        match (description, detail) {
+          (Some(description), Some(detail)) => view! { <ApprovalCard request_key=request_key.clone() title=title description=description detail=detail can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+          (Some(description), None) => view! { <ApprovalCard request_key=request_key.clone() title=title description=description can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+          (None, Some(detail)) => view! { <ApprovalCard request_key=request_key.clone() title=title detail=detail can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+          (None, None) => view! { <ApprovalCard request_key=request_key.clone() title=title can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+        }
+      }}
     }
 }
 
@@ -13198,7 +13404,50 @@ fn TrajectoryView(state: ShellState) -> impl IntoView {
                     Some(row.seq as u64),
                 ),
                 BrowserChatRow::Turn(_) => continue,
-                BrowserChatRow::Surface(_) => continue,
+                BrowserChatRow::Surface(row) => {
+                    // Oracle trajectory lanes: system prompts land on the input
+                    // lane, injected context beside it, and compaction sections
+                    // on the model lane with their lifecycle status text.
+                    let kind = match row.kind.as_str() {
+                        "system" => SwimlaneRowKind::System,
+                        "context" => SwimlaneRowKind::Context,
+                        "compaction" => SwimlaneRowKind::Compacted,
+                        _ => continue,
+                    };
+                    let is_error = row.kind == "compaction"
+                        && row.data.get("status").and_then(Value::as_str) == Some("error");
+                    let text = if row.kind == "compaction" {
+                        match row.data.get("status").and_then(Value::as_str) {
+                            Some("error") => row
+                                .data
+                                .get("error")
+                                .and_then(Value::as_str)
+                                .filter(|error| !error.is_empty())
+                                .map(str::to_owned)
+                                .unwrap_or_else(|| translator.t("layout.compactionFailed", &[])),
+                            Some("complete") => row
+                                .data
+                                .get("summary")
+                                .and_then(Value::as_str)
+                                .and_then(|summary| summary.lines().next())
+                                .filter(|line| !line.trim().is_empty())
+                                .map(str::to_owned)
+                                .unwrap_or_else(|| translator.t("layout.compacted", &[])),
+                            _ => translator.t("layout.compacting", &[]),
+                        }
+                    } else {
+                        row.text.clone()
+                    };
+                    (
+                        kind,
+                        row.time_ms,
+                        turn_after(position),
+                        text,
+                        None,
+                        is_error,
+                        Some(row.seq as u64),
+                    )
+                }
             };
             let text = text.trim().to_owned();
             if text.is_empty() {
@@ -13216,6 +13465,61 @@ fn TrajectoryView(state: ShellState) -> impl IntoView {
             });
         }
         build_turn_models(&rows, &translator)
+    });
+    // Oracle cross-view Inspect application (TrajectoryTable inspect effect):
+    // resolve the pending focus call to its record, scroll the un-collapsed
+    // ledger row into the center, and clear the request once applied. A call
+    // outside the loaded window leaves the request pending, matching the
+    // oracle's retry-as-history-pages-in semantics.
+    Effect::new(move |_| {
+        let Some(focus) = state.inspect_focus.get() else {
+            return;
+        };
+        if state.conversation_view.get() != "trajectory" {
+            return;
+        }
+        let transcript = state.browser_transcript.get();
+        let target_seq = transcript.rows.iter().find_map(|row| match row {
+            BrowserChatRow::Tool(tool)
+                if tool.call_id == focus
+                    || tool.sub_calls.iter().any(|sub| sub.call_id == focus) =>
+            {
+                Some(tool.seq as u64)
+            }
+            _ => None,
+        });
+        let Some(target_seq) = target_seq else {
+            return;
+        };
+        let models = turns.get();
+        let mut record_index = None;
+        for turn in models.iter() {
+            for group in turn.groups.iter() {
+                for cell in group.cells.iter() {
+                    if cell.source_seq == Some(target_seq) {
+                        record_index = Some(cell.index);
+                    }
+                }
+            }
+        }
+        let Some(index) = record_index else {
+            return;
+        };
+        state.inspect_focus.set(None);
+        wasm_bindgen_futures::spawn_local(async move {
+            gloo_timers::future::TimeoutFuture::new(80).await;
+            let selector =
+                format!("[data-record-index='{index}'],[data-trajectory-record-index='{index}']");
+            if let Some(element) = web_sys::window()
+                .and_then(|window| window.document())
+                .and_then(|document| document.query_selector(&selector).ok().flatten())
+            {
+                let options = web_sys::ScrollIntoViewOptions::new();
+                options.set_behavior(web_sys::ScrollBehavior::Smooth);
+                options.set_block(web_sys::ScrollLogicalPosition::Center);
+                element.scroll_into_view_with_scroll_into_view_options(&options);
+            }
+        });
     });
     view! {
       {move || {
@@ -13381,6 +13685,7 @@ fn BrowserApp() -> impl IntoView {
         models: RwSignal::new(Vec::new()),
         selected_model: RwSignal::new(None),
         conversation_view: RwSignal::new("chat".to_owned()),
+        inspect_focus: RwSignal::new(None),
         session_panel_open: RwSignal::new(true),
         session_panel_overlay: RwSignal::new(false),
         session_stats_baseline: RwSignal::new(None),
