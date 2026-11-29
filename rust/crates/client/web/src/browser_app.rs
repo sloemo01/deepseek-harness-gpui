@@ -557,8 +557,35 @@ fn stop_icon(size: u32) -> impl IntoView {
 fn sending_icon(size: u32) -> impl IntoView {
     view! { <svg class="ib-sendingSpinner" width=size height=size viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="2"></circle><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg> }
 }
+/// Hover swim morph targets from the oracle `EmptyHero.tsx`: the resting
+/// FISH_PATH with weighted regional deformation baked in, emitted with the
+/// same command structure so SMIL can interpolate `d` between them.
+const HERO_SWIM_UP_PATH: &str = "M22.403 0.567C22.145 0.477 22.068 0.718 21.939 0.85C21.895 0.893 21.86 0.947 21.824 0.997C21.515 1.421 21.13 1.721 20.591 1.77C19.829 1.867 19.221 2.244 18.712 2.958C18.535 2.227 18.116 1.839 17.516 1.626C17.203 1.506 16.887 1.379 16.663 1.064C16.508 0.839 16.462 0.581 16.383 0.329C16.332 0.176 16.283 0.02 16.121 -0.002C15.944 -0.029 15.875 0.133 15.805 0.269C15.52 0.822 15.408 1.43 15.42 2.046C15.449 3.432 16.031 4.532 17.202 5.274C17.337 5.356 17.374 5.445 17.335 5.582C17.261 5.862 17.169 6.134 17.086 6.413C17.032 6.59 16.952 6.63 16.764 6.558C16.118 6.301 15.562 5.909 15.074 5.433C14.248 4.633 13.5 3.751 12.568 3.06C12.349 2.898 12.13 2.748 11.903 2.605C10.952 1.682 12.028 0.923 12.277 0.833C12.537 0.739 12.367 0.416 11.526 0.42C10.684 0.424 9.914 0.706 8.933 1.081C8.789 1.138 8.638 1.179 8.484 1.213C7.593 1.044 6.668 1.006 5.702 1.115C3.883 1.318 2.43 2.178 1.362 3.646C0.079 5.41 -0.223 7.415 0.147 9.506C0.535 11.71 1.66 13.535 3.389 14.962C5.181 16.441 7.246 17.166 9.601 17.027C11.032 16.944 12.624 16.753 14.421 15.232C14.874 15.458 15.35 15.548 16.138 15.615C16.746 15.672 17.331 15.585 17.784 15.491C18.493 15.341 18.444 14.684 18.188 14.564C16.108 13.595 16.565 13.989 16.15 13.67C17.206 12.42 18.82 10.198 19.363 7.086C19.421 6.709 19.484 6.171 19.469 5.866C19.458 5.681 19.493 5.604 19.681 5.556C20.199 5.412 20.691 5.172 21.125 4.806C22.366 3.824 22.758 2.554 22.708 1.1C22.7 0.878 22.649 0.654 22.403 0.567ZM11.175 14.451C9.159 12.726 8.182 12.088 7.778 12.067C7.401 12.047 7.469 12.505 7.552 12.807C7.639 13.103 7.752 13.313 7.91 13.581C8.02 13.758 8.095 14.01 7.801 14.16C7.152 14.487 6.023 13.806 5.97 13.772C4.657 12.85 3.559 11.766 2.785 10.369C2.037 9.025 1.603 7.583 1.532 6.044C1.513 5.672 1.622 5.541 1.992 5.473C2.479 5.383 2.981 5.364 3.468 5.436C5.525 5.736 7.276 6.675 8.744 8.323C9.582 9.299 10.216 10.425 10.869 11.496C11.563 12.592 12.31 13.603 13.262 14.414C13.598 14.696 13.866 14.91 14.123 15.068C13.349 15.154 12.058 15.167 11.175 14.452L11.175 14.451ZM12.141 8.26C12.141 8.095 12.273 7.963 12.439 7.963C12.476 7.963 12.511 7.971 12.541 7.982C12.582 7.997 12.62 8.019 12.65 8.053C12.704 8.106 12.733 8.181 12.733 8.26C12.733 8.425 12.601 8.556 12.435 8.556C12.27 8.556 12.141 8.425 12.141 8.26ZM15.142 9.799C14.949 9.878 14.757 9.945 14.572 9.953C14.284 9.968 13.972 9.851 13.802 9.709C13.537 9.487 13.348 9.363 13.27 8.977C13.236 8.812 13.255 8.556 13.284 8.41C13.352 8.094 13.277 7.892 13.055 7.708C12.873 7.558 12.643 7.516 12.39 7.516C12.296 7.516 12.209 7.475 12.145 7.441C12.039 7.389 11.952 7.257 12.035 7.096C12.062 7.043 12.19 6.916 12.22 6.893C12.563 6.698 12.96 6.762 13.326 6.908C13.665 7.047 13.922 7.302 14.292 7.663C14.669 8.098 14.738 8.218 14.953 8.545C15.123 8.801 15.277 9.063 15.383 9.364C15.447 9.551 15.364 9.705 15.142 9.799Z";
+const HERO_SWIM_DOWN_PATH: &str = "M23.271 2.216C23.039 2.071 22.91 2.287 22.755 2.388C22.703 2.42 22.656 2.464 22.61 2.505C22.214 2.848 21.771 3.054 21.225 2.956C20.412 2.784 19.68 2.919 19.005 3.435C18.92 2.663 18.493 2.157 17.808 1.798C17.446 1.621 17.08 1.449 16.83 1.111C16.656 0.872 16.611 0.612 16.524 0.354C16.469 0.198 16.414 0.039 16.223 0.009C16.017 -0.024 15.936 0.137 15.856 0.271C15.539 0.822 15.418 1.43 15.429 2.046C15.454 3.432 16.041 4.538 17.196 5.36C17.325 5.456 17.356 5.547 17.312 5.674C17.229 5.936 17.134 6.191 17.051 6.454C16.999 6.623 16.921 6.659 16.738 6.58C16.107 6.306 15.56 5.909 15.074 5.433C14.248 4.633 13.5 3.751 12.568 3.06C12.349 2.898 12.13 2.748 11.903 2.605C10.952 1.682 12.028 0.923 12.277 0.833C12.537 0.739 12.367 0.416 11.526 0.42C10.684 0.424 9.914 0.706 8.933 1.081C8.789 1.138 8.638 1.179 8.484 1.213C7.593 1.044 6.668 1.006 5.702 1.115C3.883 1.318 2.43 2.178 1.362 3.646C0.079 5.41 -0.223 7.415 0.147 9.506C0.535 11.71 1.66 13.535 3.389 14.962C5.181 16.441 7.246 17.166 9.601 17.027C11.032 16.944 12.624 16.753 14.421 15.232C14.874 15.458 15.35 15.548 16.138 15.615C16.746 15.672 17.331 15.585 17.784 15.491C18.493 15.341 18.444 14.684 18.188 14.564C16.108 13.595 16.565 13.989 16.15 13.67C17.206 12.42 18.82 10.198 19.278 7.246C19.318 6.948 19.375 6.534 19.371 6.293C19.371 6.145 19.411 6.092 19.597 6.098C20.113 6.109 20.619 6.051 21.096 5.891C22.503 5.375 23.169 4.232 23.448 2.804C23.49 2.586 23.491 2.356 23.271 2.216ZM11.175 14.49C9.159 13.005 8.182 12.567 7.778 12.621C7.401 12.673 7.469 13.087 7.552 13.354C7.639 13.619 7.752 13.797 7.91 14.024C8.02 14.175 8.095 14.406 7.801 14.609C7.152 15.063 6.023 14.63 5.97 14.609C4.657 13.941 3.559 12.965 2.785 11.569C2.037 10.225 1.603 8.783 1.532 7.244C1.513 6.872 1.622 6.741 1.992 6.673C2.479 6.583 2.981 6.564 3.468 6.636C5.525 6.936 7.276 7.843 8.744 9.163C9.582 9.888 10.216 10.783 10.869 11.679C11.563 12.659 12.31 13.617 13.262 14.415C13.598 14.696 13.866 14.91 14.123 15.068C13.349 15.155 12.058 15.177 11.175 14.491L11.175 14.49ZM12.141 8.26C12.141 8.095 12.273 7.963 12.439 7.963C12.476 7.963 12.511 7.971 12.541 7.982C12.582 7.997 12.62 8.019 12.65 8.053C12.704 8.106 12.733 8.181 12.733 8.26C12.733 8.425 12.601 8.556 12.435 8.556C12.27 8.556 12.141 8.425 12.141 8.26ZM15.142 9.799C14.949 9.878 14.757 9.945 14.572 9.953C14.284 9.968 13.972 9.851 13.802 9.709C13.537 9.487 13.348 9.363 13.27 8.977C13.236 8.812 13.255 8.556 13.284 8.41C13.352 8.094 13.277 7.892 13.055 7.708C12.873 7.558 12.643 7.516 12.39 7.516C12.296 7.516 12.209 7.475 12.145 7.441C12.039 7.389 11.952 7.257 12.035 7.096C12.062 7.043 12.19 6.916 12.22 6.893C12.563 6.698 12.96 6.762 13.326 6.908C13.665 7.047 13.922 7.302 14.292 7.663C14.669 8.098 14.738 8.218 14.953 8.545C15.123 8.801 15.277 9.063 15.383 9.364C15.447 9.551 15.364 9.705 15.142 9.799Z";
+
 fn fish(size: u32, class: &'static str) -> impl IntoView {
-    view! { <svg class=class width=size height=(size * 18) / 24 viewBox="0 0 24 18" fill="none" aria-hidden="true"><path d=FISH_PATH fill="currentColor"></path></svg> }
+    // Oracle FishLogo: viewBox 0 0 23.16 17.04, height = size * 17.04 / 23.16.
+    let height = (size as f64 * 17.04) / 23.16;
+    view! { <svg class=class width=size height=format!("{height}") viewBox="0 0 23.16 17.04" fill="none" aria-hidden="true"><path d=FISH_PATH fill="currentColor"></path></svg> }
+}
+
+/// Oracle `HeroFish`: static at rest; hovering swims the fish in place — the
+/// body morphs through the tail-up and tail-down targets on a 1.6s period via
+/// SMIL `d` interpolation while CSS sways the whole mark.
+fn hero_fish(size: u32, class: &'static str, hovering: bool) -> impl IntoView {
+    let height = (size as f64 * 17.04) / 23.16;
+    // inner_html: the SMIL `<animate>` must parse in the SVG namespace; the
+    // oracle mounts it only for the hover, so the morph restarts per entry.
+    let inner = if hovering {
+        format!(
+            "<path d=\"{FISH_PATH}\" fill=\"currentColor\"><animate attributeName=\"d\" values=\"{FISH_PATH};{HERO_SWIM_UP_PATH};{FISH_PATH};{HERO_SWIM_DOWN_PATH};{FISH_PATH}\" keyTimes=\"0;0.35;0.55;0.75;1\" calcMode=\"spline\" keySplines=\"0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1\" dur=\"1.6s\" repeatCount=\"indefinite\"></animate></path>"
+        )
+    } else {
+        format!("<path d=\"{FISH_PATH}\" fill=\"currentColor\"></path>")
+    };
+    view! {
+      <svg class=class width=size height=format!("{height}") viewBox="0 0 23.16 17.04" fill="none" aria-hidden="true" inner_html=inner></svg>
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -12006,6 +12033,26 @@ fn current_session_is_blank(state: ShellState) -> bool {
     row.blank && state.transcript_events.get().is_empty() && state.transcript_rows.get().is_empty()
 }
 
+/// Oracle `ConversationMainPanel` phase derivation: the hero shows when no
+/// session is selected or the selected session is still blank (no user
+/// message yet); a non-blank session whose history is still replaying settles
+/// with the composer hidden rather than flashing the wrong layout; everything
+/// else is active.
+fn conversation_phase(state: ShellState) -> &'static str {
+    let Some(id) = state.session_id.get() else {
+        return "hero";
+    };
+    let row = state.sessions.get().into_iter().find(|row| row.id == id);
+    let empty = state.transcript_events.get().is_empty()
+        && state.transcript_rows.get().is_empty()
+        && state.browser_transcript.get().rows.is_empty();
+    match row {
+        Some(row) if row.blank && empty => "hero",
+        _ if empty => "settling",
+        _ => "active",
+    }
+}
+
 /// Same upward-only subagent ancestry rule as the TypeScript conversation oracle.
 fn active_session_ancestry(state: ShellState) -> Vec<SessionRow> {
     let rows = state.sessions.get();
@@ -12288,21 +12335,49 @@ fn TrajectoryView(state: ShellState) -> impl IntoView {
     }
 }
 
+/// Oracle hero swim gate: `(hover: hover) and (prefers-reduced-motion:
+/// no-preference)`, sampled at pointerenter.
+fn swim_motion_enabled() -> bool {
+    web_sys::window()
+        .and_then(|window| {
+            window
+                .match_media("(hover: hover) and (prefers-reduced-motion: no-preference)")
+                .ok()
+                .flatten()
+        })
+        .map(|query| query.matches())
+        .unwrap_or(false)
+}
+
 #[component]
 fn Hero(state: ShellState) -> impl IntoView {
     let browse = RwSignal::new(None::<DirectoryListing>);
     let browse_error = RwSignal::new(None::<String>);
+    let hovering = RwSignal::new(false);
     let locale = state.locale;
     view! {
       <div class="cr-composerStack cr-composerHero">
         <div class="hs-root"><div class="hs-stack">
-          <div class="hs-headline"><span class="hs-fishHitbox">{fish(34, "hs-fish")}</span><span class="hs-titleGroup"><span>{move || copy_value(&locale.get(), "conversation:hero.headline")}</span><span class="hs-previewBadge">{move || copy_value(&locale.get(), "conversation:hero.preview")}</span></span></div>
+          <div class="hs-headline"><span class="hs-fishHitbox" on:pointerover=move |event| {
+            if event.pointer_type() != "touch" && !hovering.get_untracked() && swim_motion_enabled() { hovering.set(true) }
+          } on:pointerout=move |event| {
+            let inside = event.related_target()
+              .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+              .and_then(|element| element.closest(".hs-fishHitbox").ok().flatten())
+              .is_some();
+            if !inside { hovering.set(false) }
+          }>{move || hero_fish(34, "hs-fish", hovering.get())}</span><span class="hs-titleGroup"><span>{move || copy_value(&locale.get(), "conversation:hero.headline")}</span><span class="hs-previewBadge">{move || copy_value(&locale.get(), "conversation:hero.preview")}</span></span></div>
           <div class="hs-body"></div>
         </div></div>
         <div class="cr-heroWorkspaceRow">
           <span class="dsh-menuAnchor" data-menu-root>
           <button type="button" class="hs-workspace" aria-label=move || copy_value(&locale.get(), "conversation:hero.chooseWorkspace") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("workspace")).to_string() on:click=move |_| open_menu(state, "workspace")>
-            <span class="hs-folder">{folder_icon(16)}</span><span class="hs-workspaceLabel">{move || {
+            <span class="hs-folder">{move || {
+              let selected = state.selected_workspace.get();
+              let rows = state.workspaces.get();
+              let labeled = rows.iter().find(|row| Some(&row.id) == selected.as_ref()).or_else(|| rows.first()).is_some();
+              if labeled { folder_open_icon(16).into_any() } else { folder_icon(16).into_any() }
+            }}</span><span class="hs-workspaceLabel">{move || {
               let selected = state.selected_workspace.get();
               let rows = state.workspaces.get();
               rows.iter().find(|row| Some(&row.id) == selected.as_ref()).or_else(|| rows.first()).map(|row| workspace_label_copy(row, &locale.get())).unwrap_or_else(|| copy_value(&locale.get(), "conversation:hero.chooseWorkspace"))
@@ -12311,19 +12386,20 @@ fn Hero(state: ShellState) -> impl IntoView {
           <Show when=move || state.active_menu.get() == Some("workspace")><div class="dsh-workspace-menu dsh-menuWorkspace" data-menu="workspace" role="menu" on:keydown=menu_keydown>
             {move || state.workspaces.get().into_iter().map(|row| {
               let id = row.id.clone();
+              let id_check = id.clone();
               view! { <button type="button" role="menuitem" data-selected=move || (state.selected_workspace.get().as_deref() == Some(id.as_str())).then_some("true") on:click=move |_| {
                 state.selected_workspace.set(Some(row.id.clone()));
                 state.active_menu.set(None);
                 open_session_draft(state, Some(row.id.clone()));
-              }>{workspace_label_copy(&row, &locale.get())}</button> }
+              }><span class="dsh-menuItemIcon" aria-hidden="true">{folder_icon(16)}</span><span class="dsh-menuItemLabel">{workspace_label_copy(&row, &locale.get())}</span>{move || (state.selected_workspace.get().as_deref() == Some(id_check.as_str())).then(|| view! { <span class="dsh-menuItemCheck" aria-hidden="true">{check_icon(16)}</span> })}</button> }
             }).collect_view()}
-            <button type="button" role="menuitem" on:click=move |_| {
+            <button type="button" role="menuitem" class="dsh-menuFooterItem" on:click=move |_| {
               state.active_menu.set(None);
               wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, None));
-            }>{move || copy_value(&locale.get(), "workspace:menu.addWorkspace")}</button>
+            }><span class="dsh-menuItemIcon" aria-hidden="true">{plus_icon(16)}</span><span class="dsh-menuItemLabel">{move || copy_value(&locale.get(), "workspace:menu.addWorkspace")}</span></button>
           </div></Show>
           </span>
-          <span class="ap-menuAnchor" data-menu-root><button type="button" class="ap-seat" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("preset")).to_string() title=move || state.selected_preset.get() on:click=move |_| open_menu(state, "preset")><span class="ap-seatIcon">{agent_preset_icon(16)}</span><span class="ap-seatLabel">{move || {
+          <span class="ap-menuAnchor" data-menu-root><button type="button" class="ap-seat" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("preset")).to_string() title=move || copy_value(&locale.get(), "settings.agentPreset:seatHint") on:click=move |_| open_menu(state, "preset")><span class="ap-seatIcon">{agent_preset_icon(16)}</span><span class="ap-seatLabel">{move || {
             let id = state.selected_preset.get();
             state.presets.get().into_iter().find(|preset| preset.id == id).map(|preset| preset_name_copy(&preset.id, &preset.label, &locale.get())).unwrap_or_else(|| copy_value(&locale.get(), "settings.agentPreset:presetStandardName"))
           }}</span><span class="ap-chevron">{chevron_icon(14)}</span></button>
@@ -12345,6 +12421,7 @@ fn Hero(state: ShellState) -> impl IntoView {
             }).collect_view()}
           </div></Show>
           </span>
+          {move || (state.session_id.get().is_some()).then(|| view! { <div class="cr-heroOptions"></div> })}
         </div>
         <Composer state=state hero=true/>
         <DirectoryBrowserDialog state=state browse=browse browse_error=browse_error/>
@@ -12702,9 +12779,9 @@ fn BrowserApp() -> impl IntoView {
           copy=chrome_copy
           sidebar=std::sync::Arc::new(move || view! { <Sidebar collapsed=sidebar_collapsed on_toggle=sidebar_toggle state=state/> }.into_any())
           main=std::sync::Arc::new(move || view! {
-            <div class="cr-root" data-phase=move || if state.session_id.get().is_some() { "active" } else { "hero" }>
+            <div class="cr-root" data-phase=move || conversation_phase(state)>
               <ConversationHeader state=state/>
-              <div node_ref=conversation_body_ref class="cr-body" data-conversation-content=""><div node_ref=conversation_scroll_ref class="cr-scrollBody" data-conversation-scroll="">{move || if state.session_id.get().is_some() {
+              <div node_ref=conversation_body_ref class="cr-body" data-conversation-content=""><div node_ref=conversation_scroll_ref class="cr-scrollBody" data-conversation-scroll="">{move || if conversation_phase(state) != "hero" {
                 view! {
                   {move || if state.conversation_view.get() == "trajectory" {
                     view! { <div class="cr-viewArea" data-conversation-composer-overlay=""><TrajectoryView state=state/></div> }.into_any()

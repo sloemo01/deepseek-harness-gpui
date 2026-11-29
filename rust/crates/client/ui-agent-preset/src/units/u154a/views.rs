@@ -639,16 +639,19 @@ impl AgentPresetSectionView {
         });
         let tag = div()
             .flex_none()
-            .px(px(6.0))
-            .rounded(px(radius::XS))
+            .px(px(8.0))
+            .py(px(1.0))
+            .rounded(px(radius::PILL))
             .text_size(px(11.0))
-            .line_height(px(18.0))
+            .line_height(px(17.0))
+            .font_weight(gpui::FontWeight::MEDIUM)
+            .whitespace_nowrap()
             .map(|el| {
                 if row.is_default {
                     el.bg(p.alias_label_primary).text_color(p.alias_bg_layer_3)
                 } else {
                     el.border(px(0.5))
-                        .border_color(p.alias_border_l3)
+                        .border_color(p.alias_border_l4)
                         .text_color(p.alias_label_tertiary)
                 }
             })
@@ -764,11 +767,14 @@ impl AgentPresetSectionView {
                            cx: &mut Context<Self>| {
             div()
                 .id(SharedString::from(format!("{id}-{page:?}")))
+                .flex()
+                .items_center()
+                .justify_center()
+                .h(px(36.0))
                 .px(px(6.0))
-                .py(px(5.0))
-                .min_h(px(28.0))
-                .rounded(px(radius::SM))
+                .rounded(px(radius::MD))
                 .text_size(px(12.0))
+                .line_height(px(22.0))
                 .text_color(p.alias_label_tertiary)
                 .cursor_pointer()
                 .hover(move |s| {
@@ -814,6 +820,9 @@ impl AgentPresetSectionView {
             .id(SharedString::from(format!("view-{}", row.id)))
             .track_focus(&view_focus)
             .focus_ring_inset(cx)
+            .flex()
+            .items_center()
+            .justify_center()
             .p(px(6.0))
             .rounded(px(radius::SM))
             .text_color(p.alias_label_tertiary)
@@ -836,8 +845,7 @@ impl AgentPresetSectionView {
             .id(SharedString::from(format!("preset-card-{}", row.id)))
             .flex()
             .flex_col()
-            .flex_1()
-            .min_w(px(style::section::CARD_MIN))
+            .w(px(style::section::card_width(self.width)))
             .border(px(0.5))
             .border_color(border)
             .rounded(px(radius::XL))
@@ -990,15 +998,18 @@ impl Render for AgentPresetSectionView {
                 .iter()
                 .map(|row| self.card(row, group.built_in, cx))
                 .collect();
-            let mut grid = div().flex().flex_col().gap(px(style::section::CARD_GAP));
+            let mut grid = div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .gap(px(style::section::CARD_GAP));
             let mut cards = cards.into_iter().peekable();
             while cards.peek().is_some() {
-                let mut line = div().flex().gap(px(style::section::CARD_GAP));
+                let mut line = div().w_full().flex().gap(px(style::section::CARD_GAP));
                 for _ in 0..columns {
                     line = line.child(cards.next().unwrap_or_else(|| {
                         div()
-                            .flex_1()
-                            .min_w(px(style::section::CARD_MIN))
+                            .w(px(style::section::card_width(self.width)))
                             .into_any_element()
                     }));
                 }

@@ -5,6 +5,7 @@ pub mod composition;
 pub mod desktop_channel_file;
 pub mod desktop_channel_source;
 pub mod desktop_update_source;
+pub mod general_items;
 pub mod host_release;
 pub mod views;
 

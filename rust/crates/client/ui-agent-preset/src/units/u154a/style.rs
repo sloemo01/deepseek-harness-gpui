@@ -71,6 +71,13 @@ pub mod section {
     pub fn columns(width: f32) -> usize {
         (((width + CARD_GAP) / (CARD_MIN + CARD_GAP)).floor() as usize).max(1)
     }
+
+    /// Width of one grid item at this content width. CSS grid distributes the
+    /// free space equally while never shrinking below the 268px track minimum.
+    pub fn card_width(width: f32) -> f32 {
+        let columns = columns(width) as f32;
+        ((width - CARD_GAP * (columns - 1.0)) / columns).max(CARD_MIN)
+    }
 }
 
 /// `PresetGuideDialog.module.css`.
@@ -92,6 +99,14 @@ mod tests {
         assert_eq!(super::section::columns(720.0), 2);
         assert_eq!(super::section::columns(560.0), 2);
         assert_eq!(super::section::columns(500.0), 1);
+    }
+
+    #[test]
+    fn grid_card_width_matches_css_auto_fill_tracks() {
+        assert_eq!(super::section::card_width(720.0), 354.0);
+        assert_eq!(super::section::card_width(552.0), 270.0);
+        assert_eq!(super::section::card_width(500.0), 500.0);
+        assert_eq!(super::section::card_width(200.0), 268.0);
     }
 
     #[test]

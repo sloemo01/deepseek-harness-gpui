@@ -3,8 +3,8 @@
 use dsh_ui_prelude::gpui::prelude::*;
 use std::collections::BTreeMap;
 
+use dsh_ui_prelude::Locale;
 use dsh_ui_prelude::gpui::{AnyElement, App, IntoElement, div, px};
-use dsh_ui_prelude::{ActiveTheme, Locale};
 
 use crate::units::u115a::model::{
     AssistantBlock, AssistantChatData, ChatNode, ChatNodeData, TurnTailChatData,
@@ -145,16 +145,12 @@ pub fn render_turn_tail_node(
     locale: Locale,
     cx: &App,
 ) -> AnyElement {
-    let palette = cx.theme().palette;
     let mut root = div()
         .group("turn-tail")
         .flex()
         .flex_col()
-        .min_w_0()
-        .min_h(px(28.0))
-        .text_size(px(12.0))
-        .line_height(px(18.0))
-        .text_color(palette.alias_label_tertiary);
+        .gap(px(16.0))
+        .min_w_0();
     if let Some(tail) = tail {
         root = root.child(tail);
     }
@@ -197,7 +193,7 @@ pub fn render_turn_tail_node(
         // Chat inserts it before any later chain content while preserving copy-first order.
         extra_actions.insert(0, render_chat_feedback_entry(entry, locale, cx));
     }
-    let mut action_row = div().mt(px(4.0));
+    let mut action_row = div().mt(px(4.0)).ml(px(-6.0));
     if !model.ends_with_response {
         // Oracle: data-actions-reveal="hover" hides the row at rest and
         // reveals it from transcript-row hover. `focus` keeps keyboard focus
