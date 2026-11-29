@@ -1225,9 +1225,21 @@ fn system_draft_message(draft: &SystemMessageDraft) -> Value {
 
 impl LiveAgentTurnSession {
     fn assemble_prompt(&self) -> Result<PromptAssembly, Failure> {
-        self.system_prompt
+        let mut assembly = self
+            .system_prompt
             .assemble(Some(self.agent.scope_key()))
-            .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))
+            .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?;
+        if let Some(selection) = self.agent.model_current() {
+            assembly
+                .variables
+                .entry("provider".into())
+                .or_insert(Some(selection.provider));
+            assembly
+                .variables
+                .entry("model".into())
+                .or_insert(Some(selection.model));
+        }
+        Ok(assembly)
     }
 
     fn commit_system_draft(
