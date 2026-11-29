@@ -150,6 +150,10 @@ pub mod heading {
     pub const ACTION_LINE: f32 = 20.0;
     pub const ACTION_PADDING_X: f32 = 12.0;
     pub const CREATE_MORE_WIDTH: f32 = 32.0;
+    /// Shared Button row geometry: 4px between the 16px icon seat and label.
+    pub const CREATE_GAP: f32 = 4.0;
+    pub const CREATE_ICON_SEAT: f32 = 16.0;
+    pub const CREATE_ICON: f32 = 13.0;
     pub const CREATE_RADIUS: f32 = super::radius::MD;
     /// The two joined halves square their touching corners and keep `CREATE_RADIUS` outside.
     pub const CREATE_TOUCHING_RADIUS: f32 = 0.0;
@@ -284,6 +288,14 @@ pub mod empty {
     pub const ILLUSTRATION_WIDTH: f32 = 110.0;
     pub const ILLUSTRATION_MARGIN_BOTTOM: f32 = 12.0;
     pub const ACTION_MARGIN_TOP: f32 = 16.0;
+    /// Empty-state creation is the shared medium outline Button, not the
+    /// schedule header's compact 32px action.
+    pub const ACTION_HEIGHT: f32 = 36.0;
+    pub const ACTION_PADDING_X: f32 = 14.0;
+    pub const ACTION_GAP: f32 = 4.0;
+    pub const ACTION_FONT: f32 = 14.0;
+    pub const ACTION_LINE: f32 = 22.0;
+    pub const ACTION_RADIUS: f32 = super::radius::MD;
 }
 
 /// Detail pane shell, including task-tab embedding.
