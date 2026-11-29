@@ -1371,14 +1371,402 @@ function makeToolsProjection() {
   };
 }
 
+function makeSessionProjectionsProjection() {
+  // Worker-local port of packages/session/session-projection. Projection
+  // closures are JavaScript values and therefore live in this realm; the drive,
+  // reference-counted sharing, watermark cells, checkpoints, and change-feed
+  // semantics follow the oracle rather than treating registration as a no-op.
+  const registrations = new Map();
+  const listeners = new Set();
+  const eventListeners = new Set();
+  let summaryKeySet;
+  const cursorBefore = (offset) => offset === 0 ? -1 : offset - 1;
+  const snapshotEvents = (session, from = 0, to = session?.seq) => {
+    if (typeof session?.snapshotEvents === 'function') return [...session.snapshotEvents(from, to)];
+    const events = Array.isArray(session?.events) ? session.events : [];
+    return events.slice(from, to === undefined ? undefined : to);
+  };
+  const eventAt = (session, seq) => {
+    if (typeof session?.eventAt === 'function') return session.eventAt(seq);
+    return Array.isArray(session?.events) ? session.events[seq] : undefined;
+  };
+  const buildCell = (def, header, inheritedEventCount, events) => {
+    let state = def.init(header, inheritedEventCount);
+    for (const event of events) state = def.apply(state, event);
+    return { state, observedSeq: events.at(-1)?.seq ?? -1, views: [undefined, undefined] };
+  };
+  const advanceCell = (def, cell, session, throughSeq) => {
+    if (cell.observedSeq >= throughSeq) return;
+    for (let seq = cell.observedSeq + 1; seq <= throughSeq; seq += 1) {
+      const event = eventAt(session, seq);
+      if (event === undefined || event.seq !== seq) {
+        throw new Error(`session projection ${JSON.stringify(def.key)} cannot advance across missing seq ${String(seq)}`);
+      }
+      const next = def.apply(cell.state, event);
+      if (!Object.is(next, cell.state)) {
+        cell.views[0] = cell.views[1];
+        cell.views[1] = undefined;
+      }
+      cell.state = next;
+      cell.observedSeq = seq;
+    }
+  };
+  const cellFor = (registration, session) => {
+    let cell = registration.cells.get(session);
+    if (cell === undefined) {
+      cell = buildCell(registration.def, session.header, session.inheritedEventCount, snapshotEvents(session));
+      registration.cells.set(session, cell);
+    } else {
+      advanceCell(registration.def, cell, session, cursorBefore(session.seq));
+    }
+    return cell;
+  };
+  const viewCell = (registration, cell) => {
+    const wire = registration.def.wire;
+    if (wire === undefined) throw new Error(`session projection ${JSON.stringify(registration.def.key)} has no wire view`);
+    return wire.viewSchema.parse(wire.view(cell.state));
+  };
+  const selectedKeys = (keys) => {
+    if (keys === undefined) return undefined;
+    return keys instanceof Set ? keys : new Set(keys);
+  };
+  const drive = (session, event) => {
+    const observed = listeners.size > 0 || eventListeners.size > 0;
+    const changes = [];
+    try {
+      for (const registration of registrations.values()) {
+        if (registration.refs === 0) continue;
+        let cell = registration.cells.get(session);
+        if (cell !== undefined && cell.observedSeq >= event.seq) continue;
+        if (cell === undefined) {
+          cell = buildCell(
+            registration.def,
+            session.header,
+            session.inheritedEventCount,
+            snapshotEvents(session, 0, event.seq),
+          );
+          registration.cells.set(session, cell);
+        } else {
+          advanceCell(registration.def, cell, session, event.seq === 0 ? -1 : event.seq - 1);
+        }
+        const previousState = cell.state;
+        const next = registration.def.apply(previousState, event);
+        const changed = !Object.is(next, previousState);
+        cell.state = next;
+        cell.observedSeq = event.seq;
+        const wire = registration.def.wire;
+        if (changed && wire !== undefined) {
+          const views = cell.views;
+          views[0] = views[1];
+          if (observed) {
+            views[1] = wire.view(next);
+            if (!Object.is(views[0], views[1])) {
+              const value = wire.viewSchema.parse(views[1]);
+              changes.push({ key: registration.def.key, val: value });
+              for (const listener of [...listeners]) listener(session, registration.def.key, value, event.seq);
+            }
+          } else {
+            views[1] = undefined;
+          }
+        }
+      }
+    } finally {
+      if (changes.length > 0) {
+        for (const listener of [...eventListeners]) listener(session, changes, event.seq);
+      }
+    }
+  };
+  registerEventListener('session/created', (session) => {
+    if (session?.seq !== 0) return;
+    for (const registration of registrations.values()) {
+      if (registration.refs === 0 || registration.cells.has(session)) continue;
+      registration.cells.set(session, {
+        state: registration.def.init(session.header, session.inheritedEventCount),
+        observedSeq: -1,
+        views: [undefined, undefined],
+      });
+    }
+  }, undefined, null);
+  registerEventListener('session/event', (session, event) => {
+    drive(session, event);
+  }, undefined, null);
+
+  const registry = {
+    __bridgeProjection: 'sessionProjections',
+    register(definition) {
+      if (!definition || typeof definition !== 'object') {
+        throw new TypeError('sessionProjections.register expects a projection definition');
+      }
+      const key = definition.key;
+      let registration;
+      let installError;
+      try {
+        if (!Number.isSafeInteger(definition.stateVersion) || definition.stateVersion < 0) {
+          throw new Error(`session projection ${JSON.stringify(key)} stateVersion must be a non-negative integer, got ${String(definition.stateVersion)}`);
+        }
+        const wire = definition.wire === undefined ? undefined : {
+          viewSchema: definition.wire.viewSchema,
+          view: (state) => definition.wire.view(state),
+          summary: definition.wire.summary !== false,
+        };
+        const erased = {
+          key,
+          stateSchema: definition.stateSchema,
+          init: (header, inheritedEventCount) => definition.init(header, inheritedEventCount),
+          apply: (state, event) => definition.apply(state, event),
+          wire,
+          stateVersion: definition.stateVersion,
+        };
+        const existing = registrations.get(key);
+        if (existing === undefined || existing.refs === 0) {
+          registration = { def: erased, cells: new WeakMap(), refs: 1 };
+          registrations.set(key, registration);
+          summaryKeySet = undefined;
+        } else {
+          if (existing.def.stateVersion !== erased.stateVersion) {
+            throw new Error(`session projection key ${JSON.stringify(key)} is already registered at stateVersion ${String(existing.def.stateVersion)}; refusing to share it with stateVersion ${String(erased.stateVersion)}`);
+          }
+          if (existing.def.wire?.summary !== erased.wire?.summary) {
+            throw new Error(`session projection key ${JSON.stringify(key)} is already registered with summary=${String(existing.def.wire?.summary)}; refusing to share it with summary=${String(erased.wire?.summary)}`);
+          }
+          existing.refs += 1;
+          registration = existing;
+        }
+      } catch (error) {
+        installError = error;
+      }
+
+      let released = false;
+      const release = () => {
+        if (released) return Promise.resolve();
+        released = true;
+        if (registration) {
+          registration.refs -= 1;
+          if (registration.refs === 0) summaryKeySet = undefined;
+        }
+        return Promise.resolve();
+      };
+      if (currentActivation) currentActivation.disposers.push(release);
+      const handle = {
+        async dispose() { await release(); },
+        stateOf(session) {
+          if (!registration) throw installError;
+          return cellFor(registration, session).state;
+        },
+        readerFor(session) { return () => handle.stateOf(session); },
+      };
+      const ready = installError
+        ? Promise.reject(installError)
+        : Promise.resolve().then(() => handle);
+      const promise = {
+        then(onFulfilled, onRejected) { return ready.then(onFulfilled, onRejected); },
+        catch(onRejected) { return ready.catch(onRejected); },
+        finally(onFinally) { return ready.finally(onFinally); },
+        [Symbol.toStringTag]: 'Promise',
+      };
+      return Object.assign(function disposeProjection() { return release(); }, promise);
+    },
+    stateOf(session, key) {
+      const registration = registrations.get(key);
+      if (registration === undefined || registration.refs === 0) return undefined;
+      for (const candidate of registrations.values()) {
+        if (candidate.refs !== 0) cellFor(candidate, session);
+      }
+      return cellFor(registration, session).state;
+    },
+    onChanged(listener) {
+      listeners.add(listener);
+      const dispose = () => { listeners.delete(listener); };
+      if (currentActivation) currentActivation.disposers.push(dispose);
+      return dispose;
+    },
+    onEventChanged(listener) {
+      eventListeners.add(listener);
+      const dispose = () => { eventListeners.delete(listener); };
+      if (currentActivation) currentActivation.disposers.push(dispose);
+      return dispose;
+    },
+    snapshot(session, keys) {
+      const values = {};
+      const selected = selectedKeys(keys);
+      for (const registration of registrations.values()) {
+        if (registration.refs === 0 || registration.def.wire === undefined) continue;
+        if (selected !== undefined && !selected.has(registration.def.key)) continue;
+        values[registration.def.key] = viewCell(registration, cellFor(registration, session));
+      }
+      return { asOfSeq: cursorBefore(session.seq), values };
+    },
+    cachedSnapshot(session, keys) {
+      const values = {};
+      let asOfSeq;
+      const selected = selectedKeys(keys);
+      for (const registration of registrations.values()) {
+        if (registration.refs === 0 || registration.def.wire === undefined) continue;
+        if (selected !== undefined && !selected.has(registration.def.key)) continue;
+        const cell = registration.cells.get(session);
+        if (cell === undefined) continue;
+        values[registration.def.key] = viewCell(registration, cell);
+        if (asOfSeq === undefined || cell.observedSeq < asOfSeq) asOfSeq = cell.observedSeq;
+      }
+      return asOfSeq === undefined ? undefined : { asOfSeq, values };
+    },
+    summaryKeys() {
+      if (summaryKeySet === undefined) {
+        summaryKeySet = new Set();
+        for (const registration of registrations.values()) {
+          if (registration.refs === 0 || registration.def.wire === undefined || !registration.def.wire.summary) continue;
+          summaryKeySet.add(registration.def.key);
+        }
+      }
+      return summaryKeySet;
+    },
+    checkpoint(session) {
+      const rows = {};
+      for (const registration of registrations.values()) {
+        const cell = registration.refs === 0 ? registration.cells.get(session) : cellFor(registration, session);
+        if (cell === undefined) continue;
+        rows[registration.def.key] = {
+          ver: registration.def.stateVersion,
+          seq: cell.observedSeq,
+          val: structuredClone(cell.state),
+        };
+      }
+      return rows;
+    },
+    restoreFloor(checkpoint) {
+      let floor;
+      for (const registration of registrations.values()) {
+        if (registration.refs === 0) continue;
+        const row = checkpoint?.[registration.def.key];
+        const need = row !== undefined && row.ver === registration.def.stateVersion ? Math.max(row.seq + 1, 0) : 0;
+        floor = floor === undefined ? need : Math.min(floor, need);
+      }
+      return floor === undefined ? undefined : Math.max(floor - 1, 0);
+    },
+    viewCheckpoint(checkpoint, keys) {
+      const values = {};
+      const selected = selectedKeys(keys);
+      for (const registration of registrations.values()) {
+        if (registration.refs === 0 || registration.def.wire === undefined) continue;
+        if (selected !== undefined && !selected.has(registration.def.key)) continue;
+        const row = checkpoint?.[registration.def.key];
+        if (row === undefined || row.ver !== registration.def.stateVersion) continue;
+        try {
+          const state = registration.def.stateSchema.parse(row.val);
+          values[registration.def.key] = registration.def.wire.viewSchema.parse(registration.def.wire.view(state));
+        } catch {}
+      }
+      return values;
+    },
+    restore(checkpoint, events, baseSeq, header, inheritedEventCount) {
+      const endSeq = events.at(-1)?.seq ?? cursorBefore(baseSeq);
+      const beforeBase = cursorBefore(baseSeq);
+      const values = {};
+      const refreshed = {};
+      for (const registration of registrations.values()) {
+        if (registration.refs === 0) continue;
+        const def = registration.def;
+        const row = checkpoint?.[def.key];
+        const usable = row !== undefined && row.ver === def.stateVersion && row.seq >= beforeBase && row.seq <= endSeq;
+        if (!usable && baseSeq > 0) {
+          throw new Error(`session projection ${JSON.stringify(def.key)} cannot restore from seq ${baseSeq}: its checkpoint row is missing, version-mismatched, or beyond the supplied log end; re-read from seq 0`);
+        }
+        let state = usable ? def.stateSchema.parse(row.val) : def.init(header, inheritedEventCount);
+        const startIndex = (usable ? row.seq : beforeBase) - baseSeq + 1;
+        for (let index = startIndex; index < events.length; index += 1) {
+          const event = events[index];
+          const expectedSeq = baseSeq + index;
+          if (event === undefined || event.seq !== expectedSeq) {
+            throw new Error(`session projection ${JSON.stringify(def.key)} cannot restore across missing seq ${String(expectedSeq)}`);
+          }
+          state = def.apply(state, event);
+        }
+        if (def.wire !== undefined) values[def.key] = def.wire.viewSchema.parse(def.wire.view(state));
+        refreshed[def.key] = { ver: def.stateVersion, seq: endSeq, val: state };
+      }
+      return { snapshot: { asOfSeq: endSeq, values }, checkpoint: refreshed };
+    },
+    hydrate(session, checkpoint, events, baseSeq) {
+      const restored = registry.restore(checkpoint, events, baseSeq, session.header, session.inheritedEventCount);
+      for (const registration of registrations.values()) {
+        if (registration.refs === 0) continue;
+        const row = restored.checkpoint[registration.def.key];
+        if (row === undefined) continue;
+        const current = registration.cells.get(session);
+        if (current !== undefined && current.observedSeq > row.seq) continue;
+        registration.cells.set(session, { state: row.val, observedSeq: row.seq, views: [undefined, undefined] });
+      }
+      return restored.snapshot;
+    },
+  };
+  return registry;
+}
+
 function makeSystemPromptProjection() {
+  // JavaScript-visible counterpart of the oracle prompt registry. Sections and
+  // contexts are still captured for native prompt assembly, while context,
+  // variable, suppression, ordering, and refresh state remain queryable here so
+  // plugin code observes the same registry contract.
+  const sections = new Map();
+  const contexts = new Map();
+  const variables = new Map();
+  const suppressed = new Set();
   const sectionOrders = new Map();
-  return {
+  const contextOrders = new Map();
+  const listeners = new Set();
+  let version = 0;
+  const changed = () => {
+    version += 1;
+    for (const listener of [...listeners]) listener(version);
+  };
+  const registerNamed = (map, kind, item) => {
+    if (!item || typeof item !== 'object') {
+      throw new TypeError(`systemPrompt.${kind} expects an object`);
+    }
+    if (typeof item.name !== 'string' || item.name.length === 0) {
+      throw new TypeError(`prompt ${kind} name must be a non-empty string`);
+    }
+    if (!Number.isFinite(item.order)) {
+      throw new TypeError(`prompt ${kind} "${item.name}" order must be a finite number`);
+    }
+    if (map.has(item.name)) {
+      throw new Error(`prompt ${kind} name conflict: "${item.name}"`);
+    }
+    map.set(item.name, item);
+    changed();
+    let disposed = false;
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      if (map.get(item.name) === item) map.delete(item.name);
+      changed();
+    };
+    if (currentActivation) currentActivation.disposers.push(dispose);
+    return dispose;
+  };
+  const resolveText = async (text, input) => {
+    if (typeof text !== 'function') return text ?? '';
+    let resolved = text;
+    let depth = 0;
+    while (typeof resolved === 'function') {
+      if (depth >= 8) throw new Error('prompt section text exceeded dynamic resolution depth');
+      resolved = resolved(input);
+      if (resolved && typeof resolved.then === 'function') resolved = await resolved;
+      depth += 1;
+    }
+    return resolved ?? '';
+  };
+  const interpolate = (text, values) => String(text).replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (match, name) => {
+    if (!Object.prototype.hasOwnProperty.call(values, name)) return match;
+    const value = values[name];
+    if (value === undefined || value === null) return '';
+    if (value instanceof Date) return value.toISOString();
+    return String(value);
+  });
+  const registry = {
     __bridgeProjection: 'systemPrompt',
     section(spec) {
-      if (!spec || typeof spec !== 'object') {
-        throw new TypeError('systemPrompt.section expects a section spec');
-      }
+      const dispose = registerNamed(sections, 'section', spec);
       const callbackId = `prompt-cb-${nextCallbackId++}`;
       promptCallbacks.set(callbackId, spec);
       const activation = currentActivation;
@@ -1396,28 +1784,114 @@ function makeSystemPromptProjection() {
       }
       return () => {
         promptCallbacks.delete(callbackId);
+        dispose();
       };
     },
-    getSectionOrder(key) {
-      if (!sectionOrders.has(key)) {
-        sectionOrders.set(key, sectionOrders.size + 1);
+    context(context) {
+      return registerNamed(contexts, 'context', context);
+    },
+    variable(name, spec) {
+      if (typeof name !== 'string' || name.length === 0) {
+        throw new TypeError('prompt variable name must be a non-empty string');
       }
+      if (variables.has(name)) {
+        throw new Error(`prompt variable name conflict: "${name}"`);
+      }
+      const registration = spec ?? {};
+      variables.set(name, registration);
+      changed();
+      const dispose = () => {
+        if (variables.get(name) === registration) variables.delete(name);
+        changed();
+      };
+      if (currentActivation) currentActivation.disposers.push(dispose);
+      return dispose;
+    },
+    getSectionOrder(key) {
+      if (!sectionOrders.has(key)) sectionOrders.set(key, sectionOrders.size + 1);
       return sectionOrders.get(key);
     },
-    tools(callback) {
-      const activation = currentActivation;
-      if (typeof callback === 'function' && activation) {
-        activation.promptSectionCaptures.push({
-          callbackId: `prompt-cb-${nextCallbackId++}`,
-          name: 'tools',
-          order: undefined,
-          staticText: undefined,
-          retirement: undefined,
-        });
+    getContextOrder(key) {
+      if (!contextOrders.has(key)) contextOrders.set(key, 1000 + contextOrders.size + 1);
+      return contextOrders.get(key);
+    },
+    suppressRuntimeContext(name) {
+      if (typeof name !== 'string' || name.length === 0) {
+        throw new TypeError('suppressRuntimeContext expects a context name');
       }
-      return () => {};
+      suppressed.add(name);
+      changed();
+    },
+    refreshContext(name) {
+      if (name !== undefined) {
+        const context = contexts.get(name);
+        if (context === undefined) throw new Error(`prompt context "${name}" is not registered`);
+        context.refreshAt = Date.now();
+      } else {
+        for (const context of contexts.values()) context.refreshAt = Date.now();
+      }
+      changed();
+    },
+    onChanged(listener) {
+      listeners.add(listener);
+      const dispose = () => listeners.delete(listener);
+      if (currentActivation) currentActivation.disposers.push(dispose);
+      return dispose;
+    },
+    async assemble(input = {}) {
+      const contextValues = Object.assign(Object.create(null), input.values ?? {});
+      for (const [name, variable] of variables) {
+        const declared = typeof variable === 'function' ? await resolveText(variable, input) : variable?.value;
+        if (declared !== undefined) contextValues[name] = await resolveText(declared, input);
+      }
+      const completeSections = [];
+      const runtimeContexts = [];
+      const addSpec = (kind, spec) => {
+        if (spec.suppress === true || suppressed.has(spec.name)) return;
+        if (kind === 'context') runtimeContexts.push(spec);
+        else completeSections.push(spec);
+      };
+      for (const spec of sections.values()) addSpec('section', spec);
+      for (const spec of contexts.values()) addSpec('context', spec);
+      const byOrder = (a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name));
+      completeSections.sort(byOrder);
+      runtimeContexts.sort(byOrder);
+      const blocks = [];
+      const toolCallbacks = [...promptCallbacks.values()].map((spec) => spec.tools).filter((tool) => typeof tool === 'function');
+      const inputWithContext = { ...input, contexts: contextValues, sections: completeSections, runtimeContexts };
+      for (const spec of completeSections) {
+        let text = await resolveText(spec.text, inputWithContext);
+        text = interpolate(text, contextValues);
+        if (text.length > 0) blocks.push(text);
+      }
+      for (const spec of runtimeContexts) {
+        let text = await resolveText(spec.text, inputWithContext);
+        text = interpolate(text, contextValues);
+        if (text.length > 0) blocks.push(text);
+      }
+      let tools;
+      for (const callback of toolCallbacks) {
+        const next = callback(tools);
+        if (next !== undefined) tools = next;
+      }
+      return { text: blocks.join('\n\n'), tools };
+    },
+    tools(callback) {
+      if (typeof callback !== 'function') {
+        throw new TypeError('systemPrompt.tools expects a callback');
+      }
+      const callbackId = `prompt-cb-${nextCallbackId++}`;
+      promptCallbacks.set(callbackId, { name: 'tools', tools: callback });
+      const dispose = () => {
+        promptCallbacks.delete(callbackId);
+        changed();
+      };
+      if (currentActivation) currentActivation.disposers.push(dispose);
+      changed();
+      return dispose;
     },
   };
+  return registry;
 }
 
 function makeWorkingDirectoryProjection(scope) {
@@ -1656,15 +2130,23 @@ function registerBridgeLoaderEntry(activationId, id, name, config) {
   };
   const prior = loaderEntries.get(options.id);
   if (prior) {
-    const index = bridgeIncludeParent.data.indexOf(prior.options);
-    if (index >= 0) bridgeIncludeParent.data.splice(index, 1);
+    const previousOptions = prior.options;
+    prior.options = options;
+    prior.name = name;
+    const index = bridgeIncludeParent.data.indexOf(previousOptions);
+    if (index < 0) bridgeIncludeParent.data.push(options);
+    else bridgeIncludeParent.data[index] = options;
+    activationLoaderEntries.set(activationId, prior);
+    return prior;
   }
   const entry = {
     id: options.id,
+    name,
     options,
     parent: bridgeIncludeParent,
     subgroup: undefined,
     subtree: undefined,
+    disabled: false,
     fiber: undefined,
     ctx: null,
     _initTask: Promise.resolve(),
@@ -1673,6 +2155,37 @@ function registerBridgeLoaderEntry(activationId, id, name, config) {
   loaderEntries.set(options.id, entry);
   activationLoaderEntries.set(activationId, entry);
   return entry;
+}
+
+function hydrateBridgeLoaderEntries(scope) {
+  const rows = scope?.services?.loader?.entries;
+  if (!Array.isArray(rows)) return;
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    const id = typeof row.id === 'string' && row.id.length > 0 ? row.id : undefined;
+    if (id === undefined || loaderEntries.has(id)) continue;
+    const patchId = typeof row.patchId === 'string' && row.patchId.length > 0 ? row.patchId : id;
+    const name = typeof row.name === 'string' ? row.name : '';
+    const options = {
+      id: patchId,
+      name,
+      disabled: row.disabled === true,
+    };
+    const entry = {
+      id,
+      name,
+      options,
+      parent: bridgeIncludeParent,
+      subgroup: undefined,
+      subtree: undefined,
+      disabled: row.disabled === true,
+      fiber: undefined,
+      ctx: null,
+      _initTask: Promise.resolve(),
+    };
+    bridgeIncludeParent.data.push(options);
+    loaderEntries.set(id, entry);
+  }
 }
 
 function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig) {
@@ -1744,7 +2257,16 @@ function makeBridgeLoaderProjection() {
       return id === null || id === undefined ? [] : [];
     },
     locate(fiber) {
-      return fiber?.entry ?? null;
+      // Mirrors vendor/loader/src/index.ts: walk fiber parents until the
+      // owning loader entry and return its qualified string id (or undefined).
+      let current = fiber;
+      while (current) {
+        if (current.entry) return current.entry.id;
+        const next = current.parent?.fiber ?? current.parent;
+        if (!next || next === current) return undefined;
+        current = next;
+      }
+      return undefined;
     },
     unwrapExports,
     getTasks() {
@@ -1797,6 +2319,10 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.systemPrompt = makeSystemPromptProjection();
     serviceOwners.set('systemPrompt', 'bridge-projection');
   }
+  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+    serviceOwners.set('sessionProjections', 'bridge-projection');
+  }
   if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
     serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
     serviceOwners.set('workingDirectory', 'bridge-projection');
@@ -1832,6 +2358,19 @@ function makeContextView(scope, effectiveEnv) {
     return undefined;
   };
   ctxObj.get = (name) => lookup(name);
+  // Live service projections must not be shadowed by the serializable facts
+  // copied into EvalScope. Oracle ctx properties are service lookups, so expose
+  // accessors that resolve the worker registry at each access.
+  const contextOwnProperties = new Set(['provide', 'effect', 'inject', 'plugin', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber', 'get', 'ctx', 'dshHomePath', 'dshPath']);
+  for (const name of new Set([...serviceNames, ...Object.keys(services), ...Object.keys(serviceRegistry)])) {
+    if (contextOwnProperties.has(name)) continue;
+    if (name in ctxObj && serviceRegistry[name] === undefined) continue;
+    Object.defineProperty(ctxObj, name, {
+      configurable: true,
+      enumerable: true,
+      get: () => lookup(name),
+    });
+  }
   ctxObj.ctx = ctxObj;
   return { ctxObj, dshHomePath, dshPath, services, serviceNames, lookup };
 }
@@ -1842,17 +2381,20 @@ function handleEval(params) {
   const { expr, scope } = params;
   const effectiveEnv = Object.assign({}, process.env, scope?.env ?? {});
   const scopedProcess = makeScopedProcess(scope, effectiveEnv);
+  installBridgeProjections(scope);
+  hydrateBridgeLoaderEntries(scope);
   const { ctxObj } = makeContextView(scope, effectiveEnv);
   const evalScope = new Proxy(ctxObj, {
     has(target, prop) {
       if (prop === 'process' || prop === 'ctx') return true;
-      return prop in target;
+      if (prop in target) return true;
+      return ctxObj.get(prop) !== undefined;
     },
     get(target, prop) {
       if (prop === 'process') return scopedProcess;
       if (prop === 'ctx') return target;
-      if (prop === 'tools' || prop === 'systemPrompt') return ctxObj.get(prop);
-      return target[prop];
+      if (prop in target) return target[prop];
+      return ctxObj.get(prop);
     },
   });
   const value = rawEval(evalScope, expr);
@@ -2006,6 +2548,17 @@ const activations = new Map();
 async function runDisposers(activation) {
   const errors = [];
   let disposedEffects = 0;
+  // Child plugin fibers are part of the owner's fiber list. Dispose them
+  // before the owner's registrations, preserving cordis reverse-order cleanup.
+  const children = Array.isArray(activation.children) ? activation.children.splice(0).reverse() : [];
+  for (const disposeChild of children) {
+    try {
+      await disposeChild();
+      disposedEffects += 1;
+    } catch (error) {
+      errors.push(error?.message ?? String(error));
+    }
+  }
   const disposers = activation.disposers.splice(0).reverse();
   for (const disposer of disposers) {
     try {
@@ -2035,6 +2588,7 @@ async function handleActivate(params) {
 
   const effectiveEnv = Object.assign({}, process.env, scope?.env ?? {});
   installBridgeProjections(scope);
+  hydrateBridgeLoaderEntries(scope);
   const { ctxObj, services, serviceNames } = makeContextView(scope, effectiveEnv);
   const providedServices = Object.create(null);
   const activation = {
@@ -2082,7 +2636,18 @@ async function handleActivate(params) {
       error: (...args) => activation.logs.push({ level: 'error', message: prefix + formatLog(args) }),
     };
   };
-  const loggerService = Object.assign((name) => makeNamedLogger(name), makeNamedLogger());
+  // Oracle logger service is itself callable; severity methods live directly
+  // on the callable and delegate to its unnamed logger. Keep the methods as
+  // normal own properties because some bundlers freeze or proxy plugin exports.
+  const loggerService = (name) => makeNamedLogger(name);
+  const defaultLogger = makeNamedLogger();
+  for (const level of ['error', 'info', 'warn', 'debug']) {
+    Object.defineProperty(loggerService, level, {
+      value: (...args) => defaultLogger[level](...args),
+      writable: true,
+      configurable: true,
+    });
+  }
 
   // Late-bound to the service-resolving proxy once constructed: oracle
   // inject callbacks receive the same context object apply received, so
@@ -2137,6 +2702,205 @@ async function handleActivate(params) {
         pendingInjects.push({ deps: list, callback, activationId, ctx: hostCtx, scopeServices: services, serviceNames });
       }
       return () => {};
+    },
+    plugin(nestedPlugin, config) {
+      if (!activation.active) throw new Error('INACTIVE_EFFECT');
+      const callback = typeof nestedPlugin === 'function'
+        ? nestedPlugin
+        : nestedPlugin && typeof nestedPlugin.apply === 'function'
+          ? nestedPlugin.apply
+          : undefined;
+      if (!callback) {
+        throw new Error(`invalid plugin, expect function or object with an "apply" method, received ${typeof nestedPlugin}`);
+      }
+      const schema = nestedPlugin?.Config;
+      const validateConfig = async (candidate) => {
+        if (!schema) return candidate;
+        if (typeof schema.parse === 'function') return schema.parse(candidate ?? {});
+        const validate = schema['~standard']?.validate;
+        if (typeof validate !== 'function') return candidate;
+        const validation = await validate(candidate ?? {});
+        if (validation?.issues) {
+          const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
+          const error = new TypeError(`invalid config: ${issues}`);
+          error.issues = validation.issues;
+          throw error;
+        }
+        return validation && 'value' in validation ? validation.value : candidate;
+      };
+
+      const childActivation = {
+        active: true,
+        disposers: [],
+        logs: activation.logs,
+        toolCaptures: activation.toolCaptures,
+        promptSectionCaptures: activation.promptSectionCaptures,
+        webRouteCaptures: activation.webRouteCaptures,
+        webIndexTapCaptures: activation.webIndexTapCaptures,
+      };
+      const childPendingEffects = [];
+      const childLogger = (name) => {
+        const named = makeNamedLogger(name);
+        return named;
+      };
+      for (const level of ['error', 'info', 'warn', 'debug']) {
+        Object.defineProperty(childLogger, level, {
+          value: (...args) => makeNamedLogger()[level](...args),
+          writable: true,
+          configurable: true,
+        });
+      }
+      const childDisposerRegister = (fn) => {
+        if (typeof fn !== 'function') return;
+        if (childActivation.active) childActivation.disposers.push(fn);
+        else Promise.resolve().then(() => fn()).catch(() => {});
+      };
+      const collectChildEffect = async (result) => {
+        const resolved = await result;
+        if (typeof resolved === 'function') childDisposerRegister(resolved);
+        else if (resolved && typeof resolved[Symbol.iterator] === 'function') {
+          for (const item of resolved) if (typeof item === 'function') childDisposerRegister(item);
+        } else if (resolved && typeof resolved[Symbol.asyncIterator] === 'function') {
+          for await (const item of resolved) if (typeof item === 'function') childDisposerRegister(item);
+        }
+      };
+      const childBase = Object.create(proxiedCtx);
+      childBase.logger = childLogger;
+      childBase.provide = (key, value) => {
+        if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
+        serviceRegistry[key] = value;
+        serviceOwners.set(key, activationId);
+        ctxObj[key] = value;
+        const unpublish = () => {
+          if (serviceOwners.get(key) === activationId) {
+            delete serviceRegistry[key];
+            serviceOwners.delete(key);
+          }
+          delete ctxObj[key];
+        };
+        childDisposerRegister(unpublish);
+        firePendingInjects();
+        return unpublish;
+      };
+      childBase.effect = (effectCallback) => {
+        if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
+        const result = effectCallback();
+        if (result && (typeof result.then === 'function' || typeof result[Symbol.asyncIterator] === 'function')) {
+          childPendingEffects.push(collectChildEffect(result));
+        } else if (typeof result === 'function') {
+          childDisposerRegister(result);
+        } else if (result && typeof result[Symbol.iterator] === 'function') {
+          for (const item of result) if (typeof item === 'function') childDisposerRegister(item);
+        }
+        return () => {};
+      };
+      childBase.on = (event, listener, options) => {
+        if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
+        if (event === 'dispose' && typeof listener === 'function') {
+          childDisposerRegister(listener);
+          return () => false;
+        }
+        const unsubscribe = registerEventListener(event, listener, options, childProxy);
+        childDisposerRegister(unsubscribe);
+        return unsubscribe;
+      };
+      childBase.once = (event, listener, options) => {
+        let dispose = () => false;
+        dispose = childBase.on(event, function (...args) {
+          dispose();
+          return listener.apply(this, args);
+        }, options);
+        return dispose;
+      };
+      childBase.inject = (deps, injectCallback) => {
+        if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
+        const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
+        if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
+          const previous = currentActivation;
+          currentActivation = childActivation;
+          try {
+            injectCallback(childProxy);
+          } finally {
+            currentActivation = previous;
+          }
+        } else {
+          pendingInjects.push({ deps: list, callback: injectCallback, activationId, ctx: childProxy, scopeServices: services, serviceNames });
+        }
+        return () => {};
+      };
+      const childFiber = {
+        uid: nextLoaderFiberUid++,
+        state: FIBER_STATE.PENDING,
+        runtime: {
+          name: nestedPlugin?.name === 'apply' ? undefined : nestedPlugin?.name,
+          Config: schema,
+          callback: nestedPlugin,
+        },
+        config,
+        rawConfig: config,
+        parent: { fiber: pluginCtx.fiber },
+        entry: pluginCtx.fiber?.entry,
+        inject: Object.create(null),
+        async await() { return childReady; },
+        async dispose() { await disposeChild(); },
+      };
+      childBase.fiber = childFiber;
+      const childProxy = new Proxy(childBase, {
+        get(target, prop) {
+          if (typeof prop === 'string' && prop in target) return target[prop];
+          if (typeof prop === 'string' && serviceRegistry[prop] !== undefined) return serviceRegistry[prop];
+          return target[prop];
+        },
+      });
+      childBase.plugin = (pluginValue, pluginConfig) => pluginCtx.plugin(pluginValue, pluginConfig);
+      let childDisposed = false;
+      var disposeChild = async () => {
+        if (childDisposed) return;
+        childDisposed = true;
+        childActivation.active = false;
+        childFiber.state = FIBER_STATE.DISPOSED;
+        await runDisposers(childActivation);
+        const index = activation.children.indexOf(disposeChild);
+        if (index >= 0) activation.children.splice(index, 1);
+      };
+      if (!Array.isArray(activation.children)) activation.children = [];
+      activation.children.push(disposeChild);
+
+      const childReady = (async () => {
+        const previous = currentActivation;
+        currentActivation = childActivation;
+        try {
+          childFiber.state = FIBER_STATE.LOADING;
+          const resolvedConfig = await validateConfig(config);
+          childFiber.effectiveConfig = resolvedConfig;
+          const applyResult = callback.length >= 2
+            ? callback(childProxy, resolvedConfig)
+            : callback(childProxy);
+          if (applyResult && typeof applyResult.then === 'function') await applyResult;
+          if (typeof applyResult === 'function') childDisposerRegister(applyResult);
+          if (childPendingEffects.length > 0) await Promise.all(childPendingEffects);
+          childFiber.state = FIBER_STATE.ACTIVE;
+          return childFiber;
+        } catch (error) {
+          childFiber.state = FIBER_STATE.FAILED;
+          await disposeChild();
+          throw error;
+        } finally {
+          currentActivation = previous;
+        }
+      })();
+      // cordis reports abandoned fiber failures through the runtime instead of
+      // crashing the process. Keep the returned thenable rejecting for callers
+      // that observe it, but mark one copy handled and retain diagnostics.
+      childReady.catch((error) => {
+        activation.logs.push({ level: 'error', message: `nested plugin failed: ${error?.message ?? String(error)}` });
+      });
+      childFiber.await = async () => childReady;
+      const wrapped = Object.create(childFiber);
+      wrapped.then = (onFulfilled, onRejected) => childReady.then(onFulfilled, onRejected);
+      wrapped.catch = (onRejected) => childReady.catch(onRejected);
+      wrapped.finally = (onFinally) => childReady.finally(onFinally);
+      return wrapped;
     },
     on(event, listener, options) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
