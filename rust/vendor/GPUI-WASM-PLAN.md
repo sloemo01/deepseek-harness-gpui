@@ -1,0 +1,122 @@
+# GPUI on wasm32: plan and dependency-pruning map
+
+This document is the plan for compiling the native GPUI desktop UI to `wasm32-unknown-unknown` and running it in the browser as a client of the existing Axum `dsh-web` server. It is the reference for every change under `rust/vendor/gpui*` and for the wasm client crate `rust/apps/dsh-gpui-web`.
+
+## Goals and non-goals
+
+- Same UI code, same pixels: the browser build runs GPUI's own layout (taffy), element tree, text layout, and scene builder; only the platform backend differs.
+- The wasm artifact is a client. It talks to `dsh-web` over the same HTTP unary RPC (`POST /api/<method>`, `client-request` envelope) and WebSocket mux (`open`/`item` frames keyed by `streamId`) that the native GPUI app and the Leptos client use. Session persistence, rusqlite, PTYs, plugin hosting, native TLS, and tokio's reactor stay on the host.
+- The Leptos client (`apps/web`, `crates/client/web`) is untouched and stays the shipped browser client until the GPUI wasm client reaches parity.
+- Native macOS, Linux, and Windows builds keep working. Every gate is additive: native dependency resolution and native code paths are unchanged.
+
+## Why gpui is vendored
+
+The pinned crates-io `gpui 0.2.2` has platform backends only for macOS, Linux (X11/Wayland via blade), Windows, and the test platform. Platform selection is pure `cfg` in `src/platform.rs`, and the traits a backend implements are `pub(crate)`: `Platform` (54 methods), `PlatformWindow` (65), `PlatformDispatcher` (6), `PlatformTextSystem` (10), `PlatformAtlas` (2), `PlatformDisplay` (4). A backend therefore cannot live outside the crate. `rust/vendor/gpui` is a copy of the published crate, routed through `[patch.crates-io]` in `rust/Cargo.toml`, with `#[cfg(target_arch = "wasm32")] mod web;` added under `src/platform/`.
+
+`gpui_util` and `gpui_http_client` are vendored alongside because they leak OS-only dependencies (`smol`, `which`, `async_zip`, `zed-async-tar`) into gpui's wasm graph. The vendored copies are excluded from the workspace member list; they are patch targets only.
+
+Upstream base: zed `69e2130295c2649963eb639fc70b4f2ee8ea1624` (`crates/gpui`, published as 0.2.2). The first vendoring commit is byte-identical to the published crates so that every local modification is a reviewable diff.
+
+## Local modifications log
+
+Re-apply or retire these when re-vendoring.
+
+| Crate | Change | Reason |
+| --- | --- | --- |
+| gpui | `smol`, `blade-graphics`, `blade-macros`, `blade-util` moved to `cfg(not(target_arch = "wasm32"))` tables | `smol` pulls `async-io` → `rustix` → `errno` (no wasm32 support); blade is enabled by the default `x11`/`wayland` features and is not used by the web backend |
+| gpui | wasm-only deps: `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys`, `web-time`, `futures-lite`, `glow`, `fontdb`, `rustybuzz`, `ttf-parser`, `tiny-skia` | web backend; text crates are the versions resvg already resolves, so no new crates enter the graph |
+| gpui | `Instant` imported from `web_time` on wasm32 in `app.rs`, `window.rs`, `executor.rs`, `platform.rs`, `elements/{animation,img}.rs` | `std::time::Instant::now()` panics on `wasm32-unknown-unknown` |
+| gpui | `smol::Timer` / `smol::prelude` replaced on wasm32 by a `setTimeout`-backed `Timer` and `futures_lite::prelude` | see `smol` above |
+| gpui | `Application::run` keeps the `App` alive on wasm32 after `Platform::run` returns | the browser event loop cannot block; natively `run` never returns |
+| gpui_util | `smol`, `async_zip`, `which` gated off wasm32; `archive`, `command`, `shell_env` modules gated; wasm32 branches in `paths::try_from_bytes`, `set_pre_exec_to_start_new_session`, `get_windows_git_bash` | process spawning, archives, and PATH lookup are host concerns |
+| gpui_http_client | `zed-async-tar` built without default features; `async-tar`, `async-compression`, `async-fs`, `tempfile`, `sha2` and module `github_download` gated off wasm32 | the `xattr` default feature of `zed-async-tar` no longer compiles against `libc 0.2.191` on Linux (pre-existing native breakage); the download helpers are unused by DSH |
+
+## Dependency-pruning map
+
+Legend: **client** compiles to wasm32 and ships in the browser artifact; **client (gated)** compiles to wasm32 after an additive `cfg(target_arch = "wasm32")` gate; **host** never compiles to wasm32 and is reached only over the wire.
+
+### gpui and its sub-crates
+
+| Crate | Class | Notes |
+| --- | --- | --- |
+| gpui (vendored) | client (gated) | web backend in `src/platform/web` |
+| gpui_util, gpui_http_client (vendored) | client (gated) | see modification log |
+| gpui_collections, gpui_sum_tree, gpui_refineable, gpui_semantic_version, gpui_perf, gpui-macros | client | pure Rust; `sum_tree`'s rayon runs on the calling thread when threads are unavailable |
+| taffy, etagere, lyon, image, resvg, usvg, fontdb, rustybuzz, ttf-parser, tiny-skia, glow | client | pure Rust |
+| smol, async-io, rustix, errno, polling, blocking-dependent async-* | host | the original wasm32 failure (`errno`) |
+| metal, cocoa, core-graphics, core-text, core-video, objc, block, media | host (macOS target tables already) | |
+| blade-graphics, blade-macros, blade-util, naga | host | gated; web renderer is WebGL2 via glow |
+| x11rb, xkbcommon, xim, wayland-*, calloop, ashpd, oo7, cosmic-text, font-kit, filedescriptor, open | host (Linux target tables already) | |
+| windows, windows-core, scap | host (Windows/Linux target tables already) | |
+| which, async_zip, zed-async-tar, xattr, git2, tempfile, async-fs | host | gated in vendored util/http_client |
+
+### DSH workspace crates in the GPUI app's closure
+
+The native app crate `apps/dsh-gpui` reaches 120 workspace crates. Its UI stack is `dsh-ui-prelude` → `dsh-prelude`, and `dsh-prelude` depends on `tokio` with the workspace's `full` feature set, which cannot compile to wasm32 (mio, process, fs, net). The gate for `dsh-prelude` is a wasm32-only `tokio` dependency with `sync`, `macros`, and `rt`; native keeps `full`.
+
+| Crate group | Class | Wasm32 strategy |
+| --- | --- | --- |
+| `dsh-prelude` | client (gated) | wasm32 `tokio` features `sync`, `macros`, `rt` |
+| `dsh-ui-prelude` (theme, metrics, components, composer, locale, icons, fonts) | client (gated) | depends on gpui + prelude only |
+| `dsh-client-ui-core`, `dsh-client-ui-trajectory`, `dsh-client-ui-approval`, `dsh-client-ui-agent-preset`, `dsh-client-ui-attachment`, `dsh-client-ui-open-in-app`, `dsh-client-connection-trust` | client | already wasm32-clean (built by the Leptos client today) |
+| `dsh-client-connection` | client (gated, existing) | `host.rs`/`http_rpc.rs` already gated off wasm32 |
+| `dsh-client-ui-*` presentation crates (theme, primitives, chat, conversation, sidebar, settings-*, workspace, model-selection, …) | client (gated) | reach `tokio` only through `dsh-prelude`; individual crates gain gates only where they name tokio's reactor/time APIs directly |
+| `dsh-client-ui-chat`, `-session`, `-session-status`, `-skill`, `-subagent`, `-workspace`, `-conversation`, `-file-actions` | client (gated) | also reach `reqwest`/`tokio-tungstenite` transitively through api crates; wasm32 build uses the browser transport and leaves those edges native-only |
+| `dsh-client-file-upload`, `dsh-client-remote-connection`, `dsh-client-shortcuts`, `dsh-client-store` | client (gated) | tokio channels only (`sync`) |
+| `dsh-host`, `dsh-host-*` (supervisor, webserver, open-in-app, frontend-static, directory pickers) | host | the native app supervises the backend process; the browser is served by it |
+| `dsh-api-*` controllers (session, workspace, terminal, workspace-files, gateway, remotes) | host | the GPUI app imports some of their pure type modules; the wasm client reads the same values as JSON from the wire |
+| `dsh-fs-fs-local`, `notify`, `portable-pty`, `vt100` terminals, `libc`, `cocoa`/`objc` | host | local filesystem, file watching, PTYs |
+| `dsh-core-*`, `dsh-session-*`, `dsh-storage-*`, `dsh-llm-*`, `dsh-cordis`, `dsh-mcp-*`, `dsh-shell-*`, `dsh-subprocess-*`, `dsh-sandbox-*`, plugin host/market | host | agent runtime and persistence |
+| `rusqlite`, `native-tls`/`openssl`, `tokio` (`full`), `reqwest` (native), `tokio-tungstenite`, `axum` | host | |
+
+### What "same UI code" means at each stage
+
+`apps/dsh-gpui/src/main.rs` is a 23.8k-line module whose shell view owns both presentation and host supervision (`BackendController<ProcessBackend>`, a tokio runtime handle, local file watching). It cannot be compiled to wasm32 without restructuring, and other fleets are editing it. The staged path:
+
+1. The wasm client crate `apps/dsh-gpui-web` renders surfaces with the same shared GPUI crates the native shell uses (`dsh-ui-prelude` components, `metrics`, theme tokens, locale tables, `ComposerInput`, `FishLogo`), so layout, typography, and color come from one source.
+2. Hero, composer, and transcript render blocks move out of `main.rs` into shared presentation functions that take a host-agnostic view-model; the native shell and the wasm client both call them. This is a refactor of `main.rs` coordinated with its owners, not an additive gate, so it is listed here as follow-up work.
+3. The native shell's `HostBridge` (reqwest + tokio-tungstenite) becomes a trait with a native implementation and a browser implementation (`fetch` + `WebSocket`), after which the shell view itself compiles for both targets.
+
+## Web backend architecture (`vendor/gpui/src/platform/web`)
+
+| Module | Implements | Design |
+| --- | --- | --- |
+| `dispatcher.rs` | `PlatformDispatcher` | single thread; `dispatch` and `dispatch_on_main_thread` push onto one run queue drained from a microtask, with a per-drain time budget that yields to the browser via `setTimeout(0)`; `dispatch_after` uses `setTimeout`; `is_main_thread` is always true |
+| `platform.rs` | `Platform` | `run` invokes the launch callback and returns to the browser event loop; clipboard via a cached `ClipboardItem` fed by DOM `paste`/`copy` events and written through `navigator.clipboard.writeText`; `open_url` via `window.open`; credentials, menus, dock, and file prompts are no-ops or `Err` |
+| `window.rs` | `PlatformWindow` | one window per `<canvas>`; size from `ResizeObserver` and `devicePixelRatio`; `requestAnimationFrame` drives `on_request_frame`; `draw(scene)` hands the scene to the renderer |
+| `display.rs` | `PlatformDisplay` | the browser viewport |
+| `events.rs` | DOM → `PlatformInput` | pointer, wheel (pixel/line/page deltas), keyboard with `KeyboardEvent.key`/`code` mapped to gpui `Keystroke`, IME via a hidden `<textarea>` (`compositionstart`/`update`/`end` → marked text on the input handler), focus/blur → active status |
+| `text_system.rs` | `PlatformTextSystem` | fonts registered through `add_fonts` (the app ships its fonts as assets; browsers expose no system fonts); `fontdb` for family/weight/style matching, `rustybuzz` for shaping, `ttf-parser` outlines filled into a `tiny-skia` `Mask` for glyph coverage with gpui's subpixel variants |
+| `atlas.rs` | `PlatformAtlas` | `etagere` allocator per texture kind; fixed-size textures with a hard texture-count ceiling; tiles carry a last-used frame stamp and are evicted least-recently-used when allocation fails at the ceiling, never evicting a tile used by the frame being built; pixels go straight to GPU textures via `texSubImage2D`, so atlas pixels do not live in linear memory |
+| `renderer.rs` | scene rendering | WebGL2 via `glow`: GLSL ES 3.00 ports of the quad, shadow, underline, monochrome sprite, polychrome sprite, and path shaders from `platform/blade/shaders.wgsl` / `platform/mac/shaders.metal`, instanced draws with per-instance attributes (WebGL2 has no storage buffers); instance data is written into reusable scratch `Vec`s and uploaded with `bufferSubData` from a view of linear memory |
+
+### Renderer choice
+
+The suggested first step was a canvas2d renderer. Canvas2d cannot reproduce gpui's SDF quad/border/corner math or its Gaussian shadow approximation pixel-for-pixel, and tinting alpha-mask glyphs in canvas2d needs per-color offscreen compositing. Porting the existing shaders to WebGL2 gives the same coverage math as native and is the long-term renderer anyway, so the web backend goes straight to WebGL2. Headless Chromium provides WebGL2 through SwiftShader for the smoke test.
+
+## Memory discipline
+
+- Atlas: monochrome textures `R8`, polychrome `RGBA8`, 1024×1024 each, at most 4 per kind; LRU eviction above that. GPU-resident, not counted in wasm linear memory.
+- Render loop: per-primitive-kind scratch instance buffers are cleared, not reallocated, each frame; GPU buffers grow geometrically and are reused.
+- Glyph rasterization reuses one scratch `Mask` buffer.
+- Fonts: font bytes are held once (`'static` after registration); faces are parsed lazily and cached per `FontId`.
+- Measurement: the smoke test (`apps/dsh-gpui-web/smoke`) records `WebAssembly.Memory.buffer.byteLength` after boot, after first paint, and after N frames of steady-state repaint, and fails if steady-state growth exceeds a bound. Results, with native RSS for the same surface, are recorded in `apps/dsh-gpui-web/README.md` in bytes.
+
+## Milestones
+
+0. Vendored gpui + `[patch.crates-io]`; `cargo check -p gpui --target wasm32-unknown-unknown` green; this plan with the pruning map.
+1. Blank canvas window with the event loop running in the browser (wasm client crate, dispatcher, platform, window, rAF loop).
+2. First UI surface (home hero) rendered in the browser, driven by the real `dsh-web` backend.
+3. Text rendering correct (shaping, raster, atlas eviction).
+4. Interactive composer turn end-to-end.
+
+Each milestone is committed compile-green on both wasm32 and the native host target.
+
+## Build and run
+
+```bash
+# Check the vendored gpui for the browser target
+CARGO_TARGET_DIR=target/wasm cargo check -p gpui --target wasm32-unknown-unknown
+```
+
+The wasm client crate's README documents building the artifact into the `dsh-web` dist directory (served at `/gpui/`) and running the smoke test.
