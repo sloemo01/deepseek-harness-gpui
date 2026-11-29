@@ -29,14 +29,19 @@ pub struct ContextMenuButtonToggle {
 struct TooltipLabel(SharedString);
 
 impl Render for TooltipLabel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
+        let viewport = window.viewport_size();
         div()
             .rounded(px(8.0))
-            .max_w(px(360.0))
-            .px(px(8.0))
-            .py(px(4.0))
-            .text_size(px(12.0))
+            .max_w(px((f32::from(viewport.width) * 0.5)
+                .min(f32::from(viewport.width) - 24.0)
+                .max(0.0)))
+            .max_h(px((f32::from(viewport.height) - 24.0).max(0.0)))
+            .px(px(7.0))
+            .py(px(3.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
             .bg(p.alias_tooltip_bg)
             .text_color(p.alias_tooltip_label)
             .child(self.0.clone())
