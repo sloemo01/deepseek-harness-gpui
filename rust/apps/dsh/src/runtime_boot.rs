@@ -608,6 +608,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             (*agents).clone(),
             subagents,
             Some(credentials),
+            booted.runtime.get("deepseekAuth"),
             booted.runtime.get("sandboxPolicy"),
         );
     }

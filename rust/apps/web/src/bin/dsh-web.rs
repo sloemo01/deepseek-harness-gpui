@@ -452,6 +452,7 @@ async fn open_profile(
                     (*agents).clone(),
                     subagents,
                     None,
+                    runtime.get("deepseekAuth"),
                     runtime.get("sandboxPolicy"),
                 );
             }

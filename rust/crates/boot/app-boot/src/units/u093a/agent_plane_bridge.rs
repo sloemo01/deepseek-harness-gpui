@@ -1,4 +1,5 @@
 use super::subagent_service::NativeSubagentService;
+use dsh_account_deepseek_auth::units::u004a::DeepSeekAuth;
 use dsh_cordis::js_bridge::NodeJsBridge;
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
@@ -33,6 +34,7 @@ struct JsAgentPlaneServiceHandler {
     agents: LiveAgentRegistry,
     subagents: Arc<NativeSubagentService>,
     credentials: Option<Arc<HarnessCredentialService>>,
+    deepseek_auth: Option<Arc<DeepSeekAuth>>,
     sandbox_policy: Option<Arc<SandboxPolicyService>>,
 }
 
@@ -67,6 +69,12 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
         }
         if service.strip_prefix("credentials/").is_some() {
             return self.call_credentials(service, params).await;
+        }
+        if let Some(method) = service.strip_prefix("deepseekAuth/") {
+            return match &self.deepseek_auth {
+                Some(auth) => super::deepseek_auth_bridge::call(auth, method, params).await,
+                None => Ok(None),
+            };
         }
         if service == "sandboxPolicy/toolSnapshot" {
             let Some(policy) = &self.sandbox_policy else {
@@ -357,12 +365,14 @@ pub fn install_agent_plane_bridge(
     agents: LiveAgentRegistry,
     subagents: Arc<NativeSubagentService>,
     credentials: Option<Arc<HarnessCredentialService>>,
+    deepseek_auth: Option<Arc<DeepSeekAuth>>,
     sandbox_policy: Option<Arc<SandboxPolicyService>>,
 ) {
     node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
         agents: agents.clone(),
         subagents: subagents.clone(),
         credentials,
+        deepseek_auth,
         sandbox_policy,
     })));
     let initial_agents = agent_roster_facts(&agents);
