@@ -2116,6 +2116,8 @@ impl TurnCompositionServices {
 /// committed `turn/end` therefore supersedes the live failure, while a missing
 /// terminal means the driver failure is still the authoritative outcome.
 fn has_durable_turn_end(agent: &Agent, turn: u64) -> bool {
+    // No secondary per-turn cache is retained for this rare error path; the
+    // temporary event snapshot is dropped before the composer returns.
     agent.events().iter().rev().any(|event| {
         event.kind.as_str() == "turn/end"
             && event.data.get("turn").and_then(Value::as_u64) == Some(turn)

@@ -593,6 +593,77 @@ mod tests {
     }
 
     #[test]
+    fn tool_using_run_projects_oracle_event_order() {
+        let mut projection = JsonRunProjection::new("s", "/repo");
+        for event in [
+            json!({"type":"turn/start","data":{"turn":1}}),
+            json!({"type":"step/start","data":{"turn":1,"step":1}}),
+            json!({"type":"assistant/message","data":{"turn":1,"step":1,"message":{"content":[
+                {"type":"reasoning","text":"need tool"},
+                {"type":"text","text":"calling"}
+            ]}}}),
+            json!({"type":"tool/call","data":{"callId":"c1","name":"bash","arguments":"{\"command\":\"pwd\"}"}}),
+            json!({"type":"tool/result","surfaceOp":"append","data":{"message":{"toolCallId":"c1","isError":false,"content":[{"type":"text","text":"/repo"}]}}}),
+            json!({"type":"step/end","data":{"turn":1,"step":1}}),
+            json!({"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
+        ] {
+            projection.apply_event(&event);
+        }
+        projection.finish("final answer", Some(&json!({"kind":"completed"})));
+        let types = projection
+            .buffered_output()
+            .lines()
+            .map(|line| {
+                dsh_prelude::serde_json::from_str::<Value>(line)
+                    .unwrap()
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap()
+                    .to_string()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            types,
+            [
+                "session",
+                "status",
+                "status",
+                "thinking",
+                "text",
+                "tool_call",
+                "tool_result",
+                "status",
+                "status",
+                "final"
+            ],
+            "output: {}",
+            projection.buffered_output()
+        );
+    }
+
+    #[test]
+    fn multi_turn_summary_returns_latest_owned_answer_and_terminal_reason() {
+        let message = |text: &str| json!({"type":"assistant/message","data":{"message":{"content":[{"type":"text","text":text}]}}});
+        let events = vec![
+            json!({"type":"turn/start","data":{"turn":1}}),
+            message("first answer"),
+            json!({"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
+            json!({"type":"turn/start","data":{"turn":2}}),
+            message("final answer"),
+            json!({"type":"turn/end","data":{"turn":2,"reason":{"kind":"error","error":{"code":"SERVER","message":"provider unavailable"}}}}),
+        ];
+        let (text, reason) = summarize_events(&events);
+        assert_eq!(text, "final answer");
+        assert_eq!(
+            reason
+                .as_ref()
+                .and_then(|reason| reason.get("kind"))
+                .and_then(Value::as_str),
+            Some("error")
+        );
+    }
+
+    #[test]
     fn compact_stream_scan_uses_the_last_usage_chunk() {
         let stream = json!([
             {"type":"chunk","time":1,"chunk":{"type":"usage","usage":{"inputTokens":1,"outputTokens":1}}},
