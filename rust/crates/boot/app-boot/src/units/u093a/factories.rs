@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::presets::{PRESET_ROUTING_SCOPE_SERVICE, PresetRoutingScope};
 use super::subagent_service::{NativeSubagentService, SubagentProviderDescriptor};
 use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
 use dsh_account_deepseek_auth::units::u004a::{
@@ -19,7 +20,7 @@ use dsh_client_modules::units::u137b::{
     BundleRequest, ClientModuleRegistry, boot_injections, release_for_version,
 };
 use dsh_cordis::{Context, Plugin};
-use dsh_core_agent::LiveAgentRegistry;
+use dsh_core_agent::{Agent, LiveAgentRegistry};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_agent_loop::units::u029a::{
     ConfiguredAgentIdentity, DEFAULT_MAX_PARALLEL_TOOL_CALLS, assert_agent_max_tokens,
@@ -34,7 +35,13 @@ use dsh_core_system_prompt::units::u042a::{
         PERSONA_PREFIX_SECTION, PERSONA_SUFFIX_SECTION,
     },
 };
-use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_core_scope::units::u041a::ScopeKey;
+use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
+use dsh_core_tools::units::u022b::{HarnessError, ToolDefinition, ToolOutputDefinition, ToolRunContext};
+use dsh_extensions_tool_cordis::units::u101a::{
+    AbortSignal, AgentHandle, CordisInspectTool, CordisToolsFacade, CordisToolsHandle,
+    RegistrationDisposer, ToolExecutionContext,
+};
 use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
 use dsh_host_webserver::units::u007c::{
     IndexInjection, IndexInjectionPlacement, WebAuthPolicy, WebAuthenticationRule, WebResourceRoute,
@@ -692,7 +699,105 @@ impl NativeFactory for ToolCordisFactory {
     }
 
     fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
-        Ok(Arc::new(ToolCordisPlugin::new()))
+        Ok(Arc::new(NativeToolCordisPlugin))
+    }
+}
+
+struct NativeToolCordisPlugin;
+
+#[async_trait]
+impl Plugin for NativeToolCordisPlugin {
+    fn name(&self) -> &'static str {
+        dsh_extensions_tool_cordis::units::u101a::SESSION_PLUGIN_NAME
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let registry = ctx.get::<ToolRegistry>("tools")
+            .ok_or_else(|| anyhow!("tool-cordis requires injected service tools"))?;
+        let scope = ctx.get::<PresetRoutingScope>(PRESET_ROUTING_SCOPE_SERVICE)
+            .map(|routing| ScopeKey::from_routing_id(routing.key()));
+        let tools = CordisToolsHandle::new(Arc::new(CordisToolRegistry { registry, scope }));
+        ToolCordisPlugin::new().apply_with_tools(ctx, &tools).await
+    }
+}
+
+struct CordisToolRegistry {
+    registry: Arc<ToolRegistry>,
+    scope: Option<ScopeKey>,
+}
+
+struct CordisToolRegistration(ToolRegistration);
+
+impl RegistrationDisposer for CordisToolRegistration {
+    fn dispose(self: Box<Self>) {
+        drop(self.0);
+    }
+}
+
+impl CordisToolsFacade for CordisToolRegistry {
+    fn register_cordis_inspect(
+        &self,
+        tool: CordisInspectTool,
+    ) -> std::result::Result<Box<dyn RegistrationDisposer>, String> {
+        let schema = tool.schema();
+        let execute = tool.clone();
+        let render = tool.clone();
+        let definition = Arc::new(ToolDefinition {
+            name: schema.name.to_owned(),
+            description: schema.description.to_owned(),
+            parameters: schema.parameters.as_object().expect("tool parameter object").clone(),
+            defer_loading: None,
+            timeout_ms: None,
+            output: ToolOutputDefinition {
+                schema: tool.output_schema(),
+                render: Arc::new(move |args, value| {
+                    serde_json::from_value(Value::Array(render.render_output(args, value)))
+                        .map_err(|error| HarnessError::named("HarnessError", error.to_string(), "CORDIS_INSPECT_OUTPUT"))
+                }),
+                presentation_meta: None,
+            },
+            execute: Arc::new(move |args, exec: ToolRunContext| {
+                let tool = execute.clone();
+                Box::pin(async move {
+                    let caller = exec.signal();
+                    let signal = AbortSignal::new();
+                    let context = ToolExecutionContext {
+                        agent: exec.agent.map(|agent| agent as AgentHandle),
+                        signal: signal.clone(),
+                    };
+                    dsh_prelude::tokio::select! {
+                        biased;
+                        _ = caller.wait() => {
+                            signal.abort();
+                            Err(caller.reason().unwrap_or_else(|| HarnessError::named(
+                                "AbortError", "tool call aborted", dsh_core_tools::units::u022b::TOOL_ABORTED,
+                            )))
+                        }
+                        result = tool.execute(&args, context) => result.map_err(|error| {
+                            HarnessError::named(
+                                "HarnessError", error.to_string(), error.harness_code().unwrap_or("CORDIS_INSPECT_FAILED"),
+                            )
+                        }),
+                    }
+                })
+            }),
+            project_content: None,
+            finalize_content: None,
+            is_concurrency_safe: Some(Arc::new(move |args| tool.is_concurrency_safe(args))),
+            present_call: None,
+            present_result: None,
+        });
+        let registration = match self.scope {
+            Some(scope) => self.registry.register_scoped(scope, definition),
+            None => self.registry.register(definition),
+        }
+        .map_err(|error| error.message)?;
+        Ok(Box::new(CordisToolRegistration(registration)))
+    }
+
+    fn schemas(&self, agent: &AgentHandle) -> Value {
+        let scope = agent.downcast_ref::<Agent>().map(Agent::scope_key).or(self.scope);
+        serde_json::to_value(self.registry.schemas(scope)).expect("tool schemas serialize")
     }
 }
 

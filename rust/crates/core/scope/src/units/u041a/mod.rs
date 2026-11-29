@@ -45,6 +45,11 @@ impl ScopeKey {
     pub fn id(self) -> u64 {
         self.0
     }
+
+    /// Recover a key issued by this process from its bridge routing identifier.
+    pub fn from_routing_id(id: u64) -> Self {
+        Self(id)
+    }
 }
 
 impl Default for ScopeKey {

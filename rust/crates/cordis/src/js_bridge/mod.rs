@@ -60,11 +60,12 @@ pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
 /// depends on none of the tool wire types, so the registry side implements
 /// this object-safe seam.
 pub trait JsToolMirror: Send + Sync {
-    /// Mirror one captured registration into the native registry. The
-    /// implementation retains the registration ownership for exactly the
-    /// native runtime lifetime and dispatches execution back through `bridge`.
-    fn mirror_tool(&self, capture: &JsToolCapture, bridge: Arc<dyn JsBridge>)
-    -> Result<(), String>;
+    /// Mirror one capture and return the activating fiber's removal effect.
+    fn mirror_tool(
+        &self,
+        capture: &JsToolCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<Box<dyn FnOnce() + Send>, String>;
 }
 
 /// Native mirror sink for captured JS human-command registrations.
@@ -426,6 +427,8 @@ pub struct JsLogRecord {
 #[serde(rename_all = "camelCase")]
 pub struct JsToolCapture {
     pub callback_id: String,
+    #[serde(default)]
+    pub routing_key: Option<u64>,
     pub name: String,
     pub description: String,
     pub parameters: Map<String, Value>,
@@ -1476,10 +1479,11 @@ impl Plugin for JsBridgePlugin {
             && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
         {
             for capture in &activation.tool_captures {
-                mirror
+                let dispose = mirror
                     .0
                     .mirror_tool(capture, facade.bridge().clone())
                     .map_err(anyhow::Error::msg)?;
+                ctx.effect(move || async move { dispose() })?;
             }
         }
         if !activation.command_captures.is_empty()
