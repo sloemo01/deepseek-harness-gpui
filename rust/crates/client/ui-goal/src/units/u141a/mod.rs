@@ -15,9 +15,10 @@ pub use activation::{
 };
 pub use command_input::{
     CommandRun, GoalCommandInputData, GoalCommandInputGeometry, GoalCommandInputState,
-    GoalCommandViewNode, GoalUserTextFacts, GoalUserTextInput, NodeLocation, build_view_node,
-    goal_command_input_accessible_label, goal_command_input_view, goal_command_text,
-    goal_user_text_input, match_goal_command, start_command_input, update_command_input,
+    GoalCommandMatch, GoalCommandMatchRole, GoalCommandViewNode, GoalUserTextFacts,
+    GoalUserTextInput, NodeLocation, build_view_node, goal_command_input_accessible_label,
+    goal_command_input_view, goal_command_text, goal_user_text_input, match_goal_command,
+    start_command_input, update_command_input,
 };
 pub use reference::{CommandMatch, CommandRange, GoalCommandReference, match_command_reference};
 pub use slots::{
