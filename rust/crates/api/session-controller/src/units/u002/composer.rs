@@ -2056,11 +2056,13 @@ impl Drop for CompletionGuard {
 pub struct CanonicalToolResolver {
     agent: Arc<Agent>,
     registry: Arc<ToolRegistry>,
+    bridge: Option<Arc<dyn JsBridge>>,
+    preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
 }
 
 impl CanonicalToolResolver {
     pub fn new(agent: Arc<Agent>, registry: Arc<ToolRegistry>) -> Self {
-        Self { agent, registry }
+        Self { agent, registry, bridge: None, preset_registry: None }
     }
 }
 
@@ -2069,14 +2071,26 @@ impl ToolResolver for CanonicalToolResolver {
     async fn resolve(
         &self,
         position: StepPosition,
-        _route: &ModelRoute,
+        route: &ModelRoute,
         signal: &dsh_core_agent_loop::Cancellation,
     ) -> Result<Box<dyn StepTools>, Failure> {
         if signal.cause().is_some() {
             return Err(failure("ABORTED", "tool admission was cancelled"));
         }
         let scope = Some(self.agent.scope_key());
-        let visible = self.registry.definitions(scope);
+        let mut visible = self.registry.definitions(scope);
+        if let Some(bridge) = &self.bridge {
+            let routing_key = self.preset_registry.as_ref().and_then(|registry| {
+                registry.generation_key_for_scope(self.agent.scope_key().id())
+            });
+            let selection = dsh_prelude::serde_json::to_value(route)
+                .map_err(|error| failure("TOOL_ROUTE_INVALID", error.to_string()))?;
+            let unavailable = bridge
+                .unavailable_agent_tools(self.agent.id().as_str(), routing_key, selection)
+                .await
+                .map_err(|error| failure("TOOL_ROUTE_READINESS_FAILED", error.to_string()))?;
+            visible.retain(|definition| !unavailable.contains(&definition.name));
+        }
         let tool_set = ResolvedToolSet::for_owner(visible.iter().cloned(), scope);
         let definitions = visible
             .iter()
@@ -2436,10 +2450,10 @@ impl AgentTurnComposer {
         );
         session.js_runtime_context = services.js_bridge.is_some();
         let session = Arc::new(session);
-        let tools = Arc::new(CanonicalToolResolver::new(
-            agent.clone(),
-            services.tool_registry,
-        ));
+        let mut tools = CanonicalToolResolver::new(agent.clone(), services.tool_registry);
+        tools.bridge = services.js_bridge.clone();
+        tools.preset_registry = services.preset_registry.clone();
+        let tools = Arc::new(tools);
         let hooks = Arc::new(AgentHookDispatcher::new(
             Some(agent.scope_key()),
             services.system_prompt.scope_graph(),
