@@ -83,6 +83,7 @@ dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory" }
 dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
 dsh-client-ui-subagent = { path = "../../crates/client/ui-subagent" }
 dsh-client-ui-context-menu = { path = "../../crates/client/ui-context-menu" }
+notify = "8"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -93,3 +94,4 @@ objc = "0.2"
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+tempfile = "3"

@@ -29,8 +29,13 @@ use dsh_subprocess_subprocess::units::u111c::scrubbed_parent_env;
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tokio::sync::{mpsc, watch};
 
-/// Shared synchronous map of session ids to their durable initial working
-/// directories. `BrowserBackend` owns writes; the runtime only reads it.
+/// Shared synchronous handoff from the backend's projection-aware working
+/// directory resolution to the terminal controller's synchronous runtime seam.
+/// `BrowserBackend` owns writes and refreshes the entry from the committed
+/// `workingDirectory` projection immediately before environment/spawn use;
+/// the runtime only reads it. Entries replace one small string per served
+/// Session, so retention is bounded by the Host's Session catalog and no event
+/// payloads or terminal output are retained here.
 pub type TerminalSessionCwdMap = Arc<Mutex<HashMap<String, String>>>;
 
 /// Local execution environment used by the browser/desktop Host composition.

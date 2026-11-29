@@ -371,8 +371,8 @@ use settings_integrations::{
 };
 use terminal::TerminalPresentation;
 use workspace_files::{
-    BINARY_PREVIEW_BYTES, FileOperationKind, WorkspaceBackend, available_open_apps,
-    open_target_path,
+    BINARY_PREVIEW_BYTES, FileOperationKind, WorkspaceBackend, WorkspaceFileWatch,
+    available_open_apps, open_target_path,
 };
 
 const MAX_RESIDENT_TURN_TAILS: usize = 256;
@@ -4695,6 +4695,8 @@ struct HarnessShell {
     open_toast: Entity<OpenInAppToast>,
     open_toast_source: Rc<OpenInAppToastSource>,
     workspace: Option<Arc<WorkspaceBackend>>,
+    workspace_watch: Option<WorkspaceFileWatch>,
+    workspace_watch_generation: u64,
     manual_workspace: Result<Arc<WorkspaceBackend>, String>,
     file_workspace_key: Option<String>,
     file_workspace_generation: u64,
@@ -6233,6 +6235,8 @@ impl HarnessShell {
             open_toast,
             open_toast_source,
             manual_workspace,
+            workspace_watch: None,
+            workspace_watch_generation: 0,
             file_workspace_key: Some(MANUAL_FILE_WORKSPACE_KEY.to_owned()),
             file_workspace_generation: 0,
             workspace,
@@ -6330,7 +6334,7 @@ impl HarnessShell {
         .detach();
         this.refresh_workspace(cx);
         this.load_open_apps(cx);
-        this.start_workspace_polling(cx);
+        this.sync_workspace_watch(cx);
         this.start_host_listener(host_rx, cx);
         this.start_running_clock(cx);
         this.start_account_stream(cx);
@@ -9782,6 +9786,7 @@ impl HarnessShell {
 
     fn toggle_files(&mut self, _: &ToggleFiles, _: &mut Window, cx: &mut Context<Self>) {
         self.open_files_page();
+        self.sync_workspace_watch(cx);
         cx.notify();
     }
 
@@ -9805,6 +9810,7 @@ impl HarnessShell {
         self.files_search_respect_gitignore = respect_gitignore;
         if expanded != self.loaded_dirs {
             self.loaded_dirs = expanded;
+            self.sync_workspace_watch(cx);
             self.refresh_workspace(cx);
         }
         if query != self.files_query || search_preferences_changed {
@@ -9850,6 +9856,102 @@ impl HarnessShell {
             }
             cx.notify();
         });
+    }
+
+    /// Own the workspace watch for the current backend and visible targets.
+    /// There is deliberately no polling fallback: the oracle reports
+    /// `watch-unsupported` while reads and manual reload stay available.
+    fn sync_workspace_watch(&mut self, cx: &mut Context<Self>) {
+        let Some(backend) = self.workspace.clone() else {
+            if self.workspace_watch.take().is_some() {
+                self.workspace_watch_generation = self.workspace_watch_generation.wrapping_add(1);
+            }
+            return;
+        };
+        let replace = self
+            .workspace_watch
+            .as_ref()
+            .is_none_or(|watch| !watch.same_backend(&backend));
+        if replace {
+            self.workspace_watch = None;
+            self.workspace_watch_generation = self.workspace_watch_generation.wrapping_add(1);
+            match WorkspaceFileWatch::start(backend.clone()) {
+                Ok((watch, events)) => {
+                    self.workspace_watch = Some(watch);
+                    let generation = self.workspace_watch_generation;
+                    cx.spawn(async move |this, cx| {
+                        let mut events = events;
+                        while events.recv().await.is_some() {
+                            let keep_watching = this
+                                .update(cx, |this, cx| {
+                                    if this.workspace_watch_generation != generation {
+                                        return false;
+                                    }
+                                    this.handle_workspace_watch_event(cx);
+                                    true
+                                })
+                                .unwrap_or(false);
+                            if !keep_watching {
+                                break;
+                            }
+                        }
+                    })
+                    .detach();
+                }
+                Err(error) => {
+                    self.workspace_error = Some(error);
+                    return;
+                }
+            }
+        }
+
+        let empty = BTreeSet::new();
+        let tree_enabled = self.files_open;
+        let expanded = if tree_enabled {
+            &self.loaded_dirs
+        } else {
+            &empty
+        };
+        let document = self.selected_file.clone();
+        let sync = self
+            .workspace_watch
+            .as_mut()
+            .map(|watch| watch.sync(tree_enabled, expanded, document.as_deref()));
+        match sync {
+            Some(Ok(true)) => {
+                self.workspace_status = Some(
+                    "Automatic workspace refresh is bounded to 256 watched targets; use Reload for omitted directories."
+                        .into(),
+                );
+            }
+            Some(Ok(false)) => {}
+            Some(Err(error)) => {
+                self.workspace_error = Some(format!("workspace watch unavailable: {error}"));
+            }
+            None => {}
+        }
+    }
+
+    fn handle_workspace_watch_event(&mut self, cx: &mut Context<Self>) {
+        let invalidation = self
+            .workspace_watch
+            .as_mut()
+            .map(|watch| watch.drain_invalidation());
+        let Some(invalidation) = invalidation else {
+            return;
+        };
+        if let Some(error) = invalidation.error {
+            self.workspace_error = Some(format!("workspace watch failed: {error}"));
+        }
+        // Target types can change across delete/recreate. Re-resolve before the
+        // next event batch, matching the oracle's stat-driven target semantics.
+        self.sync_workspace_watch(cx);
+        if invalidation.tree && self.files_open {
+            self.refresh_workspace(cx);
+        }
+        if invalidation.document {
+            self.poll_selected_document(cx);
+        }
     }
 
     fn refresh_workspace(&mut self, cx: &mut Context<Self>) {
@@ -9953,31 +10055,6 @@ impl HarnessShell {
                     _ => {}
                 }
             });
-        })
-        .detach();
-    }
-
-    /// Poll the real filesystem backend at desktop UI cadence. This preserves
-    /// live-refresh behavior on platforms where the local capability does not
-    /// expose an invalidation stream through the migrated units yet.
-    fn start_workspace_polling(&mut self, cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(Duration::from_secs(2)).await;
-                let alive = this
-                    .update(cx, |this, cx| {
-                        if this.files_open {
-                            this.refresh_workspace(cx);
-                        }
-                        if this.preview_tab.auto_refresh {
-                            this.poll_selected_document(cx);
-                        }
-                    })
-                    .is_ok();
-                if !alive {
-                    break;
-                }
-            }
         })
         .detach();
     }
@@ -10215,6 +10292,7 @@ impl HarnessShell {
             return;
         }
         self.selected_file = Some(path.clone());
+        self.sync_workspace_watch(cx);
         self.preview_zoom = ZoomPreference::default();
         if let Some(workspace) = &self.workspace {
             if let Ok(absolute) = workspace.absolute_child(&path) {
@@ -10524,6 +10602,7 @@ impl HarnessShell {
                     && self.selected_file.as_deref() == Some(path.as_str())
                 {
                     self.selected_file = None;
+                    self.sync_workspace_watch(cx);
                     *self.open_path_cell.borrow_mut() = self
                         .workspace
                         .as_ref()
@@ -11162,6 +11241,7 @@ impl HarnessShell {
             }
         }
         self.update_open_target(cx);
+        self.sync_workspace_watch(cx);
         if self.workspace.is_some() {
             self.refresh_workspace(cx);
         }
@@ -16615,6 +16695,7 @@ impl HarnessShell {
                         .hover(|style| style.bg(p.alias_interactive_bg_hover))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.open_files_page();
+                            this.sync_workspace_watch(cx);
                             cx.notify();
                         }))
                         .child(
@@ -18686,6 +18767,7 @@ impl HarnessShell {
                             .child("×")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.files_open = false;
+                                this.sync_workspace_watch(cx);
                                 cx.notify();
                             })),
                     ),

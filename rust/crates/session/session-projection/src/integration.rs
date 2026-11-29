@@ -46,6 +46,10 @@ use dsh_session_session_stats::units::u028c::{
     SessionStatsProjectionDefinition, SessionStatsState,
 };
 use dsh_session_session_turn_outline::units::u032b as turn_outline;
+use dsh_session_working_directory::units::u030c::projection::{
+    WORKING_DIRECTORY_PROJECTION_KEY, WORKING_DIRECTORY_STATE_VERSION,
+    apply_working_directory_event, validate_directory_state,
+};
 use dsh_todo_tool_todo::units::u026c::projection as todos_projection;
 use dsh_todo_tool_todo::units::u026c::types::TODOS_PROJECTION_KEY;
 
@@ -200,15 +204,16 @@ impl SessionProjectionRuntime {
         Ok(registration)
     }
 
-    /// Register every implementation-ready projection unit: `todos`
-    /// (tool-todo `u026c`), `turnOutline` (session-turn-outline `u032b`),
-    /// `sessionStats` (session-stats `u028c`), `timeline` (timeline `u057a`),
-    /// token-meter's measurement/usage/pressure/breakdown units, and
-    /// `sessionListMetadata` (session-query). Returns the registered keys in
-    /// registration order.
+    /// Register every implementation-ready projection unit: `workingDirectory`
+    /// (working-directory `u030c`), `todos` (tool-todo `u026c`), `turnOutline`
+    /// (session-turn-outline `u032b`), `sessionStats` (session-stats `u028c`),
+    /// `timeline` (timeline `u057a`), token-meter's measurement/usage/pressure/
+    /// breakdown units, and `sessionListMetadata` (session-query). Returns the
+    /// registered keys in registration order.
     pub fn register_ready_units(&self) -> Result<Vec<String>, String> {
         let mut keys = Vec::new();
         for definition in [
+            working_directory_definition(),
             todos_definition(),
             turn_outline_definition(),
             session_stats_definition(),
@@ -304,6 +309,37 @@ impl SessionProjectionRuntime {
             .expect("poisoned")
             .get(id)
             .and_then(Weak::upgrade)
+    }
+}
+
+/// The `workingDirectory` projection unit of `dsh-session-working-directory`
+/// (`u030c`) adapted onto the central registration contract. The owner lane's
+/// fold is used verbatim: the immutable header starts the state, only
+/// `workspace-root/change` replaces it, and the wire view is the nullable
+/// directory string itself. Its summary inclusion is the oracle default.
+pub fn working_directory_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        key: WORKING_DIRECTORY_PROJECTION_KEY.to_string(),
+        init: Box::new(|header, _| {
+            serde_json::to_value(header.get("cwd").and_then(Value::as_str).map(str::to_owned))
+                .unwrap_or(Value::Null)
+        }),
+        apply: Box::new(|state, event| {
+            let Ok(decoded) = validate_directory_state(state) else {
+                return state.clone();
+            };
+            serde_json::to_value(apply_working_directory_event(
+                decoded,
+                &event.kind,
+                &event.data,
+            ))
+            .unwrap_or_else(|_| state.clone())
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(|state| state.clone()),
+            summary: true,
+        }),
+        state_version: u64::from(WORKING_DIRECTORY_STATE_VERSION),
     }
 }
 
@@ -802,6 +838,7 @@ mod tests {
         assert_eq!(
             keys,
             vec![
+                "workingDirectory",
                 "todos",
                 "turnOutline",
                 "sessionStats",
@@ -829,6 +866,12 @@ mod tests {
             .expect("append");
         session
             .append(input(
+                "workspace-root/change",
+                json!({ "cwd": "/workspace/moved" }),
+            ))
+            .expect("append workspace root");
+        session
+            .append(input(
                 "turn/end",
                 json!({ "turn": 1, "reason": { "kind": "completed" } }),
             ))
@@ -837,7 +880,11 @@ mod tests {
         let snapshot = runtime
             .registry()
             .snapshot(attached.facade().as_ref(), None);
-        assert_eq!(snapshot.as_of_seq, 2);
+        assert_eq!(snapshot.as_of_seq, 3);
+        assert_eq!(
+            snapshot.values["workingDirectory"],
+            json!("/workspace/moved")
+        );
         let todos = &snapshot.values["todos"];
         assert_eq!(todos[0]["content"], json!("wire it"));
         let stats = &snapshot.values["sessionStats"];

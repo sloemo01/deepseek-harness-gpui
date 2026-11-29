@@ -5,9 +5,7 @@
 //! over its owned loopback HTTP listener, authenticated by the private
 //! credential received on the inherited control socket.
 
-use crate::desktop_remote::{
-    install_authorization_remote, install_desktop_remote, install_plugin_manager_remote,
-};
+use crate::desktop_remote::{install_authorization_remote, install_desktop_remote};
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
@@ -179,6 +177,12 @@ pub async fn run(
             .runtime
             .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
     let permission_presets = runtime.permission_presets.clone();
+    let plugin_manager = runtime
+        .booted
+        .runtime
+        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+    );
     let gateway = match install_desktop_remote(
         &mut router,
         &backend_state_root,
@@ -186,6 +190,7 @@ pub async fn run(
         default_model,
         agent_presets,
         permission_presets,
+        plugin_manager,
     )
     .await
     {
@@ -325,23 +330,19 @@ pub async fn run(
 /// management; the oracle equally exposes no Remote surface there, so transport
 /// composition continues and every call to the namespace fails as unknown.
 async fn compose_plugin_manager_surface(
-    router: &mut dsh_host::rpc::RpcRouter,
+    _router: &mut dsh_host::rpc::RpcRouter,
     runtime: &mut RuntimeBoot,
     gateway: &Arc<dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime>,
 ) -> anyhow::Result<()> {
     use dsh_boot_plugin_manager::units::u094b::manager::{
-        PLUGIN_MANAGER_SERVICE_KEY, PluginManager, PluginManagerRemoteNamespace,
+        PLUGIN_MANAGER_SERVICE_KEY, PluginManager,
     };
-    if let Some(manager) = runtime
+    if runtime
         .booted
         .runtime
         .get::<PluginManager>(PLUGIN_MANAGER_SERVICE_KEY)
+        .is_none()
     {
-        install_plugin_manager_remote(
-            router,
-            Arc::new(PluginManagerRemoteNamespace::new(manager)),
-        )?;
-    } else {
         tracing::warn!(
             "profile composition provides no `pluginManager` service; its Remote namespace is unserved"
         );
