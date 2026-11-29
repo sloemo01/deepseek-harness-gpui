@@ -330,12 +330,13 @@ impl dsh_cordis::Plugin for PiAiPlugin {
         let auth_context = crate::units::u084a::auth::auth_context_from(ctx);
         let request_auth = PiAiAuthResolver::new(credential_store, auth_context.clone());
         let configured_for_adapter = configured.clone();
+        let adapter_auth_context = auth_context.clone();
         let resolve_api_key: Box<crate::units::u084a::adapter::ResolveApiKeyFn> = Box::new(
             move |provider, _profile| -> BoxFuture<'_, Result<Option<String>, LlmError>> {
                 let reference = configured_for_adapter
                     .get(provider)
                     .and_then(|profile| profile.api_key_env.clone());
-                let auth_context = auth_context.clone();
+                let auth_context = adapter_auth_context.clone();
                 Box::pin(async move {
                     let Some(name) = reference else {
                         return Ok(None);
@@ -377,28 +378,65 @@ impl dsh_cordis::Plugin for PiAiPlugin {
             on_thinking_omitted: None,
         }));
         let canonical = Arc::new(CanonicalPiAiAdapter::new(adapter));
-        let discovery_profiles = configured.clone();
+        let discovery_profiles = resolved.clone();
+        let discovery_auth_context = auth_context.clone();
         let discovery = Arc::new(
             move |request: dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest,
                   signal: Option<tokio_util::sync::CancellationToken>| {
                 let profiles = discovery_profiles.clone();
+                let discovery_auth_context = discovery_auth_context.clone();
                 Box::pin(async move {
                     let provider = request.provider.clone();
                     let stored = provider
                         .as_deref()
-                        .and_then(|route| profiles.get(route))
-                        .cloned()
-                        .map(|profile| {
+                        .and_then(|route| {
+                            profiles
+                                .get(route)
+                                .map(|profile| (route.to_owned(), profile.clone()))
+                        })
+                        .map(|(provider_id, profile)| {
                             let resolve_api_key = profile.api_key_env.clone().map(|name| {
+                                let auth_context = discovery_auth_context.clone();
+                                let provider_id = provider_id.clone();
                                 Arc::new(move || {
                                     let name = name.clone();
+                                    let provider_id = provider_id.clone();
+                                    let auth_context = auth_context.clone();
                                     Box::pin(async move {
-                                        std::env::var(name).ok().filter(|value| !value.is_empty())
+                                        let value = auth_context.env(&name).await.map_err(|error| {
+                                            LlmError::new(error.to_string(), "CREDENTIAL_STORE")
+                                        })?;
+                                        if let Some(value) =
+                                            value.filter(|value| !value.is_empty())
+                                        {
+                                            return match dsh_credentials_credentials::units::u007a::normalize_api_key(&value) {
+                                                Ok(value) => Ok(Some(value)),
+                                                Err(dsh_credentials_credentials::units::u007a::ApiKeyRejection::Empty) => Err(LlmError::new(
+                                                    format!(
+                                                        "llm-pi-ai: the API key resolved from {name} is blank; set {name} to the raw key (the web Models page writes it) or export it in the launching environment"
+                                                    ),
+                                                    "INVALID_CREDENTIAL",
+                                                )),
+                                                Err(dsh_credentials_credentials::units::u007a::ApiKeyRejection::IllegalCharacters) => Err(LlmError::new(
+                                                    format!(
+                                                        "llm-pi-ai: the API key resolved from {name} contains characters no HTTP header can carry; set {name} to the raw key alone (the web Models page writes it)"
+                                                    ),
+                                                    "INVALID_CREDENTIAL",
+                                                )),
+                                            };
+                                        }
+                                        Err(LlmError::new(
+                                            format!(
+                                                "llm-pi-ai: no credential for provider route \"{provider_id}\"; its profile resolves {name}, which is not set — store {name} through the credentials service (the web Models page writes it) or export it, and remove apiKeyEnv only if this provider should authenticate from pi-ai's own environment discovery"
+                                            ),
+                                            "MISSING_CREDENTIAL",
+                                        ))
                                     })
                                         as std::pin::Pin<
                                             Box<
-                                                dyn std::future::Future<Output = Option<String>>
-                                                    + Send,
+                                                dyn std::future::Future<
+                                                        Output = Result<Option<String>, LlmError>,
+                                                    > + Send,
                                             >,
                                         >
                                 }) as ApiKeyResolver

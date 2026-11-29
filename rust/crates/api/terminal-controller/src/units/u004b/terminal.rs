@@ -239,11 +239,10 @@ impl BrowserTerminal {
                 let mut state = self.state.lock().expect("browser terminal state poisoned");
                 state.controller = Some(id);
             }
-            // Oracle ordering matters for replay: existing followers learn about the control
-            // transfer before the opening screen is captured, while the new follower is added
-            // only after that capture. Consequently every byte is either inside its baseline or
+            // Oracle ordering matters for replay: capture the opening snapshot first,
+            // broadcast the control transfer to existing followers, and only then insert
+            // the new follower. Consequently every byte is either inside its baseline or
             // in exactly one later output frame—never both, never neither.
-            self.broadcast_state();
             let mut state = self.state.lock().expect("browser terminal state poisoned");
             let writable = writable_locked(&state, id);
             let snapshot = TerminalFrame::Snapshot {
@@ -668,7 +667,6 @@ impl BrowserTerminal {
         let followers = {
             let mut state = self.state.lock().expect("browser terminal state poisoned");
             state.closed = true;
-            state.screen_disposed = true;
             state
                 .followers
                 .drain()
@@ -678,6 +676,9 @@ impl BrowserTerminal {
         for follower in followers {
             follower.finish();
         }
+        let mut state = self.state.lock().expect("browser terminal state poisoned");
+        state.screen_disposed = true;
+        state.screen.dispose();
         Ok(())
     }
 
@@ -860,7 +861,7 @@ pub struct TerminalScreenMark {
 
 impl TerminalScreenMark {
     pub fn lines(&mut self) -> Result<TerminalScreenMarkLines, AgentTerminalError> {
-        let mut state = self
+        let state = self
             .terminal_state
             .lock()
             .expect("browser terminal state poisoned");

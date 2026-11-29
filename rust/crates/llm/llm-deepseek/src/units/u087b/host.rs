@@ -21,7 +21,7 @@ use super::listed_catalog::{ListedCatalog, refuse_listed_model};
 use super::listing::ModelListing;
 use super::listing_cache::{ListingCacheDependencies, ModelListingCache};
 use super::listing_config::ListingSettings;
-use super::model_info::{catalog_model_info, model_info};
+use super::model_info::model_info;
 use super::types::{BoxFutureSend, DeepSeekConnectionOptions, DeepSeekRequestAuth, Headers};
 use crate::units::u087a::DeepSeekAdapter;
 
@@ -62,9 +62,9 @@ pub struct DeepSeekProviderDependencies {
     >,
     /// The diagnostic of a request no credential was released for.
     pub missing_credential: Arc<dyn Fn() -> LlmError + Send + Sync>,
-    /// Endpoint interrogation for the settings namespace.
+    /// Provider-owned catalog availability, mirroring the oracle adapter hook.
     pub discover_models: Arc<
-        dyn Fn(String) -> BoxFutureSend<Result<Vec<canonical_types::LlmDiscoveredModel>, LlmError>>
+        dyn Fn(String) -> BoxFutureSend<Result<Vec<canonical_types::LlmModelInfo>, LlmError>>
             + Send
             + Sync,
     >,
@@ -85,22 +85,6 @@ fn canonical_error(error: &LlmError) -> canonical_runtime::LlmError {
             error.failure.code.clone(),
         ),
     }
-}
-
-fn canonical_model_info(
-    model: dsh_llm_llm::units::u085a::LlmModelInfo,
-) -> canonical_types::LlmModelInfo {
-    serde_json::to_value(model)
-        .ok()
-        .and_then(|value| serde_json::from_value(value).ok())
-        .unwrap_or_else(|| canonical_types::LlmModelInfo {
-            provider: String::new(),
-            id: String::new(),
-            name: String::new(),
-            description: None,
-            input_modalities: None,
-            badge: None,
-        })
 }
 
 fn canonical_resolved_info(
@@ -180,20 +164,9 @@ impl canonical_runtime::LlmAdapter for DeepSeekRouteAdapter {
                 "NO_ADAPTER",
             ));
         }
-        let connection = (self.dependencies.options)().map_err(|error| canonical_error(&error))?;
-        Ok(connection
-            .catalog
-            .offered
-            .iter()
-            .map(|model| {
-                catalog_model_info(
-                    provider,
-                    model,
-                    connection.catalog.badges.get(&model.id).cloned(),
-                )
-            })
-            .map(canonical_model_info)
-            .collect())
+        (self.dependencies.discover_models)(provider.to_owned())
+            .await
+            .map_err(|error| canonical_error(&error))
     }
 
     async fn resolve_model(
@@ -297,7 +270,6 @@ impl canonical_runtime::LlmAdapter for DeepSeekRouteAdapter {
 /// listener, mirroring the oracle's `loader/volatile-update` subscription.
 pub struct DeepSeekProviderRegistration {
     adapter: canonical_runtime::AdapterRegistrationHandle,
-    discovery: Option<canonical_runtime::DiscoveryRegistrationHandle>,
     provider: String,
     dependencies: Arc<DeepSeekProviderDependencies>,
     registered_policy: std::sync::Mutex<Option<dsh_llm_llm::units::u085a::ResolvedRetryPolicy>>,
@@ -323,11 +295,8 @@ impl DeepSeekProviderRegistration {
         Ok(true)
     }
 
-    /// Detach the adapter and discovery registrations.
+    /// Detach the adapter registration.
     pub fn dispose(self) {
-        if let Some(discovery) = self.discovery {
-            discovery.dispose();
-        }
         self.adapter.dispose();
     }
 }
@@ -336,12 +305,10 @@ impl DeepSeekProviderRegistration {
 ///
 /// * `runtime` — the canonical LLM runtime service.
 /// * `provider` — exact route owned by this plugin.
-/// * `settings_ns` — settings namespace discovery is registered under.
 /// * `dependencies` — provider-owned discovery, credential, and configuration callbacks.
 pub fn register_deepseek_provider(
     runtime: &canonical_runtime::LlmRuntime,
     provider: &str,
-    settings_ns: &str,
     dependencies: DeepSeekProviderDependencies,
 ) -> Result<DeepSeekProviderRegistration, canonical_runtime::LlmError> {
     let dependencies = Arc::new(dependencies);
@@ -354,32 +321,11 @@ pub fn register_deepseek_provider(
         template,
     });
     let registration = runtime.register_adapter(&[provider.to_owned()], adapter)?;
-    let discover = {
-        let dependencies = dependencies.clone();
-        let provider = provider.to_owned();
-        Arc::new(
-            move |_request: canonical_types::LlmModelDiscoveryRequest,
-                  signal: Option<CancellationToken>| {
-                let dependencies = dependencies.clone();
-                let provider = provider.clone();
-                Box::pin(async move {
-                    if signal.as_ref().is_some_and(CancellationToken::is_cancelled) {
-                        return Err(canonical_runtime::LlmError::new("aborted", "ABORTED"));
-                    }
-                    (dependencies.discover_models)(provider)
-                        .await
-                        .map_err(|error| canonical_error(&error))
-                }) as canonical_runtime::ModelDiscoveryFuture
-            },
-        ) as canonical_runtime::ModelDiscoveryFn
-    };
-    let discovery = runtime.register_model_discovery(settings_ns, discover).ok();
     let policy = (dependencies.options)()
         .ok()
         .map(|c| c.protocol.retry_policy);
     Ok(DeepSeekProviderRegistration {
         adapter: registration,
-        discovery,
         provider: provider.into(),
         dependencies,
         registered_policy: std::sync::Mutex::new(policy),
