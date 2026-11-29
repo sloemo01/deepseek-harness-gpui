@@ -1394,8 +1394,8 @@ struct ShellState {
     /// `(session id, rows)` of the host skill catalog once `skills/list`
     /// answered for that session; `None` until the first answer arrives.
     skill_catalog: RwSignal<Option<(String, Vec<SkillDescriptor>)>>,
-    /// Session identities whose skill fetch already ran (answered or not).
-    skill_catalog_attempted: RwSignal<Vec<String>>,
+    /// Session identity of the most recent skill fetch (answered or not).
+    skill_catalog_attempted: RwSignal<Option<String>>,
     workspaces: RwSignal<Vec<WorkspaceRow>>,
     selected_workspace: RwSignal<Option<String>>,
     workspace_expansion: RwSignal<Vec<(String, bool)>>,
@@ -9490,19 +9490,10 @@ async fn load_skill_catalog(state: ShellState, session_id: String) {
 }
 
 fn ensure_skill_catalog(state: ShellState, session_id: String) {
-    if state
-        .skill_catalog_attempted
-        .get_untracked()
-        .iter()
-        .any(|id| id == &session_id)
-    {
+    if state.skill_catalog_attempted.get_untracked().as_deref() == Some(session_id.as_str()) {
         return;
     }
-    state.skill_catalog_attempted.update(|ids| {
-        if ids.len() < MAX_SESSION_ROWS {
-            ids.push(session_id.clone());
-        }
-    });
+    state.skill_catalog_attempted.set(Some(session_id.clone()));
     wasm_bindgen_futures::spawn_local(load_skill_catalog(state, session_id));
 }
 
@@ -13777,7 +13768,7 @@ fn BrowserApp() -> impl IntoView {
         command_catalog: RwSignal::new(None),
         command_catalog_attempted: RwSignal::new(Vec::new()),
         skill_catalog: RwSignal::new(None),
-        skill_catalog_attempted: RwSignal::new(Vec::new()),
+        skill_catalog_attempted: RwSignal::new(None),
         workspaces: RwSignal::new(Vec::new()),
         selected_workspace: RwSignal::new(None),
         workspace_expansion: RwSignal::new(load_workspace_expansion()),

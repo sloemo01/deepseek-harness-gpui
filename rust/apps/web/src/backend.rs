@@ -2221,6 +2221,7 @@ pub struct BrowserBackend {
     /// migration units land; the endpoint reads the live registry, so the
     /// catalog is never a second handwritten copy.
     command_runtime: Arc<CommandRuntime>,
+    skills: crate::skills::BrowserSkills,
     /// Late-bound profile manager. One Arc cell only; inventory is read live on
     /// every Remote call, never cached into a second growing authority.
     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
@@ -2541,6 +2542,7 @@ impl BrowserBackend {
             next_projection_token: AtomicU64::new(1),
             session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
+            skills: crate::skills::BrowserSkills::new()?,
             command_runtime: Arc::new(CommandRuntime::new()),
             plugin_manager: SyncMutex::new(plugin_manager),
             agent_host,
@@ -3043,8 +3045,17 @@ impl BrowserBackend {
                 format!("no live or stored Session \"{session}\" for workspaceFileScope"),
             )
         })?;
-        let facade = self.projection_facade(session, &header, Arc::new(events));
-        let root = self
+        Ok(PathBuf::from(self.projected_working_directory(session, &header, events)))
+    }
+
+    fn projected_working_directory(
+        &self,
+        session: &str,
+        header: &CoreSessionHeader,
+        events: Vec<EventEnvelope>,
+    ) -> String {
+        let facade = self.projection_facade(session, header, Arc::new(events));
+        self
             .projections
             .registry()
             .state_of("workingDirectory", &facade)
@@ -3052,8 +3063,16 @@ impl BrowserBackend {
             .and_then(Value::as_str)
             .map(str::to_owned)
             .or_else(|| header.cwd.clone())
-            .unwrap_or_else(|| self.cwd.clone());
-        Ok(PathBuf::from(root))
+            .unwrap_or_else(|| self.cwd.clone())
+    }
+
+    async fn list_skills(&self, session: &str) -> Result<Value, RemoteFailure> {
+        let (header, events) = self.read_session(session).await?;
+        let cwd = self.projected_working_directory(session, &header, events);
+        let catalog = self.skills.list(cwd).await.map_err(|error| {
+            failure("session/internal", format!("skill listing failed: {error}"))
+        })?;
+        encode(catalog)
     }
 
     /// Project the Session's committed working directory into the terminal
@@ -5618,6 +5637,20 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         },
     );
+    register_unary_cancellable(&mut dispatcher, "skills", "list", vec!["sessionId"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let session: String = decode(&args, 0, "skills/list sessionId")?;
+                tokio::select! {
+                    biased;
+                    _ = invocation.signal.wait() => Err(failure("gateway/cancelled", "skill listing cancelled")),
+                    result = backend.list_skills(&session) => result,
+                }
+            })
+        })
+    });
     register_unary(&mut dispatcher, "session", "modelCatalog", vec![], {
         let model_registry: Arc<dyn LlmRegistryFacade> = match llm.clone() {
             Some(runtime) => Arc::new(RuntimeLlmRegistryFacade { runtime }),
@@ -8344,6 +8377,60 @@ mod tests {
             .await
             .expect_err("missing arguments fail through the oracle namespace");
         assert_eq!(missing.code, "plugin-manager/arguments-invalid");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn skills_list_discovers_session_files_and_honors_invocation_policy() {
+        let root = labeled_root("skills-list");
+        let workspace = root.join("workspace");
+        let skills = workspace.join(".agents/skills");
+        for (name, policy) in [
+            ("project-guide", "disable-model-invocation: true"),
+            ("private-guide", "user-invocable: false"),
+        ] {
+            let dir = skills.join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(
+                dir.join("SKILL.md"),
+                format!("---\nname: {name}\ndescription: Workspace guidance\n{policy}\n---\nBody\n"),
+            )
+            .unwrap();
+        }
+        let backend = browse_backend(&root.join("state"), None).await;
+        let session = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(workspace.display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .unwrap();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let value = invoke(
+            &dispatcher,
+            "skills",
+            "list",
+            json!({"sessionId": session["sessionId"]}),
+        )
+        .await
+        .unwrap();
+        let rows = value["skills"].as_array().unwrap();
+        let guide = rows.iter().find(|row| row["name"] == "project-guide").unwrap();
+        assert_eq!(guide["description"], "Workspace guidance");
+        assert_eq!(guide["modelInvocable"], false);
+        assert!(!rows.iter().any(|row| row["name"] == "private-guide"));
+        let missing = invoke(
+            &dispatcher,
+            "skills",
+            "list",
+            json!({"sessionId": "missing-session"}),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(missing.code, "session/not-found");
+        drop(dispatcher);
         std::fs::remove_dir_all(root).unwrap();
     }
 

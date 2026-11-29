@@ -344,11 +344,12 @@ pub trait SkillProvider: Send + Sync {
 
 /// Registration-scoped lifecycle and invalidation capability borrowed by one
 /// provider.
+#[derive(Clone)]
 pub struct SkillProviderControl {
     /// Aborts if registration fails or when the exact provider registration
     /// is disposed.
     pub signal: AbortSignal,
-    invalidate: Box<dyn Fn() + Send + Sync>,
+    invalidate: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl SkillProviderControl {
@@ -574,7 +575,7 @@ impl SkillRegistry {
             invalidate: {
                 let registration_cell = registration_cell.clone();
                 let weak = weak_self.clone();
-                Box::new(move || {
+                Arc::new(move || {
                     let Some(registry) = weak.upgrade() else {
                         return;
                     };

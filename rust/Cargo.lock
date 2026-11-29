@@ -2236,6 +2236,8 @@ dependencies = [
  "dsh-session-session-projection",
  "dsh-session-session-title",
  "dsh-session-session-title-first-prompt-llm",
+ "dsh-skill-skill",
+ "dsh-skill-skill-filesystem",
  "dsh-ui-prelude",
  "dsh-util-native-command",
  "dsh-util-ripgrep",
