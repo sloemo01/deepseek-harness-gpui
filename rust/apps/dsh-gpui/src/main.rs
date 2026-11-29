@@ -20020,6 +20020,8 @@ impl HarnessShell {
                 .child(
                     div()
                         .relative()
+                        .flex()
+                        .flex_col()
                         .flex_1()
                         .min_h_0()
                         .child(list_scroll_area(
@@ -21540,6 +21542,54 @@ mod tests {
     }
 
     #[gpui::test]
+    async fn session_transcript_has_room_above_the_composer(cx: &mut gpui::TestAppContext) {
+        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+        let runtime = cx.update(|cx| {
+            cx.new(|_| {
+                let mut runtime = ChatRuntime {
+                    active_session_id: Some(api::SessionId::new("test-session")),
+                    active_session_blank: Some(false),
+                    ..ChatRuntime::default()
+                };
+                runtime.replace_window(
+                    vec![api::SessionEventLikeEntry::Event(api::SessionWireEvent {
+                        event_type: "user/message".into(),
+                        seq: 1,
+                        time: 1_000,
+                        data: json!({
+                            "message": {
+                                "id": "user-1",
+                                "role": "user",
+                                "content": [{"type":"text","text":"Prompt"}]
+                            }
+                        }),
+                        ignorable: None,
+                        source_event_seqs: None,
+                        surface_op: Some(json!("append")),
+                    })],
+                    ComposerProjectionValues::default(),
+                );
+                runtime
+            })
+        });
+        let host_bridge = HostBridge {
+            backend: None,
+            backend_error: None,
+            runtime: tokio_runtime.handle().clone(),
+        };
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
+        });
+        cx.simulate_resize(gpui::size(px(900.0), px(600.0)));
+        cx.run_until_parked();
+        view.update(cx, |this, _| {
+            assert!(this.transcript_list.item_count() > 0);
+            assert!(this.transcript_list.viewport_bounds().size.height > px(100.0));
+        });
+    }
+
+    #[gpui::test]
     async fn shell_hero_composer_layout_uses_conversation_width(cx: &mut gpui::TestAppContext) {
         let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
         cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
@@ -21979,6 +22029,17 @@ mod tests {
 
     #[async_trait]
     impl api::SessionNamespace for RecordingSessionNamespace {
+        async fn model_catalog(&self) -> api::RemoteResult<api::ModelCatalog> {
+            unsupported_remote()
+        }
+
+        async fn select_model(
+            &self,
+            _request: api::SessionSelectModelRequest,
+        ) -> api::RemoteResult<api::SessionSelectModelValue> {
+            unsupported_remote()
+        }
+
         async fn prompt(
             &self,
             request: api::SessionPromptRequest,
