@@ -16,6 +16,7 @@ use std::time::Duration;
 use async_stream::stream;
 use async_trait::async_trait;
 use dsh_api_gateway::units::u001::error::RemoteFailure;
+use dsh_api_job_controller::units::u008a as api_jobs;
 use dsh_api_gateway::units::u001::gateway::{
     GatewayInvocation, LookupProvider, RegisteredRemoteMethod, RemoteMethodHandler,
     TypertGatewayDispatcher,
@@ -30,6 +31,7 @@ use dsh_api_session_controller::units::u002::catalog::{
     build_model_catalog,
 };
 use dsh_api_session_controller::units::u002::commands::CommandAgentResolver;
+use dsh_api_session_controller::units::u002::agent::ApiSessionAgentController;
 use dsh_api_session_controller::units::u002::composer::{
     ModelApiKeyResolver, TurnCompositionServices,
 };
@@ -100,6 +102,14 @@ use dsh_host_directory_picker_browse::units::u005c::{
 };
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
+};
+use dsh_boot_app_boot::units::u093a::jobs_factories::{JobsService, register_tool_jobs_tools};
+use dsh_client_file_upload::units::u167a::host::{AgentRegistryFacade, HostUploadError};
+use dsh_client_file_upload::units::u167a::live_agent::LiveAgentRegistryFacade as UploadLiveAgents;
+use dsh_client_file_upload::units::u167a::types::{EncodedFileUploadRequest, SessionId as UploadSessionId};
+use dsh_jobs_jobs_local::units::u039c::{
+    JobHooks, JobOutcome, JobOutcomeStatus, JobSpec as LocalJobSpec, JobToolCall,
+    ControllerRegistration as JobControllerRegistration, SessionId as JobSessionId,
 };
 use dsh_interaction_commands::units::u007c::{
     AbortController as CommandAbortController, CommandAgent, CommandDefinition,
@@ -2091,9 +2101,182 @@ fn register_native_file_tools(
     Ok(registrations)
 }
 
+struct NativeBashJobShared {
+    child: tokio::sync::Mutex<tokio::process::Child>,
+    files: BashTempFiles,
+    killed: AtomicU64,
+}
+
+fn spawn_native_bash_job_process(
+    command: &str,
+    cwd: &Path,
+    files: &BashTempFiles,
+    agent_id: Option<String>,
+) -> Result<tokio::process::Child, HarnessError> {
+    let stdout = std::fs::File::create(&files.stdout)
+        .map_err(|error| HarnessError::type_error(format!("bash output file failed: {error}")))?;
+    let stderr = std::fs::File::create(&files.stderr)
+        .map_err(|error| HarnessError::type_error(format!("bash error file failed: {error}")))?;
+    let mut process = tokio::process::Command::new("/bin/bash");
+    process
+        .arg("-c")
+        .arg(command)
+        .current_dir(cwd)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::from(stdout))
+        .stderr(std::process::Stdio::from(stderr))
+        .kill_on_drop(true);
+    let ambient_dsh = std::env::vars()
+        .map(|(key, _)| key)
+        .filter(|key| key.starts_with("DSH_"))
+        .collect::<Vec<_>>();
+    for key in ambient_dsh {
+        process.env_remove(key);
+    }
+    process
+        .env("NO_COLOR", "1")
+        .env("TERM", "dumb")
+        .env("PAGER", "cat")
+        .env("GIT_PAGER", "cat")
+        .env("DSH_SHELL", "1");
+    if let Some(agent) = agent_id {
+        process.env("DSH_SESSION_ID", agent);
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        process.env("DSH_HOME", home);
+    }
+    process.spawn().map_err(|error| {
+        HarnessError::named(
+            "ShellExecutionError",
+            format!("failed to spawn bash: {error}"),
+            "SPAWN_FAILED",
+        )
+    })
+}
+
+fn native_bash_job_output_source(
+    path: PathBuf,
+    channel: dsh_jobs_jobs_local::units::u039c::JobChannel,
+) -> dsh_jobs_jobs_local::units::u039c::JobOutputSource {
+    dsh_jobs_jobs_local::units::u039c::JobOutputSource::new(Some(channel), move |offset| {
+        let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
+        let start = (offset as usize).min(bytes.len());
+        let text = String::from_utf8_lossy(&bytes[start..]).into_owned();
+        Ok(dsh_jobs_jobs_local::units::u039c::JobSourceRead {
+            text,
+            next_offset: bytes.len() as u64,
+            lossy: false,
+            spill_path: None,
+        })
+    })
+}
+
+fn start_native_bash_job(
+    jobs: Arc<JobsService>,
+    command: String,
+    cwd: PathBuf,
+    exec: &ToolRunContext,
+) -> Result<String, HarnessError> {
+    if exec.signal().aborted() {
+        return Err(HarnessError::abort(
+            "tool call aborted before dispatch",
+            "ABORTED_BEFORE_DISPATCH",
+        ));
+    }
+    let (files, _, _) = BashTempFiles::create()?;
+    let agent_id = exec.agent.as_ref().map(|agent| agent.id().as_str().to_owned());
+    let child = spawn_native_bash_job_process(&command, &cwd, &files, agent_id)?;
+    let shared = Arc::new(NativeBashJobShared {
+        child: tokio::sync::Mutex::new(child),
+        files,
+        killed: AtomicU64::new(0),
+    });
+    let owner = exec
+        .agent
+        .as_ref()
+        .map(|agent| JobSessionId::from(agent.session().id().as_str()));
+    let call_id = exec.call_id.clone();
+    let root_call_id = exec.root_call_id.clone();
+    let run_shared = shared.clone();
+    let mut spec = LocalJobSpec::new("bash", command, move |_handle| {
+        let done_shared = run_shared.clone();
+        let cancel_shared = run_shared.clone();
+        let done = async move {
+            let status = {
+                let mut child = done_shared.child.lock().await;
+                child.wait().await
+            };
+            match status {
+                Ok(status) => {
+                    let killed = done_shared.killed.load(Ordering::SeqCst) != 0;
+                    let code = status.code();
+                    Ok(JobOutcome {
+                        status: if killed {
+                            JobOutcomeStatus::Killed
+                        } else {
+                            JobOutcomeStatus::Completed
+                        },
+                        detail: if killed {
+                            Some("killed".to_owned())
+                        } else {
+                            code.filter(|code| *code != 0).map(|code| format!("exit code: {code}"))
+                        },
+                        exit_code: if killed { None } else { code.map(|code| code as f64) },
+                        result: None,
+                    })
+                }
+                Err(error) => Ok(JobOutcome {
+                    status: if done_shared.killed.load(Ordering::SeqCst) != 0 {
+                        JobOutcomeStatus::Killed
+                    } else {
+                        JobOutcomeStatus::Failed
+                    },
+                    detail: Some(format!("bash execution failed: {error}")),
+                    exit_code: None,
+                    result: None,
+                }),
+            }
+        };
+        Ok(JobHooks::new(
+            move |_reason| {
+                cancel_shared.killed.store(1, Ordering::SeqCst);
+                if let Ok(mut child) = cancel_shared.child.try_lock() {
+                    let _ = child.start_kill();
+                }
+                Ok(())
+            },
+            done,
+        ))
+    });
+    spec.output = vec![
+        native_bash_job_output_source(
+            shared.files.stdout.clone(),
+            dsh_jobs_jobs_local::units::u039c::JobChannel::Stdout,
+        ),
+        native_bash_job_output_source(
+            shared.files.stderr.clone(),
+            dsh_jobs_jobs_local::units::u039c::JobChannel::Stderr,
+        ),
+    ];
+    spec.owner = owner;
+    spec.tool_call = Some(JobToolCall {
+        call_id,
+        root_call_id,
+    });
+    jobs.start(spec)
+        .map(|id| id.as_str().to_owned())
+        .map_err(|error| HarnessError {
+            message: error.message,
+            code: error.code.map(|code| code.as_str().to_owned()),
+            name: Some(error.name.to_owned()),
+            reason: None,
+        })
+}
+
 fn register_native_bash_tool(
     registry: &ToolRegistry,
     fallback_cwd: &str,
+    jobs: Option<Arc<JobsService>>,
 ) -> Result<ToolRegistration, String> {
     let definition = define_tool(DefineToolOptions {
         name: "bash".into(),
@@ -2120,6 +2303,7 @@ fn register_native_bash_tool(
             let fallback_cwd = fallback_cwd.to_owned();
             move |args, exec| {
             let fallback_cwd = fallback_cwd.clone();
+            let jobs = jobs.clone();
             Box::pin(async move {
                 let command = args
                     .get("command")
@@ -2135,7 +2319,8 @@ fn register_native_bash_tool(
                     .unwrap_or(120_000.0)
                     .max(1.0)
                     .min(600_000.0);
-                if args.get("run_in_background").and_then(Value::as_bool) == Some(true) {
+                let run_in_background = args.get("run_in_background").and_then(Value::as_bool) == Some(true);
+                if run_in_background && jobs.is_none() {
                     return Err(HarnessError::named(
                         "ToolContextUnavailableError",
                         "background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs",
@@ -2160,6 +2345,19 @@ fn register_native_bash_tool(
                         format!("bash workdir does not exist or is not a directory: {}", cwd.display()),
                         "WORKDIR_INVALID",
                     ));
+                }
+                if run_in_background {
+                    let job_id = start_native_bash_job(
+                        jobs.expect("background jobs checked before dispatch"),
+                        command,
+                        cwd.clone(),
+                        &exec,
+                    )?;
+                    return Ok(json!({
+                        "kind":"background",
+                        "jobId":job_id,
+                        "cwd":cwd,
+                    }));
                 }
                 let (files, stdout_file, stderr_file) = BashTempFiles::create()?;
                 let mut process = tokio::process::Command::new("/bin/bash");
@@ -2520,6 +2718,11 @@ pub struct BrowserBackend {
     home: String,
     cwd: String,
     _builtin_tool_registrations: Vec<ToolRegistration>,
+    _jobs_service: Arc<JobsService>,
+    _jobs_controller: JobControllerRegistration,
+    file_uploads: Arc<dsh_client_file_upload::units::u167a::host::FileUploads>,
+    upload_agents: Arc<UploadLiveAgents>,
+    session_agents: Arc<ApiSessionAgentController>,
     _legacy_runtime: Option<LegacyToolingRuntime>,
 }
 
@@ -2588,6 +2791,183 @@ impl Drop for BrowserBackend {
             });
         }
     }
+}
+
+fn api_job_channel(channel: dsh_jobs_jobs_local::units::u039c::JobChannel) -> api_jobs::JobChannel {
+    match channel {
+        dsh_jobs_jobs_local::units::u039c::JobChannel::Stdout => api_jobs::JobChannel::Stdout,
+        dsh_jobs_jobs_local::units::u039c::JobChannel::Stderr => api_jobs::JobChannel::Stderr,
+        dsh_jobs_jobs_local::units::u039c::JobChannel::Log => api_jobs::JobChannel::Log,
+    }
+}
+
+fn api_job_chunk(chunk: dsh_jobs_jobs_local::units::u039c::JobChunk) -> api_jobs::JobChunk {
+    api_jobs::JobChunk {
+        at: chunk.at,
+        text: chunk.text,
+        channel: chunk.channel.map(api_job_channel),
+        gap_before: chunk.gap_before.then_some(true),
+    }
+}
+
+fn api_job_view(job: dsh_jobs_jobs_local::units::u039c::JobView) -> api_jobs::JobView {
+    api_jobs::JobView {
+        id: job.id.as_str().to_owned(),
+        kind: job.kind,
+        label: job.label,
+        owner: job.owner.map(|owner| owner.as_str().to_owned()),
+        output_limit_bytes: job.output_limit_bytes,
+        status: match job.status {
+            dsh_jobs_jobs_local::units::u039c::JobStatus::Running => api_jobs::JobStatus::Running,
+            dsh_jobs_jobs_local::units::u039c::JobStatus::Stopping => api_jobs::JobStatus::Stopping,
+            dsh_jobs_jobs_local::units::u039c::JobStatus::Completed => api_jobs::JobStatus::Completed,
+            dsh_jobs_jobs_local::units::u039c::JobStatus::Killed => api_jobs::JobStatus::Killed,
+            dsh_jobs_jobs_local::units::u039c::JobStatus::Failed => api_jobs::JobStatus::Failed,
+        },
+        progress: job.progress,
+        detail: job.detail,
+        exit_code: job.exit_code.map(|code| code as i32),
+        started_at: job.started_at,
+        finished_at: job.finished_at,
+        output: api_jobs::JobOutputCoordinates {
+            total: job.output.total,
+            earliest: job.output.earliest,
+            spill_paths: job.output.spill_paths,
+        },
+    }
+}
+
+struct BrowserJobsRegistryFacadeInner {
+    jobs: Arc<JobsService>,
+    events: broadcast::Sender<api_jobs::JobRegistryEvent>,
+    subscription: dsh_jobs_jobs_local::units::u039c::EventSubscription,
+}
+
+impl Drop for BrowserJobsRegistryFacadeInner {
+    fn drop(&mut self) {
+        self.subscription.dispose();
+    }
+}
+
+struct BrowserJobsRegistryFacade {
+    inner: Arc<BrowserJobsRegistryFacadeInner>,
+}
+
+impl BrowserJobsRegistryFacade {
+    fn new(jobs: Arc<JobsService>) -> Self {
+        let (events, _) = broadcast::channel(256);
+        let sender = events.clone();
+        let subscription = jobs.registry().subscribe(
+            None,
+            dsh_jobs_jobs_local::units::u039c::JobEventFilter::OwnersAll,
+            Arc::new(move |event| {
+                let event = match event {
+                    dsh_jobs_jobs_local::units::u039c::JobEvent::Output { id, .. } => {
+                        api_jobs::JobRegistryEvent::Output { id: id.as_str().to_owned() }
+                    }
+                    dsh_jobs_jobs_local::units::u039c::JobEvent::Removed { job } => {
+                        api_jobs::JobRegistryEvent::Removed { job: api_job_view(job) }
+                    }
+                    dsh_jobs_jobs_local::units::u039c::JobEvent::Registered { job }
+                    | dsh_jobs_jobs_local::units::u039c::JobEvent::Progress { job }
+                    | dsh_jobs_jobs_local::units::u039c::JobEvent::Stopping { job }
+                    | dsh_jobs_jobs_local::units::u039c::JobEvent::Settled { job, .. } => {
+                        api_jobs::JobRegistryEvent::Changed { job: api_job_view(job) }
+                    }
+                };
+                let _ = sender.send(event);
+            }),
+        );
+        Self {
+            inner: Arc::new(BrowserJobsRegistryFacadeInner {
+                jobs,
+                events,
+                subscription,
+            }),
+        }
+    }
+}
+
+impl api_jobs::JobRegistryFacade for BrowserJobsRegistryFacade {
+    fn list(&self, session_id: &str) -> Vec<api_jobs::JobView> {
+        self.inner
+            .jobs
+            .registry()
+            .list(Some(&JobSessionId::from(session_id)))
+            .into_iter()
+            .map(api_job_view)
+            .collect()
+    }
+
+    fn get(&self, id: &str, session_id: Option<&str>) -> Result<api_jobs::JobView, String> {
+        self.inner
+            .jobs
+            .registry()
+            .get(
+                &dsh_jobs_jobs_local::units::u039c::JobId::from(id),
+                session_id.map(JobSessionId::from).as_ref(),
+            )
+            .map(api_job_view)
+            .map_err(|error| error.message)
+    }
+
+    fn read_at(
+        &self,
+        id: &str,
+        offset: u64,
+        session_id: Option<&str>,
+    ) -> Result<api_jobs::JobRingRead, String> {
+        self.inner
+            .jobs
+            .registry()
+            .read_at(
+                &dsh_jobs_jobs_local::units::u039c::JobId::from(id),
+                offset,
+                session_id.map(JobSessionId::from).as_ref(),
+            )
+            .map(|read| api_jobs::JobRingRead {
+                chunks: read.chunks.into_iter().map(api_job_chunk).collect(),
+                next: read.next,
+                lossy: read.lossy,
+            })
+            .map_err(|error| error.message)
+    }
+
+    fn subscribe(&self) -> broadcast::Receiver<api_jobs::JobRegistryEvent> {
+        self.inner.events.subscribe()
+    }
+
+    fn kill(&self, session_id: &str, id: &str) -> Result<api_jobs::JobKillValue, String> {
+        self.inner
+            .jobs
+            .registry()
+            .kill(
+                &dsh_jobs_jobs_local::units::u039c::JobId::from(id),
+                Some(&JobSessionId::from(session_id)),
+                Some("killed through the jobs API".to_owned()),
+            )
+            .map(|result| match result {
+                dsh_jobs_jobs_local::units::u039c::KillResult::Requested => {
+                    api_jobs::JobKillValue::Requested
+                }
+                dsh_jobs_jobs_local::units::u039c::KillResult::AlreadyFinished => {
+                    api_jobs::JobKillValue::AlreadyFinished
+                }
+            })
+            .map_err(|error| error.message)
+    }
+}
+
+fn job_stream_signal(
+    signal: dsh_api_gateway::units::u001::types::CancelToken,
+) -> TokioCancellationToken {
+    let token = TokioCancellationToken::new();
+    let downstream = token.clone();
+    tokio::spawn(async move {
+        signal.wait().await;
+        downstream.cancel();
+    });
+    token
 }
 
 impl BrowserBackend {
@@ -2727,7 +3107,23 @@ impl BrowserBackend {
         ));
         let attachments = crate::command_plane::open_attachment_store(state_root);
         let tool_registry = Arc::new(ToolRegistry::new());
-        let bash_registration = register_native_bash_tool(&tool_registry, &cwd)?;
+        let jobs_service = Arc::new(
+            JobsService::new(
+                Default::default(),
+                Some(Arc::new(runtime.agents())),
+                None,
+            )
+            .map_err(|error| error.message)?,
+        );
+        jobs_service.bind_agents();
+        let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+        let bash_registration =
+            register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+        let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+            &tool_registry,
+            jobs_service.clone(),
+            dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+        )?;
         let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
         let legacy_runtime = match &options.legacy_tools {
             Some(tooling) => {
@@ -2803,9 +3199,15 @@ impl BrowserBackend {
             cwd,
             _builtin_tool_registrations: {
                 let mut registrations = vec![bash_registration];
+                registrations.extend(job_tool_registrations);
                 registrations.extend(file_registrations);
                 registrations
             },
+            _jobs_service: jobs_service,
+            _jobs_controller: jobs_controller,
+            file_uploads: shared.uploads.clone(),
+            upload_agents: shared.upload_agents.clone(),
+            session_agents: composition.agents.clone(),
             _legacy_runtime: legacy_runtime,
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
@@ -4305,6 +4707,111 @@ impl BrowserBackend {
 
     /// `session/fork` through the serving adapter. Without an installed command
     /// plane the endpoint fails loudly rather than fabricating a forked log.
+    fn jobs_list_stream(
+        &self,
+        request: api_jobs::JobListRequest,
+        signal: dsh_api_gateway::units::u001::types::CancelToken,
+    ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
+        let registry: Arc<dyn api_jobs::JobRegistryFacade> =
+            Arc::new(BrowserJobsRegistryFacade::new(self._jobs_service.clone()));
+        let mut frames = api_jobs::stream_job_rows(
+            registry,
+            request,
+            api_jobs::RowsOptions { flush_ms: 100 },
+            job_stream_signal(signal),
+        )
+        .boxed();
+        Ok(stream! {
+            while let Some(frame) = frames.next().await {
+                yield Ok(Some(serde_json::to_value(frame).unwrap_or(Value::Null)));
+            }
+        }
+        .boxed())
+    }
+
+    fn jobs_follow_stream(
+        &self,
+        request: api_jobs::JobFollowRequest,
+        signal: dsh_api_gateway::units::u001::types::CancelToken,
+    ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
+        let registry: Arc<dyn api_jobs::JobRegistryFacade> =
+            Arc::new(BrowserJobsRegistryFacade::new(self._jobs_service.clone()));
+        let mut frames = api_jobs::observe_job_output(
+            registry,
+            request,
+            api_jobs::ObserveJobOptions {
+                flush_ms: 100,
+                max_frame_bytes: 64 * 1024,
+            },
+            job_stream_signal(signal),
+        )
+        .boxed();
+        Ok(stream! {
+            while let Some(frame) = frames.next().await {
+                match frame {
+                    Ok(frame) => yield Ok(Some(serde_json::to_value(frame).unwrap_or(Value::Null))),
+                    Err(message) => {
+                        yield Err(failure("jobs/not-found", message));
+                        break;
+                    }
+                }
+            }
+        }
+        .boxed())
+    }
+
+    async fn jobs_kill(
+        &self,
+        request: api_jobs::JobKillRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let registry = BrowserJobsRegistryFacade::new(self._jobs_service.clone());
+        api_jobs::JobRegistryFacade::kill(&registry, &request.session_id, &request.job_id)
+            .map_err(|message| failure("jobs/not-found", message))
+            .and_then(encode)
+    }
+
+    async fn file_uploads_upload(
+        &self,
+        agent_id: String,
+        request: EncodedFileUploadRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let upload_registry = self.upload_agents.clone();
+        let upload_session = UploadSessionId::new(agent_id.as_str());
+        let agent = match upload_registry.get(&upload_session) {
+            Some(agent) => agent,
+            None => {
+                let resolved = self
+                    .session_agents
+                    .resolve_agent(agent_id.as_str())
+                    .await
+                    .map_err(|error| {
+                        let details = match error.details {
+                            Value::Object(details) => details,
+                            _ => serde_json::Map::new(),
+                        };
+                        RemoteFailure::with_details(&error.code, error.message, details)
+                    })?;
+                let _ = resolved;
+                upload_registry.get(&upload_session).ok_or_else(|| {
+                    internal(format!(
+                        "session \"{agent_id}\" disappeared during file-upload activation"
+                    ))
+                })?
+            }
+        };
+        let uploaded = self
+            .file_uploads
+            .upload(agent, request, None)
+            .await
+            .map_err(|error| match error {
+                HostUploadError::Remote(error) => {
+                    RemoteFailure::with_details(&error.code, error.message, error.details)
+                }
+                HostUploadError::Exception(message) => internal(message),
+            })?;
+        serde_json::to_value(uploaded).map_err(|error| internal(error.to_string()))
+    }
+
     async fn session_fork(&self, request: SessionForkRequest) -> Result<Value, RemoteFailure> {
         let Some(serving) = self.command_serving() else {
             return Err(failure(
@@ -4885,6 +5392,23 @@ pub fn compose_dispatcher_with_backend_and_llm(
     register_commands_list(&mut dispatcher, backend.clone());
     register_commands_execute(&mut dispatcher, backend.clone());
 
+    register_unary(
+        &mut dispatcher,
+        "fileUploads",
+        "upload",
+        vec!["agentId", "request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let agent_id = decode(&args, 0, "fileUploads/upload agentId")?;
+                    let request = decode(&args, 1, "fileUploads/upload request")?;
+                    backend.file_uploads_upload(agent_id, request).await
+                })
+            })
+        },
+    );
     register_unary(&mut dispatcher, "session", "list", vec!["_request"], {
         let backend = backend.clone();
         Arc::new(move |_args, _invocation| {
@@ -5023,6 +5547,37 @@ pub fn compose_dispatcher_with_backend_and_llm(
         Arc::new(move |_args, _invocation| {
             let backend = backend.clone();
             Box::pin(async move { backend.session_control_stream().await })
+        })
+    });
+
+    register_stream(&mut dispatcher, "jobs", "list", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "jobs/list request")?;
+                backend.jobs_list_stream(request, invocation.signal.clone())
+            })
+        })
+    });
+    register_stream(&mut dispatcher, "jobs", "follow", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "jobs/follow request")?;
+                backend.jobs_follow_stream(request, invocation.signal.clone())
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "jobs", "kill", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "jobs/kill request")?;
+                backend.jobs_kill(request).await
+            })
         })
     });
 
@@ -7907,13 +8462,118 @@ alpha tail
         let _ = std::fs::remove_dir_all(root);
     }
 
+
+    #[tokio::test]
+    async fn production_composition_exposes_file_upload_remote_endpoint() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let uploaded = invoke(
+            &dispatcher,
+            "fileUploads",
+            "upload",
+            json!({
+                "agentId": session_id,
+                "request": {"data":"aGVsbG8=","name":"note.txt"},
+            }),
+        )
+        .await
+        .expect("file upload endpoint composes");
+        assert!(uploaded["receiptId"].as_str().is_some_and(|id| !id.is_empty()));
+        assert_eq!(uploaded["file"]["name"], json!("note.txt"));
+        assert_eq!(uploaded["file"]["bytes"], json!(5));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn production_composition_exposes_jobs_rows_stream_and_kill_surface() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let mut rows = backend
+            .jobs_list_stream(
+                api_jobs::JobListRequest {
+                    session_id: session_id.clone(),
+                },
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+            .expect("jobs rows stream composes");
+        let first = rows
+            .next()
+            .await
+            .expect("initial rows frame")
+            .expect("rows frame succeeds")
+            .expect("rows frame value");
+        assert_eq!(first["type"], json!("rows"));
+        assert_eq!(first["jobs"], json!([]));
+
+        let missing = backend
+            .jobs_kill(api_jobs::JobKillRequest {
+                session_id,
+                job_id: "bash-missing".to_owned(),
+            })
+            .await
+            .expect_err("unknown job remains a typed failure");
+        assert_eq!(missing.code, "jobs/not-found");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn composed_background_bash_job_starts_and_settles_through_local_registry() {
+        let root = std::env::temp_dir().join(format!("dsh-native-bg-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).expect("create test root");
+        let registry = ToolRegistry::new();
+        let cwd = root.to_string_lossy().to_string();
+        let agents = Arc::new(dsh_core_agent::LiveAgentRegistry::new());
+        let jobs = Arc::new(
+            JobsService::new(Default::default(), Some(agents), None).expect("jobs service"),
+        );
+        jobs.bind_agents();
+        let controller = jobs.registry().attach_controller(None, "tool-jobs");
+        let registration = register_native_bash_tool(&registry, &cwd, Some(jobs.clone()))
+            .expect("register bash");
+        let result = registry
+            .execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                format!("call-{}", uuid::Uuid::new_v4()),
+                "bash",
+                json!({
+                    "description":"run composed background job",
+                    "command":"printf done",
+                    "run_in_background":true,
+                    "workdir":cwd,
+                }),
+                dsh_core_tools::units::u022b::ToolSignal::new(),
+            ))
+            .await;
+        assert!(!result.is_error, "background bash failed: {:?}", result.error);
+        let value = result.value.as_ref().expect("background value");
+        assert_eq!(value["kind"], json!("background"));
+        let job_id = value["jobId"].as_str().expect("job id").to_owned();
+        let local_id = dsh_jobs_jobs_local::units::u039c::JobId::from(job_id.clone());
+        let settled = jobs
+            .registry()
+            .wait(&local_id, 3_000.0, None)
+            .await
+            .expect("background job settles");
+        assert!(matches!(
+            settled.status,
+            dsh_jobs_jobs_local::units::u039c::JobStatus::Completed
+        ));
+        let read = jobs
+            .registry()
+            .read_at(&local_id, 0, None)
+            .expect("read job output");
+        assert!(read.chunks.iter().any(|chunk| chunk.text.contains("done")));
+
+        drop(registration);
+        controller.dispose();
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     #[tokio::test]
     async fn native_bash_executes_foreground_and_reports_uncomposed_background_loudly() {
         let root = std::env::temp_dir().join(format!("dsh-native-bash-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("create test root");
         let registry = ToolRegistry::new();
         let cwd = root.to_string_lossy().to_string();
-        let registration = register_native_bash_tool(&registry, &cwd).expect("register bash");
+        let registration = register_native_bash_tool(&registry, &cwd, None).expect("register bash");
 
         async fn bash(
             registry: &ToolRegistry,

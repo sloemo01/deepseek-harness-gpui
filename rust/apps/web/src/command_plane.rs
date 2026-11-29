@@ -791,6 +791,10 @@ pub fn open_attachment_store(state_root: &std::path::Path) -> Arc<dyn Attachment
 /// late-bound host handle plus the composed model route.
 pub struct CommandPlaneShared {
     pub host: Arc<OnceLock<LiveAgentHost>>,
+    /// The one host upload service whose staged receipts the command plane resolves.
+    pub uploads: Arc<FileUploads>,
+    /// Identity-preserving Agent facade registry used by that exact upload service.
+    pub upload_agents: Arc<UploadLiveAgents>,
 }
 
 /// Assemble the production command plane services over the backend's real
@@ -819,11 +823,12 @@ pub fn command_plane_services(
         fallback_selection.clone(),
     ));
     let current_model = default_model.clone();
+    let upload_agents = Arc::new(UploadLiveAgents::new(runtime.agents()));
     let uploads = Arc::new(FileUploads::new(
         Arc::new(UploadStoreAttachments {
             store: attachments.clone(),
         }),
-        Arc::new(UploadLiveAgents::new(runtime.agents())),
+        upload_agents.clone(),
     ));
     let services = NativeSessionServices {
         materialized: Arc::new(runtime.clone()),
@@ -849,7 +854,7 @@ pub fn command_plane_services(
         titles: None,
         attachments: Arc::new(StoreAttachments::new(attachments)),
         file_uploads: Arc::new(UploadPlaneFileUploads {
-            uploads,
+            uploads: uploads.clone(),
             host: host.clone(),
         }),
         projections: Arc::new(RuntimeProjections::new(projections)),
@@ -857,5 +862,12 @@ pub fn command_plane_services(
         fork_seed: Arc::new(CoreForkSeed),
         default_cwd,
     };
-    (services, CommandPlaneShared { host })
+    (
+        services,
+        CommandPlaneShared {
+            host,
+            uploads,
+            upload_agents,
+        },
+    )
 }
