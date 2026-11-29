@@ -1,0 +1,355 @@
+//! Mirror of captured legacy-JS command registrations into the canonical
+//! native [`CommandRuntime`].
+//!
+//! In the TypeScript oracle a command plugin registers its handler against the
+//! live `commands` service inside `apply`. Hybrid execution keeps that handler
+//! closure inside the Node compatibility worker; this module is the native
+//! half of the seam. Registration metadata commits to the one canonical
+//! registry, while execution dispatches back to the exact JavaScript closure.
+//!
+//! Memory/lifetime: one registration handle is retained per captured command
+//! for the composition lifetime. No per-invocation state is retained after the
+//! invocation settles; cancellation only sends the worker the invocation
+//! correlation id. The bounded registration set is therefore the set of
+//! commands the composed profile actually registers.
+
+use std::error::Error;
+use std::fmt;
+use std::sync::{Arc, Mutex};
+
+use dsh_cordis::js_bridge::{
+    JsBridge, JsCommandCapture, JsCommandInvocationFacts, JsCommandMirror,
+};
+use dsh_prelude::async_trait;
+use dsh_prelude::serde_json::{self, Value};
+
+use super::{
+    CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
+    CommandInvocation, CommandRegistration, CommandResult, CommandRuntime,
+};
+
+/// Native mirror sink bound to one [`CommandRuntime`].
+pub struct CommandRuntimeMirror {
+    runtime: Arc<CommandRuntime>,
+    registrations: Mutex<Vec<CommandRegistration>>,
+}
+
+impl CommandRuntimeMirror {
+    pub fn new(runtime: Arc<CommandRuntime>) -> Arc<Self> {
+        Arc::new(Self {
+            runtime,
+            registrations: Mutex::new(Vec::new()),
+        })
+    }
+
+    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    pub fn mirrored_count(&self) -> usize {
+        self.registrations
+            .lock()
+            .expect("command mirror poisoned")
+            .len()
+    }
+}
+
+#[derive(Debug)]
+struct BridgeCommandError(String);
+
+impl fmt::Display for BridgeCommandError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Error for BridgeCommandError {}
+
+fn command_error(message: impl Into<String>) -> Box<dyn Error + Send + Sync> {
+    Box::new(BridgeCommandError(message.into()))
+}
+
+struct MirroredCommandHandler {
+    callback_id: String,
+    bridge: Arc<dyn JsBridge>,
+}
+
+#[async_trait]
+impl CommandHandler for MirroredCommandHandler {
+    async fn invoke(
+        &self,
+        invocation: CommandInvocation,
+    ) -> Result<CommandResult, Box<dyn Error + Send + Sync>> {
+        if let Some(message) = invocation.signal.cancellation() {
+            return Err(command_error(message));
+        }
+        let scope_identity = invocation.agent.scope_key().as_str().to_owned();
+        // `CommandAgent` deliberately exposes only scoped identity and the log
+        // sink across migration lanes. The identity string is the session-scoped
+        // identity used by production adapters, so project it in every oracle
+        // position legacy plugins read (`agent.sessionId` and `agent.session.id`).
+        let agent = Value::Object(serde_json::Map::from_iter([
+            ("id".to_owned(), Value::String(scope_identity.clone())),
+            (
+                "sessionId".to_owned(),
+                Value::String(scope_identity.clone()),
+            ),
+            (
+                "session".to_owned(),
+                Value::Object(serde_json::Map::from_iter([(
+                    "id".to_owned(),
+                    Value::String(scope_identity),
+                )])),
+            ),
+        ]));
+        let attachments = serde_json::to_value(&invocation.attachments).map_err(|error| {
+            command_error(format!("command attachments cannot serialize: {error}"))
+        })?;
+        let facts = JsCommandInvocationFacts {
+            command_id: invocation.command_id.as_str().to_owned(),
+            raw_input: invocation.raw_input.clone(),
+            attachments,
+            agent,
+        };
+        let invocation_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
+        let invoke = self
+            .bridge
+            .invoke_command(&self.callback_id, &invocation_id, facts);
+        let outcome = tokio::select! {
+            outcome = invoke => outcome.map_err(|error| command_error(error.to_string()))?,
+            _ = invocation.signal.wait() => {
+                let bridge = self.bridge.clone();
+                let invocation_id = invocation_id.clone();
+                tokio::spawn(async move {
+                    let _ = bridge.abort_invocation(&invocation_id, None).await;
+                });
+                return Err(command_error(
+                    invocation.signal.cancellation().unwrap_or_else(|| "command aborted".to_owned()),
+                ));
+            }
+        };
+        serde_json::from_value::<CommandResult>(outcome)
+            .map_err(|error| command_error(format!("malformed command result: {error}")))
+    }
+}
+
+impl JsCommandMirror for CommandRuntimeMirror {
+    fn mirror_command(
+        &self,
+        capture: &JsCommandCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String> {
+        let input = capture
+            .input
+            .clone()
+            .filter(|value| !value.is_null())
+            .map(|value| {
+                serde_json::from_value::<CommandInputDescriptor>(value)
+                    .map_err(|error| format!("malformed command input descriptor: {error}"))
+            })
+            .transpose()?;
+        let definition = CommandDefinition {
+            definition_id: capture.definition_id.clone().map(CommandDefinitionId::new),
+            name: capture.name.clone(),
+            description: capture.description.clone(),
+            input,
+            record_input: capture.record_input,
+            handler: Arc::new(MirroredCommandHandler {
+                callback_id: capture.callback_id.clone(),
+                bridge,
+            }),
+        };
+        let registration = self
+            .runtime
+            .register(definition, None)
+            .map_err(|error| error.to_string())?;
+        self.registrations
+            .lock()
+            .expect("command mirror poisoned")
+            .push(registration);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_cordis::js_bridge::JsBridge;
+    use dsh_prelude::serde_json::json;
+    use std::sync::Arc;
+
+    #[test]
+    fn mirrored_capture_registers_oracle_descriptor_shape() {
+        let runtime = Arc::new(CommandRuntime::new());
+        let mirror = CommandRuntimeMirror::new(runtime.clone());
+        let capture = JsCommandCapture {
+            callback_id: "command-cb-1".into(),
+            definition_id: Some("deja-command".into()),
+            name: "deja".into(),
+            description: "Search this machine's past AI coding sessions".into(),
+            input: Some(json!({ "hint": "what to look for" })),
+            record_input: None,
+        };
+        let bridge: Arc<dyn JsBridge> = Arc::new(dsh_cordis::js_bridge::DisabledJsBridge::new());
+
+        mirror
+            .mirror_command(&capture, bridge)
+            .expect("capture mirrors into native registry");
+
+        let descriptors = runtime.list(None);
+        assert_eq!(descriptors.len(), 1);
+        assert_eq!(descriptors[0].name.as_str(), "deja");
+        assert_eq!(
+            descriptors[0].description.as_str(),
+            "Search this machine's past AI coding sessions"
+        );
+        assert_eq!(
+            descriptors[0]
+                .input
+                .as_ref()
+                .map(|input| input.hint.as_str()),
+            Some("what to look for")
+        );
+        assert_eq!(mirror.mirrored_count(), 1);
+    }
+
+    struct TestLog;
+
+    impl super::super::CommandSessionLog for TestLog {
+        fn append_command_run(
+            &self,
+            _event: super::super::CommandRunEvent,
+        ) -> Result<(), super::super::CommandLogError> {
+            Ok(())
+        }
+
+        fn append_command_done(
+            &self,
+            _event: super::super::CommandDoneEvent,
+        ) -> Result<(), super::super::CommandLogError> {
+            Ok(())
+        }
+    }
+
+    struct TestAgent;
+
+    impl super::super::CommandAgent for TestAgent {
+        fn scope_key(&self) -> super::super::ScopeKey {
+            super::super::ScopeKey::new("session-fixture")
+        }
+
+        fn session_log(&self) -> Arc<dyn super::super::CommandSessionLog> {
+            Arc::new(TestLog)
+        }
+    }
+
+    struct NativeCommandsPresence;
+
+    #[dsh_prelude::async_trait]
+    impl dsh_cordis::Plugin for NativeCommandsPresence {
+        fn name(&self) -> &'static str {
+            "native-commands-presence"
+        }
+
+        async fn apply(&self, ctx: &dsh_cordis::Context) -> anyhow::Result<()> {
+            ctx.provide("commands", Arc::new(0_u8))?;
+            Ok(())
+        }
+    }
+
+    struct CommandMirrorProvider {
+        mirror: Arc<CommandRuntimeMirror>,
+    }
+
+    #[dsh_prelude::async_trait]
+    impl dsh_cordis::Plugin for CommandMirrorProvider {
+        fn name(&self) -> &'static str {
+            "command-mirror-provider"
+        }
+
+        async fn apply(&self, ctx: &dsh_cordis::Context) -> anyhow::Result<()> {
+            let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> = self.mirror.clone();
+            ctx.provide(
+                dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+                Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+            )?;
+            Ok(())
+        }
+    }
+
+    fn temp_dir(label: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "dsh-command-mirror-{label}-{}",
+            dsh_prelude::uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        dir
+    }
+
+    /// Activate a real JavaScript command plugin in the production Node bridge,
+    /// mirror its capture into the canonical registry, and execute the slash
+    /// line through the native runtime back into the JS handler closure.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn captured_js_command_executes_through_native_registry() {
+        let dir = temp_dir("invoke");
+        std::fs::write(
+            dir.join("oracle-command.mjs"),
+            r#"
+export const name = 'oracle-command';
+export const inject = ['commands'];
+export function apply(ctx) {
+  ctx.commands.register({
+    name: 'oracle',
+    description: 'Echo oracle command input.',
+    input: { hint: 'oracle input' },
+    async handler(invocation) {
+      return {
+        kind: 'success',
+        text: invocation.rawInput + '|' + invocation.commandId + '|' + invocation.agent.sessionId,
+      };
+    },
+  });
+}
+"#,
+        )
+        .expect("write oracle command plugin");
+
+        let command_runtime = Arc::new(CommandRuntime::new());
+        let mirror = CommandRuntimeMirror::new(command_runtime.clone());
+        let mut runtime = dsh_cordis::Runtime::new();
+        let bridge = Arc::new(dsh_cordis::js_bridge::NodeJsBridge::default());
+        runtime
+            .mount(&dsh_cordis::js_bridge::JsBridgeProvider::new(bridge))
+            .await
+            .expect("bridge provider mounts");
+        runtime
+            .mount(&NativeCommandsPresence)
+            .await
+            .expect("commands presence mounts");
+        runtime
+            .mount(&CommandMirrorProvider { mirror })
+            .await
+            .expect("command mirror mounts");
+        runtime
+            .mount(&dsh_cordis::js_bridge::JsBridgePlugin::new(
+                dsh_cordis::js_bridge::JsPluginSpec::new(
+                    "oracle-command",
+                    dir.join("oracle-command.mjs").display().to_string(),
+                ),
+            ))
+            .await
+            .expect("oracle command activates");
+
+        let signal = super::super::AbortController::new().1;
+        let execution = command_runtime
+            .execute(Arc::new(TestAgent), "/oracle hello", &[], &signal)
+            .await
+            .expect("native command execution")
+            .expect("oracle command matched");
+        let super::super::CommandResult::Success { text, .. } = execution.result else {
+            panic!("oracle command returned an error")
+        };
+        let text = text.expect("oracle success text");
+        assert!(text.starts_with(" hello|cmd-"), "oracle text: {text}");
+        assert!(text.ends_with("|session-fixture"), "oracle text: {text}");
+        runtime.shutdown().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

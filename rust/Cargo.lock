@@ -2322,6 +2322,7 @@ dependencies = [
  "dsh-host-directory-picker-native",
  "dsh-host-product-telemetry-otel",
  "dsh-host-webserver",
+ "dsh-interaction-commands",
  "dsh-interaction-user-approval",
  "dsh-jobs-jobs-local",
  "dsh-jobs-tool-jobs",
@@ -5015,7 +5016,9 @@ dependencies = [
 name = "dsh-interaction-commands"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
  "base64 0.22.1",
+ "dsh-cordis",
  "dsh-prelude",
  "serde",
  "serde_json",
