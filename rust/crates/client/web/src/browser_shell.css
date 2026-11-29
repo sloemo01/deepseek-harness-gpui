@@ -6462,8 +6462,8 @@ body {
 .sd-dot { width: 10px; height: 10px; }
 .dsh-menuAnchor, .ap-menuAnchor { position: relative; display: inline-flex; min-width: 0; }
 .dsh-displayContents { display: contents; }
-.dsh-menuComposerPermission { bottom: 34px; top: auto; min-width: 260px; }
-.dsh-menuComposerModel { right: 0; bottom: 34px; top: auto; width: 320px; max-height: 320px; overflow: auto; }
+.dsh-menuComposerPermission { bottom: 34px; top: auto; }
+.dsh-menuComposerModel { right: 0; bottom: 34px; top: auto; width: fit-content; min-width: min(240px, calc(100vw - 24px)); max-width: min(420px, calc(100vw - 24px)); max-height: min(360px, calc(100dvh - 96px)); overflow: auto; }
 /* Oracle gradient-shadow-text.css: in dark theme menu surfaces rebind the
    elevation stroke to the lighter l3 border — the hairline carries separation
    where the soft glows are nearly invisible. */
