@@ -21,6 +21,12 @@ use dsh_client_ui_core::chat::format::{
     format_cache_hit_percent, format_exact_tokens, format_tokens,
 };
 use dsh_client_ui_core::chat::locale::{t as chat_t, t_with as chat_t_with};
+use dsh_client_ui_core::chat::model::{
+    ProcessActivity, ProcessActivityCount, ProcessActivitySummary,
+};
+use dsh_client_ui_core::chat::process::{
+    activity as process_activity_kind, process_title as process_group_title,
+};
 use dsh_client_ui_core::chat::settings::{
     ChatSettings, StepGrouping, TranscriptViewMode, presentation_policy_for,
 };
@@ -190,6 +196,14 @@ fn dislike_icon(size: u32, filled: bool) -> impl IntoView {
 }
 fn share_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10.5V2.5"/><path d="M4.8 5.7 8 2.5l3.2 3.2"/><path d="M4 9.5v3.2c0 .4.4.8.8.8h6.4c.4 0 .8-.4.8-.8V9.5"/></svg> }
+}
+/// Exact oracle `mail-unread-outline` regular artwork (ui-primitives icons/artwork.ts).
+fn mail_unread_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8.5 3.5H3C2.44772 3.5 2 3.94772 2 4.5V11.5C2 12.0523 2.44772 12.5 3 12.5H13C13.5523 12.5 14 12.0523 14 11.5V7" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M2.5 4.5L8 8.5L10.5 6.7" stroke="currentColor"></path><circle cx="12.5" cy="3.5" r="1.5" fill="currentColor"></circle></svg> }
+}
+/// Exact oracle `mail-read-outline` regular artwork (ui-primitives icons/artwork.ts).
+fn mail_read_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2 6.5L7.4 2.45C7.75556 2.18333 8.24444 2.18333 8.6 2.45L14 6.5V12.5C14 13.0523 13.5523 13.5 13 13.5H3C2.44772 13.5 2 13.0523 2 12.5V6.5Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M2.5 7L8 10.5L13.5 7M2.5 13L6 9.5M13.5 13L10 9.5" stroke="currentColor"></path></svg> }
 }
 fn inspect_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.5 2.5h11v8h-11z"/><path vector-effect="non-scaling-stroke" d="M5.5 13.5h5M8 10.5v3M5 5l2 2-2 2M8.5 9H11"/></svg> }
@@ -858,6 +872,24 @@ struct SessionMenuState {
     y: f64,
 }
 
+/// Host-confirmed reading state for one Session (oracle `SessionReadState`
+/// through the `sessionStatus/follow` baseline and replacement records).
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct BrowserReadingRow {
+    session_id: String,
+    completed_turn: i64,
+    read_turn: i64,
+    manual_unread: bool,
+}
+
+impl BrowserReadingRow {
+    /// Oracle `completionUnread` derivation: an explicit unread mark or a
+    /// completion the read position has not reached.
+    fn unread(&self) -> bool {
+        self.manual_unread || self.completed_turn > self.read_turn
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct WorkspaceMenuState {
     workspace_id: String,
@@ -1402,6 +1434,9 @@ struct ShellState {
     search_has_more: RwSignal<bool>,
     search_pending: RwSignal<bool>,
     session_menu: RwSignal<Option<SessionMenuState>>,
+    session_reading: RwSignal<Vec<BrowserReadingRow>>,
+    reading_ready: RwSignal<bool>,
+    reading_generation: RwSignal<u64>,
     workspace_menu: RwSignal<Option<WorkspaceMenuState>>,
     workspace_dialog: RwSignal<Option<WorkspaceDialogState>>,
     rename_dialog: RwSignal<Option<RenameDialogState>>,
@@ -3504,6 +3539,135 @@ fn spawn_remote_event_listener(state: ShellState) {
     });
 }
 
+/// Oracle `sessionStatus/follow` consumer: every connection starts with a
+/// complete baseline, then whole-record replacements. Reconnects resubscribe
+/// because the Host discards queued frames for closed followers. Reading marks
+/// stay disabled until a baseline arrives, matching the oracle `readingReady`
+/// gate on the Session menu's mark entry.
+fn spawn_reading_follow(state: ShellState) {
+    state
+        .reading_generation
+        .update(|generation| *generation += 1);
+    let generation = state.reading_generation.get_untracked();
+    wasm_bindgen_futures::spawn_local(async move {
+        let mut retry_ms = 500_u32;
+        loop {
+            if state.reading_generation.get_untracked() != generation {
+                break;
+            }
+            let mux = match BrowserWebSocketMux::current_origin(true) {
+                Ok(mux) => mux,
+                Err(_) => {
+                    gloo_timers::future::TimeoutFuture::new(500).await;
+                    continue;
+                }
+            };
+            let mut stream = match mux.open("sessionStatus/follow", json!({"args":{}})).await {
+                Ok(stream) => stream,
+                Err(error) => {
+                    state.reading_ready.set(false);
+                    if error.is_carrier_loss() {
+                        mux.reconnect();
+                    }
+                    gloo_timers::future::TimeoutFuture::new(retry_ms).await;
+                    retry_ms = (retry_ms.saturating_mul(2)).min(5_000);
+                    continue;
+                }
+            };
+            loop {
+                if state.reading_generation.get_untracked() != generation {
+                    break;
+                }
+                let item = match stream.next().await {
+                    Ok(Some(item)) => item.unwrap_or(Value::Null),
+                    Ok(None) => break,
+                    Err(_) => break,
+                };
+                let frame_type = item.get("type").and_then(Value::as_str).unwrap_or_default();
+                if frame_type == "baseline" {
+                    retry_ms = 500;
+                    let rows = item
+                        .get("items")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(parse_reading_row)
+                        .collect::<Vec<_>>();
+                    state.session_reading.set(rows);
+                    state.reading_ready.set(true);
+                } else if frame_type == "changed" {
+                    if let Some(row) = item.get("state").and_then(parse_reading_row) {
+                        state.session_reading.update(|rows| {
+                            match rows
+                                .iter_mut()
+                                .find(|existing| existing.session_id == row.session_id)
+                            {
+                                Some(existing) => *existing = row,
+                                None => rows.push(row),
+                            }
+                        });
+                    }
+                }
+            }
+            state.reading_ready.set(false);
+            stream.cancel();
+            if state.reading_generation.get_untracked() != generation {
+                break;
+            }
+            gloo_timers::future::TimeoutFuture::new(retry_ms).await;
+            retry_ms = (retry_ms.saturating_mul(2)).min(5_000);
+        }
+    });
+}
+
+fn parse_reading_row(value: &Value) -> Option<BrowserReadingRow> {
+    Some(BrowserReadingRow {
+        session_id: value.get("sessionId")?.as_str()?.to_owned(),
+        completed_turn: value
+            .get("completedTurn")
+            .and_then(Value::as_i64)
+            .unwrap_or(0),
+        read_turn: value.get("readTurn").and_then(Value::as_i64).unwrap_or(0),
+        manual_unread: value
+            .get("manualUnread")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    })
+}
+
+fn reading_row_for(state: ShellState, session_id: &str) -> Option<BrowserReadingRow> {
+    state
+        .session_reading
+        .get_untracked()
+        .into_iter()
+        .find(|row| row.session_id == session_id)
+}
+
+/// Oracle `markSession`: explicit marks replace the manual reminder; a read
+/// mark advances through the latest completion this Client knows.
+async fn mark_session_reading(state: ShellState, session_id: String, unread: bool) {
+    let through_turn = reading_row_for(state, &session_id)
+        .map(|row| row.completed_turn)
+        .unwrap_or(0);
+    let action = if unread {
+        json!({"type": "unread"})
+    } else {
+        json!({"type": "read", "throughTurn": through_turn})
+    };
+    match unary_call(
+        "sessionStatus/mark",
+        json!({"sessionId": session_id, "action": action}),
+    )
+    .await
+    {
+        Ok(_) => state.notice.set(None),
+        Err(_) => state.notice.set(Some(copy_value(
+            &state.locale.get_untracked(),
+            "workspace:toast.readingFailed",
+        ))),
+    }
+}
+
 fn close_session_follow(state: ShellState) {
     state
         .follow_generation
@@ -4177,6 +4341,72 @@ fn OpenInApplicationMenuItem(
     }
 }
 
+fn browser_is_macos() -> bool {
+    web_sys::window()
+        .map(|window| {
+            window
+                .navigator()
+                .platform()
+                .unwrap_or_default()
+                .to_ascii_lowercase()
+                .contains("mac")
+        })
+        .unwrap_or(true)
+}
+
+/// Oracle shortcut presentation for the Session menu commands
+/// (shortcuts/presentBinding): macOS keycaps are adjacent symbols in
+/// control/alt/shift/meta order; Windows separates modifiers with plus signs.
+/// The browser shell is the `web` runtime, so the web default bindings apply.
+fn session_menu_shortcut(command: &str) -> (Vec<String>, String) {
+    let macos = browser_is_macos();
+    let (mac_keys, win_keys, code) = match command {
+        "session.rename" => (vec!["\u{2325}", "\u{2318}"], vec!["Ctrl", "Alt"], "G"),
+        "session.toggleRead" => (vec!["\u{21E7}", "\u{2318}"], vec!["Ctrl", "Shift"], "U"),
+        "session.fork" => (vec!["\u{21E7}", "\u{2318}"], vec!["Ctrl", "Shift"], "F"),
+        "session.archive" => (vec!["\u{2325}", "\u{2318}"], vec!["Ctrl", "Alt"], "A"),
+        _ => (Vec::new(), Vec::new(), ""),
+    };
+    if macos {
+        let aria_modifiers = match command {
+            "session.rename" | "session.archive" => "Alt+Meta",
+            _ => "Shift+Meta",
+        };
+        (
+            mac_keys
+                .iter()
+                .map(|key| key.to_string())
+                .chain(std::iter::once(code.to_string()))
+                .collect(),
+            format!("{aria_modifiers}+{code}"),
+        )
+    } else {
+        let mut keys = Vec::new();
+        for (index, modifier) in win_keys.iter().enumerate() {
+            if index > 0 {
+                keys.push("+".to_string());
+            }
+            keys.push(modifier.to_string());
+        }
+        keys.push("+".to_string());
+        keys.push(code.to_string());
+        (keys, format!("{}+{code}", win_keys.join("+")))
+    }
+}
+
+/// Oracle MenuRow shortcut chrome: right-aligned keycaps hidden from assistive
+/// technology while the button carries `aria-keyshortcuts`.
+fn menu_shortcut_hint(command: &'static str) -> impl IntoView {
+    let (keys, aria) = session_menu_shortcut(command);
+    view! {
+        <span class="dsh-menuShortcut" aria-hidden="true" data-shortcut-aria=aria>
+            <span class="dsh-menuKeys">
+                {keys.into_iter().map(|key| view! { <kbd class="dsh-menuKey">{key}</kbd> }).collect_view()}
+            </span>
+        </span>
+    }
+}
+
 #[component]
 fn OpenInMenu(state: ShellState, session_id: String) -> impl IntoView {
     view! {
@@ -4246,6 +4476,7 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                 {move || {
                   let archived = state.archived_sessions.get().iter().any(|id| id == &session_id);
                   let pinned = state.pinned_sessions.get().iter().any(|id| id == &session_id);
+                  let mark_session_id = session_id.clone();
                   view! {
                     <>
                       <button type="button" role="menuitem" disabled=archived on:click={
@@ -4255,7 +4486,7 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                           wasm_bindgen_futures::spawn_local(toggle_pin_session(state, pin_id.clone(), pinned));
                         }
                       }>{pin_icon(14)}<span><strong>{move || copy_value(&locale.get(), if pinned { "workspace:menu.unpinSession" } else { "workspace:menu.pinSession" })}</strong></span></button>
-                      <button type="button" role="menuitem" disabled=archived on:click={
+                      <button type="button" role="menuitem" disabled=archived aria-keyshortcuts=session_menu_shortcut("session.rename").1 on:click={
                         let rename_id = rename_id.clone();
                         let rename_title = menu_title.clone();
                         move |_| {
@@ -4267,14 +4498,37 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                             error: None,
                           }));
                         }
-                      }>{edit_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:rename")}</strong></span></button>
-                      <button type="button" role="menuitem" on:click={
+                      }>{edit_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:rename")}</strong></span>{menu_shortcut_hint("session.rename")}</button>
+                      {move || {
+                        // Oracle `session.read-state` at order 250: archived rows read as
+                        // read and offer no mark; the entry stays visible but disabled
+                        // until the Host reading baseline arrives.
+                        if archived {
+                          return ().into_any();
+                        }
+                        let mark_id = mark_session_id.clone();
+                        let reading = state.session_reading.get();
+                        let row = reading.iter().find(|row| row.session_id == mark_session_id);
+                        let unread = row.map(BrowserReadingRow::unread).unwrap_or(false);
+                        let ready = state.reading_ready.get();
+                        let icon = if unread { mail_read_icon(14).into_any() } else { mail_unread_icon(14).into_any() };
+                        view! {
+                          <button type="button" role="menuitem" disabled=!ready aria-keyshortcuts=session_menu_shortcut("session.toggleRead").1 on:click={
+                            let mark_id = mark_id.clone();
+                            move |_| {
+                              state.session_menu.set(None);
+                              wasm_bindgen_futures::spawn_local(mark_session_reading(state, mark_id.clone(), !unread));
+                            }
+                          }>{icon}<span><strong>{move || copy_value(&locale.get(), if unread { "workspace:menu.markRead" } else { "workspace:menu.markUnread" })}</strong></span>{menu_shortcut_hint("session.toggleRead")}</button>
+                        }.into_any()
+                      }}
+                      <button type="button" role="menuitem" aria-keyshortcuts=session_menu_shortcut("session.fork").1 on:click={
                         let fork_id = fork_id.clone();
                         move |_| {
                           state.session_menu.set(None);
                           wasm_bindgen_futures::spawn_local(fork_session(state, fork_id.clone()));
                         }
-                      }>{fork_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.fork")}</strong></span></button>
+                      }>{fork_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.fork")}</strong></span>{menu_shortcut_hint("session.fork")}</button>
                       <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
                         let copy_id = copy_id.clone();
                         move |_| {
@@ -4282,19 +4536,19 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                           copy_session_id(state, copy_id.clone());
                         }
                       }>{copy_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.sessionId")}</strong></span></button>
-                      <div class="dsh-openInItem dsh-menuSeparatorBefore" role="none">
+                      <div class="dsh-openInItem" role="none">
                         <button type="button" role="menuitem" aria-haspopup="menu">{external_icon(14)}<span><strong>{move || copy_value(&locale.get(), "open-in-app:menu.openIn")}</strong></span><span class="dsh-menuChevron">{chevron_right_icon(12)}</span></button>
                         <div class="dsh-openInSubmenu" role="menu">
                           <OpenInMenu state=state session_id=session_id.clone()/>
                         </div>
                       </div>
-                      <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
+                      <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" aria-keyshortcuts=session_menu_shortcut("session.archive").1 on:click={
                         let archive_id = archive_id.clone();
                         move |_| {
                           state.session_menu.set(None);
                           wasm_bindgen_futures::spawn_local(toggle_archive_session(state, archive_id.clone(), archived));
                         }
-                      }>{archive_icon(14)}<span><strong>{move || copy_value(&locale.get(), if archived { "workspace:menu.unarchiveSession" } else { "workspace:menu.archiveSession" })}</strong></span></button>
+                      }>{archive_icon(14)}<span><strong>{move || copy_value(&locale.get(), if archived { "workspace:menu.unarchiveSession" } else { "workspace:menu.archiveSession" })}</strong></span>{menu_shortcut_hint("session.archive")}</button>
                     </>
                   }
                 }}
@@ -6158,6 +6412,191 @@ fn browser_row_turn(row: &BrowserChatRow) -> Option<u64> {
         BrowserChatRow::Turn(row) => Some(row.turn),
         _ => None,
     }
+}
+
+/// Render-time transcript item: one projected row, or a step-process group of
+/// consecutive process members in a completed turn.
+enum ProcessRenderItem {
+    Single(BrowserChatRow),
+    Group {
+        key: String,
+        turn: u64,
+        title: String,
+        activity: ProcessActivity,
+        members: Vec<BrowserChatRow>,
+    },
+}
+
+/// Oracle ChatNode members a group absorbs: tool calls and reasoning-only
+/// assistant steps. Independent replies (assistant text), user input, turn
+/// boundaries, and surface rows break a group.
+fn process_member_turn(row: &BrowserChatRow) -> Option<u64> {
+    match row {
+        BrowserChatRow::Tool(row) => Some(row.turn),
+        BrowserChatRow::Assistant(row)
+            if row.text.trim().is_empty() && !row.reasoning.trim().is_empty() =>
+        {
+            Some(row.turn)
+        }
+        _ => None,
+    }
+}
+
+/// Segment consecutive process members of one completed turn into a collapsed
+/// step-process group titled after its activity kinds, most frequent first
+/// (`processTitle` over the oracle activity classification). Rows of a running
+/// turn stay flat, as do reply/input rows.
+fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessRenderItem> {
+    let completed_turns: std::collections::BTreeSet<u64> = rows
+        .iter()
+        .filter_map(|row| match row {
+            BrowserChatRow::Turn(turn) => Some(turn.turn),
+            _ => None,
+        })
+        .collect();
+    let mut out: Vec<ProcessRenderItem> = Vec::new();
+    let mut pending: Vec<BrowserChatRow> = Vec::new();
+    let mut pending_turn: u64 = 0;
+    let flush =
+        |pending: &mut Vec<BrowserChatRow>, pending_turn: u64, out: &mut Vec<ProcessRenderItem>| {
+            if pending.is_empty() {
+                return;
+            }
+            let mut counts: Vec<ProcessActivityCount> = Vec::new();
+            for member in pending.iter() {
+                if let BrowserChatRow::Tool(tool) = member {
+                    let kind = process_activity_kind(&tool.name);
+                    match counts.iter_mut().find(|entry| entry.kind == kind) {
+                        Some(entry) => entry.count += 1,
+                        None => counts.push(ProcessActivityCount { kind, count: 1 }),
+                    }
+                }
+            }
+            // Stable sort keeps first-seen order among equal counts.
+            counts.sort_by(|a, b| b.count.cmp(&a.count));
+            let activity = counts
+                .first()
+                .map(|entry| entry.kind)
+                .unwrap_or(ProcessActivity::Tools);
+            let summary = ProcessActivitySummary {
+                counts,
+                running: None,
+                running_detail: String::new(),
+                preparing: false,
+            };
+            let title = process_group_title(&summary, lang);
+            let key = format!(
+                "pgroup:{}",
+                pending
+                    .first()
+                    .map(|row| row.key().to_owned())
+                    .unwrap_or_default()
+            );
+            out.push(ProcessRenderItem::Group {
+                key,
+                turn: pending_turn,
+                title,
+                activity,
+                members: std::mem::take(pending),
+            });
+        };
+    for row in rows {
+        let member_turn = process_member_turn(&row);
+        let groupable = member_turn.is_some_and(|turn| completed_turns.contains(&turn));
+        if groupable && !pending.is_empty() && member_turn != Some(pending_turn) {
+            flush(&mut pending, pending_turn, &mut out);
+        }
+        if groupable {
+            pending_turn = member_turn.unwrap_or(pending_turn);
+            pending.push(row);
+        } else {
+            flush(&mut pending, pending_turn, &mut out);
+            out.push(ProcessRenderItem::Single(row));
+        }
+    }
+    flush(&mut pending, pending_turn, &mut out);
+    out
+}
+
+/// Oracle process-group leading activity glyph (ChatGroupSeat PROCESS_ICONS);
+/// kinds without a dedicated clone glyph reuse the closest existing artwork.
+fn process_activity_icon(kind: ProcessActivity) -> AnyView {
+    match kind {
+        ProcessActivity::Read | ProcessActivity::ReadImage | ProcessActivity::WebFetch => {
+            search_icon(14).into_any()
+        }
+        ProcessActivity::Search | ProcessActivity::WebSearch => search_icon(14).into_any(),
+        ProcessActivity::Write | ProcessActivity::Edit => edit_icon(14).into_any(),
+        ProcessActivity::Commands => api_variant_icon(14).into_any(),
+        ProcessActivity::Code => api_variant_icon(14).into_any(),
+        ProcessActivity::Subagents => agent_preset_icon(14).into_any(),
+        ProcessActivity::Plan => plan_file_icon(14).into_any(),
+        ProcessActivity::Questions => info_context_icon(14).into_any(),
+        ProcessActivity::Context => info_context_icon(14).into_any(),
+        ProcessActivity::Tools => api_variant_icon(14).into_any(),
+    }
+}
+
+/// Oracle ProcessGroupHeader: full-width tertiary disclosure whose leading
+/// activity icon swaps for the expansion chevron on hover/focus/open, with the
+/// member rows in a gap-4 flow beneath it. Closed groups start collapsed and
+/// hide with their owning turn's outer fold.
+#[allow(clippy::too_many_arguments)]
+fn process_group_view(
+    state: ShellState,
+    key: String,
+    turn: u64,
+    title: String,
+    activity: ProcessActivity,
+    members: Vec<BrowserChatRow>,
+    locale: Locale,
+    detailed_usage: bool,
+) -> AnyView {
+    let open_key = key.clone();
+    let click_key = key.clone();
+    let aria_key = key.clone();
+    let label_key = key.clone();
+    let activity_key = activity.key();
+    view! {
+        <div class="pg-root" data-step-process data-key=key data-turn=turn.to_string()
+            hidden=move || state.collapsed_turns.get().contains(&turn)>
+            <button
+                type="button"
+                class="pg-title"
+                data-process-activity=activity_key
+                aria-expanded=move || state.process_rows_open.get().iter().any(|candidate| candidate == &aria_key).to_string()
+                on:click=move |_| process_row_toggle(state, click_key.clone())
+            >
+                <span class="pg-leading" aria-hidden="true">
+                    <span class="pg-activityIcon" data-step-process-icon>{process_activity_icon(activity)}</span>
+                    <span class="pg-chevron" data-step-process-chevron>
+                        {move || if state.process_rows_open.get().iter().any(|candidate| candidate == &label_key) {
+                            chevron_up_icon(14).into_any()
+                        } else {
+                            chevron_down_icon(14).into_any()
+                        }}
+                    </span>
+                </span>
+                <span class="pg-label">{title}</span>
+            </button>
+            {move || {
+                let open = state.process_rows_open.get().iter().any(|candidate| candidate == &open_key);
+                open.then(|| {
+                    let members = members.clone();
+                    view! {
+                        <div class="pg-body" data-step-process-body>
+                            <div class="pg-content" data-step-process-content>
+                                {members.into_iter().map(|row| {
+                                    view! { <BrowserChatRowView state=state row=row locale=locale detailed_usage=detailed_usage/> }
+                                }).collect_view()}
+                            </div>
+                        </div>
+                    }
+                })
+            }}
+        </div>
+    }
+    .into_any()
 }
 
 fn oracle_ordered_transcript_rows(mut rows: Vec<BrowserChatRow>) -> Vec<BrowserChatRow> {
@@ -12931,6 +13370,9 @@ fn BrowserApp() -> impl IntoView {
         search_has_more: RwSignal::new(false),
         search_pending: RwSignal::new(false),
         session_menu: RwSignal::new(None),
+        session_reading: RwSignal::new(Vec::new()),
+        reading_ready: RwSignal::new(false),
+        reading_generation: RwSignal::new(0),
         workspace_menu: RwSignal::new(None),
         workspace_dialog: RwSignal::new(None),
         rename_dialog: RwSignal::new(None),
@@ -13012,6 +13454,7 @@ fn BrowserApp() -> impl IntoView {
     });
     install_menu_lifecycle(state);
     spawn_remote_event_listener(state);
+    spawn_reading_follow(state);
     wasm_bindgen_futures::spawn_local(async move {
         if let Some(window) = web_sys::window() {
             if let Ok(search) = window.location().search() {
@@ -13304,12 +13747,19 @@ fn BrowserApp() -> impl IntoView {
                                         }
                                     });
                                 }
-                                oracle_ordered_transcript_rows(durable_rows.into_iter().chain(live_rows).collect()).into_iter().map(|row| {
-                                  let plans = match &row {
-                                    BrowserChatRow::Turn(turn) => turn_plans.get(&turn.turn).cloned().unwrap_or_default(),
-                                    _ => Vec::new(),
-                                  };
-                                  view! { <BrowserChatRowView state=state row=row locale=locale detailed_usage=detailed_usage turn_plans=plans/> }
+                                segment_process_groups(oracle_ordered_transcript_rows(durable_rows.into_iter().chain(live_rows).collect()), &locale.code()).into_iter().map(|item| {
+                                  match item {
+                                    ProcessRenderItem::Single(row) => {
+                                      let plans = match &row {
+                                        BrowserChatRow::Turn(turn) => turn_plans.get(&turn.turn).cloned().unwrap_or_default(),
+                                        _ => Vec::new(),
+                                      };
+                                      view! { <BrowserChatRowView state=state row=row locale=locale detailed_usage=detailed_usage turn_plans=plans/> }.into_any()
+                                    }
+                                    ProcessRenderItem::Group { key, turn, title, activity, members } => {
+                                      process_group_view(state, key, turn, title, activity, members, locale, detailed_usage)
+                                    }
+                                  }
                                 }).collect_view()
                               }}
                               {move || {
