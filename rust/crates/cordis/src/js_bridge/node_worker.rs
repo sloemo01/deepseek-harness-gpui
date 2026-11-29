@@ -496,6 +496,7 @@ struct WireScope<'a> {
     dsh_home: Option<String>,
     services: &'a BTreeMap<String, Value>,
     service_names: &'a [String],
+    isolation_realms: &'a BTreeMap<String, String>,
 }
 
 impl<'a> From<&'a EvalScope> for WireScope<'a> {
@@ -509,6 +510,7 @@ impl<'a> From<&'a EvalScope> for WireScope<'a> {
                 .map(|p| p.to_string_lossy().into_owned()),
             services: &scope.services,
             service_names: &scope.service_names,
+            isolation_realms: &scope.isolation_realms,
         }
     }
 }
@@ -1960,6 +1962,31 @@ const CORDIS_ISOLATE_SYMBOL = Symbol.for('cordis.isolate');
 const CORDIS_INTERCEPT_SYMBOL = Symbol.for('cordis.intercept');
 const CORDIS_FILTER_SYMBOL = Symbol.for('cordis.filter');
 const CORDIS_SHADOW_SYMBOL = Symbol.for('cordis.shadow');
+const CORDIS_TRACKER_SYMBOL = Symbol.for('cordis.tracker');
+const presetScopeKeys = new Map();
+
+function acquirePresetScopeKey(id, registerDisposer) {
+  let entry = presetScopeKeys.get(id);
+  if (!entry) {
+    entry = { key: {}, users: 0 };
+    presetScopeKeys.set(id, entry);
+  }
+  entry.users++;
+  registerDisposer(() => {
+    if (--entry.users === 0) presetScopeKeys.delete(id);
+  });
+  return entry.key;
+}
+
+function tracePresetService(ctx, value) {
+  const property = value?.[CORDIS_TRACKER_SYMBOL]?.property;
+  if (!property) return value;
+  return new Proxy(value, {
+    get(target, prop, receiver) {
+      return prop === property ? ctx : Reflect.get(target, prop, receiver);
+    },
+  });
+}
 
 function ownOrInherited(object, key) {
   return object != null && key in object;
@@ -4804,6 +4831,10 @@ function makeContextView(scope, effectiveEnv) {
   ctxObj.dshPath = dshPath;
   ctxObj.baseUrl = bridgeLoaderBaseUrl;
   const lookup = (name) => {
+    if (Object.hasOwn(scope?.isolationRealms ?? {}, name)) {
+      const label = scope.isolationRealms[name];
+      return scopedServiceRegistry.get(label)?.get(name)?.value;
+    }
     // Every projected service is method-based in the oracle; a sanitized
     // scope copy is methodless transport data (loader entry hydration, child
     // scope snapshots) and can never be the oracle service value. Live worker
@@ -5132,6 +5163,9 @@ async function handleActivate(params) {
   configureBridgeLoaderBaseUrl(scope, baseUrl);
   const { ctxObj, services, serviceNames, lookup } = makeContextView(scope, effectiveEnv);
   const providedServices = Object.create(null);
+  const isolationRealms = Object.assign(Object.create(null), scope?.isolationRealms);
+  const shouldCaptureService = (ctx, key, scoped) =>
+    !scoped || (Object.hasOwn(isolationRealms, key) && isolationLabel(ctx, key) === isolationRealms[key]);
   const activation = {
     disposers: [],
     commandScope: scope?.services?.agentPresetRoutingScope,
@@ -5209,7 +5243,8 @@ async function handleActivate(params) {
       contextProps[key] = { type: 'service' };
       const receiver = this && this !== pluginCtx ? this : (serviceHostCtx ?? pluginCtx);
       const unpublishScope = publishScopedService(receiver, key, value, activationId);
-      if (!unpublishScope.scoped) providedServices[key] = sanitizeJson(value);
+      const capture = shouldCaptureService(receiver, key, unpublishScope.scoped);
+      if (capture) providedServices[key] = sanitizeJson(value);
       // Availability predicates are part of the oracle service record. The
       // bridge has no passive dependent loader to poll them, but retaining the
       // predicate keeps the surface inspectable and preserves the argument contract.
@@ -5221,7 +5256,7 @@ async function handleActivate(params) {
       const unpublish = () => {
         if (unpublished) return false;
         unpublished = true;
-        if (!unpublishScope.scoped) delete providedServices[key];
+        if (capture) delete providedServices[key];
         removeRegistration();
         return unpublishScope();
       };
@@ -5231,8 +5266,8 @@ async function handleActivate(params) {
     },
     get(name) {
       const scoped = lookupScopedService(this, name);
-      if (scoped !== undefined || hasIsolationBoundary(this, name)) return scoped;
-      return lookup(name);
+      const value = scoped !== undefined || hasIsolationBoundary(this, name) ? scoped : lookup(name);
+      return activation.commandScope === undefined ? value : tracePresetService(this, value);
     },
     set(name, value) {
       return writeServiceValue(this, name, value, activationId);
@@ -5405,12 +5440,13 @@ async function handleActivate(params) {
         }
         contextProps[key] = { type: 'service' };
         const unpublishScope = publishScopedService(childProxy, key, value, activationId);
-        if (!unpublishScope.scoped) providedServices[key] = sanitizeJson(value);
+        const capture = shouldCaptureService(childProxy, key, unpublishScope.scoped);
+        if (capture) providedServices[key] = sanitizeJson(value);
         let unpublished = false;
         const unpublish = () => {
           if (unpublished) return false;
           unpublished = true;
-          if (!unpublishScope.scoped) delete providedServices[key];
+          if (capture) delete providedServices[key];
           return unpublishScope();
         };
         childDisposerRegister(unpublish);
@@ -5538,6 +5574,7 @@ async function handleActivate(params) {
           return typeof prop === 'string' && lookupScopedService(target, prop) !== undefined;
         },
       });
+      childFiber.ctx = childProxy;
       childBase.plugin = (pluginValue, pluginConfig) => pluginCtx.plugin(pluginValue, pluginConfig);
       let childDisposed = false;
       var disposeChild = async () => {
@@ -5717,7 +5754,7 @@ async function handleActivate(params) {
     root: undefined,
     logger: loggerService,
     [CORDIS_ROOT_SYMBOL]: getWorkerRootContext(),
-    [CORDIS_ISOLATE_SYMBOL]: Object.create(null),
+    [CORDIS_ISOLATE_SYMBOL]: isolationRealms,
     [CORDIS_INTERCEPT_SYMBOL]: Object.create(null),
   });
 
@@ -5807,6 +5844,23 @@ async function handleActivate(params) {
   if (unregisterRuntime) registerDisposer(unregisterRuntime);
 
   try {
+    let applyCtx = proxiedCtx;
+    if (activation.commandScope !== undefined) {
+      const target = resolveSpecifier(specifier, baseUrl);
+      let scopeTarget;
+      try {
+        scopeTarget = createRequire(target).resolve('@deepseek-ai/dsh-scope');
+      } catch (error) {
+        if (error?.code !== 'MODULE_NOT_FOUND') throw error;
+      }
+      if (scopeTarget) {
+        const { createScope } = await import(pathToFileURL(scopeTarget).href);
+        const key = acquirePresetScopeKey(activation.commandScope, registerDisposer);
+        applyCtx = createScope(proxiedCtx, key).ctx;
+        serviceHostCtx = applyCtx;
+        loaderEntry.ctx = loaderEntry.fiber.ctx = applyCtx;
+      }
+    }
     let applyResult;
     // The activation owns every capture whose registering call descends from
     // this apply, including continuations after the body's own awaits;
@@ -5814,15 +5868,15 @@ async function handleActivate(params) {
     activationContext.run(activation, () => {
       if (typeof plugin === 'function') {
         if (Object.prototype.hasOwnProperty.call(plugin, 'apply') && typeof plugin.apply === 'function') {
-          applyResult = plugin.apply(proxiedCtx, resolvedConfig);
+          applyResult = plugin.apply(applyCtx, resolvedConfig);
         } else if (isClassConstructor(plugin)) {
-          const instance = new plugin(proxiedCtx, resolvedConfig);
+          const instance = new plugin(applyCtx, resolvedConfig);
           applyResult = instance?.[Symbol.for('cordis.init')]?.();
         } else {
-          applyResult = plugin(proxiedCtx, resolvedConfig);
+          applyResult = plugin(applyCtx, resolvedConfig);
         }
       } else if (plugin && typeof plugin.apply === 'function') {
-        applyResult = plugin.apply(proxiedCtx, resolvedConfig);
+        applyResult = plugin.apply(applyCtx, resolvedConfig);
       } else {
         throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
       }

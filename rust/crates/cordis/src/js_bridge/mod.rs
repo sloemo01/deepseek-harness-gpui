@@ -282,6 +282,8 @@ pub struct EvalScope {
     pub dsh_home: Option<PathBuf>,
     pub services: BTreeMap<String, Value>,
     pub service_names: Vec<String>,
+    #[serde(default)]
+    pub isolation_realms: BTreeMap<String, String>,
 }
 
 impl EvalScope {
@@ -336,6 +338,13 @@ impl EvalScope {
         }
         self.services.insert(name, value);
         self
+    }
+
+    pub fn service_key<'a>(&self, name: &'a str) -> Cow<'a, str> {
+        match self.isolation_realms.get(name) {
+            Some(realm) => Cow::Owned(format!("cordis-js-isolate:{realm}:{name}")),
+            None => Cow::Borrowed(name),
+        }
     }
 }
 
@@ -1412,7 +1421,7 @@ impl Plugin for JsBridgePlugin {
 
         // 2. Enforce entry-declared injections against the native Rust Context.
         for dep in &self.spec.inject {
-            if !ctx.has(dep) {
+            if !ctx.has(&scope.service_key(dep)) {
                 return Err(JsBridgeError::MissingDependency {
                     plugin_id: self.spec.id.clone(),
                     dependency: dep.clone(),
@@ -1427,7 +1436,7 @@ impl Plugin for JsBridgePlugin {
             .inspect_plugin(&self.spec.specifier, self.spec.base_url.as_deref())
             .await?;
         for dep in &metadata.declared_inject {
-            if !ctx.has(dep) {
+            if !ctx.has(&scope.service_key(dep)) {
                 return Err(JsBridgeError::MissingDependency {
                     plugin_id: self.spec.id.clone(),
                     dependency: dep.clone(),
@@ -1535,7 +1544,10 @@ impl Plugin for JsBridgePlugin {
 
         // 8. Publish JS-provided services onto the native Rust Context (rolls back on collision).
         for (service_key, value) in activation.provided_services {
-            ctx.provide_dynamic(service_key, Arc::new(JsServiceValue(value)))?;
+            ctx.provide_dynamic(
+                scope.service_key(&service_key).into_owned(),
+                Arc::new(JsServiceValue(value)),
+            )?;
         }
 
         Ok(())
