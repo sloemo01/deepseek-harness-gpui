@@ -19,6 +19,7 @@ use crate::units::u148a::schedule_format::{
 };
 use crate::units::u148a::task_record::{TaskView, task_session_id};
 use crate::units::u148a::text::Translate;
+use crate::units::u148b::style::{empty as empty_style, heading as heading_style};
 use crate::units::u160b::views::{
     TextCallback, render_schedule_empty_illustration, render_schedule_recommendations,
 };
@@ -328,7 +329,7 @@ pub fn render_task_manager_list(
                                 .id("task-create")
                                 .flex()
                                 .items_center()
-                                .gap(px(6.))
+                                .gap(px(heading_style::CREATE_GAP))
                                 .h(px(32.))
                                 .px(px(12.))
                                 .rounded_tl(px(radius::MD))
@@ -338,7 +339,16 @@ pub fn render_task_manager_list(
                                 .text_size(px(13.))
                                 .line_height(px(20.))
                                 .cursor_pointer()
-                                .child(icon("plus-outline").size(13.))
+                                .child(
+                                    dsh_ui_prelude::div()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .size(px(heading_style::CREATE_ICON_SEAT))
+                                        .child(
+                                            icon("plus-outline").size(heading_style::CREATE_ICON),
+                                        ),
+                                )
                                 .child(t.t0("new.action"))
                                 .on_click({
                                     let click = dispatch.clone();
@@ -510,13 +520,13 @@ pub fn render_task_manager_list(
                     let click = dispatch.clone();
                     dsh_ui_prelude::div()
                         .id("task-empty-create")
-                        .h(px(36.))
-                        .px(px(14.))
-                        .mt(px(16.))
+                        .h(px(empty_style::ACTION_HEIGHT))
+                        .px(px(empty_style::ACTION_PADDING_X))
+                        .mt(px(empty_style::ACTION_MARGIN_TOP))
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(px(radius::MD))
+                        .rounded(px(empty_style::ACTION_RADIUS))
                         .border(px(0.5))
                         .border_color(p.alias_border_l3)
                         .cursor_pointer()
