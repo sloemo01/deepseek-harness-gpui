@@ -11,9 +11,11 @@
 use std::{
     collections::HashMap,
     fmt,
+    hash::Hash,
     sync::{
-        Arc, Mutex, RwLock,
+        Arc, Mutex, OnceLock, RwLock,
         atomic::{AtomicUsize, Ordering},
+        mpsc,
     },
     thread,
     time::Duration,
@@ -28,7 +30,8 @@ use dsh_ui_prelude::{
 pub trait ObservableSnapshot<T>: Send + Sync {
     /// Read the cached snapshot value.
     fn get_snapshot(&self) -> T;
-    /// Subscribe to snapshot invalidation. The returned closure unsubscribes.
+    /// Subscribe to snapshot invalidation. Calling the returned closure
+    /// unsubscribes; repeated calls are idempotent.
     fn subscribe(&self, listener: Box<dyn Fn() + Send + Sync>) -> Box<dyn Fn() + Send + Sync>;
 }
 
@@ -90,10 +93,9 @@ impl KeyValueStorage for MemoryKeyValueStorage {
     }
 
     fn remove(&self, key: &str) -> Result<(), StoreError> {
-        self.values
-            .lock()
-            .expect("memory storage poisoned")
-            .remove(key);
+        let mut values = self.values.lock().expect("memory storage poisoned");
+        values.remove(key);
+        compact_hash_map(&mut values);
         Ok(())
     }
 }
@@ -116,10 +118,81 @@ pub struct Persistence {
     pub storage: Arc<dyn KeyValueStorage>,
 }
 
-type Listeners = Arc<Mutex<HashMap<usize, Arc<dyn Fn() + Send + Sync>>>>;
+type ListenerCallback = Arc<dyn Fn() + Send + Sync>;
+type ListenerTable = HashMap<usize, ListenerCallback>;
+type Listeners = Arc<Mutex<ListenerTable>>;
+
+// Removal churn is transient in the oracle because JavaScript's GC compacts
+// Set/Map storage. Rust HashMap removal alone keeps the high-water allocation,
+// so cleanup explicitly bounds retained table capacity relative to live entries.
+const MAP_COMPACTION_MIN_CAPACITY: usize = 64;
+const MAP_COMPACTION_LOAD_FACTOR: usize = 4;
+
+fn compact_hash_map<K, V>(values: &mut HashMap<K, V>)
+where
+    K: Eq + Hash,
+{
+    if values.is_empty() {
+        *values = HashMap::new();
+        return;
+    }
+    let capacity = values.capacity();
+    if capacity < MAP_COMPACTION_MIN_CAPACITY
+        || values.len().saturating_mul(MAP_COMPACTION_LOAD_FACTOR) > capacity
+    {
+        return;
+    }
+    let entries = std::mem::take(values);
+    *values = entries.into_iter().collect();
+}
+
+fn remove_listener(listeners: &Listeners, id: usize) {
+    let mut listeners = listeners.lock().expect("snapshot listeners poisoned");
+    listeners.remove(&id);
+    compact_hash_map(&mut listeners);
+}
+
+struct FrameFlushState {
+    pending: bool,
+}
+
+struct FrameFlushJob {
+    state: std::sync::Weak<Mutex<FrameFlushState>>,
+    listeners: Listeners,
+}
+
+/// The crate-owned equivalent of the browser's shared animation-frame queue.
+/// One bounded worker serves every frame-flushed store; queued jobs hold stores
+/// weakly, so dropped stores do not stay resident behind the scheduler.
+fn frame_flush_scheduler() -> &'static mpsc::Sender<FrameFlushJob> {
+    static SCHEDULER: OnceLock<mpsc::Sender<FrameFlushJob>> = OnceLock::new();
+    SCHEDULER.get_or_init(|| {
+        let (sender, receiver) = mpsc::channel::<FrameFlushJob>();
+        thread::Builder::new()
+            .name("dsh-store-frame-flush".to_owned())
+            .spawn(move || {
+                while let Ok(first) = receiver.recv() {
+                    thread::sleep(Duration::from_millis(16));
+                    let mut jobs = vec![first];
+                    while let Ok(job) = receiver.try_recv() {
+                        jobs.push(job);
+                    }
+                    for job in jobs {
+                        let Some(state) = job.state.upgrade() else {
+                            continue;
+                        };
+                        state.lock().expect("frame flush state poisoned").pending = false;
+                        notify(&job.listeners, "[client-store]");
+                    }
+                }
+            })
+            .expect("frame flush scheduler spawn");
+        sender
+    })
+}
 
 fn notify(listeners: &Listeners, label: &str) {
-    let callbacks: Vec<Arc<dyn Fn() + Send + Sync>> = listeners
+    let callbacks: Vec<ListenerCallback> = listeners
         .lock()
         .expect("snapshot listeners poisoned")
         .values()
@@ -142,7 +215,7 @@ where
     listeners: Listeners,
     next_listener: Arc<AtomicUsize>,
     flush: FlushMode,
-    frame_pending: Arc<Mutex<bool>>,
+    frame_flush: Arc<Mutex<FrameFlushState>>,
     persist_key: Option<String>,
     storage: Option<Arc<dyn KeyValueStorage>>,
 }
@@ -194,7 +267,7 @@ where
             listeners: Arc::new(Mutex::new(HashMap::new())),
             next_listener: Arc::new(AtomicUsize::new(1)),
             flush,
-            frame_pending: Arc::new(Mutex::new(false)),
+            frame_flush: Arc::new(Mutex::new(FrameFlushState { pending: false })),
             persist_key,
             storage,
         }
@@ -245,23 +318,17 @@ where
             FlushMode::Sync => notify(&self.listeners, "[client-store]"),
             FlushMode::Frame => {
                 {
-                    let mut pending = self
-                        .frame_pending
-                        .lock()
-                        .expect("frame flush state poisoned");
-                    if *pending {
+                    let mut state = self.frame_flush.lock().expect("frame flush state poisoned");
+                    if state.pending {
                         return;
                     }
-                    *pending = true;
+                    state.pending = true;
                 }
-                let listeners = Arc::clone(&self.listeners);
-                let pending = Arc::clone(&self.frame_pending);
-                // One frame at 60 Hz. Native shells can replace this transport-independent
-                // scheduler with an animation-frame adapter without changing store semantics.
-                thread::spawn(move || {
-                    thread::sleep(Duration::from_millis(16));
-                    *pending.lock().expect("frame flush state poisoned") = false;
-                    notify(&listeners, "[client-store]");
+                // One frame at 60 Hz on the crate-owned shared scheduler. The job is
+                // weak-owned, so a dropped store releases its flush state immediately.
+                let _ = frame_flush_scheduler().send(FrameFlushJob {
+                    state: Arc::downgrade(&self.frame_flush),
+                    listeners: Arc::clone(&self.listeners),
                 });
             }
         }
@@ -294,12 +361,7 @@ where
             .expect("snapshot listeners poisoned")
             .insert(id, Arc::from(listener));
         let listeners = Arc::clone(&self.listeners);
-        Box::new(move || {
-            listeners
-                .lock()
-                .expect("snapshot listeners poisoned")
-                .remove(&id);
-        })
+        Box::new(move || remove_listener(&listeners, id))
     }
 }
 
@@ -472,6 +534,85 @@ mod tests {
         let b = handle.create(Some("b"));
         assert_eq!(b.get_snapshot()["count"], 0);
         assert!(storage.get("panel.a").unwrap().is_some());
+    }
+
+    #[test]
+    fn frame_flush_coalesces_and_does_not_pin_store_state() {
+        let store = SnapshotStore::new(serde_json::json!({"count": 0}), FlushMode::Frame, None);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let sink = Arc::clone(&calls);
+        let _subscription = store.subscribe(Box::new(move || {
+            sink.fetch_add(1, Ordering::Relaxed);
+        }));
+        store.update(|draft| draft["count"] = serde_json::json!(1));
+        store.update(|draft| draft["count"] = serde_json::json!(2));
+        assert_eq!(calls.load(Ordering::Relaxed), 0);
+        thread::sleep(Duration::from_millis(40));
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        store.update(|draft| draft["count"] = serde_json::json!(3));
+        thread::sleep(Duration::from_millis(40));
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
+
+        let frame_flush = Arc::downgrade(&store.frame_flush);
+        drop(store);
+        assert!(frame_flush.upgrade().is_none());
+    }
+
+    #[test]
+    fn unsubscribing_removes_listeners_and_releases_table_capacity() {
+        let store = SnapshotStore::new(serde_json::json!({"count": 0}), FlushMode::Sync, None);
+        let mut subscriptions = Vec::new();
+        for _ in 0..128 {
+            subscriptions.push(store.subscribe(Box::new(|| {})));
+        }
+        assert!(store.listeners.lock().unwrap().len() == 128);
+        for unsubscribe in subscriptions {
+            unsubscribe();
+        }
+
+        let listeners = store.listeners.lock().unwrap();
+        assert!(listeners.is_empty());
+        assert_eq!(listeners.capacity(), 0);
+    }
+
+    #[test]
+    fn dropping_unsubscribe_without_calling_it_preserves_oracle_subscription_lifetime() {
+        let store = SnapshotStore::new(serde_json::json!({"count": 0}), FlushMode::Sync, None);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let sink = Arc::clone(&calls);
+        let unsubscribe = store.subscribe(Box::new(move || {
+            sink.fetch_add(1, Ordering::Relaxed);
+        }));
+        drop(unsubscribe);
+        store.update(|draft| draft["count"] = serde_json::json!(1));
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn manual_unsubscribe_remains_idempotent_before_drop() {
+        let store = SnapshotStore::new(serde_json::json!({"count": 0}), FlushMode::Sync, None);
+        let unsubscribe = store.subscribe(Box::new(|| {}));
+        unsubscribe();
+        assert!(store.listeners.lock().unwrap().is_empty());
+        drop(unsubscribe);
+        assert!(store.listeners.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn memory_storage_remove_releases_table_capacity() {
+        let storage = MemoryKeyValueStorage::default();
+        for index in 0..128 {
+            storage
+                .set(&format!("key-{index}"), &format!("value-{index}"))
+                .unwrap();
+        }
+        for index in 0..128 {
+            storage.remove(&format!("key-{index}")).unwrap();
+        }
+
+        let values = storage.values.lock().unwrap();
+        assert!(values.is_empty());
+        assert_eq!(values.capacity(), 0);
     }
 
     #[test]
