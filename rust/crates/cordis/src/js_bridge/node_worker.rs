@@ -2616,6 +2616,13 @@ function mirrorAgent(id) {
       snapshotEvents(from = 0, to = this.seq) {
         return this.events.slice(from, to);
       },
+      requestContext() {
+        const invocation = invocationContext.getStore();
+        if (invocation?.agentId === id && invocation.requestContext !== undefined) {
+          return invocation.requestContext;
+        }
+        return this.events.findLast((event) => event?.type === 'request/context')?.data;
+      },
       append(kind, data) {
         const invocation = invocationContext.getStore();
         if (invocation?.agentId !== id || !invocation.appendSessionEvent) {
@@ -2830,6 +2837,10 @@ function makeAgentsProjection() {
     },
     get(id) {
       return agentMirror.get(agentIdOf(id) ?? '');
+    },
+    currentInitiator() {
+      const invocation = invocationContext.getStore();
+      return invocation?.exec?.agent ?? agentMirror.get(invocation?.agentId);
     },
   };
 }
@@ -3081,7 +3092,10 @@ function makeToolsProjection() {
       const decisions = await Promise.all(conditional.map(async ([name, record]) => {
         let available = false;
         try {
-          available = await record.when({ agent, modelSelection }) === true;
+          available = await invocationContext.run(
+            { agentId: agent.id, requestContext: modelSelection },
+            () => record.when({ agent, modelSelection }),
+          ) === true;
         } catch (error) {
           console.error(`cannot resolve availability of ${name} on ${modelSelection.provider}`, error);
         }
@@ -7776,8 +7790,14 @@ try {
     throw new Error('file-reference prompt did not follow read availability');
   }
   removeRead();
+  const agents = makeAgentsProjection();
   const removeSearch = serviceRegistry.tools.register({ name: 'web_search' }, {
-    when: async ({ modelSelection }) => modelSelection.provider === 'ready-route',
+    when: async ({ agent, modelSelection }) => {
+      await Promise.resolve();
+      const initiator = agents.currentInitiator();
+      return initiator === agent && initiator.session.requestContext()?.provider === modelSelection.provider
+        && modelSelection.provider === 'ready-route';
+    },
   });
   const tools = serviceRegistry.tools;
   const other = mirrorAgent('other-readiness-test');
@@ -7787,7 +7807,8 @@ try {
       || !tools.has('web_search', other)
       || tools.has('web_search', announced)
       || (await tools.resolveRoute(announced, { provider: 'ready-route' })).length !== 0
-      || !tools.has('web_search', announced)) {
+      || !tools.has('web_search', announced)
+      || agents.currentInitiator() !== undefined) {
     throw new Error('conditional tools must follow each agent’s selected route');
   }
   removeSearch();
