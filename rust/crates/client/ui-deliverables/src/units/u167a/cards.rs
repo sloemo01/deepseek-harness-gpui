@@ -3,9 +3,10 @@
 use std::{rc::Rc, time::Duration};
 
 use crate::units::u167a::foundation::{
-    ActiveTheme, Locale,
+    ActiveTheme, FocusRing, InputModality, Locale,
     gpui::{
-        AnyElement, App, Context, Entity, Render, SharedString, Timer, Window, div, prelude::*, px,
+        AnyElement, App, Context, Entity, FocusHandle, KeyDownEvent, MouseButton, Render,
+        SharedString, Timer, Window, div, prelude::*, px,
     },
     icon,
 };
@@ -31,6 +32,17 @@ pub type OpenPreview = Rc<dyn Fn(String, &mut Window, &mut App)>;
 pub type ReloadPresentedHost = Rc<dyn Fn(&mut Window, &mut App)>;
 pub type RenderFileActions =
     Rc<dyn Fn(super::review::FileActionOwner, &mut Window, &mut App) -> AnyElement>;
+/// Native adapter for the oracle file context-menu trigger. The point is the
+/// pointer's window coordinate; keyboard-triggered menus are the integration's
+/// responsibility because GPUI has no DOM contextmenu event.
+pub type OpenFileContextMenu = Rc<
+    dyn Fn(
+        String,
+        crate::units::u167a::foundation::gpui::Point<crate::units::u167a::foundation::gpui::Pixels>,
+        &mut Window,
+        &mut App,
+    ),
+>;
 
 /// Compact product tooltip matching the shared primitive surface.
 pub struct TextTooltip(pub SharedString);
@@ -50,340 +62,31 @@ impl Render for TextTooltip {
     }
 }
 
-/// Detailed code/configuration categories, transcribed from
-/// `ui-primitives/src/code-file-types.ts`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CodeFileType {
-    Angular,
-    C,
-    Clojure,
-    Cmake,
-    Cpp,
-    Csharp,
-    Css,
-    Dart,
-    Docker,
-    Elixir,
-    Env,
-    Erlang,
-    Flutter,
-    Git,
-    Go,
-    Graphql,
-    Haskell,
-    Ini,
-    Java,
-    Javascript,
-    Json,
-    Kotlin,
-    Lua,
-    Makefile,
-    Node,
-    ObjectiveC,
-    Perl,
-    Php,
-    Powershell,
-    Protobuf,
-    Python,
-    R,
-    React,
-    Ruby,
-    Rust,
-    Scala,
-    Shell,
-    Solidity,
-    Sql,
-    Svelte,
-    Swift,
-    Toml,
-    Typescript,
-    Vue,
-    Wasm,
-    Xml,
-    Yaml,
-    Zig,
-}
+pub use dsh_client_ui_primitives::units::u129a::{CodeFileType, FileType};
+use dsh_client_ui_primitives::units::u129a::{
+    FileTypeIcon, classify_file_type as classify_primitive_file_type,
+};
 
-/// File categories with distinct oracle glyphs. `Detailed` is the full-color
-/// square code-icon set; the other variants use the traditional file/folder artwork.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FileType {
-    Detailed(CodeFileType),
-    Code,
-    Excel,
-    Folder,
-    Html,
-    Image,
-    Markdown,
-    Other,
-    Pdf,
-    Ppt,
-    Video,
-    Word,
-}
-
-fn classify_code_file_type(name: &str, extension: &str) -> Option<CodeFileType> {
-    if let Some(kind) = match name {
-        ".bash_profile" | ".bashrc" | ".profile" | ".zprofile" | ".zshrc" => {
-            Some(CodeFileType::Shell)
-        }
-        ".env" => Some(CodeFileType::Env),
-        ".gitattributes" | ".gitconfig" | ".gitignore" | ".gitmodules" | ".mailmap"
-        | "commit_editmsg" => Some(CodeFileType::Git),
-        "bsdmakefile" | "gnumakefile" | "makefile" => Some(CodeFileType::Makefile),
-        "cmakelists.txt" => Some(CodeFileType::Cmake),
-        "compose.yaml"
-        | "compose.yml"
-        | "docker-compose.yaml"
-        | "docker-compose.yml"
-        | "dockerfile" => Some(CodeFileType::Docker),
-        "gemfile" | "guardfile" | "podfile" | "rakefile" => Some(CodeFileType::Ruby),
-        "npm-shrinkwrap.json" | "package-lock.json" | "package.json" => Some(CodeFileType::Node),
-        _ => None,
-    } {
-        return Some(kind);
-    }
-    if name.starts_with("dockerfile.") {
-        return Some(CodeFileType::Docker);
-    }
-    if name.starts_with(".env.") {
-        return Some(CodeFileType::Env);
-    }
-    for (suffix, kind) in [
-        (".component.ts", CodeFileType::Angular),
-        (".component.html", CodeFileType::Angular),
-        (".directive.ts", CodeFileType::Angular),
-        (".service.ts", CodeFileType::Angular),
-        (".module.ts", CodeFileType::Angular),
-        (".pipe.ts", CodeFileType::Angular),
-        (".guard.ts", CodeFileType::Angular),
-        (".interceptor.ts", CodeFileType::Angular),
-        (".dockerfile", CodeFileType::Docker),
-    ] {
-        if name.ends_with(suffix) {
-            return Some(kind);
-        }
-    }
-    match extension {
-        "bash" | "csh" | "fish" | "ksh" | "sh" | "tcsh" | "zsh" => Some(CodeFileType::Shell),
-        "c" | "h" => Some(CodeFileType::C),
-        "c++" | "cc" | "cpp" | "cxx" | "h++" | "hh" | "hpp" | "hxx" | "ipp" | "tpp" => {
-            Some(CodeFileType::Cpp)
-        }
-        "cfg" | "ini" => Some(CodeFileType::Ini),
-        "cjs" | "es6" | "js" | "mjs" => Some(CodeFileType::Javascript),
-        "clj" | "cljc" | "cljs" | "edn" => Some(CodeFileType::Clojure),
-        "cmake" => Some(CodeFileType::Cmake),
-        "cs" | "csx" => Some(CodeFileType::Csharp),
-        "css" => Some(CodeFileType::Css),
-        "cts" | "mts" | "ts" => Some(CodeFileType::Typescript),
-        "dart" => Some(CodeFileType::Dart),
-        "dtd" | "plist" | "xml" | "xsd" | "xsl" | "xslt" => Some(CodeFileType::Xml),
-        "env" => Some(CodeFileType::Env),
-        "erl" | "escript" | "hrl" => Some(CodeFileType::Erlang),
-        "ex" | "exs" => Some(CodeFileType::Elixir),
-        "gemspec" | "rake" | "rb" => Some(CodeFileType::Ruby),
-        "go" => Some(CodeFileType::Go),
-        "gql" | "graphql" => Some(CodeFileType::Graphql),
-        "hs" | "lhs" => Some(CodeFileType::Haskell),
-        "java" => Some(CodeFileType::Java),
-        "json" | "json5" | "jsonc" => Some(CodeFileType::Json),
-        "jsx" | "tsx" => Some(CodeFileType::React),
-        "kt" | "kts" => Some(CodeFileType::Kotlin),
-        "lua" => Some(CodeFileType::Lua),
-        "m" | "mm" | "pch" => Some(CodeFileType::ObjectiveC),
-        "mak" | "mk" => Some(CodeFileType::Makefile),
-        "node" => Some(CodeFileType::Node),
-        "php" | "php3" | "php4" | "php5" | "phps" | "phtml" => Some(CodeFileType::Php),
-        "pl" | "pm" | "pod" | "t" => Some(CodeFileType::Perl),
-        "proto" => Some(CodeFileType::Protobuf),
-        "ps1" | "psd1" | "psm1" => Some(CodeFileType::Powershell),
-        "py" | "pyi" | "pyw" | "pyx" => Some(CodeFileType::Python),
-        "r" | "rmd" => Some(CodeFileType::R),
-        "rs" => Some(CodeFileType::Rust),
-        "sc" | "scala" => Some(CodeFileType::Scala),
-        "sol" => Some(CodeFileType::Solidity),
-        "sql" => Some(CodeFileType::Sql),
-        "svelte" => Some(CodeFileType::Svelte),
-        "swift" => Some(CodeFileType::Swift),
-        "toml" => Some(CodeFileType::Toml),
-        "vue" => Some(CodeFileType::Vue),
-        "wasm" | "wast" | "wat" => Some(CodeFileType::Wasm),
-        "yaml" | "yml" => Some(CodeFileType::Yaml),
-        "zig" => Some(CodeFileType::Zig),
-        _ => None,
-    }
-}
-
-/// Exact path classification order of the oracle: detailed code filenames,
-/// prefixes, suffixes, and extensions first; then traditional document/media rules.
+/// Exact path classification of the oracle `FileTypeIcon`: detailed code
+/// filename/prefix/suffix/extension rules precede the traditional document
+/// types. The optional project-file context is absent here exactly as in the
+/// oracle delivery and changed-file call sites.
 pub fn classify_file_type(path: &str) -> FileType {
-    let name = basename(path).to_ascii_lowercase();
-    let extension = file_extension(&name).to_ascii_lowercase();
-    if let Some(kind) = classify_code_file_type(&name, &extension) {
-        return FileType::Detailed(kind);
-    }
-    if matches!(name.as_str(), "changelog" | "contributing" | "readme") {
-        return FileType::Markdown;
-    }
-    match extension.as_str() {
-        "scss" | "sass" | "less" | "astro" | "bat" | "cmd" => FileType::Code,
-        "csv" | "tsv" | "xls" | "xlsx" | "xlsm" | "xlsb" | "xlt" | "xltx" | "xltm" | "ods"
-        | "ots" | "fods" | "numbers" => FileType::Excel,
-        "html" | "htm" => FileType::Html,
-        "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" | "avif" | "bmp" | "ico" | "tif"
-        | "tiff" | "heic" | "heif" => FileType::Image,
-        "md" | "mdx" | "markdown" => FileType::Markdown,
-        "pdf" => FileType::Pdf,
-        "ppt" | "pptx" | "key" => FileType::Ppt,
-        "mp4" | "mov" | "m4v" | "webm" | "mkv" | "avi" | "mpg" | "mpeg" => FileType::Video,
-        "doc" | "docx" | "rtf" | "odt" | "pages" => FileType::Word,
-        _ => FileType::Other,
-    }
-}
-
-fn detailed_file_color(kind: CodeFileType) -> crate::units::u167a::foundation::gpui::Rgba {
-    use crate::units::u167a::foundation::gpui::rgb;
-    match kind {
-        CodeFileType::Angular => rgb(0xdd0031),
-        CodeFileType::C | CodeFileType::Cmake => rgb(0x659ad2),
-        CodeFileType::Clojure => rgb(0x63b132),
-        CodeFileType::Cpp => rgb(0x00599c),
-        CodeFileType::Csharp => rgb(0x68217a),
-        CodeFileType::Css => rgb(0x1572b6),
-        CodeFileType::Dart | CodeFileType::Flutter => rgb(0x0175c2),
-        CodeFileType::Docker => rgb(0x1d63ed),
-        CodeFileType::Elixir => rgb(0x6e4a7e),
-        CodeFileType::Env | CodeFileType::Ini | CodeFileType::Makefile => rgb(0x6d8086),
-        CodeFileType::Erlang => rgb(0xa90533),
-        CodeFileType::Git => rgb(0xf03c2e),
-        CodeFileType::Go => rgb(0x00add8),
-        CodeFileType::Graphql => rgb(0xe535ab),
-        CodeFileType::Haskell => rgb(0x5e5086),
-        CodeFileType::Java => rgb(0xea2d2e),
-        CodeFileType::Javascript | CodeFileType::Node => rgb(0xf7df1e),
-        CodeFileType::Json => rgb(0x8bc07c),
-        CodeFileType::Kotlin => rgb(0x7f52ff),
-        CodeFileType::Lua => rgb(0x000080),
-        CodeFileType::ObjectiveC => rgb(0x438eff),
-        CodeFileType::Perl => rgb(0x004065),
-        CodeFileType::Php => rgb(0x777bb4),
-        CodeFileType::Powershell => rgb(0x5391fe),
-        CodeFileType::Protobuf => rgb(0x4285f4),
-        CodeFileType::Python => rgb(0x3776ab),
-        CodeFileType::R => rgb(0x276dc3),
-        CodeFileType::React => rgb(0x00d8ff),
-        CodeFileType::Ruby => rgb(0xcc342d),
-        CodeFileType::Rust => rgb(0x2b2b2b),
-        CodeFileType::Scala => rgb(0xdc322f),
-        CodeFileType::Shell => rgb(0x303642),
-        CodeFileType::Solidity => rgb(0x363636),
-        CodeFileType::Sql => rgb(0x336791),
-        CodeFileType::Svelte => rgb(0xff3e00),
-        CodeFileType::Swift => rgb(0xf05138),
-        CodeFileType::Toml => rgb(0x9c4121),
-        CodeFileType::Typescript => rgb(0x007acc),
-        CodeFileType::Vue => rgb(0x41b883),
-        CodeFileType::Wasm => rgb(0x654ff0),
-        CodeFileType::Xml => rgb(0x005fad),
-        CodeFileType::Yaml => rgb(0xcb171e),
-        CodeFileType::Zig => rgb(0xe18a00),
-    }
-}
-
-fn detailed_file_label(kind: CodeFileType) -> &'static str {
-    match kind {
-        CodeFileType::Angular => "A",
-        CodeFileType::C => "C",
-        CodeFileType::Clojure => "Cj",
-        CodeFileType::Cmake => "CM",
-        CodeFileType::Cpp => "C++",
-        CodeFileType::Csharp => "C#",
-        CodeFileType::Css => "CSS",
-        CodeFileType::Dart => "D",
-        CodeFileType::Docker => "Dk",
-        CodeFileType::Elixir => "Ex",
-        CodeFileType::Env => "ENV",
-        CodeFileType::Erlang => "Er",
-        CodeFileType::Flutter => "Fl",
-        CodeFileType::Git => "Git",
-        CodeFileType::Go => "Go",
-        CodeFileType::Graphql => "GQ",
-        CodeFileType::Haskell => "Hs",
-        CodeFileType::Ini => "INI",
-        CodeFileType::Java => "J",
-        CodeFileType::Javascript => "JS",
-        CodeFileType::Json => "{}",
-        CodeFileType::Kotlin => "Kt",
-        CodeFileType::Lua => "Lua",
-        CodeFileType::Makefile => "Mk",
-        CodeFileType::Node => "N",
-        CodeFileType::ObjectiveC => "OC",
-        CodeFileType::Perl => "Pl",
-        CodeFileType::Php => "PHP",
-        CodeFileType::Powershell => "PS",
-        CodeFileType::Protobuf => "Pb",
-        CodeFileType::Python => "Py",
-        CodeFileType::R => "R",
-        CodeFileType::React => "⚛",
-        CodeFileType::Ruby => "Rb",
-        CodeFileType::Rust => "Rs",
-        CodeFileType::Scala => "Sc",
-        CodeFileType::Shell => "$",
-        CodeFileType::Solidity => "Sol",
-        CodeFileType::Sql => "SQL",
-        CodeFileType::Svelte => "Sv",
-        CodeFileType::Swift => "Sw",
-        CodeFileType::Toml => "T",
-        CodeFileType::Typescript => "TS",
-        CodeFileType::Vue => "V",
-        CodeFileType::Wasm => "Wa",
-        CodeFileType::Xml => "XML",
-        CodeFileType::Yaml => "Y",
-        CodeFileType::Zig => "Zig",
-    }
-}
-
-fn file_type_color(kind: FileType, cx: &App) -> crate::units::u167a::foundation::gpui::Rgba {
-    let p = cx.theme().palette;
-    match kind {
-        FileType::Detailed(kind) => detailed_file_color(kind),
-        FileType::Code | FileType::Html | FileType::Markdown => p.static_deepseek_500,
-        FileType::Excel => p.static_green_500,
-        FileType::Folder => p.static_amber_400,
-        FileType::Image | FileType::Video => crate::units::u167a::foundation::gpui::rgb(0x8b76f6),
-        FileType::Pdf => p.static_red_600,
-        FileType::Ppt => p.static_amber_500,
-        FileType::Word => p.static_deepseek_450,
-        FileType::Other => p.static_neutral_bluish_300,
-    }
+    classify_primitive_file_type(path, None)
 }
 
 fn file_type_icon(path: &str, size: f32, cx: &App) -> AnyElement {
-    let kind = classify_file_type(path);
-    let color = file_type_color(kind, cx);
-    if let FileType::Detailed(detailed) = kind {
-        return div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .size(px(size))
-            .rounded(px(size * 4.0 / 20.0))
-            .bg(color)
-            .text_color(crate::units::u167a::foundation::gpui::rgb(0xffffff))
-            .font_weight(crate::units::u167a::foundation::gpui::FontWeight::BOLD)
-            .text_size(px(size * 0.34))
-            .line_height(px(size * 0.5))
-            .child(detailed_file_label(detailed))
-            .into_any_element();
-    }
-    let glyph = match kind {
-        FileType::Code | FileType::Html | FileType::Markdown => "code-outline",
-        FileType::Folder => "folder-close",
-        _ => "deliver-doc",
-    };
-    icon(glyph).size(size).color(color).into_any_element()
+    FileTypeIcon::path(path)
+        .size(size)
+        .render(cx)
+        .into_any_element()
+}
+
+fn exact_file_type_kind_icon(kind: FileType, size: f32, cx: &App) -> AnyElement {
+    FileTypeIcon::kind(kind)
+        .size(size)
+        .render(cx)
+        .into_any_element()
 }
 
 fn count_pair(added: i64, deleted: i64, locale: Locale, cx: &App) -> AnyElement {
@@ -436,9 +139,12 @@ pub struct ChangedFilesCard {
     expanded: bool,
     preview_index: Option<usize>,
     preview_generation: u64,
+    close_generation: u64,
+    preview_inside: bool,
     preview_entity: Option<Entity<FileDiffView>>,
     preview_entity_index: Option<usize>,
     header_hovered: bool,
+    focus_handles: std::collections::HashMap<String, FocusHandle>,
     open_review: OpenReview,
     load_diff: LoadChangesDiff,
     diff_state: DiffStateAt,
@@ -462,14 +168,24 @@ impl ChangedFilesCard {
             expanded: false,
             preview_index: None,
             preview_generation: 0,
+            close_generation: 0,
+            preview_inside: false,
             preview_entity: None,
             preview_entity_index: None,
             header_hovered: false,
+            focus_handles: std::collections::HashMap::new(),
             open_review,
             load_diff,
             diff_state,
             highlighter,
         }
+    }
+
+    fn focus_handle(&mut self, key: String, cx: &mut Context<Self>) -> FocusHandle {
+        self.focus_handles
+            .entry(key)
+            .or_insert_with(|| cx.focus_handle())
+            .clone()
     }
 
     fn arm_preview(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -492,9 +208,38 @@ impl ChangedFilesCard {
 
     fn cancel_preview(&mut self, cx: &mut Context<Self>) {
         self.preview_generation = self.preview_generation.wrapping_add(1);
+        self.close_generation = self.close_generation.wrapping_add(1);
+        self.preview_inside = false;
         if self.preview_index.take().is_some() {
             cx.notify();
         }
+    }
+
+    /// The oracle closes on pointer leave only after a 100 ms grace period, so
+    /// the short gap between a row/header and the absolutely positioned card
+    /// does not make the preview unreachable.
+    fn schedule_close_preview(&mut self, cx: &mut Context<Self>) {
+        self.close_generation = self.close_generation.wrapping_add(1);
+        let generation = self.close_generation;
+        cx.spawn(async move |this, cx| {
+            Timer::after(Duration::from_millis(100)).await;
+            let _ = this.update(cx, |card, cx| {
+                if card.close_generation == generation && !card.preview_inside {
+                    card.cancel_preview(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn retain_preview(&mut self) {
+        self.preview_inside = true;
+        self.close_generation = self.close_generation.wrapping_add(1);
+    }
+
+    fn leave_preview(&mut self, cx: &mut Context<Self>) {
+        self.preview_inside = false;
+        self.schedule_close_preview(cx);
     }
 
     fn set_header_hovered(&mut self, hovered: bool, cx: &mut Context<Self>) {
@@ -506,11 +251,23 @@ impl ChangedFilesCard {
 }
 
 impl Render for ChangedFilesCard {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
         let ty = theme.typography.clone();
         let locale = self.locale;
+        let file_count = self.summary.files.len();
+        let foldable_count = file_count > COLLAPSED_ROWS;
+        let visible_row_count = if foldable_count && !self.expanded {
+            COLLAPSED_ROWS.min(file_count)
+        } else {
+            file_count
+        };
+        let header_focus = self.focus_handle("header".into(), cx);
+        let row_focuses = (0..visible_row_count)
+            .map(|index| self.focus_handle(format!("row-{index}"), cx))
+            .collect::<Vec<_>>();
+        let toggle_focus = foldable_count.then(|| self.focus_handle("toggle".into(), cx));
         let single = (self.summary.total == 1)
             .then(|| self.summary.files.first())
             .flatten();
@@ -538,6 +295,9 @@ impl Render for ChangedFilesCard {
             |file| file_counts(file, locale, cx),
         );
         let open_review = self.open_review.clone();
+        let header_keyboard_focused = header_focus.is_focused(window)
+            && InputModality::current(cx) == InputModality::Keyboard;
+        let key_open_review = open_review.clone();
         let mut header = div()
             .id("changed-files-header")
             .flex()
@@ -550,6 +310,9 @@ impl Render for ChangedFilesCard {
             .py(px(8.0))
             .bg(p.alias_card_fill)
             .cursor_pointer()
+            .track_focus(&header_focus)
+            .tab_index(0)
+            .focus_ring(cx)
             .hover(move |s| s.bg(p.alias_card_fill_hover))
             .child(
                 div()
@@ -566,10 +329,7 @@ impl Render for ChangedFilesCard {
                         file_type_icon(&single.expect("single checked").path, 20.0, cx)
                             .into_any_element()
                     } else {
-                        icon("code-outline")
-                            .size(20.0)
-                            .color(p.alias_brand_primary)
-                            .into_any_element()
+                        exact_file_type_kind_icon(FileType::Code, 20.0, cx)
                     }),
             )
             .child(
@@ -594,7 +354,7 @@ impl Render for ChangedFilesCard {
                             .line_height(px(16.0))
                             .font_family(ty.code_family.clone())
                             .text_color(p.alias_label_tertiary)
-                            .child(if self.header_hovered {
+                            .child(if self.header_hovered || header_keyboard_focused {
                                 div()
                                     .child(locales::message(locale, "presented.preview"))
                                     .into_any_element()
@@ -603,15 +363,23 @@ impl Render for ChangedFilesCard {
                             }),
                     ),
             )
-            .on_click(move |_, window, cx| open_review(0, window, cx));
+            .on_click(move |_, window, cx| open_review(0, window, cx))
+            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    key_open_review(0, window, cx);
+                }
+            });
         let single_header = single.is_some();
         header = header.on_hover(cx.listener(move |this, over: &bool, window, cx| {
             this.set_header_hovered(*over, cx);
             if single_header {
                 if *over {
+                    this.preview_inside = false;
                     this.arm_preview(0, cx);
                 } else {
-                    this.cancel_preview(cx);
+                    this.schedule_close_preview(cx);
                 }
             }
             let _ = window;
@@ -642,6 +410,8 @@ impl Render for ChangedFilesCard {
                 .border_color(p.alias_border_l2);
             for (index, file) in rows.iter().enumerate() {
                 let open_review = self.open_review.clone();
+                let row_focus = row_focuses[index].clone();
+                let key_open_review = open_review.clone();
                 list = list.child(
                     div()
                         .id(("changed-file-row", index))
@@ -660,6 +430,9 @@ impl Render for ChangedFilesCard {
                         .font_family(ty.code_family.clone())
                         .text_color(p.alias_label_tertiary)
                         .cursor_pointer()
+                        .track_focus(&row_focus)
+                        .tab_index(0)
+                        .focus_ring(cx)
                         .hover(move |s| s.bg(p.alias_interactive_bg_hover))
                         .child(
                             div()
@@ -671,11 +444,19 @@ impl Render for ChangedFilesCard {
                         )
                         .child(file_counts(file, locale, cx))
                         .on_click(move |_, window, cx| open_review(index, window, cx))
+                        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                            if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                                window.prevent_default();
+                                cx.stop_propagation();
+                                key_open_review(index, window, cx);
+                            }
+                        })
                         .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                             if *over {
+                                this.preview_inside = false;
                                 this.arm_preview(index, cx);
                             } else {
-                                this.cancel_preview(cx);
+                                this.schedule_close_preview(cx);
                             }
                         })),
                 );
@@ -684,6 +465,7 @@ impl Render for ChangedFilesCard {
         }
         if foldable {
             let expanded = self.expanded;
+            let toggle_focus = toggle_focus.expect("foldable toggle focus initialized");
             card = card.child(
                 div()
                     .id("changed-files-toggle")
@@ -698,6 +480,9 @@ impl Render for ChangedFilesCard {
                     .line_height(px(18.0))
                     .text_color(p.alias_label_tertiary)
                     .cursor_pointer()
+                    .track_focus(&toggle_focus)
+                    .tab_index(0)
+                    .focus_ring(cx)
                     .hover(move |s| s.bg(p.alias_interactive_bg_hover))
                     .child(if expanded {
                         locales::message(locale, "changes.collapse").to_owned()
@@ -719,6 +504,14 @@ impl Render for ChangedFilesCard {
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.expanded = !this.expanded;
                         cx.notify();
+                    }))
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                            window.prevent_default();
+                            cx.stop_propagation();
+                            this.expanded = !this.expanded;
+                            cx.notify();
+                        }
                     })),
             );
         }
@@ -789,8 +582,10 @@ impl Render for ChangedFilesCard {
                 )
                 .child(preview_entity);
             preview = preview.on_hover(cx.listener(|this, over: &bool, _, cx| {
-                if !*over {
-                    this.cancel_preview(cx);
+                if *over {
+                    this.retain_preview();
+                } else {
+                    this.leave_preview(cx);
                 }
             }));
             card =
@@ -840,10 +635,14 @@ pub struct DeliveredFilesCard {
     pub phases: std::collections::HashMap<String, PresentedOpenPhase>,
     pub locale: Locale,
     expanded: bool,
+    narrow: bool,
     hovered_file: Option<(i64, i64)>,
+    focus_handles: std::collections::HashMap<(i64, i64), FocusHandle>,
+    toggle_focus: Option<FocusHandle>,
     open_preview: OpenPreview,
     reload_host: Option<ReloadPresentedHost>,
     render_actions: Option<RenderFileActions>,
+    context_menu: Option<OpenFileContextMenu>,
 }
 
 impl DeliveredFilesCard {
@@ -865,15 +664,24 @@ impl DeliveredFilesCard {
             phases,
             locale,
             expanded: false,
+            narrow: false,
             hovered_file: None,
+            focus_handles: std::collections::HashMap::new(),
+            toggle_focus: None,
             open_preview,
             reload_host: None,
             render_actions,
+            context_menu: None,
         }
     }
 
     pub fn with_reload_host(mut self, reload: Option<ReloadPresentedHost>) -> Self {
         self.reload_host = reload;
+        self
+    }
+
+    pub fn with_context_menu(mut self, open: Option<OpenFileContextMenu>) -> Self {
+        self.context_menu = open;
         self
     }
 }
@@ -884,13 +692,40 @@ impl Render for DeliveredFilesCard {
         let p = theme.palette;
         let ty = theme.typography.clone();
         let locale = self.locale;
+        let weak = cx.weak_entity();
+        let width_probe = div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .h(px(1.0))
+            .opacity(0.0)
+            .on_children_prepainted(move |bounds, window, cx| {
+                let Some(bounds) = bounds.first().copied() else {
+                    return;
+                };
+                let weak = weak.clone();
+                window.defer(cx, move |_, cx| {
+                    let _ = weak.update(cx, |card, cx| {
+                        let width: f32 = bounds.size.width.into();
+                        let narrow = width <= 620.0;
+                        if card.narrow != narrow {
+                            card.narrow = narrow;
+                            cx.notify();
+                        }
+                    });
+                });
+            })
+            .child(div().size_full());
         let mut root = div()
+            .relative()
             .flex()
             .flex_col()
             .gap(px(16.0))
+            .w_full()
             .min_w_0()
             .mt(px(4.0))
-            .font_family(ty.text_family.clone());
+            .font_family(ty.text_family.clone())
+            .child(width_probe);
         if matches!(self.host, PresentedHostState::Error) {
             root = root.child(
                 div()
@@ -905,11 +740,16 @@ impl Render for DeliveredFilesCard {
                         row.child(
                             div()
                                 .id("presented-host-retry")
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .h(px(28.0))
                                 .px(px(10.0))
-                                .py(px(3.0))
                                 .rounded(px(8.0))
-                                .bg(p.alias_interactive_bg_hover)
+                                .text_size(px(12.0))
+                                .line_height(px(18.0))
                                 .cursor_pointer()
+                                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                                 .child(locales::message(locale, "presented.retry"))
                                 .on_click(move |_, window, cx| reload(window, cx)),
                         )
@@ -932,7 +772,11 @@ impl Render for DeliveredFilesCard {
         };
         let mut grid = div()
             .grid()
-            .grid_cols(if self.files.len() == 1 { 1 } else { 2 })
+            .grid_cols(if self.files.len() == 1 || self.narrow {
+                1
+            } else {
+                2
+            })
             .gap(px(10.0))
             .min_w_0();
         for file in files {
@@ -1001,6 +845,16 @@ impl Render for DeliveredFilesCard {
                 status
             };
             let file_key = (file.seq, file.index);
+            if !self.focus_handles.contains_key(&file_key) {
+                self.focus_handles.insert(file_key, cx.focus_handle());
+            }
+            let focus_handle = self
+                .focus_handles
+                .get(&file_key)
+                .expect("file focus handle initialized")
+                .clone();
+            let key_open_preview = open_preview.clone();
+            let key_preview_path = file.path.clone();
             let card = div()
                 .id(("presented-file", (file.seq * 1_000_000 + file.index) as u64))
                 .relative()
@@ -1017,6 +871,9 @@ impl Render for DeliveredFilesCard {
                 .rounded(px(16.0))
                 .bg(p.alias_card_fill)
                 .cursor_pointer()
+                .track_focus(&focus_handle)
+                .tab_index(0)
+                .focus_ring(cx)
                 .hover(move |s| s.bg(p.alias_card_fill_hover))
                 .child(
                     div()
@@ -1066,7 +923,13 @@ impl Render for DeliveredFilesCard {
                                 ),
                         )
                         .when_some(actions_el, |body, actions| {
-                            body.child(div().flex_none().child(actions))
+                            body.child(
+                                div()
+                                    .id(("presented-actions", (file.seq * 1_000_000 + file.index) as u64))
+                                    .flex_none()
+                                    .on_click(|_, _, cx| cx.stop_propagation())
+                                    .child(actions),
+                            )
                         }),
                 )
                 .on_hover(cx.listener(move |this, over: &bool, _, cx| {
@@ -1076,7 +939,23 @@ impl Render for DeliveredFilesCard {
                         cx.notify();
                     }
                 }))
-                .on_click(move |_, window, cx| open_preview(preview_path.clone(), window, cx));
+                .on_click(move |_, window, cx| open_preview(preview_path.clone(), window, cx))
+                .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        window.prevent_default();
+                        cx.stop_propagation();
+                        key_open_preview(key_preview_path.clone(), window, cx);
+                    }
+                });
+            let card = if let Some(open_menu) = self.context_menu.clone() {
+                let menu_path = file.path.clone();
+                card.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                    cx.stop_propagation();
+                    open_menu(menu_path.clone(), event.position, window, cx);
+                })
+            } else {
+                card
+            };
             let tooltip_path: SharedString = resolved.clone().into();
             let card =
                 card.tooltip(move |_, cx| cx.new(|_| TextTooltip(tooltip_path.clone())).into());
@@ -1085,6 +964,10 @@ impl Render for DeliveredFilesCard {
         root = root.child(grid);
         if collapsible {
             let expanded = self.expanded;
+            if self.toggle_focus.is_none() {
+                self.toggle_focus = Some(cx.focus_handle());
+            }
+            let toggle_focus = self.toggle_focus.clone().expect("toggle focus initialized");
             root = root.child(
                 div()
                     .id("presented-toggle")
@@ -1099,6 +982,9 @@ impl Render for DeliveredFilesCard {
                     .line_height(px(18.0))
                     .text_color(p.alias_label_tertiary)
                     .cursor_pointer()
+                    .track_focus(&toggle_focus)
+                    .tab_index(0)
+                    .focus_ring(cx)
                     .hover(move |s| s.bg(p.alias_interactive_bg_hover))
                     .child(if expanded {
                         locales::message(locale, "presented.collapse").to_owned()
@@ -1120,6 +1006,14 @@ impl Render for DeliveredFilesCard {
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.expanded = !this.expanded;
                         cx.notify();
+                    }))
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                            window.prevent_default();
+                            cx.stop_propagation();
+                            this.expanded = !this.expanded;
+                            cx.notify();
+                        }
                     })),
             );
         }
