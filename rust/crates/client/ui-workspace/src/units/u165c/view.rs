@@ -3131,6 +3131,36 @@ impl Focusable for WorkspaceBrowser {
     }
 }
 
+fn account_keys_to_retain(snapshot: &BrowserSnapshot) -> Option<Vec<String>> {
+    if !snapshot.workspace_phase_ready {
+        return None;
+    }
+    let active = |key: &String| {
+        key == UNGROUPED_KEY
+            || key == FLAT_SESSION_ORDER_KEY
+            || snapshot
+                .workspaces
+                .iter()
+                .any(|workspace| &workspace.workspace_id == key)
+    };
+    let has_stale_keys = snapshot
+        .group_expansion
+        .keys()
+        .chain(snapshot.session_order_by_account.keys())
+        .any(|key| !active(key));
+    has_stale_keys.then(|| {
+        [UNGROUPED_KEY.to_owned(), FLAT_SESSION_ORDER_KEY.to_owned()]
+            .into_iter()
+            .chain(
+                snapshot
+                    .workspaces
+                    .iter()
+                    .map(|workspace| workspace.workspace_id.clone()),
+            )
+            .collect()
+    })
+}
+
 impl Render for WorkspaceBrowser {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // State commits the web component performs during render/effects.
@@ -3167,15 +3197,7 @@ impl Render for WorkspaceBrowser {
                 }
             }
         }
-        // Retain the rendered account keys once the workspace stream is ready.
-        if self.snapshot.workspace_phase_ready {
-            let mut keys = vec![UNGROUPED_KEY.to_owned(), FLAT_SESSION_ORDER_KEY.to_owned()];
-            keys.extend(
-                self.snapshot
-                    .workspaces
-                    .iter()
-                    .map(|workspace| workspace.workspace_id.clone()),
-            );
+        if let Some(keys) = account_keys_to_retain(&self.snapshot) {
             cx.emit(WorkspaceBrowserEvent::RetainAccountKeys(keys));
         }
         // Auto-expand the current session's group once unless explicitly set.
@@ -3381,6 +3403,23 @@ mod tests {
 
     fn copy() -> WorkspaceCopy {
         workspace_copy(Locale::En)
+    }
+
+    #[test]
+    fn account_retention_only_emits_for_stale_keys_after_the_baseline() {
+        let mut snapshot = BrowserSnapshot {
+            group_expansion: HashMap::from([("stale".into(), true)]),
+            ..BrowserSnapshot::default()
+        };
+        assert_eq!(account_keys_to_retain(&snapshot), None);
+        snapshot.workspace_phase_ready = true;
+        let retained = vec![UNGROUPED_KEY.to_owned(), FLAT_SESSION_ORDER_KEY.to_owned()];
+        assert_eq!(account_keys_to_retain(&snapshot), Some(retained.clone()));
+        snapshot.group_expansion = HashMap::from([(UNGROUPED_KEY.into(), true)]);
+        snapshot.session_order_by_account = HashMap::from([("stale".into(), vec![])]);
+        assert_eq!(account_keys_to_retain(&snapshot), Some(retained));
+        snapshot.session_order_by_account = HashMap::from([(FLAT_SESSION_ORDER_KEY.into(), vec![])]);
+        assert_eq!(account_keys_to_retain(&snapshot), None);
     }
 
     #[test]
