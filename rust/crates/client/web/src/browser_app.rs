@@ -1639,6 +1639,14 @@ fn detect_locale() -> String {
         .unwrap_or_else(|| "en".to_owned())
 }
 
+fn browser_time_zone() -> Option<String> {
+    let formatter = js_sys::Intl::DateTimeFormat::new(&js_sys::Array::new(), &js_sys::Object::new());
+    js_sys::Reflect::get(&formatter.resolved_options(), &"timeZone".into())
+        .ok()
+        .and_then(|zone| zone.as_string())
+        .filter(|zone| !zone.is_empty())
+}
+
 fn settings_copy(locale: &str, namespace: &str, key: &str) -> String {
     copy_value(locale, &format!("{namespace}:{key}"))
 }
@@ -4395,6 +4403,7 @@ async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
         "sessionId": session_id,
         "mode": submit_mode_as_str(mode),
         "content": content,
+        "clientTimeZone": browser_time_zone(),
     });
     let result = unary_call("session/prompt", json!({"request": request})).await;
     match result {
@@ -4466,6 +4475,7 @@ async fn retry_failed_turn(state: ShellState) {
         "sessionId": session_id,
         "mode": "queue",
         "content": [],
+        "clientTimeZone": browser_time_zone(),
     });
     let result = unary_call("session/prompt", json!({"request": request})).await;
     match result {
