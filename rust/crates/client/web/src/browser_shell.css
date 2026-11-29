@@ -9074,6 +9074,11 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
   user-select: none;
 }
 .cr-file { cursor: pointer; }
+.cr-textRef {
+  display: inline-block;
+  cursor: pointer;
+  user-select: text;
+}
 .cr-chip::before {
   content: '';
   flex: none;
