@@ -14,6 +14,8 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, token, inde
 }, []));
 const successText = ("GPUI streamed answer from the keyless model.\n\n"
   + "The scrollable transcript keeps the assistant response available. ".repeat(110)).trimEnd();
+const turns = Number(args.turns ?? 10);
+assert.ok(Number.isInteger(turns) && turns >= 1 && turns <= 50, "--turns must be an integer from 1 to 50");
 const expectedPrompt = "Browser café pasted text";
 const key = "gpui-e2e-keyless";
 const profile = await mkdtemp(join(tmpdir(), "dsh-gpui-composer-"));
@@ -159,12 +161,42 @@ try {
   await page.mouse.wheel(0, 640);
   await waitFor(() => JSON.parse(window.dshGpui.report()).transcriptScrollY < 0);
   const after = await report();
+  const samples = [after];
+  for (let turn = 2; turn <= turns; turn++) {
+    const text = `Browser repetition ${turn}`;
+    await page.mouse.click(350, 680);
+    await page.keyboard.type(text);
+    await waitFor((bytes) => JSON.parse(window.dshGpui.report()).draftBytes === bytes, Buffer.byteLength(text));
+    const request = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/session/prompt");
+    await page.keyboard.press("Enter");
+    const sent = (await request).postDataJSON().payload.args.request;
+    assert.equal(sent.content[0].text, text);
+    assert.equal(sent.sessionId, (await prompt).postDataJSON().payload.args.request.sessionId);
+    await waitFor(({turn, bytes}) => {
+      const { assistantBytes, completedTurns, draftBytes } = JSON.parse(window.dshGpui.report());
+      return assistantBytes === bytes && completedTurns === turn && draftBytes === 0;
+    }, { turn, bytes: turn * Buffer.byteLength(successText) });
+    await page.evaluate(() => new Promise((resolve) => {
+      window.dshGpui.repaint();
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }));
+    samples.push(await report());
+  }
+  // Allow the first three turns to reach the allocator's high-water mark.
+  for (const sample of samples.slice(3)) {
+    assert.equal(sample.linearMemoryBytes, samples[2].linearMemoryBytes, "WASM linear memory grew after turn 3");
+  }
   assert.deepEqual(errors, []);
   if (args.screenshot) await page.screenshot({ path: args.screenshot });
   console.log(JSON.stringify({
     before,
     streaming,
     after,
+    repeatedTurns: samples.map((sample, index) => ({
+      turn: index + 1,
+      ...sample,
+      linearGrowthBytes: sample.linearMemoryBytes - (samples[index - 1] ?? before).linearMemoryBytes,
+    })),
     turnLinearMemoryGrowthBytes: after.linearMemoryBytes - before.linearMemoryBytes,
   }, null, 2));
 } finally {
