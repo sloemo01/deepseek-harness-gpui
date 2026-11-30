@@ -269,6 +269,10 @@ impl Hero {
     }
 
     fn workspace_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let menu_open = self.sessions.menu.is_some() || self.sessions.workspace_menu.is_some();
+        self.sessions
+            .list
+            .update(cx, |list, cx| list.set_plain_rows(menu_open, cx));
         let p = cx.theme().palette;
         let flat = self.sessions.view.group_by == super::sidebar_view::GroupBy::Flat;
         // Oracle WorkspaceBrowser: grouped views are empty only without
