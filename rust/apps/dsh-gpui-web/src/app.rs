@@ -52,6 +52,11 @@ mod sessions;
 mod settings;
 mod shell;
 mod shell_keys;
+mod settings_host;
+mod qr;
+mod settings_plugins;
+mod settings_remote;
+mod shortcuts_web;
 mod sidebar_view;
 mod toast;
 mod trajectory;
@@ -136,6 +141,7 @@ struct Hero {
     turn: Turn,
     sessions: Sessions,
     settings: Settings,
+    shortcuts: shortcuts_web::Shortcuts,
     panels: Panels,
     preset: Entity<AgentPresetSeatView>,
     presets: AgentPresetSeatState,
@@ -351,12 +357,14 @@ impl Hero {
         })
         .detach();
         cx.defer_in(window, |this, _, cx| this.refresh_account(cx));
+        let shortcuts = Self::new_shortcuts(window, cx);
         Self {
             account,
+            shortcuts,
             composer,
             turn: Turn::new(),
             sessions: Sessions::new(window, cx),
-            settings: Settings::new(cx),
+            settings: Settings::new(window, cx),
             panels: Panels::default(),
             preset,
             presets: AgentPresetSeatState::default(),
@@ -671,6 +679,20 @@ impl Render for Hero {
                     .with_priority(2),
                 )
             })
+            .child(
+                gpui::deferred(
+                    div().absolute().inset_0().child(self.shortcuts.view.clone()),
+                )
+                .with_priority(3),
+            )
+            .on_key_down(cx.listener(|hero, event: &gpui::KeyDownEvent, window, cx| {
+                let keystroke = &event.keystroke;
+                let primary = keystroke.modifiers.control || keystroke.modifiers.platform;
+                if primary && !keystroke.modifiers.alt && keystroke.key == "/" {
+                    cx.stop_propagation();
+                    hero.open_shortcuts(window, cx);
+                }
+            }))
             .into_any_element()
     }
 }
