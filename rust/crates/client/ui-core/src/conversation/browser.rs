@@ -152,6 +152,8 @@ pub struct TranscriptRow {
     pub detail: Option<TranscriptRowDetail>,
     pub stats: Option<TranscriptTurnStats>,
     pub seq: Option<i64>,
+    /// Session-event time in Unix milliseconds; live stream rows have none.
+    pub time: Option<i64>,
     pub streaming: bool,
 }
 
@@ -169,6 +171,7 @@ impl TranscriptRow {
             detail: None,
             stats: None,
             seq: Some(seq),
+            time: None,
             streaming: false,
         }
     }
@@ -330,7 +333,10 @@ impl TranscriptProjection {
         if event.event_type == "turn/end" {
             self.complete_turn_stats(event);
         }
-        let rows = project_event(event);
+        let mut rows = project_event(event);
+        for row in &mut rows {
+            row.time = Some(event.time);
+        }
         self.append_projected_rows(rows);
         self.enforce_memory_budget();
     }
@@ -630,6 +636,7 @@ impl TranscriptProjection {
                 detail: Some(TranscriptRowDetail::Streaming),
                 stats: None,
                 seq: None,
+                time: None,
                 streaming: true,
             });
         }

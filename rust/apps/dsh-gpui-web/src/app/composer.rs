@@ -1,19 +1,23 @@
 //! Composer submission and transcript presentation over the Host Session API.
 
 use dsh_client_ui_conversation::units::u119c::InputBarVariant;
-use dsh_client_ui_core::conversation::browser::{
-    SessionFollowFrame, TranscriptProjection, TranscriptRowContent, TranscriptRowKind,
-};
+use dsh_client_ui_core::conversation::browser::{SessionFollowFrame, TranscriptProjection};
 use dsh_ui_prelude::{ActiveTheme, Localize, locale::ns, metrics::composer as cm};
 use gpui::{
     App, Context, IntoElement, ListAlignment, ListState, ParentElement, SharedString,
     Styled, Window, div, list, prelude::*, px,
 };
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::activity::Activity;
+use super::chat::{self, ChatLine, ProjectionValues};
 use super::{Hero, column_width};
 use crate::transport::{self, Mux};
 
@@ -33,12 +37,6 @@ struct AcceptedPrompt {
     accepted: bool,
 }
 
-struct Line {
-    key: String,
-    text: SharedString,
-    kind: TranscriptRowKind,
-}
-
 pub(super) struct Turn {
     pub(super) draft: String,
     pub(super) error: Option<SharedString>,
@@ -52,11 +50,25 @@ pub(super) struct Turn {
     sending: bool,
     wait_for_end: bool,
     transcript: TranscriptProjection,
-    lines: Rc<RefCell<Vec<Line>>>,
+    lines: Rc<RefCell<Vec<ChatLine>>>,
     list: ListState,
+    /// Turn keys whose "Completed in" disclosure is open.
+    expanded: HashSet<String>,
+    /// Local thumbs state keyed by the reply row that ended the turn.
+    feedback: HashMap<String, bool>,
+    pub(super) projections: Rc<RefCell<ProjectionValues>>,
+    projections_pending: bool,
+    activity: Activity,
+    ticking: bool,
+    /// Shared row texts reused across re-derivations.
+    texts: HashMap<String, SharedString>,
 }
 
 impl Turn {
+    pub(super) fn command_of(&self, call_id: &str) -> Option<SharedString> {
+        self.activity.command_of(call_id)
+    }
+
     pub(super) fn new() -> Self {
         let list = ListState::new(0, ListAlignment::Top, px(TRANSCRIPT_OVERDRAW));
         crate::diagnostics::set_transcript_scroll(list.clone());
@@ -75,6 +87,13 @@ impl Turn {
             transcript: TranscriptProjection::default(),
             lines: Rc::default(),
             list,
+            expanded: HashSet::new(),
+            feedback: HashMap::new(),
+            projections: Rc::default(),
+            projections_pending: false,
+            activity: Activity::default(),
+            ticking: false,
+            texts: HashMap::new(),
         }
     }
 
@@ -86,45 +105,25 @@ impl Turn {
         !self.lines.borrow().is_empty()
     }
 
-    /// Mirrors visible projection rows into `lines` and invalidates only the
-    /// rows whose key or text changed, so the list re-measures those rows.
+    /// Re-derives the oracle turn layout and invalidates only the list rows
+    /// whose content changed, so the list re-measures those rows.
     fn sync_lines(&mut self) {
-        let visible = self.transcript.rows.iter().filter_map(|row| {
-            let text = match (&row.kind, &row.content) {
-                (TranscriptRowKind::User, TranscriptRowContent::UserMessage { text, .. })
-                | (TranscriptRowKind::Assistant, TranscriptRowContent::Raw(text)) => text,
-                (TranscriptRowKind::Error, TranscriptRowContent::AgentError { message }) => {
-                    message.as_ref()?
-                }
-                _ => return None,
-            };
-            Some((row, text))
-        });
+        let next = chat::derive_lines(
+            &self.transcript.rows,
+            &self.expanded,
+            &self.feedback,
+            &self.activity,
+            self.wait_for_end,
+            &mut self.texts,
+        );
         let anchor = self.list.logical_scroll_top();
         let mut lines = self.lines.borrow_mut();
         let previous_len = lines.len();
-        let mut changed = Vec::new();
-        let mut count = 0;
-        for (row, text) in visible {
-            if let Some(previous) = lines.get_mut(count) {
-                if previous.key != row.key || previous.text.as_ref() != text.as_str() {
-                    previous.key.clone_from(&row.key);
-                    previous.text = SharedString::from(text.clone());
-                    previous.kind = row.kind.clone();
-                    changed.push(count);
-                }
-            } else {
-                lines.push(Line {
-                    key: row.key.clone(),
-                    text: SharedString::from(text.clone()),
-                    kind: row.kind.clone(),
-                });
-            }
-            count += 1;
-        }
-        lines.truncate(count);
+        let kept = previous_len.min(next.len());
+        let changed: Vec<usize> = (0..kept).filter(|&ix| lines[ix] != next[ix]).collect();
+        *lines = next;
+        let count = lines.len();
         drop(lines);
-        let kept = previous_len.min(count);
         for &ix in &changed {
             self.list.splice(ix..ix + 1, 1);
         }
@@ -186,7 +185,25 @@ impl Hero {
         props.facts.cancel_denied = true;
         if self.turn.has_rows() {
             props.variant = InputBarVariant::Docked;
+            props.facts.owner_placeholder = Some(cx.t(ns::CONVERSATION, "placeholder.default"));
         }
+        let projections = self.turn.projections.clone();
+        let names = self.model_names.clone();
+        // Card inner row: the card shrinks inside the column's side insets.
+        let column = column_width(window);
+        let card = cm::card_max_width(column)
+            .min(column - 2.0 * (cm::SIDE_CLEARANCE + dsh_ui_prelude::metrics::conversation::HERO_PADDING_X));
+        let compact = card - 16.0 <= chat::PERMISSION_LABEL_MIN_ROW;
+        props.render_slot = Some(Box::new(move |slot, _, _, cx| {
+            use dsh_client_ui_conversation::units::u119c::InputBarSlot;
+            let values = projections.borrow();
+            match slot {
+                InputBarSlot::Permission => chat::permission_chip(&values, compact, cx),
+                InputBarSlot::Model => chat::model_chip(&values, &names.borrow(), cx),
+                InputBarSlot::Dock => chat::stats_pills(&values, cx),
+                _ => None,
+            }
+        }));
         self.composer
             .update(cx, |input, cx| input.update(props, cx));
         crate::diagnostics::set_draft_bytes(self.turn.draft.len());
@@ -291,6 +308,25 @@ impl Hero {
                     .or_insert_with(|| Value::String("event".into()));
             }
         }
+        match value.get("type").and_then(Value::as_str) {
+            Some("snapshot") => {
+                self.turn.activity.clear();
+                for record in value
+                    .get("records")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                {
+                    self.turn.activity.apply(record.get("event").unwrap_or(record));
+                }
+            }
+            Some("event") => {
+                if let Some(event) = value.get("event") {
+                    self.turn.activity.apply(event);
+                }
+            }
+            _ => {}
+        }
         let frame: SessionFollowFrame = match serde_json::from_value(value) {
             Ok(frame) => frame,
             Err(error) => {
@@ -305,6 +341,9 @@ impl Hero {
         let had_rows = self.turn.has_rows();
         self.turn.transcript.apply_frame(frame);
         self.turn.sync_lines();
+        if ended || opened {
+            self.refresh_projections(window, cx);
+        }
         if ended {
             self.turn.wait_for_end = false;
             crate::diagnostics::mark_turn_completed();
@@ -330,6 +369,7 @@ impl Hero {
         let generation = self.turn.submission_generation;
         self.turn.sending = true;
         self.turn.wait_for_end = true;
+        self.start_ticker(window, cx);
         let request = json!({
             "requestId": uuid::Uuid::new_v4().to_string(),
             "sessionId": session_id,
@@ -371,19 +411,222 @@ impl Hero {
         cx.notify();
     }
 
-    pub(super) fn conversation(&self, window: &Window, cx: &App) -> impl IntoElement {
+    /// Repaint once a second while a turn runs so the live elapsed label advances.
+    fn start_ticker(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.turn.ticking {
+            return;
+        }
+        self.turn.ticking = true;
+        let generation = self.turn.follow_generation;
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(1))
+                    .await;
+                let keep = this
+                    .update(cx, |this, cx| {
+                        if this.turn.follow_generation != generation || !this.turn.wait_for_end {
+                            this.turn.ticking = false;
+                            return false;
+                        }
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn refresh_projections(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(session_id) = self.turn.session.clone() else {
+            return;
+        };
+        if self.turn.projections_pending {
+            return;
+        }
+        self.turn.projections_pending = true;
+        let generation = self.turn.follow_generation;
+        cx.spawn_in(window, async move |this, cx| {
+            #[derive(Deserialize)]
+            struct Projections {
+                #[serde(default)]
+                values: ProjectionValues,
+            }
+            let result = transport::unary::<Projections>(
+                "session/projections",
+                json!({ "request": { "sessionId": session_id } }),
+            )
+            .await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.turn.follow_generation != generation {
+                    return;
+                }
+                this.turn.projections_pending = false;
+                match result {
+                    Ok(projections) => {
+                        *this.turn.projections.borrow_mut() = projections.values;
+                        this.load_model_names(window, cx);
+                        this.sync_composer(window, cx);
+                        cx.notify();
+                    }
+                    Err(error) => log::warn!("{error}"),
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn toggle_turn(&mut self, key: String, cx: &mut Context<Self>) {
+        if !self.turn.expanded.remove(&key) {
+            self.turn.expanded.insert(key);
+        }
+        self.turn.sync_lines();
+        cx.notify();
+    }
+
+    pub(super) fn set_feedback(&mut self, key: String, positive: bool, cx: &mut Context<Self>) {
+        if self.turn.feedback.get(&key) == Some(&positive) {
+            self.turn.feedback.remove(&key);
+        } else {
+            self.turn.feedback.insert(key, positive);
+        }
+        self.turn.sync_lines();
+        cx.notify();
+    }
+
+    /// Branch into a new Session at the reply's durable sequence and open it.
+    pub(super) fn fork_session(
+        &mut self,
+        at_seq: Option<i64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(session_id) = self.turn.session.clone() else {
+            return;
+        };
+        if self.turn.locked() {
+            return;
+        }
+        let mut request = json!({ "sessionId": session_id });
+        if let Some(seq) = at_seq {
+            request["atSeq"] = json!(seq);
+        }
+        cx.spawn_in(window, async move |this, cx| {
+            let result =
+                transport::unary::<CreatedSession>("session/fork", json!({ "request": request }))
+                    .await;
+            let _ = this.update_in(cx, |this, window, cx| match result {
+                Ok(forked) => {
+                    this.open_session(Some(&forked.session_id), window, cx);
+                    this.refresh_sessions(window, cx);
+                }
+                Err(error) => this.turn_failed(error, window, cx),
+            });
+        })
+        .detach();
+    }
+
+    /// Joined reply text for the turn action row's Copy.
+    pub(super) fn reply_text(&self, keys: &[String]) -> String {
+        self.turn
+            .lines
+            .borrow()
+            .iter()
+            .filter_map(|line| match line {
+                ChatLine::Assistant { key, text } if keys.contains(key) => Some(text.as_ref()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+
+    fn session_title(&self, cx: &App) -> SharedString {
+        self.turn
+            .session
+            .as_deref()
+            .and_then(|id| self.sessions.title_of(id))
+            .or_else(|| {
+                self.turn.lines.borrow().iter().find_map(|line| match line {
+                    ChatLine::User { text, .. } => Some(text.clone()),
+                    _ => None,
+                })
+            })
+            .unwrap_or_else(|| cx.t(ns::WORKSPACE, "actions.newSession"))
+    }
+
+    fn preset_label(&self, _cx: &App) -> SharedString {
+        let projections = self.turn.projections.borrow();
+        let preset = projections
+            .agent_preset
+            .as_deref()
+            .or((!self.presets.current.is_empty()).then_some(self.presets.current.as_str()));
+        dsh_client_ui_agent_preset::units::u154a::model::header_label(
+            preset,
+            &self.presets.options,
+            &dsh_client_ui_agent_preset::units::u154a::AgentPresetCopy::new(
+                dsh_ui_prelude::Locale::En,
+            ),
+        )
+        .map(|(label, _)| label.into())
+        .unwrap_or_default()
+    }
+
+    /// Resolve catalog display names for the selected model's provider once.
+    fn load_model_names(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(model) = self.turn.projections.borrow().model().cloned() else {
+            return;
+        };
+        let provider = model.provider.clone();
+        if !self.model_providers.insert(provider.clone()) {
+            return;
+        }
+        cx.spawn_in(window, async move |this, cx| {
+            #[derive(Deserialize)]
+            struct Model {
+                provider: String,
+                id: String,
+                name: Option<String>,
+            }
+            let result = transport::unary::<Vec<Model>>(
+                "llm/listConfiguredModels",
+                json!({ "provider": provider }),
+            )
+            .await;
+            let _ = this.update_in(cx, |this, window, cx| match result {
+                Ok(models) => {
+                    let mut names = this.model_names.borrow_mut();
+                    for model in models {
+                        if let Some(name) = model.name {
+                            names.insert((model.provider, model.id), name.into());
+                        }
+                    }
+                    drop(names);
+                    this.sync_composer(window, cx);
+                    cx.notify();
+                }
+                Err(error) => log::warn!("{error}"),
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn conversation(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
-        let width = cm::card_max_width(column_width(window)) + 2.0 * cm::SIDE_CLEARANCE;
+        let column = column_width(window);
+        let width = cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE;
+        let content_width = dsh_ui_prelude::metrics::conversation::chat_content_width(column);
         crate::diagnostics::set_assistant_bytes(
-            self.turn
-                .lines
-                .borrow()
-                .iter()
-                .filter(|line| line.kind == TranscriptRowKind::Assistant)
-                .map(|line| line.text.len())
-                .sum(),
+            self.turn.lines.borrow().iter().map(ChatLine::assistant_bytes).sum(),
         );
+        let lines = self.turn.lines.clone();
+        let hero = cx.weak_entity();
+        let title = self.session_title(cx);
+        let preset = self.preset_label(cx);
         div()
             .size_full()
             .flex()
@@ -391,49 +634,35 @@ impl Hero {
             .bg(p.alias_bg_base)
             .font_family(theme.typography.text_family.clone())
             .text_color(p.alias_label_primary)
-            .child({
-                let lines = self.turn.lines.clone();
-                let user_bg = p.alias_bg_layer_1;
-                let error = p.alias_state_error_primary;
-                list(self.turn.list.clone(), move |ix, _, _| {
+            .child(chat::header(title, preset, self.panels.is_open(), column, hero.clone(), cx))
+            .child(
+                list(self.turn.list.clone(), move |ix, _, cx| {
                     let lines = lines.borrow();
                     let Some(line) = lines.get(ix) else {
                         return div().into_any_element();
                     };
-                    let last = ix + 1 == lines.len();
-                    div()
-                        .w_full()
-                        .px(px(24.0))
-                        .pt(px(if ix == 0 { 32.0 } else { 0.0 }))
-                        .pb(px(if last { 32.0 } else { 16.0 }))
-                        .child(
-                            div()
-                                .mx_auto()
-                                .w_full()
-                                .max_w(px(width - 48.0))
-                                .text_size(px(14.0))
-                                .line_height(px(22.0))
-                                .whitespace_normal()
-                                .when(line.kind == TranscriptRowKind::User, |row| {
-                                    row.bg(user_bg).rounded(px(12.0)).p(px(12.0))
-                                })
-                                .when(line.kind == TranscriptRowKind::Error, |row| {
-                                    row.text_color(error)
-                                })
-                                .child(line.text.clone()),
-                        )
-                        .into_any_element()
+                    chat::render_line(
+                        line,
+                        ix == 0,
+                        ix + 1 == lines.len(),
+                        content_width,
+                        hero.clone(),
+                        cx,
+                    )
                 })
                 .flex_1()
                 .min_h_0()
-                .w_full()
-            })
+                .w_full(),
+            )
             .child(
                 div()
                     .w_full()
                     .max_w(px(width))
                     .mx_auto()
-                    .pb(px(20.0))
+                    .pb(px(4.0))
+                    .children(self.approval_card(cx).map(|card| {
+                        div().px(px(cm::SIDE_CLEARANCE)).child(card)
+                    }))
                     .child(self.composer.clone())
                     .when_some(self.turn.error.clone(), |composer, error| {
                         composer.child(div().text_color(p.alias_state_error_primary).child(error))

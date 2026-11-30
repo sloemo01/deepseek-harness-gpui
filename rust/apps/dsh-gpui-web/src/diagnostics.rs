@@ -26,6 +26,7 @@ thread_local! {
     static FILE_ROWS: Cell<usize> = const { Cell::new(0) };
     static PREVIEW_BYTES: Cell<usize> = const { Cell::new(0) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
+    static PENDING_APPROVALS: Cell<usize> = const { Cell::new(0) };
     static WORKSPACES_LOADED: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -72,6 +73,10 @@ pub(crate) fn set_panel_data(rows: usize, preview_bytes: usize) {
 
 pub(crate) fn set_session_rows(rows: usize) {
     SESSION_ROWS.set(rows);
+}
+
+pub(crate) fn set_pending_approvals(count: usize) {
+    PENDING_APPROVALS.set(count);
 }
 
 pub(crate) fn reset_transcript() {
@@ -124,7 +129,7 @@ pub(crate) fn report() -> String {
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"sessionRows\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -144,6 +149,7 @@ pub(crate) fn report() -> String {
         ASSISTANT_BYTES.get(),
         COMPLETED_TURNS.get(),
         SESSION_ROWS.get(),
+        PENDING_APPROVALS.get(),
         FILE_ROWS.get(),
         PREVIEW_BYTES.get(),
         SETTINGS_OPEN.get(),

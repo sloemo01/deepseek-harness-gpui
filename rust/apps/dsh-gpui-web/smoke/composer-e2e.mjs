@@ -20,8 +20,13 @@ const turns = Number(args.turns ?? 10);
 const CHIP = { x: 510, y: 370 };
 const COMPOSER = { x: 700, y: 420 };
 const NEW_SESSION = { x: 140, y: 85 };
-const FIRST_SESSION = { x: 140, y: 282 };
+const FIRST_SESSION = { x: 140, y: 350 };
 const SETTINGS = { x: 60, y: 774 };
+// Right sidebar: header expand control, Start card, first tree row, Collapse.
+const RIGHT_TOGGLE = { x: 1254, y: 24 };
+const FILES_CARD = { x: 992, y: 358 };
+const FIRST_TREE_ROW = { x: 760, y: 98 };
+const RIGHT_COLLAPSE = { x: 1260, y: 24 };
 assert.ok(Number.isInteger(turns) && turns >= 1 && turns <= 50, "--turns must be an integer from 1 to 50");
 const colorScheme = args["color-scheme"] ?? "light";
 assert.ok(["light", "dark"].includes(colorScheme), "--color-scheme must be light or dark");
@@ -262,8 +267,12 @@ try {
   let filesSample;
   let previewSample;
   if (args.panels === "true") {
+    // Open the docked right sidebar on its Start tab, then choose Workspace files.
+    await page.mouse.click(RIGHT_TOGGLE.x, RIGHT_TOGGLE.y);
+    await settle();
+    await shot(`start-${colorScheme}`);
     const list = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/list");
-    await page.mouse.click(1165, 25);
+    await page.mouse.click(FILES_CARD.x, FILES_CARD.y);
     const root = await list;
     assert.equal(root.request().postDataJSON().payload.args.workspaceFileScopeId,
       (await prompt).postDataJSON().payload.args.request.sessionId);
@@ -273,13 +282,13 @@ try {
     filesSample = await report();
     await shot(`files-${colorScheme}`);
     const directoryList = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/list");
-    await page.mouse.click(950, 72);
+    await page.mouse.click(FIRST_TREE_ROW.x, FIRST_TREE_ROW.y);
     const directory = await directoryList;
     assert.equal(directory.request().postDataJSON().payload.args.path, "docs");
     assert.ok((await directory.json()).result.ok);
     await settle();
     const read = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/read");
-    await page.mouse.click(950, 108);
+    await page.mouse.click(FIRST_TREE_ROW.x + 30, FIRST_TREE_ROW.y + 30);
     const preview = await read;
     assert.equal(preview.request().postDataJSON().payload.args.path, "docs/gpui-fixture.txt");
     const { result } = await preview.json();
@@ -289,7 +298,7 @@ try {
     await settle();
     previewSample = await report();
     await shot(`preview-${colorScheme}`);
-    await page.mouse.click(1165, 25);
+    await page.mouse.click(RIGHT_COLLAPSE.x, RIGHT_COLLAPSE.y);
     await waitFor(() => {
       const {fileRows, previewBytes} = JSON.parse(window.dshGpui.report());
       return fileRows === 0 && previewBytes === 0;

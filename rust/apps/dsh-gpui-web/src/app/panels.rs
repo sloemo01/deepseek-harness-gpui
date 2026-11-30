@@ -1,8 +1,15 @@
-//! Session-scoped workspace files and text preview in the right sidebar.
+//! Docked right sidebar from the oracle `SidebarRight` tab host: the Start
+//! launcher, the session-scoped Workspace files tree, and one tab per opened
+//! text file.
 
-use dsh_ui_prelude::{ActiveTheme, Localize, icon, panel::PanelState};
+use dsh_client_ui_core::layout::shell::{RIGHTBAR_DEFAULT_RATIO, compute_columns};
+use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
+use dsh_ui_prelude::{
+    ActiveTheme, Localize, components::truncated, icon, metrics::radius, panel::PanelState,
+};
 use gpui::{
-    Context, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px,
+    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, prelude::*, px,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -13,6 +20,10 @@ use crate::transport;
 const MAX_ENTRIES: usize = 128;
 const MAX_PREVIEW_BYTES: usize = 16 * 1024;
 const PREVIEW_LINES: usize = 120;
+/// Oracle tab host and tool header rows.
+const HEADER_ROW: f32 = 38.0;
+/// Oracle file tree indentation per depth.
+const TREE_INDENT: f32 = 16.0;
 
 #[derive(Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -42,25 +53,48 @@ struct FilePage {
     eof: bool,
 }
 
+struct TreeRow {
+    path: String,
+    name: SharedString,
+    kind: EntryKind,
+    depth: usize,
+    expanded: bool,
+}
+
 struct Preview {
-    title: SharedString,
+    path: String,
     text: SharedString,
     truncated: bool,
+}
+
+#[derive(Clone, PartialEq)]
+enum Tab {
+    Start,
+    Files,
+    File { path: String, name: SharedString },
 }
 
 #[derive(Default)]
 pub(super) struct Panels {
     open: bool,
-    directory: String,
-    entries: Vec<Entry>,
+    fullscreen: bool,
+    tabs: Vec<Tab>,
+    active: usize,
+    tree: Vec<TreeRow>,
+    tree_loaded: bool,
     listing_truncated: bool,
     preview: Option<Preview>,
+    wrap: bool,
     pending: bool,
     failed: bool,
     generation: u64,
 }
 
 impl Panels {
+    pub(super) fn is_open(&self) -> bool {
+        self.open
+    }
+
     pub(super) fn reset(&mut self) {
         *self = Self {
             generation: self.generation + 1,
@@ -68,9 +102,83 @@ impl Panels {
             ..Self::default()
         };
     }
+
+    fn active_tab(&self) -> Option<&Tab> {
+        self.tabs.get(self.active)
+    }
+
+    fn publish(&self) {
+        crate::diagnostics::set_panel_data(
+            self.tree.len(),
+            self.preview.as_ref().map_or(0, |preview| preview.text.len()),
+        );
+    }
+}
+
+/// Oracle three-column solve: the right bar takes 45% of the viewport while
+/// the center keeps its minimum.
+pub(super) fn right_width(viewport: f32, sidebar: f32) -> f32 {
+    compute_columns(viewport, sidebar, viewport * RIGHTBAR_DEFAULT_RATIO, sidebar, false).rightbar
 }
 
 impl Hero {
+    pub(super) fn toggle_right(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.panels.open {
+            self.panels.reset();
+        } else {
+            self.panels.open = true;
+            self.panels.tabs = vec![Tab::Start];
+            self.panels.active = 0;
+        }
+        self.panels.publish();
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    fn open_files_tab(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let existing = self.panels.tabs.iter().position(|tab| *tab == Tab::Files);
+        match (existing, self.panels.active_tab()) {
+            (Some(ix), _) => self.panels.active = ix,
+            (None, Some(Tab::Start)) => self.panels.tabs[self.panels.active] = Tab::Files,
+            (None, _) => {
+                self.panels.tabs.push(Tab::Files);
+                self.panels.active = self.panels.tabs.len() - 1;
+            }
+        }
+        if !self.panels.tree_loaded {
+            self.list_files(String::new(), window, cx);
+        }
+        cx.notify();
+    }
+
+    fn close_tab(&mut self, ix: usize, cx: &mut Context<Self>) {
+        if ix >= self.panels.tabs.len() {
+            return;
+        }
+        if let Tab::File { path, .. } = &self.panels.tabs[ix]
+            && self.panels.preview.as_ref().is_some_and(|preview| &preview.path == path)
+        {
+            self.panels.preview = None;
+        }
+        self.panels.tabs.remove(ix);
+        if self.panels.tabs.is_empty() {
+            self.panels.tabs.push(Tab::Start);
+        }
+        self.panels.active = self.panels.active.min(self.panels.tabs.len() - 1);
+        self.panels.publish();
+        cx.notify();
+    }
+
+    fn activate_tab(&mut self, ix: usize, window: &Window, cx: &mut Context<Self>) {
+        self.panels.active = ix;
+        if let Some(Tab::File { path, .. }) = self.panels.tabs.get(ix).cloned()
+            && self.panels.preview.as_ref().is_none_or(|preview| preview.path != path)
+        {
+            self.preview_file(path, window, cx);
+        }
+        cx.notify();
+    }
+
     fn finish_file_request(
         &mut self,
         generation: u64,
@@ -81,12 +189,14 @@ impl Hero {
         if self.panels.generation == generation {
             return true;
         }
-        if self.panels.open {
+        if self.panels.open && self.panels.tabs.contains(&Tab::Files) {
             self.list_files(String::new(), window, cx);
         }
         false
     }
 
+    /// List one directory. The root replaces the tree; a folder inserts its
+    /// children below its row, within the retained-entry cap.
     fn list_files(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
         let Some(session_id) = self.turn.session.clone() else {
             return;
@@ -109,34 +219,81 @@ impl Hero {
                     return;
                 }
                 match result {
-                    Ok(page) => {
-                        hero.panels.directory = path;
-                        hero.panels.listing_truncated =
-                            page.truncated || page.entries.len() > MAX_ENTRIES;
-                        hero.panels.entries.clear();
-                        hero.panels
-                            .entries
-                            .extend(page.entries.into_iter().take(MAX_ENTRIES));
-                    }
+                    Ok(page) => hero.insert_listing(&path, page),
                     Err(error) => {
                         log::warn!("{error}");
                         hero.panels.failed = true;
                     }
                 }
-                crate::diagnostics::set_panel_data(hero.panels.entries.len(), 0);
+                hero.panels.publish();
                 cx.notify();
             });
         })
         .detach();
     }
 
-    fn preview_file(
-        &mut self,
-        name: SharedString,
-        path: String,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn insert_listing(&mut self, path: &str, page: Directory) {
+        let panels = &mut self.panels;
+        let (at, depth) = if path.is_empty() {
+            panels.tree.clear();
+            panels.tree_loaded = true;
+            (0, 0)
+        } else {
+            let Some(ix) = panels.tree.iter().position(|row| row.path == path) else {
+                return;
+            };
+            panels.tree[ix].expanded = true;
+            (ix + 1, panels.tree[ix].depth + 1)
+        };
+        let room = MAX_ENTRIES.saturating_sub(panels.tree.len());
+        panels.listing_truncated |= page.truncated || page.entries.len() > room;
+        let rows: Vec<_> = page
+            .entries
+            .into_iter()
+            .take(room)
+            .map(|entry| TreeRow {
+                path: if path.is_empty() {
+                    entry.name.to_string()
+                } else {
+                    format!("{path}/{}", entry.name)
+                },
+                name: entry.name,
+                kind: entry.kind,
+                depth,
+                expanded: false,
+            })
+            .collect();
+        panels.tree.splice(at..at, rows);
+    }
+
+    fn collapse_folder(&mut self, ix: usize, cx: &mut Context<Self>) {
+        let depth = self.panels.tree[ix].depth;
+        self.panels.tree[ix].expanded = false;
+        let end = self.panels.tree[ix + 1..]
+            .iter()
+            .position(|row| row.depth <= depth)
+            .map_or(self.panels.tree.len(), |offset| ix + 1 + offset);
+        self.panels.tree.drain(ix + 1..end);
+        self.panels.listing_truncated = false;
+        self.panels.publish();
+        cx.notify();
+    }
+
+    fn open_file_tab(&mut self, path: String, name: SharedString, window: &Window, cx: &mut Context<Self>) {
+        let tab = Tab::File {
+            path: path.clone(),
+            name,
+        };
+        if let Some(ix) = self.panels.tabs.iter().position(|existing| *existing == tab) {
+            self.panels.active = ix;
+        } else {
+            self.panels.tabs.push(tab);
+            self.panels.active = self.panels.tabs.len() - 1;
+        }
+        self.preview_file(path, window, cx);
+    }
+
+    fn preview_file(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
@@ -161,15 +318,13 @@ impl Hero {
                 if !hero.finish_file_request(generation, window, cx) {
                     return;
                 }
-                let mut bytes = 0;
                 match result {
                     Ok(mut page) => {
                         let truncated = !page.eof || page.text.len() > MAX_PREVIEW_BYTES;
                         page.text
                             .truncate(page.text.floor_char_boundary(MAX_PREVIEW_BYTES));
-                        bytes = page.text.len();
                         hero.panels.preview = Some(Preview {
-                            title: name,
+                            path,
                             text: page.text.into(),
                             truncated,
                         });
@@ -179,216 +334,476 @@ impl Hero {
                         hero.panels.failed = true;
                     }
                 }
-                crate::diagnostics::set_panel_data(hero.panels.entries.len(), bytes);
+                hero.panels.publish();
                 cx.notify();
             });
         })
         .detach();
     }
 
-    pub(super) fn right_sidebar(
-        &self,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let viewport = window.viewport_size();
-        let panel_width = (viewport.width - px(104.)).clamp(px(100.), px(310.));
-        let panel_height = (viewport.height - px(60.)).clamp(px(100.), px(540.));
+    fn workspace_root(&self) -> Option<String> {
+        let session = self.turn.session.as_deref()?;
+        self.sessions.cwd_of(session)
+    }
+
+    /// The docked column; `None` while closed or without a session.
+    pub(super) fn right_sidebar(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.panels.open || self.turn.session.is_none() {
+            return None;
+        }
+        let viewport = f32::from(window.viewport_size().width);
+        let width = if self.panels.fullscreen {
+            viewport - self.sidebar_width()
+        } else {
+            right_width(viewport, self.sidebar_width())
+        };
+        if width <= 0.0 {
+            return None;
+        }
         let p = cx.theme().palette;
-        let code = cx.theme().typography.code_family.clone();
+        let body = match self.panels.active_tab().cloned() {
+            Some(Tab::Files) => self.files_body(cx).into_any_element(),
+            Some(Tab::File { path, .. }) => self.file_body(&path, cx).into_any_element(),
+            _ => self.start_body(cx).into_any_element(),
+        };
+        Some(
+            div()
+                .id("right-sidebar")
+                .flex()
+                .flex_col()
+                .flex_none()
+                .h_full()
+                .w(px(width))
+                .bg(p.alias_bg_base)
+                .border_l_1()
+                .border_color(p.alias_border_l3)
+                .text_color(p.alias_label_primary)
+                .font_family(cx.theme().typography.text_family.clone())
+                .child(self.tab_strip(cx))
+                .child(body)
+                .into_any_element(),
+        )
+    }
+
+    fn tab_strip(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let secondary = p.alias_label_secondary;
+        let hover = p.alias_interactive_bg_hover;
+        let tool = |id: &'static str, glyph: &'static str| {
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(28.0))
+                .rounded(px(8.0))
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover))
+                .child(icon(glyph).size(15.0).color(secondary))
+        };
+        let mut strip = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(4.0))
+            .h(px(HEADER_ROW))
+            .pt(px(10.0))
+            .pl(px(10.0))
+            .pr(px(6.0));
+        for (ix, tab) in self.panels.tabs.iter().enumerate() {
+            let active = ix == self.panels.active;
+            let (glyph, label): (AnyElement, SharedString) = match tab {
+                Tab::Start => (
+                    icon("compass-outline")
+                        .size(16.0)
+                        .color(p.alias_label_tertiary)
+                        .into_any_element(),
+                    cx.t("sidebarRight", "tab.guide.title"),
+                ),
+                Tab::Files => (
+                    guide_artwork("guide-files", 16.0).into_any_element(),
+                    cx.t("sidebarFiles", "type.label"),
+                ),
+                Tab::File { name, .. } => (
+                    FileTypeIcon::path(name.to_string())
+                        .size(16.0)
+                        .render(cx)
+                        .into_any_element(),
+                    name.clone(),
+                ),
+            };
+            let closeable = *tab != Tab::Start || self.panels.tabs.len() > 1;
+            strip = strip.child(
+                div()
+                    .id(SharedString::from(format!("right-tab-{ix}")))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(6.0))
+                    .w(px(100.0))
+                    .h(px(28.0))
+                    .pl(px(10.0))
+                    .pr(px(4.0))
+                    .rounded(px(radius::SM))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .line_height(px(13.0))
+                    .when(active, |tab| tab.bg(p.alias_interactive_bg_hover_solid))
+                    .hover(move |style| style.bg(hover))
+                    .on_click(cx.listener(move |hero, _, window, cx| {
+                        hero.activate_tab(ix, window, cx);
+                    }))
+                    .child(glyph)
+                    .child(div().flex_1().min_w_0().child(truncated(label)))
+                    .when(closeable, |tab| {
+                        tab.child(
+                            div()
+                                .id(SharedString::from(format!("right-tab-close-{ix}")))
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .justify_center()
+                                .size(px(20.0))
+                                .rounded(px(radius::SM))
+                                .hover(move |style| style.bg(hover))
+                                .on_click(cx.listener(move |hero, _, _, cx| {
+                                    cx.stop_propagation();
+                                    hero.close_tab(ix, cx);
+                                }))
+                                .child(icon("close-outline").size(14.0).color(p.alias_label_tertiary)),
+                        )
+                    }),
+            );
+        }
+        strip
+            .child(tool("right-new-tab", "plus-outline").on_click(cx.listener(|hero, _, _, cx| {
+                hero.panels.tabs.push(Tab::Start);
+                hero.panels.active = hero.panels.tabs.len() - 1;
+                cx.notify();
+            })))
+            .child(div().flex_1())
+            .child(tool("right-split", "compare-split-outline").opacity(0.4))
+            .child(
+                tool(
+                    "right-fullscreen",
+                    if self.panels.fullscreen {
+                        "sidebar-right-exit-fullscreen"
+                    } else {
+                        "sidebar-right-fullscreen"
+                    },
+                )
+                .on_click(cx.listener(|hero, _, window, cx| {
+                    hero.panels.fullscreen = !hero.panels.fullscreen;
+                    hero.sync_composer(window, cx);
+                    cx.notify();
+                })),
+            )
+            .child(
+                tool("right-collapse", "panel-left-outline")
+                    .bg(hover)
+                    .on_click(cx.listener(|hero, _, window, cx| hero.toggle_right(window, cx))),
+            )
+    }
+
+    fn start_body(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let card = |id: &'static str| {
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .gap(px(14.0))
+                .w(px(380.0))
+                .max_w_full()
+                .min_h(px(56.0))
+                .px(px(20.0))
+                .py(px(14.0))
+                .rounded(px(radius::XL))
+                .border(px(0.5))
+                .border_color(p.alias_border_l3)
+                .bg(p.alias_bg_layer_1)
+                .cursor_pointer()
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+        };
+        let text = |title: SharedString, description: Option<SharedString>| {
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .gap(px(3.0))
+                .child(
+                    truncated(title)
+                        .text_size(px(14.0))
+                        .line_height(px(19.6))
+                        .text_color(p.alias_label_primary),
+                )
+                .when_some(description, |column, description| {
+                    column.child(
+                        truncated(description)
+                            .text_size(px(11.0))
+                            .line_height(px(15.4))
+                            .text_color(p.alias_label_tertiary),
+                    )
+                })
+        };
+        let seat = |art: AnyElement| {
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(26.0))
+                .child(art)
+        };
         div()
-            .absolute()
-            .top(px(12.))
-            .right(px(92.))
-            .text_size(px(14.))
-            .text_color(p.alias_label_primary)
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .items_center()
+            .justify_center()
+            .gap(px(14.0))
+            .px(px(24.0))
+            .py(px(14.0))
             .child(
                 div()
-                    .id("toggle-files")
-                    .h(px(28.))
-                    .px(px(8.))
+                    .mb(px(16.0))
+                    .child(icon("compass-outline").size(56.0).color(p.specific_guide_hero)),
+            )
+            .child(
+                card("guide-files")
+                    .on_click(cx.listener(|hero, _, window, cx| hero.open_files_tab(window, cx)))
+                    .child(seat(guide_artwork("guide-files", 26.0).into_any_element()))
+                    .child(text(
+                        cx.t("sidebarFiles", "guide.title"),
+                        Some(cx.t("sidebarFiles", "guide.description")),
+                    )),
+            )
+            .child(
+                card("guide-terminal")
+                    .child(seat(guide_artwork("guide-terminal", 26.0).into_any_element()))
+                    .child(text(
+                        cx.t("sidebarTerminal", "new"),
+                        Some(cx.t("sidebarTerminal", "description")),
+                    ))
+                    .child(icon("chevron-down-outline").size(14.0).color(p.alias_label_tertiary)),
+            )
+            .child(
+                card("guide-more")
+                    .child(seat(guide_artwork("guide-more", 22.0).into_any_element()))
+                    .child(text(cx.t("sidebarRight", "tab.guide.more"), None)),
+            )
+            // The oracle column rises 5% of the pane above the middle.
+            .child(div().h(px(40.0)))
+    }
+
+    fn crumb(&self, path: &str, cx: &App) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let root = self.workspace_root().unwrap_or_default();
+        let full = if path.is_empty() {
+            root
+        } else {
+            format!("{}/{path}", root.trim_end_matches('/'))
+        };
+        let (directory, name) = match full.rfind('/') {
+            Some(ix) => (full[..=ix].to_owned(), full[ix + 1..].to_owned()),
+            None => (String::new(), full),
+        };
+        div()
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .items_center()
+            .text_size(px(12.0))
+            .line_height(px(18.0))
+            .child(div().text_color(p.alias_label_tertiary).child(directory))
+            .child(div().text_color(p.alias_label_primary).child(name))
+    }
+
+    fn tool_header(&self, path: &str, tools: Vec<(&'static str, &'static str)>, cx: &App) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let hover = p.alias_interactive_bg_hover;
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(4.0))
+            .h(px(HEADER_ROW))
+            .pl(px(16.0))
+            .pr(px(6.0))
+            .border_b_1()
+            .border_color(p.alias_border_l3)
+            .child(self.crumb(path, cx))
+            .children(tools.into_iter().map(move |(id, glyph)| {
+                div()
+                    .id(id)
                     .flex()
                     .items_center()
-                    .rounded(px(14.))
-                    .bg(p.alias_bg_layer_1)
+                    .justify_center()
+                    .size(px(28.0))
+                    .rounded(px(8.0))
                     .cursor_pointer()
-                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                    .on_click(cx.listener(|hero, _, window, cx| {
-                        if hero.panels.open {
-                            hero.panels.reset();
-                            crate::diagnostics::set_panel_data(0, 0);
-                        } else {
-                            hero.panels.open = true;
-                            hero.list_files(String::new(), window, cx);
-                        }
-                        cx.notify();
-                    }))
-                    .child(cx.t("sidebarFiles", "type.label")),
-            )
-            .when(self.panels.open, |root| {
-                root.child(
-                    div()
-                        .id("workspace-panels")
-                        .absolute()
-                        .top(px(36.))
-                        .right(px(0.))
-                        .w(panel_width)
-                        .max_h(panel_height)
-                        .occlude()
-                        .overflow_y_scroll()
-                        .p(px(10.))
-                        .rounded(px(10.))
-                        .border_1()
-                        .border_color(p.alias_border_l2)
-                        .bg(p.alias_bg_layer_2)
-                        .shadow_lg()
-                        .when(self.panels.pending, |panel| {
-                            panel.child(
-                                PanelState::Loading {
-                                    message: Some(cx.t("sidebarFiles", "loading")),
-                                    rows: 1,
-                                }
-                                .render(None, cx),
-                            )
-                        })
-                        .when(self.panels.failed, |panel| {
-                            panel.child(
-                                PanelState::Error {
-                                    message: cx.t("common", "load.failed"),
-                                }
-                                .render(None, cx),
-                            )
-                        })
-                        .when_some(self.panels.preview.as_ref(), |panel, preview| {
-                            panel
-                                .child(
-                                    div()
-                                        .id("close-preview")
-                                        .p(px(6.))
-                                        .cursor_pointer()
-                                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                                        .on_click(cx.listener(|hero, _, _, cx| {
-                                            hero.panels.preview = None;
-                                            crate::diagnostics::set_panel_data(
-                                                hero.panels.entries.len(),
-                                                0,
-                                            );
-                                            cx.notify();
-                                        }))
-                                        .child(cx.t("sidebarFiles", "type.label")),
-                                )
-                                .child(div().p(px(6.)).child(preview.title.clone()))
-                                .child(
-                                    div()
-                                        .p(px(6.))
-                                        .font_family(code)
-                                        .text_size(px(12.))
-                                        .child(preview.text.clone()),
-                                )
-                                .when(preview.truncated, |panel| {
-                                    panel.child(cx.t("sidebarFiles", "truncated"))
-                                })
-                        })
-                        .when(self.panels.preview.is_none(), |panel| {
-                            panel
-                                .when(!self.panels.directory.is_empty(), |panel| {
-                                    panel.child(
-                                        div()
-                                            .id("parent-directory")
-                                            .p(px(6.))
-                                            .cursor_pointer()
-                                            .hover(move |style| {
-                                                style.bg(p.alias_interactive_bg_hover)
-                                            })
-                                            .on_click(cx.listener(|hero, _, window, cx| {
-                                                let parent = hero
-                                                    .panels
-                                                    .directory
-                                                    .rsplit_once('/')
-                                                    .map_or("", |(path, _)| path);
-                                                hero.list_files(parent.to_owned(), window, cx);
-                                            }))
-                                            .child(".."),
-                                    )
-                                })
-                                .when(
-                                    self.panels.entries.is_empty()
-                                        && !self.panels.pending
-                                        && !self.panels.failed,
-                                    |panel| {
-                                        panel.child(
-                                            PanelState::Empty {
-                                                glyph: "folder-close",
-                                                message: cx.t("sidebarFiles", "empty"),
-                                            }
-                                            .render(None, cx),
-                                        )
-                                    },
-                                )
-                                .children(self.panels.entries.iter().map(|entry| {
-                                    let name = entry.name.clone();
-                                    let kind = entry.kind;
-                                    div()
-                                        .id(name.clone())
-                                        .flex()
-                                        .gap(px(6.))
-                                        .items_center()
-                                        .p(px(6.))
-                                        .rounded(px(6.))
-                                        .when(kind != EntryKind::Other, |row| {
-                                            row.cursor_pointer()
-                                                .hover(move |style| {
-                                                    style.bg(p.alias_interactive_bg_hover)
-                                                })
-                                                .on_click(cx.listener(
-                                                    move |hero, _, window, cx| {
-                                                        let path =
-                                                            if hero.panels.directory.is_empty() {
-                                                                name.to_string()
-                                                            } else {
-                                                                format!(
-                                                                    "{}/{}",
-                                                                    hero.panels.directory, name
-                                                                )
-                                                            };
-                                                        match kind {
-                                                            EntryKind::Directory => {
-                                                                hero.list_files(path, window, cx)
-                                                            }
-                                                            EntryKind::File => hero.preview_file(
-                                                                name.clone(),
-                                                                path,
-                                                                window,
-                                                                cx,
-                                                            ),
-                                                            EntryKind::Other => {}
-                                                        }
-                                                    },
-                                                ))
-                                        })
-                                        .child(
-                                            icon(if kind == EntryKind::Directory {
-                                                "folder-close"
-                                            } else {
-                                                "link-document"
-                                            })
-                                            .size(16.)
-                                            .color(p.alias_label_secondary),
-                                        )
-                                        .child(
-                                            div()
-                                                .min_w_0()
-                                                .overflow_hidden()
-                                                .text_ellipsis()
-                                                .whitespace_nowrap()
-                                                .child(entry.name.clone()),
-                                        )
-                                }))
-                                .when(self.panels.listing_truncated, |panel| {
-                                    panel.child(cx.t("sidebarFiles", "truncated"))
-                                })
-                        }),
-                )
-            })
+                    .hover(move |style| style.bg(hover))
+                    .child(icon(glyph).size(15.0).color(p.alias_label_secondary))
+            }))
     }
+
+    fn files_body(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let hover = p.alias_interactive_bg_hover;
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .child(self.tool_header(
+                "",
+                vec![("files-reload", "refresh-outline"), ("files-search", "search-outline")],
+                cx,
+            ))
+            .child(
+                div()
+                    .id("files-tree")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .pt(px(8.0))
+                    .px(px(8.0))
+                    .text_size(px(13.0))
+                    .line_height(px(19.5))
+                    .when(self.panels.pending && self.panels.tree.is_empty(), |tree| {
+                        tree.child(
+                            PanelState::Loading {
+                                message: Some(cx.t("sidebarFiles", "loading")),
+                                rows: 1,
+                            }
+                            .render(None, cx),
+                        )
+                    })
+                    .when(self.panels.failed, |tree| {
+                        tree.child(cx.t("common", "load.failed"))
+                    })
+                    .when(
+                        self.panels.tree.is_empty() && self.panels.tree_loaded && !self.panels.pending,
+                        |tree| {
+                            tree.child(
+                                PanelState::Empty {
+                                    glyph: "folder-close",
+                                    message: cx.t("sidebarFiles", "empty"),
+                                }
+                                .render(None, cx),
+                            )
+                        },
+                    )
+                    .children(self.panels.tree.iter().enumerate().map(|(ix, row)| {
+                        let path = row.path.clone();
+                        let name = row.name.clone();
+                        let kind = row.kind;
+                        let expanded = row.expanded;
+                        let glyph: AnyElement = match kind {
+                            EntryKind::Directory => icon(if expanded { "folder-open" } else { "folder-close" })
+                                .size(16.0)
+                                .color(p.alias_label_tertiary)
+                                .into_any_element(),
+                            _ => FileTypeIcon::path(name.to_string()).size(16.0).render(cx).into_any_element(),
+                        };
+                        div()
+                            .id(SharedString::from(format!("file-row-{}", row.path)))
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .min_h(px(29.5))
+                            .py(px(5.0))
+                            .pl(px(10.0 + TREE_INDENT * row.depth as f32))
+                            .pr(px(10.0))
+                            .rounded(px(radius::SM))
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(hover))
+                            .on_click(cx.listener(move |hero, _, window, cx| match kind {
+                                EntryKind::Directory if expanded => hero.collapse_folder(ix, cx),
+                                EntryKind::Directory => hero.list_files(path.clone(), window, cx),
+                                EntryKind::File => {
+                                    hero.open_file_tab(path.clone(), name.clone(), window, cx)
+                                }
+                                EntryKind::Other => {}
+                            }))
+                            .child(glyph)
+                            .child(truncated(row.name.clone()))
+                    }))
+                    .when(self.panels.listing_truncated, |tree| {
+                        tree.child(
+                            div()
+                                .px(px(10.0))
+                                .text_color(p.alias_label_tertiary)
+                                .child(cx.t("sidebarFiles", "truncated")),
+                        )
+                    }),
+            )
+    }
+
+    fn file_body(&self, path: &str, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let code = cx.theme().typography.code_family.clone();
+        let preview = self
+            .panels
+            .preview
+            .as_ref()
+            .filter(|preview| preview.path == path);
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .child(self.tool_header(
+                path,
+                vec![
+                    ("file-wrap", if self.panels.wrap { "wrap-fill" } else { "nowrap-fill" }),
+                    ("file-reload", "refresh-outline"),
+                    ("file-tree", "workspace-tree-outline"),
+                ],
+                cx,
+            ))
+            .child(
+                div()
+                    .id("file-preview")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .px(px(8.0))
+                    .pt(px(8.0))
+                    .font_family(code)
+                    .text_size(px(11.0))
+                    .line_height(px(19.0))
+                    .text_color(p.alias_label_primary)
+                    .when_some(preview, |body, preview| {
+                        body.child(preview.text.clone()).when(preview.truncated, |body| {
+                            body.child(
+                                div()
+                                    .pt(px(8.0))
+                                    .font_weight(FontWeight::NORMAL)
+                                    .text_color(p.alias_label_tertiary)
+                                    .child(cx.t("sidebarFiles", "truncated")),
+                            )
+                        })
+                    })
+                    .when(preview.is_none() && self.panels.pending, |body| {
+                        body.child(
+                            PanelState::Loading {
+                                message: Some(cx.t("sidebarFiles", "loading")),
+                                rows: 1,
+                            }
+                            .render(None, cx),
+                        )
+                    }),
+            )
+    }
+}
+
+fn guide_artwork(glyph: &'static str, size: f32) -> gpui::Img {
+    gpui::img(dsh_ui_prelude::icons::icon_asset_path(glyph, Default::default()))
+        .size(px(size))
+        .flex_none()
 }

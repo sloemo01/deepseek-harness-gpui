@@ -7,7 +7,7 @@ use dsh_ui_prelude::{
         NavigationEvent, NavigationList, NavigationMode, NavigationRow, SessionActivity, SessionRow,
     },
 };
-use gpui::{Context, Entity, SharedString, Window, prelude::*};
+use gpui::{App, Context, Entity, SharedString, Window, prelude::*};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -50,6 +50,8 @@ pub(super) struct Sessions {
     pub(super) open: bool,
     loading: bool,
     pub(super) failed: bool,
+    /// Workspace groups the user folded in the tree.
+    collapsed: std::collections::HashSet<SharedString>,
     pub(super) items: Vec<SessionSummary>,
     pub(super) list: Entity<NavigationList>,
 }
@@ -59,6 +61,14 @@ impl Sessions {
         let list = cx.new(|cx| NavigationList::new(NavigationMode::Tree, Vec::new(), cx));
         cx.subscribe_in(&list, window, |hero, _, event, window, cx| match event {
             NavigationEvent::OpenSession(id) => hero.open_session(Some(id.as_ref()), window, cx),
+            NavigationEvent::SetExpanded { workspace, expanded } => {
+                if *expanded {
+                    hero.sessions.collapsed.remove(workspace);
+                } else {
+                    hero.sessions.collapsed.insert(workspace.clone());
+                }
+                hero.publish_sessions(window, cx);
+            }
             _ => {}
         })
         .detach();
@@ -66,9 +76,30 @@ impl Sessions {
             open: true,
             loading: false,
             failed: false,
+            collapsed: std::collections::HashSet::new(),
             items: Vec::new(),
             list,
         }
+    }
+}
+
+impl Sessions {
+    /// Workspace directory the Host recorded for one listed session.
+    pub(super) fn cwd_of(&self, id: &str) -> Option<String> {
+        self.items
+            .iter()
+            .find(|row| row.session_id.as_ref() == id)
+            .and_then(|row| row.cwd.clone())
+    }
+
+    /// Host projection title for one listed session.
+    pub(super) fn title_of(&self, id: &str) -> Option<SharedString> {
+        self.items
+            .iter()
+            .find(|row| row.session_id.as_ref() == id)
+            .and_then(|row| row.projections.as_ref())
+            .and_then(|hints| hints.values.title.clone())
+            .filter(|title| !title.trim().is_empty())
     }
 }
 
@@ -103,50 +134,82 @@ impl Hero {
         .detach();
     }
 
+    /// Publish the oracle tree: each workspace group, then its sessions with a
+    /// compact relative time. Sessions outside every workspace follow last.
     pub(super) fn publish_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let fallback = cx.t(ns::WORKSPACE, "actions.newSession");
-        let workspace_path = self
-            .workspaces
-            .iter()
-            .find(|workspace| self.selected_workspace.as_deref() == Some(&workspace.workspace_id))
-            .map(|workspace| workspace.path.as_str());
-        let rows: Vec<_> = self
+        let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
+        let session_row = |row: &SessionSummary, depth: usize, cx: &App| {
+            let title = row
+                .projections
+                .as_ref()
+                .and_then(|hints| hints.values.title.as_ref())
+                .filter(|title| !title.trim().is_empty())
+                .cloned()
+                .unwrap_or_else(|| {
+                    if row.blank {
+                        fallback.clone()
+                    } else {
+                        row.session_id.clone()
+                    }
+                });
+            NavigationRow::Session {
+                id: row.session_id.clone(),
+                title,
+                depth,
+                row: SessionRow {
+                    selected: self.turn.session.as_deref() == Some(row.session_id.as_ref()),
+                    blank: row.blank,
+                    activity: if row.running {
+                        SessionActivity::Running
+                    } else {
+                        SessionActivity::Idle
+                    },
+                    trailing: (row.updated_at > 0)
+                        .then(|| super::chat::relative_time(row.updated_at, cx)),
+                    ..SessionRow::default()
+                },
+            }
+        };
+        let mut rows = Vec::new();
+        let mut sessions = 0;
+        for workspace in &self.workspaces {
+            let members: Vec<_> = self
+                .sessions
+                .items
+                .iter()
+                .filter(|row| row.cwd.as_deref() == Some(workspace.path.as_str()))
+                .collect();
+            let id: SharedString = workspace.workspace_id.clone().into();
+            let expanded = !self.sessions.collapsed.contains(&id);
+            rows.push(NavigationRow::WorkspaceGroup {
+                id: id.clone(),
+                title: workspace.display_title(&localized_default).into(),
+                depth: 0,
+                expanded,
+                contains_current: members
+                    .iter()
+                    .any(|row| self.turn.session.as_deref() == Some(row.session_id.as_ref())),
+            });
+            if expanded {
+                sessions += members.len();
+                rows.extend(members.into_iter().map(|row| session_row(row, 1, cx)));
+            }
+        }
+        let loose: Vec<_> = self
             .sessions
             .items
             .iter()
-            .filter(|row| workspace_path.is_none() || row.cwd.as_deref() == workspace_path)
-            .map(|row| {
-                let title = row
-                    .projections
-                    .as_ref()
-                    .and_then(|hints| hints.values.title.as_ref())
-                    .filter(|title| !title.trim().is_empty())
-                    .cloned()
-                    .unwrap_or_else(|| {
-                        if row.blank {
-                            fallback.clone()
-                        } else {
-                            row.session_id.clone()
-                        }
-                    });
-                NavigationRow::Session {
-                    id: row.session_id.clone(),
-                    title,
-                    depth: 0,
-                    row: SessionRow {
-                        selected: self.turn.session.as_deref() == Some(row.session_id.as_ref()),
-                        blank: row.blank,
-                        activity: if row.running {
-                            SessionActivity::Running
-                        } else {
-                            SessionActivity::Idle
-                        },
-                        ..SessionRow::default()
-                    },
-                }
+            .filter(|row| {
+                !self
+                    .workspaces
+                    .iter()
+                    .any(|workspace| row.cwd.as_deref() == Some(workspace.path.as_str()))
             })
             .collect();
-        crate::diagnostics::set_session_rows(rows.len());
+        sessions += loose.len();
+        rows.extend(loose.into_iter().map(|row| session_row(row, 0, cx)));
+        crate::diagnostics::set_session_rows(sessions);
         self.sessions
             .list
             .update(cx, |list, cx| list.replace_rows(rows, window, cx));
