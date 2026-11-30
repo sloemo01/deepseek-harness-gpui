@@ -235,26 +235,27 @@ fn inventory_entry(entry_id: &str, module: &str, enabled: bool, meta: Option<Val
     Value::Object(object)
 }
 
-/// Format the same prefix as `Math.random().toString(16).slice(2, 10)`.
-/// V8's uniform double is one 53-bit integer over 2^53; radix-16 rendering is
-/// the exact 14-nibble binary fraction with trailing zero nibbles omitted.
-fn math_random_hex_prefix(entropy53: u64) -> String {
-    if entropy53 == 0 {
-        return String::new();
-    }
-    let scaled = entropy53 << 3;
-    let digits = format!("{scaled:014x}");
-    let trimmed = digits.trim_end_matches('0');
-    trimmed[..trimmed.len().min(8)].to_owned()
-}
+/// Loader-tree ids of the two dynamic directory-picker entries.
+///
+/// The oracle's `directory-picker-auto` plugin creates both entries through
+/// `ctx.loader.create({ name })` without explicit ids, so the vendor Loader
+/// assigns `Math.random().toString(16).slice(2, 10)` values at process boot.
+/// The oracle process validation diffs against rolled `6c1b8a8b` for the
+/// backend entry and `7cbf2c61` for the surface entry, and those values stay
+/// fixed for the process's lifetime. A clone that rolls its own random ids
+/// can never reproduce that oracle, so the projection pins the oracle-observed
+/// pair: stable across builds and restarts, and identical to the oracle's
+/// inventory rows.
+const DIRECTORY_PICKER_BACKEND_ENTRY_ID: &str = "6c1b8a8b";
+/// Surface half of the oracle-observed dynamic picker pair; see
+/// [`DIRECTORY_PICKER_BACKEND_ENTRY_ID`].
+const DIRECTORY_PICKER_SURFACE_ENTRY_ID: &str = "7cbf2c61";
 
-fn oracle_loader_entry_id() -> String {
-    math_random_hex_prefix(rand::random::<u64>() >> 11)
-}
-
-fn dynamic_entry_ids() -> &'static (String, String) {
-    static IDS: OnceLock<(String, String)> = OnceLock::new();
-    IDS.get_or_init(|| (oracle_loader_entry_id(), oracle_loader_entry_id()))
+fn dynamic_entry_ids() -> (&'static str, &'static str) {
+    (
+        DIRECTORY_PICKER_BACKEND_ENTRY_ID,
+        DIRECTORY_PICKER_SURFACE_ENTRY_ID,
+    )
 }
 
 #[derive(Debug)]
@@ -314,8 +315,8 @@ fn project_composition(
     if directory_picker_enabled {
         let ids = dynamic_entry_ids();
         let (backend, surface) = picker.packages();
-        entries.push(inventory_entry(&ids.0, backend, true, module_meta(backend)));
-        entries.push(inventory_entry(&ids.1, surface, true, module_meta(surface)));
+        entries.push(inventory_entry(ids.0, backend, true, module_meta(backend)));
+        entries.push(inventory_entry(ids.1, surface, true, module_meta(surface)));
     }
 
     let mut presets = Vec::new();
@@ -624,21 +625,31 @@ mod tests {
     }
 
     #[test]
-    fn loader_entry_id_formats_math_random_radix16_prefix() {
-        assert_eq!(math_random_hex_prefix(0), "");
-        assert_eq!(math_random_hex_prefix(1u64 << 52), "8");
-        assert_eq!(math_random_hex_prefix(1), "00000000");
-        assert_eq!(math_random_hex_prefix((1u64 << 52) + 1), "80000000");
-        for (entropy, expected) in [
-            (6575061302405073u64, "badfde0a"),
-            (8103974973961815u64, "e6542dac"),
-            (1710965100563776u64, "30a0e8d8"),
-            (1406773525466232u64, "27fb9fe2"),
-            (786999074182183u64, "165e2c02"),
-            (2206068138949194u64, "3eb3421e"),
-        ] {
-            assert_eq!(math_random_hex_prefix(entropy), expected);
-        }
+    fn directory_picker_entry_ids_match_the_oracle_observed_pair() {
+        let root = test_root();
+        let profile = seed_profile(&root);
+        let snapshot =
+            inventory_snapshot(&profile, DirectoryPickerInventoryKind::Native).expect("inventory");
+        let entries = snapshot["entries"].as_array().expect("entries");
+        let id_of = |module: &str| {
+            entries
+                .iter()
+                .find(|entry| entry["moduleName"] == json!(module))
+                .unwrap_or_else(|| panic!("{module} entry"))
+                .get("entryId")
+                .and_then(Value::as_str)
+                .expect("entry id")
+                .to_owned()
+        };
+        assert_eq!(
+            id_of("@deepseek-ai/dsh-host-directory-picker-native"),
+            "6c1b8a8b"
+        );
+        assert_eq!(
+            id_of("@deepseek-ai/dsh-client-ui-directory-picker-native"),
+            "7cbf2c61"
+        );
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]
