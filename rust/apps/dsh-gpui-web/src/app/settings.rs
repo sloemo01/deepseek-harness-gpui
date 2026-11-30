@@ -1,33 +1,76 @@
-//! Profile-backed appearance settings in the browser shell.
+//! The oracle Settings window: section navigation and the General section,
+//! whose rows, options and writes come from the shared `ui-settings-general`
+//! control model. Accepted values also drive the conversation (font size,
+//! work details, collapse rules, busy Enter, performance and usage).
 
-use dsh_ui_prelude::{ActiveTheme, Localize, Theme, ThemePreference, components::icon_button};
-use gpui::{
-    Context, FocusHandle, IntoElement, MouseButton, ParentElement, Styled, Window, div, prelude::*,
-    px, rgba,
+use std::collections::{HashMap, HashSet};
+
+use dsh_client_ui_settings_general::units::u158b::general_controls::{
+    BusyEnterBehavior, CollapseTiming, FULL_ACCESS_PRESET, FoldedReplies, FontRole,
+    GeneralControlAvailability, GeneralControlIntent, GeneralControlKind, GeneralControlRow,
+    GeneralControlsState, GeneralSettingsValue, LANGUAGE_OPTIONS, LinkOpening,
+    PerformanceUsageMode, ThemePreference as GeneralTheme, TranscriptViewMode,
+    adopt_transcript_view, apply_general_control_intent, project_general_control_rows,
 };
-use serde::Deserialize;
+use dsh_client_ui_settings_general::units::u158b::general_items::{
+    ControlAction, SwitchChange, selector_button, switch_control,
+};
+use dsh_ui_prelude::{
+    ActiveTheme, Localize, Theme, ThemePreference, components::icon_button, icon,
+};
+use gpui::{
+    AnyElement, App, Context, FocusHandle, FontWeight, IntoElement, MouseButton, ParentElement,
+    SharedString, Styled, Window, div, prelude::*, px, rgba,
+};
 use serde_json::{Value, json};
 
 use super::Hero;
 use crate::transport;
 
 const THEME_NAMESPACE: &str = "ui-theme";
+/// Oracle option menu width.
+const MENU_WIDTH: f32 = 144.0;
+/// Right inset of the settings content column.
+const CONTENT_INSET: f32 = 24.0;
 
-#[derive(Deserialize)]
-struct SettingsSnapshot {
-    writable: bool,
-    namespaces: Vec<Namespace>,
+/// Settings navigation sections in oracle order.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Section {
+    General,
+    Models,
+    Plugins,
+    AgentPresets,
+    RemoteConnection,
 }
 
-#[derive(Deserialize)]
-struct Namespace {
-    revision: u64,
-    value: ThemeValues,
-}
+impl Section {
+    const ALL: [Self; 5] = [
+        Self::General,
+        Self::Models,
+        Self::Plugins,
+        Self::AgentPresets,
+        Self::RemoteConnection,
+    ];
 
-#[derive(Deserialize, Default)]
-struct ThemeValues {
-    preference: Option<String>,
+    fn glyph(self) -> &'static str {
+        match self {
+            Self::General => "settings-outline",
+            Self::Models => "database-outline",
+            Self::Plugins => "sliders-two-outline",
+            Self::AgentPresets => "agent-preset-outline",
+            Self::RemoteConnection => "remote-connection-outline",
+        }
+    }
+
+    fn label(self, cx: &App) -> SharedString {
+        match self {
+            Self::General => cx.t("settings", "general.nav"),
+            Self::Models => cx.t("settings.models", "nav"),
+            Self::Plugins => cx.t("pluginManager", "settingsEntry"),
+            Self::AgentPresets => cx.t("settings.agentPreset", "nav"),
+            Self::RemoteConnection => cx.t("remoteConnection", "title"),
+        }
+    }
 }
 
 pub(super) struct Settings {
@@ -36,8 +79,16 @@ pub(super) struct Settings {
     pub(super) opener: FocusHandle,
     pending: bool,
     writable: bool,
-    revision: Option<u64>,
     failed: bool,
+    section: Section,
+    /// Accepted General values; read by the conversation.
+    pub(super) general: GeneralControlsState,
+    revisions: HashMap<String, u64>,
+    served: HashSet<String>,
+    /// Row id whose option menu is open.
+    menu: Option<&'static str>,
+    /// Window position of the press that opened the menu.
+    menu_at: Option<gpui::Point<gpui::Pixels>>,
 }
 
 impl Settings {
@@ -48,24 +99,114 @@ impl Settings {
             opener: cx.focus_handle(),
             pending: false,
             writable: false,
-            revision: None,
             failed: false,
+            section: Section::General,
+            general: GeneralControlsState::for_client(false),
+            revisions: HashMap::new(),
+            served: HashSet::new(),
+            menu: None,
+            menu_at: None,
         }
     }
 }
 
+fn text<'a>(value: &'a Value, field: &str) -> Option<&'a str> {
+    value.get(field).and_then(Value::as_str)
+}
+
+fn flag(value: &Value, field: &str) -> Option<bool> {
+    value.get(field).and_then(Value::as_bool)
+}
+
+/// Fold one namespace value into the General state.
+fn fold_namespace(state: &mut GeneralControlsState, ns: &str, value: &Value) {
+    match ns {
+        "permission" => state.permission = text(value, "defaultPreset").map(str::to_owned),
+        "locale" => {
+            state.language = text(value, "preference")
+                .filter(|language| LANGUAGE_OPTIONS.contains(language))
+                .unwrap_or("en")
+                .to_owned();
+        }
+        THEME_NAMESPACE => {
+            state.theme = text(value, "preference")
+                .and_then(GeneralTheme::parse)
+                .unwrap_or(GeneralTheme::System);
+            for role in FontRole::ALL {
+                let spec = role.size_spec();
+                let size = value
+                    .get(spec.field)
+                    .and_then(Value::as_u64)
+                    .map_or(spec.default, |size| {
+                        (size as u32).clamp(spec.min, spec.max)
+                    });
+                match role {
+                    FontRole::Text => state.text_font_size = size,
+                    FontRole::Code => state.code_font_size = size,
+                    FontRole::Terminal => state.terminal_font_size = size,
+                }
+            }
+        }
+        "ui-chat" => {
+            state.transcript_view = adopt_transcript_view(text(value, "transcriptView"), false);
+            state.collapse_timing = text(value, "collapseTiming")
+                .and_then(CollapseTiming::parse)
+                .unwrap_or(CollapseTiming::Completion);
+            state.folded_replies = text(value, "foldedReplies")
+                .and_then(FoldedReplies::parse)
+                .unwrap_or(FoldedReplies::All);
+            state.performance_usage = text(value, "performanceUsage")
+                .and_then(PerformanceUsageMode::parse)
+                .unwrap_or(PerformanceUsageMode::Detailed);
+            state.link_opening = text(value, "linkOpening")
+                .and_then(LinkOpening::parse)
+                .unwrap_or(LinkOpening::Sidebar);
+        }
+        "ui-settings" => state.developer_tools = flag(value, "enabled").unwrap_or(false),
+        "ui-conversation" => {
+            state.busy_enter = text(value, "busyEnter")
+                .and_then(BusyEnterBehavior::parse)
+                .unwrap_or(BusyEnterBehavior::Queue);
+        }
+        "action-cards" => state.action_cards = flag(value, "enabled").unwrap_or(false),
+        "session-log-deepseek" => {
+            state.session_log_upload = flag(value, "enabled").unwrap_or(false);
+        }
+        _ => {}
+    }
+}
+
+fn theme_of(preference: GeneralTheme) -> ThemePreference {
+    ThemePreference::parse(preference.as_str()).unwrap_or_default()
+}
+
+/// One option of a selector row: its wire value and label.
+struct Choice {
+    value: &'static str,
+    label: SharedString,
+}
+
 impl Hero {
-    fn apply_theme(&mut self, namespace: Namespace, cx: &mut Context<Self>) {
-        let preference = namespace
-            .value
-            .preference
-            .as_deref()
-            .and_then(ThemePreference::parse)
-            .unwrap_or_default();
-        self.settings.revision = Some(namespace.revision);
-        crate::diagnostics::set_settings_editable(self.settings.writable);
-        cx.update_global::<Theme, _>(|theme, _| theme.set_preference(preference));
-        crate::diagnostics::set_theme_preference(preference);
+    fn adopt_namespace(&mut self, ns: &str, revision: u64, value: &Value, cx: &mut Context<Self>) {
+        self.settings.revisions.insert(ns.to_owned(), revision);
+        self.settings.served.insert(ns.to_owned());
+        fold_namespace(&mut self.settings.general, ns, value);
+        if ns == "locale" {
+            let code = self.settings.general.language.clone();
+            if let Some(locale) =
+                dsh_ui_prelude::Locale::ALL.into_iter().find(|locale| locale.code() == code)
+            {
+                cx.update_global::<dsh_ui_prelude::locale::Catalog, _>(|catalog, _| {
+                    catalog.set_locale(locale)
+                });
+                cx.refresh_windows();
+            }
+        }
+        if ns == THEME_NAMESPACE {
+            let preference = theme_of(self.settings.general.theme);
+            cx.update_global::<Theme, _>(|theme, _| theme.set_preference(preference));
+            crate::diagnostics::set_theme_preference(preference);
+        }
     }
 
     pub(super) fn load_settings(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -76,29 +217,30 @@ impl Hero {
         crate::diagnostics::set_settings_editable(false);
         cx.spawn_in(window, async move |owner, cx| {
             let result = transport::unary::<Value>("settings/describe", json!({})).await;
-            let _ = owner.update_in(cx, |hero, _, cx| {
+            let _ = owner.update_in(cx, |hero, window, cx| {
                 hero.settings.pending = false;
-                match result.and_then(|value| {
-                    // Unrelated namespace values have arbitrary JSON shapes.
-                    // Decode only the namespace rendered by this modal.
-                    let mut value = value;
-                    if let Some(namespaces) =
-                        value.get_mut("namespaces").and_then(Value::as_array_mut)
-                    {
-                        namespaces.retain(|ns| {
-                            ns.get("ns").and_then(Value::as_str) == Some(THEME_NAMESPACE)
-                        });
-                    }
-                    serde_json::from_value::<SettingsSnapshot>(value)
-                        .map_err(|error| error.to_string())
-                }) {
+                match result {
                     Ok(snapshot) => {
-                        hero.settings.failed = snapshot.namespaces.is_empty();
-                        hero.settings.writable = snapshot.writable;
-                        hero.settings.revision = None;
-                        if let Some(namespace) = snapshot.namespaces.into_iter().next() {
-                            hero.apply_theme(namespace, cx);
+                        hero.settings.writable =
+                            snapshot.get("writable").and_then(Value::as_bool).unwrap_or(false);
+                        let namespaces = snapshot
+                            .get("namespaces")
+                            .and_then(Value::as_array)
+                            .cloned()
+                            .unwrap_or_default();
+                        hero.settings.failed = namespaces.is_empty();
+                        for namespace in &namespaces {
+                            let (Some(ns), Some(revision)) = (
+                                namespace.get("ns").and_then(Value::as_str),
+                                namespace.get("revision").and_then(Value::as_u64),
+                            ) else {
+                                continue;
+                            };
+                            let value = namespace.get("value").cloned().unwrap_or(Value::Null);
+                            hero.adopt_namespace(ns, revision, &value, cx);
                         }
+                        crate::diagnostics::set_settings_editable(hero.settings.writable);
+                        hero.apply_conversation_settings(window, cx);
                     }
                     Err(error) => {
                         log::warn!("{error}");
@@ -112,36 +254,73 @@ impl Hero {
         .detach();
     }
 
-    fn write_theme(
+    /// Re-derive conversation chrome after a General value changes.
+    fn apply_conversation_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.turn_settings_changed();
+        self.sync_composer(window, cx);
+    }
+
+    fn general_intent(
         &mut self,
-        preference: ThemePreference,
+        intent: GeneralControlIntent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings.menu = None;
+        let outcome = match apply_general_control_intent(&mut self.settings.general, intent) {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                log::warn!("{}", error.0);
+                return;
+            }
+        };
+        if let Some(mutation) = outcome.mutation {
+            let value = match mutation.value {
+                GeneralSettingsValue::Bool(value) => json!(value),
+                GeneralSettingsValue::Number(value) => json!(value),
+                GeneralSettingsValue::Text(value) => json!(value),
+            };
+            self.write_setting(mutation.namespace, mutation.path, value, window, cx);
+        }
+        self.apply_conversation_settings(window, cx);
+        cx.notify();
+    }
+
+    fn write_setting(
+        &mut self,
+        ns: &'static str,
+        path: Vec<&'static str>,
+        value: Value,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(revision) = self.settings.revision else {
+        let Some(revision) = self.settings.revisions.get(ns).copied() else {
             return;
         };
-        if self.settings.pending || !self.settings.writable || cx.theme().preference == preference {
+        if !self.settings.writable {
             return;
         }
-        self.settings.pending = true;
-        crate::diagnostics::set_settings_editable(false);
         self.settings.failed = false;
-        cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
-            let result = transport::unary::<Namespace>(
+            let result = transport::unary::<Value>(
                 "settings/mutate",
                 json!({
-                    "ns": THEME_NAMESPACE,
-                    "ops": [{"op": "set", "path": ["preference"], "value": preference.as_str()}],
+                    "ns": ns,
+                    "ops": [{"op": "set", "path": path, "value": value}],
                     "expectedRevision": revision,
                 }),
             )
             .await;
             let _ = owner.update_in(cx, |hero, window, cx| {
-                hero.settings.pending = false;
                 match result {
-                    Ok(namespace) => hero.apply_theme(namespace, cx),
+                    Ok(namespace) => {
+                        let revision = namespace.get("revision").and_then(Value::as_u64);
+                        let value = namespace.get("value").cloned().unwrap_or(Value::Null);
+                        if let Some(revision) = revision {
+                            hero.adopt_namespace(ns, revision, &value, cx);
+                        }
+                        hero.apply_conversation_settings(window, cx);
+                    }
                     Err(error) => {
                         log::warn!("{error}");
                         hero.settings.failed = true;
@@ -156,16 +335,21 @@ impl Hero {
 
     fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings.open = false;
+        self.settings.menu = None;
         crate::diagnostics::set_settings_open(false);
         self.settings.opener.focus(window);
         cx.notify();
     }
 
-    pub(super) fn settings_modal(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn settings_modal(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
-        let selected = cx.theme().preference;
-        let enabled =
-            self.settings.writable && self.settings.revision.is_some() && !self.settings.pending;
+        let viewport = window.viewport_size();
+        let height = (f32::from(viewport.height) - 100.0).clamp(320.0, 800.0);
+        let width = (f32::from(viewport.width) - 32.0).min(824.0);
+        let body = match self.settings.section {
+            Section::General => self.general_section(cx).into_any_element(),
+            other => self.pending_section(other, cx).into_any_element(),
+        };
         div()
             .id("settings-backdrop")
             .absolute()
@@ -174,13 +358,11 @@ impl Hero {
             .flex()
             .items_center()
             .justify_center()
-            .bg(rgba(0x00000059))
+            .bg(rgba(0x0000003d))
             .occlude()
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|hero, _, window, cx| {
-                    hero.close_settings(window, cx);
-                }),
+                cx.listener(|hero, _, window, cx| hero.close_settings(window, cx)),
             )
             .child(
                 div()
@@ -188,76 +370,587 @@ impl Hero {
                     .track_focus(&self.settings.focus)
                     .tab_group()
                     .occlude()
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_mouse_down(MouseButton::Left, cx.listener(|hero, _, _, cx| {
+                        cx.stop_propagation();
+                        if hero.settings.menu.take().is_some() {
+                            cx.notify();
+                        }
+                    }))
                     .on_key_down(cx.listener(|hero, event: &gpui::KeyDownEvent, window, cx| {
                         if event.keystroke.key == "escape" {
                             cx.stop_propagation();
-                            hero.close_settings(window, cx);
+                            if hero.settings.menu.take().is_some() {
+                                cx.notify();
+                            } else {
+                                hero.close_settings(window, cx);
+                            }
                         }
                     }))
-                    .w(px(360.))
-                    .max_w_full()
-                    .p(px(20.))
+                    .relative()
+                    .w(px(width))
+                    .h(px(height))
                     .flex()
                     .flex_col()
-                    .gap(px(12.))
-                    .rounded(px(12.))
-                    .border_1()
-                    .border_color(p.alias_border_l2)
-                    .bg(p.alias_bg_layer_2)
+                    .rounded(px(24.0))
+                    .bg(p.alias_bg_base)
                     .text_color(p.alias_label_primary)
+                    .font_family(cx.theme().typography.text_family.clone())
                     .shadow_lg()
+                    .overflow_hidden()
                     .child(
                         div()
                             .flex()
-                            .justify_between()
+                            .flex_none()
                             .items_center()
-                            .child(cx.t("settings", "title"))
+                            .gap(px(12.0))
+                            .h(px(62.0))
+                            .pt(px(6.0))
+                            .pl(px(24.0))
+                            .pr(px(20.0))
                             .child(
-                                icon_button("close-settings", "close-outline", 16., cx).on_click(
-                                    cx.listener(|hero, _, window, cx| {
-                                        hero.close_settings(window, cx)
-                                    }),
+                                div()
+                                    .flex_1()
+                                    .text_size(px(18.0))
+                                    .line_height(px(28.0))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(cx.t("settings", "title")),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .h(px(28.0))
+                                    .px(px(10.0))
+                                    .rounded(px(8.0))
+                                    .border(px(0.5))
+                                    .border_color(p.alias_border_l3)
+                                    .text_size(px(13.0))
+                                    .child(cx.t("settings", "openDocument")),
+                            )
+                            .child(
+                                icon_button("close-settings", "close-outline", 16.0, cx).on_click(
+                                    cx.listener(|hero, _, window, cx| hero.close_settings(window, cx)),
                                 ),
                             ),
                     )
-                    .child(cx.t("settings.theme", "appearance.title"))
                     .child(
-                        div().flex().gap(px(8.)).children(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .min_h_0()
+                            .child(self.settings_nav(cx))
+                            .child(
+                                div()
+                                    .id("settings-content")
+                                    .flex_1()
+                                    .min_w_0()
+                                    .overflow_y_scroll()
+                                    .pl(px(36.0))
+                                    .pr(px(CONTENT_INSET))
+                                    .pb(px(24.0))
+                                    .child(body),
+                            ),
+                    )
+                    .children(self.open_menu(window, width, height, cx)),
+            )
+    }
+
+    /// The open selector's option list, drawn in the dialog's top layer below
+    /// the press that opened it so the scrolling content cannot clip it.
+    fn open_menu(
+        &self,
+        window: &Window,
+        width: f32,
+        height: f32,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let row_id = self.settings.menu?;
+        let at = self.settings.menu_at?;
+        let availability = GeneralControlAvailability::default();
+        let row = project_general_control_rows(&self.settings.general, availability)
+            .into_iter()
+            .find(|row| row.row_id == row_id)?;
+        let choices = self.choices(row.kind, cx);
+        let current = self.current_value(row.kind);
+        let viewport = window.viewport_size();
+        let origin_x = (f32::from(viewport.width) - width) / 2.0;
+        let origin_y = (f32::from(viewport.height) - height) / 2.0;
+        let menu_height = (choices.len() as f32 * 34.0 + 8.0).min(320.0);
+        // Oracle menus align their right edge with the selector's.
+        let x = (width - CONTENT_INSET - MENU_WIDTH).max(16.0);
+        let below = f32::from(at.y) - origin_y + 22.0;
+        let y = if below + menu_height > height - 12.0 {
+            (below - menu_height - 44.0).max(12.0)
+        } else {
+            below
+        };
+        Some(
+            div()
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .child(self.option_menu(row.kind, choices, &current, cx))
+                .into_any_element(),
+        )
+    }
+
+    fn settings_nav(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap(px(0.0))
+            .w(px(200.0))
+            .pl(px(12.0))
+            .children(Section::ALL.into_iter().map(|section| {
+                let active = self.settings.section == section;
+                div()
+                    .id(SharedString::from(format!("settings-nav-{}", section as u8)))
+                    .flex()
+                    .items_center()
+                    .gap(px(10.0))
+                    .h(px(44.0))
+                    .px(px(12.0))
+                    .rounded(px(10.0))
+                    .cursor_pointer()
+                    .text_size(px(15.0))
+                    .when(active, |row| row.bg(p.alias_interactive_bg_hover_solid))
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(cx.listener(move |hero, _, _, cx| {
+                        hero.settings.section = section;
+                        hero.settings.menu = None;
+                        cx.notify();
+                    }))
+                    .child(icon(section.glyph()).size(16.0).color(p.alias_label_primary))
+                    .child(section.label(cx))
+            }))
+    }
+
+    fn pending_section(&self, section: Section, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        div()
+            .pt(px(8.0))
+            .text_size(px(18.0))
+            .line_height(px(28.0))
+            .font_weight(FontWeight::MEDIUM)
+            .child(section.label(cx))
+            .child(
+                div()
+                    .pt(px(16.0))
+                    .text_size(px(13.0))
+                    .font_weight(FontWeight::NORMAL)
+                    .text_color(p.alias_label_tertiary)
+                    .child(cx.t("common", "load.failed")),
+            )
+    }
+
+    fn choices(&self, kind: GeneralControlKind, cx: &App) -> Vec<Choice> {
+        let choice = |value: &'static str, ns: &str, key: &str| Choice {
+            value,
+            label: cx.t(ns, key),
+        };
+        match kind {
+            GeneralControlKind::PermissionSelector => vec![
+                choice("read-only", "settings.permission", "preset.readOnly"),
+                choice("workspace-write", "settings.permission", "preset.workspaceWrite"),
+                choice(FULL_ACCESS_PRESET, "settings.permission", "preset.fullAccess"),
+            ],
+            GeneralControlKind::LanguageSelector => LANGUAGE_OPTIONS
+                .iter()
+                .map(|code| Choice {
+                    value: code,
+                    label: language_label(code).into(),
+                })
+                .collect(),
+            GeneralControlKind::TranscriptViewSelector => TranscriptViewMode::ALL
+                .iter()
+                .map(|mode| choice(mode.as_str(), "chat", transcript_key(*mode)))
+                .collect(),
+            GeneralControlKind::CollapseTimingSelector => vec![
+                choice("completion", "chat", "settings.collapse.completion"),
+                choice("next-input", "chat", "settings.collapse.nextInput"),
+            ],
+            GeneralControlKind::FoldedRepliesSelector => vec![
+                choice("all", "chat", "settings.foldedReplies.all"),
+                choice("final", "chat", "settings.foldedReplies.final"),
+            ],
+            GeneralControlKind::LinkOpeningSelector => vec![
+                choice("sidebar", "chat", "settings.links.sidebar"),
+                choice("new-tab", "chat", "settings.links.newTab"),
+            ],
+            GeneralControlKind::BusyEnterSelector => vec![
+                choice("queue", "conversation", "settings.enter.queue"),
+                choice("steer", "conversation", "settings.enter.steer"),
+            ],
+            GeneralControlKind::PerformanceUsageSelector => vec![
+                choice("compact", "chat", "settings.performance.compact"),
+                choice("detailed", "chat", "settings.performance.detailed"),
+            ],
+            GeneralControlKind::FontSize { role, .. } => {
+                let spec = role.size_spec();
+                (spec.min..=spec.max)
+                    .map(|size| Choice {
+                        value: FONT_SIZES[(size - 10) as usize],
+                        label: size.to_string().into(),
+                    })
+                    .collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn current_value(&self, kind: GeneralControlKind) -> String {
+        let state = &self.settings.general;
+        match kind {
+            GeneralControlKind::PermissionSelector => state
+                .permission
+                .clone()
+                .unwrap_or_else(|| "workspace-write".into()),
+            GeneralControlKind::LanguageSelector => state.language.clone(),
+            GeneralControlKind::TranscriptViewSelector => state.transcript_view.as_str().into(),
+            GeneralControlKind::CollapseTimingSelector => state.collapse_timing.as_str().into(),
+            GeneralControlKind::FoldedRepliesSelector => state.folded_replies.as_str().into(),
+            GeneralControlKind::LinkOpeningSelector => state.link_opening.as_str().into(),
+            GeneralControlKind::BusyEnterSelector => state.busy_enter.as_str().into(),
+            GeneralControlKind::PerformanceUsageSelector => state.performance_usage.as_str().into(),
+            GeneralControlKind::FontSize { role, .. } => state.font_size(role).to_string(),
+            _ => String::new(),
+        }
+    }
+
+    fn intent_for(&self, kind: GeneralControlKind, value: &str) -> Option<GeneralControlIntent> {
+        Some(match kind {
+            GeneralControlKind::PermissionSelector => {
+                GeneralControlIntent::SelectPermission(value.to_owned())
+            }
+            GeneralControlKind::LanguageSelector => {
+                GeneralControlIntent::SelectLanguage(value.to_owned())
+            }
+            GeneralControlKind::TranscriptViewSelector => {
+                GeneralControlIntent::SelectTranscriptView(TranscriptViewMode::parse(value)?)
+            }
+            GeneralControlKind::CollapseTimingSelector => {
+                GeneralControlIntent::SelectCollapseTiming(CollapseTiming::parse(value)?)
+            }
+            GeneralControlKind::FoldedRepliesSelector => {
+                GeneralControlIntent::SelectFoldedReplies(FoldedReplies::parse(value)?)
+            }
+            GeneralControlKind::LinkOpeningSelector => {
+                GeneralControlIntent::SelectLinkOpening(LinkOpening::parse(value)?)
+            }
+            GeneralControlKind::BusyEnterSelector => {
+                GeneralControlIntent::SelectBusyEnter(BusyEnterBehavior::parse(value)?)
+            }
+            GeneralControlKind::PerformanceUsageSelector => {
+                GeneralControlIntent::SelectPerformanceUsage(PerformanceUsageMode::parse(value)?)
+            }
+            GeneralControlKind::FontSize { role, .. } => {
+                let target: i32 = value.parse().ok()?;
+                let current = self.settings.general.font_size(role) as i32;
+                GeneralControlIntent::StepFontSize {
+                    role,
+                    delta: target - current,
+                }
+            }
+            _ => return None,
+        })
+    }
+
+    fn general_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let availability = GeneralControlAvailability {
+            action_cards_served: self.settings.served.contains("action-cards"),
+            session_log_served: self.settings.served.contains("session-log-deepseek"),
+            current_version_available: false,
+            ..GeneralControlAvailability::default()
+        };
+        let rows = project_general_control_rows(&self.settings.general, availability);
+        div()
+            .flex()
+            .flex_col()
+            .when(self.settings.failed, |column| {
+                column.child(
+                    div()
+                        .py(px(8.0))
+                        .text_color(cx.theme().palette.alias_state_error_primary)
+                        .child(cx.t("common", "load.failed")),
+                )
+            })
+            .children(
+                rows.iter()
+                    .filter(|row| !matches!(row.kind, GeneralControlKind::FontFamily { .. }))
+                    .filter_map(|row| self.general_row(row, cx)),
+            )
+    }
+
+    fn general_row(&self, row: &GeneralControlRow, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let p = cx.theme().palette;
+        let enabled = self.settings.writable;
+        let title = cx.t(row.locale_namespace, row.title_key);
+        let description = row
+            .description_key
+            .map(|key| cx.t(row.locale_namespace, key));
+        let control: AnyElement = match row.kind {
+            GeneralControlKind::AppearanceCubes => {
+                let selected = self.settings.general.theme;
+                return Some(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(12.0))
+                        .py(px(16.0))
+                        .border_b(px(0.5))
+                        .border_color(p.alias_border_l2)
+                        .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
+                        .child(div().flex().gap(px(8.0)).children(
                             [
-                                (ThemePreference::Light, "appearance.light"),
-                                (ThemePreference::Dark, "appearance.dark"),
-                                (ThemePreference::System, "appearance.system"),
+                                (GeneralTheme::Light, "light-outline", "appearance.light"),
+                                (GeneralTheme::Dark, "dark-outline", "appearance.dark"),
+                                (GeneralTheme::System, "followsystem-outline", "appearance.system"),
                             ]
-                            .map(|(preference, key)| {
+                            .map(|(theme, glyph, key)| {
+                                let active = theme == selected;
                                 div()
                                     .id(key)
-                                    .focusable()
-                                    .px(px(12.))
-                                    .py(px(6.))
-                                    .rounded(px(8.))
-                                    .bg(p.alias_bg_layer_1)
-                                    .when(preference == selected, |button| {
-                                        button.bg(p.alias_interactive_bg_hover)
+                                    .flex()
+                                    .flex_col()
+                                    .flex_1()
+                                    .items_center()
+                                    .justify_center()
+                                    .gap(px(6.0))
+                                    .h(px(84.0))
+                                    .rounded(px(16.0))
+                                    .border(px(if active { 1.0 } else { 0.5 }))
+                                    .border_color(if active {
+                                        p.alias_border_l4
+                                    } else {
+                                        p.alias_border_l3
                                     })
-                                    .when(enabled, |button| {
-                                        button.cursor_pointer().on_click(cx.listener(
+                                    .when(active, |cube| cube.bg(p.alias_interactive_bg_hover_solid))
+                                    .when(enabled, |cube| {
+                                        cube.cursor_pointer().on_click(cx.listener(
                                             move |hero, _, window, cx| {
-                                                hero.write_theme(preference, window, cx)
+                                                hero.general_intent(
+                                                    GeneralControlIntent::SelectTheme(theme),
+                                                    window,
+                                                    cx,
+                                                )
                                             },
                                         ))
                                     })
-                                    .child(cx.t("settings.theme", key))
+                                    .child(icon(glyph).size(16.0).color(p.alias_label_primary))
+                                    .child(
+                                        div()
+                                            .text_size(px(14.0))
+                                            .child(cx.t("settings.theme", key)),
+                                    )
                             }),
-                        ),
+                        ))
+                        .into_any_element(),
+                );
+            }
+            GeneralControlKind::DeveloperToolsSwitch
+            | GeneralControlKind::ActionCardsSwitch
+            | GeneralControlKind::SessionLogSwitch => {
+                let state = &self.settings.general;
+                let (checked, make): (bool, fn(bool) -> GeneralControlIntent) = match row.kind {
+                    GeneralControlKind::DeveloperToolsSwitch => {
+                        (state.developer_tools, GeneralControlIntent::SetDeveloperTools)
+                    }
+                    GeneralControlKind::ActionCardsSwitch => {
+                        (state.action_cards, GeneralControlIntent::SetActionCards)
+                    }
+                    _ => (state.session_log_upload, GeneralControlIntent::SetSessionLogUpload),
+                };
+                let hero = cx.weak_entity();
+                let change: SwitchChange = std::rc::Rc::new(move |next, window, cx| {
+                    let _ = hero.update(cx, |hero, cx| hero.general_intent(make(next), window, cx));
+                });
+                switch_control(row.row_id, checked, !enabled, change, cx).into_any_element()
+            }
+            GeneralControlKind::ShortcutEditorButton => div()
+                .flex()
+                .items_center()
+                .h(px(36.0))
+                .px(px(14.0))
+                .rounded(px(10.0))
+                .bg(p.alias_bg_module_platform)
+                .text_size(px(14.0))
+                .child(cx.t("shortcuts", "view"))
+                .into_any_element(),
+            GeneralControlKind::FontFamily { .. }
+            | GeneralControlKind::DesktopChannelSelector
+            | GeneralControlKind::CurrentVersionText => return None,
+            kind => {
+                let choices = self.choices(kind, cx);
+                let current = self.current_value(kind);
+                let label = choices
+                    .iter()
+                    .find(|choice| choice.value == current)
+                    .map_or_else(|| current.clone().into(), |choice| choice.label.clone());
+                let row_id = row.row_id;
+                let hero = cx.weak_entity();
+                let toggle: ControlAction = std::rc::Rc::new(move |_, cx| {
+                    let _ = hero.update(cx, |hero, cx| {
+                        hero.settings.menu = (hero.settings.menu != Some(row_id)).then_some(row_id);
+                        cx.notify();
+                    });
+                });
+                let mut anchor = div()
+                    .relative()
+                    .flex_none()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|hero, event: &gpui::MouseDownEvent, _, _| {
+                            hero.settings.menu_at = Some(event.position);
+                        }),
+                    );
+                anchor = if matches!(kind, GeneralControlKind::FontSize { .. }) {
+                    anchor.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(12.0))
+                            .child(
+                                div()
+                                    .id(row.row_id)
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .w(px(72.0))
+                                    .h(px(36.0))
+                                    .rounded(px(10.0))
+                                    .bg(p.alias_bg_module_platform)
+                                    .text_size(px(14.0))
+                                    .cursor_pointer()
+                                    .on_click(move |_, window, cx| toggle(window, cx))
+                                    .child(label),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(10.0))
+                                    .text_size(px(14.0))
+                                    .text_color(p.alias_label_tertiary)
+                                    .child(cx.t("settings.theme", "fontSize.unit"))
+                                    .child(
+                                        icon("chevron-down-outline")
+                                            .size(12.0)
+                                            .color(p.alias_label_caption),
+                                    ),
+                            ),
                     )
-                    .when(self.settings.failed, |dialog| {
-                        dialog.child(
-                            div()
-                                .text_color(p.alias_state_error_primary)
-                                .child(cx.t("common", "load.failed")),
-                        )
-                    }),
-            )
+                } else {
+                    anchor.child(selector_button(row.row_id, label, !enabled, toggle, cx))
+                };
+                anchor.into_any_element()
+            }
+        };
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(24.0))
+                .min_h(px(64.0))
+                .py(px(11.0))
+                .border_b(px(0.5))
+                .border_color(p.alias_border_l2)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(4.0))
+                        .child(div().text_size(px(14.0)).line_height(px(20.0)).child(title))
+                        .when_some(description, |column, description| {
+                            column.child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .line_height(px(18.0))
+                                    .text_color(p.alias_label_tertiary)
+                                    .child(description),
+                            )
+                        }),
+                )
+                .child(control)
+                .into_any_element(),
+        )
+    }
+
+    fn option_menu(
+        &self,
+        kind: GeneralControlKind,
+        choices: Vec<Choice>,
+        current: &str,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let p = cx.theme().palette;
+        div()
+            .id("settings-option-menu")
+            .occlude()
+            .w(px(MENU_WIDTH))
+            .max_h(px(320.0))
+            .overflow_y_scroll()
+            .p(px(4.0))
+            .rounded(px(16.0))
+            .bg(p.alias_bg_base)
+            .shadow_lg()
+            .children(choices.into_iter().map(|choice| {
+                let selected = choice.value == current;
+                let value = choice.value;
+                div()
+                    .id(SharedString::from(format!("option-{value}")))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(16.0))
+                    .h(px(34.0))
+                    .px(px(8.0))
+                    .rounded(px(12.0))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .line_height(px(20.0))
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(cx.listener(move |hero, _, window, cx| {
+                        if let Some(intent) = hero.intent_for(kind, value) {
+                            hero.general_intent(intent, window, cx);
+                        }
+                    }))
+                    .child(choice.label)
+                    .when(selected, |row| {
+                        row.child(icon("check-outline").size(14.0).color(p.alias_label_primary))
+                    })
+            }))
+    }
+}
+
+/// Static strings for font-size option values 10..=22.
+const FONT_SIZES: [&str; 13] = [
+    "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22",
+];
+
+fn transcript_key(mode: TranscriptViewMode) -> &'static str {
+    match mode {
+        TranscriptViewMode::Compact => "settings.transcript.compact",
+        TranscriptViewMode::Standard => "settings.transcript.standard",
+        TranscriptViewMode::Detailed => "settings.transcript.detailed",
+        TranscriptViewMode::Verbose => "settings.transcript.verbose",
+    }
+}
+
+/// Endonyms shown by the oracle language selector.
+fn language_label(code: &str) -> &'static str {
+    match code {
+        "zh" => "中文",
+        "ja" => "日本語",
+        "es" => "Español",
+        "fr" => "Français",
+        "de" => "Deutsch",
+        "ru" => "Русский",
+        "pt" => "Português",
+        _ => "English",
     }
 }

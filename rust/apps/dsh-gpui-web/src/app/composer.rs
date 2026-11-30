@@ -62,6 +62,9 @@ pub(super) struct Turn {
     ticking: bool,
     /// Shared row texts reused across re-derivations.
     texts: HashMap<String, SharedString>,
+    pub(super) prefs: chat::ChatPrefs,
+    /// The queued submission steers the running turn instead of queueing.
+    steer: bool,
 }
 
 impl Turn {
@@ -94,11 +97,19 @@ impl Turn {
             activity: Activity::default(),
             ticking: false,
             texts: HashMap::new(),
+            prefs: chat::ChatPrefs::default(),
+            steer: false,
         }
     }
 
     fn locked(&self) -> bool {
         self.queued.is_some() || self.sending || self.wait_for_end
+    }
+
+    /// A prompt request is in flight; a running turn alone still accepts
+    /// queued or steered input.
+    fn busy(&self) -> bool {
+        self.queued.is_some() || self.sending
     }
 
     pub(super) fn has_rows(&self) -> bool {
@@ -115,6 +126,7 @@ impl Turn {
             &self.activity,
             self.wait_for_end,
             &mut self.texts,
+            self.prefs,
         );
         let anchor = self.list.logical_scroll_top();
         let mut lines = self.lines.borrow_mut();
@@ -174,15 +186,22 @@ impl Hero {
         props.facts.draft_rev = self.turn.draft_revision;
         props.facts.session_present = self.turn.session.is_some();
         let needs_workspace = self.turn.session.is_none() && self.selected_workspace.is_none();
-        props.facts.inert = self.turn.locked() || needs_workspace;
-        props.facts.workspace_trigger_available = needs_workspace && !self.turn.locked();
+        props.facts.inert = self.turn.busy() || needs_workspace;
+        props.facts.workspace_trigger_available = needs_workspace && !self.turn.busy();
         props.facts.workspace_picker_open = self.workspace_open;
         if needs_workspace {
             props.facts.owner_placeholder =
                 Some(cx.t(dsh_ui_prelude::locale::ns::CONVERSATION, "placeholder.workspace"));
         }
-        props.facts.submission_pending = self.turn.locked();
-        props.facts.cancel_denied = true;
+        props.facts.submission_pending = self.turn.busy();
+        props.facts.running = self.turn.wait_for_end;
+        props.facts.cancel_denied = !self.turn.wait_for_end;
+        props.facts.busy_enter = match self.settings.general.busy_enter {
+            dsh_client_ui_settings_general::units::u158b::general_controls::BusyEnterBehavior::Steer => {
+                dsh_client_ui_core::composer::InputSubmitMode::Steer
+            }
+            _ => dsh_client_ui_core::composer::InputSubmitMode::Queue,
+        };
         if self.turn.has_rows() {
             props.variant = InputBarVariant::Docked;
             props.facts.owner_placeholder = Some(cx.t(ns::CONVERSATION, "placeholder.default"));
@@ -194,13 +213,14 @@ impl Hero {
         let card = cm::card_max_width(column)
             .min(column - 2.0 * (cm::SIDE_CLEARANCE + dsh_ui_prelude::metrics::conversation::HERO_PADDING_X));
         let compact = card - 16.0 <= chat::PERMISSION_LABEL_MIN_ROW;
+        let compact_usage = self.turn.prefs.compact_usage;
         props.render_slot = Some(Box::new(move |slot, _, _, cx| {
             use dsh_client_ui_conversation::units::u119c::InputBarSlot;
             let values = projections.borrow();
             match slot {
                 InputBarSlot::Permission => chat::permission_chip(&values, compact, cx),
                 InputBarSlot::Model => chat::model_chip(&values, &names.borrow(), cx),
-                InputBarSlot::Dock => chat::stats_pills(&values, cx),
+                InputBarSlot::Dock => chat::stats_pills(&values, compact_usage, cx),
                 _ => None,
             }
         }));
@@ -209,10 +229,17 @@ impl Hero {
         crate::diagnostics::set_draft_bytes(self.turn.draft.len());
     }
 
-    pub(super) fn submit(&mut self, draft: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.turn.locked() || draft.trim().is_empty() {
+    pub(super) fn submit(
+        &mut self,
+        draft: &str,
+        steer: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.turn.busy() || draft.trim().is_empty() {
             return;
         }
+        self.turn.steer = steer && self.turn.wait_for_end;
         if draft.len() > MAX_PROMPT_BYTES {
             self.turn_failed(
                 format!("prompt exceeded {MAX_PROMPT_BYTES} bytes"),
@@ -373,7 +400,7 @@ impl Hero {
         let request = json!({
             "requestId": uuid::Uuid::new_v4().to_string(),
             "sessionId": session_id,
-            "mode": "queue",
+            "mode": if std::mem::take(&mut self.turn.steer) { "steer" } else { "queue" },
             "content": [{ "type": "text", "text": text }],
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -478,6 +505,46 @@ impl Hero {
             });
         })
         .detach();
+    }
+
+    /// Stop the running turn through the Host cancel endpoint.
+    pub(super) fn cancel_turn(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(session_id) = self.turn.session.clone() else {
+            return;
+        };
+        if !self.turn.wait_for_end {
+            return;
+        }
+        cx.spawn_in(window, async move |this, cx| {
+            let result = transport::unary::<Value>(
+                "session/cancel",
+                json!({ "request": { "sessionId": session_id } }),
+            )
+            .await;
+            if let Err(error) = result {
+                let _ = this.update_in(cx, |this, window, cx| this.turn_failed(error, window, cx));
+            }
+        })
+        .detach();
+    }
+
+    /// Adopt conversation-facing General settings and re-derive the transcript.
+    pub(super) fn turn_settings_changed(&mut self) {
+        use dsh_client_ui_settings_general::units::u158b::general_controls::{
+            CollapseTiming, FoldedReplies, PerformanceUsageMode,
+        };
+        let general = &self.settings.general;
+        let prefs = chat::ChatPrefs {
+            detail: general.transcript_view,
+            collapse_on_next_input: general.collapse_timing == CollapseTiming::NextInput,
+            final_reply_only: general.folded_replies == FoldedReplies::Final,
+            font_size: general.text_font_size as f32,
+            compact_usage: general.performance_usage == PerformanceUsageMode::Compact,
+        };
+        if self.turn.prefs != prefs {
+            self.turn.prefs = prefs;
+            self.turn.sync_lines();
+        }
     }
 
     pub(super) fn toggle_turn(&mut self, key: String, cx: &mut Context<Self>) {
@@ -624,6 +691,7 @@ impl Hero {
             self.turn.lines.borrow().iter().map(ChatLine::assistant_bytes).sum(),
         );
         let lines = self.turn.lines.clone();
+        let font_size = self.turn.prefs.font_size;
         let hero = cx.weak_entity();
         let title = self.session_title(cx);
         let preset = self.preset_label(cx);
@@ -646,6 +714,7 @@ impl Hero {
                         ix == 0,
                         ix + 1 == lines.len(),
                         content_width,
+                        font_size,
                         hero.clone(),
                         cx,
                     )

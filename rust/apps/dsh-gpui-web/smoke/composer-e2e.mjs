@@ -315,7 +315,8 @@ try {
     });
     await settle();
     const mutate = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/settings/mutate");
-    await page.mouse.click(580, 436);
+    // The Dark appearance card in the General section.
+    await page.mouse.click(739, 333);
     const mutation = await mutate;
     assert.equal(mutation.request().postDataJSON().payload.args.ops[0].value, "dark");
     assert.ok((await mutation.json()).result.ok);

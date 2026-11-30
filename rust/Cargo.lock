@@ -4932,6 +4932,7 @@ dependencies = [
  "dsh-client-ui-conversation",
  "dsh-client-ui-core",
  "dsh-client-ui-primitives",
+ "dsh-client-ui-settings-general",
  "dsh-test-support-llm-mock-server",
  "dsh-ui-prelude",
  "gpui",
