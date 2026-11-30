@@ -878,6 +878,12 @@ pub(super) struct ProjectionValues {
     pub(super) permissions: Option<Permissions>,
     #[serde(default)]
     pub(super) agent_preset: Option<String>,
+    #[serde(default)]
+    pub(super) todos: Option<Vec<super::dock::TodoItem>>,
+    #[serde(default)]
+    pub(super) plan: Option<super::dock::PlanProjection>,
+    #[serde(default)]
+    pub(super) goal: Option<super::dock::GoalProjection>,
 }
 
 impl ProjectionValues {

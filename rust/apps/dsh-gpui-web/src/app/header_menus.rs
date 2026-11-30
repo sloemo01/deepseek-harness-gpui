@@ -221,7 +221,7 @@ impl Hero {
         match item {
             "copy" => self.copy_markdown(window, cx),
             "download" => self.download_session_log(window, cx),
-            "feedback" => self.claim_feedback(window, cx),
+            "feedback" => self.open_feedback(window, cx),
             "plugins" => self.open_settings(window, cx),
             _ => {}
         }

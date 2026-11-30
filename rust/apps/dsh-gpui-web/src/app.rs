@@ -32,7 +32,10 @@ mod activity;
 mod add_workspace;
 mod header_menus;
 mod approval;
+mod cards;
+mod feedback;
 mod chat;
+mod dock;
 mod md;
 mod composer;
 mod panels;
@@ -133,6 +136,9 @@ struct Hero {
     more_open: bool,
     presets_section: presets_section::PresetsSection,
     approvals: approval::Approvals,
+    questions: cards::Questions,
+    dock: dock::Dock,
+    feedback: Option<feedback::FeedbackDialog>,
     trigger: trigger::Trigger,
     directory: Entity<dsh_client_ui_directory_picker_browse::units::u145b::DirectoryDialog>,
     adding_workspace: bool,
@@ -334,6 +340,9 @@ impl Hero {
             more_open: false,
             presets_section: presets_section::PresetsSection::default(),
             approvals: approval::Approvals::default(),
+            questions: cards::Questions::default(),
+            dock: dock::Dock::default(),
+            feedback: None,
             trigger: trigger::Trigger::new(cx),
             directory,
             adding_workspace: false,
@@ -619,6 +628,7 @@ impl Render for Hero {
             .children(self.workspace_row_menu(cx))
             .children(self.add_workspace_dialog(cx))
             .children(self.header_popover(window, cx))
+            .children(self.feedback_dialog(window, cx))
             .children(self.toast_overlay(cx))
             .when(self.settings.open, |shell| {
                 shell.child(gpui::deferred(self.settings_modal(window, cx)).with_priority(2))
