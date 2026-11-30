@@ -6,9 +6,11 @@ use dsh_client_ui_core::conversation::browser::{
 };
 use dsh_ui_prelude::{ActiveTheme, Localize, locale::ns, metrics::composer as cm};
 use gpui::{
-    App, Context, IntoElement, ParentElement, ScrollHandle, SharedString, Styled, Window, div,
-    prelude::*, px,
+    App, Context, IntoElement, ListAlignment, ListState, ParentElement, SharedString,
+    Styled, Window, div, list, prelude::*, px,
 };
+use std::{cell::RefCell, rc::Rc};
+
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -17,6 +19,8 @@ use crate::transport::{self, Mux};
 
 const FOLLOW: &str = "session/follow";
 const MAX_PROMPT_BYTES: usize = 64 * 1024;
+/// Pixels laid out above and below the transcript viewport.
+const TRANSCRIPT_OVERDRAW: f32 = 512.0;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,14 +52,14 @@ pub(super) struct Turn {
     sending: bool,
     wait_for_end: bool,
     transcript: TranscriptProjection,
-    lines: Vec<Line>,
-    scroll: ScrollHandle,
+    lines: Rc<RefCell<Vec<Line>>>,
+    list: ListState,
 }
 
 impl Turn {
     pub(super) fn new() -> Self {
-        let scroll = ScrollHandle::new();
-        crate::diagnostics::set_transcript_scroll(scroll.clone());
+        let list = ListState::new(0, ListAlignment::Top, px(TRANSCRIPT_OVERDRAW));
+        crate::diagnostics::set_transcript_scroll(list.clone());
         Self {
             draft: String::new(),
             error: None,
@@ -69,8 +73,8 @@ impl Turn {
             sending: false,
             wait_for_end: false,
             transcript: TranscriptProjection::default(),
-            lines: Vec::new(),
-            scroll,
+            lines: Rc::default(),
+            list,
         }
     }
 
@@ -79,9 +83,11 @@ impl Turn {
     }
 
     pub(super) fn has_rows(&self) -> bool {
-        !self.lines.is_empty()
+        !self.lines.borrow().is_empty()
     }
 
+    /// Mirrors visible projection rows into `lines` and invalidates only the
+    /// rows whose key or text changed, so the list re-measures those rows.
     fn sync_lines(&mut self) {
         let visible = self.transcript.rows.iter().filter_map(|row| {
             let text = match (&row.kind, &row.content) {
@@ -94,16 +100,21 @@ impl Turn {
             };
             Some((row, text))
         });
+        let anchor = self.list.logical_scroll_top();
+        let mut lines = self.lines.borrow_mut();
+        let previous_len = lines.len();
+        let mut changed = Vec::new();
         let mut count = 0;
         for (row, text) in visible {
-            if let Some(previous) = self.lines.get_mut(count) {
+            if let Some(previous) = lines.get_mut(count) {
                 if previous.key != row.key || previous.text.as_ref() != text.as_str() {
                     previous.key.clone_from(&row.key);
                     previous.text = SharedString::from(text.clone());
                     previous.kind = row.kind.clone();
+                    changed.push(count);
                 }
             } else {
-                self.lines.push(Line {
+                lines.push(Line {
                     key: row.key.clone(),
                     text: SharedString::from(text.clone()),
                     kind: row.kind.clone(),
@@ -111,7 +122,19 @@ impl Turn {
             }
             count += 1;
         }
-        self.lines.truncate(count);
+        lines.truncate(count);
+        drop(lines);
+        let kept = previous_len.min(count);
+        for &ix in &changed {
+            self.list.splice(ix..ix + 1, 1);
+        }
+        if count != previous_len {
+            self.list.splice(kept..previous_len, count - kept);
+        }
+        // `splice` moves an anchor inside a replaced row to that row's top.
+        if anchor.item_ix < kept && changed.contains(&anchor.item_ix) {
+            self.list.scroll_to(anchor);
+        }
     }
 }
 
@@ -351,6 +374,7 @@ impl Hero {
         crate::diagnostics::set_assistant_bytes(
             self.turn
                 .lines
+                .borrow()
                 .iter()
                 .filter(|line| line.kind == TranscriptRowKind::Assistant)
                 .map(|line| line.text.len())
@@ -363,38 +387,43 @@ impl Hero {
             .bg(p.alias_bg_base)
             .font_family(theme.typography.text_family.clone())
             .text_color(p.alias_label_primary)
-            .child(
-                div()
-                    .id("transcript")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.turn.scroll)
-                    .child(
-                        div()
-                            .mx_auto()
-                            .w_full()
-                            .max_w(px(width))
-                            .px(px(24.0))
-                            .py(px(32.0))
-                            .flex()
-                            .flex_col()
-                            .gap(px(16.0))
-                            .children(self.turn.lines.iter().map(|line| {
-                                div()
-                                    .text_size(px(14.0))
-                                    .line_height(px(22.0))
-                                    .whitespace_normal()
-                                    .when(line.kind == TranscriptRowKind::User, |row| {
-                                        row.bg(p.alias_bg_layer_1).rounded(px(12.0)).p(px(12.0))
-                                    })
-                                    .when(line.kind == TranscriptRowKind::Error, |row| {
-                                        row.text_color(p.alias_state_error_primary)
-                                    })
-                                    .child(line.text.clone())
-                            })),
-                    ),
-            )
+            .child({
+                let lines = self.turn.lines.clone();
+                let user_bg = p.alias_bg_layer_1;
+                let error = p.alias_state_error_primary;
+                list(self.turn.list.clone(), move |ix, _, _| {
+                    let lines = lines.borrow();
+                    let Some(line) = lines.get(ix) else {
+                        return div().into_any_element();
+                    };
+                    let last = ix + 1 == lines.len();
+                    div()
+                        .w_full()
+                        .px(px(24.0))
+                        .pt(px(if ix == 0 { 32.0 } else { 0.0 }))
+                        .pb(px(if last { 32.0 } else { 16.0 }))
+                        .child(
+                            div()
+                                .mx_auto()
+                                .w_full()
+                                .max_w(px(width - 48.0))
+                                .text_size(px(14.0))
+                                .line_height(px(22.0))
+                                .whitespace_normal()
+                                .when(line.kind == TranscriptRowKind::User, |row| {
+                                    row.bg(user_bg).rounded(px(12.0)).p(px(12.0))
+                                })
+                                .when(line.kind == TranscriptRowKind::Error, |row| {
+                                    row.text_color(error)
+                                })
+                                .child(line.text.clone()),
+                        )
+                        .into_any_element()
+                })
+                .flex_1()
+                .min_h_0()
+                .w_full()
+            })
             .child(
                 div()
                     .w_full()

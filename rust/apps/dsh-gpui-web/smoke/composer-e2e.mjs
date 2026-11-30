@@ -17,6 +17,8 @@ const successText = ("GPUI streamed answer from the keyless model.\n\n"
   + "The scrollable transcript keeps the assistant response available. ".repeat(110)).trimEnd();
 const turns = Number(args.turns ?? 10);
 assert.ok(Number.isInteger(turns) && turns >= 1 && turns <= 50, "--turns must be an integer from 1 to 50");
+const colorScheme = args["color-scheme"] ?? "light";
+assert.ok(["light", "dark"].includes(colorScheme), "--color-scheme must be light or dark");
 const fixtureText = "GPUI preview fixture\nwith a second line.";
 const expectedPrompt = "Browser café pasted text";
 const key = "gpui-e2e-keyless";
@@ -99,6 +101,7 @@ try {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     permissions: ["clipboard-read", "clipboard-write"],
+    colorScheme,
   });
   const page = await context.newPage();
   const login = await context.request.get(entry);
@@ -218,7 +221,10 @@ try {
       return assistantBytes === bytes && completedTurns === turn && draftBytes === 0;
     }, { turn, bytes: turn * Buffer.byteLength(successText) });
     await settle();
-    samples.push(await report());
+    const sample = await report();
+    samples.push(sample);
+    console.error(JSON.stringify({ turn, linearMemoryBytes: sample.linearMemoryBytes,
+      gpuBufferBytes: sample.gpuBufferBytes, transcriptScrollY: sample.transcriptScrollY }));
   }
   // Allow the first three turns to reach the allocator's high-water mark.
   for (const sample of samples.slice(3)) {

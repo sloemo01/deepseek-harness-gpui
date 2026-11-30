@@ -121,9 +121,21 @@ Linear memory grew by 6,488,064 bytes over the turn. The atlas stayed at one 1,0
 
 #### Repeated turns
 
-The keyless test defaults to ten turns in the same session. Use `--turns 40` for a longer run. The mock repeats the same streamed answer, and each turn verifies the prompt and cumulative assistant byte count. The test records WASM and renderer allocations after each turn and requires zero additional linear-memory growth after turn 3.
+The keyless test defaults to ten turns in the same session. Use `--turns 40` for a longer run and `--color-scheme light|dark` to set the browser's `prefers-color-scheme`. The mock repeats the same streamed answer, and each turn verifies the prompt and cumulative assistant byte count. The test prints each turn's WASM and renderer allocations to stderr before it requires zero additional linear-memory growth after turn 3.
 
-On Linux Chromium, a 40-turn run retained 292,200 bytes of assistant text. WASM linear memory grew by 6,488,064 bytes before the first settled sample and held at 23,396,352 bytes through turn 40. GPU instance buffers held at 532,480 bytes, GPU textures held at 1,048,576 bytes, and renderer scratch capacity held at 2,944 bytes. In a separate ten-turn run, the allocator reached the same plateau on turn 2.
+The transcript renders through GPUI's variable-height `ListState` with 512 pixels of overdraw, so only rows near the viewport are laid out and painted. A changed row is re-measured. The scroll anchor keeps its offset when its row survives the change.
+
+On Linux headless Chromium 158 with SwiftShader, 40-turn runs retained 292,200 bytes of assistant text in both themes:
+
+| Measure | Light (bytes) | Dark (bytes) |
+| --- | ---: | ---: |
+| WASM linear memory before the first turn | 16,908,288 | 16,908,288 |
+| WASM linear memory, turns 1 to 40 | 21,954,560 | 21,954,560 |
+| GPU instance buffers at turn 40 | 536,576 | 536,576 |
+| GPU atlas textures at turn 40 | 1,048,576 | 1,048,576 |
+| Renderer scratch capacity at turn 40 | 3,088 | 3,088 |
+
+The same dark run against the previous eager transcript render failed the gate: linear memory was 22,282,240 bytes at turn 2 and reached 24,444,928 bytes at turn 33, because every frame laid out every retained row.
 
 ### Session sidebar
 

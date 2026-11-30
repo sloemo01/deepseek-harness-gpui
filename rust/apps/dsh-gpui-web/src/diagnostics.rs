@@ -19,7 +19,7 @@ thread_local! {
     static DRAFT_BYTES: Cell<usize> = const { Cell::new(0) };
     static ASSISTANT_BYTES: Cell<usize> = const { Cell::new(0) };
     static COMPLETED_TURNS: Cell<u32> = const { Cell::new(0) };
-    static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ScrollHandle>> = const { RefCell::new(None) };
+    static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ListState>> = const { RefCell::new(None) };
     static SETTINGS_EDITABLE: Cell<bool> = const { Cell::new(false) };
     static SETTINGS_OPEN: Cell<bool> = const { Cell::new(false) };
     static THEME_PREFERENCE: Cell<dsh_ui_prelude::ThemePreference> = const { Cell::new(dsh_ui_prelude::ThemePreference::System) };
@@ -79,7 +79,7 @@ pub(crate) fn reset_transcript() {
     COMPLETED_TURNS.set(0);
 }
 
-pub(crate) fn set_transcript_scroll(scroll: gpui::ScrollHandle) {
+pub(crate) fn set_transcript_scroll(scroll: gpui::ListState) {
     TRANSCRIPT_SCROLL.replace(Some(scroll));
 }
 
@@ -150,7 +150,7 @@ pub(crate) fn report() -> String {
         SETTINGS_EDITABLE.get(),
         THEME_PREFERENCE.get().as_str(),
         TRANSCRIPT_SCROLL.with_borrow(|scroll| {
-            scroll.as_ref().map_or(0, |scroll| f32::from(scroll.offset().y) as i32)
+            scroll.as_ref().map_or(0, |scroll| f32::from(scroll.scroll_px_offset_for_scrollbar().y) as i32)
         }),
     )
     .expect("writing to a String cannot fail");
