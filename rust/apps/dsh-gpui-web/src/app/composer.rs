@@ -679,6 +679,17 @@ impl Hero {
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
+        self.fork_session_id(session_id, at_seq, window, cx);
+    }
+
+    /// Fork any listed session, optionally at a sequence, and open the fork.
+    pub(super) fn fork_session_id(
+        &mut self,
+        session_id: String,
+        at_seq: Option<i64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.turn.locked() {
             return;
         }
