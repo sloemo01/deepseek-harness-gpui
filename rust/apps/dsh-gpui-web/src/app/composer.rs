@@ -721,7 +721,7 @@ impl Hero {
             .borrow()
             .iter()
             .filter_map(|line| match line {
-                ChatLine::Assistant { key, text } if keys.contains(key) => Some(text.as_ref()),
+                ChatLine::Assistant { key, text, .. } if keys.contains(key) => Some(text.as_ref()),
                 _ => None,
             })
             .collect::<Vec<_>>()

@@ -54,6 +54,8 @@ log = "0.4"
 serde = { workspace = true }
 serde_json = { workspace = true }
 stacksafe = "0.1.4"
+syntect = { version = "5.3", default-features = false, features = ["parsing", "dump-load", "regex-fancy"] }
+two-face = { version = "0.5.3", default-features = false, features = ["syntect-fancy"] }
 uuid = { workspace = true, features = ["js"] }
 wasm-bindgen = { workspace = true }
 wasm-bindgen-futures = { workspace = true }

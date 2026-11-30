@@ -103,6 +103,8 @@ pub(super) enum ChatLine {
     Assistant {
         key: String,
         text: SharedString,
+        /// Produced paths whose inline-code mentions render as file chips.
+        files: Vec<SharedString>,
     },
     Actions {
         key: String,
@@ -296,12 +298,14 @@ pub(super) fn derive_lines(
             &group.replies[..]
         };
         let mut reply_keys = Vec::new();
+        let files = group.turn.map(|turn| activity.produced(turn)).unwrap_or_default();
         for reply in shown_replies {
             if let TranscriptRowContent::Raw(text) = &reply.content {
                 reply_keys.push(reply.key.clone());
                 lines.push(ChatLine::Assistant {
                     key: reply.key.clone(),
                     text: shared(&reply.key, text),
+                    files: files.clone(),
                 });
             }
         }
@@ -587,16 +591,24 @@ pub(super) fn render_line(
                     .into_any_element(),
             )
         }
-        ChatLine::Assistant { text, .. } => (
-            12.0,
-            div()
-                .text_size(px(font_size))
-                .line_height(px(reply_line))
-                .text_color(p.alias_label_primary)
-                .whitespace_normal()
-                .child(super::md::render(text, cx))
-                .into_any_element(),
-        ),
+        ChatLine::Assistant { key, text, files } => {
+            let mentions = super::md::Mentions {
+                paths: files.clone(),
+                open: Some(std::rc::Rc::new(move |path, window, cx| {
+                    let _ = hero.update(cx, |hero, cx| hero.open_workspace_path(path, window, cx));
+                })),
+            };
+            (
+                12.0,
+                div()
+                    .text_size(px(font_size))
+                    .line_height(px(reply_line))
+                    .text_color(p.alias_label_primary)
+                    .whitespace_normal()
+                    .child(super::md::render(text, key, &mentions, cx))
+                    .into_any_element(),
+            )
+        }
         ChatLine::Changes { files, .. } => {
             let title = match files.as_slice() {
                 [one] => cx.t_with("deliverables", "changes.singleTitle", &[("name", &one.display)]),

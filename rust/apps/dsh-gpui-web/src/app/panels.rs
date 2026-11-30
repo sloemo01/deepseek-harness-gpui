@@ -294,6 +294,15 @@ impl Hero {
         cx.notify();
     }
 
+    /// Open `path` in the docked column's file tab, opening the column first.
+    pub(super) fn open_workspace_path(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.panels.open {
+            self.toggle_right(window, cx);
+        }
+        let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned();
+        self.open_file_tab(path, name.into(), window, cx);
+    }
+
     fn open_file_tab(&mut self, path: String, name: SharedString, window: &Window, cx: &mut Context<Self>) {
         let tab = Tab::File {
             path: path.clone(),
