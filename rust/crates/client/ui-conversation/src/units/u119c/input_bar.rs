@@ -895,15 +895,21 @@ impl Render for InputBar {
             let mut placeholder_box = div()
                 .absolute()
                 .top(px(4.0))
-                .right(px(8.0))
-                .left(px(14.0))
+                .left(px(0.0))
+                // An explicit width lets truncated text measure against the
+                // card; inset-only boxes measure at zero and show only "…".
+                .w_full()
+                .pl(px(14.0))
+                .pr(px(8.0))
                 .text_color(palette.alias_label_caption)
                 .overflow_hidden()
                 .child(placeholder_element);
             placeholder_box = if hero {
                 placeholder_box.max_h(px(composer_text.line_height * 2.0))
             } else {
-                placeholder_box.whitespace_nowrap().text_ellipsis()
+                // GPUI ellipsis truncation measures this box at zero width and
+                // leaves only "…"; clip the single line instead.
+                placeholder_box.whitespace_nowrap()
             };
             grow = grow.child(placeholder_box);
         }

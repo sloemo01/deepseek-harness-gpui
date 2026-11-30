@@ -208,6 +208,9 @@ impl Hero {
         }
         let projections = self.turn.projections.clone();
         let names = self.model_names.clone();
+        let catalog = self.model_catalog.clone();
+        let model_open = self.model_menu;
+        let hero = cx.weak_entity();
         // Card inner row: the card shrinks inside the column's side insets.
         let column = column_width(window);
         let card = cm::card_max_width(column)
@@ -219,7 +222,14 @@ impl Hero {
             let values = projections.borrow();
             match slot {
                 InputBarSlot::Permission => chat::permission_chip(&values, compact, cx),
-                InputBarSlot::Model => chat::model_chip(&values, &names.borrow(), cx),
+                InputBarSlot::Model => chat::model_chip(
+                    &values,
+                    &names.borrow(),
+                    &catalog.borrow(),
+                    model_open,
+                    hero.clone(),
+                    cx,
+                ),
                 InputBarSlot::Dock => chat::stats_pills(&values, compact_usage, cx),
                 _ => None,
             }
@@ -370,6 +380,7 @@ impl Hero {
         self.turn.sync_lines();
         if ended || opened {
             self.refresh_projections(window, cx);
+            self.load_changes(window, cx);
         }
         if ended {
             self.turn.wait_for_end = false;
@@ -436,6 +447,71 @@ impl Hero {
         self.turn.error = Some(cx.t(ns::COMMON, "load.failed"));
         self.sync_composer(window, cx);
         cx.notify();
+    }
+
+    /// Fetch the file summaries announced by `workspace/changes` events.
+    fn load_changes(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(session_id) = self.turn.session.clone() else {
+            return;
+        };
+        let missing = self.turn.activity.missing_changes();
+        if missing.is_empty() {
+            return;
+        }
+        let generation = self.turn.follow_generation;
+        cx.spawn_in(window, async move |this, cx| {
+            #[derive(Deserialize)]
+            struct File {
+                display: String,
+                #[serde(default)]
+                added: u64,
+                #[serde(default)]
+                deleted: u64,
+            }
+            #[derive(Deserialize)]
+            struct Summary {
+                files: Vec<File>,
+            }
+            for (turn, seq) in missing {
+                let result = transport::unary::<Option<Summary>>(
+                    "workspaceChanges/summary",
+                    json!({ "sessionId": session_id, "seq": seq }),
+                )
+                .await;
+                let files = match result {
+                    Ok(Some(summary)) => summary
+                        .files
+                        .into_iter()
+                        .take(64)
+                        .map(|file| super::activity::ChangedFile {
+                            display: file.display.into(),
+                            added: file.added,
+                            deleted: file.deleted,
+                        })
+                        .collect(),
+                    Ok(None) => Vec::new(),
+                    Err(error) => {
+                        log::warn!("{error}");
+                        continue;
+                    }
+                };
+                let keep = this
+                    .update(cx, |this, cx| {
+                        if this.turn.follow_generation != generation {
+                            return false;
+                        }
+                        this.turn.activity.set_changes(turn, files);
+                        this.turn.sync_lines();
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep {
+                    break;
+                }
+            }
+        })
+        .detach();
     }
 
     /// Repaint once a second while a turn runs so the live elapsed label advances.
@@ -642,43 +718,92 @@ impl Hero {
         .unwrap_or_default()
     }
 
-    /// Resolve catalog display names for the selected model's provider once.
+    /// Load every configured provider's models once for the model picker.
     fn load_model_names(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let Some(model) = self.turn.projections.borrow().model().cloned() else {
-            return;
-        };
-        let provider = model.provider.clone();
-        if !self.model_providers.insert(provider.clone()) {
+        if !self.model_providers.insert("*".into()) {
             return;
         }
         cx.spawn_in(window, async move |this, cx| {
+            #[derive(Deserialize)]
+            struct Provider {
+                id: String,
+                name: Option<String>,
+            }
             #[derive(Deserialize)]
             struct Model {
                 provider: String,
                 id: String,
                 name: Option<String>,
             }
-            let result = transport::unary::<Vec<Model>>(
-                "llm/listConfiguredModels",
-                json!({ "provider": provider }),
-            )
-            .await;
-            let _ = this.update_in(cx, |this, window, cx| match result {
-                Ok(models) => {
-                    let mut names = this.model_names.borrow_mut();
-                    for model in models {
-                        if let Some(name) = model.name {
-                            names.insert((model.provider, model.id), name.into());
-                        }
+            let providers =
+                match transport::unary::<Vec<Provider>>("llm/listProviders", json!({})).await {
+                    Ok(providers) => providers,
+                    Err(error) => {
+                        log::warn!("{error}");
+                        return;
                     }
-                    drop(names);
-                    this.sync_composer(window, cx);
-                    cx.notify();
+                };
+            let mut catalog = Vec::new();
+            for provider in providers {
+                let models = transport::unary::<Vec<Model>>(
+                    "llm/listConfiguredModels",
+                    json!({ "provider": provider.id }),
+                )
+                .await
+                .unwrap_or_default();
+                let provider_name: SharedString =
+                    provider.name.clone().unwrap_or_else(|| provider.id.clone()).into();
+                catalog.extend(models.into_iter().take(64).map(|model| chat::ModelOption {
+                    name: model.name.clone().unwrap_or_else(|| model.id.clone()).into(),
+                    provider: model.provider,
+                    provider_name: provider_name.clone(),
+                    id: model.id,
+                }));
+            }
+            let _ = this.update_in(cx, |this, window, cx| {
+                let mut names = this.model_names.borrow_mut();
+                for option in &catalog {
+                    names.insert((option.provider.clone(), option.id.clone()), option.name.clone());
                 }
-                Err(error) => log::warn!("{error}"),
+                drop(names);
+                *this.model_catalog.borrow_mut() = catalog;
+                this.sync_composer(window, cx);
+                cx.notify();
             });
         })
         .detach();
+    }
+
+    /// Choose the session's model through `session/selectModel`.
+    pub(super) fn select_model(
+        &mut self,
+        provider: String,
+        model: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.model_menu = false;
+        let Some(session_id) = self.turn.session.clone() else {
+            return;
+        };
+        cx.spawn_in(window, async move |this, cx| {
+            let result = transport::unary::<Value>(
+                "session/selectModel",
+                json!({ "request": { "sessionId": session_id, "provider": provider, "model": model } }),
+            )
+            .await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                match result {
+                    Ok(_) => this.refresh_projections(window, cx),
+                    Err(error) => this.turn_failed(error, window, cx),
+                }
+                this.sync_composer(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+        self.sync_composer(window, cx);
+        cx.notify();
     }
 
     pub(super) fn conversation(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {

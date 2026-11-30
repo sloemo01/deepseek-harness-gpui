@@ -244,8 +244,7 @@ try {
     await settle();
     const sample = await report();
     samples.push(sample);
-    console.error(JSON.stringify({ turn, linearMemoryBytes: sample.linearMemoryBytes,
-      gpuBufferBytes: sample.gpuBufferBytes, transcriptScrollY: sample.transcriptScrollY }));
+    console.error(JSON.stringify({ turn, ...sample }));
   }
   // Allow the first three turns to reach the allocator's high-water mark.
   for (const sample of samples.slice(3)) {

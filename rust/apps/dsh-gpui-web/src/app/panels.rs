@@ -131,8 +131,23 @@ impl Hero {
             self.panels.active = 0;
         }
         self.panels.publish();
+        self.sync_right_width(window);
         self.sync_composer(window, cx);
         cx.notify();
+    }
+
+    /// Publish the docked column width before the composer measures its row.
+    pub(super) fn sync_right_width(&self, window: &Window) {
+        let viewport = f32::from(window.viewport_size().width);
+        super::set_right_width(if self.panels.open && self.turn.session.is_some() {
+            if self.panels.fullscreen {
+                viewport - self.sidebar_width()
+            } else {
+                right_width(viewport, self.sidebar_width())
+            }
+        } else {
+            0.0
+        });
     }
 
     fn open_files_tab(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -494,6 +509,7 @@ impl Hero {
                 )
                 .on_click(cx.listener(|hero, _, window, cx| {
                     hero.panels.fullscreen = !hero.panels.fullscreen;
+                    hero.sync_right_width(window);
                     hero.sync_composer(window, cx);
                     cx.notify();
                 })),

@@ -89,6 +89,23 @@ pub(super) struct Settings {
     menu: Option<&'static str>,
     /// Window position of the press that opened the menu.
     menu_at: Option<gpui::Point<gpui::Pixels>>,
+    /// Models section providers, loaded when the section opens.
+    providers: Vec<ProviderRow>,
+    providers_loading: bool,
+    /// The `llm-pi-ai` settings value, for declared providers' key references.
+    pi_ai: Value,
+}
+
+/// One provider card of the Models section.
+#[derive(Clone)]
+pub(super) struct ProviderRow {
+    id: String,
+    name: SharedString,
+    custom: bool,
+    settings_ns: String,
+    settings_path: Vec<String>,
+    credential: Option<String>,
+    configured: Option<bool>,
 }
 
 impl Settings {
@@ -106,6 +123,9 @@ impl Settings {
             served: HashSet::new(),
             menu: None,
             menu_at: None,
+            providers: Vec::new(),
+            providers_loading: false,
+            pi_ai: Value::Null,
         }
     }
 }
@@ -191,6 +211,9 @@ impl Hero {
         self.settings.revisions.insert(ns.to_owned(), revision);
         self.settings.served.insert(ns.to_owned());
         fold_namespace(&mut self.settings.general, ns, value);
+        if ns == "llm-pi-ai" {
+            self.settings.pi_ai = value.clone();
+        }
         if ns == "locale" {
             let code = self.settings.general.language.clone();
             if let Some(locale) =
@@ -333,6 +356,14 @@ impl Hero {
         .detach();
     }
 
+    pub(super) fn settings_revision(&self, ns: &str) -> Option<u64> {
+        self.settings.revisions.get(ns).copied()
+    }
+
+    pub(super) fn close_settings_from(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_settings(window, cx);
+    }
+
     fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings.open = false;
         self.settings.menu = None;
@@ -341,13 +372,15 @@ impl Hero {
         cx.notify();
     }
 
-    pub(super) fn settings_modal(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let viewport = window.viewport_size();
         let height = (f32::from(viewport.height) - 100.0).clamp(320.0, 800.0);
         let width = (f32::from(viewport.width) - 32.0).min(824.0);
         let body = match self.settings.section {
             Section::General => self.general_section(cx).into_any_element(),
+            Section::Models => self.models_section(cx).into_any_element(),
+            Section::AgentPresets => self.presets_section_view(window, cx),
             other => self.pending_section(other, cx).into_any_element(),
         };
         div()
@@ -473,7 +506,6 @@ impl Hero {
         let choices = self.choices(row.kind, cx);
         let current = self.current_value(row.kind);
         let viewport = window.viewport_size();
-        let origin_x = (f32::from(viewport.width) - width) / 2.0;
         let origin_y = (f32::from(viewport.height) - height) / 2.0;
         let menu_height = (choices.len() as f32 * 34.0 + 8.0).min(320.0);
         // Oracle menus align their right edge with the selector's.
@@ -517,14 +549,241 @@ impl Hero {
                     .text_size(px(15.0))
                     .when(active, |row| row.bg(p.alias_interactive_bg_hover_solid))
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                    .on_click(cx.listener(move |hero, _, _, cx| {
+                    .on_click(cx.listener(move |hero, _, window, cx| {
                         hero.settings.section = section;
                         hero.settings.menu = None;
+                        if section == Section::Models {
+                            hero.load_providers(window, cx);
+                        }
                         cx.notify();
                     }))
                     .child(icon(section.glyph()).size(16.0).color(p.alias_label_primary))
                     .child(section.label(cx))
             }))
+    }
+
+    /// Oracle Models rows: DeepSeek API plus user-declared providers, each
+    /// with its credential state from `credentials/describe`.
+    fn load_providers(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.settings.providers_loading {
+            return;
+        }
+        self.settings.providers_loading = true;
+        let pi_ai = self.settings.pi_ai.clone();
+        cx.spawn_in(window, async move |owner, cx| {
+            let listed = transport::unary::<Vec<Value>>("llm/listConfigurableProviders", json!({}))
+                .await
+                .unwrap_or_default();
+            let mut rows: Vec<ProviderRow> = listed
+                .iter()
+                .filter_map(|provider| {
+                    let id = provider.get("provider")?.as_str()?.to_owned();
+                    let declared = provider.get("declared").and_then(Value::as_bool) == Some(true);
+                    if id != "deepseek-official" && !declared {
+                        return None;
+                    }
+                    let credential = if id == "deepseek-official" {
+                        Some("DEEPSEEK_API_KEY".to_owned())
+                    } else {
+                        pi_ai
+                            .pointer(&format!("/providers/{id}/apiKeyEnv"))
+                            .and_then(Value::as_str)
+                            .map(str::to_owned)
+                    };
+                    Some(ProviderRow {
+                        name: provider
+                            .get("displayName")
+                            .and_then(Value::as_str)
+                            .unwrap_or(&id)
+                            .to_owned()
+                            .into(),
+                        custom: declared,
+                        settings_ns: provider
+                            .get("settingsNs")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned(),
+                        settings_path: provider
+                            .get("settingsPath")
+                            .and_then(Value::as_array)
+                            .map(|path| {
+                                path.iter().filter_map(Value::as_str).map(str::to_owned).collect()
+                            })
+                            .unwrap_or_default(),
+                        id,
+                        credential,
+                        configured: None,
+                    })
+                })
+                .collect();
+            rows.sort_by_key(|row| row.custom);
+            let refs: Vec<&str> = rows.iter().filter_map(|row| row.credential.as_deref()).collect();
+            let described = transport::unary::<Value>("credentials/describe", json!({ "refs": refs }))
+                .await
+                .unwrap_or(Value::Null);
+            for row in &mut rows {
+                row.configured = row
+                    .credential
+                    .as_deref()
+                    .and_then(|reference| described.get(reference))
+                    .and_then(|state| state.get("configured"))
+                    .and_then(Value::as_bool);
+            }
+            let _ = owner.update(cx, |hero, cx| {
+                hero.settings.providers_loading = false;
+                hero.settings.providers = rows;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Remove one user-added provider from its settings namespace.
+    fn remove_provider(&mut self, index: usize, window: &Window, cx: &mut Context<Self>) {
+        let Some(row) = self.settings.providers.get(index).cloned() else {
+            return;
+        };
+        if !row.custom || row.settings_path.is_empty() {
+            return;
+        }
+        let Some(revision) = self.settings.revisions.get(&row.settings_ns).copied() else {
+            return;
+        };
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = transport::unary::<Value>(
+                "settings/mutate",
+                json!({
+                    "ns": row.settings_ns,
+                    "ops": [{"op": "delete", "path": row.settings_path}],
+                    "expectedRevision": revision,
+                }),
+            )
+            .await;
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                if let Err(error) = result {
+                    log::warn!("{error}");
+                    hero.settings.failed = true;
+                }
+                hero.load_settings(window, cx);
+                hero.load_providers(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn models_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let small_button = |id: SharedString, label: SharedString| {
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .h(px(28.0))
+                .px(px(10.0))
+                .rounded(px(8.0))
+                .border(px(0.5))
+                .border_color(p.alias_border_l3)
+                .text_size(px(12.0))
+                .cursor_pointer()
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .child(label)
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .pt(px(6.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.0))
+                    .mb(px(10.0))
+                    .child(
+                        div()
+                            .text_size(px(16.0))
+                            .line_height(px(24.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(cx.t("settings.models", "title")),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(14.0))
+                            .line_height(px(20.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(cx.t("settings.models", "intro")),
+                    ),
+            )
+            .children(self.settings.providers.iter().enumerate().map(|(index, row)| {
+                let dot = match row.configured {
+                    Some(true) => Some(p.alias_state_success_primary),
+                    Some(false) => Some(p.alias_state_error_primary),
+                    None => None,
+                };
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .h(px(54.0))
+                    .pl(px(14.0))
+                    .pr(px(14.0))
+                    .rounded(px(16.0))
+                    .border_1()
+                    .border_color(p.alias_border_l3)
+                    .child(div().text_size(px(14.0)).child(row.name.clone()))
+                    .when(row.custom, |card| {
+                        card.child(
+                            div()
+                                .px(px(5.0))
+                                .rounded(px(4.0))
+                                .border(px(0.5))
+                                .border_color(p.alias_border_l4)
+                                .text_size(px(11.0))
+                                .line_height(px(16.0))
+                                .text_color(p.alias_label_secondary)
+                                .child(cx.t("settings.models", "customTag")),
+                        )
+                    })
+                    .when_some(dot, |card, color| {
+                        card.child(div().ml(px(2.0)).size(px(7.0)).rounded_full().bg(color))
+                    })
+                    .child(div().flex_1())
+                    .child(small_button(
+                        format!("provider-edit-{}", row.id).into(),
+                        cx.t("settings.models", "edit"),
+                    ))
+                    .when(row.custom, |card| {
+                        card.child(
+                            div()
+                                .id(SharedString::from(format!("provider-remove-{}", row.id)))
+                                .px(px(14.0))
+                                .text_size(px(12.0))
+                                .text_color(p.alias_state_error_primary)
+                                .cursor_pointer()
+                                .on_click(cx.listener(move |hero, _, window, cx| {
+                                    hero.remove_provider(index, window, cx)
+                                }))
+                                .child(cx.t("settings.models", "remove")),
+                        )
+                    })
+            }))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(6.0))
+                    .h(px(44.0))
+                    .mt(px(12.0))
+                    .rounded(px(12.0))
+                    .border_1()
+                    .border_dashed()
+                    .border_color(p.alias_border_l3)
+                    .text_size(px(14.0))
+                    .child(icon("plus-outline").size(14.0).color(p.alias_label_primary))
+                    .child(cx.t("settings.models", "add")),
+            )
     }
 
     fn pending_section(&self, section: Section, cx: &mut Context<Self>) -> impl IntoElement {

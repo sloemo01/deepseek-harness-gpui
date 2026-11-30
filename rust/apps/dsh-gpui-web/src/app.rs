@@ -34,6 +34,7 @@ mod chat;
 mod md;
 mod composer;
 mod panels;
+mod presets_section;
 mod sessions;
 mod shell;
 mod settings;
@@ -109,9 +110,12 @@ struct Hero {
     selected_workspace: Option<String>,
     workspace_open: bool,
     more_open: bool,
+    presets_section: presets_section::PresetsSection,
     approvals: approval::Approvals,
     model_names: Rc<std::cell::RefCell<std::collections::HashMap<(String, String), SharedString>>>,
     model_providers: std::collections::HashSet<String>,
+    model_catalog: Rc<std::cell::RefCell<Vec<chat::ModelOption>>>,
+    model_menu: bool,
     sidebar_generation: u64,
     text_fixture: bool,
     host_error: Option<SharedString>,
@@ -290,9 +294,12 @@ impl Hero {
             selected_workspace: None,
             workspace_open: false,
             more_open: false,
+            presets_section: presets_section::PresetsSection::default(),
             approvals: approval::Approvals::default(),
             model_names: Rc::default(),
             model_providers: std::collections::HashSet::new(),
+            model_catalog: Rc::default(),
+            model_menu: false,
             sidebar_generation: 0,
             text_fixture: web_sys::window()
                 .and_then(|window| window.location().search().ok())
@@ -319,7 +326,7 @@ impl Hero {
         }
     }
 
-    fn load_presets(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn load_presets(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.preset_loading {
             return;
         }
@@ -334,6 +341,19 @@ impl Hero {
                 this.preset_loading = false;
                 match result {
                     Ok(roster) if roster.presets.len() <= MAX_AGENT_PRESETS => {
+                        this.presets_section.set_rows(
+                            roster
+                                .presets
+                                .iter()
+                                .map(|row| dsh_client_ui_agent_preset::units::u154a::model::AgentPresetRow {
+                                    id: row.id.clone(),
+                                    is_default: row.is_default,
+                                    name: row.name.clone(),
+                                    description: row.description.clone(),
+                                    broken: row.broken.clone(),
+                                })
+                                .collect(),
+                        );
                         this.presets.options = roster
                             .presets
                             .into_iter()
@@ -525,11 +545,7 @@ impl Render for Hero {
         } else {
             self.home(window, cx).into_any_element()
         };
-        set_right_width(if self.panels.is_open() && self.turn.session.is_some() {
-            panels::right_width(f32::from(window.viewport_size().width), self.sidebar_width())
-        } else {
-            0.0
-        });
+        self.sync_right_width(window);
         let right = self.right_sidebar(window, cx);
         let main = div()
             .relative()

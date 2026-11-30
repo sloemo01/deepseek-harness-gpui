@@ -184,8 +184,19 @@ pub(super) struct Step {
     command: Option<SharedString>,
 }
 
+/// One file listed by a turn's `workspace/changes` summary.
+#[derive(Clone, PartialEq, Debug)]
+pub(super) struct ChangedFile {
+    pub(super) display: SharedString,
+    pub(super) added: u64,
+    pub(super) deleted: u64,
+}
+
 #[derive(Default)]
 pub(super) struct Activity {
+    /// `workspace/changes` sequence per turn, and its fetched file list.
+    changes_seq: HashMap<u64, i64>,
+    changes: HashMap<u64, Vec<ChangedFile>>,
     turns: BTreeMap<u64, Vec<Step>>,
     turn_by_start_seq: HashMap<i64, u64>,
     started_at: HashMap<u64, i64>,
@@ -279,6 +290,15 @@ impl Activity {
                 }
             }
             "turn/end" => self.current = None,
+            "workspace/changes" => {
+                if let (Some(turn), Some(seq)) = (
+                    data.get("turn").and_then(Value::as_u64),
+                    event.get("seq").and_then(Value::as_i64),
+                ) {
+                    self.changes_seq.insert(turn, seq);
+                    self.changes.remove(&turn);
+                }
+            }
             "user/message" => {
                 let source = data.pointer("/source/kind").and_then(Value::as_str);
                 if let Some(source) = source.filter(|source| {
@@ -381,6 +401,25 @@ impl Activity {
             .flat_map(|steps| steps.iter().rev())
             .find(|step| step.call_id.as_deref() == Some(call_id))
             .and_then(|step| step.command.clone())
+    }
+
+    /// Turns whose change summary is announced but not fetched yet.
+    pub(super) fn missing_changes(&self) -> Vec<(u64, i64)> {
+        self.changes_seq
+            .iter()
+            .filter(|(turn, _)| !self.changes.contains_key(turn))
+            .map(|(turn, seq)| (*turn, *seq))
+            .collect()
+    }
+
+    pub(super) fn set_changes(&mut self, turn: u64, files: Vec<ChangedFile>) {
+        if self.changes_seq.contains_key(&turn) {
+            self.changes.insert(turn, files);
+        }
+    }
+
+    pub(super) fn changes(&self, turn: u64) -> &[ChangedFile] {
+        self.changes.get(&turn).map_or(&[], Vec::as_slice)
     }
 
     /// Turn number whose `turn/start` event carried `seq`.

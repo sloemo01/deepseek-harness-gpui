@@ -25,7 +25,7 @@ use gpui::{
 use serde::Deserialize;
 
 use super::Hero;
-use super::activity::{self, Activity, Step, StepKind, Tense};
+use super::activity::{self, Activity, ChangedFile, Step, StepKind, Tense};
 use dsh_client_ui_settings_general::units::u158b::general_controls::TranscriptViewMode;
 
 /// Conversation-facing General settings.
@@ -116,6 +116,11 @@ pub(super) enum ChatLine {
     Error {
         key: String,
         text: SharedString,
+    },
+    /// The turn's `workspace/changes` card ("Edited math.py +3 -0").
+    Changes {
+        key: String,
+        files: Vec<ChangedFile>,
     },
 }
 
@@ -304,6 +309,15 @@ pub(super) fn derive_lines(
             key: key.to_owned(),
             text,
         }));
+        if let Some(turn) = group.turn
+            && group.end.is_some()
+            && !activity.changes(turn).is_empty()
+        {
+            lines.push(ChatLine::Changes {
+                key: format!("{turn_key}:changes"),
+                files: activity.changes(turn).to_vec(),
+            });
+        }
         if let (Some(end), Some(stats)) = (group.end, stats)
             && stats.duration_ms.is_some()
         {
@@ -583,6 +597,84 @@ pub(super) fn render_line(
                 .child(super::md::render(text, cx))
                 .into_any_element(),
         ),
+        ChatLine::Changes { files, .. } => {
+            let title = match files.as_slice() {
+                [one] => cx.t_with("deliverables", "changes.singleTitle", &[("name", &one.display)]),
+                many => cx.t_with(
+                    "deliverables",
+                    "changes.title",
+                    &[("count", &many.len().to_string())],
+                ),
+            };
+            let added: u64 = files.iter().map(|file| file.added).sum();
+            let deleted: u64 = files.iter().map(|file| file.deleted).sum();
+            let first = files.first().map(|file| file.display.to_string()).unwrap_or_default();
+            (
+                16.0,
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.0))
+                    .p(px(10.0))
+                    .rounded(px(16.0))
+                    .bg(p.alias_bg_layer_1)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(px(40.0))
+                            .rounded(px(10.0))
+                            .bg(p.alias_bg_base)
+                            .border(px(0.5))
+                            .border_color(p.alias_border_l3)
+                            .child(
+                                dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(first)
+                                    .size(20.0)
+                                    .render(cx),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .min_w_0()
+                            .child(
+                                truncated(title)
+                                    .text_size(px(14.0))
+                                    .line_height(px(20.0))
+                                    .text_color(p.alias_label_primary),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap(px(4.0))
+                                    .text_size(px(11.0))
+                                    .line_height(px(16.0))
+                                    .child(
+                                        div()
+                                            .text_color(p.alias_file_diff_added_marker)
+                                            .child(cx.t_with(
+                                                "deliverables",
+                                                "changes.added",
+                                                &[("count", &added.to_string())],
+                                            )),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_color(p.alias_file_diff_deleted_marker)
+                                            .child(cx.t_with(
+                                                "deliverables",
+                                                "changes.deleted",
+                                                &[("count", &deleted.to_string())],
+                                            )),
+                                    ),
+                            ),
+                    )
+                    .into_any_element(),
+            )
+        }
         ChatLine::Error { text, .. } => (
             12.0,
             div()
@@ -1108,10 +1200,23 @@ pub(super) fn permission_chip(
     )
 }
 
-/// Composer `Model` slot: catalog display name plus reasoning effort.
+/// One configured model offered by the composer model picker.
+#[derive(Clone)]
+pub(super) struct ModelOption {
+    pub(super) provider: String,
+    pub(super) provider_name: SharedString,
+    pub(super) id: String,
+    pub(super) name: SharedString,
+}
+
+/// Composer `Model` slot: catalog display name, reasoning effort, and the
+/// oracle model menu grouped by provider.
 pub(super) fn model_chip(
     values: &ProjectionValues,
     names: &HashMap<(String, String), SharedString>,
+    catalog: &[ModelOption],
+    open: bool,
+    hero: WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
     let p = cx.theme().palette;
@@ -1120,27 +1225,104 @@ pub(super) fn model_chip(
         .get(&(model.provider.clone(), model.model.clone()))
         .cloned()
         .unwrap_or_else(|| model.model.clone().into());
-    Some(
-        div()
-            .flex()
-            .items_center()
-            .gap(px(4.0))
-            .h(px(28.0))
-            .pl(px(8.0))
-            .pr(px(4.0))
-            .rounded(px(8.0))
-            .text_size(px(13.0))
-            .line_height(px(20.0))
-            .text_color(p.alias_label_secondary)
-            .child(name)
-            .when_some(model.reasoning_effort.clone(), |chip, effort| {
-                let mut label = effort;
-                if let Some(first) = label.get_mut(0..1) {
-                    first.make_ascii_uppercase();
-                }
-                chip.child(div().text_color(p.alias_label_caption).child(label))
-            })
-            .child(icon("chevron-down-outline").size(14.0).color(p.alias_label_caption))
-            .into_any_element(),
-    )
+    let toggle = hero.clone();
+    let mut chip = div()
+        .id("composer-model")
+        .relative()
+        .flex()
+        .items_center()
+        .gap(px(4.0))
+        .h(px(28.0))
+        .pl(px(8.0))
+        .pr(px(4.0))
+        .rounded(px(8.0))
+        .cursor_pointer()
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(p.alias_label_secondary)
+        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+        .when(open, |chip| chip.bg(p.alias_interactive_bg_hover))
+        .on_click(move |_, window, cx| {
+            let _ = toggle.update(cx, |hero, cx| {
+                hero.model_menu = !hero.model_menu;
+                hero.sync_composer(window, cx);
+                cx.notify();
+            });
+        })
+        .child(name)
+        .when_some(model.reasoning_effort.clone(), |chip, effort| {
+            let mut label = effort;
+            if let Some(first) = label.get_mut(0..1) {
+                first.make_ascii_uppercase();
+            }
+            chip.child(div().text_color(p.alias_label_caption).child(label))
+        })
+        .child(icon("chevron-down-outline").size(14.0).color(p.alias_label_caption));
+    if open && !catalog.is_empty() {
+        let mut menu = div()
+            .id("composer-model-menu")
+            .occlude()
+            .w(px(260.0))
+            .max_h(px(360.0))
+            .overflow_y_scroll()
+            .p(px(4.0))
+            .rounded(px(16.0))
+            .bg(p.alias_bg_base)
+            .shadow_lg()
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation());
+        let mut last_provider: Option<&str> = None;
+        for option in catalog {
+            if last_provider != Some(option.provider.as_str()) {
+                last_provider = Some(option.provider.as_str());
+                menu = menu.child(
+                    div()
+                        .px(px(8.0))
+                        .pt(px(6.0))
+                        .pb(px(2.0))
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(option.provider_name.clone()),
+                );
+            }
+            let selected = option.provider == model.provider && option.id == model.model;
+            let pick = hero.clone();
+            let (provider, id) = (option.provider.clone(), option.id.clone());
+            menu = menu.child(
+                div()
+                    .id(SharedString::from(format!("model-{}-{}", option.provider, option.id)))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.0))
+                    .h(px(34.0))
+                    .px(px(8.0))
+                    .rounded(px(12.0))
+                    .text_size(px(13.0))
+                    .text_color(p.alias_label_primary)
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(move |_, window, cx| {
+                        let (provider, id) = (provider.clone(), id.clone());
+                        let _ = pick.update(cx, |hero, cx| hero.select_model(provider, id, window, cx));
+                    })
+                    .child(truncated(option.name.clone()))
+                    .when(selected, |row| {
+                        row.child(icon("check-outline").size(14.0).color(p.alias_label_primary))
+                    }),
+            );
+        }
+        // Anchor at the chip's top-right so the menu opens above, right-aligned.
+        chip = chip.child(
+            div().absolute().top(px(0.0)).right(px(0.0)).child(
+                gpui::deferred(
+                    gpui::anchored()
+                        .anchor(gpui::Corner::BottomRight)
+                        .snap_to_window_with_margin(px(8.0))
+                        .child(div().mb(px(8.0)).child(menu)),
+                )
+                .with_priority(2),
+            ),
+        );
+    }
+    Some(chip.into_any_element())
 }
