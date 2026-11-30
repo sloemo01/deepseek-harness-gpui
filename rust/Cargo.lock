@@ -4959,6 +4959,7 @@ dependencies = [
  "dsh-client-ui-settings-web-search",
  "dsh-client-ui-shortcuts",
  "dsh-client-ui-trajectory",
+ "dsh-experimental-client-ui-voice-input",
  "dsh-session-query-session-log-export",
  "dsh-test-support-llm-mock-server",
  "dsh-ui-prelude",
