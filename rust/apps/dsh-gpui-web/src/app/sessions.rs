@@ -351,6 +351,9 @@ impl Hero {
             let mut order: Vec<&super::Workspace> = self.workspaces.iter().collect();
             if view.order_by == OrderBy::Updated {
                 order.sort_by_key(|workspace| std::cmp::Reverse(latest(&workspace.path)));
+            } else {
+                // Oracle: newest workspace first (ISO-8601 strings sort chronologically).
+                order.sort_by(|a, b| b.created_at.cmp(&a.created_at));
             }
             // Tree mode nests a workspace under the deepest other workspace
             // whose path contains it; other modes keep every group at the root.
