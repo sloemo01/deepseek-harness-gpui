@@ -669,6 +669,8 @@ impl Hero {
                 ),
             };
             let closeable = *tab != Tab::Start || self.panels.tabs.len() > 1;
+            // The oracle shows a lone Start tab as a plain label with no chip.
+            let lone_start = self.panels.tabs.len() == 1 && *tab == Tab::Start;
             strip = strip.child(
                 div()
                     .id(SharedString::from(format!("right-tab-{ix}")))
@@ -684,7 +686,7 @@ impl Hero {
                     .cursor_pointer()
                     .text_size(px(13.0))
                     .line_height(px(13.0))
-                    .when(active, |tab| tab.bg(p.alias_interactive_bg_hover_solid))
+                    .when(active && !lone_start, |tab| tab.bg(p.alias_interactive_bg_hover_solid))
                     .hover(move |style| style.bg(hover))
                     .on_click(cx.listener(move |hero, _, window, cx| {
                         hero.activate_tab(ix, window, cx);
@@ -715,14 +717,17 @@ impl Hero {
                     }),
             );
         }
+        let lone_start = self.panels.tabs == [Tab::Start];
         strip
-            .child(
-                tool("right-new-tab", "plus-outline").on_click(cx.listener(|hero, _, _, cx| {
-                    hero.panels.tabs.push(Tab::Start);
-                    hero.panels.active = hero.panels.tabs.len() - 1;
-                    cx.notify();
-                })),
-            )
+            .when(!lone_start, |strip| {
+                strip.child(tool("right-new-tab", "plus-outline").on_click(cx.listener(
+                    |hero, _, _, cx| {
+                        hero.panels.tabs.push(Tab::Start);
+                        hero.panels.active = hero.panels.tabs.len() - 1;
+                        cx.notify();
+                    },
+                )))
+            })
             .child(div().flex_1())
             .child(tool("right-split", "compare-split-outline").opacity(0.4))
             .child(
@@ -768,7 +773,7 @@ impl Hero {
                 .cursor_pointer()
                 .hover(move |style| style.bg(p.alias_interactive_bg_hover))
         };
-        let text = |title: SharedString, description: Option<SharedString>| {
+        let text = |title: SharedString, description: Option<SharedString>, chevron: bool| {
             div()
                 .flex()
                 .flex_col()
@@ -776,10 +781,23 @@ impl Hero {
                 .min_w_0()
                 .gap(px(3.0))
                 .child(
-                    truncated(title)
+                    // The oracle puts the chevron inline after the title.
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .min_w_0()
                         .text_size(px(14.0))
                         .line_height(px(19.6))
-                        .text_color(p.alias_label_primary),
+                        .text_color(p.alias_label_primary)
+                        .child(truncated(title))
+                        .when(chevron, |row| {
+                            row.child(
+                                icon("chevron-down-outline")
+                                    .size(14.0)
+                                    .color(p.alias_label_tertiary),
+                            )
+                        }),
                 )
                 .when_some(description, |column, description| {
                     column.child(
@@ -823,6 +841,7 @@ impl Hero {
                     .child(text(
                         cx.t("sidebarFiles", "guide.title"),
                         Some(cx.t("sidebarFiles", "guide.description")),
+                        false,
                     )),
             )
             .child(
@@ -833,20 +852,16 @@ impl Hero {
                     .child(text(
                         cx.t("sidebarTerminal", "new"),
                         Some(cx.t("sidebarTerminal", "description")),
-                    ))
-                    .child(
-                        icon("chevron-down-outline")
-                            .size(14.0)
-                            .color(p.alias_label_tertiary),
-                    ),
+                        true,
+                    )),
             )
             .child(
                 card("guide-more")
                     .child(seat(guide_artwork("guide-more", 22.0).into_any_element()))
-                    .child(text(cx.t("sidebarRight", "tab.guide.more"), None)),
+                    .child(text(cx.t("sidebarRight", "tab.guide.more"), None, false)),
             )
             // The oracle column rises 5% of the pane above the middle.
-            .child(div().h(px(40.0)))
+            .child(div().h(px(75.0)))
     }
 
     fn crumb(&self, path: &str, cx: &App) -> impl IntoElement {

@@ -1423,6 +1423,9 @@ pub(super) fn header(
             .flex()
             .items_center()
             .h(px(conv::TAB_HIT_BOX - 9.0))
+            // Oracle: label ink 3px higher, underline on the header divider.
+            .mb(px(-1.0))
+            .pb(px(8.0))
             .px(px(8.0))
             .text_size(px(13.0))
             .line_height(px(16.0))
@@ -1463,6 +1466,7 @@ pub(super) fn header(
                 .gap(px(10.0))
                 .child(
                     truncated(title)
+                        .text_ellipsis()
                         .max_w(px(236.0))
                         .px(px(8.0))
                         .text_size(px(14.0))
