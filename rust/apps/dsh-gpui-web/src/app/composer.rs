@@ -397,6 +397,12 @@ impl Hero {
         match value.get("type").and_then(Value::as_str) {
             Some("snapshot") => {
                 self.turn.activity.clear();
+                let cwd = self
+                    .turn
+                    .session
+                    .as_deref()
+                    .and_then(|id| self.sessions.cwd_of(id));
+                self.turn.activity.set_cwd(cwd);
                 for record in value
                     .get("records")
                     .and_then(Value::as_array)
@@ -753,7 +759,7 @@ impl Hero {
             .borrow()
             .iter()
             .filter_map(|line| match line {
-                ChatLine::Assistant { key, text } if keys.contains(key) => Some(text.as_ref()),
+                ChatLine::Assistant { key, text, .. } if keys.contains(key) => Some(text.as_ref()),
                 _ => None,
             })
             .collect::<Vec<_>>()

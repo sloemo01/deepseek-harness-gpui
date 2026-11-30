@@ -2,8 +2,8 @@
 //! Shortcuts). Overrides persist in the oracle's `dsh.keybindings.v1`
 //! localStorage document (`web:<platform>` profile) so both clients agree.
 
-use std::collections::BTreeSet;
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use dsh_client_ui_shortcuts::units::u142c::{
@@ -28,9 +28,27 @@ struct Command {
 }
 
 const COMMANDS: [Command; 3] = [
-    Command { id: "shortcuts.open", label: "Show keyboard shortcuts", aliases: &["shortcuts", "keyboard shortcuts"], code: "Slash", shift: false },
-    Command { id: "settings.open", label: "Open settings", aliases: &["settings", "preferences"], code: "Comma", shift: false },
-    Command { id: "session.fork", label: "Fork session", aliases: &["fork session"], code: "KeyF", shift: true },
+    Command {
+        id: "shortcuts.open",
+        label: "Show keyboard shortcuts",
+        aliases: &["shortcuts", "keyboard shortcuts"],
+        code: "Slash",
+        shift: false,
+    },
+    Command {
+        id: "settings.open",
+        label: "Open settings",
+        aliases: &["settings", "preferences"],
+        code: "Comma",
+        shift: false,
+    },
+    Command {
+        id: "session.fork",
+        label: "Fork session",
+        aliases: &["fork session"],
+        code: "KeyF",
+        shift: true,
+    },
 ];
 
 /// The dialog entity and its accepted override document.
@@ -71,7 +89,11 @@ fn profile(platform: Platform) -> &'static str {
 }
 
 fn primary(platform: Platform) -> Modifier {
-    if platform == Platform::Mac { Modifier::Meta } else { Modifier::Control }
+    if platform == Platform::Mac {
+        Modifier::Meta
+    } else {
+        Modifier::Control
+    }
 }
 
 fn default_chord(command: &Command, platform: Platform) -> Chord {
@@ -79,11 +101,19 @@ fn default_chord(command: &Command, platform: Platform) -> Chord {
     if command.shift {
         modifiers.insert(Modifier::Shift);
     }
-    Chord { code: command.code.into(), second_code: None, modifiers }
+    Chord {
+        code: command.code.into(),
+        second_code: None,
+        modifiers,
+    }
 }
 
 fn chord_json(chord: &Chord) -> Value {
-    let modifiers: Vec<&str> = chord.modifiers.iter().map(|modifier| modifier.as_str()).collect();
+    let modifiers: Vec<&str> = chord
+        .modifiers
+        .iter()
+        .map(|modifier| modifier.as_str())
+        .collect();
     let mut value = json!({"code": chord.code, "modifiers": modifiers});
     if let Some(second) = &chord.second_code {
         value["secondCode"] = json!(second);
@@ -105,7 +135,10 @@ fn json_chord(value: &Value, platform: Platform) -> Option<Chord> {
     }
     Some(Chord {
         code: value.get("code")?.as_str()?.to_owned(),
-        second_code: value.get("secondCode").and_then(Value::as_str).map(str::to_owned),
+        second_code: value
+            .get("secondCode")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         modifiers,
     })
 }
@@ -133,7 +166,9 @@ impl State {
     }
 
     fn overrides(&self) -> usize {
-        self.document["profiles"][profile(self.platform)].as_object().map_or(0, |map| map.len())
+        self.document["profiles"][profile(self.platform)]
+            .as_object()
+            .map_or(0, |map| map.len())
     }
 
     fn snapshot(&self) -> Snapshot {
@@ -152,7 +187,11 @@ impl State {
                     command.id,
                     command.label,
                     keys,
-                    command.aliases.iter().map(|alias| (*alias).to_owned()).collect(),
+                    command
+                        .aliases
+                        .iter()
+                        .map(|alias| (*alias).to_owned())
+                        .collect(),
                     aria,
                     modified,
                     chord.is_some(),
@@ -160,7 +199,12 @@ impl State {
             })
             .collect();
         rows.extend(ui::fixed_commands(Locale::En).into_iter().map(|fixed| {
-            Row::fixed(fixed.id, fixed.label, fixed.group, fixed.keys.iter().map(|key| (*key).to_string()).collect())
+            Row::fixed(
+                fixed.id,
+                fixed.label,
+                fixed.group,
+                fixed.keys.iter().map(|key| (*key).to_string()).collect(),
+            )
         }));
         rows.sort_by(|left, right| ui::row_sort_key(&left.id).cmp(&ui::row_sort_key(&right.id)));
         Snapshot {
@@ -191,8 +235,13 @@ impl State {
     }
 
     fn persist(&mut self, document: Value) -> bool {
-        let Some(storage) = storage() else { return false };
-        if storage.set_item(STORAGE_KEY, &document.to_string()).is_err() {
+        let Some(storage) = storage() else {
+            return false;
+        };
+        if storage
+            .set_item(STORAGE_KEY, &document.to_string())
+            .is_err()
+        {
             return false;
         }
         self.document = document;
@@ -203,14 +252,20 @@ impl State {
 
 fn write_revision(write: &Write) -> u64 {
     match write {
-        Write::Set { revision, .. } | Write::Reset { revision, .. } | Write::ResetAll { revision } => *revision,
+        Write::Set { revision, .. }
+        | Write::Reset { revision, .. }
+        | Write::ResetAll { revision } => *revision,
     }
 }
 
 impl Hero {
     pub(super) fn new_shortcuts(window: &mut Window, cx: &mut Context<Self>) -> Shortcuts {
         let platform = detect_platform();
-        let state = Rc::new(RefCell::new(State { platform, document: load_document(), revision: 1 }));
+        let state = Rc::new(RefCell::new(State {
+            platform,
+            document: load_document(),
+            revision: 1,
+        }));
         let validate_state = Rc::clone(&state);
         let validate: Rc<dyn Fn(&str, &Chord) -> (Option<&'static str>, Vec<String>)> =
             Rc::new(move |id, chord| validate_state.borrow().validate(id, chord));
@@ -227,12 +282,19 @@ impl Hero {
                 cx,
             )
         });
-        let subscription = cx.subscribe_in(&view, window, |hero, _, event: &WriteEvent, window, cx| {
-            hero.apply_shortcut_write(event.write.clone(), window, cx);
-        });
+        let subscription =
+            cx.subscribe_in(&view, window, |hero, _, event: &WriteEvent, window, cx| {
+                hero.apply_shortcut_write(event.write.clone(), window, cx);
+            });
         let snapshot = state.borrow().snapshot();
-        view.update(cx, |view, cx| view.project(snapshot, Locale::En, window, cx));
-        Shortcuts { view, state, _subscription: subscription }
+        view.update(cx, |view, cx| {
+            view.project(snapshot, Locale::En, window, cx)
+        });
+        Shortcuts {
+            view,
+            state,
+            _subscription: subscription,
+        }
     }
 
     pub(super) fn open_shortcuts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -249,7 +311,10 @@ impl Hero {
         } else {
             let mut document = shortcuts.document.clone();
             let key = profile(shortcuts.platform);
-            let mut map = document["profiles"][key].as_object().cloned().unwrap_or_default();
+            let mut map = document["profiles"][key]
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
             let mut conflict = None;
             match &write {
                 Write::Set { id, binding, .. } => {

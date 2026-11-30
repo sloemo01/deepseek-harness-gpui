@@ -14,6 +14,8 @@ use serde_json::Value;
 const MAX_TURNS: usize = 64;
 /// Retained steps per turn.
 const MAX_STEPS: usize = 64;
+const PREVIEW_LINES: usize = 24;
+const PREVIEW_CHARS: usize = 2000;
 const MAX_SUMMARY_CHARS: usize = 240;
 
 /// The oracle `dsh-client-ui-chat` activity kinds; `Context` is the separate
@@ -35,6 +37,8 @@ pub(super) enum StepKind {
     Plan,
     Questions,
     Tools,
+    /// Lifecycle rows from log events: compaction, retries, jobs, turn failures.
+    Notice,
 }
 
 /// Tense of an activity label: running now, about to run, or finished.
@@ -85,6 +89,7 @@ impl StepKind {
             Self::Plan => "plan",
             Self::Questions => "questions",
             Self::Tools => "tools",
+            Self::Notice => "context",
         }
     }
 
@@ -93,7 +98,7 @@ impl StepKind {
     pub(super) fn label_key(self, tense: Tense) -> String {
         match (tense, self) {
             (Tense::Live, _) => format!("message.stepProcess.{}", self.slug()),
-            (Tense::Prepare, Self::Thinking | Self::Context) => {
+            (Tense::Prepare, Self::Thinking | Self::Context | Self::Notice) => {
                 "message.stepProcess.prepare.tools".to_owned()
             }
             (Tense::Prepare, _) => format!("message.stepProcess.prepare.{}", self.slug()),
@@ -116,11 +121,24 @@ impl StepKind {
             Self::Plan => "plan-outline",
             Self::Questions => "question-outline",
             Self::Tools => "sparkle",
+            Self::Notice => "refresh-outline",
         }
     }
 }
 
 /// Row title for one step: Think, Context injection, or the tool card title.
+/// Titles of tools whose oracle rows are not in the generic title table.
+fn tool_label(name: &str) -> Option<SharedString> {
+    let label = match name {
+        "skill" | "use_skill" => "Skill",
+        "workflow" => "Workflow",
+        "subagent" | "subagent_fork" => "Subagent",
+        "job_list" | "job_output" | "job_kill" => "Jobs",
+        _ => return None,
+    };
+    Some(label.into())
+}
+
 pub(super) fn row_title(step: &Step) -> (&'static str, &'static str) {
     match step.kind {
         StepKind::Context => ("chat", "message.contextInjection"),
@@ -185,6 +203,59 @@ pub(super) struct Step {
     call_id: Option<String>,
     /// Bash command line, shown on the approval card.
     command: Option<SharedString>,
+    /// File a write or edit call produced, as the model spelled it.
+    produced: Option<SharedString>,
+    /// Session event sequence and block rank (reasoning < text < tool call)
+    /// that order this step against interim replies.
+    pub(super) seq: i64,
+    pub(super) rank: u8,
+    /// Row title overriding the tool-derived one (lifecycle notices, skills).
+    pub(super) label: Option<SharedString>,
+    /// Expansion body: the full reasoning text, or a failed call's error.
+    pub(super) detail: Option<SharedString>,
+    /// Edit rows: bytes written and `+added -deleted` line counts.
+    pub(super) diff: Option<EditDiff>,
+}
+
+/// Size and line counts an edit row shows beside its path.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) struct EditDiff {
+    pub(super) bytes: usize,
+    pub(super) added: usize,
+    pub(super) deleted: usize,
+}
+
+/// Path relative to the workspace root, or the path unchanged outside it.
+fn relativize(path: &str, cwd: Option<&str>) -> String {
+    cwd.map(|cwd| cwd.trim_end_matches('/'))
+        .and_then(|cwd| path.strip_prefix(cwd))
+        .and_then(|rest| rest.strip_prefix('/'))
+        .filter(|rest| !rest.is_empty())
+        .unwrap_or(path)
+        .to_owned()
+}
+
+fn count_lines(text: &str) -> usize {
+    if text.is_empty() {
+        0
+    } else {
+        text.lines().count().max(1)
+    }
+}
+
+/// Line counts of an `apply_patch` input: `+`/`-` lines outside file headers.
+fn patch_counts(patch: &str) -> (usize, usize) {
+    patch.lines().fold((0, 0), |(added, deleted), line| {
+        if line.starts_with("+++") || line.starts_with("---") {
+            (added, deleted)
+        } else if line.starts_with('+') {
+            (added + 1, deleted)
+        } else if line.starts_with('-') {
+            (added, deleted + 1)
+        } else {
+            (added, deleted)
+        }
+    })
 }
 
 /// One file listed by a turn's `workspace/changes` summary.
@@ -201,6 +272,8 @@ pub(super) struct Activity {
     changes_seq: HashMap<u64, i64>,
     changes: HashMap<u64, Vec<ChangedFile>>,
     turns: BTreeMap<u64, Vec<Step>>,
+    /// Workspace root that path summaries display relative to.
+    cwd: Option<String>,
     turn_by_start_seq: HashMap<i64, u64>,
     started_at: HashMap<u64, i64>,
     current: Option<u64>,
@@ -242,6 +315,30 @@ fn tool_summary(kind: StepKind, raw: &str) -> SharedString {
         .map_or_else(|| clip(raw), clip)
 }
 
+/// Bounded expansion body of a tool result: the first lines and characters.
+fn preview(text: &str) -> SharedString {
+    let mut out = String::new();
+    for (ix, line) in text.lines().take(PREVIEW_LINES).enumerate() {
+        if ix > 0 {
+            out.push('\n');
+        }
+        out.push_str(line);
+        if out.len() >= PREVIEW_CHARS {
+            let cut = (0..=PREVIEW_CHARS)
+                .rev()
+                .find(|at| out.is_char_boundary(*at))
+                .unwrap_or(0);
+            out.truncate(cut);
+            out.push('…');
+            return out.into();
+        }
+    }
+    if text.lines().count() > PREVIEW_LINES {
+        out.push_str("\n…");
+    }
+    out.into()
+}
+
 fn result_text(message: &Value) -> String {
     message
         .get("content")
@@ -258,7 +355,16 @@ fn result_text(message: &Value) -> String {
 
 impl Activity {
     pub(super) fn clear(&mut self) {
-        *self = Self::default();
+        let cwd = self.cwd.take();
+        *self = Self {
+            cwd,
+            ..Self::default()
+        };
+    }
+
+    /// Workspace root for relative path summaries; set before events fold in.
+    pub(super) fn set_cwd(&mut self, cwd: Option<String>) {
+        self.cwd = cwd;
     }
 
     fn steps_mut(&mut self) -> Option<&mut Vec<Step>> {
@@ -295,7 +401,77 @@ impl Activity {
                     }
                 }
             }
-            "turn/end" => self.current = None,
+            "turn/end" => {
+                let reason = data.pointer("/reason/kind").and_then(Value::as_str);
+                let notice = match reason {
+                    Some("max-tokens" | "length") => {
+                        Some(("Max tokens", "The reply hit the output limit", true))
+                    }
+                    Some("error") => Some(("Turn error", "The turn ended with an error", true)),
+                    _ => None,
+                };
+                if let Some((label, summary, error)) = notice {
+                    self.push_notice(event, label, summary, error);
+                }
+                self.current = None;
+            }
+            "compaction/start" => {
+                self.push_notice(event, "Compaction", "Compacting context…", false)
+            }
+            "compaction/summary" => {
+                let tokens = data
+                    .get("shadowedTokenCount")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                self.push_notice(
+                    event,
+                    "Compaction",
+                    &format!("Compacted {tokens} tokens"),
+                    false,
+                );
+            }
+            "compaction/end" => {
+                if let Some(error) = data.get("error").filter(|error| !error.is_null()) {
+                    let text = error
+                        .get("message")
+                        .and_then(Value::as_str)
+                        .unwrap_or("Compaction failed");
+                    self.push_notice(event, "Compaction", text, true);
+                }
+            }
+            "llm/retry" => {
+                let retry = data.get("retry").and_then(Value::as_u64).unwrap_or(0);
+                let max = data.get("maxRetries").and_then(Value::as_u64);
+                let delay = data.get("delayMs").and_then(Value::as_u64).unwrap_or(0);
+                let cause = data
+                    .pointer("/failure/message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("request failed");
+                let attempt = max.map_or_else(|| retry.to_string(), |max| format!("{retry}/{max}"));
+                self.push_notice(
+                    event,
+                    "Retrying request",
+                    &format!("attempt {attempt} in {delay} ms · {cause}"),
+                    false,
+                );
+            }
+            "job/registered" => {
+                let label = data.get("label").and_then(Value::as_str).unwrap_or("job");
+                self.push_notice(event, "Job", &format!("started · {label}"), false);
+            }
+            "job/settled" => {
+                let label = data.get("label").and_then(Value::as_str).unwrap_or("job");
+                let status = data
+                    .get("status")
+                    .and_then(Value::as_str)
+                    .unwrap_or("completed");
+                self.push_notice(
+                    event,
+                    "Job",
+                    &format!("{status} · {label}"),
+                    status == "failed",
+                );
+            }
             "workspace/changes" => {
                 if let (Some(turn), Some(seq)) = (
                     data.get("turn").and_then(Value::as_u64),
@@ -318,6 +494,12 @@ impl Activity {
                         error: false,
                         call_id: None,
                         command: None,
+                        produced: None,
+                        seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
+                        rank: 0,
+                        label: None,
+                        detail: None,
+                        diff: None,
                     });
                 }
             }
@@ -343,6 +525,12 @@ impl Activity {
                                 error: false,
                                 call_id: None,
                                 command: None,
+                                produced: None,
+                                seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
+                                rank: 0,
+                                label: None,
+                                detail: Some(text.trim().to_owned().into()),
+                                diff: None,
                             }
                         }
                         Some("tool-call") => {
@@ -353,15 +541,54 @@ impl Activity {
                                 Some(other) => other.to_string(),
                                 None => String::new(),
                             };
+                            let args = serde_json::from_str::<Value>(&raw).ok();
+                            let arg = |key: &str| {
+                                args.as_ref()
+                                    .and_then(|args| args.get(key))
+                                    .and_then(Value::as_str)
+                            };
+                            let mut summary = tool_summary(kind, &raw);
+                            if matches!(kind, StepKind::Read | StepKind::Edit | StepKind::Write)
+                                && let Some(path) = arg("path").or_else(|| arg("file_path"))
+                            {
+                                summary = relativize(path, self.cwd.as_deref()).into();
+                            }
+                            let diff = match (name, kind) {
+                                ("edit", _) => {
+                                    let new = arg("new_string").unwrap_or_default();
+                                    Some(EditDiff {
+                                        bytes: new.len(),
+                                        added: count_lines(new),
+                                        deleted: count_lines(arg("old_string").unwrap_or_default()),
+                                    })
+                                }
+                                ("apply_patch", _) => {
+                                    let (added, deleted) =
+                                        patch_counts(arg("input").unwrap_or_default());
+                                    Some(EditDiff {
+                                        bytes: arg("input").map_or(0, str::len),
+                                        added,
+                                        deleted,
+                                    })
+                                }
+                                _ => None,
+                            };
                             Step {
                                 kind,
                                 tool: Some(name.to_owned().into()),
-                                summary: tool_summary(kind, &raw),
+                                summary,
+                                detail: None,
+                                diff,
                                 error: false,
                                 call_id: block.get("id").and_then(Value::as_str).map(Into::into),
-                                command: serde_json::from_str::<Value>(&raw).ok().and_then(
-                                    |args| args.get("command").and_then(Value::as_str).map(clip),
-                                ),
+                                command: arg("command").map(clip),
+                                produced: matches!(kind, StepKind::Write | StepKind::Edit)
+                                    .then(|| arg("path").or_else(|| arg("file_path")))
+                                    .flatten()
+                                    .map(|path| SharedString::from(path.to_owned())),
+                                seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
+                                rank: 2,
+                                label: tool_label(name),
                             }
                         }
                         _ => continue,
@@ -373,17 +600,14 @@ impl Activity {
             }
             "tool/result" => {
                 let message = data.get("message").unwrap_or(&Value::Null);
-                if !data
+                let failed = data
                     .get("isError")
                     .and_then(Value::as_bool)
                     .unwrap_or(false)
-                    && !message
+                    || message
                         .get("isError")
                         .and_then(Value::as_bool)
-                        .unwrap_or(false)
-                {
-                    return;
-                }
+                        .unwrap_or(false);
                 let Some(call_id) = message.get("toolCallId").and_then(Value::as_str) else {
                     return;
                 };
@@ -394,15 +618,38 @@ impl Activity {
                         .rev()
                         .find(|step| step.call_id.as_deref() == Some(call_id))
                     {
-                        step.error = true;
                         if !text.trim().is_empty() {
-                            step.summary = clip(&text);
+                            if failed {
+                                step.summary = clip(&text);
+                            }
+                            step.detail = Some(preview(text.trim()));
                         }
+                        step.error = failed;
                         return;
                     }
                 }
             }
             _ => {}
+        }
+    }
+
+    fn push_notice(&mut self, event: &Value, label: &str, summary: &str, error: bool) {
+        let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
+        if let Some(steps) = self.steps_mut() {
+            steps.push(Step {
+                kind: StepKind::Notice,
+                tool: None,
+                summary: clip(summary),
+                error,
+                call_id: None,
+                command: None,
+                produced: None,
+                detail: None,
+                diff: None,
+                seq,
+                rank: 1,
+                label: Some(label.to_owned().into()),
+            });
         }
     }
 
@@ -444,31 +691,27 @@ impl Activity {
         self.turn_by_start_seq.get(&seq).copied()
     }
 
+    /// Paths the turn's write and edit calls produced, for file chips.
+    pub(super) fn produced(&self, turn: u64) -> Vec<SharedString> {
+        let mut paths: Vec<SharedString> = Vec::new();
+        for path in self
+            .steps(turn)
+            .iter()
+            .filter_map(|step| step.produced.as_ref())
+        {
+            if !paths.contains(path) {
+                paths.push(path.clone());
+            }
+        }
+        paths
+    }
+
     pub(super) fn steps(&self, turn: u64) -> &[Step] {
         self.turns.get(&turn).map_or(&[], Vec::as_slice)
     }
 
     pub(super) fn started_at(&self, turn: u64) -> Option<i64> {
         self.started_at.get(&turn).copied()
-    }
-
-    /// Ordered activities of a turn for its done-tense title; thinking and
-    /// context are named only when nothing else ran.
-    pub(super) fn summary_kinds(&self, turn: u64) -> Vec<StepKind> {
-        let steps = self.steps(turn);
-        let work = steps
-            .iter()
-            .any(|step| !matches!(step.kind, StepKind::Thinking | StepKind::Context));
-        let mut kinds = Vec::new();
-        for step in steps {
-            if work && matches!(step.kind, StepKind::Thinking | StepKind::Context) {
-                continue;
-            }
-            if !kinds.contains(&step.kind) {
-                kinds.push(step.kind);
-            }
-        }
-        kinds
     }
 
     /// Activity of the newest step in the running turn, defaulting to thinking.
@@ -479,4 +722,34 @@ impl Activity {
             .find(|step| step.kind != StepKind::Context)
             .map_or(StepKind::Thinking, |step| step.kind)
     }
+}
+
+/// Done-tense activities of one process group: ranked by distinct tool-call
+/// count (ties by first appearance); thinking and context are named only when
+/// no tool ran.
+pub(super) fn group_kinds(steps: &[&Step]) -> Vec<StepKind> {
+    let mut counts: Vec<(StepKind, usize)> = Vec::new();
+    let tools = steps.iter().any(|step| {
+        !matches!(
+            step.kind,
+            StepKind::Thinking | StepKind::Context | StepKind::Notice
+        )
+    });
+    for step in steps {
+        if tools
+            && matches!(
+                step.kind,
+                StepKind::Thinking | StepKind::Context | StepKind::Notice
+            )
+        {
+            continue;
+        }
+        match counts.iter_mut().find(|(kind, _)| *kind == step.kind) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((step.kind, 1)),
+        }
+    }
+    // Stable sort keeps first appearance among equal counts.
+    counts.sort_by(|a, b| b.1.cmp(&a.1));
+    counts.into_iter().map(|(kind, _)| kind).collect()
 }

@@ -35,27 +35,28 @@ mod approval;
 mod automation_page;
 mod cards;
 mod chat;
-mod more_menu;
-mod pages;
-mod plugins_page;
 mod composer;
 mod dock;
 mod feedback;
 mod fish;
 mod header_menus;
+mod highlight;
 mod md;
+mod more_menu;
 mod motion;
+mod pages;
 mod panels;
+mod plugins_page;
 mod presets_section;
+mod qr;
 mod session_menu;
 mod sessions;
 mod settings;
-mod shell;
-mod shell_keys;
 mod settings_host;
-mod qr;
 mod settings_plugins;
 mod settings_remote;
+mod shell;
+mod shell_keys;
 mod shortcuts_web;
 mod sidebar_view;
 mod toast;
@@ -681,7 +682,10 @@ impl Render for Hero {
             })
             .child(
                 gpui::deferred(
-                    div().absolute().inset_0().child(self.shortcuts.view.clone()),
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .child(self.shortcuts.view.clone()),
                 )
                 .with_priority(3),
             )

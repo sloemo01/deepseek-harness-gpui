@@ -3,9 +3,7 @@
 
 use std::time::Duration;
 
-use dsh_client_ui_settings_account::units::u152b::{
-    AccountUi, Attempt, Command, Identity, Phase,
-};
+use dsh_client_ui_settings_account::units::u152b::{AccountUi, Attempt, Command, Identity, Phase};
 use gpui::{AppContext, Context, Entity, IntoElement, Render, SharedString, Window};
 use serde_json::{Value, json};
 
@@ -32,7 +30,8 @@ pub(super) struct Overlay {
 
 impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.ui.update(cx, |ui, cx| ui.render_shell_overlay(window, cx))
+        self.ui
+            .update(cx, |ui, cx| ui.render_shell_overlay(window, cx))
     }
 }
 
@@ -43,7 +42,11 @@ impl Account {
             let ui = ui.clone();
             move |_| Overlay { ui }
         });
-        Self { ui, overlay, polling: false }
+        Self {
+            ui,
+            overlay,
+            polling: false,
+        }
     }
 }
 
@@ -123,7 +126,9 @@ impl Hero {
     /// Show the oracle sign-in dialog from the footer account menu.
     pub(super) fn open_sign_in(&mut self, cx: &mut Context<Self>) {
         self.pages.account_menu = false;
-        self.account.ui.update(cx, |ui, cx| ui.set_login_visible(true, cx));
+        self.account
+            .ui
+            .update(cx, |ui, cx| ui.set_login_visible(true, cx));
         self.refresh_account(cx);
         cx.notify();
     }
@@ -150,9 +155,9 @@ impl Hero {
                     .await;
                     let _ = owner.update(cx, |hero, cx| {
                         let ok = result.as_ref().ok().cloned();
-                        hero.account
-                            .ui
-                            .update(cx, |ui, cx| ui.settle(request, result.map(|_| None).map_err(|_| ()), cx));
+                        hero.account.ui.update(cx, |ui, cx| {
+                            ui.settle(request, result.map(|_| None).map_err(|_| ()), cx)
+                        });
                         if let Some(state) = ok {
                             hero.apply_account_state(&state, cx);
                         }
@@ -169,9 +174,9 @@ impl Hero {
                     .await;
                     let _ = owner.update(cx, |hero, cx| {
                         let ok = result.as_ref().ok().cloned();
-                        hero.account
-                            .ui
-                            .update(cx, |ui, cx| ui.settle(request, result.map(|_| None).map_err(|_| ()), cx));
+                        hero.account.ui.update(cx, |ui, cx| {
+                            ui.settle(request, result.map(|_| None).map_err(|_| ()), cx)
+                        });
                         if let Some(state) = ok {
                             hero.apply_account_state(&state, cx);
                         }
@@ -182,7 +187,8 @@ impl Hero {
             Command::CheckRunning { request } => {
                 cx.spawn(async move |owner, cx| {
                     let result =
-                        transport::unary::<Value>("account/hasRunningAccountTasks", json!({})).await;
+                        transport::unary::<Value>("account/hasRunningAccountTasks", json!({}))
+                            .await;
                     let _ = owner.update(cx, |hero, cx| {
                         hero.account.ui.update(cx, |ui, cx| {
                             ui.settle(request, result.map(|_| None).map_err(|_| ()), cx)
@@ -200,9 +206,9 @@ impl Hero {
                     .await;
                     let _ = owner.update(cx, |hero, cx| {
                         let ok = result.as_ref().ok().cloned();
-                        hero.account
-                            .ui
-                            .update(cx, |ui, cx| ui.settle(request, result.map(|_| None).map_err(|_| ()), cx));
+                        hero.account.ui.update(cx, |ui, cx| {
+                            ui.settle(request, result.map(|_| None).map_err(|_| ()), cx)
+                        });
                         if let Some(state) = ok {
                             hero.apply_account_state(&state, cx);
                         }
@@ -235,16 +241,15 @@ impl Hero {
 
     fn apply_account_state(&mut self, state: &Value, cx: &mut Context<Self>) {
         let identity = identity(state);
-        self.account
-            .ui
-            .update(cx, |ui, cx| ui.apply_remote_identity(identity, false, true, cx));
+        self.account.ui.update(cx, |ui, cx| {
+            ui.apply_remote_identity(identity, false, true, cx)
+        });
         if attempt_open(state) && !self.account.polling {
             self.account.polling = true;
             cx.spawn(async move |owner, cx| {
                 for _ in 0..POLL_LIMIT {
                     cx.background_executor().timer(POLL_INTERVAL).await;
-                    let Ok(state) =
-                        transport::unary::<Value>("account/getState", json!({})).await
+                    let Ok(state) = transport::unary::<Value>("account/getState", json!({})).await
                     else {
                         continue;
                     };
@@ -267,8 +272,8 @@ impl Hero {
 
     fn account_apply_polled(&mut self, state: &Value, cx: &mut Context<Self>) {
         let identity = identity(state);
-        self.account
-            .ui
-            .update(cx, |ui, cx| ui.apply_remote_identity(identity, false, true, cx));
+        self.account.ui.update(cx, |ui, cx| {
+            ui.apply_remote_identity(identity, false, true, cx)
+        });
     }
 }

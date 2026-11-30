@@ -722,7 +722,12 @@ impl Hero {
                         .mb(px(8.0))
                         .text_size(px(14.0))
                         .line_height(px(22.0))
-                        .child(super::md::render(&SharedString::from(detail), cx)),
+                        .child(super::md::render(
+                            &SharedString::from(detail),
+                            "question-detail",
+                            &Default::default(),
+                            cx,
+                        )),
                 )
             })
             .child(
