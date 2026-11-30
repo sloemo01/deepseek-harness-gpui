@@ -167,26 +167,34 @@ struct ScopeRecord {
 }
 
 /// Per-reference readiness channel.  A released waiter settles only itself;
-/// the shared Session open continues for other references.
+/// the shared Session open continues for other references.  One receiver is
+/// held for the channel lifetime: without it the watch channel closes the
+/// moment construction returns, and a publication that lands before any
+/// waiter subscribes (an already-open Session resolves `open()` inline) is
+/// dropped silently, leaving every later `ready()` waiter pending forever.
 struct ReferenceReadiness {
     sender: watch::Sender<Option<Result<(), String>>>,
+    _retained_receiver: watch::Receiver<Option<Result<(), String>>>,
 }
 
 impl ReferenceReadiness {
     fn new() -> Self {
-        let (sender, _) = watch::channel(None);
-        Self { sender }
+        let (sender, receiver) = watch::channel(None);
+        Self {
+            sender,
+            _retained_receiver: receiver,
+        }
     }
 
     fn publish(&self, result: Result<(), String>) {
         if self.sender.borrow().is_none() {
-            let _ = self.sender.send(Some(result));
+            self.sender.send_replace(Some(result));
         }
     }
 
     fn release(&self, session_id: &SessionId) {
         if self.sender.borrow().is_none() {
-            let _ = self.sender.send(Some(Err(format!(
+            self.sender.send_replace(Some(Err(format!(
                 "Session reference \"{session_id}\" is released"
             ))));
         }
@@ -1011,4 +1019,35 @@ fn increment_decimal(digits: &str) -> String {
     let mut result = String::from("1");
     result.push_str(std::str::from_utf8(&chars).expect("ascii digits"));
     result
+}
+
+#[cfg(test)]
+mod readiness_tests {
+    use super::ReferenceReadiness;
+
+    /// Regression: reopening an already-open Session resolves `open()`
+    /// inline, so readiness can be published before any waiter subscribes.
+    /// The publication must still reach every later `ready()` waiter.
+    #[tokio::test]
+    async fn readiness_publication_survives_late_subscriber() {
+        let readiness = ReferenceReadiness::new();
+        readiness.publish(Ok(()));
+        let mut receiver = readiness.sender.subscribe();
+        assert!(
+            receiver.borrow().is_some(),
+            "late subscriber must observe the already-published readiness"
+        );
+    }
+
+    #[tokio::test]
+    async fn readiness_release_survives_late_subscriber() {
+        let readiness = ReferenceReadiness::new();
+        readiness.release(&super::super::wire::SessionId::new("late"));
+        let mut receiver = readiness.sender.subscribe();
+        let observed = receiver.borrow().clone();
+        assert!(
+            matches!(observed, Some(Err(_))),
+            "late subscriber must observe the release failure"
+        );
+    }
 }
