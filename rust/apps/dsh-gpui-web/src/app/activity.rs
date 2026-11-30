@@ -35,6 +35,8 @@ pub(super) enum StepKind {
     Plan,
     Questions,
     Tools,
+    /// Lifecycle rows from log events: compaction, retries, jobs, turn failures.
+    Notice,
 }
 
 /// Tense of an activity label: running now, about to run, or finished.
@@ -85,6 +87,7 @@ impl StepKind {
             Self::Plan => "plan",
             Self::Questions => "questions",
             Self::Tools => "tools",
+            Self::Notice => "context",
         }
     }
 
@@ -93,7 +96,7 @@ impl StepKind {
     pub(super) fn label_key(self, tense: Tense) -> String {
         match (tense, self) {
             (Tense::Live, _) => format!("message.stepProcess.{}", self.slug()),
-            (Tense::Prepare, Self::Thinking | Self::Context) => {
+            (Tense::Prepare, Self::Thinking | Self::Context | Self::Notice) => {
                 "message.stepProcess.prepare.tools".to_owned()
             }
             (Tense::Prepare, _) => format!("message.stepProcess.prepare.{}", self.slug()),
@@ -116,11 +119,24 @@ impl StepKind {
             Self::Plan => "plan-outline",
             Self::Questions => "question-outline",
             Self::Tools => "sparkle",
+            Self::Notice => "refresh-outline",
         }
     }
 }
 
 /// Row title for one step: Think, Context injection, or the tool card title.
+/// Titles of tools whose oracle rows are not in the generic title table.
+fn tool_label(name: &str) -> Option<SharedString> {
+    let label = match name {
+        "skill" | "use_skill" => "Skill",
+        "workflow" => "Workflow",
+        "subagent" | "subagent_fork" => "Subagent",
+        "job_list" | "job_output" | "job_kill" => "Jobs",
+        _ => return None,
+    };
+    Some(label.into())
+}
+
 pub(super) fn row_title(step: &Step) -> (&'static str, &'static str) {
     match step.kind {
         StepKind::Context => ("chat", "message.contextInjection"),
@@ -188,6 +204,8 @@ pub(super) struct Step {
     /// that order this step against interim replies.
     pub(super) seq: i64,
     pub(super) rank: u8,
+    /// Row title overriding the tool-derived one (lifecycle notices, skills).
+    pub(super) label: Option<SharedString>,
     /// Expansion body: the full reasoning text, or a failed call's error.
     pub(super) detail: Option<SharedString>,
     /// Edit rows: bytes written and `+added -deleted` line counts.
@@ -344,7 +362,51 @@ impl Activity {
                     }
                 }
             }
-            "turn/end" => self.current = None,
+            "turn/end" => {
+                let reason = data.pointer("/reason/kind").and_then(Value::as_str);
+                let notice = match reason {
+                    Some("max-tokens" | "length") => Some(("Max tokens", "The reply hit the output limit", true)),
+                    Some("error") => Some(("Turn error", "The turn ended with an error", true)),
+                    _ => None,
+                };
+                if let Some((label, summary, error)) = notice {
+                    self.push_notice(event, label, summary, error);
+                }
+                self.current = None;
+            }
+            "compaction/start" => self.push_notice(event, "Compaction", "Compacting context…", false),
+            "compaction/summary" => {
+                let tokens = data.get("shadowedTokenCount").and_then(Value::as_u64).unwrap_or(0);
+                self.push_notice(event, "Compaction", &format!("Compacted {tokens} tokens"), false);
+            }
+            "compaction/end" => {
+                if let Some(error) = data.get("error").filter(|error| !error.is_null()) {
+                    let text = error.get("message").and_then(Value::as_str).unwrap_or("Compaction failed");
+                    self.push_notice(event, "Compaction", text, true);
+                }
+            }
+            "llm/retry" => {
+                let retry = data.get("retry").and_then(Value::as_u64).unwrap_or(0);
+                let max = data.get("maxRetries").and_then(Value::as_u64);
+                let delay = data.get("delayMs").and_then(Value::as_u64).unwrap_or(0);
+                let cause = data.pointer("/failure/message").and_then(Value::as_str).unwrap_or("request failed");
+                let attempt = max.map_or_else(|| retry.to_string(), |max| format!("{retry}/{max}"));
+                self.push_notice(
+                    event,
+                    "Retrying request",
+                    &format!("attempt {attempt} in {delay} ms · {cause}"),
+                    false,
+                );
+            }
+            "job/registered" => {
+                let label = data.get("label").and_then(Value::as_str).unwrap_or("job");
+                self.push_notice(event, "Job", &format!("started · {label}"), false);
+            }
+            "job/settled" => {
+                let label = data.get("label").and_then(Value::as_str).unwrap_or("job");
+                let status = data.get("status").and_then(Value::as_str).unwrap_or("completed");
+                self.push_notice(event, "Job", &format!("{status} · {label}"), status == "failed");
+            }
             "workspace/changes" => {
                 if let (Some(turn), Some(seq)) = (
                     data.get("turn").and_then(Value::as_u64),
@@ -370,6 +432,7 @@ impl Activity {
                         produced: None,
                         seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                         rank: 0,
+                        label: None,
                         detail: None,
                         diff: None,
                     });
@@ -397,6 +460,7 @@ impl Activity {
                                 produced: None,
                                 seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                                 rank: 0,
+                        label: None,
                                 detail: Some(text.trim().to_owned().into()),
                                 diff: None,
                             }
@@ -451,6 +515,7 @@ impl Activity {
                                     .map(|path| SharedString::from(path.to_owned())),
                                 seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                                 rank: 2,
+                                label: tool_label(name),
                             }
                         }
                         _ => continue,
@@ -487,6 +552,26 @@ impl Activity {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn push_notice(&mut self, event: &Value, label: &str, summary: &str, error: bool) {
+        let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
+        if let Some(steps) = self.steps_mut() {
+            steps.push(Step {
+                kind: StepKind::Notice,
+                tool: None,
+                summary: clip(summary),
+                error,
+                call_id: None,
+                command: None,
+                produced: None,
+                detail: None,
+                diff: None,
+                seq,
+                rank: 1,
+                label: Some(label.to_owned().into()),
+            });
         }
     }
 
@@ -560,9 +645,9 @@ pub(super) fn group_kinds(steps: &[&Step]) -> Vec<StepKind> {
     let mut counts: Vec<(StepKind, usize)> = Vec::new();
     let tools = steps
         .iter()
-        .any(|step| !matches!(step.kind, StepKind::Thinking | StepKind::Context));
+        .any(|step| !matches!(step.kind, StepKind::Thinking | StepKind::Context | StepKind::Notice));
     for step in steps {
-        if tools && matches!(step.kind, StepKind::Thinking | StepKind::Context) {
+        if tools && matches!(step.kind, StepKind::Thinking | StepKind::Context | StepKind::Notice) {
             continue;
         }
         match counts.iter_mut().find(|(kind, _)| *kind == step.kind) {
