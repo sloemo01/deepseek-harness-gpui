@@ -68,6 +68,12 @@ impl ComposerInput {
         self.edited(true, cx);
     }
 
+    /// Insert `text` at the caret, replacing the selection.
+    pub fn insert_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        let changed = self.draft.insert(text);
+        self.edited(changed, cx);
+    }
+
     pub fn set_placeholder(
         &mut self,
         placeholder: impl Into<SharedString>,

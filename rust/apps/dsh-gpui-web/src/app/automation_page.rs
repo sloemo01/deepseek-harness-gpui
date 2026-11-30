@@ -20,7 +20,7 @@ use dsh_client_ui_schedule::units::u149a::{
     TaskEditorGesture, TaskManagerGesture, WorkspaceChoiceInput, apply_clock_pick, apply_date_pick,
     change_frequency, change_target, create_request_from_draft, create_submission_ready,
     ended_count, manual_create_dirty, new_task_draft, project_choices, render_create_method_menu,
-    render_delivery_history, render_manual_create_panel, render_task_editor_fields,
+    render_delivery_history, render_manual_create_panel, render_task_editor_fields_with,
     render_task_manager_list_with_search, task_draft, task_draft_issue, task_draft_patch,
     task_name, toggle_weekday,
 };
@@ -39,6 +39,8 @@ use gpui::{
 use serde_json::{Value, json};
 
 use crate::transport;
+
+mod editor;
 
 /// Requests the page hands to the shell.
 pub(super) enum AutomationEvent {
@@ -90,6 +92,8 @@ pub(super) struct AutomationPage {
     delete_confirm: Option<String>,
     workspaces: Vec<(String, String, String)>,
     read: u64,
+    fields: Option<editor::Fields>,
+    popover: Option<editor::Open>,
     _search: Subscription,
 }
 
@@ -149,6 +153,8 @@ impl AutomationPage {
             delete_confirm: None,
             workspaces,
             read: 0,
+            fields: None,
+            popover: None,
             _search: subscription,
         };
         page.refresh(cx);
@@ -567,7 +573,7 @@ impl AutomationPage {
         next
     }
 
-    fn detail_editor_gesture(&mut self, gesture: TaskEditorGesture, cx: &mut Context<Self>) {
+    fn detail_apply(&mut self, gesture: TaskEditorGesture, cx: &mut Context<Self>) {
         let default_cwd = self.projects(cx).default_cwd;
         let Some(detail) = &self.detail else { return };
         let Some(task) = self.task(&detail.id).cloned() else {
@@ -582,7 +588,7 @@ impl AutomationPage {
         cx.notify();
     }
 
-    fn manual_editor_gesture(&mut self, gesture: TaskEditorGesture, cx: &mut Context<Self>) {
+    fn manual_apply(&mut self, gesture: TaskEditorGesture, cx: &mut Context<Self>) {
         let default_cwd = self.projects(cx).default_cwd;
         if let Some((draft, _, failure)) = &mut self.manual {
             *draft = Self::edited(draft, gesture, None, &default_cwd);
@@ -826,9 +832,11 @@ impl AutomationPage {
                     next_run_parts(&TaskView { entry: &task }.next_run_at(), &locale, now, &t);
                 let editor_entity = entity.clone();
                 let dispatch: dsh_client_ui_schedule::units::u149a::task_editor::TaskEditorDispatch =
-                    Rc::new(move |gesture, _, cx| {
-                        let _ = editor_entity
-                            .update(cx, |page, cx| page.detail_editor_gesture(gesture, cx));
+                    Rc::new(move |gesture, window, cx| {
+                        let at = window.mouse_position();
+                        let _ = editor_entity.update(cx, |page, cx| {
+                            page.editor_gesture(editor::Scope::Detail, gesture, at, cx)
+                        });
                     });
                 let issue = dirty
                     .then(|| task_draft_issue(&draft, None))
@@ -884,7 +892,7 @@ impl AutomationPage {
                     .when_some(detail.failure, |body, key| {
                         body.child(notice(t.t_key(key, None), cx))
                     })
-                    .child(render_task_editor_fields(
+                    .child(render_task_editor_fields_with(
                         "detail",
                         &draft,
                         &projects,
@@ -892,6 +900,7 @@ impl AutomationPage {
                         false,
                         Some(&task),
                         &dispatch,
+                        self.editor_inputs(),
                         &t,
                         cx,
                     ))
@@ -1057,9 +1066,11 @@ impl AutomationPage {
         let entity = cx.entity();
         let editor_entity = entity.clone();
         let editor: dsh_client_ui_schedule::units::u149a::task_editor::TaskEditorDispatch =
-            Rc::new(move |gesture, _, cx| {
-                let _ =
-                    editor_entity.update(cx, |page, cx| page.manual_editor_gesture(gesture, cx));
+            Rc::new(move |gesture, window, cx| {
+                let at = window.mouse_position();
+                let _ = editor_entity.update(cx, |page, cx| {
+                    page.editor_gesture(editor::Scope::Manual, gesture, at, cx)
+                });
             });
         let dirty = manual_create_dirty(&draft, &new_task_draft(), &projects);
         let ready = create_submission_ready(&draft, busy, dirty);
@@ -1088,6 +1099,7 @@ impl AutomationPage {
                 dirty,
                 failure,
                 &editor,
+                self.editor_inputs(),
                 &panel_dispatch,
                 &t,
                 cx,
@@ -1242,7 +1254,7 @@ fn menu_surface(cx: &App) -> gpui::Div {
         .min_w(px(160.0))
         .p(px(4.0))
         .rounded(px(radius::LG))
-        .bg(p.menu_surface_fill)
+        .bg(super::more_menu::flattened_menu_fill(&p))
         .shadow(cx.theme().elevation_soft(p.alias_border_l3))
         .text_color(p.alias_label_primary)
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -1404,6 +1416,8 @@ impl Render for AutomationPage {
                 .with_priority(3),
             )
         });
+        self.sync_fields(cx);
+        let popover = self.render_popover(cx);
         let detail = if self.manual.is_some() {
             self.render_manual(cx)
         } else {
@@ -1425,5 +1439,6 @@ impl Render for AutomationPage {
             .children(create_menu)
             .children(clear_menu)
             .children(confirm)
+            .children(popover)
     }
 }
