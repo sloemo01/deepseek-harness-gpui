@@ -127,7 +127,6 @@ impl Sessions {
                 }),
                 cx,
             );
-            list.set_plain_rows(true, cx);
             list
         });
         cx.subscribe_in(&list, window, |hero, _, event, window, cx| match event {

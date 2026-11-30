@@ -25,7 +25,8 @@ const TREE_INDENT: f32 = 0.0;
 const SLOT_WIDTH: f32 = 16.0;
 const SLOT_HEIGHT: f32 = 20.0;
 /// Pointer dwell before a row's hover card opens.
-const HOVER_CARD_DELAY: Duration = Duration::from_millis(500);
+/// Oracle `HoverCard openDelayMs={800}` on workspace and session rows.
+const HOVER_CARD_DELAY: Duration = Duration::from_millis(800);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum NavigationId {
@@ -239,9 +240,17 @@ impl NavigationList {
         list
     }
 
-    /// Drop hover cards and tooltips from rows and their action buttons.
+    /// Drop hover cards and tooltips from rows and their action buttons,
+    /// e.g. while a row menu is open (oracle `HoverCard disabled={menuOpen}`).
     pub fn set_plain_rows(&mut self, plain: bool, cx: &mut Context<Self>) {
+        if self.plain_rows == plain {
+            return;
+        }
         self.plain_rows = plain;
+        if plain {
+            self.card_shown = None;
+            self.card_timer = None;
+        }
         cx.notify();
     }
 
