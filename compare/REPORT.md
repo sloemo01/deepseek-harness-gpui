@@ -297,3 +297,59 @@ Other sections:
 | 2 | Popover position | Icon x 21, text x 42 | Icon x 22, text x 43 | +1 | None |
 | 3 | Trigger row fill | `#eceef0` / `#2c2c2d` | `#eceef0` / `#2d2d2e` | ≤1 | None |
 | 4 | Workspace rows behind popover | Start y 240 | y 239 | −1 | None |
+
+## Oracle computed styles (DOM probe, 1280×800)
+
+From `getComputedStyle`/`getBoundingClientRect` on the oracle (`compare/probe` run, light → dark). Rect is the text node, box is the nearest button/block. The oracle font stack starts with `-apple-system, BlinkMacSystemFont`; on this Linux host it resolves to the same Inter-like face as in the screenshots, so GPUI text matches within 1 px.
+
+| Element | Rect / box (x,y,w,h) | Font (size/line-height weight family) | Text colour | Box fill | Border, radius |
+|---|---|---|---|---|---|
+| Nav row "Plugins" | [42, 127, 48, 22] / box [11, 122, 258, 32] | 14px/22px 400 -apple-system | rgb(15, 17, 21) → rgb(249, 250, 251) | rgba(0, 0, 0, 0) → rgba(0, 0, 0, 0) | 0px rgb(15, 17, 21) → 0px rgb(249, 250, 251), r 12px |
+| Nav row "Automation tasks" | [42, 161, 114, 22] / box [11, 156, 258, 32] | 14px/22px 400 -apple-system | rgb(15, 17, 21) → rgb(249, 250, 251) | rgba(0, 0, 0, 0) → rgba(0, 0, 0, 0) | 0px rgb(15, 17, 21) → 0px rgb(249, 250, 251), r 12px |
+| "Workspaces" header | [19, 240, 82, 20] / box [8, 232, 268, 36] | 14px/20px 400 -apple-system | rgb(129, 133, 140) → rgb(173, 178, 184) | rgba(0, 0, 0, 0) → rgba(0, 0, 0, 0) | 0px rgb(129, 133, 140) → 0px rgb(173, 178, 184), r 12px |
+| "New Session" button | [107, 74, 87, 22] / box [12, 66, 256, 38] | 14px/22px 500 -apple-system | rgb(15, 17, 21) → rgb(249, 250, 251) | rgb(255, 255, 255) → rgb(67, 69, 74) | 1px rgba(0, 0, 0, 0.12) → 1px rgba(255, 255, 255, 0.16), r 12px |
+| Hero title | [653, 300, 218, 32] / box [429, 300, 696, 32] | 26px/32px 500 -apple-system | rgb(15, 17, 21) → rgb(249, 250, 251) | rgba(0, 0, 0, 0) → rgba(0, 0, 0, 0) | 0px rgb(15, 17, 21) → 0px rgb(249, 250, 251), r 0px |
+| Mode chip | [667, 360, 95, 20] / box [639, 356, 149, 28] | 13px/20px 500 -apple-system | rgb(15, 17, 21) → rgb(249, 250, 251) | rgba(0, 0, 0, 0) → rgba(0, 0, 0, 0) | 0px rgb(15, 17, 21) → 0px rgb(249, 250, 251), r 8px |
+| Access chip | [505, 474, 107, 20] / box [473, 470, 161, 28] | 13px/20px 500 -apple-system | rgb(97, 102, 107) → rgb(207, 211, 214) | rgba(0, 0, 0, 0) → rgba(0, 0, 0, 0) | 0px rgb(97, 102, 107) → 0px rgb(207, 211, 214), r 8px |
+
+Sidebar: [0, 0, 280, 800], fill rgb(249, 250, 251) → rgb(27, 27, 28), right border 1px rgba(0, 0, 0, 0.12) → 1px rgba(255, 255, 255, 0.16). Body fill rgb(255, 255, 255) → rgb(21, 21, 23). The 1 px alpha borders (`rgba(0,0,0,.12)` light, `rgba(255,255,255,.16)` dark) composite to the `#dadbdc` / `#3f3f40` divider and `#e0e0e0` / `#616267` button border sampled above; GPUI's matching lines are `#f4f5f6` / `#222223` and `#f0f0f0` / `#525458`, i.e. roughly half the alpha.
+
+## Cross-cutting findings
+
+| # | Pattern | Evidence |
+|---|---|---|
+| A | Hairlines (borders, dividers, field outlines) have about half the contrast in GPUI | Sidebar divider `#dadbdc`→`#f4f5f6`; New Session border `#e0e0e0`→`#f0f0f0`; dialog separator `#e0e0e0`→`#f0f0f0`; automation search border `#e0e0e0`→`#f0f0f0`; Enabled chip `#e4e5e7`→`#f2f3f4`. Dark: `#3f3f40`→`#222223`, `#4d4d4f`→`#28282a`, `#3a3a3c`→`#28282a` |
+| B | In dark mode GPUI overlays (modals, dialogs, menus) use the page colour `#151517` instead of the raised `#2c2c2e`/`#28282d` | Settings, add-workspace, header menu, row menu |
+| C | Sidebar content below "Workspaces" drifts upward by ≈ 1.5 px per row | −3 (header), −4, −6, −7, −8 over four rows |
+| D | GPUI hard-clips overflowing text where the oracle truncates with "…" | Header title, session rows, plugin descriptions, Agent-preset title |
+| E | Feature gaps, not styling | Zero-session workspace list, home composer chips and right-sidebar toggle, Built-in plugin settings, Agent presets (PTC, Minimal, Custom), Remote connection content |
+
+## Top 20 differences, ranked by noticeability
+
+1. Sidebar shows "No sessions yet" and no workspaces while there are zero sessions (Screens 1–2; workspaces created before or after load).
+2. Dark mode: Settings modal, add-workspace dialog, header menu and row menu use the page colour instead of the raised surface (`#151517` vs `#2c2c2e`/`#28282d`).
+3. Settings modal is 52 px shorter (y 50–750 vs 24–776) and all content sits 26 px lower.
+4. Plugins page lacks the "Built-in plugin settings" section (four rows), shifting the page ≈ 324 px.
+5. Settings → Agent presets shows 2 of 4 presets and no "Custom" section; Standard title collides with its pill.
+6. Settings → Remote connection has different content (no warning, no tokenised link/Copy link, no Pairing requests; adds a QR row).
+7. Home composer has no access-mode and model chips; home has no right-sidebar toggle.
+8. Footer account menu is 239 px wide and 110 px tall instead of 125 × 130.
+9. Session-row hover opens a dark tooltip card that stays over the row menu and transcript; plus a "More" tooltip.
+10. All hairlines are about half the oracle's contrast in both themes (sidebar divider, buttons, search field, chips).
+11. Workspace list drifts up by 4–8 px and sorts differently (active workspace first vs newest first).
+12. Session titles hard-clip without ellipsis and are indented 12 px more.
+13. Right sidebar Start cards are 16 px lower, have almost no border, the chevron sits at the card edge, and an extra "+" tab button appears.
+14. Chat header: title clips without ellipsis; tab row 3 px lower; underline 1 px higher.
+15. Chat composer 3–5 px higher with a different shadow; stats footer 4 px higher and ≈ 45 px narrower.
+16. Trajectory bar colours differ (green `#61ba84` vs `#36a762` light, `#4fa671` vs `#59c984` dark).
+17. Add-workspace buttons: "New folder" 104×28 vs 120×34; "Show hidden files" −13 px; title −5 px.
+18. Automation: Enabled chip and search border lighter; content 9 px wider; "+" icon in New button dim.
+19. Plugin icon tints (orange vs blue) and the "Custom plugin indexes" toggle state (ON vs OFF).
+20. Settings: "Show coding view" ON vs OFF, Models "Add model provider" dashed vs solid, row spacing 3–12 px tighter.
+
+## Corrections to the earlier passes
+
+- Pass 3 row 18 (tab underline "dark in GPUI") is wrong: both use `#4176e6` (light) / `#7aaaff` (dark); GPUI's underline is 1 px higher.
+- Pass 2 row 12 ("workspaces not listed after load") is more exact as: the workspace list is hidden while there are zero sessions; with at least one session, workspaces created after load appear within 3 s.
+- Pass 2 row 15 (Plugins stuck on skeleton) did not reproduce: GPUI loaded in under 3 s with fresh profiles.
+- Pass 3 row 32 (right sidebar not open): it opens with a single click; differences are in Screen 7.
