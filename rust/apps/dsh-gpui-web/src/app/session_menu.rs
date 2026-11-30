@@ -389,7 +389,7 @@ impl Hero {
             .p(px(24.0))
             .gap(px(20.0))
             .rounded(px(28.0))
-            .bg(p.alias_bg_base)
+            .bg(p.alias_bg_layer_2)
             .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_key_down(cx.listener(|hero, event: &KeyDownEvent, _, cx| {
@@ -554,7 +554,7 @@ impl Hero {
             .w(px(155.0))
             .p(px(4.0))
             .rounded(px(12.0))
-            .bg(p.alias_bg_base)
+            .bg(super::more_menu::flattened_menu_fill(&p))
             .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(item(
@@ -690,7 +690,7 @@ impl Hero {
             .w(px(MENU_WIDTH))
             .p(px(4.0))
             .rounded(px(12.0))
-            .bg(p.alias_bg_base)
+            .bg(super::more_menu::flattened_menu_fill(&p))
             .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(item(

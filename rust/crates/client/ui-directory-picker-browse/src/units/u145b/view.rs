@@ -670,7 +670,7 @@ impl Render for DirectoryDialog {
             .h(px(500.))
             .max_h((window.viewport_size().height - px(32.)).max(px(0.)))
             .rounded(px(16.))
-            .bg(p.alias_bg_base)
+            .bg(p.alias_bg_layer_2)
             .text_color(p.alias_label_primary)
             .shadow(theme.elevation_panel(p.alias_border_l1))
             .on_key_down(cx.listener(|this, key: &KeyDownEvent, window, cx| {
