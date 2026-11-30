@@ -21,7 +21,7 @@ use crate::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
 const ROW_GAP: f32 = 2.0;
 pub(crate) const WORKSPACE_CHOICE_HEIGHT: f32 = 34.0;
 pub(crate) const VISIBLE_WORKSPACE_CHOICES: usize = 6;
-const TREE_INDENT: f32 = 12.0;
+const TREE_INDENT: f32 = 0.0;
 const SLOT_WIDTH: f32 = 16.0;
 const SLOT_HEIGHT: f32 = 20.0;
 /// Pointer dwell before a row's hover card opens.
@@ -216,6 +216,8 @@ pub struct NavigationList {
     /// Row whose hover card is showing beside the list after the dwell delay.
     card_shown: Option<NavigationId>,
     card_timer: Option<gpui::Task<()>>,
+    /// Rows without hover cards or tooltips (the oracle session list has none).
+    plain_rows: bool,
 }
 
 impl EventEmitter<NavigationEvent> for NavigationList {}
@@ -231,9 +233,16 @@ impl NavigationList {
             hovered: None,
             card_shown: None,
             card_timer: None,
+            plain_rows: false,
         };
         list.reconcile_handles(cx);
         list
+    }
+
+    /// Drop hover cards and tooltips from rows and their action buttons.
+    pub fn set_plain_rows(&mut self, plain: bool, cx: &mut Context<Self>) {
+        self.plain_rows = plain;
+        cx.notify();
     }
 
     /// Show `…`, archive and pin buttons on hovered session rows. They emit
@@ -344,6 +353,7 @@ impl Render for NavigationList {
         // With row actions, cards open beside the list at the row instead of
         // following the pointer.
         let hover_cards = self.row_actions.is_some();
+        let plain_rows = self.plain_rows;
         let rows = self.rows.iter().map(|row| {
             let blank_row = matches!(row, NavigationRow::Session { row, .. } if row.blank);
             let id = row.id();
@@ -357,7 +367,7 @@ impl Render for NavigationList {
             let actions = self.row_actions_element(row, cx);
             let hover_id = match row {
                 NavigationRow::Session { .. } | NavigationRow::WorkspaceGroup { .. }
-                    if self.row_actions.is_some() =>
+                    if self.row_actions.is_some() && !self.plain_rows =>
                 {
                     Some(row.id())
                 }
@@ -399,7 +409,7 @@ impl Render for NavigationList {
                     }))
                 })
                 .when(
-                    (card.is_none() || !hover_cards) && !(blank_row && hover_cards),
+                    !plain_rows && (card.is_none() || !hover_cards) && !(blank_row && hover_cards),
                     |element| {
                         element.tooltip(move |_, cx| match &card {
                             Some(card) => cx
@@ -562,6 +572,7 @@ impl NavigationList {
         if row.blank {
             return None;
         }
+        let plain = self.plain_rows;
         let button = |key: &str, glyph: &'static str, label: SharedString| {
             div()
                 .id(SharedString::from(format!("{key}:{id}")))
@@ -577,7 +588,11 @@ impl NavigationList {
                         .bg(p.alias_interactive_bg_hover)
                         .text_color(p.alias_label_primary)
                 })
-                .tooltip(move |_, cx| cx.new(|_| NavigationTooltip(label.clone(), None)).into())
+                .when(!plain, |button| {
+                    button.tooltip(move |_, cx| {
+                        cx.new(|_| NavigationTooltip(label.clone(), None)).into()
+                    })
+                })
                 .child(icon(glyph).size(14.0))
         };
         let menu_id = id.clone();
@@ -840,7 +855,8 @@ fn row_element(
             )
             .child(
                 truncated(title.clone())
-                    .flex_1()
+                    .flex_auto()
+                    .text_ellipsis()
                     .mr(px(6.0))
                     .text_color(if row.archived {
                         p.alias_label_caption
