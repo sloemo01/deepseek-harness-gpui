@@ -13,14 +13,12 @@ use dsh_client_ui_core::conversation::browser::{
     TranscriptRow, TranscriptRowContent, TranscriptRowKind,
 };
 use dsh_ui_prelude::{
-    ActiveTheme, Locale, Localize,
-    components::truncated,
-    icons::icon,
+    ActiveTheme, Locale, Localize, components::truncated, icons::icon,
     metrics::conversation as conv,
 };
 use gpui::{
-    AnimationExt, AnyElement, App, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled,
-    WeakEntity, div, prelude::*, px,
+    AnimationExt, AnyElement, App, FontWeight, Hsla, IntoElement, ParentElement, SharedString,
+    Styled, WeakEntity, div, prelude::*, px,
 };
 use serde::Deserialize;
 
@@ -211,7 +209,11 @@ pub(super) fn derive_lines(
     }
 
     if let Some(turn) = pending_turn {
-        groups.last_mut().expect("one group exists").turn.get_or_insert(turn);
+        groups
+            .last_mut()
+            .expect("one group exists")
+            .turn
+            .get_or_insert(turn);
     }
     let mut lines = Vec::new();
     let last = groups.len() - 1;
@@ -251,7 +253,10 @@ pub(super) fn derive_lines(
                 duration_ms,
                 expanded: open,
             });
-            let kinds = group.turn.map(|turn| activity.summary_kinds(turn)).unwrap_or_default();
+            let kinds = group
+                .turn
+                .map(|turn| activity.summary_kinds(turn))
+                .unwrap_or_default();
             if open && !kinds.is_empty() {
                 let steps_key = format!("{turn_key}:steps");
                 let steps_open = expanded.contains(&steps_key);
@@ -383,6 +388,7 @@ pub(super) fn render_line(
     first: bool,
     last: bool,
     content_width: f32,
+    column: f32,
     font_size: f32,
     hero: WeakEntity<Hero>,
     cx: &App,
@@ -393,6 +399,11 @@ pub(super) fn render_line(
     let reply_line = font_size + 10.0;
     let tertiary = p.alias_label_tertiary;
     let hover = p.alias_interactive_bg_hover;
+    // Oracle ChatView scroller sides: composer clearance + 16px.
+    let side = dsh_ui_prelude::metrics::composer::SIDE_CLEARANCE + 16.0;
+    let row = content_width.min((column - 2.0 * side).max(0.0));
+    // Oracle `.userStack`: min(chat width * 0.702, 82% of the row).
+    let stack_max = (content_width * 0.702).min(row * 0.82);
     let (top, body): (f32, AnyElement) = match line {
         ChatLine::User { key, text, time } => {
             let copy = text.clone();
@@ -401,17 +412,20 @@ pub(super) fn render_line(
                 .flex_col()
                 .items_end()
                 .child(
-                    div()
-                        .max_w(px(content_width * 0.8))
-                        .px(px(16.0))
-                        .py(px(10.0))
-                        .rounded(px(20.0))
-                        .bg(p.specific_bubble)
-                        .text_size(px(font_size))
-                        .line_height(px(bubble_line))
-                        .text_color(p.alias_label_primary)
-                        .whitespace_normal()
-                        .child(text.clone()),
+                    // Oracle `.userStack`: min(chat width * 0.702, 82% of the row).
+                    div().flex().flex_col().items_end().min_w_0().child(
+                        div()
+                            .max_w(px(stack_max))
+                            .px(px(16.0))
+                            .py(px(10.0))
+                            .rounded(px(20.0))
+                            .bg(p.specific_bubble)
+                            .text_size(px(font_size))
+                            .line_height(px(bubble_line))
+                            .text_color(p.alias_label_primary)
+                            .whitespace_normal()
+                            .child(text.clone()),
+                    ),
                 )
                 .child(
                     div()
@@ -429,12 +443,17 @@ pub(super) fn render_line(
                             )
                         })
                         .child(
-                            action_button(format!("{key}-copy").into(), "copy-outline", tertiary, hover)
-                                .on_click(move |_, _, cx| {
-                                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                        copy.to_string(),
-                                    ));
-                                }),
+                            action_button(
+                                format!("{key}-copy").into(),
+                                "copy-outline",
+                                tertiary,
+                                hover,
+                            )
+                            .on_click(move |_, _, cx| {
+                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                    copy.to_string(),
+                                ));
+                            }),
                         ),
                 )
                 .into_any_element();
@@ -496,7 +515,13 @@ pub(super) fn render_line(
                     .text_color(tertiary)
                     .child(icon(step.kind.glyph()).size(14.0).color(tertiary))
                     .child(div().flex_none().child(title))
-                    .child(div().flex_none().size(px(2.0)).rounded_full().bg(p.alias_label_caption))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(2.0))
+                            .rounded_full()
+                            .bg(p.alias_label_caption),
+                    )
                     .child(
                         truncated(step.summary.clone())
                             .flex_1()
@@ -599,7 +624,11 @@ pub(super) fn render_line(
         ),
         ChatLine::Changes { files, .. } => {
             let title = match files.as_slice() {
-                [one] => cx.t_with("deliverables", "changes.singleTitle", &[("name", &one.display)]),
+                [one] => cx.t_with(
+                    "deliverables",
+                    "changes.singleTitle",
+                    &[("name", &one.display)],
+                ),
                 many => cx.t_with(
                     "deliverables",
                     "changes.title",
@@ -608,7 +637,10 @@ pub(super) fn render_line(
             };
             let added: u64 = files.iter().map(|file| file.added).sum();
             let deleted: u64 = files.iter().map(|file| file.deleted).sum();
-            let first = files.first().map(|file| file.display.to_string()).unwrap_or_default();
+            let first = files
+                .first()
+                .map(|file| file.display.to_string())
+                .unwrap_or_default();
             (
                 16.0,
                 div()
@@ -652,23 +684,21 @@ pub(super) fn render_line(
                                     .gap(px(4.0))
                                     .text_size(px(11.0))
                                     .line_height(px(16.0))
+                                    .child(div().text_color(p.alias_file_diff_added_marker).child(
+                                        cx.t_with(
+                                            "deliverables",
+                                            "changes.added",
+                                            &[("count", &added.to_string())],
+                                        ),
+                                    ))
                                     .child(
-                                        div()
-                                            .text_color(p.alias_file_diff_added_marker)
-                                            .child(cx.t_with(
-                                                "deliverables",
-                                                "changes.added",
-                                                &[("count", &added.to_string())],
-                                            )),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_color(p.alias_file_diff_deleted_marker)
-                                            .child(cx.t_with(
+                                        div().text_color(p.alias_file_diff_deleted_marker).child(
+                                            cx.t_with(
                                                 "deliverables",
                                                 "changes.deleted",
                                                 &[("count", &deleted.to_string())],
-                                            )),
+                                            ),
+                                        ),
                                     ),
                             ),
                     )
@@ -717,21 +747,30 @@ pub(super) fn render_line(
                 .ml(px(-6.0))
                 .gap(px(8.0))
                 .child(
-                    action_button(format!("{key}-copy").into(), "copy-outline", tertiary, hover)
-                        .on_click(move |_, _, cx| {
-                            let Some(text) = copy_hero
-                                .read_with(cx, |hero, _| hero.reply_text(&reply_keys))
-                                .ok()
-                            else {
-                                return;
-                            };
-                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-                        }),
+                    action_button(
+                        format!("{key}-copy").into(),
+                        "copy-outline",
+                        tertiary,
+                        hover,
+                    )
+                    .on_click(move |_, _, cx| {
+                        let Some(text) = copy_hero
+                            .read_with(cx, |hero, _| hero.reply_text(&reply_keys))
+                            .ok()
+                        else {
+                            return;
+                        };
+                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                    }),
                 )
                 .child(
                     action_button(
                         format!("{key}-like").into(),
-                        if *feedback == Some(true) { "like-fill" } else { "like-outline" },
+                        if *feedback == Some(true) {
+                            "like-fill"
+                        } else {
+                            "like-outline"
+                        },
                         tertiary,
                         hover,
                     )
@@ -753,17 +792,22 @@ pub(super) fn render_line(
                     )
                     .on_click(move |_, _, cx| {
                         let key = dislike_key.clone();
-                        let _ = dislike_hero
-                            .update(cx, |hero, cx| hero.set_feedback(key, false, cx));
+                        let _ =
+                            dislike_hero.update(cx, |hero, cx| hero.set_feedback(key, false, cx));
                     }),
                 )
                 .child(
-                    action_button(format!("{key}-branch").into(), "branch-outline", tertiary, hover)
-                        .on_click(move |_, window, cx| {
-                            let _ = hero.update(cx, |hero, cx| {
-                                hero.fork_session(fork_seq, window, cx);
-                            });
-                        }),
+                    action_button(
+                        format!("{key}-branch").into(),
+                        "branch-outline",
+                        tertiary,
+                        hover,
+                    )
+                    .on_click(move |_, window, cx| {
+                        let _ = hero.update(cx, |hero, cx| {
+                            hero.fork_session(fork_seq, window, cx);
+                        });
+                    }),
                 )
                 .child(
                     div()
@@ -795,7 +839,7 @@ pub(super) fn render_line(
         .w_full()
         .flex()
         .justify_center()
-        .px(px(conv::HERO_PADDING_X))
+        .px(px(side))
         .pt(px(top))
         .pb(px(if last { 32.0 } else { 0.0 }))
         .child(div().w(px(content_width)).max_w_full().child(body))
@@ -921,7 +965,11 @@ pub(super) fn stats_pills(
     cx: &App,
 ) -> Option<AnyElement> {
     let mut pills = Vec::new();
-    if let Some(stats) = values.session_stats.as_ref().filter(|stats| stats.steps > 0) {
+    if let Some(stats) = values
+        .session_stats
+        .as_ref()
+        .filter(|stats| stats.steps > 0)
+    {
         // Compact mode keeps only decode speed and cache hit, as the oracle.
         if compact {
             if stats.decode_ms > 0 {
@@ -970,24 +1018,32 @@ pub(super) fn stats_pills(
             usage.uncached_input_tokens + usage.cache_read_tokens + usage.cache_write_tokens;
         if billed > 0 || usage.output_tokens > 0 {
             if compact {
-                if let Some(percent) =
-                    format_cache_hit_percent(usage.cache_read_tokens, billed, 0)
+                if let Some(percent) = format_cache_hit_percent(usage.cache_read_tokens, billed, 0)
                 {
                     pills.push(pill(
                         Some("database-outline"),
-                        cx.t_with("chat", "stats.cacheHit", &[("percent", &percent)]).to_string(),
+                        cx.t_with("chat", "stats.cacheHit", &[("percent", &percent)])
+                            .to_string(),
                         cx,
                     ));
                 }
                 return (!pills.is_empty()).then(|| {
-                    div().flex().items_center().gap(px(12.0)).children(pills).into_any_element()
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(12.0))
+                        .children(pills)
+                        .into_any_element()
                 });
             }
             let mut label = cx
                 .t_with(
                     "chat",
                     "message.turnUsage.count",
-                    &[("count", &format_tokens(billed + usage.output_tokens, Locale::En))],
+                    &[(
+                        "count",
+                        &format_tokens(billed + usage.output_tokens, Locale::En),
+                    )],
                 )
                 .to_string();
             if let Some(percent) = format_cache_hit_percent(usage.cache_read_tokens, billed, 0) {
@@ -1144,11 +1200,13 @@ pub(super) fn header(
                 // The oracle unmounts this expand control while the right
                 // sidebar is open; the sidebar's own Collapse button replaces it.
                 .when(!right_open, |row| {
-                    row.child(header_button("toggle-right-sidebar", "panel-left-outline").on_click(
-                        move |_, window, cx| {
-                            let _ = hero.update(cx, |hero, cx| hero.toggle_right(window, cx));
-                        },
-                    ))
+                    row.child(
+                        header_button("toggle-right-sidebar", "panel-left-outline").on_click(
+                            move |_, window, cx| {
+                                let _ = hero.update(cx, |hero, cx| hero.toggle_right(window, cx));
+                            },
+                        ),
+                    )
                 }),
         )
         .child(
@@ -1157,10 +1215,17 @@ pub(super) fn header(
                 .items_end()
                 .flex_1()
                 .gap(px(16.0))
-                .child(tab("view-chat", cx.t("chat", "view.chat"), !trajectory).on_click(select_tab(false)))
                 .child(
-                    tab("view-trajectory", cx.t("trajectory", "view.trajectory"), trajectory)
-                        .on_click(select_tab(true)),
+                    tab("view-chat", cx.t("chat", "view.chat"), !trajectory)
+                        .on_click(select_tab(false)),
+                )
+                .child(
+                    tab(
+                        "view-trajectory",
+                        cx.t("trajectory", "view.trajectory"),
+                        trajectory,
+                    )
+                    .on_click(select_tab(true)),
                 )
                 .child(
                     div()
@@ -1236,7 +1301,11 @@ pub(super) fn permission_chip(
             .text_color(p.alias_label_secondary)
             .child(icon(glyph).size(16.0).color(p.alias_label_secondary))
             .when(!compact, |chip| chip.child(cx.t("permission.access", key)))
-            .child(icon("chevron-down-outline").size(14.0).color(p.alias_label_caption))
+            .child(
+                icon("chevron-down-outline")
+                    .size(14.0)
+                    .color(p.alias_label_caption),
+            )
             .into_any_element(),
     )
 }
@@ -1298,7 +1367,11 @@ pub(super) fn model_chip(
             }
             chip.child(div().text_color(p.alias_label_caption).child(label))
         })
-        .child(icon("chevron-down-outline").size(14.0).color(p.alias_label_caption));
+        .child(
+            icon("chevron-down-outline")
+                .size(14.0)
+                .color(p.alias_label_caption),
+        );
     if open && !catalog.is_empty() {
         let mut menu = div()
             .id("composer-model-menu")
@@ -1331,7 +1404,10 @@ pub(super) fn model_chip(
             let (provider, id) = (option.provider.clone(), option.id.clone());
             menu = menu.child(
                 div()
-                    .id(SharedString::from(format!("model-{}-{}", option.provider, option.id)))
+                    .id(SharedString::from(format!(
+                        "model-{}-{}",
+                        option.provider, option.id
+                    )))
                     .flex()
                     .items_center()
                     .justify_between()
@@ -1344,11 +1420,16 @@ pub(super) fn model_chip(
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                     .on_click(move |_, window, cx| {
                         let (provider, id) = (provider.clone(), id.clone());
-                        let _ = pick.update(cx, |hero, cx| hero.select_model(provider, id, window, cx));
+                        let _ =
+                            pick.update(cx, |hero, cx| hero.select_model(provider, id, window, cx));
                     })
                     .child(truncated(option.name.clone()))
                     .when(selected, |row| {
-                        row.child(icon("check-outline").size(14.0).color(p.alias_label_primary))
+                        row.child(
+                            icon("check-outline")
+                                .size(14.0)
+                                .color(p.alias_label_primary),
+                        )
                     }),
             );
         }
@@ -1359,7 +1440,11 @@ pub(super) fn model_chip(
                     gpui::anchored()
                         .anchor(gpui::Corner::BottomRight)
                         .snap_to_window_with_margin(px(8.0))
-                        .child(div().mb(px(8.0)).child(super::motion::menu_enter("model-menu-motion", menu))),
+                        .child(
+                            div()
+                                .mb(px(8.0))
+                                .child(super::motion::menu_enter("model-menu-motion", menu)),
+                        ),
                 )
                 .with_priority(2),
             ),
