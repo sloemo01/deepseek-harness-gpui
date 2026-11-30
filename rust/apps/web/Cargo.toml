@@ -11,6 +11,9 @@ dsh-ui-prelude = { path = "../../crates/ui-prelude" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
 dsh-api-remotes = { path = "../../crates/api/remotes" }
 dsh-app-cli = { path = "../cli" }
+dsh-experimental-api-speech-to-text = { path = "../../crates/experimental/api-speech-to-text" }
+dsh-experimental-client-ui-voice-input = { path = "../../crates/experimental/client-ui-voice-input" }
+dsh-experimental-speech-to-text-sensevoice = { path = "../../crates/experimental/speech-to-text-sensevoice" }
 dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-boot-config-editor = { path = "../../crates/boot/config-editor" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
