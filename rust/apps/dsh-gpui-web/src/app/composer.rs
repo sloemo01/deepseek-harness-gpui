@@ -138,6 +138,8 @@ impl Hero {
                 self.turn.session = Some(id.to_owned());
                 self.follow_session(id.to_owned(), window, cx);
             }
+            self.panels.reset();
+            crate::diagnostics::set_panel_data(0, 0);
             crate::diagnostics::reset_transcript();
             self.sync_composer(window, cx);
             self.publish_sessions(window, cx);

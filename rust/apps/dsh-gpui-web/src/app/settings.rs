@@ -63,6 +63,7 @@ impl Hero {
             .and_then(ThemePreference::parse)
             .unwrap_or_default();
         self.settings.revision = Some(namespace.revision);
+        crate::diagnostics::set_settings_editable(self.settings.writable);
         cx.update_global::<Theme, _>(|theme, _| theme.set_preference(preference));
         crate::diagnostics::set_theme_preference(preference);
     }
@@ -72,6 +73,7 @@ impl Hero {
             return;
         }
         self.settings.pending = true;
+        crate::diagnostics::set_settings_editable(false);
         cx.spawn_in(window, async move |owner, cx| {
             let result = transport::unary::<Value>("settings/describe", json!({})).await;
             let _ = owner.update_in(cx, |hero, _, cx| {
@@ -123,6 +125,7 @@ impl Hero {
             return;
         }
         self.settings.pending = true;
+        crate::diagnostics::set_settings_editable(false);
         self.settings.failed = false;
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {

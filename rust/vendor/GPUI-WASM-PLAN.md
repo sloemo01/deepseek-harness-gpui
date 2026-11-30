@@ -47,6 +47,7 @@ Re-apply or retire these when re-vendoring.
 | dsh-gpui-web | Use the shared GPUI navigation list with a bounded Host Session roster; reuse the composer follow stream when opening saved sessions | reopen durable transcript rows without keeping inactive projections or sockets in the browser |
 | dsh-gpui-web | Apply workspace selection to session history and Host session creation; defer the picker above the composer | preserve workspace identity across hero and saved transcript navigation |
 | dsh-gpui-web | Add a profile-backed appearance modal with revision-fenced Host settings writes | apply the shared GPUI theme and persist the profile preference across browser reloads |
+| dsh-gpui-web | Add session-scoped file browsing and text preview with a single in-flight request, capped entries and capped preview bytes | extend right-sidebar coverage without retaining file state across closed panels or session changes |
 
 ## Dependency-pruning map
 
@@ -87,6 +88,7 @@ The native app crate `apps/dsh-gpui` reaches 120 workspace crates. Its UI stack 
 | `dsh-client-file-upload`, `dsh-client-remote-connection`, `dsh-client-shortcuts`, `dsh-client-store` | client (gated) | tokio channels only (`sync`) |
 | `dsh-host`, `dsh-host-*` (supervisor, webserver, open-in-app, frontend-static, directory pickers) | host | the native app supervises the backend process; the browser is served by it |
 | `dsh-api-*` controllers (session, workspace, terminal, workspace-files, gateway, remotes) | host | the GPUI app imports some of their pure type modules; the wasm client reads the same values as JSON from the wire |
+| Session list, Workspace, Settings and Workspace Files controllers | host | the GPUI browser reaches these endpoints over the existing Host transport and reuses the client GPUI navigation and theme foundation |
 | `dsh-fs-fs-local`, `notify`, `portable-pty`, `vt100` terminals, `libc`, `cocoa`/`objc` | host | local filesystem, file watching, PTYs |
 | `dsh-core-*`, `dsh-session-*`, `dsh-storage-*`, `dsh-llm-*`, `dsh-cordis`, `dsh-mcp-*`, `dsh-shell-*`, `dsh-subprocess-*`, `dsh-sandbox-*`, plugin host/market | host | agent runtime and persistence |
 | `rusqlite`, `native-tls`/`openssl`, `tokio` (`full`), `reqwest` (native), `tokio-tungstenite`, `axum` | host | |
@@ -134,6 +136,7 @@ The suggested first step was a canvas2d renderer. Canvas2d cannot reproduce gpui
 5. **Session sidebar.** The browser lists the latest 128 Host sessions and can start a draft or reopen a saved transcript using shared GPUI navigation.
 6. **Workspace switching.** The hero chip switches the workspace used for new sessions and sidebar history.
 7. **Settings.** The browser opens a settings modal and persists appearance through the Host settings API.
+8. **Right sidebar.** Files and Preview use the current session to navigate and read workspace files through the Host.
 
 Each milestone is committed compile-green on both wasm32 and the native host target.
 
