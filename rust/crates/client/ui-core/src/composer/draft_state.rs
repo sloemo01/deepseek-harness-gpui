@@ -1,8 +1,8 @@
 //! Plain-text draft state, caret/selection/undo rules, IME composition and Enter policy.
 
-use std::{collections::VecDeque, ops::Range};
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
+use std::{collections::VecDeque, ops::Range};
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 

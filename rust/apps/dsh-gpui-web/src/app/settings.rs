@@ -243,9 +243,13 @@ impl Hero {
                             .justify_between()
                             .items_center()
                             .child(cx.t("settings", "title"))
-                            .child(icon_button("close-settings", "close-outline", 16., cx).on_click(
-                                cx.listener(|hero, _, window, cx| hero.close_settings(window, cx)),
-                            )),
+                            .child(
+                                icon_button("close-settings", "close-outline", 16., cx).on_click(
+                                    cx.listener(|hero, _, window, cx| {
+                                        hero.close_settings(window, cx)
+                                    }),
+                                ),
+                            ),
                     )
                     .child(cx.t("settings.theme", "appearance.title"))
                     .child(
