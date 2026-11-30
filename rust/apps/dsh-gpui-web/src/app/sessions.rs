@@ -17,6 +17,8 @@ use super::sidebar_view::{ArchiveFilter, GroupBy, OrderBy, ViewOptions};
 use crate::transport;
 
 const MAX_SESSIONS: usize = 128;
+/// Row id prefix of the hero's not-yet-created session.
+const DRAFT_PREFIX: &str = "draft:";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -128,7 +130,9 @@ impl Sessions {
         });
         cx.subscribe_in(&list, window, |hero, _, event, window, cx| match event {
             NavigationEvent::OpenSession(id) | NavigationEvent::ArchivedSessionRequested(id) => {
-                hero.open_session(Some(id.as_ref()), window, cx)
+                if !id.starts_with(DRAFT_PREFIX) {
+                    hero.open_session(Some(id.as_ref()), window, cx)
+                }
             }
             NavigationEvent::SetExpanded { workspace, expanded } => {
                 if *expanded {
@@ -406,6 +410,22 @@ impl Hero {
                 if !expanded {
                     hidden_below = Some(depth);
                     continue;
+                }
+                // The oracle lists the hero's pending session first in its
+                // workspace, selected, until the first prompt creates it.
+                if self.turn.session.is_none()
+                    && self.selected_workspace.as_deref() == Some(workspace.workspace_id.as_str())
+                {
+                    rows.push(NavigationRow::Session {
+                        id: format!("{DRAFT_PREFIX}{}", workspace.workspace_id).into(),
+                        title: fallback.clone(),
+                        depth: depth + 1,
+                        row: SessionRow {
+                            selected: true,
+                            blank: true,
+                            ..SessionRow::default()
+                        },
+                    });
                 }
                 sessions += members.len();
                 rows.extend(members.into_iter().map(|row| {

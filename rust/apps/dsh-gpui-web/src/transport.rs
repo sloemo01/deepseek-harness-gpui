@@ -36,6 +36,23 @@ fn js_error(error: JsValue) -> String {
 }
 
 pub async fn unary<T: DeserializeOwned>(method: &'static str, args: Value) -> Result<T, String> {
+    unary_optional(method, args)
+        .await?
+        .ok_or_else(|| format!("{method} returned no value"))
+}
+
+/// A call whose successful result carries no value, such as a mark or a
+/// delete; any value the Host returns is ignored.
+pub async fn call(method: &'static str, args: Value) -> Result<(), String> {
+    unary_optional::<serde::de::IgnoredAny>(method, args)
+        .await
+        .map(|_| ())
+}
+
+async fn unary_optional<T: DeserializeOwned>(
+    method: &'static str,
+    args: Value,
+) -> Result<Option<T>, String> {
     let rpc_id = uuid::Uuid::new_v4().to_string();
     let body = json!({
         "type": "client-request",
@@ -76,10 +93,7 @@ pub async fn unary<T: DeserializeOwned>(method: &'static str, args: Value) -> Re
         return Err(format!("{method} returned a mismatched RPC id"));
     }
     if envelope.result.ok {
-        return envelope
-            .result
-            .value
-            .ok_or_else(|| format!("{method} returned no value"));
+        return Ok(envelope.result.value);
     }
     let error = envelope.result.error.unwrap_or_default();
     let message = error

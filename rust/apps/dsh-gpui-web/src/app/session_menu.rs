@@ -102,11 +102,8 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         cx.spawn_in(window, async move |_, _| {
-            if let Err(error) = transport::unary::<serde_json::Value>(
-                method,
-                json!({ "request": { "sessionId": session } }),
-            )
-            .await
+            if let Err(error) =
+                transport::call(method, json!({ "request": { "sessionId": session } })).await
             {
                 log::warn!("{method}: {error}");
             }
@@ -188,7 +185,7 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         cx.spawn_in(window, async move |_, _| {
-            if let Err(error) = transport::unary::<Value>(
+            if let Err(error) = transport::call(
                 "sessionStatus/mark",
                 json!({ "sessionId": session, "action": action }),
             )
@@ -282,7 +279,7 @@ impl Hero {
         }
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
-            let result = transport::unary::<Value>(method, args).await;
+            let result = transport::call(method, args).await;
             let _ = owner.update_in(cx, |hero, window, cx| {
                 if let Err(error) = result {
                     log::warn!("{method}: {error}");
@@ -538,7 +535,7 @@ impl Hero {
                 std::rc::Rc::new(move |_, window, cx| {
                     let path = path.clone();
                     cx.spawn_in(window, async move |_, _| {
-                        if let Err(error) = transport::unary::<Value>(
+                        if let Err(error) = transport::call(
                             "session/openWorkspacePath",
                             json!({ "request": { "path": path, "action": "reveal" } }),
                         )
