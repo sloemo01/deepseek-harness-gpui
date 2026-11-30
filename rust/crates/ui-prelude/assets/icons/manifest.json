@@ -2,7 +2,7 @@
   "format": 1,
   "iconFontFiles": [],
   "sprite": "oracle builds a runtime DOM sprite; these files are exact serialized symbol documents",
-  "count": 250,
+  "count": 252,
   "entries": [
     {
       "file": "mail-unread-outline-regular.svg",
@@ -2258,6 +2258,24 @@
       "size": 16,
       "aspect": null,
       "sha256": "c77b22036022785f2f325b27bf38427f792b6f788bad0de04ecbea7a4181f25b",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "calendar-outline-regular.svg",
+      "glyph": "calendar-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "835c8fc7788ef549d5ff74d27ad198fcbcd76330f8ca357502ff1d6c930acee2",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "calendar-outline-medium.svg",
+      "glyph": "calendar-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "03cc41e1461c9fc4ff3e32697784888165d74b68bf9ab53ef48c0342cd20c19d",
       "provenance": "exact oracle inline artwork asset"
     }
   ]

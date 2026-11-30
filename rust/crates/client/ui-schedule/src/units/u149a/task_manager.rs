@@ -290,6 +290,41 @@ pub fn render_task_manager_list(
     t: &dyn Translate,
     cx: &App,
 ) -> Div {
+    render_task_manager_list_with_search(
+        records,
+        status_filter,
+        search,
+        catalog_ready,
+        selected_id,
+        clearing,
+        now_ms,
+        locale,
+        system_zone,
+        None,
+        dispatch,
+        t,
+        cx,
+    )
+}
+
+/// [`render_task_manager_list`] with an integration-owned text control in the
+/// search field; `None` draws the static placeholder or query text.
+#[allow(clippy::too_many_arguments)]
+pub fn render_task_manager_list_with_search(
+    records: &[ScheduleCatalogEntry],
+    status_filter: StatusFilter,
+    search: &str,
+    catalog_ready: bool,
+    selected_id: Option<&str>,
+    clearing: bool,
+    now_ms: i64,
+    locale: &str,
+    system_zone: &str,
+    search_input: Option<dsh_ui_prelude::gpui::AnyElement>,
+    dispatch: &TaskManagerDispatch,
+    t: &dyn Translate,
+    cx: &App,
+) -> Div {
     let p = cx.theme().palette;
     let index = TaskSearchIndex::build(records, status_filter);
     let rows = index.search(search);
@@ -426,8 +461,15 @@ pub fn render_task_manager_list(
                         .size(14.)
                         .color(p.alias_label_tertiary),
                 )
-                .child(
-                    dsh_ui_prelude::div()
+                .child(match search_input {
+                    Some(input) => dsh_ui_prelude::div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(px(14.))
+                        .line_height(px(22.))
+                        .text_color(p.alias_label_primary)
+                        .child(input),
+                    None => dsh_ui_prelude::div()
                         .flex_1()
                         .text_size(px(14.))
                         .line_height(px(22.))
@@ -441,7 +483,7 @@ pub fn render_task_manager_list(
                         } else {
                             search.to_owned()
                         }),
-                )
+                })
                 .when(!search.is_empty(), |field| {
                     let click = dispatch.clone();
                     field.child(
