@@ -367,7 +367,7 @@ impl Render for NavigationList {
             let actions = self.row_actions_element(row, cx);
             let hover_id = match row {
                 NavigationRow::Session { .. } | NavigationRow::WorkspaceGroup { .. }
-                    if self.row_actions.is_some() && !self.plain_rows =>
+                    if self.row_actions.is_some() =>
                 {
                     Some(row.id())
                 }
@@ -389,6 +389,10 @@ impl Render for NavigationList {
                             this.hovered = Some(id.clone());
                             this.card_shown = None;
                             let target = id.clone();
+                            if this.plain_rows {
+                                cx.notify();
+                                return;
+                            }
                             this.card_timer = Some(cx.spawn(async move |this, cx| {
                                 cx.background_executor().timer(HOVER_CARD_DELAY).await;
                                 let _ = this.update(cx, |this, cx| {

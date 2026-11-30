@@ -21,15 +21,15 @@ const CHIP = { x: 510, y: 370 };
 const COMPOSER = { x: 700, y: 420 };
 const NEW_SESSION = { x: 140, y: 85 };
 // Below the hero's selected draft row in the first workspace.
-const FIRST_SESSION = { x: 140, y: 350 };
+const FIRST_SESSION = { x: 140, y: 354 };
 const SETTINGS = { x: 60, y: 774 };
 // Sidebar: a hovered session row's pin button, and the Workspaces search button.
 const ROW_PIN = { x: 251 };
 // Conversation header view tabs.
 const CHAT_TAB = { x: 322, y: 61 };
 const TRAJECTORY_TAB = { x: 400, y: 61 };
-const REOPENED_ROW_Y = 316;
-const SEARCH_SESSIONS = { x: 194, y: 250 };
+const REOPENED_ROW_Y = 320;
+const SEARCH_SESSIONS = { x: 194, y: 252 };
 // Right sidebar: header expand control, Start card, first tree row, Collapse.
 const RIGHT_TOGGLE = { x: 1254, y: 24 };
 const FILES_CARD = { x: 992, y: 358 };
