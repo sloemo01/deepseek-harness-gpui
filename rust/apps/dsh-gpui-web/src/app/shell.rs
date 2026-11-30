@@ -263,31 +263,57 @@ impl Hero {
     fn workspace_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let empty = self.sessions.items.is_empty() && !self.sessions.failed;
+        let flat = self.sessions.view.group_by == super::sidebar_view::GroupBy::Flat;
+        let header = match self.search_header(cx) {
+            Some(search) => search,
+            None => div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(4.0))
+                .h(px(32.0))
+                .pl(px(11.0))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_color(p.alias_label_secondary)
+                        .line_height(px(20.0))
+                        .child(cx.t(
+                            ns::WORKSPACE,
+                            if flat { "section.sessions" } else { "section.workspaces" },
+                        )),
+                )
+                .child(
+                    icon_button("search-sessions", "search-outline", 16.0, cx)
+                        .on_click(cx.listener(|hero, _, window, cx| hero.open_search(window, cx))),
+                )
+                .child(
+                    icon_button("filter-sessions", "sliders-two-outline", 16.0, cx)
+                        .when(self.sessions.view_menu, |button| {
+                            button.bg(p.alias_interactive_bg_hover)
+                        })
+                        .on_click(cx.listener(|hero, _, _, cx| hero.toggle_view_menu(cx))),
+                )
+                .child(icon_button("add-workspace", "project-add-outline", 16.0, cx))
+                .into_any_element(),
+        };
+        if let Some(results) = self.search_results(cx) {
+            return div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .mt(px(WORKSPACES_MARGIN_TOP))
+                .child(header)
+                .child(results);
+        }
         div()
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
             .mt(px(WORKSPACES_MARGIN_TOP))
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap(px(4.0))
-                    .h(px(32.0))
-                    .pl(px(11.0))
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_color(p.alias_label_secondary)
-                            .line_height(px(20.0))
-                            .child(cx.t(ns::WORKSPACE, "section.workspaces")),
-                    )
-                    .child(icon_button("search-sessions", "search-outline", 16.0, cx))
-                    .child(icon_button("filter-sessions", "sliders-two-outline", 16.0, cx))
-                    .child(icon_button("add-workspace", "project-add-outline", 16.0, cx)),
-            )
+            .child(header)
             .child(if empty {
                 div()
                     .flex()

@@ -1,0 +1,496 @@
+//! Sidebar View options (group, order, archive filter) and session search.
+//!
+//! View options persist in browser storage under the oracle key
+//! `dsh.workspace.view.v5`. Search swaps the Workspaces header for a field
+//! and lists `session/search` matches until the field is cleared or closed.
+
+use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+use dsh_ui_prelude::{ActiveTheme, Localize, icon, locale::ns};
+use gpui::{
+    AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton, SharedString, Subscription,
+    Window, div, prelude::*, px,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use super::Hero;
+use crate::transport;
+
+const VIEW_STORAGE_KEY: &str = "dsh.workspace.view.v5";
+const MAX_RESULTS: usize = 50;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum GroupBy {
+    #[default]
+    Workspace,
+    #[serde(rename = "workspace-tree")]
+    Tree,
+    Flat,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum OrderBy {
+    Manual,
+    #[default]
+    Updated,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum ArchiveFilter {
+    #[default]
+    #[serde(rename = "default")]
+    Hide,
+    #[serde(rename = "show")]
+    All,
+    Only,
+}
+
+/// The persisted subset of the oracle workspace view store.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(super) struct ViewOptions {
+    pub(super) group_by: GroupBy,
+    pub(super) order_by: OrderBy,
+    pub(super) archived_filter: ArchiveFilter,
+}
+
+fn storage() -> Option<web_sys::Storage> {
+    web_sys::window()?.local_storage().ok().flatten()
+}
+
+impl ViewOptions {
+    pub(super) fn load() -> Self {
+        storage()
+            .and_then(|storage| storage.get_item(VIEW_STORAGE_KEY).ok().flatten())
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    fn save(self) {
+        if let (Some(storage), Ok(text)) = (storage(), serde_json::to_string(&self)) {
+            if let Err(error) = storage.set_item(VIEW_STORAGE_KEY, &text) {
+                log::warn!("view options were not saved: {error:?}");
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ViewPick {
+    Group(GroupBy),
+    Order(OrderBy),
+    Filter(ArchiveFilter),
+}
+
+#[derive(Deserialize)]
+struct SearchPage {
+    items: Vec<SearchHit>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct SearchHit {
+    session_id: SharedString,
+}
+
+/// Open session search: its field, the last query and its matches.
+pub(super) struct SessionSearch {
+    input: Entity<ComposerInput>,
+    query: String,
+    generation: u64,
+    hits: Vec<SearchHit>,
+    _changes: Subscription,
+}
+
+impl Hero {
+    pub(super) fn toggle_view_menu(&mut self, cx: &mut Context<Self>) {
+        self.sessions.view_menu = !self.sessions.view_menu;
+        cx.notify();
+    }
+
+    fn pick_view(&mut self, pick: ViewPick, window: &mut Window, cx: &mut Context<Self>) {
+        let view = &mut self.sessions.view;
+        match pick {
+            ViewPick::Group(group) => view.group_by = group,
+            ViewPick::Order(order) => view.order_by = order,
+            ViewPick::Filter(filter) => view.archived_filter = filter,
+        }
+        view.save();
+        self.sessions.view_menu = false;
+        self.publish_sessions(window, cx);
+    }
+
+    /// Oracle View options menu anchored below its header button.
+    pub(super) fn view_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.sessions.view_menu {
+            return None;
+        }
+        let p = cx.theme().palette;
+        let view = self.sessions.view;
+        let owner = cx.weak_entity();
+        let label = |key: &str| {
+            div()
+                .px(px(8.0))
+                .pt(px(6.0))
+                .pb(px(2.0))
+                .text_size(px(11.0))
+                .line_height(px(16.0))
+                .text_color(p.alias_label_tertiary)
+                .child(cx.t(ns::WORKSPACE, key))
+        };
+        let separator = || {
+            div()
+                .my(px(4.0))
+                .mx(px(8.0))
+                .h(px(1.0))
+                .bg(p.alias_border_l2)
+        };
+        let item =
+            |id: &'static str, glyph: &'static str, key: &str, selected: bool, pick: ViewPick| {
+                let owner = owner.clone();
+                div()
+                    .id(id)
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .h(px(30.0))
+                    .px(px(8.0))
+                    .rounded(px(8.0))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .text_color(p.alias_label_primary)
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(move |_, window, cx| {
+                        let _ = owner.update(cx, |hero, cx| hero.pick_view(pick, window, cx));
+                    })
+                    .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
+                    .child(div().flex_1().child(cx.t(ns::WORKSPACE, key)))
+                    .when(selected, |row| {
+                        row.child(
+                            icon("check-outline")
+                                .size(14.0)
+                                .color(p.alias_label_primary),
+                        )
+                    })
+            };
+        let menu = div()
+            .flex()
+            .flex_col()
+            .w(px(251.0))
+            .p(px(4.0))
+            .rounded(px(12.0))
+            .bg(p.alias_bg_base)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(label("groupBy.label"))
+            .child(item(
+                "view-group-workspace",
+                "folder-close",
+                "groupBy.workspace",
+                view.group_by == GroupBy::Workspace,
+                ViewPick::Group(GroupBy::Workspace),
+            ))
+            .child(item(
+                "view-group-tree",
+                "workspace-tree-outline",
+                "groupBy.workspaceTree",
+                view.group_by == GroupBy::Tree,
+                ViewPick::Group(GroupBy::Tree),
+            ))
+            .child(item(
+                "view-group-flat",
+                "flat-list-outline",
+                "groupBy.flat",
+                view.group_by == GroupBy::Flat,
+                ViewPick::Group(GroupBy::Flat),
+            ))
+            .child(separator())
+            .child(label("orderBy.label"))
+            .child(item(
+                "view-order-manual",
+                "chevrons-up-down-outline",
+                "orderBy.manual",
+                view.order_by == OrderBy::Manual,
+                ViewPick::Order(OrderBy::Manual),
+            ))
+            .child(item(
+                "view-order-updated",
+                "clock-outline",
+                "orderBy.updated",
+                view.order_by == OrderBy::Updated,
+                ViewPick::Order(OrderBy::Updated),
+            ))
+            .child(separator())
+            .child(label("filterBy.label"))
+            .child(item(
+                "view-filter-hide",
+                "archive-off-outline",
+                "viewOptions.hideArchived",
+                view.archived_filter == ArchiveFilter::Hide,
+                ViewPick::Filter(ArchiveFilter::Hide),
+            ))
+            .child(item(
+                "view-filter-all",
+                "queue-outline",
+                "viewOptions.showArchived",
+                view.archived_filter == ArchiveFilter::All,
+                ViewPick::Filter(ArchiveFilter::All),
+            ))
+            .child(item(
+                "view-filter-only",
+                "archive-check-outline",
+                "viewOptions.onlyArchived",
+                view.archived_filter == ArchiveFilter::Only,
+                ViewPick::Filter(ArchiveFilter::Only),
+            ));
+        let dismiss = cx.weak_entity();
+        Some(
+            gpui::deferred(
+                div()
+                    .id("view-menu-scrim")
+                    .absolute()
+                    .inset_0()
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        let _ = dismiss.update(cx, |hero, cx| {
+                            hero.sessions.view_menu = false;
+                            cx.notify();
+                        });
+                    })
+                    .child(
+                        gpui::anchored()
+                            .position(gpui::point(px(12.0), px(268.0)))
+                            .snap_to_window_with_margin(px(8.0))
+                            .child(menu),
+                    ),
+            )
+            .with_priority(2)
+            .into_any_element(),
+        )
+    }
+
+    pub(super) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sessions.search.is_some() {
+            return;
+        }
+        let input = cx.new(|cx| ComposerInput::new(Draft::new(""), "", cx));
+        let changes = cx.subscribe_in(&input, window, |hero, input, event, window, cx| {
+            if let ComposerInputEvent::DraftChanged = event {
+                let query = input.read(cx).draft().text().trim().to_owned();
+                hero.run_search(query, window, cx);
+            }
+        });
+        window.focus(&input.read(cx).focus_handle(cx));
+        self.sessions.search = Some(SessionSearch {
+            input,
+            query: String::new(),
+            generation: 0,
+            hits: Vec::new(),
+            _changes: changes,
+        });
+        cx.notify();
+    }
+
+    pub(super) fn close_search(&mut self, cx: &mut Context<Self>) {
+        self.sessions.search = None;
+        cx.notify();
+    }
+
+    fn run_search(&mut self, query: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(search) = self.sessions.search.as_mut() else {
+            return;
+        };
+        if search.query == query {
+            return;
+        }
+        search.query.clone_from(&query);
+        search.generation += 1;
+        let generation = search.generation;
+        if query.is_empty() {
+            search.hits.clear();
+            cx.notify();
+            return;
+        }
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = transport::unary::<SearchPage>(
+                "session/search",
+                json!({ "request": { "query": query } }),
+            )
+            .await;
+            let _ = owner.update(cx, |hero, cx| {
+                let Some(search) = hero.sessions.search.as_mut() else {
+                    return;
+                };
+                if search.generation != generation {
+                    return;
+                }
+                match result {
+                    Ok(page) => {
+                        search.hits = page.items.into_iter().take(MAX_RESULTS).collect();
+                    }
+                    Err(error) => log::warn!("session/search: {error}"),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The oracle search field that replaces the Workspaces header.
+    pub(super) fn search_header(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let search = self.sessions.search.as_ref()?;
+        let p = cx.theme().palette;
+        Some(
+            div()
+                .id("session-search")
+                .flex()
+                .flex_none()
+                .items_center()
+                .h(px(32.0))
+                .mx(px(12.0))
+                .rounded(px(12.0))
+                .border_1()
+                .border_color(p.alias_border_l3)
+                .text_size(px(13.0))
+                .text_color(p.alias_label_primary)
+                .on_key_down(cx.listener(|hero, event: &KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        hero.close_search(cx);
+                    }
+                }))
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .w(px(28.0))
+                        .child(
+                            icon("search-outline")
+                                .size(11.0)
+                                .color(p.alias_label_tertiary),
+                        ),
+                )
+                .child(div().flex_1().min_w_0().child(search.input.clone()))
+                .child(
+                    div()
+                        .id("session-search-clear")
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .mr(px(4.0))
+                        .rounded(px(8.0))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(|hero, _, _, cx| hero.close_search(cx)))
+                        .child(
+                            icon("close-outline")
+                                .size(14.0)
+                                .color(p.alias_label_secondary),
+                        ),
+                )
+                .into_any_element(),
+        )
+    }
+
+    /// Search matches as two-line rows: title and workspace.
+    pub(super) fn search_results(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let search = self.sessions.search.as_ref()?;
+        if search.query.is_empty() {
+            return None;
+        }
+        let p = cx.theme().palette;
+        let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
+        let mut column = div()
+            .id("session-search-results")
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .px(px(8.0))
+            .pt(px(4.0))
+            .gap(px(2.0));
+        if search.hits.is_empty() {
+            return Some(
+                column
+                    .child(
+                        div()
+                            .mt(px(24.0))
+                            .text_center()
+                            .text_size(px(13.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(cx.t(ns::WORKSPACE, "empty.noMatches")),
+                    )
+                    .into_any_element(),
+            );
+        }
+        for hit in &search.hits {
+            let id = hit.session_id.clone();
+            let title = self.sessions.title_of(&id).unwrap_or_else(|| id.clone());
+            let workspace: Option<SharedString> = self.sessions.cwd_of(&id).map(|cwd| {
+                self.workspaces
+                    .iter()
+                    .find(|workspace| workspace.path == cwd)
+                    .map(|workspace| workspace.display_title(&localized_default))
+                    .unwrap_or(cwd)
+                    .into()
+            });
+            let unread = self
+                .sessions
+                .reads
+                .get(id.as_ref())
+                .is_some_and(super::sessions::ReadState::unread);
+            let open = id.clone();
+            column = column.child(
+                div()
+                    .id(SharedString::from(format!("search-hit:{id}")))
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .h(px(48.0))
+                    .px(px(12.0))
+                    .rounded(px(16.0))
+                    .cursor_pointer()
+                    .when(self.turn.session.as_deref() == Some(id.as_ref()), |row| {
+                        row.bg(p.alias_interactive_bg_hover)
+                    })
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(cx.listener(move |hero, _, window, cx| {
+                        hero.open_session(Some(open.as_ref()), window, cx)
+                    }))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .text_size(px(14.0))
+                            .line_height(px(20.0))
+                            .text_color(p.alias_label_primary)
+                            .when(unread, |row| {
+                                row.child(
+                                    div()
+                                        .size(px(6.0))
+                                        .rounded_full()
+                                        .bg(p.alias_state_success_primary),
+                                )
+                            })
+                            .child(dsh_ui_prelude::components::truncated(title)),
+                    )
+                    .children(workspace.map(|workspace| {
+                        div()
+                            .text_size(px(12.0))
+                            .line_height(px(16.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(dsh_ui_prelude::components::truncated(workspace))
+                    })),
+            );
+        }
+        Some(column.into_any_element())
+    }
+}

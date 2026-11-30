@@ -262,9 +262,7 @@ impl Hero {
                 .cursor_pointer()
                 .text_size(px(14.0))
                 .when(primary, |button| {
-                    button
-                        .bg(p.alias_label_primary)
-                        .text_color(p.alias_bg_base)
+                    button.bg(p.alias_label_primary).text_color(p.alias_bg_base)
                 })
                 .when(!primary, |button| {
                     button
