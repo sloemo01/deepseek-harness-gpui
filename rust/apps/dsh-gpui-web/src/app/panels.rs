@@ -72,6 +72,28 @@ enum Tab {
     Start,
     Files,
     File { path: String, name: SharedString },
+    /// One changed file's turn diff, from `workspaceChanges/diff`.
+    Diff { seq: i64, index: usize, name: SharedString },
+}
+
+#[derive(Deserialize)]
+struct DiffHunk {
+    lines: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct DiffReply {
+    kind: String,
+    #[serde(default)]
+    hunks: Vec<DiffHunk>,
+}
+
+struct DiffView {
+    seq: i64,
+    index: usize,
+    /// Diff lines with their leading `+`, `-` or space marker, hunks separated by an empty line.
+    lines: Vec<SharedString>,
+    note: Option<&'static str>,
 }
 
 #[derive(Default)]
@@ -84,6 +106,7 @@ pub(super) struct Panels {
     tree_loaded: bool,
     listing_truncated: bool,
     preview: Option<Preview>,
+    diff: Option<DiffView>,
     wrap: bool,
     pending: bool,
     failed: bool,
@@ -164,6 +187,74 @@ impl Hero {
             self.list_files(String::new(), window, cx);
         }
         cx.notify();
+    }
+
+    /// Open the right sidebar on a diff tab for one file of a turn's changes.
+    pub(super) fn open_changes_diff(
+        &mut self,
+        seq: i64,
+        index: usize,
+        name: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(session_id) = self.turn.session.clone() else {
+            return;
+        };
+        if !self.panels.open {
+            self.panels.open = true;
+            self.panels.tabs = vec![Tab::Start];
+            self.panels.active = 0;
+        }
+        let tab = Tab::Diff { seq, index, name };
+        if let Some(ix) = self.panels.tabs.iter().position(|existing| *existing == tab) {
+            self.panels.active = ix;
+        } else if let Some(Tab::Start) = self.panels.active_tab() {
+            self.panels.tabs[self.panels.active] = tab;
+        } else {
+            self.panels.tabs.push(tab);
+            self.panels.active = self.panels.tabs.len() - 1;
+        }
+        self.panels.diff = None;
+        self.sync_right_width(window);
+        self.sync_composer(window, cx);
+        let generation = self.panels.generation;
+        cx.notify();
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = transport::unary::<DiffReply>(
+                "workspaceChanges/diff",
+                json!({"sessionId": session_id, "seq": seq, "index": index}),
+            )
+            .await;
+            let _ = owner.update(cx, |hero, cx| {
+                if hero.panels.generation != generation {
+                    return;
+                }
+                match result {
+                    Ok(reply) => {
+                        let note = match reply.kind.as_str() {
+                            "binary" => Some("changes.binary"),
+                            "oversized" => Some("changes.oversized"),
+                            _ => None,
+                        };
+                        let mut lines = Vec::new();
+                        for (ix, hunk) in reply.hunks.into_iter().enumerate() {
+                            if ix > 0 {
+                                lines.push(SharedString::default());
+                            }
+                            lines.extend(hunk.lines.into_iter().take(2000).map(SharedString::from));
+                        }
+                        hero.panels.diff = Some(DiffView { seq, index, lines, note });
+                    }
+                    Err(error) => {
+                        log::warn!("{error}");
+                        hero.panels.failed = true;
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn close_tab(&mut self, ix: usize, cx: &mut Context<Self>) {
@@ -379,6 +470,7 @@ impl Hero {
         let body = match self.panels.active_tab().cloned() {
             Some(Tab::Files) => self.files_body(cx).into_any_element(),
             Some(Tab::File { path, .. }) => self.file_body(&path, cx).into_any_element(),
+            Some(Tab::Diff { seq, index, name }) => self.diff_body(seq, index, &name, cx).into_any_element(),
             _ => self.start_body(cx).into_any_element(),
         };
         Some(
@@ -438,6 +530,13 @@ impl Hero {
                 Tab::Files => (
                     guide_artwork("guide-files", 16.0).into_any_element(),
                     cx.t("sidebarFiles", "type.label"),
+                ),
+                Tab::Diff { name, .. } => (
+                    FileTypeIcon::path(name.to_string())
+                        .size(16.0)
+                        .render(cx)
+                        .into_any_element(),
+                    name.clone(),
                 ),
                 Tab::File { name, .. } => (
                     FileTypeIcon::path(name.to_string())
@@ -755,6 +854,66 @@ impl Hero {
                                 .px(px(10.0))
                                 .text_color(p.alias_label_tertiary)
                                 .child(cx.t("sidebarFiles", "truncated")),
+                        )
+                    }),
+            )
+    }
+
+    fn diff_body(&self, seq: i64, index: usize, name: &str, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let code = cx.theme().typography.code_family.clone();
+        let diff = self
+            .panels
+            .diff
+            .as_ref()
+            .filter(|diff| diff.seq == seq && diff.index == index);
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .child(self.tool_header(name, Vec::new(), cx))
+            .child(
+                div()
+                    .id("diff-preview")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .pt(px(8.0))
+                    .font_family(code)
+                    .text_size(px(11.0))
+                    .line_height(px(19.0))
+                    .text_color(p.alias_label_primary)
+                    .when_some(diff, |body, diff| {
+                        body.children(diff.note.map(|key| {
+                            div()
+                                .px(px(16.0))
+                                .text_color(p.alias_label_tertiary)
+                                .child(cx.t("deliverables", key))
+                        }))
+                        .children(diff.lines.iter().map(|line| {
+                            let (bg, color) = match line.chars().next() {
+                                Some('+') => (Some(p.alias_file_diff_added_bg), p.alias_file_diff_added_marker),
+                                Some('-') => (Some(p.alias_file_diff_deleted_bg), p.alias_file_diff_deleted_marker),
+                                _ => (None, p.alias_label_primary),
+                            };
+                            div()
+                                .px(px(16.0))
+                                .min_h(px(19.0))
+                                .text_color(color)
+                                .when_some(bg, |row, bg| row.bg(bg))
+                                .child(line.clone())
+                        }))
+                    })
+                    .when(diff.is_none(), |body| {
+                        body.child(
+                            PanelState::Loading {
+                                message: Some(cx.t("sidebarFiles", "loading")),
+                                rows: 1,
+                            }
+                            .render(None, cx),
                         )
                     }),
             )
