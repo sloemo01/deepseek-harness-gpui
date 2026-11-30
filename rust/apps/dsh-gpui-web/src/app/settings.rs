@@ -102,7 +102,11 @@ pub(super) struct Settings {
     pub(super) open_failed: bool,
     pub(super) remote: super::settings_remote::Remote,
     /// Font-family text fields per role with their Enter subscriptions.
-    pub(super) font_inputs: Vec<(FontRole, gpui::Entity<dsh_ui_prelude::composer::ComposerInput>, gpui::Subscription)>,
+    pub(super) font_inputs: Vec<(
+        FontRole,
+        gpui::Entity<dsh_ui_prelude::composer::ComposerInput>,
+        gpui::Subscription,
+    )>,
     /// The Plugins page surface, created when the page first opens.
     pub(super) plugins: Option<gpui::Entity<super::settings_plugins::PluginManagerSurface>>,
 }
@@ -132,16 +136,17 @@ impl Settings {
                         cx,
                     )
                 });
-                let subscription = cx.subscribe_in(&input, window, move |hero, input, event, window, cx| {
-                    if let dsh_ui_prelude::composer::ComposerInputEvent::Submit { .. } = event {
-                        let text = input.read(cx).draft().text().to_owned();
-                        hero.general_intent(
-                            GeneralControlIntent::CommitFontFamily { role, input: text },
-                            window,
-                            cx,
-                        );
-                    }
-                });
+                let subscription =
+                    cx.subscribe_in(&input, window, move |hero, input, event, window, cx| {
+                        if let dsh_ui_prelude::composer::ComposerInputEvent::Submit { .. } = event {
+                            let text = input.read(cx).draft().text().to_owned();
+                            hero.general_intent(
+                                GeneralControlIntent::CommitFontFamily { role, input: text },
+                                window,
+                                cx,
+                            );
+                        }
+                    });
                 (role, input, subscription)
             })
             .collect();
@@ -203,10 +208,10 @@ fn fold_namespace(state: &mut GeneralControlsState, ns: &str, value: &Value) {
                 let size = value
                     .get(spec.field)
                     .and_then(Value::as_u64)
-                    .map_or(spec.default, |size| {
-                        (size as u32).clamp(spec.min, spec.max)
-                    });
-                let family = text(value, role.family_field()).unwrap_or_default().to_owned();
+                    .map_or(spec.default, |size| (size as u32).clamp(spec.min, spec.max));
+                let family = text(value, role.family_field())
+                    .unwrap_or_default()
+                    .to_owned();
                 match role {
                     FontRole::Text => {
                         state.text_font_family = family;
@@ -448,7 +453,9 @@ impl Hero {
             None => self.settings.namespaces.push(view.clone()),
         }
         if let Some(surface) = self.settings.plugins.clone() {
-            surface.update(cx, |surface, cx| surface.accept_settings_namespace(view, cx));
+            surface.update(cx, |surface, cx| {
+                surface.accept_settings_namespace(view, cx)
+            });
         }
         self.apply_conversation_settings(window, cx);
         cx.notify();
@@ -1289,8 +1296,9 @@ impl Hero {
                         .into_any_element(),
                 );
             }
-            GeneralControlKind::DesktopChannelSelector
-            | GeneralControlKind::CurrentVersionText => return None,
+            GeneralControlKind::DesktopChannelSelector | GeneralControlKind::CurrentVersionText => {
+                return None;
+            }
             kind => {
                 let choices = self.choices(kind, cx);
                 let current = self.current_value(kind);

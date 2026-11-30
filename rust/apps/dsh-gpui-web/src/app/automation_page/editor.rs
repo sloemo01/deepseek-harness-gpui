@@ -114,7 +114,9 @@ impl AutomationPage {
         if self.manual.is_some() {
             Some("manual".to_owned())
         } else {
-            self.detail.as_ref().map(|detail| format!("detail:{}", detail.id))
+            self.detail
+                .as_ref()
+                .map(|detail| format!("detail:{}", detail.id))
         }
     }
 
@@ -165,7 +167,10 @@ impl AutomationPage {
                     .items
                     .iter()
                     .map(|choice| {
-                        (choice.label.clone(), TaskEditorGesture::Project(choice.value.clone()))
+                        (
+                            choice.label.clone(),
+                            TaskEditorGesture::Project(choice.value.clone()),
+                        )
                     })
                     .collect();
                 let selected = rows
@@ -186,7 +191,10 @@ impl AutomationPage {
                 ]
                 .into_iter()
                 .map(|(value, key)| {
-                    (t.t_key(key, None), TaskEditorGesture::Frequency(value.to_owned()))
+                    (
+                        t.t_key(key, None),
+                        TaskEditorGesture::Frequency(value.to_owned()),
+                    )
                 })
                 .collect();
                 let selected = rows
@@ -198,13 +206,19 @@ impl AutomationPage {
                 let rows: Vec<_> = (1..=60u32)
                     .map(|n| (n.to_string(), TaskEditorGesture::Interval(n)))
                     .collect();
-                Some(Kind::Select(rows, Some((*current as usize).clamp(1, 60) - 1)))
+                Some(Kind::Select(
+                    rows,
+                    Some((*current as usize).clamp(1, 60) - 1),
+                ))
             }
             TaskEditorGesture::MonthDay(current) => {
                 let rows: Vec<_> = (1..=31u32)
                     .map(|n| (n.to_string(), TaskEditorGesture::MonthDay(n)))
                     .collect();
-                Some(Kind::Select(rows, Some((*current as usize).clamp(1, 31) - 1)))
+                Some(Kind::Select(
+                    rows,
+                    Some((*current as usize).clamp(1, 31) - 1),
+                ))
             }
             TaskEditorGesture::Zone(current) => {
                 let rows: Vec<_> = zone_names(current)
@@ -251,7 +265,11 @@ impl AutomationPage {
                 cx.new(|cx| ComposerInput::new(Draft::new(initial), placeholder, cx))
             };
             let title = make(&draft.title, t.t_key("detail.namePlaceholder", None), cx);
-            let prompt = make(&draft.prompt, t.t_key("detail.instructionPlaceholder", None), cx);
+            let prompt = make(
+                &draft.prompt,
+                t.t_key("detail.instructionPlaceholder", None),
+                cx,
+            );
             let rrule = make(&draft.timing.rrule, String::new(), cx);
             title.update(cx, |input, _| input.set_can_submit(|_| false));
             rrule.update(cx, |input, _| input.set_can_submit(|_| false));
@@ -259,24 +277,27 @@ impl AutomationPage {
             let mut subscriptions = Vec::new();
             for (index, input) in [&title, &prompt, &rrule].into_iter().enumerate() {
                 let emitted = emitted.clone();
-                subscriptions.push(cx.subscribe(input, move |page, input, event, cx| match event {
-                    ComposerInputEvent::DraftChanged => {
-                        let text = input.read(cx).draft().text().to_owned();
-                        emitted.borrow_mut()[index] = text.clone();
-                        page.apply_gesture(
-                            match index {
-                                0 => TaskEditorGesture::Title(text),
-                                1 => TaskEditorGesture::Prompt(text),
-                                _ => TaskEditorGesture::CustomRule(text),
-                            },
-                            cx,
-                        );
-                    }
-                    ComposerInputEvent::Submit { .. } if index == 1 => {
-                        input.update(cx, |input, cx| input.insert_text("\n", cx));
-                    }
-                    _ => {}
-                }));
+                subscriptions.push(cx.subscribe(
+                    input,
+                    move |page, input, event, cx| match event {
+                        ComposerInputEvent::DraftChanged => {
+                            let text = input.read(cx).draft().text().to_owned();
+                            emitted.borrow_mut()[index] = text.clone();
+                            page.apply_gesture(
+                                match index {
+                                    0 => TaskEditorGesture::Title(text),
+                                    1 => TaskEditorGesture::Prompt(text),
+                                    _ => TaskEditorGesture::CustomRule(text),
+                                },
+                                cx,
+                            );
+                        }
+                        ComposerInputEvent::Submit { .. } if index == 1 => {
+                            input.update(cx, |input, cx| input.insert_text("\n", cx));
+                        }
+                        _ => {}
+                    },
+                ));
             }
             self.fields = Some(Fields {
                 key,
@@ -371,7 +392,16 @@ impl AutomationPage {
                     });
                 let locale = t.t_key("time.locale", None);
                 opaque_base(
-                    render_date_panel("editor-date", &value, view, today(), &locale, &dispatch, &t, cx),
+                    render_date_panel(
+                        "editor-date",
+                        &value,
+                        view,
+                        today(),
+                        &locale,
+                        &dispatch,
+                        &t,
+                        cx,
+                    ),
                     cx,
                 )
             }

@@ -3,8 +3,8 @@
 
 use dsh_ui_prelude::{ActiveTheme, Localize};
 use gpui::{
-    AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled, Window, div,
-    prelude::*, px,
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled, Window, div, prelude::*,
+    px,
 };
 use serde_json::{Value, json};
 
@@ -160,9 +160,9 @@ impl Hero {
                     .bg(p.alias_bg_module_platform)
                     .text_size(px(14.0))
                     .when(enabled, |button| {
-                        button.cursor_pointer().on_click(cx.listener(|hero, _, window, cx| {
-                            hero.generate_login_qr(window, cx)
-                        }))
+                        button.cursor_pointer().on_click(
+                            cx.listener(|hero, _, window, cx| hero.generate_login_qr(window, cx)),
+                        )
                     })
                     .when(!enabled, |button| button.opacity(0.5))
                     .child(generate_label)

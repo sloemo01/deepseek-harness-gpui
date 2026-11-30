@@ -454,6 +454,20 @@ impl Hero {
         cx.notify();
     }
 
+    /// Open `path` in the docked column's file tab, opening the column first.
+    pub(super) fn open_workspace_path(
+        &mut self,
+        path: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.panels.open {
+            self.toggle_right(window, cx);
+        }
+        let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned();
+        self.open_file_tab(path, name.into(), window, cx);
+    }
+
     fn open_file_tab(
         &mut self,
         path: String,
@@ -562,7 +576,12 @@ impl Hero {
                 .p(px(16.0))
                 .text_size(px(14.0))
                 .line_height(px(24.0))
-                .child(super::md::render(&text, cx))
+                .child(super::md::render(
+                    &text,
+                    "plan-tab",
+                    &Default::default(),
+                    cx,
+                ))
                 .into_any_element(),
             Some(Tab::Diff { seq, index, name }) => {
                 self.diff_body(seq, index, &name, cx).into_any_element()
