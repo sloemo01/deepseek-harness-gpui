@@ -211,7 +211,9 @@ impl OperationCompletion {
     }
 
     fn finish(&self) {
-        let _ = self.sender.send(true);
+        // send_replace stores unconditionally: a completion published before
+        // any waiter subscribes must still be observed by later waiters.
+        self.sender.send_replace(true);
     }
 
     async fn wait(self: Arc<Self>) {

@@ -26,12 +26,19 @@ pub struct ExitOutcome {
 /// check and the wait registration is still observed.
 pub struct ExitWatch {
     sender: watch::Sender<Option<ExitOutcome>>,
+    // Held for the channel lifetime: with zero receivers `send` discards the
+    // value, so an exit published before any waiter subscribes (a fast-exiting
+    // runtime) would leave every later `wait_exited` pending forever.
+    _retained_receiver: watch::Receiver<Option<ExitOutcome>>,
 }
 
 impl ExitWatch {
     fn new() -> Self {
-        let (sender, _) = watch::channel(None);
-        Self { sender }
+        let (sender, receiver) = watch::channel(None);
+        Self {
+            sender,
+            _retained_receiver: receiver,
+        }
     }
 
     /// The exit outcome when the process has exited.
@@ -61,7 +68,7 @@ impl ExitWatch {
         if self.exited() {
             return;
         }
-        let _ = self.sender.send(Some(outcome));
+        self.sender.send_replace(Some(outcome));
     }
 }
 
