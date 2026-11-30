@@ -435,15 +435,21 @@ impl DirectoryDialog {
         command: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
     ) -> Stateful<Div> {
         let p = cx.theme().palette;
-        let row = body.id(id);
+        let mut row = body.id(id);
         if disabled {
             return row.opacity(0.45);
         }
-        row.focusable()
-            .tab_index(0)
-            .cursor_pointer()
-            .focus_ring_inset(cx)
-            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+        // A body that draws its own border keeps it; keyboard focus recolors
+        // it instead of replacing it with the transparent inset ring.
+        let bordered = row.style().border_widths.left.is_some();
+        let row = row.focusable().tab_index(0).cursor_pointer();
+        let row = if bordered {
+            let ring = cx.theme().focus_ring_color();
+            row.focus(move |style| style.border_color(ring))
+        } else {
+            row.focus_ring_inset(cx)
+        };
+        row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
             .active(move |style| style.bg(p.alias_interactive_bg_active))
             .on_click(cx.listener(move |this, _, window, cx| command(this, window, cx)))
     }

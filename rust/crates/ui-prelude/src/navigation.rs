@@ -55,6 +55,13 @@ pub enum NavigationEvent {
         session: SharedString,
         pinned: bool,
     },
+    /// Workspace group `…` button; `position` is the click point.
+    WorkspaceMenu {
+        workspace: SharedString,
+        position: gpui::Point<gpui::Pixels>,
+    },
+    /// Workspace group New session button.
+    NewSessionIn(SharedString),
 }
 
 /// Localized labels for the hover actions of session rows, enabled with
@@ -65,6 +72,7 @@ pub struct RowActionLabels {
     pub archive: SharedString,
     pub pin: SharedString,
     pub unpin: SharedString,
+    pub new_session: SharedString,
 }
 
 /// Detail lines of a session row's hover card.
@@ -106,6 +114,8 @@ pub enum NavigationRow {
         depth: usize,
         expanded: bool,
         contains_current: bool,
+        /// Hover card details (path, creation time).
+        card: Option<SessionCard>,
     },
     WorkspaceChoice {
         id: SharedString,
@@ -198,8 +208,8 @@ pub struct NavigationList {
     handles: HashMap<NavigationId, FocusHandle>,
     scroll: ScrollHandle,
     row_actions: Option<RowActionLabels>,
-    /// Session row under the pointer; only it renders hover actions.
-    hovered: Option<SharedString>,
+    /// Row under the pointer; only it renders hover actions.
+    hovered: Option<NavigationId>,
 }
 
 impl EventEmitter<NavigationEvent> for NavigationList {}
@@ -329,11 +339,16 @@ impl Render for NavigationList {
             let (title, path) = row.tooltip();
             let card = match row {
                 NavigationRow::Session { row, .. } => row.card.clone(),
-                _ => None,
+                NavigationRow::WorkspaceGroup { card, .. } => card.clone(),
+                NavigationRow::WorkspaceChoice { .. } => None,
             };
             let actions = self.row_actions_element(row, cx);
             let hover_id = match row {
-                NavigationRow::Session { id, .. } if self.row_actions.is_some() => Some(id.clone()),
+                NavigationRow::Session { .. } | NavigationRow::WorkspaceGroup { .. }
+                    if self.row_actions.is_some() =>
+                {
+                    Some(row.id())
+                }
                 _ => None,
             };
             let element = row_element(row, self.mode, actions, cx).track_focus(&focus);
@@ -484,13 +499,19 @@ impl NavigationList {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let labels = self.row_actions.as_ref()?;
-        let NavigationRow::Session { id, row, .. } = row else {
-            return None;
-        };
-        if row.blank || row.archived || self.hovered.as_ref() != Some(id) {
+        if self.hovered.as_ref() != Some(&row.id()) {
             return None;
         }
         let p = cx.theme().palette;
+        if let NavigationRow::WorkspaceGroup { id, .. } = row {
+            return Some(self.workspace_actions(id.clone(), labels, cx));
+        }
+        let NavigationRow::Session { id, row, .. } = row else {
+            return None;
+        };
+        if row.blank || row.archived {
+            return None;
+        }
         let button = |key: &str, glyph: &'static str, label: SharedString| {
             div()
                 .id(SharedString::from(format!("{key}:{id}")))
@@ -560,6 +581,65 @@ impl NavigationList {
                 )
                 .into_any_element(),
         )
+    }
+}
+
+impl NavigationList {
+    fn workspace_actions(
+        &self,
+        id: SharedString,
+        labels: &RowActionLabels,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let button = |key: &str, glyph: &'static str, label: SharedString| {
+            div()
+                .id(SharedString::from(format!("{key}:{id}")))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(24.0))
+                .rounded(px(radius::XS))
+                .text_color(p.alias_label_tertiary)
+                .hover(move |style| {
+                    style
+                        .bg(p.alias_interactive_bg_hover)
+                        .text_color(p.alias_label_primary)
+                })
+                .tooltip(move |_, cx| cx.new(|_| NavigationTooltip(label.clone(), None)).into())
+                .child(icon(glyph).size(14.0))
+        };
+        let menu_id = id.clone();
+        let new_id = id.clone();
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(4.0))
+            .child(
+                button("workspace-menu", "ellipsis-outline", labels.menu.clone()).on_click(
+                    cx.listener(move |_, event: &gpui::ClickEvent, _, cx| {
+                        cx.stop_propagation();
+                        cx.emit(NavigationEvent::WorkspaceMenu {
+                            workspace: menu_id.clone(),
+                            position: event.position(),
+                        });
+                    }),
+                ),
+            )
+            .child(
+                button(
+                    "workspace-new",
+                    "new-chat-outline",
+                    labels.new_session.clone(),
+                )
+                .on_click(cx.listener(move |_, _: &gpui::ClickEvent, _, cx| {
+                    cx.stop_propagation();
+                    cx.emit(NavigationEvent::NewSessionIn(new_id.clone()));
+                })),
+            )
+            .into_any_element()
     }
 }
 
@@ -638,7 +718,10 @@ fn row_element(
                         .relative()
                         .child(
                             div()
-                                .group_hover(group, |style| style.hidden())
+                                .group_hover(group, |mut style| {
+                                    style.visibility = Some(Visibility::Hidden);
+                                    style
+                                })
                                 .child(icon(glyph).color(color)),
                         )
                         .child(
@@ -648,7 +731,7 @@ fn row_element(
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .hidden()
+                                .invisible()
                                 .group_hover(group, |mut style| {
                                     style.visibility = Some(Visibility::Visible);
                                     style
@@ -657,6 +740,7 @@ fn row_element(
                         ),
                 )
                 .child(truncated(title.clone()).flex_1())
+                .children(actions)
         }
         NavigationRow::WorkspaceChoice {
             title,
@@ -852,6 +936,7 @@ mod tests {
             depth,
             expanded,
             contains_current: false,
+            card: None,
         }
     }
 
