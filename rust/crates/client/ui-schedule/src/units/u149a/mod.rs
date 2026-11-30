@@ -53,6 +53,7 @@ pub use task_menu::catalog_menu;
 pub use task_manager::{
     ClearEndedEffect, ClearEndedEvent, ClearEndedState, StatusFilter, TaskManagerDispatch,
     TaskManagerGesture, TaskSearchIndex, empty_title, ended_count, render_task_manager_list,
+    render_task_manager_list_with_search,
     show_recommendations, task_name,
 };
 pub use wire::{

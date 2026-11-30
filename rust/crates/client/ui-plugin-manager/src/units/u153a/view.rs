@@ -1,11 +1,8 @@
 //! Native notices and bundle document chrome for the Plugins page.
 
-use std::{
-    cell::RefCell,
-    f32::consts::TAU,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{cell::RefCell, f32::consts::TAU, rc::Rc, time::Duration};
+
+use web_time::Instant;
 
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Locale, Localize,

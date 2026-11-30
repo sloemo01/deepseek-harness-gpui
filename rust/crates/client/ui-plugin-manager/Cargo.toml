@@ -11,4 +11,5 @@ dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
 dsh-client-ui-primitives = { path = "../ui-primitives" }
 unicode-normalization = "0.1.26"
+web-time = "1"
 dsh-util-official-bundles = { path = "../../util/official-bundles" }
