@@ -430,6 +430,11 @@ struct RegistryState {
     scoped: HashMap<ScopeKey, SkillLayer>,
     collect_cache: HashMap<String, HashMap<String, Arc<IndexedCandidate>>>,
     collect_cache_order: std::collections::VecDeque<String>,
+    /// Last revision-stable complete catalog by cwd/scope identity. Incomplete
+    /// passes merge over this baseline instead of presenting transient provider
+    /// or revision races as authoritative removals.
+    complete_cache: HashMap<String, HashMap<String, Arc<IndexedCandidate>>>,
+    complete_cache_order: std::collections::VecDeque<String>,
     revision: u64,
     next_provider_order: u64,
     listeners: Vec<ChangeListener>,
@@ -540,6 +545,8 @@ impl SkillRegistry {
                 scoped: HashMap::new(),
                 collect_cache: HashMap::new(),
                 collect_cache_order: std::collections::VecDeque::new(),
+                complete_cache: HashMap::new(),
+                complete_cache_order: std::collections::VecDeque::new(),
                 revision: 0,
                 next_provider_order: 0,
                 listeners: Vec::new(),
@@ -717,8 +724,10 @@ impl SkillRegistry {
 
     /// Observe the current invocation-neutral catalog and whether discovery
     /// completed within a stable revision. Incomplete observations are never
-    /// cached, so consumers may retain last-good state and retry on their next
-    /// request boundary.
+    /// cached; they merge rows from the latest complete catalog for the same
+    /// cwd/scope identity so transient discovery and revision races cannot
+    /// present themselves as authoritative removals. A later complete catalog
+    /// replaces that baseline wholesale, preserving real removals.
     pub async fn snapshot(
         &self,
         options: &SkillViewOptions,
@@ -791,14 +800,12 @@ impl SkillRegistry {
 
     async fn collect(&self, options: &SkillViewOptions) -> Result<CollectResult, SkillError> {
         throw_if_aborted(options.signal.as_ref())?;
+        let identity = collect_cache_identity(options.cwd.as_deref(), &options.scope_chain);
         let mut attempt = 1;
         loop {
             let (revision, key) = {
                 let state = self.state.lock().expect("registry poisoned");
-                (
-                    state.revision,
-                    collect_cache_key(options.cwd.as_deref(), &options.scope_chain, state.revision),
-                )
+                (state.revision, collect_cache_key(&identity, state.revision))
             };
             {
                 let state = self.state.lock().expect("registry poisoned");
@@ -818,11 +825,17 @@ impl SkillRegistry {
                     continue;
                 }
                 return Ok(CollectResult {
-                    entries: result.entries,
+                    entries: merge_incomplete_with_complete(&state, &identity, result.entries),
                     cacheable: false,
                 });
             }
             if result.cacheable {
+                remember_complete_catalog(
+                    &mut state,
+                    self.config.collect_cache_max_entries,
+                    &identity,
+                    &result.entries,
+                );
                 state
                     .collect_cache
                     .insert(key.clone(), result.entries.clone());
@@ -834,8 +847,12 @@ impl SkillRegistry {
                         break;
                     }
                 }
+                return Ok(result);
             }
-            return Ok(result);
+            return Ok(CollectResult {
+                entries: merge_incomplete_with_complete(&state, &identity, result.entries),
+                cacheable: false,
+            });
         }
     }
 
@@ -1012,6 +1029,42 @@ fn invalidate_cache_locked(state: &mut RegistryState) {
     state.collect_cache_order.clear();
 }
 
+fn remember_complete_catalog(
+    state: &mut RegistryState,
+    max_entries: usize,
+    identity: &str,
+    entries: &HashMap<String, Arc<IndexedCandidate>>,
+) {
+    if !state.complete_cache.contains_key(identity) {
+        state.complete_cache_order.push_back(identity.to_owned());
+    }
+    state
+        .complete_cache
+        .insert(identity.to_owned(), entries.clone());
+    while state.complete_cache.len() > max_entries {
+        if let Some(oldest) = state.complete_cache_order.pop_front() {
+            state.complete_cache.remove(&oldest);
+        } else {
+            break;
+        }
+    }
+}
+
+fn merge_incomplete_with_complete(
+    state: &RegistryState,
+    identity: &str,
+    current: HashMap<String, Arc<IndexedCandidate>>,
+) -> HashMap<String, Arc<IndexedCandidate>> {
+    let Some(stable) = state.complete_cache.get(identity) else {
+        return current;
+    };
+    let mut merged = stable.clone();
+    for (name, entry) in current {
+        merged.insert(name, entry);
+    }
+    merged
+}
+
 /// The registry-owned provider backing runtime skills; `list` is unreachable
 /// because runtime entries inject directly, only `get` owns loading.
 struct RuntimeSkillProvider;
@@ -1136,12 +1189,19 @@ fn compare_indexed_candidates(
         .then(left.local_order.cmp(&right.local_order))
 }
 
-fn collect_cache_key(cwd: Option<&str>, chain: &[ScopeKey], revision: u64) -> String {
+fn collect_cache_identity(cwd: Option<&str>, chain: &[ScopeKey]) -> String {
     dsh_prelude::serde_json::to_string(&dsh_prelude::serde_json::json!({
         "cwd": cwd,
         "scopes": chain.iter().map(|key| key.0).collect::<Vec<_>>(),
-        "revision": revision,
     }))
+    .expect("cache identity serialization is total")
+}
+
+fn collect_cache_key(identity: &str, revision: u64) -> String {
+    dsh_prelude::serde_json::to_string(&dsh_prelude::serde_json::json!([
+        identity,
+        revision.to_string(),
+    ]))
     .expect("cache key serialization is total")
 }
 
@@ -1408,5 +1468,113 @@ mod tests {
             .expect("snapshot");
         assert!(snapshot.skills.is_empty());
         assert!(!snapshot.complete);
+    }
+
+    #[tokio::test]
+    async fn incomplete_snapshot_merges_last_complete_until_complete_removal() {
+        struct SwitchableProvider {
+            complete: Mutex<bool>,
+            include_beta: Mutex<bool>,
+        }
+
+        #[async_trait]
+        impl SkillProvider for SwitchableProvider {
+            fn name(&self) -> &str {
+                "switchable"
+            }
+
+            async fn list(
+                &self,
+                _options: &SkillLookupOptions,
+            ) -> Result<SkillProviderObservation, SkillError> {
+                let complete = *self.complete.lock().expect("switchable complete poisoned");
+                let include_beta = *self.include_beta.lock().expect("switchable beta poisoned");
+                let mut candidates = vec![candidate("alpha", "switchable", 100)];
+                if complete && include_beta {
+                    candidates.push(candidate("beta", "switchable", 100));
+                }
+                Ok(SkillProviderObservation {
+                    candidates,
+                    complete,
+                })
+            }
+
+            async fn get(
+                &self,
+                candidate: &SkillCandidate,
+                _options: &SkillLookupOptions,
+            ) -> Result<Option<SkillDefinition>, SkillError> {
+                Ok(Some(SkillDefinition {
+                    summary: candidate.summary.clone(),
+                    content: "provider body".to_string(),
+                    metadata: None,
+                }))
+            }
+        }
+
+        let registry = registry();
+        let provider = Arc::new(SwitchableProvider {
+            complete: Mutex::new(true),
+            include_beta: Mutex::new(true),
+        });
+        let switchable = provider.clone();
+        let control_cell: Arc<Mutex<Option<SkillProviderControl>>> = Arc::new(Mutex::new(None));
+        let registration_control = control_cell.clone();
+        let _registration = registry
+            .register_provider(None, move |control| {
+                *registration_control.lock().expect("control cell poisoned") =
+                    Some(control.clone());
+                provider
+            })
+            .expect("register switchable");
+        let control = control_cell
+            .lock()
+            .expect("control cell poisoned")
+            .clone()
+            .expect("registration supplies provider control");
+        let options = SkillViewOptions::default();
+        let names = |skills: &[SkillSummary]| -> Vec<String> {
+            skills.iter().map(|skill| skill.name.clone()).collect()
+        };
+
+        let snapshot = registry
+            .snapshot(&options)
+            .await
+            .expect("complete snapshot");
+        assert!(snapshot.complete);
+        assert_eq!(names(&snapshot.skills), vec!["alpha", "beta"]);
+
+        *switchable
+            .complete
+            .lock()
+            .expect("switchable complete poisoned") = false;
+        control.invalidate();
+        let snapshot = registry
+            .snapshot(&options)
+            .await
+            .expect("incomplete snapshot");
+        assert!(!snapshot.complete);
+        assert_eq!(
+            names(&snapshot.skills),
+            vec!["alpha", "beta"],
+            "an incomplete pass must not erase rows from the last complete catalog"
+        );
+
+        *switchable
+            .complete
+            .lock()
+            .expect("switchable complete poisoned") = true;
+        *switchable
+            .include_beta
+            .lock()
+            .expect("switchable beta poisoned") = false;
+        control.invalidate();
+        let snapshot = registry.snapshot(&options).await.expect("removal snapshot");
+        assert!(snapshot.complete);
+        assert_eq!(
+            names(&snapshot.skills),
+            vec!["alpha"],
+            "a later authoritative complete catalog still removes the row"
+        );
     }
 }
