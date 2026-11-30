@@ -194,6 +194,12 @@ mod browser {
                 detach_socket_handlers(&old.socket);
                 if old.alive {
                     self.fail_all(&MuxError::carrier_lost("reconnect requested"));
+                }
+                // Close the replaced socket even when it never reached OPEN: a
+                // CONNECTING socket abandoned after a pre-establish error can
+                // still complete its handshake, presenting a ghost second
+                // physical connection to the host.
+                if old.socket.ready_state() < WebSocket::CLOSING {
                     let _ = old
                         .socket
                         .close_with_code_and_reason(4000, "reconnect requested");
@@ -303,14 +309,26 @@ mod browser {
         }
 
         fn connect(&self) {
-            let id = {
+            let (id, superseded) = {
                 let mut state = self.state.borrow_mut();
                 if !state.running || state.disposed || state.connecting {
                     return;
                 }
                 state.next_socket_id += 1;
-                state.next_socket_id
+                (state.next_socket_id, state.registration.take())
             };
+            if let Some(superseded) = superseded {
+                // Exactly one physical socket may exist per mux generation: a
+                // replaced pre-establish socket is closed before its successor
+                // opens so the host never observes overlapping connections.
+                detach_socket_handlers(&superseded.socket);
+                if superseded.socket.ready_state() < WebSocket::CLOSING {
+                    let _ = superseded
+                        .socket
+                        .close_with_code_and_reason(4000, "superseded");
+                }
+                retire_registration(superseded);
+            }
             let socket = match WebSocket::new(&self.url) {
                 Ok(socket) => socket,
                 Err(error) => {
@@ -377,6 +395,10 @@ mod browser {
                 });
                 return;
             }
+            // A fresh physical attempt supersedes the previous generation's
+            // failure: subscribers must wait on this socket instead of erroring
+            // off the stale failure and racing replacement sockets.
+            state.failure = None;
             state.connecting = true;
             state.registration = Some(SocketRegistration {
                 id,
