@@ -94,6 +94,17 @@ pub(super) struct Settings {
     providers_loading: bool,
     /// The `llm-pi-ai` settings value, for declared providers' key references.
     pi_ai: Value,
+    /// Latest served namespace views, for the section surfaces.
+    pub(super) namespaces: Vec<Value>,
+    /// The main area shows the Plugins page instead of the conversation.
+    pub(super) plugins_page: bool,
+    /// `settings/openSettingsDocument` failed; the header shows the error.
+    pub(super) open_failed: bool,
+    pub(super) remote: super::settings_remote::Remote,
+    /// Font-family text fields per role with their Enter subscriptions.
+    pub(super) font_inputs: Vec<(FontRole, gpui::Entity<dsh_ui_prelude::composer::ComposerInput>, gpui::Subscription)>,
+    /// The Plugins page surface, created when the page first opens.
+    pub(super) plugins: Option<gpui::Entity<super::settings_plugins::PluginManagerSurface>>,
 }
 
 /// One provider card of the Models section.
@@ -109,8 +120,33 @@ pub(super) struct ProviderRow {
 }
 
 impl Settings {
-    pub(super) fn new(cx: &mut Context<Hero>) -> Self {
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Hero>) -> Self {
+        let placeholder = cx.t("settings.theme", "fontFamily.placeholder");
+        let font_inputs = FontRole::ALL
+            .into_iter()
+            .map(|role| {
+                let input = cx.new(|cx| {
+                    dsh_ui_prelude::composer::ComposerInput::new(
+                        dsh_ui_prelude::composer::Draft::new(""),
+                        placeholder.clone(),
+                        cx,
+                    )
+                });
+                let subscription = cx.subscribe_in(&input, window, move |hero, input, event, window, cx| {
+                    if let dsh_ui_prelude::composer::ComposerInputEvent::Submit { .. } = event {
+                        let text = input.read(cx).draft().text().to_owned();
+                        hero.general_intent(
+                            GeneralControlIntent::CommitFontFamily { role, input: text },
+                            window,
+                            cx,
+                        );
+                    }
+                });
+                (role, input, subscription)
+            })
+            .collect();
         Self {
+            font_inputs,
             open: false,
             focus: cx.focus_handle(),
             opener: cx.focus_handle(),
@@ -118,7 +154,12 @@ impl Settings {
             writable: false,
             failed: false,
             section: Section::General,
-            general: GeneralControlsState::for_client(false),
+            general: {
+                // The oracle shows the coding view until the user turns it off.
+                let mut general = GeneralControlsState::for_client(false);
+                general.developer_tools = true;
+                general
+            },
             revisions: HashMap::new(),
             served: HashSet::new(),
             menu: None,
@@ -126,6 +167,11 @@ impl Settings {
             providers: Vec::new(),
             providers_loading: false,
             pi_ai: Value::Null,
+            namespaces: Vec::new(),
+            plugins_page: false,
+            open_failed: false,
+            remote: Default::default(),
+            plugins: None,
         }
     }
 }
@@ -157,11 +203,23 @@ fn fold_namespace(state: &mut GeneralControlsState, ns: &str, value: &Value) {
                 let size = value
                     .get(spec.field)
                     .and_then(Value::as_u64)
-                    .map_or(spec.default, |size| (size as u32).clamp(spec.min, spec.max));
+                    .map_or(spec.default, |size| {
+                        (size as u32).clamp(spec.min, spec.max)
+                    });
+                let family = text(value, role.family_field()).unwrap_or_default().to_owned();
                 match role {
-                    FontRole::Text => state.text_font_size = size,
-                    FontRole::Code => state.code_font_size = size,
-                    FontRole::Terminal => state.terminal_font_size = size,
+                    FontRole::Text => {
+                        state.text_font_family = family;
+                        state.text_font_size = size;
+                    }
+                    FontRole::Code => {
+                        state.code_font_family = family;
+                        state.code_font_size = size;
+                    }
+                    FontRole::Terminal => {
+                        state.terminal_font_family = family;
+                        state.terminal_font_size = size;
+                    }
                 }
             }
         }
@@ -180,7 +238,7 @@ fn fold_namespace(state: &mut GeneralControlsState, ns: &str, value: &Value) {
                 .and_then(LinkOpening::parse)
                 .unwrap_or(LinkOpening::Sidebar);
         }
-        "ui-settings" => state.developer_tools = flag(value, "enabled").unwrap_or(false),
+        "ui-settings" => state.developer_tools = flag(value, "enabled").unwrap_or(true),
         "ui-conversation" => {
             state.busy_enter = text(value, "busyEnter")
                 .and_then(BusyEnterBehavior::parse)
@@ -225,6 +283,14 @@ impl Hero {
             }
         }
         if ns == THEME_NAMESPACE {
+            for (role, input, _) in &self.settings.font_inputs {
+                let family = self.settings.general.font_family(*role).to_owned();
+                input.update(cx, |input, cx| {
+                    if input.draft().text() != family {
+                        input.set_draft(dsh_ui_prelude::composer::Draft::new(&family), cx);
+                    }
+                });
+            }
             let preference = theme_of(self.settings.general.theme);
             cx.update_global::<Theme, _>(|theme, _| theme.set_preference(preference));
             crate::diagnostics::set_theme_preference(preference);
@@ -253,6 +319,13 @@ impl Hero {
                             .cloned()
                             .unwrap_or_default();
                         hero.settings.failed = namespaces.is_empty();
+                        hero.settings.namespaces.clone_from(&namespaces);
+                        if let Some(surface) = hero.settings.plugins.clone() {
+                            let writable = hero.settings.writable;
+                            surface.update(cx, |surface, cx| {
+                                surface.apply_settings_directory(&namespaces, writable, cx)
+                            });
+                        }
                         for namespace in &namespaces {
                             let (Some(ns), Some(revision)) = (
                                 namespace.get("ns").and_then(Value::as_str),
@@ -337,14 +410,7 @@ impl Hero {
             .await;
             let _ = owner.update_in(cx, |hero, window, cx| {
                 match result {
-                    Ok(namespace) => {
-                        let revision = namespace.get("revision").and_then(Value::as_u64);
-                        let value = namespace.get("value").cloned().unwrap_or(Value::Null);
-                        if let Some(revision) = revision {
-                            hero.adopt_namespace(ns, revision, &value, cx);
-                        }
-                        hero.apply_conversation_settings(window, cx);
-                    }
+                    Ok(namespace) => hero.adopt_settings_view(&namespace, window, cx),
                     Err(error) => {
                         log::warn!("{error}");
                         hero.settings.failed = true;
@@ -357,12 +423,63 @@ impl Hero {
         .detach();
     }
 
+    /// Adopt one accepted namespace view (`settings/mutate` answer).
+    pub(super) fn adopt_settings_view(
+        &mut self,
+        view: &Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(ns), Some(revision)) = (
+            view.get("ns").and_then(Value::as_str),
+            view.get("revision").and_then(Value::as_u64),
+        ) else {
+            return;
+        };
+        let value = view.get("value").cloned().unwrap_or(Value::Null);
+        self.adopt_namespace(ns, revision, &value, cx);
+        match self
+            .settings
+            .namespaces
+            .iter_mut()
+            .find(|known| known.get("ns").and_then(Value::as_str) == Some(ns))
+        {
+            Some(known) => *known = view.clone(),
+            None => self.settings.namespaces.push(view.clone()),
+        }
+        if let Some(surface) = self.settings.plugins.clone() {
+            surface.update(cx, |surface, cx| surface.accept_settings_namespace(view, cx));
+        }
+        self.apply_conversation_settings(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn settings_writable(&self) -> bool {
+        self.settings.writable
+    }
+
     pub(super) fn settings_revision(&self, ns: &str) -> Option<u64> {
         self.settings.revisions.get(ns).copied()
     }
 
     pub(super) fn close_settings_from(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.close_settings(window, cx);
+    }
+
+    fn open_settings_document(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.settings.open_failed = false;
+        cx.spawn_in(window, async move |owner, cx| {
+            let result =
+                transport::unary::<Value>("settings/openSettingsDocument", json!({})).await;
+            let _ = owner.update_in(cx, |hero, _, cx| {
+                if let Err(error) = result {
+                    log::warn!("{error}");
+                    hero.settings.open_failed = true;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -386,6 +503,7 @@ impl Hero {
             Section::General => self.general_section(cx).into_any_element(),
             Section::Models => self.models_section(cx).into_any_element(),
             Section::AgentPresets => self.presets_section_view(window, cx),
+            Section::RemoteConnection => self.remote_section(cx).into_any_element(),
             other => self.pending_section(other, cx).into_any_element(),
         };
         div()
@@ -442,38 +560,65 @@ impl Hero {
                         div()
                             .flex()
                             .flex_none()
-                            .items_center()
-                            .gap(px(12.0))
-                            .h(px(62.0))
-                            .pt(px(6.0))
-                            .pl(px(24.0))
-                            .pr(px(20.0))
+                            .h(px(54.0))
                             .child(
                                 div()
                                     .flex_1()
-                                    .text_size(px(18.0))
-                                    .line_height(px(28.0))
+                                    .min_w_0()
+                                    .pt(px(22.0))
+                                    .pr(px(12.0))
+                                    .pb(px(8.0))
+                                    .pl(px(24.0))
+                                    .text_size(px(16.0))
+                                    .line_height(px(24.0))
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(cx.t("settings", "title")),
                             )
                             .child(
                                 div()
                                     .flex()
-                                    .items_center()
-                                    .h(px(28.0))
-                                    .px(px(10.0))
-                                    .rounded(px(8.0))
-                                    .border(px(0.5))
-                                    .border_color(p.alias_border_l3)
-                                    .text_size(px(13.0))
-                                    .child(cx.t("settings", "openDocument")),
-                            )
-                            .child(
-                                icon_button("close-settings", "close-outline", 16.0, cx).on_click(
-                                    cx.listener(|hero, _, window, cx| {
-                                        hero.close_settings(window, cx)
-                                    }),
-                                ),
+                                    .items_start()
+                                    .gap(px(8.0))
+                                    .pt(px(20.0))
+                                    .pr(px(14.0))
+                                    .pb(px(8.0))
+                                    .pl(px(10.0))
+                                    .when(self.settings.open_failed, |row| {
+                                        row.child(
+                                            div()
+                                                .h(px(28.0))
+                                                .flex()
+                                                .items_center()
+                                                .text_size(px(12.0))
+                                                .text_color(p.alias_state_error_primary)
+                                                .child("Could not open configuration file"),
+                                        )
+                                    })
+                                    .child(
+                                        div()
+                                            .id("open-settings-document")
+                                            .flex()
+                                            .items_center()
+                                            .h(px(28.0))
+                                            .px(px(10.0))
+                                            .rounded(px(8.0))
+                                            .border(px(0.5))
+                                            .border_color(p.alias_border_l3)
+                                            .cursor_pointer()
+                                            .text_size(px(12.0))
+                                            .line_height(px(18.0))
+                                            .on_click(cx.listener(|hero, _, window, cx| {
+                                                hero.open_settings_document(window, cx)
+                                            }))
+                                            .child(cx.t("settings", "openDocument")),
+                                    )
+                                    .child(
+                                        icon_button("close-settings", "close-outline", 14.0, cx)
+                                            .size(px(28.0))
+                                            .on_click(cx.listener(|hero, _, window, cx| {
+                                                hero.close_settings(window, cx)
+                                            })),
+                                    ),
                             ),
                     )
                     .child(
@@ -488,7 +633,7 @@ impl Hero {
                                     .flex_1()
                                     .min_w_0()
                                     .overflow_y_scroll()
-                                    .pl(px(36.0))
+                                    .pl(px(CONTENT_INSET))
                                     .pr(px(CONTENT_INSET))
                                     .pb(px(24.0))
                                     .child(body),
@@ -542,9 +687,10 @@ impl Hero {
             .flex()
             .flex_col()
             .flex_none()
-            .gap(px(0.0))
-            .w(px(200.0))
-            .pl(px(12.0))
+            .gap(px(4.0))
+            .w(px(212.0))
+            .pt(px(10.0))
+            .px(px(12.0))
             .children(Section::ALL.into_iter().map(|section| {
                 let active = self.settings.section == section;
                 div()
@@ -554,19 +700,29 @@ impl Hero {
                     )))
                     .flex()
                     .items_center()
-                    .gap(px(10.0))
-                    .h(px(44.0))
-                    .px(px(12.0))
+                    .gap(px(8.0))
+                    .h(px(40.0))
+                    .pl(px(12.0))
                     .rounded(px(10.0))
                     .cursor_pointer()
-                    .text_size(px(15.0))
+                    .text_size(px(14.0))
+                    .line_height(px(22.0))
                     .when(active, |row| row.bg(p.alias_interactive_bg_hover_solid))
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                     .on_click(cx.listener(move |hero, _, window, cx| {
+                        // The oracle's Plugins entry is a link to the Plugins page.
+                        if section == Section::Plugins {
+                            hero.close_settings(window, cx);
+                            hero.open_panel(super::pages::Panel::Plugins, window, cx);
+                            return;
+                        }
                         hero.settings.section = section;
                         hero.settings.menu = None;
                         if section == Section::Models {
                             hero.load_providers(window, cx);
+                        }
+                        if section == Section::RemoteConnection {
+                            hero.load_remote(window, cx);
                         }
                         cx.notify();
                     }))
@@ -976,11 +1132,7 @@ impl Hero {
                         .child(cx.t("common", "load.failed")),
                 )
             })
-            .children(
-                rows.iter()
-                    .filter(|row| !matches!(row.kind, GeneralControlKind::FontFamily { .. }))
-                    .filter_map(|row| self.general_row(row, cx)),
-            )
+            .children(rows.iter().filter_map(|row| self.general_row(row, cx)))
     }
 
     fn general_row(&self, row: &GeneralControlRow, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -1081,6 +1233,9 @@ impl Hero {
                 switch_control(row.row_id, checked, !enabled, change, cx).into_any_element()
             }
             GeneralControlKind::ShortcutEditorButton => div()
+                .id("shortcut-settings-view")
+                .cursor_pointer()
+                .on_click(cx.listener(|hero, _, window, cx| hero.open_shortcuts(window, cx)))
                 .flex()
                 .items_center()
                 .h(px(36.0))
@@ -1090,8 +1245,51 @@ impl Hero {
                 .text_size(px(14.0))
                 .child(cx.t("shortcuts", "view"))
                 .into_any_element(),
-            GeneralControlKind::FontFamily { .. }
-            | GeneralControlKind::DesktopChannelSelector
+            GeneralControlKind::FontFamily { role } => {
+                let input = self
+                    .settings
+                    .font_inputs
+                    .iter()
+                    .find(|(candidate, ..)| *candidate == role)
+                    .map(|(_, input, _)| input.clone());
+                return Some(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.0))
+                        .py(px(16.0))
+                        .border_b(px(0.5))
+                        .border_color(p.alias_border_l2)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(4.0))
+                                .pr(px(48.0))
+                                .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
+                                .child(
+                                    div()
+                                        .text_size(px(12.0))
+                                        .line_height(px(18.0))
+                                        .text_color(p.alias_label_tertiary)
+                                        .children(description),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .h(px(36.0))
+                                .px(px(12.0))
+                                .flex()
+                                .items_center()
+                                .rounded(px(10.0))
+                                .bg(p.alias_bg_module_platform)
+                                .text_size(px(14.0))
+                                .children(input),
+                        )
+                        .into_any_element(),
+                );
+            }
+            GeneralControlKind::DesktopChannelSelector
             | GeneralControlKind::CurrentVersionText => return None,
             kind => {
                 let choices = self.choices(kind, cx);

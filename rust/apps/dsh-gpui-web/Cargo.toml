@@ -53,10 +53,12 @@ dsh-client-ui-settings-account = { path = "../../crates/client/ui-settings-accou
 dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
 dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
 dsh-client-ui-schedule = { path = "../../crates/client/ui-schedule" }
+dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }
 dsh-client-ui-settings-agent-loop = { path = "../../crates/client/ui-settings-agent-loop" }
 dsh-client-ui-settings-shell = { path = "../../crates/client/ui-settings-shell" }
 dsh-client-ui-settings-subagent = { path = "../../crates/client/ui-settings-subagent" }
 dsh-client-ui-settings-web-search = { path = "../../crates/client/ui-settings-web-search" }
+futures = { workspace = true }
 js-sys = { workspace = true }
 jiff = { version = "1" }
 log = "0.4"
