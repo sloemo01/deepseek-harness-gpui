@@ -108,7 +108,7 @@ impl Turn {
 
     /// A prompt request is in flight; a running turn alone still accepts
     /// queued or steered input.
-    fn busy(&self) -> bool {
+    pub(super) fn busy(&self) -> bool {
         self.queued.is_some() || self.sending
     }
 
@@ -253,6 +253,8 @@ impl Hero {
         let compact_usage = self.turn.prefs.compact_usage;
         let plan_seat = self.plan_seat_state();
         let plan_owner = cx.weak_entity();
+        let voice = self.voice.view();
+        props.facts.activity_expanded = self.voice.expanded();
         props.render_slot = Some(Box::new(move |slot, locked, _, cx| {
             use dsh_client_ui_conversation::units::u119c::InputBarSlot;
             let values = projections.borrow();
@@ -269,6 +271,9 @@ impl Hero {
                     hero.clone(),
                     cx,
                 ),
+                InputBarSlot::Activity => voice
+                    .as_ref()
+                    .map(|view| view.clone().into_any_element()),
                 InputBarSlot::Dock => chat::stats_pills(&values, compact_usage, cx),
                 InputBarSlot::Overlay => {
                     super::trigger::overlay(&menu, &menu_copy, menu_height, menu_owner.clone(), cx)
