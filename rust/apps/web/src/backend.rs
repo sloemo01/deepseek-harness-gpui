@@ -4350,6 +4350,13 @@ impl BrowserBackend {
         Ok((inspection.meta, inspection.events))
     }
 
+    /// Stored header and events for the client-side Session-log export
+    /// (`session.v2.jsonl` ZIP and Markdown copy).
+    async fn session_export_log(&self, session_id: &str) -> Result<Value, RemoteFailure> {
+        let (header, events) = self.read_session(session_id).await?;
+        Ok(json!({ "header": header, "events": events }))
+    }
+
     /// Resolve the oracle `workspaceFileScope` lookup for one Session identity.
     /// Live Sessions use the newest `workspace-root/change`, then their header
     /// directory; stored Sessions use the oracle header/fallback chain without
@@ -7044,6 +7051,16 @@ fn finish_dispatcher(
         Arc::new(move |_args, _invocation| {
             let backend = backend.clone();
             Box::pin(async move { backend.session_list().await })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "exportLog", vec!["sessionId"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let session_id: String = decode(&args, 0, "session/exportLog sessionId")?;
+                backend.session_export_log(&session_id).await
+            })
         })
     });
     register_unary(&mut dispatcher, "session", "search", vec!["request"], {

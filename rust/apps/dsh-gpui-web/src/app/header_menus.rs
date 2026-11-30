@@ -6,10 +6,12 @@ use gpui::{
     AnyElement, App, ClipboardItem, Context, MouseButton, SharedString, Window, div, prelude::*, px,
 };
 use wasm_bindgen::JsCast;
-use wasm_bindgen_futures::JsFuture;
+use dsh_session_query_session_log_export::units::u030b::{
+    format_session_markdown, serialize_session_log, session_log_zip_entries, session_log_zip_filename,
+    write_zip,
+};
 
 use super::Hero;
-use super::chat::ChatLine;
 
 /// Which header popover is open.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -146,43 +148,43 @@ impl Hero {
         cx.notify();
     }
 
-    /// Markdown of the visible transcript, titled with the session title.
-    fn session_markdown(&self, cx: &App) -> String {
-        let mut out = format!("# {}\n\n", self.session_title(cx));
-        for line in self.turn.lines.borrow().iter() {
-            match line {
-                ChatLine::User { text, .. } => {
-                    out.push_str("## User\n\n");
-                    out.push_str(text.trim());
-                    out.push_str("\n\n");
-                }
-                ChatLine::Assistant { text, .. } if !text.trim().is_empty() => {
-                    out.push_str("## Assistant\n\n");
-                    out.push_str(text.trim());
-                    out.push_str("\n\n");
-                }
-                _ => {}
-            }
-        }
-        out
-    }
-
+    /// Copy the oracle Session Markdown of the stored log.
     fn copy_markdown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(self.session_markdown(cx)));
-        let text = session_log_text(cx, "toast.copied");
-        self.show_toast(text, window, cx);
+        let Some(session) = self.turn.session.clone() else {
+            return;
+        };
+        let copied = session_log_text(cx, "toast.copied");
+        let failed = session_log_text(cx, "dialog.errorTitle");
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = export_log(&session).await;
+            let _ = owner.update_in(cx, |hero, window, cx| match result {
+                Ok(log) => {
+                    let markdown = format_session_markdown(&log.events, None);
+                    cx.write_to_clipboard(ClipboardItem::new_string(markdown));
+                    hero.show_toast(copied, window, cx);
+                }
+                Err(error) => {
+                    log::warn!("session/exportLog: {error}");
+                    hero.show_toast(failed, window, cx);
+                }
+            });
+        })
+        .detach();
     }
 
-    /// Download the Host session ZIP through `/api/session.export`.
+    /// Download the `session.v2.jsonl` ZIP built from the stored log.
     fn download_session_log(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(session) = self.turn.session.clone() else {
             return;
         };
         let failed = session_log_text(cx, "dialog.errorTitle");
         cx.spawn_in(window, async move |owner, cx| {
-            let result = download(&session).await;
+            let result = match export_log(&session).await {
+                Ok(log) => download(&session, &log),
+                Err(error) => Err(error),
+            };
             if let Err(error) = result {
-                log::warn!("session.export: {error}");
+                log::warn!("session export: {error}");
                 let _ = owner.update_in(cx, |hero, window, cx| hero.show_toast(failed, window, cx));
             }
         })
@@ -366,23 +368,32 @@ impl Hero {
     }
 }
 
-/// Fetch the export ZIP and hand it to the browser as a download.
-async fn download(session: &str) -> Result<(), String> {
+/// Stored header and events from `session/exportLog`.
+#[derive(serde::Deserialize)]
+struct ExportedLog {
+    header: serde_json::Value,
+    events: Vec<serde_json::Value>,
+}
+
+async fn export_log(session: &str) -> Result<ExportedLog, String> {
+    crate::transport::unary::<ExportedLog>(
+        "session/exportLog",
+        serde_json::json!({ "sessionId": session }),
+    )
+    .await
+}
+
+/// Zip the log and hand it to the browser as a download.
+fn download(session: &str, log: &ExportedLog) -> Result<(), String> {
     let error = |value: wasm_bindgen::JsValue| format!("{value:?}");
+    let content = serialize_session_log(&log.header, &log.events);
+    let zip = write_zip(&session_log_zip_entries(content, Vec::new()))?;
     let window = web_sys::window().ok_or("no window")?;
-    let url = format!("/api/session.export?sessionId={session}");
-    let response: web_sys::Response = JsFuture::from(window.fetch_with_str(&url))
-        .await
-        .map_err(error)?
-        .dyn_into()
-        .map_err(error)?;
-    if !response.ok() {
-        return Err(format!("HTTP {}", response.status()));
-    }
-    let blob: web_sys::Blob = JsFuture::from(response.blob().map_err(error)?)
-        .await
-        .map_err(error)?
-        .dyn_into()
+    let bytes = js_sys::Uint8Array::from(zip.as_slice());
+    let parts = js_sys::Array::of1(&bytes);
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type("application/zip");
+    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
         .map_err(error)?;
     let href =
         web_sys::Url::create_object_url_with_blob(&blob).map_err(|value| format!("{value:?}"))?;
@@ -393,7 +404,7 @@ async fn download(session: &str) -> Result<(), String> {
         .dyn_into()
         .map_err(|_| "created element is not an anchor".to_owned())?;
     anchor.set_href(&href);
-    anchor.set_download(&format!("dsh-session-{session}.zip"));
+    anchor.set_download(&session_log_zip_filename(session));
     anchor.click();
     web_sys::Url::revoke_object_url(&href).map_err(|value| format!("{value:?}"))?;
     Ok(())

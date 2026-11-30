@@ -4938,6 +4938,7 @@ dependencies = [
  "dsh-client-ui-reference",
  "dsh-client-ui-settings-general",
  "dsh-client-ui-trajectory",
+ "dsh-session-query-session-log-export",
  "dsh-test-support-llm-mock-server",
  "dsh-ui-prelude",
  "gpui",
@@ -5780,12 +5781,8 @@ name = "dsh-session-query-session-log-export"
 version = "0.0.0"
 dependencies = [
  "async-trait",
- "dsh-prelude",
- "futures",
  "serde",
  "serde_json",
- "thiserror 2.0.21",
- "tokio",
 ]
 
 [[package]]
