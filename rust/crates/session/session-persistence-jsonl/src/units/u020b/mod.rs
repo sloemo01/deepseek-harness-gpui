@@ -3324,6 +3324,40 @@ mod tests {
     }
 
     #[test]
+    fn decodes_node_oracle_concatenated_zstd_frames() {
+        let bytes = include_bytes!("../../../tests/fixtures/oracle-node-v4.jsonl.zstd");
+        let scan = scan_zstd_frames(bytes, None).expect("oracle frame scan");
+        assert_eq!(scan.frames.len(), 2);
+        assert_eq!(scan.torn_start, None);
+        let mut plaintext = Vec::new();
+        for frame in scan.frames {
+            plaintext.extend_from_slice(
+                &decompress_zstd_frame(&bytes[frame.start..frame.end])
+                    .expect("oracle frame decode"),
+            );
+        }
+        let text = String::from_utf8(plaintext).expect("oracle plaintext utf8");
+        assert!(text.starts_with("{\"type\":\"session\",\"version\":4,"));
+        assert!(text.contains("\"type\":\"permission/preset\""));
+        assert!(text.contains("\"type\":\"sandbox/mode\""));
+    }
+
+    #[test]
+    fn single_frame_header_plus_events_is_not_an_oracle_jsonl_artifact() {
+        let combined =
+            compress_zstd_frame(b"{\"type\":\"session\"}\n{\"type\":\"event\"}\n").unwrap();
+        let scan = scan_zstd_frames(&combined, None).expect("single frame scan");
+        assert_eq!(scan.frames.len(), 1);
+        let plaintext = decompress_zstd_frame(&combined).unwrap();
+        let error = assert_zstd_header_frame(&plaintext).expect_err("single frame must reject");
+        assert!(
+            error
+                .to_string()
+                .contains("first frame is not exactly one header line")
+        );
+    }
+
+    #[test]
     fn sha256_hex_matches_the_reference_digest() {
         assert_eq!(
             sha256_hex(b""),
