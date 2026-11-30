@@ -24,6 +24,8 @@ pub(crate) const VISIBLE_WORKSPACE_CHOICES: usize = 6;
 const TREE_INDENT: f32 = 12.0;
 const SLOT_WIDTH: f32 = 16.0;
 const SLOT_HEIGHT: f32 = 20.0;
+/// Pointer dwell before a row's hover card opens.
+const HOVER_CARD_DELAY: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum NavigationId {
@@ -210,6 +212,9 @@ pub struct NavigationList {
     row_actions: Option<RowActionLabels>,
     /// Row under the pointer; only it renders hover actions.
     hovered: Option<NavigationId>,
+    /// Row whose hover card is showing beside the list after the dwell delay.
+    card_shown: Option<NavigationId>,
+    card_timer: Option<gpui::Task<()>>,
 }
 
 impl EventEmitter<NavigationEvent> for NavigationList {}
@@ -223,6 +228,8 @@ impl NavigationList {
             scroll: ScrollHandle::new(),
             row_actions: None,
             hovered: None,
+            card_shown: None,
+            card_timer: None,
         };
         list.reconcile_handles(cx);
         list
@@ -333,7 +340,11 @@ impl NavigationList {
 
 impl Render for NavigationList {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // With row actions, cards open beside the list at the row instead of
+        // following the pointer.
+        let hover_cards = self.row_actions.is_some();
         let rows = self.rows.iter().map(|row| {
+            let blank_row = matches!(row, NavigationRow::Session { row, .. } if row.blank);
             let id = row.id();
             let focus = self.handles[&id].clone();
             let (title, path) = row.tooltip();
@@ -365,22 +376,40 @@ impl Render for NavigationList {
                     element.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                         if *hovered {
                             this.hovered = Some(id.clone());
+                            this.card_shown = None;
+                            let target = id.clone();
+                            this.card_timer = Some(cx.spawn(async move |this, cx| {
+                                cx.background_executor().timer(HOVER_CARD_DELAY).await;
+                                let _ = this.update(cx, |this, cx| {
+                                    if this.hovered.as_ref() == Some(&target) {
+                                        this.card_shown = Some(target);
+                                        cx.notify();
+                                    }
+                                });
+                            }));
                         } else if this.hovered.as_ref() == Some(&id) {
                             this.hovered = None;
+                            this.card_shown = None;
+                            this.card_timer = None;
                         } else {
                             return;
                         }
                         cx.notify();
                     }))
                 })
-                .tooltip(move |_, cx| match &card {
-                    Some(card) => cx
-                        .new(|_| SessionHoverCard(title.clone(), card.clone()))
-                        .into(),
-                    None => cx
-                        .new(|_| NavigationTooltip(title.clone(), path.clone()))
-                        .into(),
-                })
+                .when(
+                    (card.is_none() || !hover_cards) && !(blank_row && hover_cards),
+                    |element| {
+                        element.tooltip(move |_, cx| match &card {
+                            Some(card) => cx
+                                .new(|_| SessionHoverCard(title.clone(), card.clone()))
+                                .into(),
+                            None => cx
+                                .new(|_| NavigationTooltip(title.clone(), path.clone()))
+                                .into(),
+                        })
+                    },
+                )
                 .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                     // GPUI also synthesizes a click on Enter/Space key-up.
                     if event.is_keyboard() {
@@ -410,7 +439,27 @@ impl Render for NavigationList {
             }))
             .on_scroll_wheel(|_, window, _| window.refresh())
             .children(rows);
-        let area = scroll_area_rows(scroller, &self.scroll, Elevation::L2, cx);
+        let card_overlay = self.card_shown.as_ref().and_then(|shown| {
+            let index = self.rows.iter().position(|row| &row.id() == shown)?;
+            let (title, card) = match &self.rows[index] {
+                NavigationRow::Session { title, row, .. } => (title.clone(), row.card.clone()?),
+                NavigationRow::WorkspaceGroup { title, card, .. } => (title.clone(), card.clone()?),
+                NavigationRow::WorkspaceChoice { .. } => return None,
+            };
+            let row = self.scroll.bounds_for_item(index)?;
+            let list = self.scroll.bounds();
+            Some(
+                gpui::deferred(
+                    gpui::anchored()
+                        .position(gpui::point(list.right() + px(8.0), row.top()))
+                        .snap_to_window_with_margin(px(8.0))
+                        .child(hover_card(title, &card, cx)),
+                )
+                .with_priority(1),
+            )
+        });
+        let area =
+            scroll_area_rows(scroller, &self.scroll, Elevation::L2, cx).children(card_overlay);
         match self.mode {
             NavigationMode::Tree => area,
             NavigationMode::WorkspacePicker => {
@@ -858,46 +907,51 @@ struct SessionHoverCard(SharedString, SessionCard);
 
 impl Render for SessionHoverCard {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let p = theme.palette;
-        let line = |text: SharedString| {
-            div()
-                .text_size(px(12.0))
-                .line_height(px(16.0))
-                .text_color(p.alias_tooltip_label)
-                .child(text)
-        };
-        div()
-            .flex()
-            .flex_col()
-            .w(px(244.0))
-            .px(px(16.0))
-            .py(px(12.0))
-            .gap(px(8.0))
-            .rounded(px(16.0))
-            .bg(p.alias_tooltip_bg)
-            .shadow(theme.elevation_prominent(p.alias_border_l1))
-            .child(
-                div()
-                    .text_size(px(14.0))
-                    .line_height(px(20.0))
-                    .text_color(gpui::white())
-                    .child(self.0.clone()),
-            )
-            .children(self.1.path.clone().map(line))
-            .children(self.1.age.clone().map(line))
-            .children(self.1.status.clone().map(|status| {
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .text_size(px(12.0))
-                    .line_height(px(20.0))
-                    .text_color(p.alias_tooltip_label)
-                    .child(div().size(px(6.0)).rounded_full().bg(p.alias_tooltip_label))
-                    .child(status)
-            }))
+        hover_card(self.0.clone(), &self.1, cx)
     }
+}
+
+/// Oracle dark hover card: title, then path, age and run status lines.
+fn hover_card(title: SharedString, card: &SessionCard, cx: &App) -> Div {
+    let theme = cx.theme();
+    let p = theme.palette;
+    let line = |text: SharedString| {
+        div()
+            .text_size(px(12.0))
+            .line_height(px(16.0))
+            .text_color(p.alias_tooltip_label)
+            .child(text)
+    };
+    div()
+        .flex()
+        .flex_col()
+        .w(px(244.0))
+        .px(px(16.0))
+        .py(px(12.0))
+        .gap(px(8.0))
+        .rounded(px(16.0))
+        .bg(p.alias_tooltip_bg)
+        .shadow(theme.elevation_prominent(p.alias_border_l1))
+        .child(
+            div()
+                .text_size(px(14.0))
+                .line_height(px(20.0))
+                .text_color(gpui::white())
+                .child(title),
+        )
+        .children(card.path.clone().map(line))
+        .children(card.age.clone().map(line))
+        .children(card.status.clone().map(|status| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .text_size(px(12.0))
+                .line_height(px(20.0))
+                .text_color(p.alias_tooltip_label)
+                .child(div().size(px(6.0)).rounded_full().bg(p.alias_tooltip_label))
+                .child(status)
+        }))
 }
 
 impl Render for NavigationTooltip {
