@@ -42,6 +42,7 @@ Re-apply or retire these when re-vendoring.
 | dsh-client-ui-core | Use a browser-safe monotonic clock for the wasm32 composer draft | completing IME composition calls `Instant::now()` to suppress an adjacent Enter submission |
 | dsh-gpui-web | Reuse the neutral Session follow frames and bounded transcript projection. Follow a Session before submitting its prompt. | render durable user messages and live assistant blocks through the existing Session controller endpoints |
 | dsh-gpui-web | Keyless Playwright test and a native CLI for the shared mock model server | exercise actual composer input and the Host model-streaming path |
+| dsh-gpui-web | Stage an explicit favicon and use the OS clipboard shortcut in the browser test | keep the strict console-error gate and exercise the normal paste event |
 
 ## Dependency-pruning map
 

@@ -29,6 +29,7 @@ const maxGrowth = Number(args["max-growth-bytes"] ?? 0);
 const MIME = {
   ".html": "text/html",
   ".css": "text/css",
+  ".svg": "image/svg+xml",
   ".js": "text/javascript",
   ".wasm": "application/wasm",
 };
