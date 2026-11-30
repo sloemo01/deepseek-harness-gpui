@@ -296,6 +296,25 @@ pub fn claim_hint(language: &str, facts: &InputBarFacts) -> Option<String> {
     }
 }
 
+/// Claimed command styling: the token in the link color with its argument
+/// hint as inline ghost text, as the oracle claim chip renders.
+fn claim_decoration(props: &InputBarProps, cx: &App) -> dsh_ui_prelude::composer::Decoration {
+    let facts = &props.facts;
+    let Some(claim) = facts.claim.as_ref() else {
+        return Default::default();
+    };
+    if !facts.draft.starts_with(&claim.token) {
+        return Default::default();
+    }
+    let palette = cx.theme().palette;
+    let token = claim.token.trim_end().len();
+    dsh_ui_prelude::composer::Decoration {
+        accent: Some((token, palette.alias_link.into())),
+        ghost: claim_hint(&props.language, facts)
+            .map(|hint| (SharedString::from(hint), palette.alias_label_caption.into())),
+    }
+}
+
 /// Host-advertised image limits used by intake pre-check and error copy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ImageAttachmentLimits {
@@ -520,6 +539,8 @@ pub struct InputBar {
     enter_claimed: Rc<Cell<bool>>,
     workspace_focus: FocusHandle,
     accessory_renderer: Option<Rc<dyn Fn(&App) -> AnyElement>>,
+    /// Routes menu navigation keys before the editor's key bindings claim them.
+    _menu_keys: Subscription,
 }
 
 struct ComposerTooltip(SharedString);
@@ -585,6 +606,27 @@ impl InputBar {
                 }
             });
         let applied_draft_rev = props.facts.draft_rev;
+        let owner = cx.weak_entity();
+        let menu_keys = cx.intercept_keystrokes(move |event, window, cx| {
+            let keystroke = &event.keystroke;
+            let key = keystroke.key.as_str();
+            if keystroke.modifiers.modified()
+                || !matches!(
+                    key,
+                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+                )
+            {
+                return;
+            }
+            let _ = owner.update(cx, |this, cx| {
+                if this.props.facts.command_menu_open
+                    && this.editor.read(cx).focus_handle(cx).is_focused(window)
+                {
+                    cx.stop_propagation();
+                    cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+                }
+            });
+        });
         #[cfg(not(target_arch = "wasm32"))]
         let mut context_meter = ContextMeterState::default();
         #[cfg(not(target_arch = "wasm32"))]
@@ -600,6 +642,7 @@ impl InputBar {
             enter_claimed,
             workspace_focus: cx.focus_handle(),
             accessory_renderer: None,
+            _menu_keys: menu_keys,
         }
     }
 
@@ -627,11 +670,13 @@ impl InputBar {
         let decision = derive_input_bar(&props.facts);
         self.can_submit.set(decision.editable);
         self.enter_claimed.set(props.facts.enter_claimed);
+        let decoration = claim_decoration(&props, cx);
         self.editor.update(cx, |editor, cx| {
             editor.set_placeholder("", cx);
             if replace_draft {
                 editor.set_draft(Draft::new(&props.facts.draft), cx);
             }
+            editor.set_decoration(decoration, cx);
         });
         self.applied_draft_rev = props.facts.draft_rev;
         #[cfg(not(target_arch = "wasm32"))]
@@ -743,7 +788,6 @@ impl Render for InputBar {
             f32::from(window.viewport_size().height),
         );
         let placeholder = input_placeholder(&language, facts, &decision);
-        let hint = claim_hint(&language, facts);
         let primary_label = l10n::t(&language, decision.primary_label_key, &[]);
         let stop_label = l10n::t(&language, "input.stop", &[]);
         let command_label = l10n::t(&language, "input.commands", &[]);
@@ -756,20 +800,7 @@ impl Render for InputBar {
             .w_full()
             .pb(px(if hero { 0.0 } else { 4.0 }))
             .px(px(axis.side_clearance))
-            .text_color(palette.alias_label_primary)
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                if !this.props.facts.command_menu_open {
-                    return;
-                }
-                let key = event.keystroke.key.as_str();
-                if matches!(
-                    key,
-                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
-                ) {
-                    cx.stop_propagation();
-                    cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
-                }
-            }));
+            .text_color(palette.alias_label_primary);
 
         if let Some((kind, text, seq)) = &facts.notice
             && *kind == NoticeKind::Info
@@ -885,9 +916,6 @@ impl Render for InputBar {
                 }));
         } else {
             input = input.child(self.editor.clone());
-        }
-        if let Some(hint) = hint {
-            input = input.child(div().text_color(palette.alias_label_caption).child(hint));
         }
 
         let mut grow = div().relative().w_full().child(input);

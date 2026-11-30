@@ -255,6 +255,7 @@ def gen_icons():
         "link-image": 16,
         "link-document": 16,
         "link-other": 16,
+        "chat-lines-outline": 16,
     }
     asset_dir = CRATE / "assets" / "icons"
     for name, size in supplementary_sizes.items():

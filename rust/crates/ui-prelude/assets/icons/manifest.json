@@ -2,7 +2,7 @@
   "format": 1,
   "iconFontFiles": [],
   "sprite": "oracle builds a runtime DOM sprite; these files are exact serialized symbol documents",
-  "count": 248,
+  "count": 250,
   "entries": [
     {
       "file": "mail-unread-outline-regular.svg",
@@ -2240,6 +2240,24 @@
       "size": 16,
       "aspect": null,
       "sha256": "7a30d20a02b75c8959f9dc755745e626133bcddf6447c3cc74c2cb00652b6f6b",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "chat-lines-outline-regular.svg",
+      "glyph": "chat-lines-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "e1bdda4ca7e1f8afb3ff6ddb8a82d8a32aa85b4763ba056c9bca524d751a0f36",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "chat-lines-outline-medium.svg",
+      "glyph": "chat-lines-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "c77b22036022785f2f325b27bf38427f792b6f788bad0de04ecbea7a4181f25b",
       "provenance": "exact oracle inline artwork asset"
     }
   ]

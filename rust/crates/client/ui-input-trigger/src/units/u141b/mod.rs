@@ -123,6 +123,8 @@ pub enum InputTriggerCandidateIcon {
     Folder,
     /// Session glyph.
     Session,
+    /// Product glyph asset named by the source, such as a slash command icon.
+    Glyph(&'static str),
 }
 
 /// One menu candidate. Pure display data — no behavior declaration.
