@@ -266,7 +266,7 @@ fn filter_tab(
             click(TaskManagerGesture::Status(filter), window, cx)
         });
     if active {
-        tab = tab.bg(p.alias_interactive_bg_hover);
+        tab = tab.bg(p.alias_border_l2);
     } else {
         tab = tab.hover(move |style| style.bg(p.alias_interactive_bg_hover));
     }
@@ -381,7 +381,9 @@ pub fn render_task_manager_list_with_search(
                                         .justify_center()
                                         .size(px(heading_style::CREATE_ICON_SEAT))
                                         .child(
-                                            icon("plus-outline").size(heading_style::CREATE_ICON),
+                                            icon("plus-outline")
+                                                .size(heading_style::CREATE_ICON)
+                                                .color(p.alias_label_primary_foreground),
                                         ),
                                 )
                                 .child(t.t0("new.action"))
