@@ -31,6 +31,8 @@ enum Part {
 pub(super) struct Toast {
     success: bool,
     parts: Vec<Part>,
+    hold_ms: u64,
+    seq: u64,
 }
 
 impl Hero {
@@ -45,6 +47,8 @@ impl Hero {
             Toast {
                 success: false,
                 parts: vec![Part::Text(text)],
+                hold_ms: HOLD_MS,
+                seq: 0,
             },
             HOLD_MS,
             window,
@@ -78,6 +82,8 @@ impl Hero {
             Toast {
                 success: true,
                 parts,
+                hold_ms: ARCHIVE_HOLD_MS,
+                seq: 0,
             },
             ARCHIVE_HOLD_MS,
             window,
@@ -87,13 +93,14 @@ impl Hero {
 
     fn present_toast(
         &mut self,
-        toast: Toast,
+        mut toast: Toast,
         hold_ms: u64,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.toast_seq += 1;
         let seq = self.toast_seq;
+        toast.seq = seq;
         self.toast = Some(toast);
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
@@ -164,7 +171,8 @@ impl Hero {
                     .right_0()
                     .flex()
                     .justify_center()
-                    .child(
+                    .child(super::motion::toast_motion(
+                        ("toast-motion", toast.seq as usize),
                         div()
                             .flex()
                             .items_center()
@@ -185,7 +193,8 @@ impl Hero {
                                 )
                             })
                             .child(line),
-                    ),
+                        toast.hold_ms,
+                    )),
             )
             .with_priority(4)
             .into_any_element(),

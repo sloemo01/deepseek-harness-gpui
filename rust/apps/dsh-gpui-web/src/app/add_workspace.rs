@@ -193,11 +193,12 @@ impl Hero {
                             cx.notify();
                         }),
                     )
-                    .child(
+                    .child(super::motion::modal_enter(
+                        "add-workspace-motion",
                         div()
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .child(dialog),
-                    ),
+                    )),
             )
             .with_priority(3)
             .into_any_element(),

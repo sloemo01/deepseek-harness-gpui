@@ -461,7 +461,7 @@ impl Hero {
                         MouseButton::Left,
                         cx.listener(|hero, _, _, cx| hero.close_rename(cx)),
                     )
-                    .child(card),
+                    .child(super::motion::modal_enter("rename-motion", card)),
             )
             .with_priority(3)
             .into_any_element(),
@@ -632,7 +632,7 @@ impl Hero {
                         gpui::anchored()
                             .position(gpui::point(position.x - px(12.0), position.y + px(16.0)))
                             .snap_to_window_with_margin(px(8.0))
-                            .child(menu),
+                            .child(super::motion::menu_enter("session-menu-motion", menu)),
                     ),
             )
             .with_priority(2)
@@ -774,7 +774,7 @@ impl Hero {
                         gpui::anchored()
                             .position(gpui::point(position.x - px(12.0), position.y + px(16.0)))
                             .snap_to_window_with_margin(px(8.0))
-                            .child(menu),
+                            .child(super::motion::menu_enter("workspace-menu-motion", menu)),
                     ),
             )
             .with_priority(2)

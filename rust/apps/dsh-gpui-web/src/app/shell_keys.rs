@@ -1,0 +1,99 @@
+//! Window-level fixed shortcuts the oracle web client binds: Escape twice to
+//! stop the running turn (`response.stop`), and Enter / Escape in the
+//! approval area (`approval.allow` / `approval.reject`).
+//!
+//! Keys are intercepted before the composer's own bindings. Any open menu,
+//! dialog or trigger menu keeps its own Escape and Enter handling.
+
+use gpui::{App, Context, KeystrokeEvent, Subscription, Window};
+
+use super::Hero;
+
+/// `shortcuts.stopSequenceMs` default: the second Escape must follow within
+/// this window.
+const STOP_SEQUENCE_MS: f64 = 500.0;
+
+/// Pending first Escape of a stop sequence.
+#[derive(Clone)]
+pub(super) struct StopPress {
+    session: String,
+    deadline: f64,
+}
+
+impl Hero {
+    /// Install the window keystroke interceptor; the returned subscription
+    /// lives as long as the hero.
+    pub(super) fn shell_keys(window: &mut Window, cx: &mut Context<Self>) -> Subscription {
+        let owner = cx.weak_entity();
+        let _ = window;
+        cx.intercept_keystrokes(
+            move |event: &KeystrokeEvent, window: &mut Window, cx: &mut App| {
+                let keystroke = &event.keystroke;
+                if keystroke.modifiers.modified() {
+                    return;
+                }
+                let key = keystroke.key.clone();
+                let _ = owner.update(cx, |hero, cx| {
+                    if hero.overlay_open() {
+                        return;
+                    }
+                    match key.as_str() {
+                        "enter" if hero.approval_pending() && hero.turn.draft.trim().is_empty() => {
+                            if hero.answer_first_approval(true, window, cx) {
+                                cx.stop_propagation();
+                            }
+                        }
+                        "escape" if hero.approval_pending() => {
+                            hero.stop_press = None;
+                            if hero.answer_first_approval(false, window, cx) {
+                                cx.stop_propagation();
+                            }
+                        }
+                        "escape" => hero.press_stop(window, cx),
+                        _ => hero.stop_press = None,
+                    }
+                });
+            },
+        )
+    }
+
+    /// Whether a menu, popover or dialog owns Escape and Enter.
+    fn overlay_open(&self) -> bool {
+        self.trigger.open()
+            || self.settings.open
+            || self.model_menu
+            || self.header_menu.is_some()
+            || self.sessions.menu.is_some()
+            || self.sessions.workspace_menu.is_some()
+            || self.sessions.view_menu
+            || self.sessions.rename.is_some()
+            || self.sessions.search.is_some()
+            || self.adding_workspace
+            || self.workspace_open
+    }
+
+    fn press_stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.turn.session.clone() else {
+            self.stop_press = None;
+            return;
+        };
+        if !self.turn_running() {
+            self.stop_press = None;
+            return;
+        }
+        let now = js_sys::Date::now();
+        match self.stop_press.take() {
+            Some(first) if first.session == session && now <= first.deadline => {
+                cx.stop_propagation();
+                self.cancel_turn(window, cx);
+            }
+            _ => {
+                cx.stop_propagation();
+                self.stop_press = Some(StopPress {
+                    session,
+                    deadline: now + STOP_SEQUENCE_MS,
+                });
+            }
+        }
+    }
+}
