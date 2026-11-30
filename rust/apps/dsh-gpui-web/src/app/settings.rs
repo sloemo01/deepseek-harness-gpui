@@ -558,7 +558,7 @@ impl Hero {
                     .flex()
                     .flex_col()
                     .rounded(px(24.0))
-                    .bg(p.alias_bg_base)
+                    .bg(p.alias_bg_layer_2)
                     .text_color(p.alias_label_primary)
                     .font_family(cx.theme().typography.text_family.clone())
                     .shadow_lg()
@@ -1410,7 +1410,7 @@ impl Hero {
             .overflow_y_scroll()
             .p(px(4.0))
             .rounded(px(16.0))
-            .bg(p.alias_bg_base)
+            .bg(super::more_menu::flattened_menu_fill(&p))
             .shadow_lg()
             .children(choices.into_iter().map(|choice| {
                 let selected = choice.value == current;
