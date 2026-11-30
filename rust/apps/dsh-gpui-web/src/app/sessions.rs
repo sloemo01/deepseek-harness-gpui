@@ -67,6 +67,27 @@ pub(super) struct Sessions {
     pub(super) view: ViewOptions,
     pub(super) view_menu: bool,
     pub(super) search: Option<super::sidebar_view::SessionSearch>,
+    /// Workspace whose group `…` menu is open, with its window anchor.
+    pub(super) workspace_menu: Option<(SharedString, gpui::Point<gpui::Pixels>)>,
+}
+
+/// `YYYY-MM-DD HH:MM` in local time, as the oracle hover card prints it.
+fn created_label(iso: &str) -> Option<String> {
+    if iso.is_empty() {
+        return None;
+    }
+    let date = js_sys::Date::new(&iso.into());
+    if date.get_time().is_nan() {
+        return None;
+    }
+    Some(format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}",
+        date.get_full_year(),
+        date.get_month() + 1,
+        date.get_date(),
+        date.get_hours(),
+        date.get_minutes()
+    ))
 }
 
 /// One `sessionStatus/follow` item.
@@ -99,6 +120,7 @@ impl Sessions {
                     archive: cx.t(ns::WORKSPACE, "menu.archiveSession"),
                     pin: cx.t(ns::WORKSPACE, "menu.pinSession"),
                     unpin: cx.t(ns::WORKSPACE, "menu.unpinSession"),
+                    new_session: cx.t(ns::WORKSPACE, "actions.newSession"),
                 }),
                 cx,
             );
@@ -126,6 +148,15 @@ impl Sessions {
             NavigationEvent::SetPinned { session, pinned } => {
                 hero.set_pinned(session.to_string(), *pinned, window, cx);
             }
+            NavigationEvent::WorkspaceMenu { workspace, position } => {
+                hero.sessions.workspace_menu = Some((workspace.clone(), *position));
+                cx.notify();
+            }
+            NavigationEvent::NewSessionIn(workspace) => {
+                hero.selected_workspace = Some(workspace.to_string());
+                hero.open_session(None, window, cx);
+                hero.sync_composer(window, cx);
+            }
             _ => {}
         })
         .detach();
@@ -144,6 +175,7 @@ impl Sessions {
             view: ViewOptions::load(),
             view_menu: false,
             search: None,
+            workspace_menu: None,
         }
     }
 }
@@ -360,6 +392,13 @@ impl Hero {
                     title: workspace.display_title(&localized_default).into(),
                     depth,
                     expanded,
+                    card: Some(SessionCard {
+                        path: Some(workspace.path.clone().into()),
+                        age: created_label(&workspace.created_at).map(|time| {
+                            cx.t(ns::WORKSPACE, "hover.created").replace("{time}", &time).into()
+                        }),
+                        status: None,
+                    }),
                     contains_current: members
                         .iter()
                         .any(|row| self.turn.session.as_deref() == Some(row.session_id.as_ref())),

@@ -134,7 +134,7 @@ impl Hero {
         let label = |key: &str| {
             div()
                 .px(px(8.0))
-                .pt(px(6.0))
+                .pt(px(4.0))
                 .pb(px(2.0))
                 .text_size(px(11.0))
                 .line_height(px(16.0))
@@ -143,7 +143,7 @@ impl Hero {
         };
         let separator = || {
             div()
-                .my(px(4.0))
+                .my(px(2.0))
                 .mx(px(8.0))
                 .h(px(1.0))
                 .bg(p.alias_border_l2)
@@ -454,7 +454,8 @@ impl Hero {
                     .flex_col()
                     .justify_center()
                     .h(px(48.0))
-                    .px(px(12.0))
+                    .pl(px(34.0))
+                    .pr(px(12.0))
                     .rounded(px(16.0))
                     .cursor_pointer()
                     .when(self.turn.session.as_deref() == Some(id.as_ref()), |row| {
@@ -466,15 +467,17 @@ impl Hero {
                     }))
                     .child(
                         div()
+                            .relative()
                             .flex()
                             .items_center()
-                            .gap(px(6.0))
                             .text_size(px(14.0))
                             .line_height(px(20.0))
                             .text_color(p.alias_label_primary)
                             .when(unread, |row| {
                                 row.child(
                                     div()
+                                        .absolute()
+                                        .left(px(-17.0))
                                         .size(px(6.0))
                                         .rounded_full()
                                         .bg(p.alias_state_success_primary),
