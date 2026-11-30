@@ -38,6 +38,7 @@ mod presets_section;
 mod sessions;
 mod shell;
 mod settings;
+mod trigger;
 
 use self::{composer::Turn, panels::Panels, sessions::Sessions, settings::Settings};
 use dsh_client_ui_conversation::units::u119c::InputBarEvent;
@@ -112,6 +113,7 @@ struct Hero {
     more_open: bool,
     presets_section: presets_section::PresetsSection,
     approvals: approval::Approvals,
+    trigger: trigger::Trigger,
     model_names: Rc<std::cell::RefCell<std::collections::HashMap<(String, String), SharedString>>>,
     model_providers: std::collections::HashSet<String>,
     model_catalog: Rc<std::cell::RefCell<Vec<chat::ModelOption>>>,
@@ -172,6 +174,7 @@ impl Hero {
                 InputBarEvent::DraftChanged(draft) => {
                     if this.turn.draft != *draft {
                         this.turn.draft.clone_from(draft);
+                        this.track_trigger(window, cx);
                         this.sync_composer(window, cx);
                     }
                 }
@@ -182,6 +185,8 @@ impl Hero {
                     cx,
                 ),
                 InputBarEvent::Stop => this.cancel_turn(window, cx),
+                InputBarEvent::ToggleCommandMenu => this.toggle_plus_menu(window, cx),
+                InputBarEvent::CommandMenuKey(key) => this.trigger_key(key, window, cx),
                 InputBarEvent::RequestWorkspace => {
                     this.workspace_open = !this.workspaces.is_empty();
                     this.sync_composer(window, cx);
@@ -296,6 +301,7 @@ impl Hero {
             more_open: false,
             presets_section: presets_section::PresetsSection::default(),
             approvals: approval::Approvals::default(),
+            trigger: trigger::Trigger::new(cx),
             model_names: Rc::default(),
             model_providers: std::collections::HashSet::new(),
             model_catalog: Rc::default(),

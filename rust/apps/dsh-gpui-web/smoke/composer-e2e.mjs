@@ -250,6 +250,29 @@ try {
   for (const sample of samples.slice(3)) {
     assert.equal(sample.linearMemoryBytes, samples[2].linearMemoryBytes, "WASM linear memory grew after turn 3");
   }
+  // Composer trigger menu: `/` lists the Host commands plus the client File
+  // and Model rows, a query filters it, Escape dismisses it, Enter on a command
+  // with input claims it, and a claimed argument-free command runs through
+  // commands/execute instead of session/prompt.
+  await page.mouse.click(780, 680);
+  await page.keyboard.type("/");
+  await waitFor(() => JSON.parse(window.dshGpui.report()).triggerRows >= 8);
+  const menuSample = await report();
+  await page.keyboard.type("comp");
+  await waitFor(() => JSON.parse(window.dshGpui.report()).triggerRows === 1);
+  await page.keyboard.press("Escape");
+  await waitFor(() => JSON.parse(window.dshGpui.report()).triggerRows === 0);
+  await page.keyboard.press("Backspace");
+  await waitFor(() => JSON.parse(window.dshGpui.report()).triggerRows === 1);
+  const execute = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/commands/execute");
+  await page.keyboard.press("Enter");
+  const executed = (await execute).postDataJSON().payload.args;
+  assert.equal(executed.line, "/compact");
+  assert.equal(executed.agentId, (await prompt).postDataJSON().payload.args.request.sessionId);
+  await waitFor(() => {
+    const { triggerRows, draftBytes } = JSON.parse(window.dshGpui.report());
+    return triggerRows === 0 && draftBytes === 0;
+  });
   let reopenedSession;
   if (args.sessions === "true") {
     // The sidebar refreshes the Host session list after each completed turn.
@@ -333,6 +356,7 @@ try {
     streaming,
     after,
     reopenedSession,
+    menuSample,
     filesSample,
     previewSample,
     settingsSample,
