@@ -183,6 +183,11 @@ impl Hero {
         cx.notify();
     }
 
+    /// Whether the open session's turn is still running.
+    pub(super) fn turn_running(&self) -> bool {
+        self.turn.wait_for_end
+    }
+
     pub(super) fn sync_composer(&self, window: &Window, cx: &mut Context<Self>) {
         let mut props = Self::composer_props(column_width(window), cx);
         props.facts.draft.clone_from(&self.turn.draft);

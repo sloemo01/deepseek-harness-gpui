@@ -1359,7 +1359,7 @@ pub(super) fn model_chip(
                     gpui::anchored()
                         .anchor(gpui::Corner::BottomRight)
                         .snap_to_window_with_margin(px(8.0))
-                        .child(div().mb(px(8.0)).child(menu)),
+                        .child(div().mb(px(8.0)).child(super::motion::menu_enter("model-menu-motion", menu))),
                 )
                 .with_priority(2),
             ),

@@ -357,7 +357,7 @@ impl Hero {
                             .anchor(corner)
                             .position(position)
                             .snap_to_window_with_margin(px(8.0))
-                            .child(body),
+                            .child(super::motion::menu_enter("header-menu-motion", body)),
                     ),
             )
             .with_priority(2)

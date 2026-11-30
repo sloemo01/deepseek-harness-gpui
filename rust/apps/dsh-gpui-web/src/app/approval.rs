@@ -8,8 +8,8 @@ use dsh_client_ui_core::interaction::{
 };
 use dsh_ui_prelude::{ActiveTheme, Localize};
 use gpui::{
-    Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
-    prelude::*, px,
+    Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*,
+    px,
 };
 use serde_json::{Value, json};
 
@@ -70,12 +70,44 @@ impl Hero {
                 false
             }
             Ok(RemoteEventDownlink::Cancel { event_id }) => {
-                self.approvals.pending.retain(|row| row.event_id != event_id);
+                self.approvals
+                    .pending
+                    .retain(|row| row.event_id != event_id);
                 cx.notify();
                 false
             }
             _ => false,
         }
+    }
+
+    pub(super) fn approval_pending(&self) -> bool {
+        self.approvals.pending.iter().any(|row| !row.answered)
+    }
+
+    /// Answer the oldest unanswered approval from the approval-area keys:
+    /// Enter allows once, Escape rejects. Returns whether one was answered.
+    pub(super) fn answer_first_approval(
+        &mut self,
+        allow: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(event_id) = self
+            .approvals
+            .pending
+            .iter()
+            .find(|row| !row.answered)
+            .map(|row| row.event_id.clone())
+        else {
+            return false;
+        };
+        let decision = if allow {
+            ApprovalDecision::AllowedOnce
+        } else {
+            ApprovalDecision::Rejected
+        };
+        self.answer_approval(event_id, decision, window, cx);
+        true
     }
 
     fn answer_approval(
@@ -103,11 +135,17 @@ impl Hero {
             let result = transport::unary::<Value>("$events/result", args).await;
             let _ = this.update(cx, |this, cx| {
                 match result {
-                    Ok(_) => this.approvals.pending.retain(|row| row.event_id != event_id),
+                    Ok(_) => this
+                        .approvals
+                        .pending
+                        .retain(|row| row.event_id != event_id),
                     Err(error) => {
                         log::warn!("{error}");
-                        if let Some(row) =
-                            this.approvals.pending.iter_mut().find(|row| row.event_id == event_id)
+                        if let Some(row) = this
+                            .approvals
+                            .pending
+                            .iter_mut()
+                            .find(|row| row.event_id == event_id)
                         {
                             row.answered = false;
                         }
@@ -122,7 +160,11 @@ impl Hero {
     /// The oracle approval card for the current Session's oldest prompt.
     pub(super) fn approval_card(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         crate::diagnostics::set_pending_approvals(
-            self.approvals.pending.iter().filter(|row| !row.answered).count(),
+            self.approvals
+                .pending
+                .iter()
+                .filter(|row| !row.answered)
+                .count(),
         );
         let session = self.turn.session.as_deref()?;
         let row = self
@@ -154,9 +196,7 @@ impl Hero {
                 .when(answered, |button| button.opacity(0.5))
                 .map(|button| {
                     if primary {
-                        button
-                            .bg(p.alias_label_primary)
-                            .text_color(p.alias_bg_base)
+                        button.bg(p.alias_label_primary).text_color(p.alias_bg_base)
                     } else {
                         button
                             .border_1()
@@ -189,7 +229,12 @@ impl Hero {
                         .bg(p.alias_state_warn_tertiary)
                         .text_size(px(13.0))
                         .text_color(p.alias_state_warn_primary)
-                        .child(div().size(px(6.0)).rounded_full().bg(p.alias_state_warn_primary))
+                        .child(
+                            div()
+                                .size(px(6.0))
+                                .rounded_full()
+                                .bg(p.alias_state_warn_primary),
+                        )
                         .child(cx.t("approval", "waiting")),
                 )
                 .child(
@@ -221,26 +266,30 @@ impl Hero {
                         .justify_end()
                         .gap(px(8.0))
                         .p(px(16.0))
-                        .child(button("approval-reject", cx.t("approval", "reject"), false).on_click(
-                            cx.listener(move |hero, _, window, cx| {
-                                hero.answer_approval(
-                                    reject_id.clone(),
-                                    ApprovalDecision::Rejected,
-                                    window,
-                                    cx,
-                                )
-                            }),
-                        ))
-                        .child(button("approval-allow", cx.t("approval", "allowOnce"), true).on_click(
-                            cx.listener(move |hero, _, window, cx| {
-                                hero.answer_approval(
-                                    allow_id.clone(),
-                                    ApprovalDecision::AllowedOnce,
-                                    window,
-                                    cx,
-                                )
-                            }),
-                        )),
+                        .child(
+                            button("approval-reject", cx.t("approval", "reject"), false).on_click(
+                                cx.listener(move |hero, _, window, cx| {
+                                    hero.answer_approval(
+                                        reject_id.clone(),
+                                        ApprovalDecision::Rejected,
+                                        window,
+                                        cx,
+                                    )
+                                }),
+                            ),
+                        )
+                        .child(
+                            button("approval-allow", cx.t("approval", "allowOnce"), true).on_click(
+                                cx.listener(move |hero, _, window, cx| {
+                                    hero.answer_approval(
+                                        allow_id.clone(),
+                                        ApprovalDecision::AllowedOnce,
+                                        window,
+                                        cx,
+                                    )
+                                }),
+                            ),
+                        ),
                 ),
         )
     }

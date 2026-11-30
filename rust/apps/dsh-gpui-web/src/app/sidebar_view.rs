@@ -272,7 +272,7 @@ impl Hero {
                         gpui::anchored()
                             .position(gpui::point(px(12.0), px(268.0)))
                             .snap_to_window_with_margin(px(8.0))
-                            .child(menu),
+                            .child(super::motion::menu_enter("view-menu-motion", menu)),
                     ),
             )
             .with_priority(2)

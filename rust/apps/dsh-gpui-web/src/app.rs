@@ -30,6 +30,7 @@ use crate::transport::{self, Mux};
 
 mod activity;
 mod add_workspace;
+mod motion;
 mod header_menus;
 mod approval;
 mod chat;
@@ -40,6 +41,7 @@ mod presets_section;
 mod sessions;
 mod session_menu;
 mod shell;
+mod shell_keys;
 mod settings;
 mod sidebar_view;
 mod toast;
@@ -142,6 +144,9 @@ struct Hero {
     header_menu: Option<header_menus::HeaderMenu>,
     toast: Option<toast::Toast>,
     toast_seq: u64,
+    /// First Escape of a pending double-Escape stop.
+    stop_press: Option<shell_keys::StopPress>,
+    _shell_keys: gpui::Subscription,
     model_names: Rc<std::cell::RefCell<std::collections::HashMap<(String, String), SharedString>>>,
     model_providers: std::collections::HashSet<String>,
     model_catalog: Rc<std::cell::RefCell<Vec<chat::ModelOption>>>,
@@ -320,6 +325,7 @@ impl Hero {
         };
         cx.defer_in(window, |this, window, cx| this.refresh_sessions(window, cx));
         let directory = Self::directory_dialog(window, cx);
+        let shell_keys = Self::shell_keys(window, cx);
         Self {
             composer,
             turn: Turn::new(),
@@ -342,6 +348,8 @@ impl Hero {
             header_menu: None,
             toast: None,
             toast_seq: 0,
+            stop_press: None,
+            _shell_keys: shell_keys,
             model_names: Rc::default(),
             model_providers: std::collections::HashSet::new(),
             model_catalog: Rc::default(),
@@ -622,7 +630,13 @@ impl Render for Hero {
             .children(self.header_popover(window, cx))
             .children(self.toast_overlay(cx))
             .when(self.settings.open, |shell| {
-                shell.child(gpui::deferred(self.settings_modal(window, cx)).with_priority(2))
+                shell.child(
+                    gpui::deferred(motion::modal_enter(
+                        "settings-motion",
+                        div().absolute().inset_0().child(self.settings_modal(window, cx)),
+                    ))
+                    .with_priority(2),
+                )
             })
             .into_any_element()
     }
