@@ -148,18 +148,18 @@ async function run(side) {
     await shot("footer-menu");
   });
   await step("settings", async () => {
-    await click(100, 652);
-    await page.waitForTimeout(1500);
-    await shot("settings-general");
-    const navY = gpui ? [178, 222, 266, 310] : [152, 196, 240, 284];
-    const names = ["models", "plugins", "presets", "remote"];
-    for (let i = 0; i < names.length; i++) {
-      await click(300, navY[i]);
-      await page.waitForTimeout(800);
-      await shot(`settings-${names[i]}`);
+    const sections = ["general", "models", "plugins", "presets", "remote"];
+    const navY = gpui ? [134, 178, 222, 266, 310] : [108, 152, 196, 240, 284];
+    for (let i = 0; i < sections.length; i++) {
+      await click(60, 774);
+      await click(100, 652);
+      await page.waitForTimeout(1500);
+      if (i > 0) { await click(300, navY[i]); await page.waitForTimeout(1200); }
+      await shot(`settings-${sections[i]}`);
+      await closeMenus();
+      await page.waitForTimeout(500);
+      if (side === "oracle" && i > 0 && (await page.getByText("Settings", { exact: true }).count())) await closeMenus();
     }
-    await closeMenus();
-    await page.waitForTimeout(500);
   });
   await step("plugins", async () => {
     await click(140, 138);

@@ -122,3 +122,65 @@ Identical: hero logo, title, "Preview" pill, chip row (`302–329`, `363–378`)
 | 5 | Active-row fill | `#eceef0` light / `#2c2c2d` dark | `#eceef0` light / `#2d2d2e` dark | ≤1 level | None |
 | 6 | Zero-session refresh | n/a | Workspace created after load listed only once a session exists (`late-empty/`) | see Home #1 | High |
 | 7 | Workspace created after load, sessions present | Listed within 3 s, at top | Listed within 3 s, in third position | listed ✓ | None (works) |
+
+## Screen 3: Add-workspace dialog ("Select Workspace Directory"), light and dark
+
+`compare/{light,dark}/{oracle,gpui}-add-workspace.png`. Both open from the Workspaces "Add workspace" icon; dialog frame is the same 300–980 × 150–650.
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Dialog surface in dark mode | `#2c2c2e` (raised surface) | `#151517` (same as page background; no elevation) | ΔL ≈ 23 | High (dark only) |
+| 2 | Scrim colour in dark mode | `#0d0d0e` over sidebar, `#161617` over main | `#151515` over sidebar, `#212123` over main | lighter scrim in GPUI, sidebar 8 levels | Medium |
+| 3 | Title and breadcrumb vertical position | Title ink y 176–192, breadcrumb "Home" y 209–219 | Title y 171–187, "Home" y 209–220 | title −5 | Low |
+| 4 | Breadcrumb "Home" x | 325–360 | 331–366 | +6 | Low |
+| 5 | Header separator under breadcrumb | y 234, `#e0e0e0` light / `#4d4d4f` dark | y 235, `#f0f0f0` light / `#28282a` dark | +1 px, much fainter (ΔL 16 light, 37 dark) | Medium |
+| 6 | "New folder" button | 325–445 × 599–633 (120×34) | 324–428 × 603–631 (104×28) | −16 wide, −6 tall | Medium |
+| 7 | "Show hidden files" label | x 455–564 | x 442–551 | −13 | Low |
+| 8 | Cancel / Open buttons | Cancel 801–875 (74), Open 884–956 (72), y 598–634 | Cancel 809–882 (73), Open 890–956 (66), y 599–635 | Open −6 wide | Low |
+| 9 | Footer separator above buttons | y 581, 1 px | y 582–583 (fainter) | +1 | Low |
+
+## Screen 4: Session row hover and row menu, light and dark
+
+`compare/{light,dark}/{oracle,gpui}-row-hover.png`, `...-row-menu.png`. Both show "…", Archive and Pin buttons on the hovered session row.
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Hover tooltip card | None | Dark tooltip card (title, path, "now ago", "Idle") opens beside the row at x≈1158–1338/.742 ≈ 280–520 and stays open while the row menu is shown; it covers the transcript and the menu | extra 180×110 px overlay | High |
+| 2 | Row title behaviour with buttons visible | Title fades/clips from the left ("e answer from the k") | Title hard-clipped at the right ("Here is the answe") before the buttons | text differs ~12 px | Medium |
+| 3 | "More" tooltip on the ellipsis button | None | "More" label above the button | extra overlay | Low |
+| 4 | Menu position | Menu left edge x 186, top y ≈ 380 (below the row) | Left edge x 183, top y ≈ 330 (next to it) | −3 x, −6 y (follows the sidebar offset) | Low |
+| 5 | Menu items | Pin session, Rename, Mark as unread, Fork session, Copy Session ID, Archive session | Same six items, same order, 34 px pitch | none | None |
+| 6 | Menu surface colour | `#fbfdfd` light / `#28282d` dark | `#ffffff` light / `#151517` dark (same as page: the menu has no raised fill in dark) | ΔL 4 light, 19 dark | High (dark) |
+| 7 | Row fill | `#eceef0` / `#2c2c2d` | `#eceef0` / `#2d2d2e` | ≤1 level | None |
+
+Note: clicking x=228 on the row (my first attempt) hit **Archive** in GPUI and archived the session immediately; the oracle row has the same button at x≈223, so this is the same hit target, not a difference.
+
+## Screen 5: Finished chat turn, light and dark
+
+`compare/{light,dark}/{oracle,gpui}-chat-turn.png`. Same mock reply on both sides; transcript text rows start at identical y (107, 190, 235, 275, 299, 340).
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Composer position and height | Frame 669–771, placeholder ink 688–702, toolbar chips 739–754 | Frame ≈ 666–767, placeholder ≈ 684–698, chips 735–749 | −3 to −5 y | Medium |
+| 2 | Composer edge treatment | Hairline `#efefef` light / `#222224` dark on the top edge, tight shadow | No hairline; shadow reaches 30 px higher and is darker (`#f8f8f8` vs `#fcfcfc` at y 664) | ≈ 1–2 levels | Low |
+| 3 | Focus caret in composer | No caret (not focused) | Text caret drawn at the left of the placeholder after the turn | 1×16 px | Low |
+| 4 | Status footer ("1 turns 1 steps · tok/s", "192 tok · Cache hit 0%", "0%") | y 778–790, three groups spread over ≈ 435 px with wide gaps | y 774–788, groups packed into ≈ 390 px with " · " separators | −4 y, ≈ −45 px width | Medium |
+| 5 | Header title | Truncates with ellipsis "Here is the answer from the ke…", ink 309–524 | Clips the full title at the mode pill without an ellipsis, ink 309–536 | +12 | Medium |
+| 6 | Header tab row y | "Chat"/"Trajectory" ink 53–66 | 56–69 | +3 | Medium |
+| 7 | Tab underline | Blue `#4176e6` light / `#7aaaff` dark at y 74–75 (2 px, on the divider) | Same colours, y 73–74 plus grey `#e0e0e0`/`#3a3a3c` row at 75 | −1 y | Low |
+| 8 | Overflow "…" next to tabs | x 458–469 | x 464–474 | +5/+6 | Low |
+| 9 | Header icon x | 1176, 1213, 1248 | 1173, 1211, 1248 | −3, −2, 0 | Low |
+| 10 | Transcript column x | right edge of bubble 1100 | 1102 | +2 | Low |
+| 11 | Workspace list in the sidebar | See Screen 2 | See Screen 2 | | |
+| 12 | User bubble / body colours | `#edf3fe` / `#2c2c2e` | same | 0 | None |
+
+## Screen 6: Header "…" menu, light and dark
+
+`compare/{light,dark}/{oracle,gpui}-header-menu.png`.
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Menu surface in dark | `#2a2a2f` / `#26262b` | `#151517` (page colour) | ΔL 21 | High (dark) |
+| 2 | Menu surface in light | `#fafcfd` | `#ffffff` | ΔL 3 | Low |
+| 3 | Row positions | Copy 58–72, Download 92–106, Feedback 133–145, bottom edge 160 | 58–71, 92–105, 131–143, bottom edge 158 | Feedback −2, edge −2 | Low |
+| 4 | Text extent | x 1086–1255 | x 1087–1257 | +1/+2 | None |

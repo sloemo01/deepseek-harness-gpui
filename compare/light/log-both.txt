@@ -1,5 +1,7 @@
 [oracle] shot home
 [oracle] shot add-workspace
+[oracle] shot late-workspace-empty
+[oracle] late0 listed: true
 [oracle] shot home-typed
 [oracle] shot chat-turn
 [oracle] shot sidebar-sessions
@@ -24,6 +26,8 @@
 [oracle] late workspace listed after 3s: true
 [gpui] shot home
 [gpui] shot add-workspace
+[gpui] shot late-workspace-empty
+[gpui] report {"linearMemoryBytes":21168128,"frames":31,"drawCalls":11,"uploadedBytes":25432,"gpuBufferBytes":24576,"gpuAtlasTextureBytes":1048576,"gpuPathTargetBytes":0,"scratchCapacityBytes":5608,"atlasTextures":[1,0],"atlasTiles":224,"atlasEvictedTiles":0,"backendReady":true,"presetsLoaded":true,"workspacesLoaded":true,"draftBytes":0,"assistantBytes":0,"completedTurns":0,"sessionRows":0,"pendin
 [gpui] shot home-typed
 [gpui] shot chat-turn
 [gpui] shot sidebar-sessions
