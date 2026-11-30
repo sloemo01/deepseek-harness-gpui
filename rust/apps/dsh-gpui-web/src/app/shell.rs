@@ -20,8 +20,6 @@ use super::Hero;
 pub(super) const SIDEBAR_WIDTH: f32 = 280.0;
 /// Collapsed rail width: `RAIL_BUTTON` plus both rail paddings.
 pub(super) const RAIL_WIDTH: f32 = sb::RAIL_BUTTON + 2.0 * sb::RAIL_PADDING_X;
-/// Oracle navigation row height (`Plugins` to `Automation tasks` pitch).
-const NAV_ROW_HEIGHT: f32 = 34.0;
 /// Oracle gap between the New Session button and the first navigation row.
 const NAV_MARGIN_TOP: f32 = 17.0;
 /// Oracle gap between the last navigation row and the Workspaces header.
@@ -47,6 +45,7 @@ impl Hero {
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.workspace_open = false;
         self.more_open = false;
+        self.pages.account_menu = false;
         self.settings.open = true;
         crate::diagnostics::set_settings_open(true);
         self.settings.focus.focus(window);
@@ -156,13 +155,9 @@ impl Hero {
             .child(self.new_session_button(cx))
             .child(
                 div()
-                    .flex()
-                    .flex_col()
                     .mt(px(NAV_MARGIN_TOP))
                     .px(px(sb::PAINT_INSET))
-                    .child(nav_row("nav-plugins", "plugin-pinwheel-outline", cx.t("pluginManager", "panel"), cx))
-                    .child(nav_row("nav-schedules", "clock-outline", cx.t("schedule.manager", "panel"), cx))
-                    .child(nav_row("nav-more", "apps-add-outline", cx.t(ns::SIDEBAR, "panels.more"), cx)),
+                    .child(self.panel_list(cx)),
             )
             .child(self.workspace_section(cx))
             .child(self.sidebar_footer(cx))
@@ -222,12 +217,7 @@ impl Hero {
                     .child(icon("new-chat-outline").size(18.0).color(p.alias_label_primary)),
             )
             .child(div().flex_1())
-            .child(
-                icon_button("more-rail", "ellipsis-outline", 18.0, cx)
-                    .track_focus(&self.settings.opener)
-                    .size(px(sb::RAIL_BUTTON))
-                    .on_click(cx.listener(|hero, _, window, cx| hero.open_settings(window, cx))),
-            )
+            .child(self.account_launcher(false, cx))
     }
 
     fn sidebar_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -351,46 +341,6 @@ impl Hero {
     }
 
     fn sidebar_footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = cx.theme().palette;
-        div()
-            .id("sidebar-more")
-            .track_focus(&self.settings.opener)
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(8.0))
-            .h(px(32.0))
-            .mx(px(sb::PAINT_INSET))
-            .mb(px(4.0))
-            .px(px(8.0))
-            .rounded(px(radius::MD))
-            .cursor_pointer()
-            .line_height(px(20.0))
-            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-            .on_click(cx.listener(|hero, _, window, cx| hero.open_settings(window, cx)))
-            .child(icon("ellipsis-outline").size(16.0).color(p.alias_label_secondary))
-            .child(cx.t(ns::COMMON, "more"))
+        self.account_launcher(true, cx)
     }
-}
-
-fn nav_row(
-    id: &'static str,
-    glyph: &'static str,
-    label: SharedString,
-    cx: &Context<Hero>,
-) -> impl IntoElement {
-    let p = cx.theme().palette;
-    div()
-        .id(id)
-        .flex()
-        .items_center()
-        .gap(px(8.0))
-        .h(px(NAV_ROW_HEIGHT))
-        .px(px(7.0))
-        .rounded(px(radius::MD))
-        .cursor_pointer()
-        .line_height(px(22.0))
-        .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-        .child(icon(glyph).size(16.0).color(p.alias_label_primary))
-        .child(truncated(label))
 }

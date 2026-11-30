@@ -222,7 +222,8 @@ impl Hero {
             "copy" => self.copy_markdown(window, cx),
             "download" => self.download_session_log(window, cx),
             "feedback" => self.claim_feedback(window, cx),
-            "plugins" => self.open_settings(window, cx),
+            "plugins" => self.open_panel(super::pages::Panel::Plugins, window, cx),
+            "create-plugin" => self.create_plugin("createPrompt.conversation", window, cx),
             _ => {}
         }
         cx.notify();
@@ -358,7 +359,7 @@ impl Hero {
                         cx.t("entryCustomization", "install"),
                     ))
                     .child(item(
-                        "plugins",
+                        "create-plugin",
                         "plus-outline",
                         cx.t("entryCustomization", "create"),
                     )),

@@ -32,8 +32,12 @@ mod activity;
 mod add_workspace;
 mod header_menus;
 mod approval;
+mod automation_page;
 mod chat;
 mod md;
+mod more_menu;
+mod pages;
+mod plugins_page;
 mod composer;
 mod panels;
 mod presets_section;
@@ -139,6 +143,8 @@ struct Hero {
     /// Open Trajectory tab state; `None` shows the Chat tab.
     trajectory: Option<trajectory::Trajectory>,
     header_menu: Option<header_menus::HeaderMenu>,
+    /// Global panels the sidebar selects, and the sidebar's More menus.
+    pages: pages::Pages,
     toast: Option<SharedString>,
     toast_seq: u64,
     model_names: Rc<std::cell::RefCell<std::collections::HashMap<(String, String), SharedString>>>,
@@ -292,11 +298,13 @@ impl Hero {
                                 crate::diagnostics::mark_backend_ready();
                                 this.load_settings(window, cx);
                             }
-                            Some("event")
+                            Some("event") => {
                                 if value.get("event").and_then(Value::as_str)
-                                    == Some("plugin-manager/changed") =>
-                            {
-                                this.load_presets(window, cx);
+                                    == Some("plugin-manager/changed")
+                                {
+                                    this.load_presets(window, cx);
+                                }
+                                this.forward_page_event(&value, cx);
                             }
                             _ => {}
                         },
@@ -339,6 +347,7 @@ impl Hero {
             adding_workspace: false,
             trajectory: None,
             header_menu: None,
+            pages: pages::Pages::default(),
             toast: None,
             toast_seq: 0,
             model_names: Rc::default(),
@@ -593,7 +602,9 @@ impl Render for Hero {
             return crate::text_fixture::screen(crate::diagnostics::TEXT_PAGE.get())
                 .into_any_element();
         }
-        let body = if self.turn.has_rows() {
+        let body = if let Some(page) = self.panel_body(cx) {
+            page
+        } else if self.turn.has_rows() {
             self.conversation(window, cx).into_any_element()
         } else {
             self.home(window, cx).into_any_element()
@@ -762,6 +773,7 @@ pub fn start() {
             });
             cx.open_window(WindowOptions::default(), |window, cx| {
                 crate::diagnostics::install_global_hook(window.to_async(cx));
+                pages::install_pages_hook();
                 cx.new(|cx| Hero::new(window, cx))
             })
             .expect("opening the browser window failed");

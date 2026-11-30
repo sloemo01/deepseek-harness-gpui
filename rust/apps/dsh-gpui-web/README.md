@@ -173,3 +173,9 @@ node apps/dsh-gpui-web/smoke/composer-e2e.mjs --sessions true --workspaces true 
 ```
 
 The Linux panel test opened a directory and a 40-byte text preview. The settled transcript, Files and Preview samples each measured 21,233,664 bytes of WASM linear memory, 532,480 bytes of GPU buffers, 1,048,576 bytes of atlas textures and 3,088 bytes of renderer scratch capacity.
+
+## Global panels
+
+The sidebar's Plugins and Automation tasks rows open full-page panels (`src/app/pages.rs`) in the main column; opening a Session returns to the conversation. The Plugins page (`src/app/plugins_page.rs`) runs the shared plugin-manager reducer and page over `pluginManager/*`, `pluginInventory/list`, `settings/describe` and `settings/mutate`. The Automation tasks page (`src/app/automation_page.rs`) reads `schedule/catalog` and writes `schedule/create`, `schedule/edit`, `schedule/run`, `schedule/deleteInactive` and `schedule/history`. `window.dshGpui.pages()` reports the active panel, package and task counts, and open menu rows.
+
+Known gaps: the Rust host serves no `pluginRegistryProbe/fastest`, so the install dialog's registry probe fails over to its default. The automation task editor's title and prompt are static text, not editable inputs, and its frequency, zone and date pickers emit no popovers. The footer menu's Sign in opens Settings instead of the oracle sign-in dialog.
