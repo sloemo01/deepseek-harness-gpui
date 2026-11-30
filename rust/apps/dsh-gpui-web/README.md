@@ -125,17 +125,28 @@ The keyless test defaults to ten turns in the same session. Use `--turns 40` for
 
 The transcript renders through GPUI's variable-height `ListState` with 512 pixels of overdraw, so only rows near the viewport are laid out and painted. A changed row is re-measured. The scroll anchor keeps its offset when its row survives the change.
 
-On Linux headless Chromium 158 with SwiftShader, 40-turn runs retained 292,200 bytes of assistant text in both themes. Each theme reached its allocator high-water mark by the first settled sample and held it through turn 40:
+On Linux headless Chromium 158 with SwiftShader, 40-turn runs retained 292,200 bytes of assistant text in both themes. Each theme reached its allocator high-water mark by turn 2 and held it through turn 40:
 
 | Measure | Light (bytes) | Dark (bytes) |
 | --- | ---: | ---: |
-| WASM linear memory before the first turn | 16,908,288 | 16,908,288 |
-| WASM linear memory, turns 1 to 40 | 23,396,352 | 22,413,312 |
-| GPU instance buffers at turn 40 | 536,576 | 536,576 |
+| WASM linear memory before the first turn | 18,022,400 | 18,022,400 |
+| WASM linear memory after turn 1 | 21,495,808 | 21,037,056 |
+| WASM linear memory, turns 2 to 40 | 22,216,704 | 21,757,952 |
+| GPU instance buffers at turn 40 | 532,480 | 536,576 |
 | GPU atlas textures at turn 40 | 1,048,576 | 1,048,576 |
-| Renderer scratch capacity at turn 40 | 3,088 | 3,088 |
+| Renderer scratch capacity at turn 40 | 5,608 | 5,608 |
+
+Two allocation patterns used to break this gate intermittently. GPUI's `#[stacksafe]` layout recursion allocated a 2 MiB stack segment per outermost call on wasm32, and the scene's stable sorts allocated a scratch buffer of half of each primitive list every frame. Small long-lived allocations landed in the freed blocks, so a later request needed new linear memory: 2,162,688 bytes at an unpredictable turn, or 327,680 bytes at turn 24 of one dark run. The client allocator now keeps one freed stack segment for reuse, and the web scene sorts in place.
 
 The same dark run against the previous eager transcript render failed the gate: linear memory was 22,282,240 bytes at turn 2 and reached 24,444,928 bytes at turn 33, because every frame laid out every retained row.
+
+### Composer menus
+
+In a session, typing `/` opens the oracle command menu above the composer. Add lists File, Goal, Plan and Feedback; Commands lists Compact, Permission, Model and Export; Skills lists the Host skill catalog. The Host rows come from `commands/list` and `skills/list`; File and Model are client rows. A query filters the rows, arrow keys and Enter pick, and Escape dismisses the menu until the draft changes. A command with input, such as `/goal`, is claimed as a link-colored token with its argument hint as inline ghost text; Enter then sends the line through `commands/execute`. An argument-free command runs immediately. A skill inserts `/name `. The `+` button opens the same menu without skills.
+
+Typing `@` lists one workspace directory through `workspaceFiles/list`, folders first, followed by the other listed sessions. Tab or the row chevron drills into a folder, and the header crumbs walk back up. A file or folder inserts an `@path` mention and a session inserts a canonical `@[title](dsh-session:…)` mention. The Rust Host exports neither `fileReferences/list` nor `sessionReferenceResolver/candidates`, so the client filters the directory listing and the session list itself.
+
+The keyless test types `/`, checks that at least eight rows open, filters to Compact, dismisses with Escape, reopens, and runs `/compact` through `commands/execute`.
 
 ### Session sidebar
 
