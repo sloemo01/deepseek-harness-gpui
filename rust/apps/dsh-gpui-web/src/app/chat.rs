@@ -19,8 +19,8 @@ use dsh_ui_prelude::{
     metrics::conversation as conv,
 };
 use gpui::{
-    AnimationExt, AnyElement, App, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled,
-    WeakEntity, div, prelude::*, px,
+    AnimationExt, AnyElement, App, ClickEvent, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled,
+    WeakEntity, Window, div, prelude::*, px,
 };
 use serde::Deserialize;
 
