@@ -176,7 +176,7 @@ The Linux panel test opened a directory and a 40-byte text preview. The settled 
 
 ### Known gaps against the oracle
 
-- The approval, question, plan review, todo, goal, plan chip and feedback cards are implemented from the oracle source but have not been compared against live oracle screenshots, and `composer-e2e.mjs` has no counters for them.
-- The edited-files card matches the oracle layout and four-row fold, but clicking it does not yet open the diff in the right sidebar (`workspaceChanges/diff`), and it has no hover preview.
-- The "View full plan" sidebar link is not implemented.
-- The `--turns 3` and `--turns 40` light and dark smoke gates were not re-run after the card changes. `cargo check -p dsh-gpui` and `cargo check -p dsh-gpui-web` pass.
+- The approval, question, plan review, todo, goal, plan chip and feedback cards follow the oracle source but have not been compared against live oracle screenshots. `composer-e2e.mjs` only asserts that the `cards` counters stay idle after a plain turn.
+- Clicking the edited-files card or a file row opens that file's turn diff (`workspaceChanges/diff`) in the right sidebar as plain `+`/`-` lines. There is no split view and no hover preview. The diff and plan tabs are not exercised by the smoke.
+- "View full plan" opens the plan Markdown in a sidebar tab.
+- `composer-e2e.mjs --turns 3` and `--turns 40` (light and dark) pass. One earlier dark run failed the linear-memory growth check and three reruns passed, so that gate is intermittently flaky.
