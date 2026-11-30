@@ -171,7 +171,13 @@ impl Hero {
                         this.sync_composer(window, cx);
                     }
                 }
-                InputBarEvent::Submit { draft, .. } => this.submit(draft, window, cx),
+                InputBarEvent::Submit { draft, mode, .. } => this.submit(
+                    draft,
+                    *mode == dsh_client_ui_core::composer::InputSubmitMode::Steer,
+                    window,
+                    cx,
+                ),
+                InputBarEvent::Stop => this.cancel_turn(window, cx),
                 InputBarEvent::RequestWorkspace => {
                     this.workspace_open = !this.workspaces.is_empty();
                     this.sync_composer(window, cx);
@@ -539,7 +545,7 @@ impl Render for Hero {
             .child(main)
             .children(right)
             .when(self.settings.open, |shell| {
-                shell.child(gpui::deferred(self.settings_modal(cx)).with_priority(2))
+                shell.child(gpui::deferred(self.settings_modal(window, cx)).with_priority(2))
             })
             .into_any_element()
     }

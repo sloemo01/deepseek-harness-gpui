@@ -26,6 +26,42 @@ use serde::Deserialize;
 
 use super::Hero;
 use super::activity::{self, Activity, Step, StepKind, Tense};
+use dsh_client_ui_settings_general::units::u158b::general_controls::TranscriptViewMode;
+
+/// Conversation-facing General settings.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) struct ChatPrefs {
+    pub(super) detail: TranscriptViewMode,
+    /// Keep the newest finished turn open until the next message.
+    pub(super) collapse_on_next_input: bool,
+    /// Collapsed turns keep only their final reply visible.
+    pub(super) final_reply_only: bool,
+    /// Conversation content font size in pixels.
+    pub(super) font_size: f32,
+    pub(super) compact_usage: bool,
+}
+
+impl Default for ChatPrefs {
+    fn default() -> Self {
+        Self {
+            detail: TranscriptViewMode::Detailed,
+            collapse_on_next_input: false,
+            final_reply_only: false,
+            font_size: 14.0,
+            compact_usage: false,
+        }
+    }
+}
+
+impl ChatPrefs {
+    fn shows(self, step: &Step) -> bool {
+        match self.detail {
+            TranscriptViewMode::Compact => false,
+            TranscriptViewMode::Standard => step.kind != StepKind::Context,
+            TranscriptViewMode::Detailed | TranscriptViewMode::Verbose => true,
+        }
+    }
+}
 
 /// Oracle `.header` height: 10px top padding, a 30px title row, and the tabs.
 pub(super) const HEADER_HEIGHT: f32 = 76.0;
@@ -113,6 +149,7 @@ pub(super) fn derive_lines(
     activity: &Activity,
     running: bool,
     texts: &mut HashMap<String, SharedString>,
+    prefs: ChatPrefs,
 ) -> Vec<ChatLine> {
     // Reuse the shared text of an unchanged row instead of copying the whole
     // transcript on every streamed chunk; keep only rows still projected.
@@ -179,6 +216,7 @@ pub(super) fn derive_lines(
             steps
                 .iter()
                 .enumerate()
+                .filter(|(_, step)| prefs.shows(step))
                 .map(|(ordinal, step)| ChatLine::Step {
                     key: format!("{turn_key}:step:{ordinal}"),
                     step: step.clone(),
@@ -199,7 +237,10 @@ pub(super) fn derive_lines(
         }
         let stats = group.end.and_then(|row| row.stats.as_ref());
         if let Some(duration_ms) = stats.and_then(|stats| stats.duration_ms) {
-            let open = expanded.contains(&turn_key);
+            // "On next message" keeps the newest finished turn open; a click
+            // then toggles against that default.
+            let auto_open = prefs.collapse_on_next_input && ix == last;
+            let open = expanded.contains(&turn_key) != auto_open;
             lines.push(ChatLine::Disclosure {
                 key: format!("{turn_key}:process"),
                 duration_ms,
@@ -242,8 +283,15 @@ pub(super) fn derive_lines(
                 });
             }
         }
+        let collapsed = group.end.is_some()
+            && !(expanded.contains(&turn_key) != (prefs.collapse_on_next_input && ix == last));
+        let shown_replies = if collapsed && prefs.final_reply_only {
+            &group.replies[group.replies.len().saturating_sub(1)..]
+        } else {
+            &group.replies[..]
+        };
         let mut reply_keys = Vec::new();
-        for reply in &group.replies {
+        for reply in shown_replies {
             if let TranscriptRowContent::Raw(text) = &reply.content {
                 reply_keys.push(reply.key.clone());
                 lines.push(ChatLine::Assistant {
@@ -321,10 +369,14 @@ pub(super) fn render_line(
     first: bool,
     last: bool,
     content_width: f32,
+    font_size: f32,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
+    // Oracle content type: 14/22 bubbles and 14/24 replies, scaled by size.
+    let bubble_line = font_size + 8.0;
+    let reply_line = font_size + 10.0;
     let tertiary = p.alias_label_tertiary;
     let hover = p.alias_interactive_bg_hover;
     let (top, body): (f32, AnyElement) = match line {
@@ -341,8 +393,8 @@ pub(super) fn render_line(
                         .py(px(10.0))
                         .rounded(px(20.0))
                         .bg(p.specific_bubble)
-                        .text_size(px(14.0))
-                        .line_height(px(22.0))
+                        .text_size(px(font_size))
+                        .line_height(px(bubble_line))
                         .text_color(p.alias_label_primary)
                         .whitespace_normal()
                         .child(text.clone()),
@@ -524,8 +576,8 @@ pub(super) fn render_line(
         ChatLine::Assistant { text, .. } => (
             12.0,
             div()
-                .text_size(px(14.0))
-                .line_height(px(24.0))
+                .text_size(px(font_size))
+                .line_height(px(reply_line))
                 .text_color(p.alias_label_primary)
                 .whitespace_normal()
                 .child(super::md::render(text, cx))
@@ -771,9 +823,35 @@ fn pill(glyph: Option<&'static str>, label: String, cx: &App) -> AnyElement {
 }
 
 /// The oracle `StatsPills` row: activity, usage, and context occupancy.
-pub(super) fn stats_pills(values: &ProjectionValues, cx: &App) -> Option<AnyElement> {
+pub(super) fn stats_pills(
+    values: &ProjectionValues,
+    compact: bool,
+    cx: &App,
+) -> Option<AnyElement> {
     let mut pills = Vec::new();
     if let Some(stats) = values.session_stats.as_ref().filter(|stats| stats.steps > 0) {
+        // Compact mode keeps only decode speed and cache hit, as the oracle.
+        if compact {
+            if stats.decode_ms > 0 {
+                let tps = stats.decode_tokens as f64 / (stats.decode_ms as f64 / 1000.0);
+                pills.push(pill(
+                    Some("gauge-outline"),
+                    cx.t_with(
+                        "chat",
+                        "message.tokensPerSecond",
+                        &[("tps", &format_tokens_per_second(tps))],
+                    )
+                    .to_string(),
+                    cx,
+                ));
+            }
+        }
+    }
+    if let Some(stats) = values
+        .session_stats
+        .as_ref()
+        .filter(|stats| stats.steps > 0 && !compact)
+    {
         let mut label = cx
             .t_with(
                 "chat",
@@ -799,6 +877,20 @@ pub(super) fn stats_pills(values: &ProjectionValues, cx: &App) -> Option<AnyElem
         let billed =
             usage.uncached_input_tokens + usage.cache_read_tokens + usage.cache_write_tokens;
         if billed > 0 || usage.output_tokens > 0 {
+            if compact {
+                if let Some(percent) =
+                    format_cache_hit_percent(usage.cache_read_tokens, billed, 0)
+                {
+                    pills.push(pill(
+                        Some("database-outline"),
+                        cx.t_with("chat", "stats.cacheHit", &[("percent", &percent)]).to_string(),
+                        cx,
+                    ));
+                }
+                return (!pills.is_empty()).then(|| {
+                    div().flex().items_center().gap(px(12.0)).children(pills).into_any_element()
+                });
+            }
             let mut label = cx
                 .t_with(
                     "chat",
