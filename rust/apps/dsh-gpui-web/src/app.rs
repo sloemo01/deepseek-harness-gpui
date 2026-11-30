@@ -17,7 +17,7 @@ use dsh_client_ui_conversation::units::u119c::{
 };
 use dsh_ui_prelude::locale::ns;
 use dsh_ui_prelude::metrics::{composer as cm, conversation as conv, radius};
-use dsh_ui_prelude::{ActiveTheme, Appearance, DshAssets, FishLogo, Locale, Localize, Theme};
+use dsh_ui_prelude::{ActiveTheme, Appearance, DshAssets, Locale, Localize, Theme};
 use gpui::{
     App, AppContext as _, Application, Context, Entity, FontWeight, IntoElement, ParentElement,
     Render, SharedString, Styled, Window, WindowOptions, div, prelude::*, px,
@@ -34,6 +34,7 @@ mod motion;
 mod header_menus;
 mod approval;
 mod chat;
+mod fish;
 mod md;
 mod composer;
 mod panels;
@@ -144,6 +145,8 @@ struct Hero {
     header_menu: Option<header_menus::HeaderMenu>,
     toast: Option<toast::Toast>,
     toast_seq: u64,
+    /// Pointer over the hero fish; it swims while hovered.
+    fish_hover: bool,
     /// First Escape of a pending double-Escape stop.
     stop_press: Option<shell_keys::StopPress>,
     _shell_keys: gpui::Subscription,
@@ -348,6 +351,7 @@ impl Hero {
             header_menu: None,
             toast: None,
             toast_seq: 0,
+            fish_hover: false,
             stop_press: None,
             _shell_keys: shell_keys,
             model_names: Rc::default(),
@@ -699,7 +703,7 @@ impl Hero {
                             .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
                             .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
                             .text_color(p.alias_label_primary)
-                            .child(FishLogo::new(34.0))
+                            .child(self.hero_fish(34.0, cx))
                             .child(
                                 div()
                                     .flex()
