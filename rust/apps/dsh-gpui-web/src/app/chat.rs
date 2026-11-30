@@ -544,7 +544,9 @@ pub(super) fn render_line(
         }
         ChatLine::Step { key, step, expanded } => {
             let (ns, tkey) = activity::row_title(step);
-            let title = if matches!(step.tool.as_ref().map(|t| t.as_ref()), Some("grep" | "glob")) {
+            let title = if let Some(label) = step.label.clone() {
+                label
+            } else if matches!(step.tool.as_ref().map(|t| t.as_ref()), Some("grep" | "glob")) {
                 SharedString::from(if step.tool.as_ref().map(|t| t.as_ref()) == Some("grep") { "Grep" } else { "Glob" })
             } else if (ns, tkey) == ("conversation", "tool.title.generic") {
                 step.tool.clone().unwrap_or_else(|| cx.t(ns, tkey))
