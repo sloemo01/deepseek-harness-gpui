@@ -529,7 +529,9 @@ pub(super) fn render_line(
         }
         ChatLine::Step { step, .. } => {
             let (ns, key) = activity::row_title(step);
-            let title = if (ns, key) == ("conversation", "tool.title.generic") {
+            let title = if matches!(step.tool.as_ref().map(|t| t.as_ref()), Some("grep" | "glob")) {
+                SharedString::from(if step.tool.as_ref().map(|t| t.as_ref()) == Some("grep") { "Grep" } else { "Glob" })
+            } else if (ns, key) == ("conversation", "tool.title.generic") {
                 step.tool.clone().unwrap_or_else(|| cx.t(ns, key))
             } else {
                 cx.t(ns, key)
@@ -546,11 +548,15 @@ pub(super) fn render_line(
                     .text_color(tertiary)
                     .child(icon(step.kind.glyph()).size(14.0).color(tertiary))
                     .child(div().flex_none().child(title))
-                    .child(div().flex_none().size(px(2.0)).rounded_full().bg(p.alias_label_caption))
+                    .child(div().flex_none().size(px(2.0)).rounded_full().bg(gpui::rgb(0x00AD_B2B8)))
                     .child(
                         truncated(step.summary.clone())
                             .flex_1()
                             .text_size(px(13.0))
+                            .when(
+                                matches!(step.kind, StepKind::Read | StepKind::Edit | StepKind::Write),
+                                |summary| summary.underline(),
+                            )
                             .when(step.error, |summary| {
                                 summary.text_color(p.alias_state_error_primary)
                             }),
