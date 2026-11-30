@@ -4,7 +4,8 @@ use dsh_ui_prelude::{
     Localize,
     locale::ns,
     navigation::{
-        NavigationEvent, NavigationList, NavigationMode, NavigationRow, SessionActivity, SessionRow,
+        NavigationEvent, NavigationList, NavigationMode, NavigationRow, SessionActivity, SessionCard,
+        SessionRow,
     },
 };
 use gpui::{App, Context, Entity, SharedString, Window, prelude::*};
@@ -54,11 +55,28 @@ pub(super) struct Sessions {
     collapsed: std::collections::HashSet<SharedString>,
     pub(super) items: Vec<SessionSummary>,
     pub(super) list: Entity<NavigationList>,
+    /// Host workspace-feed sets; archived sessions stay out of the tree.
+    pub(super) archived: std::collections::HashSet<String>,
+    pub(super) pinned: std::collections::HashSet<String>,
+    /// Session whose row `…` menu is open, with its window anchor.
+    pub(super) menu: Option<(SharedString, gpui::Point<gpui::Pixels>)>,
 }
 
 impl Sessions {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Hero>) -> Self {
-        let list = cx.new(|cx| NavigationList::new(NavigationMode::Tree, Vec::new(), cx));
+        let list = cx.new(|cx| {
+            let mut list = NavigationList::new(NavigationMode::Tree, Vec::new(), cx);
+            list.set_row_actions(
+                Some(dsh_ui_prelude::navigation::RowActionLabels {
+                    menu: cx.t(ns::COMMON, "more"),
+                    archive: cx.t(ns::WORKSPACE, "menu.archiveSession"),
+                    pin: cx.t(ns::WORKSPACE, "menu.pinSession"),
+                    unpin: cx.t(ns::WORKSPACE, "menu.unpinSession"),
+                }),
+                cx,
+            );
+            list
+        });
         cx.subscribe_in(&list, window, |hero, _, event, window, cx| match event {
             NavigationEvent::OpenSession(id) => hero.open_session(Some(id.as_ref()), window, cx),
             NavigationEvent::SetExpanded { workspace, expanded } => {
@@ -68,6 +86,16 @@ impl Sessions {
                     hero.sessions.collapsed.insert(workspace.clone());
                 }
                 hero.publish_sessions(window, cx);
+            }
+            NavigationEvent::SessionMenu { session, position } => {
+                hero.sessions.menu = Some((session.clone(), *position));
+                cx.notify();
+            }
+            NavigationEvent::ArchiveSession(session) => {
+                hero.archive_session(session.to_string(), window, cx);
+            }
+            NavigationEvent::SetPinned { session, pinned } => {
+                hero.set_pinned(session.to_string(), *pinned, window, cx);
             }
             _ => {}
         })
@@ -79,6 +107,9 @@ impl Sessions {
             collapsed: std::collections::HashSet::new(),
             items: Vec::new(),
             list,
+            archived: Default::default(),
+            pinned: Default::default(),
+            menu: None,
         }
     }
 }
@@ -165,8 +196,21 @@ impl Hero {
                     } else {
                         SessionActivity::Idle
                     },
+                    pinned: self.sessions.pinned.contains(row.session_id.as_ref()),
                     trailing: (row.updated_at > 0)
                         .then(|| super::chat::relative_time(row.updated_at, cx)),
+                    card: (!row.blank).then(|| SessionCard {
+                        path: row.cwd.clone().map(SharedString::from),
+                        age: (row.updated_at > 0).then(|| {
+                            cx.t(ns::WORKSPACE, "time.ago")
+                                .replace("{t}", &super::chat::relative_time(row.updated_at, cx))
+                                .into()
+                        }),
+                        status: Some(cx.t(
+                            ns::WORKSPACE,
+                            if row.running { "status.running" } else { "status.idle" },
+                        )),
+                    }),
                     ..SessionRow::default()
                 },
             }
@@ -174,12 +218,15 @@ impl Hero {
         let mut rows = Vec::new();
         let mut sessions = 0;
         for workspace in &self.workspaces {
-            let members: Vec<_> = self
+            let mut members: Vec<_> = self
                 .sessions
                 .items
                 .iter()
+                .filter(|row| !self.sessions.archived.contains(row.session_id.as_ref()))
                 .filter(|row| row.cwd.as_deref() == Some(workspace.path.as_str()))
                 .collect();
+            // Pinned sessions lead their group; the sort is stable.
+            members.sort_by_key(|row| !self.sessions.pinned.contains(row.session_id.as_ref()));
             let id: SharedString = workspace.workspace_id.clone().into();
             let expanded = !self.sessions.collapsed.contains(&id);
             rows.push(NavigationRow::WorkspaceGroup {
@@ -200,6 +247,7 @@ impl Hero {
             .sessions
             .items
             .iter()
+            .filter(|row| !self.sessions.archived.contains(row.session_id.as_ref()))
             .filter(|row| {
                 !self
                     .workspaces

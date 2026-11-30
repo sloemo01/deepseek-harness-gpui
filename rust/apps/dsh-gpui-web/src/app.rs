@@ -36,6 +36,7 @@ mod composer;
 mod panels;
 mod presets_section;
 mod sessions;
+mod session_menu;
 mod shell;
 mod settings;
 mod trigger;
@@ -68,8 +69,13 @@ impl Workspace {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct WorkspaceSnapshot {
     items: Vec<Workspace>,
+    #[serde(default)]
+    archived_session_ids: Vec<String>,
+    #[serde(default)]
+    pinned_session_ids: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -93,6 +99,12 @@ enum WorkspaceFrame {
     },
     Order {
         workspace_ids: Vec<String>,
+    },
+    Archived {
+        archived_session_ids: Vec<String>,
+    },
+    Pinned {
+        pinned_session_ids: Vec<String>,
     },
     #[serde(other)]
     Other,
@@ -485,6 +497,8 @@ impl Hero {
         };
         match frame {
             WorkspaceFrame::Baseline { value } | WorkspaceFrame::Replace { value } => {
+                self.sessions.archived = value.archived_session_ids.into_iter().collect();
+                self.sessions.pinned = value.pinned_session_ids.into_iter().collect();
                 self.workspaces = value.items.into_iter().take(MAX_WORKSPACES).collect();
                 crate::diagnostics::mark_workspaces_loaded();
             }
@@ -506,6 +520,12 @@ impl Hero {
             WorkspaceFrame::Order { workspace_ids } => {
                 self.workspaces
                     .sort_by_key(|row| workspace_ids.iter().position(|id| *id == row.workspace_id));
+            }
+            WorkspaceFrame::Archived {
+                archived_session_ids,
+            } => self.sessions.archived = archived_session_ids.into_iter().collect(),
+            WorkspaceFrame::Pinned { pinned_session_ids } => {
+                self.sessions.pinned = pinned_session_ids.into_iter().collect();
             }
             WorkspaceFrame::Other => return,
         }
@@ -566,6 +586,7 @@ impl Render for Hero {
             .child(self.left_sidebar(cx))
             .child(main)
             .children(right)
+            .children(self.session_menu(cx))
             .when(self.settings.open, |shell| {
                 shell.child(gpui::deferred(self.settings_modal(window, cx)).with_priority(2))
             })
