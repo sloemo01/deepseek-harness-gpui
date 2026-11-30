@@ -11,9 +11,11 @@
 pub mod components;
 pub mod contract;
 pub mod definitions;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod host_results;
 pub mod plugin;
 pub mod style;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod watcher;
 
 pub use components::{
@@ -41,6 +43,7 @@ pub use definitions::{
     trajectory_system_message_match, trajectory_system_message_start,
     trajectory_system_message_update,
 };
+#[cfg(not(target_arch = "wasm32"))]
 pub use host_results::{
     LiveResultKey, LiveSessionHandle, SessionToolResults, SessionToolResultsConfig, ToolResultWatch,
 };
@@ -49,6 +52,7 @@ pub use plugin::{
     TSDOWN_ENTRY_TYPES, TSDOWN_HOST_PHASE, TrajectoryClientStores, TrajectorySnapshotSource,
     TrajectorySnapshotSources, dictionaries, unavailable_session_error, view_label,
 };
+#[cfg(not(target_arch = "wasm32"))]
 pub use watcher::{
     LiveToolResultTransport, PublishToolResult, ReportWatchError, ToolResultSubscription,
     create_tool_result_watcher,
