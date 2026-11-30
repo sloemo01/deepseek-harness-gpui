@@ -174,7 +174,16 @@ mod browser {
         pub fn reconnect(&self) {
             let old = {
                 let mut state = self.state.borrow_mut();
-                if !state.running || state.disposed {
+                if !state.running || state.disposed || state.connecting {
+                    return;
+                }
+                if state.registration.as_ref().is_some_and(|registration| {
+                    registration.alive
+                        && matches!(
+                            registration.socket.ready_state(),
+                            WebSocket::CONNECTING | WebSocket::OPEN
+                        )
+                }) {
                     return;
                 }
                 state.failure = None;
