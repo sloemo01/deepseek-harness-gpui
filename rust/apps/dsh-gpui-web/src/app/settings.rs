@@ -126,7 +126,12 @@ impl Settings {
             writable: false,
             failed: false,
             section: Section::General,
-            general: GeneralControlsState::for_client(false),
+            general: {
+                // The oracle shows the coding view until the user turns it off.
+                let mut general = GeneralControlsState::for_client(false);
+                general.developer_tools = true;
+                general
+            },
             revisions: HashMap::new(),
             served: HashSet::new(),
             menu: None,
@@ -194,7 +199,7 @@ fn fold_namespace(state: &mut GeneralControlsState, ns: &str, value: &Value) {
                 .and_then(LinkOpening::parse)
                 .unwrap_or(LinkOpening::Sidebar);
         }
-        "ui-settings" => state.developer_tools = flag(value, "enabled").unwrap_or(false),
+        "ui-settings" => state.developer_tools = flag(value, "enabled").unwrap_or(true),
         "ui-conversation" => {
             state.busy_enter = text(value, "busyEnter")
                 .and_then(BusyEnterBehavior::parse)
