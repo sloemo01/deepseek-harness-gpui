@@ -17,8 +17,8 @@ use dsh_ui_prelude::{
     metrics::conversation as conv,
 };
 use gpui::{
-    AnimationExt, AnyElement, App, FontWeight, Hsla, IntoElement, ParentElement, SharedString,
-    Styled, WeakEntity, div, prelude::*, px,
+    AnimationExt, AnyElement, App, ClickEvent, FontWeight, Hsla, IntoElement, ParentElement,
+    SharedString, Styled, WeakEntity, Window, div, prelude::*, px,
 };
 use serde::Deserialize;
 
@@ -119,6 +119,10 @@ pub(super) enum ChatLine {
     Changes {
         key: String,
         files: Vec<ChangedFile>,
+        /// Whether the fold past four rows is open.
+        unfolded: bool,
+        /// `workspace/changes` event sequence, for the diff route.
+        seq: i64,
     },
 }
 
@@ -321,6 +325,8 @@ pub(super) fn derive_lines(
             lines.push(ChatLine::Changes {
                 key: format!("{turn_key}:changes"),
                 files: activity.changes(turn).to_vec(),
+                unfolded: expanded.contains(&format!("{turn_key}:changes")),
+                seq: activity.changes_seq(turn).unwrap_or_default(),
             });
         }
         if let (Some(end), Some(stats)) = (group.end, stats)
@@ -622,7 +628,12 @@ pub(super) fn render_line(
                 .child(super::md::render(text, cx))
                 .into_any_element(),
         ),
-        ChatLine::Changes { files, .. } => {
+        ChatLine::Changes {
+            key,
+            files,
+            unfolded,
+            seq,
+        } => {
             let title = match files.as_slice() {
                 [one] => cx.t_with(
                     "deliverables",
@@ -635,73 +646,183 @@ pub(super) fn render_line(
                     &[("count", &many.len().to_string())],
                 ),
             };
+            let counts = |added: u64, deleted: u64, size: f32| {
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap(px(6.0))
+                    .text_size(px(size))
+                    .child(
+                        div()
+                            .text_color(p.alias_file_diff_added_marker)
+                            .child(cx.t_with(
+                                "deliverables",
+                                "changes.added",
+                                &[("count", &added.to_string())],
+                            )),
+                    )
+                    .child(
+                        div()
+                            .text_color(p.alias_file_diff_deleted_marker)
+                            .child(cx.t_with(
+                                "deliverables",
+                                "changes.deleted",
+                                &[("count", &deleted.to_string())],
+                            )),
+                    )
+            };
             let added: u64 = files.iter().map(|file| file.added).sum();
             let deleted: u64 = files.iter().map(|file| file.deleted).sum();
+            let single = files.len() == 1;
             let first = files
                 .first()
                 .map(|file| file.display.to_string())
                 .unwrap_or_default();
+            const FOLD: usize = 4;
+            let foldable = files.len() > FOLD;
+            let shown = if foldable && !*unfolded {
+                FOLD
+            } else {
+                files.len()
+            };
+            let open_diff = |id: String, index: usize, name: SharedString| {
+                let hero = hero.clone();
+                let seq = *seq;
+                move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                    let name = name.clone();
+                    let _ = hero.update(cx, |hero, cx| {
+                        hero.open_changes_diff(seq, index, name, window, cx)
+                    });
+                    let _ = &id;
+                }
+            };
+            let header = div()
+                .id("changes-header")
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover))
+                .on_click(open_diff(
+                    String::new(),
+                    0,
+                    files.first().map(|f| f.display.clone()).unwrap_or_default(),
+                ))
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .h(px(60.0))
+                .px(px(10.0))
+                .py(px(8.0))
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(40.0))
+                        .rounded(px(10.0))
+                        .bg(p.alias_bg_base)
+                        .border(px(0.5))
+                        .border_color(p.alias_border_l1)
+                        .child(
+                            dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(first)
+                                .size(20.0)
+                                .render(cx),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .min_w_0()
+                        .child(
+                            truncated(title)
+                                .text_size(px(13.0))
+                                .font_weight(FontWeight::MEDIUM)
+                                .line_height(px(20.0))
+                                .text_color(p.alias_label_primary),
+                        )
+                        .child(counts(added, deleted, 10.0).line_height(px(16.0))),
+                );
+            let rows = div()
+                .flex()
+                .flex_col()
+                .border_t(px(0.5))
+                .border_color(p.alias_border_l2)
+                .children(files.iter().enumerate().take(shown).map(|(ix, file)| {
+                    div()
+                        .id(SharedString::from(format!("changes-row-{ix}")))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(hover))
+                        .on_click(open_diff(String::new(), ix, file.display.clone()))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(10.0))
+                        .min_h(px(24.0))
+                        .py(px(7.0))
+                        .pl(px(14.0))
+                        .pr(px(18.0))
+                        .text_color(p.alias_label_tertiary)
+                        .line_height(px(18.0))
+                        .child(truncated(file.display.clone()).text_size(px(12.0)))
+                        .child(counts(file.added, file.deleted, 11.0))
+                }));
+            let fold = foldable.then(|| {
+                let toggle = key.clone();
+                let hero = hero.clone();
+                let label = if *unfolded {
+                    cx.t("deliverables", "changes.collapse")
+                } else {
+                    cx.t_with(
+                        "deliverables",
+                        "changes.all",
+                        &[("count", &files.len().to_string())],
+                    )
+                };
+                div()
+                    .id("changes-fold")
+                    .flex()
+                    .items_center()
+                    .gap(px(4.0))
+                    .py(px(10.0))
+                    .pl(px(14.0))
+                    .pr(px(18.0))
+                    .text_size(px(12.0))
+                    .line_height(px(18.0))
+                    .text_color(p.alias_label_tertiary)
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(hover))
+                    .on_click(move |_, _, cx| {
+                        let toggle = toggle.clone();
+                        let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
+                    })
+                    .child(label)
+                    .child(
+                        icon(if *unfolded {
+                            "chevron-up-outline"
+                        } else {
+                            "chevron-down-outline"
+                        })
+                        .size(14.0)
+                        .color(tertiary),
+                    )
+            });
             (
                 16.0,
                 div()
                     .flex()
-                    .items_center()
-                    .gap(px(10.0))
-                    .p(px(10.0))
+                    .flex_col()
+                    .overflow_hidden()
                     .rounded(px(16.0))
+                    .border(px(0.5))
+                    .border_color(if single {
+                        p.alias_border_l1
+                    } else {
+                        p.alias_border_l2
+                    })
                     .bg(p.alias_bg_layer_1)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_none()
-                            .items_center()
-                            .justify_center()
-                            .size(px(40.0))
-                            .rounded(px(10.0))
-                            .bg(p.alias_bg_base)
-                            .border(px(0.5))
-                            .border_color(p.alias_border_l3)
-                            .child(
-                                dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(first)
-                                    .size(20.0)
-                                    .render(cx),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .min_w_0()
-                            .child(
-                                truncated(title)
-                                    .text_size(px(14.0))
-                                    .line_height(px(20.0))
-                                    .text_color(p.alias_label_primary),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .gap(px(4.0))
-                                    .text_size(px(11.0))
-                                    .line_height(px(16.0))
-                                    .child(div().text_color(p.alias_file_diff_added_marker).child(
-                                        cx.t_with(
-                                            "deliverables",
-                                            "changes.added",
-                                            &[("count", &added.to_string())],
-                                        ),
-                                    ))
-                                    .child(
-                                        div().text_color(p.alias_file_diff_deleted_marker).child(
-                                            cx.t_with(
-                                                "deliverables",
-                                                "changes.deleted",
-                                                &[("count", &deleted.to_string())],
-                                            ),
-                                        ),
-                                    ),
-                            ),
-                    )
+                    .child(header)
+                    .when(!single, |card| card.child(rows))
+                    .children(fold)
                     .into_any_element(),
             )
         }
@@ -922,6 +1043,12 @@ pub(super) struct ProjectionValues {
     pub(super) permissions: Option<Permissions>,
     #[serde(default)]
     pub(super) agent_preset: Option<String>,
+    #[serde(default)]
+    pub(super) todos: Option<Vec<super::dock::TodoItem>>,
+    #[serde(default)]
+    pub(super) plan: Option<super::dock::PlanProjection>,
+    #[serde(default)]
+    pub(super) goal: Option<super::dock::GoalProjection>,
 }
 
 impl ProjectionValues {

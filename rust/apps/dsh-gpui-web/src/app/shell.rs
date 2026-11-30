@@ -30,7 +30,11 @@ const WORKSPACES_MARGIN_TOP: f32 = 11.0;
 impl Hero {
     /// Current sidebar width that the main column must leave free.
     pub(super) fn sidebar_width(&self) -> f32 {
-        if self.sessions.open { SIDEBAR_WIDTH } else { RAIL_WIDTH }
+        if self.sessions.open {
+            SIDEBAR_WIDTH
+        } else {
+            RAIL_WIDTH
+        }
     }
 
     pub(super) fn toggle_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -69,7 +73,10 @@ impl Hero {
             self.rail(cx).into_any_element()
         };
         div()
-            .id(SharedString::from(format!("sidebar-{}", self.sidebar_generation)))
+            .id(SharedString::from(format!(
+                "sidebar-{}",
+                self.sidebar_generation
+            )))
             .relative()
             .flex()
             .flex_col()
@@ -160,9 +167,24 @@ impl Hero {
                     .flex_col()
                     .mt(px(NAV_MARGIN_TOP))
                     .px(px(sb::PAINT_INSET))
-                    .child(nav_row("nav-plugins", "plugin-pinwheel-outline", cx.t("pluginManager", "panel"), cx))
-                    .child(nav_row("nav-schedules", "clock-outline", cx.t("schedule.manager", "panel"), cx))
-                    .child(nav_row("nav-more", "apps-add-outline", cx.t(ns::SIDEBAR, "panels.more"), cx)),
+                    .child(nav_row(
+                        "nav-plugins",
+                        "plugin-pinwheel-outline",
+                        cx.t("pluginManager", "panel"),
+                        cx,
+                    ))
+                    .child(nav_row(
+                        "nav-schedules",
+                        "clock-outline",
+                        cx.t("schedule.manager", "panel"),
+                        cx,
+                    ))
+                    .child(nav_row(
+                        "nav-more",
+                        "apps-add-outline",
+                        cx.t(ns::SIDEBAR, "panels.more"),
+                        cx,
+                    )),
             )
             .child(self.workspace_section(cx))
             .child(self.sidebar_footer(cx))
@@ -218,8 +240,14 @@ impl Hero {
                     .bg(p.alias_button_elevated_fill)
                     .hover(move |s| s.bg(p.alias_button_floating_hover))
                     .cursor_pointer()
-                    .on_click(cx.listener(|hero, _, window, cx| hero.open_session(None, window, cx)))
-                    .child(icon("new-chat-outline").size(18.0).color(p.alias_label_primary)),
+                    .on_click(
+                        cx.listener(|hero, _, window, cx| hero.open_session(None, window, cx)),
+                    )
+                    .child(
+                        icon("new-chat-outline")
+                            .size(18.0)
+                            .color(p.alias_label_primary),
+                    ),
             )
             .child(div().flex_1())
             .child(
@@ -256,7 +284,12 @@ impl Hero {
             .font_weight(FontWeight::MEDIUM)
             .line_height(px(sb::NEW_SESSION_LINE_HEIGHT))
             .on_click(cx.listener(|hero, _, window, cx| hero.open_session(None, window, cx)))
-            .child(icon("new-chat-outline").medium().size(14.0).color(p.alias_label_primary))
+            .child(
+                icon("new-chat-outline")
+                    .medium()
+                    .size(14.0)
+                    .color(p.alias_label_primary),
+            )
             .child(truncated(cx.t(ns::SIDEBAR, "session.new")))
     }
 
@@ -280,7 +313,11 @@ impl Hero {
                         .line_height(px(20.0))
                         .child(cx.t(
                             ns::WORKSPACE,
-                            if flat { "section.sessions" } else { "section.workspaces" },
+                            if flat {
+                                "section.sessions"
+                            } else {
+                                "section.workspaces"
+                            },
                         )),
                 )
                 .child(
@@ -330,9 +367,11 @@ impl Hero {
                     .line_height(px(20.0))
                     .text_color(p.alias_label_tertiary)
                     .child(
-                        div()
-                            .mb(px(4.0))
-                            .child(icon("queue-outline").size(24.0).color(p.alias_label_caption)),
+                        div().mb(px(4.0)).child(
+                            icon("queue-outline")
+                                .size(24.0)
+                                .color(p.alias_label_caption),
+                        ),
                     )
                     .child(cx.t(ns::WORKSPACE, "empty.none"))
                     .into_any_element()
@@ -368,7 +407,11 @@ impl Hero {
             .line_height(px(20.0))
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .on_click(cx.listener(|hero, _, window, cx| hero.open_settings(window, cx)))
-            .child(icon("ellipsis-outline").size(16.0).color(p.alias_label_secondary))
+            .child(
+                icon("ellipsis-outline")
+                    .size(16.0)
+                    .color(p.alias_label_secondary),
+            )
             .child(cx.t(ns::COMMON, "more"))
     }
 }

@@ -6,20 +6,24 @@ use dsh_client_ui_core::interaction::{
     ApprovalDecision, MAX_PENDING_INTERACTIONS, RemoteEventDownlink, localized_text,
     parse_approval_request, parse_remote_event_downlink, remote_event_result_args,
 };
+use dsh_client_ui_primitives::units::u131b::controls::{
+    StateDotAppearance, StateDotState, state_dot,
+};
+use dsh_ui_prelude::metrics::{composer as cm, radius};
 use dsh_ui_prelude::{ActiveTheme, Localize};
 use gpui::{
-    Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*,
-    px,
+    BoxShadow, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    point, prelude::*, px,
 };
 use serde_json::{Value, json};
 
 use super::Hero;
+use super::cards::{ButtonVariant, button};
 use crate::transport;
 
 pub(super) struct PendingApproval {
     event_id: String,
     agent_id: String,
-    tool_name: String,
     call_id: Option<String>,
     text: SharedString,
     answered: bool,
@@ -38,7 +42,14 @@ impl Hero {
             Ok(RemoteEventDownlink::Ready { client_id }) => {
                 self.approvals.client_id = Some(client_id);
                 self.approvals.pending.clear();
+                self.questions.clear();
                 true
+            }
+            Ok(RemoteEventDownlink::Waterfall(invocation))
+                if invocation.event == "user-questions/request" =>
+            {
+                self.receive_question(invocation, cx);
+                false
             }
             Ok(RemoteEventDownlink::Waterfall(invocation))
                 if invocation.event == "approval/request" =>
@@ -51,7 +62,14 @@ impl Hero {
                     .as_ref()
                     .and_then(|reason| localized_text(reason, "en"))
                     .or(request.reason.clone())
-                    .unwrap_or_else(|| request.tool_name.clone());
+                    .map(SharedString::from)
+                    .unwrap_or_else(|| {
+                        cx.t_with(
+                            "approval",
+                            "escalation",
+                            &[("toolName", &request.tool_name)],
+                        )
+                    });
                 self.approvals
                     .pending
                     .retain(|row| row.event_id != invocation.event_id);
@@ -61,9 +79,8 @@ impl Hero {
                 self.approvals.pending.push(PendingApproval {
                     event_id: invocation.event_id,
                     agent_id: invocation.agent_id,
-                    tool_name: request.tool_name,
                     call_id: request.call_id,
-                    text: text.into(),
+                    text,
                     answered: false,
                 });
                 cx.notify();
@@ -73,6 +90,7 @@ impl Hero {
                 self.approvals
                     .pending
                     .retain(|row| row.event_id != event_id);
+                self.questions.cancel(&event_id);
                 cx.notify();
                 false
             }
@@ -108,6 +126,11 @@ impl Hero {
         };
         self.answer_approval(event_id, decision, window, cx);
         true
+    }
+
+    /// The `$events` client identity once the stream is ready.
+    pub(super) fn approvals_client_id(&self) -> Option<String> {
+        self.approvals.client_id.clone()
     }
 
     fn answer_approval(
@@ -157,8 +180,12 @@ impl Hero {
         .detach();
     }
 
-    /// The oracle approval card for the current Session's oldest prompt.
-    pub(super) fn approval_card(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+    /// The oracle `ApprovalCard` for the current Session's oldest prompt.
+    pub(super) fn approval_card(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement> {
         crate::diagnostics::set_pending_approvals(
             self.approvals
                 .pending
@@ -177,118 +204,141 @@ impl Hero {
         let command = row
             .call_id
             .as_deref()
-            .and_then(|call| self.turn.command_of(call))
-            .unwrap_or_else(|| row.tool_name.clone().into());
+            .and_then(|call| self.turn.command_of(call));
         let reject_id = row.event_id.clone();
         let allow_id = row.event_id.clone();
         let answered = row.answered;
-        let button = |id: &'static str, label: SharedString, primary: bool| {
-            div()
-                .id(id)
-                .flex()
-                .items_center()
-                .h(px(36.0))
-                .px(px(14.0))
-                .rounded(px(10.0))
-                .text_size(px(14.0))
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .when(answered, |button| button.opacity(0.5))
-                .map(|button| {
-                    if primary {
-                        button.bg(p.alias_label_primary).text_color(p.alias_bg_base)
-                    } else {
-                        button
-                            .border_1()
-                            .border_color(p.alias_border_l3)
-                            .bg(p.alias_bg_base)
-                            .text_color(p.alias_label_primary)
-                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                    }
+        let content_width =
+            dsh_ui_prelude::metrics::conversation::chat_content_width(super::column_width(window));
+        let shadow = vec![
+            BoxShadow {
+                color: gpui::hsla(0.0, 0.0, 0.0, 0.02),
+                offset: point(px(0.0), px(4.0)),
+                blur_radius: px(12.0),
+                spread_radius: px(0.0),
+            },
+            BoxShadow {
+                color: gpui::hsla(0.0, 0.0, 0.0, 0.04),
+                offset: point(px(0.0), px(2.0)),
+                blur_radius: px(8.0),
+                spread_radius: px(0.0),
+            },
+        ];
+        let reject = button(
+            "approval-reject",
+            cx.t("approval", "reject"),
+            ButtonVariant::Outline,
+            answered,
+            cx,
+        )
+        .when(!answered, |button| {
+            button
+                .hover(move |style| {
+                    style
+                        .bg(p.alias_interactive_bg_hover_danger)
+                        .text_color(p.alias_state_error_primary)
+                        .border_color(gpui::transparent_black())
                 })
-                .child(label)
-        };
+                .on_click(cx.listener(move |hero, _, window, cx| {
+                    hero.answer_approval(reject_id.clone(), ApprovalDecision::Rejected, window, cx)
+                }))
+        });
+        let allow = button(
+            "approval-allow",
+            cx.t("approval", "allowOnce"),
+            ButtonVariant::Primary,
+            answered,
+            cx,
+        )
+        .when(!answered, |button| {
+            button.on_click(cx.listener(move |hero, _, window, cx| {
+                hero.answer_approval(allow_id.clone(), ApprovalDecision::AllowedOnce, window, cx)
+            }))
+        });
         Some(
             div()
                 .flex()
                 .flex_col()
-                .w_full()
-                .mb(px(8.0))
-                .rounded(px(16.0))
-                .border_1()
-                .border_color(p.alias_state_warn_primary)
-                .bg(p.alias_bg_base)
-                .overflow_hidden()
+                .items_center()
+                .pt(px(8.0))
+                .pb(px(12.0))
+                .px(px(cm::SIDE_CLEARANCE + 16.0))
                 .child(
                     div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .h(px(38.0))
-                        .px(px(16.0))
-                        .bg(p.alias_state_warn_tertiary)
-                        .text_size(px(13.0))
-                        .text_color(p.alias_state_warn_primary)
-                        .child(
-                            div()
-                                .size(px(6.0))
-                                .rounded_full()
-                                .bg(p.alias_state_warn_primary),
-                        )
-                        .child(cx.t("approval", "waiting")),
-                )
-                .child(
-                    div()
+                        .id("approval-card")
                         .flex()
                         .flex_col()
-                        .gap(px(4.0))
-                        .px(px(16.0))
-                        .pt(px(12.0))
+                        .w_full()
+                        .max_w(px(content_width))
+                        .overflow_hidden()
+                        .border_1()
+                        .border_color(p.alias_state_warn_secondary)
+                        .rounded(px(radius::XL))
+                        .bg(p.specific_input_major)
+                        .shadow(shadow)
                         .child(
                             div()
-                                .text_size(px(15.0))
-                                .line_height(px(24.0))
-                                .text_color(p.alias_label_primary)
-                                .child(row.text.clone()),
-                        )
-                        .child(
-                            div()
-                                .font_family(code)
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .px(px(16.0))
+                                .py(px(10.0))
+                                .bg(p.alias_state_warn_tertiary)
                                 .text_size(px(13.0))
-                                .line_height(px(20.0))
-                                .text_color(p.alias_label_tertiary)
-                                .child(command),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(8.0))
-                        .p(px(16.0))
-                        .child(
-                            button("approval-reject", cx.t("approval", "reject"), false).on_click(
-                                cx.listener(move |hero, _, window, cx| {
-                                    hero.answer_approval(
-                                        reject_id.clone(),
-                                        ApprovalDecision::Rejected,
-                                        window,
-                                        cx,
-                                    )
-                                }),
-                            ),
+                                .line_height(px(18.0))
+                                .text_color(p.alias_state_warn_primary)
+                                .child(state_dot(
+                                    if answered {
+                                        StateDotState::Ongoing
+                                    } else {
+                                        StateDotState::Warning
+                                    },
+                                    None,
+                                    StateDotAppearance::Dot,
+                                    true,
+                                    "approval-dot",
+                                    cx,
+                                ))
+                                .child(cx.t("approval", "waiting")),
                         )
                         .child(
-                            button("approval-allow", cx.t("approval", "allowOnce"), true).on_click(
-                                cx.listener(move |hero, _, window, cx| {
-                                    hero.answer_approval(
-                                        allow_id.clone(),
-                                        ApprovalDecision::AllowedOnce,
-                                        window,
-                                        cx,
+                            div()
+                                .id("approval-body")
+                                .flex()
+                                .flex_col()
+                                .gap(px(6.0))
+                                .max_h(px(cm::TEXT_MAX_HEIGHT))
+                                .overflow_y_scroll()
+                                .px(px(16.0))
+                                .pt(px(12.0))
+                                .child(
+                                    div()
+                                        .text_size(px(15.0))
+                                        .line_height(px(24.0))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(p.alias_label_primary)
+                                        .child(row.text.clone()),
+                                )
+                                .when_some(command, |body, command| {
+                                    body.child(
+                                        div()
+                                            .font_family(code)
+                                            .text_size(px(13.0))
+                                            .line_height(px(20.0))
+                                            .text_color(p.alias_label_tertiary)
+                                            .child(command),
                                     )
                                 }),
-                            ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .justify_end()
+                                .gap(px(8.0))
+                                .px(px(16.0))
+                                .py(px(14.0))
+                                .child(reject)
+                                .child(allow),
                         ),
                 ),
         )

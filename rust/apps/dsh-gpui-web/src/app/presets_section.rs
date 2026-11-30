@@ -155,13 +155,20 @@ impl Hero {
                     }),
                 };
                 let view = cx.new(|cx| {
-                    AgentPresetSectionView::new(AgentPresetCopy::new(Locale::En), actions, window, cx)
+                    AgentPresetSectionView::new(
+                        AgentPresetCopy::new(Locale::En),
+                        actions,
+                        window,
+                        cx,
+                    )
                 });
                 self.presets_section.view = Some(view.clone());
                 view
             }
         };
-        view.update(cx, |view, cx| view.update(state, developer_tools, window, cx));
+        view.update(cx, |view, cx| {
+            view.update(state, developer_tools, window, cx)
+        });
         view.into_any_element()
     }
 }

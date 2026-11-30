@@ -585,21 +585,6 @@ impl Hero {
         .detach();
     }
 
-    /// Header Feedback: claim `/feedback` in the composer, loading the
-    /// command catalog first when this session has not listed it yet.
-    pub(super) fn claim_feedback(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = self.turn.session.clone() else {
-            return;
-        };
-        if self.trigger.catalog_session.as_deref() != Some(session.as_str()) {
-            self.load_catalog(session, window, cx);
-            return;
-        }
-        let end = self.turn.draft.len();
-        self.pick_command("feedback", end..end, window, cx);
-        self.sync_composer(window, cx);
-    }
-
     /// Keyboard navigation forwarded by the composer while the menu is open.
     pub(super) fn trigger_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
         match key {

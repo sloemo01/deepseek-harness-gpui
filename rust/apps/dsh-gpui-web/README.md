@@ -173,3 +173,10 @@ node apps/dsh-gpui-web/smoke/composer-e2e.mjs --sessions true --workspaces true 
 ```
 
 The Linux panel test opened a directory and a 40-byte text preview. The settled transcript, Files and Preview samples each measured 21,233,664 bytes of WASM linear memory, 532,480 bytes of GPU buffers, 1,048,576 bytes of atlas textures and 3,088 bytes of renderer scratch capacity.
+
+### Known gaps against the oracle
+
+- The approval, question, plan review, todo, goal, plan chip and feedback cards follow the oracle source but have not been compared against live oracle screenshots. `composer-e2e.mjs` only asserts that the `cards` counters stay idle after a plain turn.
+- Clicking the edited-files card or a file row opens that file's turn diff (`workspaceChanges/diff`) in the right sidebar as plain `+`/`-` lines. There is no split view and no hover preview. The diff and plan tabs are not exercised by the smoke.
+- "View full plan" opens the plan Markdown in a sidebar tab.
+- `composer-e2e.mjs --turns 3` and `--turns 40` (light and dark) pass. One earlier dark run failed the linear-memory growth check and three reruns passed, so that gate is intermittently flaky.

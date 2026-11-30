@@ -141,7 +141,10 @@ pub(super) fn row_title(step: &Step) -> (&'static str, &'static str) {
 /// Compose activity labels as the oracle step title: one label, "{first} and
 /// {second}", a comma list, or "{title}, etc." beyond three. Later labels
 /// start lowercase.
-pub(super) fn compose_labels(labels: &[String], t: impl Fn(&str, &[(&str, &str)]) -> String) -> String {
+pub(super) fn compose_labels(
+    labels: &[String],
+    t: impl Fn(&str, &[(&str, &str)]) -> String,
+) -> String {
     let lower = |text: &str| {
         let mut chars = text.chars();
         chars.next().map_or_else(String::new, |first| {
@@ -266,7 +269,10 @@ impl Activity {
 
     /// Fold one raw Session event (`{type, seq, time, data}`).
     pub(super) fn apply(&mut self, event: &Value) {
-        let kind = event.get("type").and_then(Value::as_str).unwrap_or_default();
+        let kind = event
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         let data = event.get("data").unwrap_or(&Value::Null);
         match kind {
             "turn/start" => {
@@ -301,9 +307,9 @@ impl Activity {
             }
             "user/message" => {
                 let source = data.pointer("/source/kind").and_then(Value::as_str);
-                if let Some(source) = source.filter(|source| {
-                    !matches!(*source, "user" | "user-question-reply")
-                }) && let Some(steps) = self.steps_mut()
+                if let Some(source) =
+                    source.filter(|source| !matches!(*source, "user" | "user-question-reply"))
+                    && let Some(steps) = self.steps_mut()
                 {
                     steps.push(Step {
                         kind: StepKind::Context,
@@ -323,7 +329,10 @@ impl Activity {
                 for block in blocks {
                     let step = match block.get("type").and_then(Value::as_str) {
                         Some("reasoning" | "thinking") => {
-                            let text = block.get("text").and_then(Value::as_str).unwrap_or_default();
+                            let text = block
+                                .get("text")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default();
                             if text.trim().is_empty() {
                                 continue;
                             }
@@ -350,11 +359,9 @@ impl Activity {
                                 summary: tool_summary(kind, &raw),
                                 error: false,
                                 call_id: block.get("id").and_then(Value::as_str).map(Into::into),
-                                command: serde_json::from_str::<Value>(&raw)
-                                    .ok()
-                                    .and_then(|args| {
-                                        args.get("command").and_then(Value::as_str).map(clip)
-                                    }),
+                                command: serde_json::from_str::<Value>(&raw).ok().and_then(
+                                    |args| args.get("command").and_then(Value::as_str).map(clip),
+                                ),
                             }
                         }
                         _ => continue,
@@ -366,8 +373,14 @@ impl Activity {
             }
             "tool/result" => {
                 let message = data.get("message").unwrap_or(&Value::Null);
-                if !data.get("isError").and_then(Value::as_bool).unwrap_or(false)
-                    && !message.get("isError").and_then(Value::as_bool).unwrap_or(false)
+                if !data
+                    .get("isError")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
+                    && !message
+                        .get("isError")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false)
                 {
                     return;
                 }
@@ -416,6 +429,10 @@ impl Activity {
         if self.changes_seq.contains_key(&turn) {
             self.changes.insert(turn, files);
         }
+    }
+
+    pub(super) fn changes_seq(&self, turn: u64) -> Option<i64> {
+        self.changes_seq.get(&turn).copied()
     }
 
     pub(super) fn changes(&self, turn: u64) -> &[ChangedFile] {

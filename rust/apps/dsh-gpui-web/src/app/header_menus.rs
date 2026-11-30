@@ -1,15 +1,15 @@
 //! Conversation header popovers: the session `…` menu, the session panel's
 //! Environment popover and the view-tab overflow menu.
 
+use dsh_session_query_session_log_export::units::u030b::{
+    format_session_markdown, serialize_session_log, session_log_zip_entries,
+    session_log_zip_filename, write_zip,
+};
 use dsh_ui_prelude::{ActiveTheme, Locale, Localize, icon, locale::Catalog};
 use gpui::{
     AnyElement, App, ClipboardItem, Context, MouseButton, SharedString, Window, div, prelude::*, px,
 };
 use wasm_bindgen::JsCast;
-use dsh_session_query_session_log_export::units::u030b::{
-    format_session_markdown, serialize_session_log, session_log_zip_entries, session_log_zip_filename,
-    write_zip,
-};
 
 use super::Hero;
 
@@ -196,7 +196,7 @@ impl Hero {
         match item {
             "copy" => self.copy_markdown(window, cx),
             "download" => self.download_session_log(window, cx),
-            "feedback" => self.claim_feedback(window, cx),
+            "feedback" => self.open_feedback(window, cx),
             "plugins" => self.open_settings(window, cx),
             _ => {}
         }
@@ -393,8 +393,8 @@ fn download(session: &str, log: &ExportedLog) -> Result<(), String> {
     let parts = js_sys::Array::of1(&bytes);
     let options = web_sys::BlobPropertyBag::new();
     options.set_type("application/zip");
-    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
-        .map_err(error)?;
+    let blob =
+        web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).map_err(error)?;
     let href =
         web_sys::Url::create_object_url_with_blob(&blob).map_err(|value| format!("{value:?}"))?;
     let document = window.document().ok_or("no document")?;

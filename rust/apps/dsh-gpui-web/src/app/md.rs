@@ -9,8 +9,8 @@ use dsh_ui_prelude::{
     markdown::{self, HeadingLevel, MarkdownKind, MarkdownNode, Tag},
 };
 use gpui::{
-    AnyElement, App, FontStyle, FontWeight, HighlightStyle, IntoElement, ParentElement,
-    InteractiveElement, SharedString, StatefulInteractiveElement, StrikethroughStyle, Styled,
+    AnyElement, App, FontStyle, FontWeight, HighlightStyle, InteractiveElement, IntoElement,
+    ParentElement, SharedString, StatefulInteractiveElement, StrikethroughStyle, Styled,
     StyledText, div, px,
 };
 
@@ -100,7 +100,10 @@ fn block_top(node: &MarkdownNode, first: bool) -> f32 {
     }
     match &node.kind {
         MarkdownKind::Container(Tag::Heading { level, .. })
-            if matches!(level, HeadingLevel::H1 | HeadingLevel::H2 | HeadingLevel::H3) =>
+            if matches!(
+                level,
+                HeadingLevel::H1 | HeadingLevel::H2 | HeadingLevel::H3
+            ) =>
         {
             32.0
         }
@@ -112,7 +115,9 @@ fn block(node: &MarkdownNode, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let p = theme.palette;
     match &node.kind {
-        MarkdownKind::Container(Tag::Paragraph) => div().child(inline_element(&node.children, cx)).into_any_element(),
+        MarkdownKind::Container(Tag::Paragraph) => div()
+            .child(inline_element(&node.children, cx))
+            .into_any_element(),
         MarkdownKind::Container(Tag::Heading { level, .. }) => {
             let (size, line) = match level {
                 HeadingLevel::H1 => (20.0, 30.0),
@@ -121,11 +126,16 @@ fn block(node: &MarkdownNode, cx: &App) -> AnyElement {
                 _ => (14.0, 24.0),
             };
             div()
-                .mb(px(if matches!(level, HeadingLevel::H1 | HeadingLevel::H2 | HeadingLevel::H3) {
-                    16.0 - BLOCK_GAP
-                } else {
-                    0.0
-                }))
+                .mb(px(
+                    if matches!(
+                        level,
+                        HeadingLevel::H1 | HeadingLevel::H2 | HeadingLevel::H3
+                    ) {
+                        16.0 - BLOCK_GAP
+                    } else {
+                        0.0
+                    },
+                ))
                 .text_size(px(size))
                 .line_height(px(line))
                 .font_weight(FontWeight::SEMIBOLD)
@@ -186,7 +196,11 @@ fn block(node: &MarkdownNode, cx: &App) -> AnyElement {
                     .justify_center()
                     .size(px(24.0))
                     .rounded(px(6.0))
-                    .child(dsh_ui_prelude::icon(glyph).size(14.0).color(p.alias_label_tertiary))
+                    .child(
+                        dsh_ui_prelude::icon(glyph)
+                            .size(14.0)
+                            .color(p.alias_label_tertiary),
+                    )
             };
             div()
                 .flex()
@@ -207,7 +221,10 @@ fn block(node: &MarkdownNode, cx: &App) -> AnyElement {
                         .child(tool("wrap-lines-outline"))
                         .child(
                             tool("copy-outline")
-                                .id(SharedString::from(format!("code-copy-{}", node.source.start)))
+                                .id(SharedString::from(format!(
+                                    "code-copy-{}",
+                                    node.source.start
+                                )))
                                 .cursor_pointer()
                                 .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                                 .on_click(move |_, _, cx| {
@@ -264,12 +281,11 @@ fn blocks(nodes: &[MarkdownNode], cx: &App) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .children(
-            nodes
-                .iter()
-                .enumerate()
-                .map(|(ix, node)| div().mt(px(block_top(node, ix == 0))).child(block(node, cx))),
-        )
+        .children(nodes.iter().enumerate().map(|(ix, node)| {
+            div()
+                .mt(px(block_top(node, ix == 0)))
+                .child(block(node, cx))
+        }))
         .into_any_element()
 }
 

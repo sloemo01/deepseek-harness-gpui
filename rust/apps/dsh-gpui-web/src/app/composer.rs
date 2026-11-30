@@ -173,6 +173,7 @@ impl Hero {
             }
             self.acknowledge_open_session(window, cx);
             self.panels.reset();
+            self.reset_dock();
             self.trigger.reset();
             self.close_trajectory();
             crate::diagnostics::set_panel_data(0, 0);
@@ -249,11 +250,16 @@ impl Hero {
         );
         let compact = card - 16.0 <= chat::PERMISSION_LABEL_MIN_ROW;
         let compact_usage = self.turn.prefs.compact_usage;
-        props.render_slot = Some(Box::new(move |slot, _, _, cx| {
+        let plan_seat = self.plan_seat_state();
+        let plan_owner = cx.weak_entity();
+        props.render_slot = Some(Box::new(move |slot, locked, _, cx| {
             use dsh_client_ui_conversation::units::u119c::InputBarSlot;
             let values = projections.borrow();
             match slot {
                 InputBarSlot::Permission => chat::permission_chip(&values, compact, cx),
+                InputBarSlot::Plan => {
+                    super::dock::plan_chip(&values, locked, plan_seat, plan_owner.clone(), cx)
+                }
                 InputBarSlot::Model => chat::model_chip(
                     &values,
                     &names.borrow(),
@@ -408,6 +414,16 @@ impl Hero {
             }
             _ => {}
         }
+        // Todo, plan and goal events change the composer dock mid-turn.
+        let dock_event = value.get("type").and_then(Value::as_str) == Some("event")
+            && value
+                .pointer("/event/type")
+                .and_then(Value::as_str)
+                .is_some_and(|kind| {
+                    kind.starts_with("todo/")
+                        || kind.starts_with("plan/")
+                        || kind.starts_with("goal/")
+                });
         let frame: SessionFollowFrame = match serde_json::from_value(value) {
             Ok(frame) => frame,
             Err(error) => {
@@ -422,7 +438,7 @@ impl Hero {
         let had_rows = self.turn.has_rows();
         self.turn.transcript.apply_frame(frame);
         self.turn.sync_lines();
-        if ended || opened {
+        if ended || opened || dock_event {
             self.refresh_projections(window, cx);
             self.load_changes(window, cx);
         }
@@ -588,7 +604,7 @@ impl Hero {
         .detach();
     }
 
-    fn refresh_projections(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn refresh_projections(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
@@ -616,6 +632,7 @@ impl Hero {
                 match result {
                     Ok(projections) => {
                         *this.turn.projections.borrow_mut() = projections.values;
+                        this.sync_goal_activation(window, cx);
                         this.load_model_names(window, cx);
                         this.sync_composer(window, cx);
                         cx.notify();
@@ -939,11 +956,13 @@ impl Hero {
                     .max_w(px(width))
                     .mx_auto()
                     .pb(px(4.0))
-                    .children(
-                        self.approval_card(cx)
-                            .map(|card| div().px(px(cm::SIDE_CLEARANCE)).child(card)),
-                    )
-                    .child(self.composer.clone())
+                    .map(|seat| match self.takeover(window, cx) {
+                        // The oracle takeover occupies the composer seat.
+                        Some(card) => seat.child(card),
+                        None => seat
+                            .children(self.composer_dock(window, cx))
+                            .child(self.composer.clone()),
+                    })
                     .when_some(self.turn.error.clone(), |composer, error| {
                         composer.child(div().text_color(p.alias_state_error_primary).child(error))
                     }),
