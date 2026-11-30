@@ -43,6 +43,9 @@ dsh-client-ui-core = { path = "../../crates/client/ui-core" }
 dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset", default-features = false, features = ["gpui-wasm"] }
 dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
 dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }
+dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+dsh-client-ui-commands = { path = "../../crates/client/ui-commands" }
+dsh-client-ui-reference = { path = "../../crates/client/ui-reference" }
 dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
 js-sys = { workspace = true }
 log = "0.4"

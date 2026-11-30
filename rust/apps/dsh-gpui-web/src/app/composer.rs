@@ -40,7 +40,7 @@ struct AcceptedPrompt {
 pub(super) struct Turn {
     pub(super) draft: String,
     pub(super) error: Option<SharedString>,
-    draft_revision: u64,
+    pub(super) draft_revision: u64,
     submission_generation: u64,
     pub(super) session: Option<String>,
     follow_generation: u64,
@@ -172,6 +172,7 @@ impl Hero {
                 self.follow_session(id.to_owned(), window, cx);
             }
             self.panels.reset();
+            self.trigger.reset();
             crate::diagnostics::set_panel_data(0, 0);
             crate::diagnostics::reset_transcript();
             self.sync_composer(window, cx);
@@ -206,6 +207,23 @@ impl Hero {
             props.variant = InputBarVariant::Docked;
             props.facts.owner_placeholder = Some(cx.t(ns::CONVERSATION, "placeholder.default"));
         }
+        props.facts.command_menu_open = self.trigger.open();
+        props.facts.enter_claimed = self.trigger.open();
+        props.facts.claim = self.trigger.claim.as_ref().map(|(claim, _)| {
+            dsh_client_ui_core::composer::CommandClaim {
+                name: claim.name.clone(),
+                token: claim.token.clone(),
+                hint: claim.hint.clone(),
+                attachments: Some(claim.attachments),
+            }
+        });
+        props.facts.toast = self.trigger.toast.clone();
+        if props.facts.claim.is_some() {
+            props.facts.phase = dsh_client_ui_core::composer::InputPhase::Claimed;
+        }
+        let (menu, menu_copy, menu_height) = self.trigger_view(window, cx);
+        crate::diagnostics::set_trigger_rows(menu.groups.iter().map(|group| group.rows.len()).sum());
+        let menu_owner = cx.weak_entity();
         let projections = self.turn.projections.clone();
         let names = self.model_names.clone();
         let catalog = self.model_catalog.clone();
@@ -231,6 +249,9 @@ impl Hero {
                     cx,
                 ),
                 InputBarSlot::Dock => chat::stats_pills(&values, compact_usage, cx),
+                InputBarSlot::Overlay => {
+                    super::trigger::overlay(&menu, &menu_copy, menu_height, menu_owner.clone(), cx)
+                }
                 _ => None,
             }
         }));
@@ -247,6 +268,13 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         if self.turn.busy() || draft.trim().is_empty() {
+            return;
+        }
+        if let Some(session) = self.turn.session.clone()
+            && let Some(line) = self.command_line(draft)
+        {
+            self.execute_command(session, line, window, cx);
+            self.sync_composer(window, cx);
             return;
         }
         self.turn.steer = steer && self.turn.wait_for_end;

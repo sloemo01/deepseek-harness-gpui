@@ -1,0 +1,938 @@
+//! Composer `/` and `@` trigger menus over the shared trigger reducer.
+//!
+//! `/` lists the Host command catalog (`commands/list`) beside the client
+//! `file` and `model` rows, then the Host skill catalog (`skills/list`). `@`
+//! lists one workspace directory through `workspaceFiles/list` and the listed
+//! sessions; the Rust Host exports neither `fileReferences/list` nor
+//! `sessionReferenceResolver/candidates`, so this client filters both lists
+//! itself. The `+` button opens the `/` menu without skills.
+
+use std::collections::{BTreeMap, HashMap};
+
+use dsh_client_ui_commands::units::u144b::{
+    CommandContribution, CommandUiRegistry, CommandUiSpec,
+    catalog::{CommandLocale, SlashCommandIcon},
+    skill_menu::{
+        COMMAND_SOURCE_NAME, SKILL_SOURCE_NAME, SkillCatalog, SkillCatalogEntry,
+        slash_menu_projection,
+    },
+    surface::{HostDescriptor, HostInput, MenuDecision, dispatch_menu},
+};
+use dsh_client_ui_input_trigger::units::u141b::{
+    ClientSessionContext, CommandClaim, GuardTier, InputTriggerCandidate,
+    InputTriggerCandidateIcon, InputTriggerCrumb, MENU_CLOSED, MenuEvent, MenuState, PickAction,
+    TokenSpan, TriggerChar, TriggerGuard, TriggerHit, TriggerPosition, detect_trigger, menu_reduce,
+    seed_groups,
+    view::{
+        MENU_MAX_HEIGHT, MENU_TOP_MARGIN, TriggerMenuActions, TriggerMenuCopy,
+        TriggerMenuViewModel, anchored_max_height, project_trigger_menu, render_trigger_menu,
+    },
+};
+use dsh_client_ui_reference::units::u147c::{
+    CandidateKind, CopyKey, FileCandidateInput, PickAction as ReferencePickAction,
+    PickOutcome as ReferenceOutcome, SessionCandidateInput, Translator, crumbs_for, file_candidate,
+    pick_candidate, session_candidate,
+};
+use dsh_ui_prelude::{ActiveTheme, Localize, locale::Catalog};
+use gpui::{AnyElement, App, Context, SharedString, Window, div, prelude::*, px};
+use serde::Deserialize;
+use serde_json::json;
+
+use super::Hero;
+use crate::transport;
+
+const REFERENCE_SOURCE: &str = "reference";
+const MAX_FILE_ROWS: usize = 24;
+const MAX_SESSION_ROWS: usize = 8;
+/// Gap between the menu's bottom edge and the composer card.
+const MENU_GAP: f32 = 6.0;
+/// Composer card bottom inset from the viewport bottom in the docked layout.
+const CARD_BOTTOM_INSET: f32 = 130.0;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WireInput {
+    hint: Option<String>,
+    #[serde(default)]
+    attachments: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WireCommand {
+    definition_id: Option<String>,
+    name: String,
+    description: Option<String>,
+    input: Option<WireInput>,
+}
+
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum WireKind {
+    File,
+    Directory,
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Deserialize)]
+struct WireEntry {
+    name: String,
+    #[serde(rename = "type")]
+    kind: WireKind,
+}
+
+#[derive(Deserialize)]
+struct WireDirectory {
+    entries: Vec<WireEntry>,
+}
+
+/// Composer trigger state owned by the hero.
+pub(super) struct Trigger {
+    state: MenuState,
+    /// `+` opened the menu without a typed token; skills stay hidden.
+    plus: bool,
+    /// Draft text whose menu the user dismissed with Escape.
+    dismissed: Option<String>,
+    catalog_session: Option<String>,
+    catalog_loading: bool,
+    commands: Vec<HostDescriptor>,
+    skills: Vec<SkillCatalogEntry>,
+    registry: CommandUiRegistry,
+    /// Directory listings keyed by workspace-relative directory.
+    listings: HashMap<String, Vec<(String, CandidateKind)>>,
+    listing_pending: Option<String>,
+    /// Command claimed by a menu pick, with its submitted line prefix.
+    pub(super) claim: Option<(CommandClaim, String)>,
+    pub(super) toast: Option<(SharedString, u64)>,
+    toast_seq: u64,
+}
+
+fn contribution(
+    name: &str,
+    ns: &'static str,
+    label: &'static str,
+    description: Option<&'static str>,
+    icon: SlashCommandIcon,
+    cx: &App,
+) -> CommandContribution {
+    let label = cx.t(ns, label).to_string();
+    let description = description.map(|key| cx.t(ns, key).to_string());
+    CommandContribution {
+        name: name.to_owned(),
+        label: Some(std::rc::Rc::new(move || label.clone())),
+        description: description
+            .map(|text| std::rc::Rc::new(move || text.clone()) as std::rc::Rc<dyn Fn() -> String>),
+        icon: Some(icon),
+        available: std::rc::Rc::new(|_| true),
+        ui: CommandUiSpec::Action(std::rc::Rc::new(|_| {})),
+    }
+}
+
+impl Trigger {
+    pub(super) fn new(cx: &App) -> Self {
+        let mut registry = CommandUiRegistry::default();
+        let _ = registry.register(contribution(
+            "file",
+            "conversation",
+            "input.file",
+            None,
+            SlashCommandIcon::PaperclipOutline,
+            cx,
+        ));
+        let _ = registry.register(contribution(
+            "model",
+            "model",
+            "command.label",
+            Some("command.description"),
+            SlashCommandIcon::DataOutline,
+            cx,
+        ));
+        Self {
+            state: MENU_CLOSED,
+            plus: false,
+            dismissed: None,
+            catalog_session: None,
+            catalog_loading: false,
+            commands: Vec::new(),
+            skills: Vec::new(),
+            registry,
+            listings: HashMap::new(),
+            listing_pending: None,
+            claim: None,
+            toast: None,
+            toast_seq: 0,
+        }
+    }
+
+    pub(super) fn open(&self) -> bool {
+        self.state.open
+    }
+
+    /// Forget per-session catalogs and listings after switching sessions.
+    pub(super) fn reset(&mut self) {
+        self.state = MENU_CLOSED;
+        self.plus = false;
+        self.dismissed = None;
+        self.catalog_session = None;
+        self.listings.clear();
+        self.listing_pending = None;
+        self.claim = None;
+    }
+
+    fn close(&mut self) {
+        self.state = menu_reduce(&self.state, MenuEvent::Close);
+        self.plus = false;
+    }
+}
+
+fn locale(cx: &App) -> dsh_ui_prelude::Locale {
+    cx.global::<Catalog>().locale()
+}
+
+fn command_locale(cx: &App) -> CommandLocale {
+    CommandLocale::from_language_tag(locale(cx).code())
+}
+
+fn glyph(icon: SlashCommandIcon) -> &'static str {
+    match icon {
+        SlashCommandIcon::PermissionFullAccess => "shield-outline",
+        other => other.product_asset().unwrap_or("command-outline"),
+    }
+}
+
+/// Split an `@` query into its listed directory and the name prefix.
+fn split_query(query: &str) -> (&str, &str) {
+    match query.rfind('/') {
+        Some(at) => (query[..at].trim_matches('/'), &query[at + 1..]),
+        None => ("", query),
+    }
+}
+
+fn base64url(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = chunk.iter().enumerate().fold(0u32, |acc, (i, byte)| {
+            acc | (u32::from(*byte) << (16 - 8 * i))
+        });
+        for i in 0..=chunk.len() {
+            out.push(ALPHABET[((n >> (18 - 6 * i)) & 63) as usize] as char);
+        }
+    }
+    out
+}
+
+/// Canonical `@[label](dsh-session:…)` mention the Host session-reference
+/// preparation parses.
+fn session_mention(session_id: &str, label: &str) -> String {
+    let payload = serde_json::to_string(session_id).unwrap_or_default();
+    let label = label.replace('\\', "\\\\").replace(']', "\\]");
+    format!("@[{label}](dsh-session:{})", base64url(payload.as_bytes()))
+}
+
+impl Hero {
+    /// Re-detect the trigger token at the draft end after a draft change.
+    pub(super) fn track_trigger(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((claim, _)) = &self.trigger.claim
+            && !self.turn.draft.starts_with(&claim.token)
+        {
+            self.trigger.claim = None;
+        }
+        let Some(session) = self.turn.session.clone() else {
+            self.trigger.close();
+            return;
+        };
+        if self.trigger.dismissed.as_deref() == Some(self.turn.draft.as_str()) {
+            return;
+        }
+        self.trigger.dismissed = None;
+        self.trigger.plus = false;
+        let tier = if self.trigger.claim.is_some() {
+            GuardTier::Claimed
+        } else {
+            GuardTier::Plain
+        };
+        let hit = detect_trigger(
+            &self.turn.draft,
+            self.turn.draft.len(),
+            TriggerGuard { tier },
+        );
+        self.open_hit(hit, session, window, cx);
+    }
+
+    /// `+` toggles the `/` menu without typing a token.
+    pub(super) fn toggle_plus_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.turn.session.clone() else {
+            return;
+        };
+        if self.trigger.state.open {
+            self.trigger.close();
+            self.trigger.dismissed = Some(self.turn.draft.clone());
+        } else {
+            let end = self.turn.draft.len();
+            let hit = TriggerHit {
+                trigger: TriggerChar::Slash,
+                query: String::new(),
+                quoted: false,
+                position: TriggerPosition::Leading,
+                span: TokenSpan {
+                    start: end,
+                    end,
+                    draft_rev: 0,
+                },
+            };
+            self.trigger.plus = true;
+            self.open_hit(Some(hit), session, window, cx);
+        }
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    fn open_hit(
+        &mut self,
+        hit: Option<TriggerHit>,
+        session: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(hit) = hit else {
+            self.trigger.close();
+            return;
+        };
+        let previous = self.trigger.state.hit.as_ref().map(|hit| hit.trigger);
+        if !self.trigger.state.open || previous != Some(hit.trigger) {
+            let sources: Vec<(String, bool)> = match hit.trigger {
+                TriggerChar::Slash if self.trigger.plus => vec![(COMMAND_SOURCE_NAME.into(), true)],
+                TriggerChar::Slash => vec![
+                    (COMMAND_SOURCE_NAME.into(), true),
+                    (SKILL_SOURCE_NAME.into(), true),
+                ],
+                TriggerChar::At => vec![(REFERENCE_SOURCE.into(), false)],
+            };
+            self.trigger.state = seed_groups(&MENU_CLOSED, &sources);
+        }
+        self.trigger.state = menu_reduce(&self.trigger.state, MenuEvent::Hit(Some(hit.clone())));
+        match hit.trigger {
+            TriggerChar::Slash => {
+                if self.trigger.catalog_session.as_deref() == Some(session.as_str()) {
+                    self.settle_slash(&hit, &session, cx);
+                } else {
+                    self.load_catalog(session, window, cx);
+                }
+            }
+            TriggerChar::At => self.settle_reference(&hit, &session, window, cx),
+        }
+    }
+
+    fn settle_slash(&mut self, hit: &TriggerHit, session: &str, cx: &App) {
+        let context = ClientSessionContext {
+            session_id: session.to_owned(),
+        };
+        let skills: &[SkillCatalogEntry] = if self.trigger.plus {
+            &[]
+        } else {
+            &self.trigger.skills
+        };
+        let Ok(projection) = slash_menu_projection(
+            &self.trigger.commands,
+            &self.trigger.registry,
+            &context,
+            skills,
+            &hit.query,
+            hit.position,
+            command_locale(cx),
+            &cx.t("skill", "menu.userOnly"),
+        ) else {
+            self.trigger.close();
+            return;
+        };
+        let generation = self.trigger.state.generation;
+        let commands = projection
+            .commands
+            .into_iter()
+            .map(|detail| {
+                let mut row = detail.row;
+                row.icon = detail
+                    .icon
+                    .map(|icon| InputTriggerCandidateIcon::Glyph(glyph(icon)));
+                row
+            })
+            .collect();
+        self.trigger.state = menu_reduce(
+            &self.trigger.state,
+            MenuEvent::SourceSettled {
+                generation,
+                source: COMMAND_SOURCE_NAME.into(),
+                items: commands,
+            },
+        );
+        if !self.trigger.plus {
+            self.trigger.state = menu_reduce(
+                &self.trigger.state,
+                MenuEvent::SourceSettled {
+                    generation,
+                    source: SKILL_SOURCE_NAME.into(),
+                    items: projection
+                        .skills
+                        .into_iter()
+                        .map(|skill| skill.row)
+                        .collect(),
+                },
+            );
+        }
+    }
+
+    fn load_catalog(&mut self, session: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.trigger.catalog_loading {
+            return;
+        }
+        self.trigger.catalog_loading = true;
+        cx.spawn_in(window, async move |owner, cx| {
+            let commands = transport::unary::<Vec<WireCommand>>(
+                "commands/list",
+                json!({ "agentId": session }),
+            )
+            .await;
+            let skills =
+                transport::unary::<SkillCatalog>("skills/list", json!({ "sessionId": session }))
+                    .await;
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                hero.trigger.catalog_loading = false;
+                if hero.turn.session.as_deref() != Some(session.as_str()) {
+                    return;
+                }
+                match commands {
+                    Ok(commands) => {
+                        hero.trigger.commands = commands
+                            .into_iter()
+                            .map(|command| HostDescriptor {
+                                definition_id: command.definition_id,
+                                name: command.name,
+                                description: command.description,
+                                input: command.input.map(|input| HostInput {
+                                    hint: input.hint,
+                                    attachments: input.attachments,
+                                }),
+                            })
+                            .collect();
+                    }
+                    Err(error) => log::warn!("commands/list: {error}"),
+                }
+                match skills {
+                    Ok(catalog) => hero.trigger.skills = catalog.skills,
+                    Err(error) => log::warn!("skills/list: {error}"),
+                }
+                hero.trigger.catalog_session = Some(session.clone());
+                if let Some(hit) = hero.trigger.state.hit.clone()
+                    && hero.trigger.state.open
+                    && hit.trigger == TriggerChar::Slash
+                {
+                    hero.settle_slash(&hit, &session, cx);
+                }
+                hero.sync_composer(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn settle_reference(
+        &mut self,
+        hit: &TriggerHit,
+        session: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (directory, prefix) = split_query(&hit.query);
+        let Some(listing) = self.trigger.listings.get(directory) else {
+            self.list_directory(directory.to_owned(), session.to_owned(), window, cx);
+            return;
+        };
+        let t = Translator::new(locale(cx));
+        let drilled = hit.query.contains('/');
+        let with_location = crumbs_for(&hit.query, hit.quoted, drilled, &t).is_none();
+        let needle = prefix.to_lowercase();
+        let mut items: Vec<InputTriggerCandidate> = listing
+            .iter()
+            .filter(|(name, _)| name.to_lowercase().starts_with(&needle))
+            .take(MAX_FILE_ROWS)
+            .flat_map(|(name, kind)| {
+                let path = if directory.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{directory}/{name}")
+                };
+                file_candidate(
+                    &FileCandidateInput {
+                        path: &path,
+                        kind: *kind,
+                    },
+                    hit.quoted,
+                    with_location,
+                    &t,
+                )
+            })
+            .map(|row| candidate(row))
+            .collect();
+        if !hit.quoted && !drilled {
+            let current_cwd = self.sessions.cwd_of(session);
+            let now = js_sys::Date::now() as i64;
+            let section = t.t(CopyKey::SectionSessions);
+            let mut rows: Vec<_> = self
+                .sessions
+                .items
+                .iter()
+                .filter(|row| row.session_id.as_ref() != session)
+                .filter_map(|row| {
+                    let id = row.session_id.to_string();
+                    let title = self.sessions.title_of(&id)?.to_string();
+                    title
+                        .to_lowercase()
+                        .contains(&needle)
+                        .then_some((row, id, title))
+                })
+                .collect();
+            rows.sort_by_key(|(row, _, _)| std::cmp::Reverse(row.updated_at));
+            for (row, id, title) in rows.into_iter().take(MAX_SESSION_ROWS) {
+                let mention = session_mention(&id, &title);
+                let cwd = row.cwd.as_deref();
+                items.push(candidate(session_candidate(
+                    &SessionCandidateInput {
+                        mention: &mention,
+                        cwd,
+                        same_workspace: cwd.is_some() && cwd == current_cwd.as_deref(),
+                    },
+                    &title,
+                    row.updated_at,
+                    now,
+                    None,
+                    &section,
+                    &t,
+                )));
+            }
+        }
+        let generation = self.trigger.state.generation;
+        self.trigger.state = menu_reduce(
+            &self.trigger.state,
+            MenuEvent::SourceSettled {
+                generation,
+                source: REFERENCE_SOURCE.into(),
+                items,
+            },
+        );
+    }
+
+    fn list_directory(
+        &mut self,
+        directory: String,
+        session: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.trigger.listing_pending.as_deref() == Some(directory.as_str()) {
+            return;
+        }
+        self.trigger.listing_pending = Some(directory.clone());
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = transport::unary::<WireDirectory>(
+                "workspaceFiles/list",
+                json!({ "workspaceFileScopeId": session, "path": directory }),
+            )
+            .await;
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                if hero.trigger.listing_pending.as_deref() == Some(directory.as_str()) {
+                    hero.trigger.listing_pending = None;
+                }
+                if hero.turn.session.as_deref() != Some(session.as_str()) {
+                    return;
+                }
+                let entries = match result {
+                    Ok(page) => page
+                        .entries
+                        .into_iter()
+                        .filter_map(|entry| {
+                            let kind = match entry.kind {
+                                WireKind::File => CandidateKind::File,
+                                WireKind::Directory => CandidateKind::Directory,
+                                WireKind::Other => return None,
+                            };
+                            Some((entry.name, kind))
+                        })
+                        .collect(),
+                    Err(error) => {
+                        log::warn!("workspaceFiles/list: {error}");
+                        Vec::new()
+                    }
+                };
+                let mut entries: Vec<(String, CandidateKind)> = entries;
+                entries.sort_by(|(a, a_kind), (b, b_kind)| {
+                    (*b_kind == CandidateKind::Directory)
+                        .cmp(&(*a_kind == CandidateKind::Directory))
+                        .then_with(|| a.to_lowercase().cmp(&b.to_lowercase()))
+                });
+                hero.trigger.listings.insert(directory, entries);
+                if let Some(hit) = hero.trigger.state.hit.clone()
+                    && hero.trigger.state.open
+                    && hit.trigger == TriggerChar::At
+                {
+                    hero.settle_reference(&hit, &session, window, cx);
+                }
+                hero.sync_composer(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Keyboard navigation forwarded by the composer while the menu is open.
+    pub(super) fn trigger_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        match key {
+            "up" => {
+                self.trigger.state = menu_reduce(&self.trigger.state, MenuEvent::Move { dir: -1 })
+            }
+            "down" => {
+                self.trigger.state = menu_reduce(&self.trigger.state, MenuEvent::Move { dir: 1 })
+            }
+            "enter" | "tab" => {
+                if let Some(highlight) = self.trigger.state.highlight.clone() {
+                    let drill = key == "tab" && self.highlighted_drills();
+                    let action = if drill {
+                        PickAction::Drill
+                    } else {
+                        PickAction::Pick
+                    };
+                    self.pick_trigger(highlight.source, highlight.index, action, window, cx);
+                    return;
+                }
+            }
+            "escape" => {
+                self.trigger.close();
+                self.trigger.dismissed = Some(self.turn.draft.clone());
+            }
+            _ => {}
+        }
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    fn highlighted_drills(&self) -> bool {
+        let Some(highlight) = &self.trigger.state.highlight else {
+            return false;
+        };
+        self.trigger
+            .state
+            .groups
+            .iter()
+            .find(|group| group.source == highlight.source)
+            .and_then(|group| group.items.get(highlight.index))
+            .is_some_and(|item| item.drill)
+    }
+
+    fn hover_trigger(
+        &mut self,
+        source: String,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let next = menu_reduce(&self.trigger.state, MenuEvent::Hover { source, index });
+        if next != self.trigger.state {
+            self.trigger.state = next;
+            self.sync_composer(window, cx);
+            cx.notify();
+        }
+    }
+
+    fn pick_trigger(
+        &mut self,
+        source: String,
+        index: usize,
+        action: PickAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(hit) = self.trigger.state.hit.clone() else {
+            return;
+        };
+        let Some(item) = self
+            .trigger
+            .state
+            .groups
+            .iter()
+            .find(|group| group.source == source)
+            .and_then(|group| group.items.get(index))
+            .cloned()
+        else {
+            return;
+        };
+        let span = hit.span.start..hit.span.end.min(self.turn.draft.len());
+        self.trigger.close();
+        match source.as_str() {
+            COMMAND_SOURCE_NAME => self.pick_command(&item.name, span, window, cx),
+            SKILL_SOURCE_NAME => self.replace_draft(span, &format!("/{} ", item.name), window, cx),
+            _ => {
+                let action = match action {
+                    PickAction::Pick => ReferencePickAction::Pick,
+                    PickAction::Drill => ReferencePickAction::Drill,
+                };
+                match pick_candidate(item.value.as_deref(), action, None, |_| {}) {
+                    Ok(ReferenceOutcome::Drill { text }) => {
+                        self.replace_draft(span, &text, window, cx);
+                    }
+                    Ok(ReferenceOutcome::Insert(insert)) => {
+                        self.replace_draft(span, &format!("{} ", insert.reference), window, cx);
+                    }
+                    Ok(ReferenceOutcome::Ignored) => {}
+                    Err(error) => log::warn!("reference pick: {error}"),
+                }
+            }
+        }
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    fn pick_crumb(
+        &mut self,
+        source: String,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(hit) = self.trigger.state.hit.clone() else {
+            return;
+        };
+        let t = Translator::new(locale(cx));
+        let Some(crumb) = crumbs_for(&hit.query, hit.quoted, hit.query.contains('/'), &t)
+            .and_then(|crumbs| crumbs.into_iter().nth(index))
+        else {
+            return;
+        };
+        let _ = source;
+        let span = hit.span.start..hit.span.end.min(self.turn.draft.len());
+        if let Ok(ReferenceOutcome::Drill { text }) =
+            pick_candidate(Some(&crumb.value), ReferencePickAction::Drill, None, |_| {})
+        {
+            self.replace_draft(span, &text, window, cx);
+        }
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    fn pick_command(
+        &mut self,
+        name: &str,
+        span: std::ops::Range<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match name {
+            "file" => return self.replace_draft(span, "@", window, cx),
+            "model" => {
+                self.replace_draft(span, "", window, cx);
+                self.model_menu = true;
+                return;
+            }
+            _ => {}
+        }
+        let Some(session) = self.turn.session.clone() else {
+            return;
+        };
+        let commands = self.trigger.commands.clone();
+        let locale = command_locale(cx);
+        let decision = dispatch_menu(
+            name,
+            &self.trigger.registry,
+            &ClientSessionContext {
+                session_id: session.clone(),
+            },
+            &|name| {
+                commands
+                    .iter()
+                    .find(|command| command.name == name)
+                    .cloned()
+                    .map(std::rc::Rc::new)
+            },
+            &|descriptor| {
+                dsh_client_ui_commands::units::u144b::surface::localized_claim_token(
+                    descriptor, locale,
+                )
+            },
+        );
+        match decision {
+            Some(MenuDecision::Claim { claim, line_prefix }) => {
+                let token = claim.token.clone();
+                self.trigger.claim = Some((claim, line_prefix));
+                self.replace_draft(span, &token, window, cx);
+            }
+            Some(MenuDecision::DetachedExecute { line }) => {
+                self.replace_draft(span, "", window, cx);
+                self.execute_command(session, line, window, cx);
+            }
+            Some(MenuDecision::Invoke { .. }) | None => {}
+        }
+    }
+
+    fn replace_draft(
+        &mut self,
+        span: std::ops::Range<usize>,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut draft = self.turn.draft.clone();
+        let start = span.start.min(draft.len());
+        draft.replace_range(start..span.end.max(start), text);
+        self.turn.draft = draft;
+        self.turn.draft_revision += 1;
+        self.track_trigger(window, cx);
+    }
+
+    /// The command line a submitted draft runs, when it names a Host command.
+    pub(super) fn command_line(&self, draft: &str) -> Option<String> {
+        let draft = draft.trim_start();
+        if let Some((claim, prefix)) = &self.trigger.claim
+            && let Some(rest) = draft.strip_prefix(claim.token.trim_end())
+        {
+            return Some(
+                format!("{}{}", prefix.trim_end(), rest)
+                    .trim_end()
+                    .to_owned(),
+            );
+        }
+        let typed = draft.strip_prefix('/')?;
+        let name = typed.split_whitespace().next()?;
+        self.trigger
+            .commands
+            .iter()
+            .any(|command| command.name == name)
+            .then(|| draft.trim_end().to_owned())
+    }
+
+    pub(super) fn execute_command(
+        &mut self,
+        session: String,
+        line: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.trigger.claim = None;
+        self.turn.draft.clear();
+        self.turn.draft_revision += 1;
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = transport::unary::<serde_json::Value>(
+                "commands/execute",
+                json!({ "agentId": session, "line": line, "submittedAttachments": [] }),
+            )
+            .await;
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                let failure = match result {
+                    Ok(value) if value.get("isError").and_then(|v| v.as_bool()) == Some(true) => {
+                        value
+                            .get("text")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_owned)
+                    }
+                    Ok(_) => None,
+                    Err(error) => Some(error),
+                };
+                if let Some(text) = failure {
+                    log::warn!("commands/execute: {text}");
+                    hero.trigger.toast_seq += 1;
+                    hero.trigger.toast = Some((text.into(), hero.trigger.toast_seq));
+                }
+                hero.sync_composer(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Projected menu for this render, with the anchored list height.
+    pub(super) fn trigger_view(
+        &self,
+        window: &Window,
+        cx: &App,
+    ) -> (TriggerMenuViewModel, TriggerMenuCopy, f32) {
+        let copy = TriggerMenuCopy::new(cx);
+        let mut headers = BTreeMap::new();
+        if let Some(hit) = &self.trigger.state.hit
+            && hit.trigger == TriggerChar::At
+        {
+            let t = Translator::new(locale(cx));
+            if let Some(crumbs) = crumbs_for(&hit.query, hit.quoted, hit.query.contains('/'), &t) {
+                headers.insert(
+                    REFERENCE_SOURCE.to_owned(),
+                    crumbs
+                        .into_iter()
+                        .map(|crumb| InputTriggerCrumb {
+                            label: crumb.label,
+                            value: crumb.value,
+                            current: crumb.current,
+                        })
+                        .collect(),
+                );
+            }
+        }
+        let model = project_trigger_menu(&self.trigger.state, &headers, &copy, |source| {
+            cx.t("slash.menu", source).to_string()
+        });
+        let anchor = f32::from(window.viewport_size().height) - CARD_BOTTOM_INSET;
+        let height = anchored_max_height(anchor, MENU_MAX_HEIGHT, MENU_TOP_MARGIN);
+        (model, copy, height)
+    }
+}
+
+fn candidate(row: dsh_client_ui_reference::units::u147c::CandidateRow) -> InputTriggerCandidate {
+    use dsh_client_ui_reference::units::u147c::RowIcon;
+    let mut item = InputTriggerCandidate::new(row.name);
+    item.description = row.description;
+    item.icon = Some(match row.icon {
+        RowIcon::File => InputTriggerCandidateIcon::File,
+        RowIcon::Folder => InputTriggerCandidateIcon::Folder,
+        RowIcon::Session => InputTriggerCandidateIcon::Session,
+    });
+    item.section = Some(row.section);
+    item.value = Some(row.value);
+    item.drill = row.drill;
+    item
+}
+
+/// Render the menu above the composer card for the overlay slot.
+pub(super) fn overlay(
+    model: &TriggerMenuViewModel,
+    copy: &TriggerMenuCopy,
+    max_height: f32,
+    hero: gpui::WeakEntity<Hero>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let pick_owner = hero.clone();
+    let crumb_owner = hero.clone();
+    let actions = TriggerMenuActions::new(
+        move |source, index, action, window, cx| {
+            let _ = pick_owner.update(cx, |hero, cx| {
+                hero.pick_trigger(source, index, action, window, cx)
+            });
+        },
+        move |source, index, window, cx| {
+            let _ = crumb_owner.update(cx, |hero, cx| hero.pick_crumb(source, index, window, cx));
+        },
+        move |source, index, window, cx| {
+            let _ = hero.update(cx, |hero, cx| hero.hover_trigger(source, index, window, cx));
+        },
+    );
+    let menu = render_trigger_menu(model, copy, actions, max_height, cx)?;
+    // The oracle blurs the page behind its translucent menu surface; the web
+    // backend has no backdrop filter, so an opaque base stands in for it.
+    Some(
+        div()
+            .absolute()
+            .left(px(0.0))
+            .right(px(0.0))
+            .bottom(px(MENU_GAP))
+            .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+            .bg(cx.theme().palette.alias_bg_base)
+            .child(menu)
+            .into_any_element(),
+    )
+}

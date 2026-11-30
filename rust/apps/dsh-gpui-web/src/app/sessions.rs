@@ -20,9 +20,9 @@ const MAX_SESSIONS: usize = 128;
 #[serde(rename_all = "camelCase")]
 pub(super) struct SessionSummary {
     pub(super) session_id: SharedString,
-    cwd: Option<String>,
+    pub(super) cwd: Option<String>,
     #[serde(default)]
-    updated_at: i64,
+    pub(super) updated_at: i64,
     #[serde(default)]
     running: bool,
     #[serde(default)]
