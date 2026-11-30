@@ -1,16 +1,13 @@
 //! Session history in the shared GPUI navigation list.
 
 use dsh_ui_prelude::{
-    ActiveTheme, Localize,
+    Localize,
     locale::ns,
-    metrics::{radius, sidebar},
     navigation::{
         NavigationEvent, NavigationList, NavigationMode, NavigationRow, SessionActivity, SessionRow,
     },
 };
-use gpui::{
-    Context, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px,
-};
+use gpui::{Context, Entity, SharedString, Window, prelude::*};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -49,11 +46,12 @@ struct SessionList {
 }
 
 pub(super) struct Sessions {
+    /// Whether the left sidebar is expanded; collapsed shows the rail.
     pub(super) open: bool,
     loading: bool,
-    failed: bool,
-    items: Vec<SessionSummary>,
-    list: Entity<NavigationList>,
+    pub(super) failed: bool,
+    pub(super) items: Vec<SessionSummary>,
+    pub(super) list: Entity<NavigationList>,
 }
 
 impl Sessions {
@@ -61,15 +59,11 @@ impl Sessions {
         let list = cx.new(|cx| NavigationList::new(NavigationMode::Tree, Vec::new(), cx));
         cx.subscribe_in(&list, window, |hero, _, event, window, cx| match event {
             NavigationEvent::OpenSession(id) => hero.open_session(Some(id.as_ref()), window, cx),
-            NavigationEvent::Dismiss => {
-                hero.sessions.open = false;
-                cx.notify();
-            }
             _ => {}
         })
         .detach();
         Self {
-            open: false,
+            open: true,
             loading: false,
             failed: false,
             items: Vec::new(),
@@ -157,74 +151,5 @@ impl Hero {
             .list
             .update(cx, |list, cx| list.replace_rows(rows, window, cx));
         cx.notify();
-    }
-
-    pub(super) fn session_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = cx.theme().palette;
-        div()
-            .absolute()
-            .top(px(12.))
-            .left(px(12.))
-            .text_size(px(sidebar::FONT_SIZE))
-            .text_color(p.alias_label_primary)
-            .child(
-                div()
-                    .id("toggle-sessions")
-                    .px(px(sidebar::INLINE_PADDING))
-                    .h(px(sidebar::ICON_BUTTON))
-                    .flex()
-                    .items_center()
-                    .rounded(px(radius::PILL))
-                    .cursor_pointer()
-                    .bg(p.alias_bg_layer_1)
-                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                    .on_click(cx.listener(|hero, _, window, cx| {
-                        hero.sessions.open = !hero.sessions.open;
-                        if hero.sessions.open {
-                            hero.refresh_sessions(window, cx);
-                        }
-                        cx.notify();
-                    }))
-                    .child("Sessions"),
-            )
-            .when(self.sessions.open, |sidebar| {
-                sidebar.child(
-                    div()
-                        .absolute()
-                        .top(px(36.))
-                        .left(px(0.))
-                        .w(px(240.))
-                        .max_h(px(560.))
-                        .occlude()
-                        .flex()
-                        .flex_col()
-                        .gap(px(8.))
-                        .p(px(8.))
-                        .rounded(px(10.))
-                        .border_1()
-                        .border_color(p.alias_border_l2)
-                        .bg(p.alias_bg_layer_2)
-                        .shadow_lg()
-                        .child(
-                            div()
-                                .id("new-session")
-                                .flex()
-                                .items_center()
-                                .h(px(sidebar::NEW_SESSION_HEIGHT))
-                                .px(px(sidebar::NEW_SESSION_PADDING_X))
-                                .rounded(px(8.))
-                                .cursor_pointer()
-                                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                                .on_click(cx.listener(|hero, _, window, cx| {
-                                    hero.open_session(None, window, cx)
-                                }))
-                                .child(cx.t(ns::WORKSPACE, "actions.newSession")),
-                        )
-                        .when(self.sessions.failed, |panel| {
-                            panel.child(cx.t(ns::COMMON, "load.failed"))
-                        })
-                        .child(self.sessions.list.clone()),
-                )
-            })
     }
 }

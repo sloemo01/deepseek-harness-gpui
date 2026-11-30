@@ -1083,7 +1083,10 @@ impl Render for InputBar {
         let mut trailing = if facts.activity_expanded {
             div().flex().flex_1()
         } else {
-            div().flex().flex_none().ml_auto()
+            // Oracle `.trailing` uses `margin-left: auto`; taffy keeps a trailing
+            // gap beside an auto margin, so grow from the content basis and
+            // pin the controls right on single and wrapped lines.
+            div().flex().flex_grow().justify_end()
         }
         .min_w_0()
         .items_center()

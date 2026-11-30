@@ -32,8 +32,8 @@ struct ThemeValues {
 
 pub(super) struct Settings {
     pub(super) open: bool,
-    focus: FocusHandle,
-    opener: FocusHandle,
+    pub(super) focus: FocusHandle,
+    pub(super) opener: FocusHandle,
     pending: bool,
     writable: bool,
     revision: Option<u64>,
@@ -159,36 +159,6 @@ impl Hero {
         crate::diagnostics::set_settings_open(false);
         self.settings.opener.focus(window);
         cx.notify();
-    }
-
-    pub(super) fn settings_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = cx.theme().palette;
-        div()
-            .id("open-settings")
-            .track_focus(&self.settings.opener)
-            .absolute()
-            .top(px(12.))
-            .right(px(12.))
-            .px(px(8.))
-            .h(px(28.))
-            .flex()
-            .items_center()
-            .rounded(px(14.))
-            .text_size(px(14.))
-            .text_color(p.alias_label_primary)
-            .bg(p.alias_bg_layer_1)
-            .cursor_pointer()
-            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-            .on_click(cx.listener(|hero, _, window, cx| {
-                hero.sessions.open = false;
-                hero.workspace_open = false;
-                hero.settings.open = true;
-                crate::diagnostics::set_settings_open(true);
-                hero.settings.focus.focus(window);
-                hero.load_settings(window, cx);
-                cx.notify();
-            }))
-            .child(cx.t("settings", "title"))
     }
 
     pub(super) fn settings_modal(&self, cx: &mut Context<Self>) -> impl IntoElement {

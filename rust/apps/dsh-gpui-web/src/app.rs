@@ -31,6 +31,7 @@ use crate::transport::{self, Mux};
 mod composer;
 mod panels;
 mod sessions;
+mod shell;
 mod settings;
 
 use self::{composer::Turn, panels::Panels, sessions::Sessions, settings::Settings};
@@ -103,6 +104,8 @@ struct Hero {
     workspaces: Vec<Workspace>,
     selected_workspace: Option<String>,
     workspace_open: bool,
+    more_open: bool,
+    sidebar_generation: u64,
     text_fixture: bool,
     host_error: Option<SharedString>,
     _mux: Option<Mux>,
@@ -115,8 +118,28 @@ fn appearance(value: gpui::WindowAppearance) -> Appearance {
     }
 }
 
+/// Oracle blank conversation header above the hero body.
+const HERO_HEADER_HEIGHT: f32 = 40.0;
+/// Oracle `composerSeat` height for the blank hero.
+const HERO_SEAT_HEIGHT: f32 = 240.0;
+/// Oracle stack plus body gaps between the headline and the chip row.
+const HERO_HEADLINE_TO_CHIPS: f32 = 24.0;
+/// Oracle body gap between the chip row and the composer card.
+const HERO_CHIPS_TO_CARD: f32 = 8.0;
+/// Oracle scroll body leaves this gutter beside the composer seat.
+const HERO_SCROLL_GUTTER: f32 = 7.0;
+
+thread_local! {
+    static SIDEBAR_WIDTH: std::cell::Cell<f32> = const { std::cell::Cell::new(shell::SIDEBAR_WIDTH) };
+}
+
+fn set_sidebar_width(width: f32) {
+    SIDEBAR_WIDTH.set(width);
+}
+
+/// Width of the main column beside the left sidebar.
 fn column_width(window: &Window) -> f32 {
-    f32::from(window.viewport_size().width)
+    (f32::from(window.viewport_size().width) - SIDEBAR_WIDTH.get()).max(0.0)
 }
 
 impl Hero {
@@ -134,6 +157,11 @@ impl Hero {
                     }
                 }
                 InputBarEvent::Submit { draft, .. } => this.submit(draft, window, cx),
+                InputBarEvent::RequestWorkspace => {
+                    this.workspace_open = !this.workspaces.is_empty();
+                    this.sync_composer(window, cx);
+                    cx.notify();
+                }
                 _ => {}
             },
         )
@@ -223,6 +251,7 @@ impl Hero {
                 (None, Some(cx.t("settings", "connection.error")))
             }
         };
+        cx.defer_in(window, |this, window, cx| this.refresh_sessions(window, cx));
         Self {
             composer,
             turn: Turn::new(),
@@ -235,6 +264,8 @@ impl Hero {
             workspaces: Vec::new(),
             selected_workspace: None,
             workspace_open: false,
+            more_open: false,
+            sidebar_generation: 0,
             text_fixture: web_sys::window()
                 .and_then(|window| window.location().search().ok())
                 .is_some_and(|search| search == "?gpui-text-test"),
@@ -434,7 +465,7 @@ impl Hero {
                 window,
                 cx,
             );
-        } else if self.sessions.open {
+        } else {
             self.publish_sessions(window, cx);
         }
         cx.notify();
@@ -451,6 +482,7 @@ impl Hero {
         self.workspace_open = false;
         self.selected_workspace = id;
         self.publish_sessions(window, cx);
+        self.sync_composer(window, cx);
     }
 }
 
@@ -465,15 +497,21 @@ impl Render for Hero {
         } else {
             self.home(window, cx).into_any_element()
         };
+        let main = div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .child(body)
+            .when(self.turn.session.is_some(), |main| {
+                main.child(self.right_sidebar(window, cx))
+            });
         div()
             .relative()
+            .flex()
             .size_full()
-            .child(body)
-            .child(self.session_sidebar(cx))
-            .child(self.settings_button(cx))
-            .when(self.turn.session.is_some(), |shell| {
-                shell.child(self.right_sidebar(window, cx))
-            })
+            .child(self.left_sidebar(cx))
+            .child(main)
             .when(self.settings.open, |shell| {
                 shell.child(gpui::deferred(self.settings_modal(cx)).with_priority(2))
             })
@@ -516,14 +554,15 @@ impl Hero {
             .min_w_0()
             .bg(p.alias_bg_base)
             .font_family(typography.text_family.clone())
-            .px(px(conv::HERO_PADDING_X))
+            .pt(px(HERO_HEADER_HEIGHT))
+            .pl(px(conv::HERO_PADDING_X))
+            .pr(px(conv::HERO_PADDING_X + HERO_SCROLL_GUTTER))
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .items_center()
-                    .gap(px(8.0))
-                    .pb(px(32.0))
+                    .h(px(HERO_SEAT_HEIGHT))
                     .w_full()
                     .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
                     .child(
@@ -546,6 +585,11 @@ impl Hero {
                                     .child(cx.t(ns::CONVERSATION, "hero.headline"))
                                     .child(
                                         div()
+                                            .map(|mut badge| {
+                                                badge.style().align_self =
+                                                    Some(gpui::AlignItems::FlexStart);
+                                                badge
+                                            })
                                             .mt(px(2.0))
                                             .pt(px(1.0))
                                             .px(px(7.0))
@@ -570,7 +614,8 @@ impl Hero {
                             .items_center()
                             .gap(px(2.0))
                             .w_full()
-                            .mt(px(4.0))
+                            .mt(px(HERO_HEADLINE_TO_CHIPS))
+                            .mb(px(HERO_CHIPS_TO_CARD))
                             .pl(px(20.0))
                             .pr(px(16.0))
                             .child(workspace_chip)
