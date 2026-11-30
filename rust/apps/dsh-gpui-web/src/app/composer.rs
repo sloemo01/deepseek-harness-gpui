@@ -148,7 +148,6 @@ impl Hero {
         if self.turn.locked() {
             return;
         }
-        self.sessions.open = false;
         if self.turn.session.as_deref() != id || id.is_none() {
             let previous_follow = self.turn.follow_generation;
             let previous_submission = self.turn.submission_generation;
@@ -175,7 +174,14 @@ impl Hero {
         props.facts.draft.clone_from(&self.turn.draft);
         props.facts.draft_rev = self.turn.draft_revision;
         props.facts.session_present = self.turn.session.is_some();
-        props.facts.inert = self.turn.locked();
+        let needs_workspace = self.turn.session.is_none() && self.selected_workspace.is_none();
+        props.facts.inert = self.turn.locked() || needs_workspace;
+        props.facts.workspace_trigger_available = needs_workspace && !self.turn.locked();
+        props.facts.workspace_picker_open = self.workspace_open;
+        if needs_workspace {
+            props.facts.owner_placeholder =
+                Some(cx.t(dsh_ui_prelude::locale::ns::CONVERSATION, "placeholder.workspace"));
+        }
         props.facts.submission_pending = self.turn.locked();
         props.facts.cancel_denied = true;
         if self.turn.has_rows() {
@@ -302,9 +308,7 @@ impl Hero {
         if ended {
             self.turn.wait_for_end = false;
             crate::diagnostics::mark_turn_completed();
-            if self.sessions.open {
-                self.refresh_sessions(window, cx);
-            }
+            self.refresh_sessions(window, cx);
         }
         if opened {
             self.turn.snapshot_ready = true;

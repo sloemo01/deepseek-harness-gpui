@@ -16,6 +16,12 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, token, inde
 const successText = ("GPUI streamed answer from the keyless model.\n\n"
   + "The scrollable transcript keeps the assistant response available. ".repeat(110)).trimEnd();
 const turns = Number(args.turns ?? 10);
+// Click targets in the 1280x800 oracle layout: 280px sidebar, centred hero seat.
+const CHIP = { x: 510, y: 370 };
+const COMPOSER = { x: 700, y: 420 };
+const NEW_SESSION = { x: 140, y: 85 };
+const FIRST_SESSION = { x: 140, y: 282 };
+const SETTINGS = { x: 60, y: 774 };
 assert.ok(Number.isInteger(turns) && turns >= 1 && turns <= 50, "--turns must be an integer from 1 to 50");
 const colorScheme = args["color-scheme"] ?? "light";
 assert.ok(["light", "dark"].includes(colorScheme), "--color-scheme must be light or dark");
@@ -102,13 +108,14 @@ try {
     viewport: { width: 1280, height: 800 },
     permissions: ["clipboard-read", "clipboard-write"],
     colorScheme,
+    ...(args.video ? { recordVideo: { dir: args.video, size: { width: 1280, height: 800 } } } : {}),
   });
   const page = await context.newPage();
   const login = await context.request.get(entry);
   assert.ok(login.ok(), `Host login returned HTTP ${login.status()}`);
   await login.dispose();
   const workspaceIds = [];
-  if (args.workspaces === "true" || args.panels === "true") {
+  {
     for (const name of ["gpui-workspace-a", "gpui-workspace-b"]) {
       const path = join(profile, name);
       await mkdir(path);
@@ -156,13 +163,18 @@ try {
   const before = await report();
   const transcriptClip = { x: 250, y: 100, width: 760, height: 175 };
   const blankTranscript = await page.screenshot({ clip: transcriptClip });
-  if (workspaceIds.length) {
-    await page.mouse.click(325, 351);
+  const shot = async (name) => {
+    if (args["debug-shots"]) await page.screenshot({ path: join(args["debug-shots"], `${name}.png`) });
+  };
+  await shot("hero");
+  if (args.workspaces === "true") {
+    await page.mouse.click(CHIP.x, CHIP.y);
     await settle();
-    await page.mouse.click(300, 408);
+    await shot("workspace-menu");
+    await page.mouse.click(CHIP.x, CHIP.y + 57);
     await settle();
   }
-  await page.mouse.click(350, 389);
+  await page.mouse.click(COMPOSER.x, COMPOSER.y);
   await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
   await page.keyboard.type("Browser caf");
   await waitFor((bytes) => JSON.parse(window.dshGpui.report()).draftBytes === bytes, 11);
@@ -178,16 +190,20 @@ try {
 
   await page.locator("textarea").evaluate((textarea) => textarea.blur());
   await waitFor(() => !(document.activeElement instanceof HTMLTextAreaElement));
-  await page.mouse.click(350, 389);
+  await page.mouse.click(COMPOSER.x, COMPOSER.y);
   await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
 
   const create = workspaceIds.length
     ? page.waitForRequest((r) => new URL(r.url()).pathname === "/api/session/create")
     : null;
   const prompt = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/session/prompt");
+  // Keep a failed assertion below from surfacing as this request's rejection instead.
+  prompt.catch(() => {});
   await page.keyboard.press("Enter");
   if (create) {
-    assert.equal((await create).postDataJSON().payload.args.request.workspaceId, workspaceIds[0]);
+    const { workspaceId } = (await create).postDataJSON().payload.args.request;
+    if (args.workspaces === "true") assert.equal(workspaceId, workspaceIds[0]);
+    else assert.ok(workspaceIds.includes(workspaceId), `unexpected workspace ${workspaceId}`);
   }
   assert.equal((await prompt).postDataJSON().payload.args.request.content[0].text, expectedPrompt);
   await waitFor(() => {
@@ -201,14 +217,14 @@ try {
   }, Buffer.byteLength(successText));
   const paintedTranscript = await page.screenshot({ clip: transcriptClip });
   assert.ok(!paintedTranscript.equals(blankTranscript), "the transcript did not paint");
-  await page.mouse.move(640, 370);
+  await page.mouse.move(780, 370);
   await page.mouse.wheel(0, 640);
   await waitFor(() => JSON.parse(window.dshGpui.report()).transcriptScrollY < 0);
   const after = await report();
   const samples = [after];
   for (let turn = 2; turn <= turns; turn++) {
     const text = `Browser repetition ${turn}`;
-    await page.mouse.click(350, 680);
+    await page.mouse.click(780, 680);
     await page.keyboard.type(text);
     await waitFor((bytes) => JSON.parse(window.dshGpui.report()).draftBytes === bytes, Buffer.byteLength(text));
     const request = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/session/prompt");
@@ -232,16 +248,14 @@ try {
   }
   let reopenedSession;
   if (args.sessions === "true") {
-    const sessionList = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/session/list");
-    await page.mouse.click(45, 25);
-    assert.ok((await sessionList).ok());
+    // The sidebar refreshes the Host session list after each completed turn.
     await waitFor(() => JSON.parse(window.dshGpui.report()).sessionRows > 0);
-    await page.mouse.click(75, 75);
+    await page.mouse.click(NEW_SESSION.x, NEW_SESSION.y);
     await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes === 0);
-    await page.mouse.click(45, 25);
     await settle();
+    await shot("sidebar-sessions");
     // The first shared navigation row is the most recently updated session.
-    await page.mouse.click(85, 117);
+    await page.mouse.click(FIRST_SESSION.x, FIRST_SESSION.y);
     await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes > 0);
     reopenedSession = await report();
   }
@@ -282,7 +296,7 @@ try {
   let settingsSample;
   if (args.settings === "true") {
     const describe = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/settings/describe");
-    await page.mouse.click(1230, 25);
+    await page.mouse.click(SETTINGS.x, SETTINGS.y);
     assert.ok((await describe).ok());
     await waitFor(() => {
       const { settingsOpen, settingsEditable } = JSON.parse(window.dshGpui.report());
