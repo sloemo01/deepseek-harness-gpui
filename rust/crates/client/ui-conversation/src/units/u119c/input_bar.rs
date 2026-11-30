@@ -83,6 +83,9 @@ pub struct InputBarFacts {
     pub toast: Option<(SharedString, u64)>,
     pub owner_placeholder: Option<SharedString>,
     pub session_present: bool,
+    /// Render the Permission and Model seats before a session exists (the
+    /// web hero shows the defaults a new session starts with).
+    pub hero_seats: bool,
     pub column_width: f32,
     pub user_width: Option<f32>,
     pub activity_expanded: bool,
@@ -1029,7 +1032,7 @@ impl Render for InputBar {
         }
         card = card.child(input_surface);
 
-        let permission = if facts.session_present {
+        let permission = if facts.session_present || facts.hero_seats {
             self.render_slot(
                 InputBarSlot::Permission,
                 decision.locked,
@@ -1054,7 +1057,7 @@ impl Render for InputBar {
         } else {
             None
         };
-        let model = if facts.session_present {
+        let model = if facts.session_present || facts.hero_seats {
             self.render_slot(
                 InputBarSlot::Model,
                 decision.model_seat_locked,

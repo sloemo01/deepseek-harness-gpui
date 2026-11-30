@@ -19224,6 +19224,7 @@ impl HarnessShell {
             None
         };
         let facts = InputBarFacts {
+            hero_seats: false,
             live_input: session_present,
             live_keyboard: session_present,
             live_actions: session_present,
