@@ -188,7 +188,7 @@ impl Hero {
             move |endpoint, value| {
                 let _ = item_window.clone().update(|window, cx| {
                     let _ = item_owner.update(cx, |this, cx| match endpoint {
-                        WORKSPACES => this.update_workspaces(value, cx),
+                        WORKSPACES => this.update_workspaces(value, window, cx),
                         EVENTS => match value.get("type").and_then(Value::as_str) {
                             Some("ready") => crate::diagnostics::mark_backend_ready(),
                             Some("event")
@@ -363,11 +363,12 @@ impl Hero {
                     .cursor_pointer()
                     .text_size(px(13.0))
                     .hover(move |style| style.bg(palette.alias_interactive_bg_hover))
-                    .on_click(move |_, _, cx| {
+                    .when(self.selected_workspace.as_ref() == Some(&id), |row| {
+                        row.bg(palette.alias_interactive_bg_hover)
+                    })
+                    .on_click(move |_, window, cx| {
                         let _ = owner.update(cx, |this, cx| {
-                            this.selected_workspace = Some(id.clone());
-                            this.workspace_open = false;
-                            cx.notify();
+                            this.select_workspace(Some(id.clone()), window, cx);
                         });
                     })
                     .child(row.display_title(&localized_default))
@@ -380,7 +381,7 @@ impl Hero {
         cx.notify();
     }
 
-    fn update_workspaces(&mut self, value: Value, cx: &mut Context<Self>) {
+    fn update_workspaces(&mut self, value: Value, window: &mut Window, cx: &mut Context<Self>) {
         let frame = match serde_json::from_value::<WorkspaceFrame>(value) {
             Ok(frame) => frame,
             Err(error) => {
@@ -419,9 +420,28 @@ impl Hero {
             .iter()
             .any(|row| Some(&row.workspace_id) == self.selected_workspace.as_ref())
         {
-            self.selected_workspace = self.workspaces.first().map(|row| row.workspace_id.clone());
+            self.select_workspace(
+                self.workspaces.first().map(|row| row.workspace_id.clone()),
+                window,
+                cx,
+            );
+        } else if self.sessions.open {
+            self.publish_sessions(window, cx);
         }
         cx.notify();
+    }
+}
+
+impl Hero {
+    fn select_workspace(
+        &mut self,
+        id: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.workspace_open = false;
+        self.selected_workspace = id;
+        self.publish_sessions(window, cx);
     }
 }
 
@@ -540,7 +560,7 @@ impl Hero {
                             .child(workspace_chip)
                             .child(self.preset.clone())
                             .when(self.workspace_open, |row| {
-                                row.child(self.workspace_menu(cx))
+                                row.child(gpui::deferred(self.workspace_menu(cx)).with_priority(1))
                             }),
                     )
                     .child(div().w_full().child(self.composer.clone()))
