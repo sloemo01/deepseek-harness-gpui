@@ -884,6 +884,7 @@ impl Hero {
         let discuss_id = row.event_id.clone();
         let approve_id = row.event_id.clone();
         let review_id = review.id.clone();
+        let full_plan: SharedString = review.plan.clone().into();
         let approve_label = review.approve.label.clone();
         div()
             .id("plan-review-card")
@@ -945,7 +946,24 @@ impl Hero {
                                 .line_clamp(2)
                                 .child(description),
                         )
-                    }),
+                    })
+                    .child(
+                        div()
+                            .id("plan-view-full")
+                            .flex()
+                            .items_center()
+                            .gap(px(2.0))
+                            .mt(px(8.0))
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
+                            .text_color(p.alias_label_secondary)
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |hero, _, window, cx| {
+                                hero.open_plan_tab(full_plan.clone(), window, cx);
+                            }))
+                            .child(cx.t("plan", "preview.full"))
+                            .child(icon("chevron-right-outline").size(14.0)),
+                    ),
             )
             .child(
                 div()

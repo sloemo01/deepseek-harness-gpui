@@ -72,6 +72,8 @@ enum Tab {
     Start,
     Files,
     File { path: String, name: SharedString },
+    /// A plan under review, shown in full.
+    Plan { text: SharedString },
     /// One changed file's turn diff, from `workspaceChanges/diff`.
     Diff { seq: i64, index: usize, name: SharedString },
 }
@@ -255,6 +257,27 @@ impl Hero {
             });
         })
         .detach();
+    }
+
+    /// Open the right sidebar on the full text of a plan under review.
+    pub(super) fn open_plan_tab(&mut self, text: SharedString, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.panels.open {
+            self.panels.open = true;
+            self.panels.tabs = vec![Tab::Start];
+            self.panels.active = 0;
+        }
+        let tab = Tab::Plan { text };
+        if let Some(ix) = self.panels.tabs.iter().position(|existing| *existing == tab) {
+            self.panels.active = ix;
+        } else if let Some(Tab::Start) = self.panels.active_tab() {
+            self.panels.tabs[self.panels.active] = tab;
+        } else {
+            self.panels.tabs.push(tab);
+            self.panels.active = self.panels.tabs.len() - 1;
+        }
+        self.sync_right_width(window);
+        self.sync_composer(window, cx);
+        cx.notify();
     }
 
     fn close_tab(&mut self, ix: usize, cx: &mut Context<Self>) {
@@ -470,6 +493,16 @@ impl Hero {
         let body = match self.panels.active_tab().cloned() {
             Some(Tab::Files) => self.files_body(cx).into_any_element(),
             Some(Tab::File { path, .. }) => self.file_body(&path, cx).into_any_element(),
+            Some(Tab::Plan { text }) => div()
+                .id("plan-full")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .p(px(16.0))
+                .text_size(px(14.0))
+                .line_height(px(24.0))
+                .child(super::md::render(&text, cx))
+                .into_any_element(),
             Some(Tab::Diff { seq, index, name }) => self.diff_body(seq, index, &name, cx).into_any_element(),
             _ => self.start_body(cx).into_any_element(),
         };
@@ -530,6 +563,13 @@ impl Hero {
                 Tab::Files => (
                     guide_artwork("guide-files", 16.0).into_any_element(),
                     cx.t("sidebarFiles", "type.label"),
+                ),
+                Tab::Plan { .. } => (
+                    icon("compass-outline")
+                        .size(16.0)
+                        .color(p.alias_label_tertiary)
+                        .into_any_element(),
+                    cx.t("plan", "preview.title"),
                 ),
                 Tab::Diff { name, .. } => (
                     FileTypeIcon::path(name.to_string())
