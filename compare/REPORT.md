@@ -39,3 +39,18 @@ Values marked "eyeballed" were read from the screenshot, not sampled from pixels
 2. Investigate why the oracle reports "Unable to create default workspace" in this profile: it is a profile/config state, not a visual difference, and the GPUI host shows no such banner.
 3. Capture the remaining screens listed in the brief: sidebar with sessions, a finished chat turn, right sidebar, header menu, Trajectory, each Settings section, Plugins, Automation tasks, More menu, footer account menu, approval card, add-workspace dialog. Settings is opened via the footer account menu → Settings on the GPUI side.
 4. Measure the oracle and GPUI pixel colours for the backgrounds and sidebar with a pixel probe, rather than estimating from the screenshots.
+
+## Pass 2: navigation screens, light (oracle + GPUI, same workspaces)
+
+Both hosts were seeded with two workspaces (`cmp-ws-a`, `cmp-ws-b`) through `workspace/create`. Captures are in `compare/light-nav/`, named `{oracle,gpui}-{screen}-light.png`. Dark mode and the chat, Settings, Trajectory, right-sidebar, approval, and session-row screens are still outstanding.
+
+| # | Screen | Difference | Oracle | GPUI | Noticeability |
+|---|---|---|---|---|---|
+| 12 | Sidebar, workspaces | Workspaces are listed under the "Workspaces" header | `oracle-cmp-ws-b` (expanded, with "New Session" row) and `oracle-cmp-ws-a` listed | Sidebar shows "No sessions yet" and no workspace rows, though the home chip reads `gpui-cmp-ws-b` | High |
+| 13 | Home composer chip | Workspace chip label | Not shown: the oracle home has no chip set | `gpui-cmp-ws-b` chip plus "Standard mode" chip | Medium |
+| 14 | Home composer placeholder | Placeholder text | "Choose a workspace to start" | "Describe what you want to build, / commands, @ files or sessions" | Low |
+| 15 | Plugins page | Content state after 4 s | Fully loaded: Built-in plugin settings (Subagent, Web search and fetch, Agent loop, Shell) and Experimental plugins with toggles | Loading skeleton still showing; the Refresh and Add plugin buttons are disabled | High (may be slow load, not a layout difference; recheck) |
+| 16 | Plugins header | Button state | Refresh and Add plugin enabled, dropdown chevron visible | Greyed out while loading | Medium (follows #15) |
+| 17 | Sidebar nav and rows | Sidebar row geometry | Plugins row is highlighted with a full-width rounded fill (active) | Plugins row also highlighted; text 1 px right | Low |
+
+Not yet measured: pixel colours, px sizes via probes, and every other screen. Pixel probes need the PNGs, not the DOM, for GPUI.
