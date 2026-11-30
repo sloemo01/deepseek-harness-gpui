@@ -43,6 +43,7 @@ mod shell;
 mod settings;
 mod settings_host;
 mod settings_plugins;
+mod shortcuts_web;
 mod sidebar_view;
 mod trajectory;
 mod trigger;
@@ -125,6 +126,7 @@ struct Hero {
     turn: Turn,
     sessions: Sessions,
     settings: Settings,
+    shortcuts: shortcuts_web::Shortcuts,
     panels: Panels,
     preset: Entity<AgentPresetSeatView>,
     presets: AgentPresetSeatState,
@@ -325,7 +327,9 @@ impl Hero {
         };
         cx.defer_in(window, |this, window, cx| this.refresh_sessions(window, cx));
         let directory = Self::directory_dialog(window, cx);
+        let shortcuts = Self::new_shortcuts(window, cx);
         Self {
+            shortcuts,
             composer,
             turn: Turn::new(),
             sessions: Sessions::new(window, cx),
@@ -631,6 +635,20 @@ impl Render for Hero {
             .when(self.settings.open, |shell| {
                 shell.child(gpui::deferred(self.settings_modal(window, cx)).with_priority(2))
             })
+            .child(
+                gpui::deferred(
+                    div().absolute().inset_0().child(self.shortcuts.view.clone()),
+                )
+                .with_priority(3),
+            )
+            .on_key_down(cx.listener(|hero, event: &gpui::KeyDownEvent, window, cx| {
+                let keystroke = &event.keystroke;
+                let primary = keystroke.modifiers.control || keystroke.modifiers.platform;
+                if primary && !keystroke.modifiers.alt && keystroke.key == "/" {
+                    cx.stop_propagation();
+                    hero.open_shortcuts(window, cx);
+                }
+            }))
             .into_any_element()
     }
 }

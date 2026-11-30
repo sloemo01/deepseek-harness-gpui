@@ -4942,6 +4942,7 @@ dependencies = [
  "dsh-client-ui-settings-shell",
  "dsh-client-ui-settings-subagent",
  "dsh-client-ui-settings-web-search",
+ "dsh-client-ui-shortcuts",
  "dsh-client-ui-trajectory",
  "dsh-test-support-llm-mock-server",
  "dsh-ui-prelude",

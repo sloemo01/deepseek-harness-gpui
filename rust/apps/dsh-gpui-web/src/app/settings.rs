@@ -1133,6 +1133,9 @@ impl Hero {
                 switch_control(row.row_id, checked, !enabled, change, cx).into_any_element()
             }
             GeneralControlKind::ShortcutEditorButton => div()
+                .id("shortcut-settings-view")
+                .cursor_pointer()
+                .on_click(cx.listener(|hero, _, window, cx| hero.open_shortcuts(window, cx)))
                 .flex()
                 .items_center()
                 .h(px(36.0))
