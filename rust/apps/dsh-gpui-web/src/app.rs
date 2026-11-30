@@ -333,7 +333,7 @@ impl Hero {
             composer,
             turn: Turn::new(),
             sessions: Sessions::new(window, cx),
-            settings: Settings::new(cx),
+            settings: Settings::new(window, cx),
             panels: Panels::default(),
             preset,
             presets: AgentPresetSeatState::default(),

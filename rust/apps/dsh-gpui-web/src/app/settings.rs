@@ -100,6 +100,8 @@ pub(super) struct Settings {
     pub(super) plugins_page: bool,
     /// `settings/openSettingsDocument` failed; the header shows the error.
     pub(super) open_failed: bool,
+    /// Font-family text fields per role with their Enter subscriptions.
+    pub(super) font_inputs: Vec<(FontRole, gpui::Entity<dsh_ui_prelude::composer::ComposerInput>, gpui::Subscription)>,
     /// The Plugins page surface, created when the page first opens.
     pub(super) plugins: Option<gpui::Entity<super::settings_plugins::PluginManagerSurface>>,
 }
@@ -117,8 +119,33 @@ pub(super) struct ProviderRow {
 }
 
 impl Settings {
-    pub(super) fn new(cx: &mut Context<Hero>) -> Self {
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Hero>) -> Self {
+        let placeholder = cx.t("settings.theme", "fontFamily.placeholder");
+        let font_inputs = FontRole::ALL
+            .into_iter()
+            .map(|role| {
+                let input = cx.new(|cx| {
+                    dsh_ui_prelude::composer::ComposerInput::new(
+                        dsh_ui_prelude::composer::Draft::new(""),
+                        placeholder.clone(),
+                        cx,
+                    )
+                });
+                let subscription = cx.subscribe_in(&input, window, move |hero, input, event, window, cx| {
+                    if let dsh_ui_prelude::composer::ComposerInputEvent::Submit { .. } = event {
+                        let text = input.read(cx).draft().text().to_owned();
+                        hero.general_intent(
+                            GeneralControlIntent::CommitFontFamily { role, input: text },
+                            window,
+                            cx,
+                        );
+                    }
+                });
+                (role, input, subscription)
+            })
+            .collect();
         Self {
+            font_inputs,
             open: false,
             focus: cx.focus_handle(),
             opener: cx.focus_handle(),
@@ -177,10 +204,20 @@ fn fold_namespace(state: &mut GeneralControlsState, ns: &str, value: &Value) {
                     .map_or(spec.default, |size| {
                         (size as u32).clamp(spec.min, spec.max)
                     });
+                let family = text(value, role.family_field()).unwrap_or_default().to_owned();
                 match role {
-                    FontRole::Text => state.text_font_size = size,
-                    FontRole::Code => state.code_font_size = size,
-                    FontRole::Terminal => state.terminal_font_size = size,
+                    FontRole::Text => {
+                        state.text_font_family = family;
+                        state.text_font_size = size;
+                    }
+                    FontRole::Code => {
+                        state.code_font_family = family;
+                        state.code_font_size = size;
+                    }
+                    FontRole::Terminal => {
+                        state.terminal_font_family = family;
+                        state.terminal_font_size = size;
+                    }
                 }
             }
         }
@@ -243,6 +280,14 @@ impl Hero {
             }
         }
         if ns == THEME_NAMESPACE {
+            for (role, input, _) in &self.settings.font_inputs {
+                let family = self.settings.general.font_family(*role).to_owned();
+                input.update(cx, |input, cx| {
+                    if input.draft().text() != family {
+                        input.set_draft(dsh_ui_prelude::composer::Draft::new(&family), cx);
+                    }
+                });
+            }
             let preference = theme_of(self.settings.general.theme);
             cx.update_global::<Theme, _>(|theme, _| theme.set_preference(preference));
             crate::diagnostics::set_theme_preference(preference);
@@ -1040,11 +1085,7 @@ impl Hero {
                         .child(cx.t("common", "load.failed")),
                 )
             })
-            .children(
-                rows.iter()
-                    .filter(|row| !matches!(row.kind, GeneralControlKind::FontFamily { .. }))
-                    .filter_map(|row| self.general_row(row, cx)),
-            )
+            .children(rows.iter().filter_map(|row| self.general_row(row, cx)))
     }
 
     fn general_row(&self, row: &GeneralControlRow, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -1145,8 +1186,51 @@ impl Hero {
                 .text_size(px(14.0))
                 .child(cx.t("shortcuts", "view"))
                 .into_any_element(),
-            GeneralControlKind::FontFamily { .. }
-            | GeneralControlKind::DesktopChannelSelector
+            GeneralControlKind::FontFamily { role } => {
+                let input = self
+                    .settings
+                    .font_inputs
+                    .iter()
+                    .find(|(candidate, ..)| *candidate == role)
+                    .map(|(_, input, _)| input.clone());
+                return Some(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.0))
+                        .py(px(16.0))
+                        .border_b(px(0.5))
+                        .border_color(p.alias_border_l2)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(4.0))
+                                .pr(px(48.0))
+                                .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
+                                .child(
+                                    div()
+                                        .text_size(px(12.0))
+                                        .line_height(px(18.0))
+                                        .text_color(p.alias_label_tertiary)
+                                        .children(description),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .h(px(36.0))
+                                .px(px(12.0))
+                                .flex()
+                                .items_center()
+                                .rounded(px(10.0))
+                                .bg(p.alias_bg_module_platform)
+                                .text_size(px(14.0))
+                                .children(input),
+                        )
+                        .into_any_element(),
+                );
+            }
+            GeneralControlKind::DesktopChannelSelector
             | GeneralControlKind::CurrentVersionText => return None,
             kind => {
                 let choices = self.choices(kind, cx);
