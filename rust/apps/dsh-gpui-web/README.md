@@ -125,12 +125,12 @@ The keyless test defaults to ten turns in the same session. Use `--turns 40` for
 
 The transcript renders through GPUI's variable-height `ListState` with 512 pixels of overdraw, so only rows near the viewport are laid out and painted. A changed row is re-measured. The scroll anchor keeps its offset when its row survives the change.
 
-On Linux headless Chromium 158 with SwiftShader, 40-turn runs retained 292,200 bytes of assistant text in both themes:
+On Linux headless Chromium 158 with SwiftShader, 40-turn runs retained 292,200 bytes of assistant text in both themes. Each theme reached its allocator high-water mark by the first settled sample and held it through turn 40:
 
 | Measure | Light (bytes) | Dark (bytes) |
 | --- | ---: | ---: |
 | WASM linear memory before the first turn | 16,908,288 | 16,908,288 |
-| WASM linear memory, turns 1 to 40 | 21,954,560 | 21,954,560 |
+| WASM linear memory, turns 1 to 40 | 23,396,352 | 22,413,312 |
 | GPU instance buffers at turn 40 | 536,576 | 536,576 |
 | GPU atlas textures at turn 40 | 1,048,576 | 1,048,576 |
 | Renderer scratch capacity at turn 40 | 3,088 | 3,088 |
