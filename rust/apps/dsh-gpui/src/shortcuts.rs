@@ -266,6 +266,56 @@ pub fn create_registry(
             .unwrap_or_else(|error| panic!("register fixed shortcut: {error}"));
     }
 
+    // Oracle ui-workspace `session.fork`: desktop primary+alt+F, web
+    // primary+shift+F, page/editable regions with the sidebar modal allowed.
+    // The owning shell resolves the active Session at run time; failure copy
+    // arrives through the workspace toast channel.
+    let fork_events = events.clone();
+    let fork_label_catalog = Arc::clone(&copy);
+    let fork_desktop = binding_with("KeyF", &[ShortcutModifier::Primary, ShortcutModifier::Alt]);
+    let fork_web = binding_with(
+        "KeyF",
+        &[ShortcutModifier::Primary, ShortcutModifier::Shift],
+    );
+    let fork_command = ShortcutCommand {
+        id: ShortcutCommandId::from("session.fork"),
+        label: Arc::new(move || {
+            fork_label_catalog
+                .read()
+                .expect("shortcut copy catalog poisoned")
+                .lookup("workspace", "menu.fork")
+                .unwrap_or("Fork session")
+                .to_owned()
+        }),
+        aliases: vec!["fork session".to_owned()],
+        defaults: [
+            ("desktop:macos".to_owned(), fork_desktop.clone()),
+            ("desktop:windows".to_owned(), fork_desktop.clone()),
+            ("desktop:linux".to_owned(), fork_desktop),
+            ("web:macos".to_owned(), fork_web.clone()),
+            ("web:windows".to_owned(), fork_web),
+        ]
+        .into_iter()
+        .collect(),
+        regions: vec![
+            service::ShortcutRegion::Page,
+            service::ShortcutRegion::Editable,
+        ],
+        modals: vec!["sidebar".to_owned()],
+        resolve: Arc::new(move |_context| {
+            let events = fork_events.clone();
+            ShortcutResolution::handled(move || {
+                let _ = events.send(HostEvent {
+                    method: "session/fork-shortcut",
+                    result: Ok(Value::Null),
+                });
+            })
+        }),
+    };
+    let _ = registry
+        .register(fork_command)
+        .unwrap_or_else(|error| panic!("register session.fork: {error}"));
+
     let settings_label_catalog = Arc::clone(&copy);
     let settings_defaults = SETTINGS_OPEN_COMMAND
         .defaults

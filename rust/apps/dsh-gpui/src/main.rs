@@ -326,8 +326,8 @@ use dsh_client_ui_workspace::units::u163a::{
     WorkspaceChoice, WorkspacePicker, WorkspacePickerEvent,
 };
 use dsh_client_ui_workspace::units::u163b::contract::{
-    RowToast, SessionArchiveConfirmRequest, SessionRenameTarget, ToastActionId,
-    WorkspaceActionKind, WorkspaceActionRequest,
+    RowToast, SessionArchiveConfirmRequest, SessionRenameTarget, ShortcutForkFailure,
+    ToastActionId, WorkspaceActionKind, WorkspaceActionRequest,
 };
 use dsh_client_ui_workspace::units::u163b::{WorkspaceDialogEvent, WorkspaceDialogsView};
 use dsh_client_ui_workspace::units::u163c::{
@@ -7543,6 +7543,9 @@ impl HarnessShell {
             "shortcuts/open" => {
                 self.shortcut_open_requested = true;
             }
+            "session/fork-shortcut" => {
+                self.fork_active_session_from_shortcut(cx);
+            }
             "settings/open-shortcut" => {
                 self.settings_state.open();
                 self.request_settings_describe(cx);
@@ -11640,12 +11643,9 @@ impl HarnessShell {
 
     fn fork_workspace_session(&mut self, session_id: &str, cx: &mut Context<Self>) {
         let runtime = self.runtime.read(cx);
-        let (Some(sessions), Some(terminals)) =
-            (runtime.sessions.clone(), runtime.terminals.clone())
-        else {
+        let Some(sessions) = runtime.sessions.clone() else {
             return;
         };
-        let runtime_entity = self.runtime.clone();
         let id = api::SessionId::new(session_id);
         let source_id = session_id.to_owned();
         cx.spawn(async move |this, cx| {
@@ -11653,16 +11653,13 @@ impl HarnessShell {
                 .fork(id.clone(), None, true, Some(false), None)
                 .await
             {
-                Ok(child_id) => {
-                    let _ = cx.update(|cx| {
-                        install_session_runtime(
-                            runtime_entity,
-                            sessions,
-                            terminals,
-                            child_id,
-                            None,
-                            cx,
-                        )
+                Ok(_child_id) => {
+                    // Oracle navigation.forkSession does not open the child:
+                    // the forked Session arrives through the Host list while
+                    // the source view stays current. Only the turn-boundary
+                    // branch action navigates.
+                    let _ = this.update(cx, |this, cx| {
+                        this.publish_workspace_snapshot(cx);
                     });
                 }
                 Err(error) => {
@@ -11681,6 +11678,46 @@ impl HarnessShell {
                             error.rpc_error.code, error.rpc_error.message
                         );
                     }
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Oracle `session.fork` shortcut run: fork the active Session at its last
+    /// completed turn and classify failure into the shared shortcut fork
+    /// toast. Like the oracle's navigation.forkSession the child is not
+    /// opened; it arrives through the Host list. Without an active Session the
+    /// gesture is inert, matching the oracle's blocked resolution.
+    fn fork_active_session_from_shortcut(&mut self, cx: &mut Context<Self>) {
+        let (sessions, source_session_id) = {
+            let runtime = self.runtime.read(cx);
+            (runtime.sessions.clone(), runtime.active_session_id.clone())
+        };
+        let (Some(sessions), Some(source_session_id)) = (sessions, source_session_id) else {
+            return;
+        };
+        let id = api::SessionId::new(source_session_id.as_str());
+        cx.spawn(async move |this, cx| {
+            match sessions.fork(id.clone(), None, true, None, None).await {
+                Ok(_child_id) => {
+                    let _ = this.update(cx, |this, cx| {
+                        this.publish_workspace_snapshot(cx);
+                    });
+                }
+                Err(error) => {
+                    let reason = if error.rpc_error.code == "session/fork-unavailable" {
+                        ShortcutForkFailure::Unavailable
+                    } else {
+                        eprintln!(
+                            "dsh-gpui: session fork rejected: {}: {}",
+                            error.rpc_error.code, error.rpc_error.message
+                        );
+                        ShortcutForkFailure::Failed
+                    };
+                    let _ = this.update(cx, |this, cx| {
+                        this.show_workspace_notice(RowToast::ShortcutForkFailed { reason }, cx);
+                    });
                 }
             }
         })
