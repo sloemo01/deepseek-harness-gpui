@@ -31,6 +31,17 @@ pub struct ComposerInput {
     preferred_x: Option<Pixels>,
     can_submit: DraftGate,
     claim_enter: DraftGate,
+    decoration: Decoration,
+}
+
+/// Owner-supplied styling that is not part of the draft text: a leading
+/// accented token (a claimed command) and inline ghost text after the draft.
+#[derive(Clone, Default, PartialEq)]
+pub struct Decoration {
+    /// Byte length of the leading token and its color.
+    pub accent: Option<(usize, Hsla)>,
+    /// Text painted after the draft; it is never selectable or editable.
+    pub ghost: Option<(SharedString, Hsla)>,
 }
 
 impl ComposerInput {
@@ -44,6 +55,7 @@ impl ComposerInput {
             preferred_x: None,
             can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
             claim_enter: Box::new(|_| false),
+            decoration: Decoration::default(),
         }
     }
 
@@ -63,6 +75,15 @@ impl ComposerInput {
     ) {
         self.placeholder = placeholder.into();
         cx.notify();
+    }
+
+    /// Replace the accent/ghost decoration; the draft text is unchanged.
+    pub fn set_decoration(&mut self, decoration: Decoration, cx: &mut Context<Self>) {
+        if self.decoration != decoration {
+            self.decoration = decoration;
+            self.layout = None;
+            cx.notify();
+        }
     }
 
     pub fn set_can_submit(&mut self, gate: impl FnMut(&Draft) -> bool + 'static) {
@@ -371,6 +392,8 @@ struct DraftLayout {
     line_height: Pixels,
     rows: Vec<WrappedLine>,
     empty: bool,
+    /// Draft byte length; ghost text after it never takes the caret.
+    text_len: usize,
 }
 
 impl DraftLayout {
@@ -401,15 +424,16 @@ impl DraftLayout {
         for line in &self.rows {
             let height = line.size(self.line_height).height;
             if position.y < height {
-                return offset
+                return (offset
                     + line
                         .closest_index_for_position(position, self.line_height)
-                        .unwrap_or_else(|index| index);
+                        .unwrap_or_else(|index| index))
+                .min(self.text_len);
             }
             position.y -= height;
             offset += line.len() + 1;
         }
-        offset.saturating_sub(1)
+        offset.saturating_sub(1).min(self.text_len)
     }
 
     fn paint_selection(&self, range: Range<usize>, color: Hsla, window: &mut Window) {
@@ -475,6 +499,8 @@ impl Element for DraftElement {
         let input = self.0.read(cx);
         let text: SharedString = if input.draft.text().is_empty() {
             input.placeholder.clone()
+        } else if let Some((ghost, _)) = &input.decoration.ghost {
+            format!("{}{ghost}", input.draft.text()).into()
         } else {
             input.draft.text().to_owned().into()
         };
@@ -524,6 +550,7 @@ impl Element for DraftElement {
     ) -> Self::PrepaintState {
         let input = self.0.read(cx);
         let empty = input.draft.text().is_empty();
+        let text_len = input.draft.text().len();
         let (text, color) = if empty {
             let mut muted = window.text_style().color;
             muted.a *= 0.5;
@@ -556,8 +583,17 @@ impl Element for DraftElement {
                     ..run
                 },
             ]
+        } else if !empty {
+            decorated_runs(input.draft.text(), &input.decoration, run)
         } else {
             vec![run]
+        };
+        let text = match (
+            &input.decoration.ghost,
+            empty || input.draft.marked().is_some(),
+        ) {
+            (Some((ghost, _)), false) => SharedString::from(format!("{text}{ghost}")),
+            _ => text,
         };
         let rows = window
             .text_system()
@@ -576,6 +612,7 @@ impl Element for DraftElement {
             line_height: window.line_height(),
             rows,
             empty,
+            text_len,
         })
     }
 
@@ -627,6 +664,40 @@ impl Element for DraftElement {
         }
         self.0.update(cx, |input, _| input.layout = Some(layout));
     }
+}
+
+/// Split the draft run at the accented token and append the ghost run.
+fn decorated_runs(draft: &str, decoration: &Decoration, run: TextRun) -> Vec<TextRun> {
+    let mut runs = Vec::with_capacity(3);
+    let mut rest = draft.len();
+    if let Some((len, color)) = decoration.accent
+        && len > 0
+        && len <= draft.len()
+        && draft.is_char_boundary(len)
+    {
+        runs.push(TextRun {
+            len,
+            color,
+            ..run.clone()
+        });
+        rest -= len;
+    }
+    if rest > 0 {
+        runs.push(TextRun {
+            len: rest,
+            ..run.clone()
+        });
+    }
+    if let Some((ghost, color)) = &decoration.ghost
+        && !ghost.is_empty()
+    {
+        runs.push(TextRun {
+            len: ghost.len(),
+            color: *color,
+            ..run
+        });
+    }
+    runs
 }
 
 fn text_run(text: &str, style: &gpui::TextStyle, color: Hsla) -> TextRun {

@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::{
-    AnyElement, App, FontWeight, MouseButton, SharedString, div, prelude::*, px, relative,
+    AnyElement, App, FontWeight, MouseButton, SharedString, Window, div, prelude::*, px, relative,
 };
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, Localize, icon};
@@ -210,16 +210,16 @@ pub fn project_trigger_menu(
 /// Pick/hover callbacks supplied by the composer-owned controller adapter.
 #[derive(Clone)]
 pub struct TriggerMenuActions {
-    pub pick: Rc<dyn Fn(String, usize, PickAction)>,
-    pub crumb: Rc<dyn Fn(String, usize)>,
-    pub hover: Rc<dyn Fn(String, usize)>,
+    pub pick: Rc<dyn Fn(String, usize, PickAction, &mut Window, &mut App)>,
+    pub crumb: Rc<dyn Fn(String, usize, &mut Window, &mut App)>,
+    pub hover: Rc<dyn Fn(String, usize, &mut Window, &mut App)>,
 }
 
 impl TriggerMenuActions {
     pub fn new(
-        pick: impl Fn(String, usize, PickAction) + 'static,
-        crumb: impl Fn(String, usize) + 'static,
-        hover: impl Fn(String, usize) + 'static,
+        pick: impl Fn(String, usize, PickAction, &mut Window, &mut App) + 'static,
+        crumb: impl Fn(String, usize, &mut Window, &mut App) + 'static,
+        hover: impl Fn(String, usize, &mut Window, &mut App) + 'static,
     ) -> Self {
         Self {
             pick: Rc::new(pick),
@@ -233,7 +233,8 @@ fn glyph_name(icon: super::InputTriggerCandidateIcon) -> &'static str {
     match icon {
         super::InputTriggerCandidateIcon::File => "browse-outline",
         super::InputTriggerCandidateIcon::Folder => "folder-close",
-        super::InputTriggerCandidateIcon::Session => "session-outline",
+        super::InputTriggerCandidateIcon::Session => "chat-lines-outline",
+        super::InputTriggerCandidateIcon::Glyph(name) => name,
     }
 }
 
@@ -314,10 +315,10 @@ pub fn render_trigger_menu(
                                 .text_color(p.alias_label_primary)
                         })
                     })
-                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                         cx.stop_propagation();
                         if !current {
-                            on_crumb(source.clone(), index);
+                            on_crumb(source.clone(), index, window, cx);
                         }
                     })
                     .child(crumb.label.clone()),
@@ -399,13 +400,13 @@ pub fn render_trigger_menu(
                 .line_height(px(20.0))
                 .text_color(p.alias_label_primary)
                 .when(active, |element| element.bg(p.alias_interactive_bg_hover))
-                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     cx.stop_propagation();
-                    pick(source.clone(), index, PickAction::Pick);
+                    pick(source.clone(), index, PickAction::Pick, window, cx);
                 })
-                .on_mouse_move(move |_, _, _| {
+                .on_mouse_move(move |_, window, cx| {
                     if !active {
-                        hover(hover_source.clone(), index);
+                        hover(hover_source.clone(), index, window, cx);
                     }
                 });
 
@@ -443,17 +444,19 @@ pub fn render_trigger_menu(
                 );
             }
             if let Some(description) = &row.description {
+                // Right-aligned like the oracle, but an overflowing description
+                // keeps its start and ellipsizes its end.
                 element = element.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .whitespace_nowrap()
-                        .text_right()
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(description.clone()),
+                    div().flex_1().min_w_0().flex().justify_end().child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .whitespace_nowrap()
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(description.clone()),
+                    ),
                 );
             }
             if row.drill {
@@ -502,9 +505,9 @@ pub fn render_trigger_menu(
                                 .bg(p.alias_interactive_bg_hover)
                                 .text_color(p.alias_label_primary)
                         })
-                        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                             cx.stop_propagation();
-                            drill_pick(drill_source.clone(), index, PickAction::Drill);
+                            drill_pick(drill_source.clone(), index, PickAction::Drill, window, cx);
                         })
                         .child(icon("chevron-right-outline").size(12.0)),
                 );
