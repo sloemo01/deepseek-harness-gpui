@@ -695,8 +695,8 @@ impl Render for DirectoryDialog {
                     .flex()
                     .flex_col()
                     .flex_none()
-                    .gap(px(8.))
-                    .pt(px(16.))
+                    .gap(px(3.))
+                    .pt(px(21.))
                     .pl(px(24.))
                     .pr(px(14.))
                     .pb(px(8.))
@@ -762,9 +762,9 @@ impl Render for DirectoryDialog {
                             .flex()
                             .items_center()
                             .gap(px(4.))
-                            .h(px(28.))
-                            .px(px(8.))
-                            .rounded(px(8.))
+                            .h(px(34.))
+                            .px(px(16.))
+                            .rounded(px(12.))
                             .border_1()
                             .border_color(p.alias_border_l3)
                             .child(icon("plus-outline").size(14.))
@@ -808,6 +808,8 @@ impl Render for DirectoryDialog {
                     ))
                     .child(Self::act(
                         footer_action("open")
+                            .justify_center()
+                            .min_w(px(72.))
                             .bg(p.alias_button_primary_fill)
                             .text_color(p.alias_label_primary_foreground),
                         "directory-open",
