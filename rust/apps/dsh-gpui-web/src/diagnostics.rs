@@ -30,6 +30,7 @@ thread_local! {
     static TRIGGER_ROWS: Cell<usize> = const { Cell::new(0) };
     static TRAJECTORY_RECORDS: Cell<usize> = const { Cell::new(0) };
     static WORKSPACES_LOADED: Cell<bool> = const { Cell::new(false) };
+    static CARDS: RefCell<std::collections::BTreeMap<&'static str, usize>> = const { RefCell::new(std::collections::BTreeMap::new()) };
 }
 
 pub(crate) fn mark_backend_ready() {
@@ -87,6 +88,13 @@ pub(crate) fn set_session_rows(rows: usize) {
     SESSION_ROWS.set(rows);
 }
 
+/// Records one in-chat card counter reported under `cards`.
+pub(crate) fn set_card_count(name: &'static str, count: usize) {
+    CARDS.with_borrow_mut(|cards| {
+        cards.insert(name, count);
+    });
+}
+
 pub(crate) fn set_pending_approvals(count: usize) {
     PENDING_APPROVALS.set(count);
 }
@@ -141,7 +149,7 @@ pub(crate) fn report() -> String {
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"cards\":{{{}}}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -171,6 +179,13 @@ pub(crate) fn report() -> String {
         THEME_PREFERENCE.get().as_str(),
         TRANSCRIPT_SCROLL.with_borrow(|scroll| {
             scroll.as_ref().map_or(0, |scroll| f32::from(scroll.scroll_px_offset_for_scrollbar().y) as i32)
+        }),
+        CARDS.with_borrow(|cards| {
+            cards
+                .iter()
+                .map(|(name, count)| format!("\"{name}\":{count}"))
+                .collect::<Vec<_>>()
+                .join(",")
         }),
     )
     .expect("writing to a String cannot fail");
