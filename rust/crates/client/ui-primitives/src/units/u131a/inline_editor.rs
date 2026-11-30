@@ -110,7 +110,7 @@ impl Render for InlineEditor {
                     .px(px(8.0))
                     .py(px(3.0))
                     .rounded(px(radius::SM))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l4)
                     .bg(p.alias_bg_base)
                     .text_size(px(13.0))

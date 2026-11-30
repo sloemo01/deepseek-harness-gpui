@@ -888,7 +888,7 @@ pub(super) fn render_line(
                         .size(px(40.0))
                         .rounded(px(10.0))
                         .bg(p.alias_bg_base)
-                        .border(px(0.5))
+                        .border(dsh_ui_prelude::components::hairline())
                         .border_color(p.alias_border_l1)
                         .child(
                             dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(first)
@@ -913,7 +913,7 @@ pub(super) fn render_line(
             let rows = div()
                 .flex()
                 .flex_col()
-                .border_t(px(0.5))
+                .border_t(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l2)
                 .children(files.iter().enumerate().take(shown).map(|(ix, file)| {
                     div()
@@ -981,7 +981,7 @@ pub(super) fn render_line(
                     .flex_col()
                     .overflow_hidden()
                     .rounded(px(16.0))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(if single {
                         p.alias_border_l1
                     } else {

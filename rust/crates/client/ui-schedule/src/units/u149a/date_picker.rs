@@ -308,7 +308,7 @@ pub fn render_date_panel(
                 .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                 .child(day.to_string());
             if is_today {
-                cell = cell.border(px(0.5)).border_color(p.alias_border_l3);
+                cell = cell.border(dsh_ui_prelude::components::hairline()).border_color(p.alias_border_l3);
             }
             if selected {
                 cell = cell

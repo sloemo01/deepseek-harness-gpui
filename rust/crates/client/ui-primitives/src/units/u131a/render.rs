@@ -517,7 +517,7 @@ pub fn image_lightbox(
                 .justify_center()
                 .size(px(36.0))
                 .rounded_full()
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l2_darkmode_thin)
                 .bg(p.specific_input_major)
                 .text_color(p.alias_label_primary)

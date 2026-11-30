@@ -404,7 +404,7 @@ pub fn zoom_controls_toolbar(
         .gap(px(2.0))
         .px(px(6.0))
         .py(px(4.0))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l3)
         .rounded(px(radius::LG))
         .bg(p.alias_bg_layer_1)

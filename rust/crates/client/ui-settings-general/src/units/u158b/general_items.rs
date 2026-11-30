@@ -251,7 +251,7 @@ pub fn general_section(children: Vec<dsh_ui_prelude::gpui::AnyElement>) -> Div {
 /// always draw it.
 pub(crate) fn row_separator(d: Div, cx: &App) -> Div {
     let p = cx.theme().palette;
-    d.border_b(px(0.5)).border_color(p.alias_border_l2)
+    d.border_b(dsh_ui_prelude::components::hairline()).border_color(p.alias_border_l2)
 }
 
 /// Click callback for the General row controls. GPUI's keyboard and pointer

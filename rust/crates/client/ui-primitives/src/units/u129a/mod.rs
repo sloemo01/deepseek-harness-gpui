@@ -83,7 +83,7 @@ pub fn button(
         .bg(fill)
         .child(label);
     if kind == ButtonKind::Outline {
-        control = control.border(px(0.5)).border_color(p.alias_border_l3);
+        control = control.border(dsh_ui_prelude::components::hairline()).border_color(p.alias_border_l3);
     }
     match action {
         Some(action) => control
@@ -111,7 +111,7 @@ pub fn checkbox(
         .size(px(16.))
         .items_center()
         .justify_center()
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .rounded(px(radius::XS))
         .border_color(if checked {
             p.alias_button_primary_fill

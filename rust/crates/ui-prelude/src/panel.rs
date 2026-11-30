@@ -82,7 +82,7 @@ pub fn workspace_picker(
         .children(footer.map(|footer| {
             div()
                 .flex_none()
-                .border_t(px(0.5))
+                .border_t(crate::components::hairline())
                 .border_color(p.alias_border_l2)
                 .child(footer)
         }))

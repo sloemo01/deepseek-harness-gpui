@@ -224,7 +224,7 @@ fn outline_button(
         .h(px(if small { 28. } else { 36. }))
         .px(px(if small { 10. } else { 14. }))
         .rounded(px(radius::MD))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l3)
         .text_size(px(if small { 12. } else { 14. }))
         .line_height(px(if small { 18. } else { 22. }))

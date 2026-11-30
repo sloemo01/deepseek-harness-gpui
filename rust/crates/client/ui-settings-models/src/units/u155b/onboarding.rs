@@ -520,7 +520,7 @@ impl Render for DeepSeekOnboardingDialog {
                     )
                     .size(px(16.))
                     .rounded(px(radius::PILL))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l3)
                     .text_color(p.alias_label_tertiary)
                     .text_size(px(10.))

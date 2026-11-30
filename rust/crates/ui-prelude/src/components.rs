@@ -140,6 +140,23 @@ pub fn switch_visual(checked: bool, cx: &App) -> Div {
         )
 }
 
+static HAIRLINE_BITS: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(0x3f00_0000); // 0.5f32
+
+/// Width of the oracle's `0.5px` borders: browsers draw sub-pixel borders at
+/// one device pixel, so the width is `1 / scale` and never below 0.5.
+pub fn hairline() -> gpui::Pixels {
+    px(f32::from_bits(
+        HAIRLINE_BITS.load(std::sync::atomic::Ordering::Relaxed),
+    ))
+}
+
+/// Publish the window scale factor that [`hairline`] derives its width from.
+pub fn set_hairline_scale(scale: f32) {
+    let width = (1.0 / scale.max(1.0)).max(0.5);
+    HAIRLINE_BITS.store(width.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Single-line text that clips instead of wrapping. GPUI measures
 /// flex-basis-zero columns at a near-zero definite width before the final
 /// pass and caches the shaped text without the truncation width in the key,

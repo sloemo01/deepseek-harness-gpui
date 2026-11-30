@@ -139,7 +139,7 @@ pub fn segmented_tabs_with_values(
                 .bottom(px(inset))
                 .left(relative(selected as f32 * fraction))
                 .w(relative(fraction))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .rounded(px(radius::MD))
                 .bg(p.alias_bg_layer_3),
@@ -495,7 +495,7 @@ pub fn tag(tone: TagTone, label: impl IntoElement, cx: &App) -> gpui::Div {
         .child(label);
     element = match tone {
         TagTone::Outline => element
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l4)
             .text_color(p.alias_label_tertiary),
         TagTone::Solid => element

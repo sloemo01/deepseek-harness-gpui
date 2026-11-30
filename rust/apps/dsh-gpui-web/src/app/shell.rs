@@ -84,7 +84,7 @@ impl Hero {
             .w(px(to))
             .overflow_hidden()
             .bg(p.specific_sidebar_fill)
-            .border_r(px(0.5))
+            .border_r(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l1)
             .font_family(cx.theme().typography.text_family.clone())
             .child(content)

@@ -120,7 +120,7 @@ impl Hero {
                 .items_center()
                 .h(px(28.0))
                 .px(px(12.0))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .rounded(px(radius::SM))
                 .text_size(px(13.0))
                 .line_height(px(18.0))
@@ -224,7 +224,7 @@ impl Hero {
                                     .mt(px(18.0))
                                     .px(px(14.0))
                                     .py(px(12.0))
-                                    .border(px(0.5))
+                                    .border(dsh_ui_prelude::components::hairline())
                                     .border_color(if focused {
                                         p.alias_border_l3
                                     } else {

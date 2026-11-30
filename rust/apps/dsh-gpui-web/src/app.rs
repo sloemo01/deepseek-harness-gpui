@@ -642,6 +642,7 @@ impl Render for Hero {
             return crate::text_fixture::screen(crate::diagnostics::TEXT_PAGE.get())
                 .into_any_element();
         }
+        dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
         let body = if let Some(page) = self.panel_body(cx) {
             page
         } else if self.turn.has_rows() {
@@ -805,7 +806,7 @@ impl Hero {
                                             .mt(px(2.0))
                                             .pt(px(1.0))
                                             .px(px(7.0))
-                                            .border(px(0.5))
+                                            .border(dsh_ui_prelude::components::hairline())
                                             .border_color(p.alias_interactive_bg_hover)
                                             .rounded(px(radius::PILL))
                                             .bg(p.alias_state_business_tertiary)

@@ -104,7 +104,7 @@ fn terminal(
         .min_w_0()
         .rounded(px(radius::SM))
         .bg(p.alias_bg_module_platform)
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
         .child(
             div()
@@ -237,7 +237,7 @@ pub fn install_dialog(
                     .h(px(style::install::INPUT_HEIGHT))
                     .px(px(style::install::INPUT_PAD_X))
                     .rounded(px(radius::MD))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color::<Hsla>(if install.input_error.is_some() {
                         p.alias_state_error_primary.into()
                     } else {
@@ -362,7 +362,7 @@ pub fn install_dialog(
                 .flex_col()
                 .gap(px(style::install::REGISTRY_OPTION_GAP))
                 .rounded(px(radius::MD))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l2)
                 .bg(p.alias_bg_layer_1)
                 .p(px(style::install::REGISTRY_PAD));
@@ -398,7 +398,7 @@ pub fn install_dialog(
                         .h(px(32.0))
                         .px(px(8.0))
                         .rounded(px(radius::SM))
-                        .border(px(0.5))
+                        .border(dsh_ui_prelude::components::hairline())
                         .border_color::<Hsla>(if install.registry_error {
                             p.alias_state_error_primary.into()
                         } else {
@@ -499,7 +499,7 @@ pub fn install_dialog(
                     .flex_col()
                     .gap(px(8.0))
                     .rounded(px(radius::MD))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_state_warn_label)
                     .p(px(12.0))
                     .child(text(

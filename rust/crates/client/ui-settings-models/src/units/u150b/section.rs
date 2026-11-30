@@ -523,7 +523,7 @@ fn row_button(
         }
     } else {
         let node = node
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .text_color(p.alias_label_primary);
         if disabled {
@@ -611,7 +611,7 @@ fn delete_modal(
                 .h(px(36.))
                 .px(px(14.))
                 .rounded(px(radius::MD))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .text_size(px(14.))
                 .line_height(px(22.))
@@ -624,7 +624,7 @@ fn delete_modal(
                     .h(px(36.))
                     .px(px(14.))
                     .rounded(px(radius::MD))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l3)
                     .text_size(px(14.))
                     .line_height(px(22.))
@@ -784,7 +784,7 @@ impl ModelsSection {
                     .flex_none()
                     .py(px(1.))
                     .px(px(6.))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l3)
                     .rounded(px(radius::XS))
                     .text_size(px(11.))
@@ -875,7 +875,7 @@ impl ModelsSection {
         }
 
         let mut card = div()
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l4)
             .bg(p.alias_bg_layer_2)
             .rounded(px(radius::XL))
@@ -1210,7 +1210,7 @@ impl Render for ModelsSection {
             .h(px(36.))
             .px(px(14.))
             .rounded(px(radius::MD))
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .text_size(px(14.))
             .line_height(px(22.))

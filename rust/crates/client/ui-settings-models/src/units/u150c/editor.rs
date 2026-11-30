@@ -1295,7 +1295,7 @@ impl ProviderEditor {
                     control(copy.text("authHelp"), &self.help, false, cx, |_, _| {})
                         .size(px(16.))
                         .rounded(px(radius::PILL))
-                        .border(px(0.5))
+                        .border(dsh_ui_prelude::components::hairline())
                         .border_color(p.alias_border_l3)
                         .text_color(p.alias_label_tertiary)
                         .text_size(px(11.))
@@ -1341,7 +1341,7 @@ impl ProviderEditor {
         let mut customized = div()
             .flex()
             .flex_col()
-            .border_t(px(0.5))
+            .border_t(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l2)
             .pt(px(10.));
 

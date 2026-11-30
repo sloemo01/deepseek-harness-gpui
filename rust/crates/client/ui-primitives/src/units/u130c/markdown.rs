@@ -992,7 +992,7 @@ pub fn markdown_block(
                 Tag::TableHead | Tag::TableRow => div()
                     .flex()
                     .flex_row()
-                    .border_b(px(0.5))
+                    .border_b(dsh_ui_prelude::components::hairline())
                     .border_color(if matches!(tag, Tag::TableHead) {
                         p.alias_border_l3
                     } else {
@@ -1040,7 +1040,7 @@ pub fn markdown_block(
         MarkdownKind::InlineCode(code) => div()
             .font_family("monospace")
             .bg(p.alias_markdown_inline_code)
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l1)
             .rounded(px(4.0))
             .px(px(5.0))
@@ -1106,7 +1106,7 @@ fn footnote_section(
         .gap(px(4.0))
         .mt(px(16.0))
         .pt(px(8.0))
-        .border_t(px(0.5))
+        .border_t(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
         .text_size(px(12.0))
         .line_height(px(18.0))

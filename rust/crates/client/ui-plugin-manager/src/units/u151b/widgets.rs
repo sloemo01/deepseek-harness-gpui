@@ -53,7 +53,7 @@ pub fn tag(text: impl Into<SharedString>, tone: TagTone, cx: &App) -> Div {
         .flex_none()
         .px(px(6.0))
         .rounded(px(4.0))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l1)
         .text_size(px(11.0))
         .line_height(px(16.0))
@@ -100,7 +100,7 @@ pub fn button(
         }
         ButtonStyle::Outline => {
             base = base
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l1)
                 .text_color(p.alias_label_primary)
         }
@@ -203,7 +203,7 @@ pub fn modal_panel(
         .p(px(16.0))
         .rounded(px(radius::LG))
         .bg(p.alias_bg_layer_3)
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
         .shadow_lg()
         .on_key_down(move |event, window, cx| {
@@ -302,7 +302,7 @@ pub fn text_field(
         .h(px(32.0))
         .px(px(10.0))
         .rounded(px(radius::SM))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(if focused {
             p.alias_border_selected
         } else {

@@ -286,7 +286,7 @@ impl Render for FieldInput {
             .h(px(32.))
             .pl(px(10.))
             .pr(px(reserve))
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .rounded(px(radius::MD))
             .border_color(if self.invalid {
                 p.alias_state_error_primary
@@ -807,7 +807,7 @@ pub(crate) fn button(
         }
     } else {
         let node = node
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .text_color(p.alias_label_primary);
         if disabled {
@@ -1005,7 +1005,7 @@ impl Render for SelectInput {
             .h(px(32.))
             .px(px(10.))
             .rounded(px(radius::MD))
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l4)
             .bg(p.alias_bg_layer_1)
             .text_color(p.alias_label_primary)

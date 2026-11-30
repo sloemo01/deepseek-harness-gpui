@@ -1075,7 +1075,7 @@ impl WorkspaceBrowser {
                 p.alias_label_secondary
             })
             .when(expanded, |pill| {
-                pill.border(px(0.5))
+                pill.border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l4)
                     .pr(px(4.0))
             })
@@ -1171,7 +1171,7 @@ impl WorkspaceBrowser {
             .py(px(4.0))
             .rounded(px(radius::MD))
             .bg(p.alias_bg_layer_2)
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .shadow(cx.theme().elevation_soft(p.alias_border_l2));
         for row in view_menu_rows() {
@@ -2495,7 +2495,7 @@ impl WorkspaceBrowser {
             .py(px(4.0))
             .rounded(px(radius::MD))
             .bg(p.alias_bg_layer_2)
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .shadow(cx.theme().elevation_soft(p.alias_border_l2))
             .on_mouse_down(

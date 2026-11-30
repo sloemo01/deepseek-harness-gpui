@@ -41,7 +41,7 @@ pub fn fence_code_block(
         .flex_col()
         .my(px(16.0))
         .rounded(px(radius::LG))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l1)
         .bg(p.alias_markdown_code_block)
         .child(
@@ -53,7 +53,7 @@ pub fn fence_code_block(
                 .pl(px(12.0))
                 .pr(px(6.0))
                 .py(px(4.0))
-                .border_b(px(0.5))
+                .border_b(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l1)
                 .child(
                     div()

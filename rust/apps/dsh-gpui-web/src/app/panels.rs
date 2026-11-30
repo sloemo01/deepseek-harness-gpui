@@ -762,7 +762,7 @@ impl Hero {
                 .px(px(20.0))
                 .py(px(14.0))
                 .rounded(px(radius::XL))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .bg(p.alias_bg_layer_1)
                 .cursor_pointer()

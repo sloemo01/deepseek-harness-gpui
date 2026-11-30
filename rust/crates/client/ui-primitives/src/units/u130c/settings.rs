@@ -193,7 +193,7 @@ pub fn settings_value_field(
         .flex_col()
         .gap(px(6.0))
         .py(px(12.0))
-        .border_t(px(0.5))
+        .border_t(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
         .child(head)
         .child(control);
@@ -257,7 +257,7 @@ pub fn settings_secret_field(
         .flex_col()
         .gap(px(6.0))
         .py(px(12.0))
-        .border_t(px(0.5))
+        .border_t(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
         .child(
             div()
@@ -289,7 +289,7 @@ pub fn settings_input_chrome(disabled: bool, invalid: bool, cx: &App) -> Div {
         .h(px(34.0))
         .px(px(12.0))
         .rounded(px(radius::MD))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(if invalid {
             p.alias_state_error_primary
         } else {

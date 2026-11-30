@@ -72,7 +72,7 @@ pub(super) fn button_frame(
                     button.hover(move |style| style.bg(p.alias_button_primary_hover))
                 }),
             ButtonVariant::Outline => button
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .text_color(p.alias_label_primary)
                 .when(!disabled, |button| {
@@ -565,7 +565,7 @@ impl Hero {
                 .pb(px(8.0))
                 .pl(px(8.0))
                 .pr(px(12.0))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(gpui::transparent_black())
                 .rounded(px(radius::MD))
                 .when(selected && !multi, |row| {
@@ -667,7 +667,7 @@ impl Hero {
                 .pb(px(8.0))
                 .pl(px(8.0))
                 .pr(px(12.0))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(gpui::transparent_black())
                 .rounded(px(radius::MD))
                 .when(custom_active && !yielded, |row| {
@@ -690,7 +690,7 @@ impl Hero {
                 .mx(px(12.0))
                 .px(px(12.0))
                 .py(px(8.0))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l4)
                 .rounded(px(radius::LG))
                 .bg(p.alias_bg_module_platform)
@@ -1068,7 +1068,7 @@ fn checkbox(checked: bool, cx: &App) -> AnyElement {
                 .justify_center()
                 .size(px(14.0))
                 .rounded(px(radius::XS))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .map(|box_| {
                     if checked {
                         box_.border_color(p.alias_label_primary)
