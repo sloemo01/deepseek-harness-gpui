@@ -145,7 +145,7 @@ Identical: hero logo, title, "Preview" pill, chip row (`302–329`, `363–378`)
 
 | # | Difference | Oracle | GPUI | px / colour | Noticeability |
 |---|---|---|---|---|---|
-| 1 | Hover tooltip card | None | Dark tooltip card (title, path, "now ago", "Idle") opens beside the row at x≈1158–1338/.742 ≈ 280–520 and stays open while the row menu is shown; it covers the transcript and the menu | extra 180×110 px overlay | High |
+| 1 | Hover tooltip card | None | Dark tooltip card (title, path, "now ago", "Idle") opens at about x 280–523, y 298–438 and stays open while the row menu is shown; it covers the transcript and the menu | extra ≈ 243×140 px overlay | High |
 | 2 | Row title behaviour with buttons visible | Title fades/clips from the left ("e answer from the k") | Title hard-clipped at the right ("Here is the answe") before the buttons | text differs ~12 px | Medium |
 | 3 | "More" tooltip on the ellipsis button | None | "More" label above the button | extra overlay | Low |
 | 4 | Menu position | Menu left edge x 186, top y ≈ 380 (below the row) | Left edge x 183, top y ≈ 330 (next to it) | −3 x, −6 y (follows the sidebar offset) | Low |
@@ -184,3 +184,45 @@ Note: clicking x=228 on the row (my first attempt) hit **Archive** in GPUI and a
 | 2 | Menu surface in light | `#fafcfd` | `#ffffff` | ΔL 3 | Low |
 | 3 | Row positions | Copy 58–72, Download 92–106, Feedback 133–145, bottom edge 160 | 58–71, 92–105, 131–143, bottom edge 158 | Feedback −2, edge −2 | Low |
 | 4 | Text extent | x 1086–1255 | x 1087–1257 | +1/+2 | None |
+
+## Screen 7: Right sidebar open (Start tab), light and dark
+
+`compare/{light,dark}/{oracle,gpui}-right-sidebar.png`. Single toggle click at (1254, 24); transcript column and sidebar divider x (704) are identical.
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Start cards vertical position | Compass glyph centre y ≈ 249; cards "Workspace files" ≈ 333, "New terminal" ≈ 415, "More tools" ≈ 500 | ≈ 268, 349, 431, 515 | +16 to +19 lower | Medium |
+| 2 | Card borders | Visible 1 px border on every card (bands at y 308–310, 318–319, …) | Border barely visible (not detected at ΔL 30) | border fainter | Medium |
+| 3 | "New terminal" chevron | Inline after the title ("New terminal ⌄") | Right-aligned at the card edge (x≈1808/1.0 in the zoom) | ≈ 280 px apart | Medium |
+| 4 | Tab strip | Plain "Start" label with icon (x 726–775) | "Start" chip with fill plus a "+" new-tab button (x 827–840) | extra control | Medium |
+| 5 | Divider line colour | `#d6d6d6` light / `#434345` dark | `#e0e0e0` light / `#3a3a3c` dark | ΔL 10 / 9 | Low |
+| 6 | Composer in the narrowed column | Placeholder clipped with "…" ("Message or run a task, / commands, @ files or sessi…"), width ≈ 296–680 | Full placeholder, composer ≈ 296–687, 3–4 px higher | +7 wide, −4 y | Low |
+| 7 | Header icon x | 1190, 1222, 1254 | 1190, 1222, 1254 | 0 | None |
+
+## Screen 8: Trajectory tab, light and dark
+
+`compare/{light,dark}/{oracle,gpui}-trajectory.png`.
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Timeline bar colours | Grey `#83878b`, green `#61ba84`, purple `#886bae` (light); `#abaeb1`, `#4fa671`, `#9575bd` (dark) | `#61666b`, `#36a762`, `#886bae` (light); `#cfd3d6`, `#59c984`, `#9474bc` (dark) | green darker in light (ΔL −22), lighter in dark (ΔL +25); grey ±25 | Medium |
+| 2 | "Turn 1" gutter marker | "Turn: 1" label plus a dot at the assistant row | "Turn 1" label, no dot | small | Low |
+| 3 | Header list icon (top right) | Dimmed (disabled) on the Trajectory tab | Full strength | contrast | Low |
+| 4 | Filter chips row | Chips at x 294–356, 371–415, 427–467, 479–540 | 293–357, 373–417, 431–470, 484–544 | +1…+5 spacing | Low |
+| 5 | Search field | x 1094–1272, y 80–104 | text field ink 1108–1260, y 81–97 | field narrower/shorter in GPUI | Low |
+| 6 | Row y positions | System 170–182, User 193–212, Assistant 229–242 | 169–181, 191–211, 228–241 | −1/−2 | Low |
+| 7 | Tab row y | 53–66 | 56–69 | +3 | Low |
+| 8 | Context row content | Timezone "UTC" | "unavailable" | data difference in the page environment, not layout | Ignored |
+
+## Screen 9: Footer account menu (and the same menu from "More"), light and dark
+
+`compare/{light,dark}/{oracle,gpui}-footer-menu.png`, `...-account-menu.png` (identical states).
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Menu width | Card x 11–136 | Card x 11–250 (spans the sidebar) | +114 | High |
+| 2 | Menu height / item pitch | Card y 625–755 (130 tall), items Settings 643–658, Feedback 684–696, Sign in 724–738 (40 px pitch) | Card y 644–754 (110 tall), items 658–672, 693–705, 727–740 (34 px pitch) | −20 tall, −6 pitch | High |
+| 3 | Item left inset | Icon x 27 (≈16 from card edge) | Icon x 24 | −3 | Low |
+| 4 | Card edge | 1 px border `#ecedee` light / `#2c2c2c` dark, radius ≈ 12 | No border, shadow only | border missing | Low |
+| 5 | Menu surface | `#fbfdfd` light / `#28282d` dark | `#fdfefe` light / `#26272b` dark | ΔL ≤ 4 | None |
+| 6 | "More" trigger row | Pill fill `#eceef0` | Pill fill `#ebedef` | ≤ 1 level | None |
