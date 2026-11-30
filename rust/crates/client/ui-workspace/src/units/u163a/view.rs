@@ -85,6 +85,7 @@ fn session_row(
             blank: node.blank,
             activity: activity(node),
             trailing,
+            card: None,
         },
     }
 }
@@ -219,7 +220,11 @@ impl WorkspaceBrowser {
                     key: workspace.to_string(),
                     expanded: *expanded,
                 }),
-                NavigationEvent::SwitchWorkspace(_) | NavigationEvent::Dismiss => {}
+                NavigationEvent::SwitchWorkspace(_)
+                | NavigationEvent::Dismiss
+                | NavigationEvent::SessionMenu { .. }
+                | NavigationEvent::ArchiveSession(_)
+                | NavigationEvent::SetPinned { .. } => {}
             }
             cx.notify();
         }));
