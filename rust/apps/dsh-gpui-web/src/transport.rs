@@ -49,7 +49,7 @@ pub async fn call(method: &'static str, args: Value) -> Result<(), String> {
         .map(|_| ())
 }
 
-async fn unary_optional<T: DeserializeOwned>(
+pub async fn unary_optional<T: DeserializeOwned>(
     method: &'static str,
     args: Value,
 ) -> Result<Option<T>, String> {

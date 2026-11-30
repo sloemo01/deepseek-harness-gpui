@@ -1,6 +1,7 @@
 //! Add workspace through the shared directory-picker dialog.
 //!
-//! The dialog asks for listings with `directoryPicker/list`, creates folders
+//! Add workspace first asks the Host for the native folder chooser; when the
+//! Host serves the browse picker instead, the dialog asks for listings with `directoryPicker/list`, creates folders
 //! with `directoryPicker/createDirectory`, and Open registers the chosen
 //! folder with `workspace/create` and selects it for the next session.
 
@@ -85,11 +86,31 @@ impl Hero {
         dialog
     }
 
+    /// Oracle `ui-directory-picker-native`: ask the Host for the OS folder
+    /// chooser (Finder on macOS); a Host composed with the browse picker
+    /// answers `directory-picker/unavailable`, which opens the in-page dialog.
     pub(super) fn open_add_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.adding_workspace = true;
-        self.directory
-            .update(cx, |dialog, cx| dialog.show(window, cx));
-        cx.notify();
+        cx.spawn_in(window, async move |owner, cx| {
+            let picked =
+                transport::unary_optional::<String>("directoryPicker/pick", json!({})).await;
+            let _ = owner.update_in(cx, |hero, window, cx| match picked {
+                Ok(Some(path)) => {
+                    let dialog = hero.directory.clone();
+                    hero.create_workspace(path, dialog, window, cx);
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    if !error.contains("unavailable") && !error.contains("capability") {
+                        log::warn!("directoryPicker/pick: {error}");
+                    }
+                    hero.adding_workspace = true;
+                    hero.directory
+                        .update(cx, |dialog, cx| dialog.show(window, cx));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     fn list_directory_for_picker(
