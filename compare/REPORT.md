@@ -54,3 +54,30 @@ Both hosts were seeded with two workspaces (`cmp-ws-a`, `cmp-ws-b`) through `wor
 | 17 | Sidebar nav and rows | Sidebar row geometry | Plugins row is highlighted with a full-width rounded fill (active) | Plugins row also highlighted; text 1 px right | Low |
 
 Not yet measured: pixel colours, px sizes via probes, and every other screen. Pixel probes need the PNGs, not the DOM, for GPUI.
+
+## Pass 3: chat, header menu, Trajectory, Settings, light
+
+Captures are in `compare/light-chat/`. Both sides run the same mock turn in `*-ws-b`. Footer menu and right-sidebar captures are not verified by eye yet (see note below).
+
+| # | Screen | Difference | Oracle | GPUI | Noticeability |
+|---|---|---|---|---|---|
+| 18 | Chat header | Tab underline | Blue underline under "Chat" (about x 308–337) | Dark underline under "Chat" (about x 300–346) | Medium |
+| 19 | Chat header | Right icon cluster spacing | Icons at x ≈ 1182, 1218, 1254 | Icons at x ≈ 1178, 1216, 1254 | Low |
+| 20 | Chat transcript | Column width | User bubble right edge at x ≈ 1117; reply column 437–1117 | User bubble right edge at x ≈ 1120; reply column 440–1120 (3 px right) | Low |
+| 21 | Composer | Frame | Composer at x 421–1133, y 670–770, placeholder "Message or run a task…" | Composer at x 425–1136, y 666–766 | Low |
+| 22 | Composer footer | Mode row | "Workspace Write" and model chip "DeepSeek-V4.1-Flash High" at the same positions | Same labels; 3 px right | Low |
+| 23 | Header ... menu | Items | Copy Session as Markdown, Download session log, Feedback at y ≈ 64/98/139 | Same items at y ≈ 63/97/136; text 1 px right | Low |
+| 24 | Trajectory | Search field | Narrower field, x 1102–1266 | Wider field, x 1094–1271 | Low |
+| 25 | Trajectory | Timeline and rows | Row labels with grey pill tags; first row at y 174 | Same rows, same y; bar colours slightly more saturated | Low |
+| 26 | Trajectory | Context content | Context row shows "Browser time zone: UTC" | Context row shows "Browser time zone: unavailable" | Data only, not layout |
+| 27 | Settings modal | Vertical placement | Modal top y 24, bottom y 776, title at y 58 | Modal top y 50, bottom y 750, title at y 83 (content is 26 px lower, 752 px vs 700 px tall) | High |
+| 28 | Settings nav | Item positions | General 108, Models 152, Plugins 196, Agent presets 240, Remote connection 284 | General 134, Models 178, Plugins 222, Agent presets 266, Remote connection 310 | Medium (follows #27) |
+| 29 | Settings general | Show coding view | Toggle ON (dark) | Toggle OFF (light); the two profiles differ, so confirm this is not a settings default gap | Medium |
+| 30 | Settings general | Keyboard shortcuts row | Not visible in the frame | "Keyboard shortcuts / Edit shortcuts" row visible at the bottom | Low (scroll position) |
+| 31 | Settings appearance chips | Chip geometry | Light/Dark/System chips 182×84 at y 270 | Same width, y 283 (follows #27) | Low |
+| 32 | Right sidebar | Opening state | Opens: "Start" header, Workspace files / New terminal / More tools cards | Not seen open in the capture; the script clicked the toggle twice, so this may be an open-then-close artefact. Recheck with a single click. | High (unverified) |
+
+Notes
+- `chat-open` (the session row click) now lands on the session. The earlier captures had hit "New Session" and are not used.
+- The footer menu capture was not checked by eye, so I have no finding for it yet.
+- Not captured yet: dark mode for every screen, approval card, session row hover and row menu, and pixel probes.
