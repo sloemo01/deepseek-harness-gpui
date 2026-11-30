@@ -5864,6 +5864,7 @@ fn select_session(state: ShellState, session_id: String) {
     state.draft_workspace.set(None);
     state.session_id.set(Some(session_id.clone()));
     ensure_command_catalog(state, session_id.clone());
+    ensure_skill_catalog(state, session_id.clone());
     spawn_session_follow(state, session_id);
 }
 
@@ -16148,6 +16149,12 @@ fn fallback_skill_rows() -> Vec<SkillDescriptor> {
 async fn load_skill_catalog(state: ShellState, session_id: String) {
     let result = unary_call("skills/list", json!({"sessionId": session_id.clone()})).await;
     if state.session_id.get_untracked().as_deref() != Some(session_id.as_str()) {
+        // The answer belongs to a session the user already left; releasing the
+        // attempt marker lets a later selection of the same session refetch
+        // instead of treating this abandoned pass as authoritative.
+        if state.skill_catalog_attempted.get_untracked().as_deref() == Some(session_id.as_str()) {
+            state.skill_catalog_attempted.set(None);
+        }
         return;
     }
     let rows = match result {
@@ -16163,27 +16170,35 @@ async fn load_skill_catalog(state: ShellState, session_id: String) {
     };
     {
         state.skill_catalog.set(Some((session_id, rows)));
-        if state
-            .composer_menu
-            .get_untracked()
-            .is_some_and(|menu| menu.trigger == '/')
-        {
-            state.composer_menu.update(|menu| {
-                if let Some(menu) = menu {
-                    let catalog = state.command_catalog.get_untracked().map(|(_, rows)| rows);
-                    let skills = state.skill_catalog.get_untracked().map(|(_, rows)| rows);
-                    menu.items = slash_menu_items(
-                        &menu.query,
-                        &state.locale.get_untracked(),
-                        catalog.as_deref(),
-                        skills.as_deref(),
-                    );
-                    if menu.highlight >= menu.items.len() {
-                        menu.highlight = menu.items.len().saturating_sub(1);
-                    }
+        reseed_open_slash_menu(state);
+    }
+}
+
+/// Reseed an open slash trigger menu in place after one catalog answer lands,
+/// mirroring the oracle group's candidate arrival: highlight and query survive.
+/// Skill rows are fallback-aware so a menu reseeded before the skill answer
+/// (or after a failed one) never drops the user-invocable skill rows.
+fn reseed_open_slash_menu(state: ShellState) {
+    if state
+        .composer_menu
+        .get_untracked()
+        .is_some_and(|menu| menu.trigger == '/')
+    {
+        state.composer_menu.update(|menu| {
+            if let Some(menu) = menu {
+                let catalog = session_command_catalog(state);
+                let skills = session_skill_catalog(state);
+                menu.items = slash_menu_items(
+                    &menu.query,
+                    &state.locale.get_untracked(),
+                    catalog.as_deref(),
+                    skills.as_deref(),
+                );
+                if menu.highlight >= menu.items.len() {
+                    menu.highlight = menu.items.len().saturating_sub(1);
                 }
-            });
-        }
+            }
+        });
     }
 }
 
@@ -16218,29 +16233,7 @@ async fn load_command_catalog(state: ShellState, session_id: String) {
         state
             .command_catalog
             .set(Some((session_id, parse_command_catalog(&value))));
-        // An open slash menu reseeds its rows in place, mirroring the oracle
-        // group's candidate arrival; highlight and query survive.
-        let open = state
-            .composer_menu
-            .get_untracked()
-            .is_some_and(|menu| menu.trigger == '/');
-        if open {
-            state.composer_menu.update(|menu| {
-                if let Some(menu) = menu {
-                    let catalog = state.command_catalog.get_untracked().map(|(_, rows)| rows);
-                    let skills = state.skill_catalog.get_untracked().map(|(_, rows)| rows);
-                    menu.items = slash_menu_items(
-                        &menu.query,
-                        &state.locale.get_untracked(),
-                        catalog.as_deref(),
-                        skills.as_deref(),
-                    );
-                    if menu.highlight >= menu.items.len() {
-                        menu.highlight = menu.items.len().saturating_sub(1);
-                    }
-                }
-            });
-        }
+        reseed_open_slash_menu(state);
     }
 }
 
