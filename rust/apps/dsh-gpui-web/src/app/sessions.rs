@@ -418,7 +418,7 @@ impl Hero {
                 {
                     rows.push(NavigationRow::Session {
                         id: format!("{DRAFT_PREFIX}{}", workspace.workspace_id).into(),
-                        title: fallback.clone(),
+                        title: cx.t(ns::SIDEBAR, "session.new"),
                         depth: depth + 1,
                         row: SessionRow {
                             selected: true,
