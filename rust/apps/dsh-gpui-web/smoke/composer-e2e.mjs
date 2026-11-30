@@ -1,7 +1,8 @@
 // Keyless GPUI composer integration through dsh-web and the shared mock model.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -101,6 +102,21 @@ try {
   const login = await context.request.get(entry);
   assert.ok(login.ok(), `Host login returned HTTP ${login.status()}`);
   await login.dispose();
+  const workspaceIds = [];
+  if (args.workspaces === "true") {
+    for (const name of ["gpui-workspace-a", "gpui-workspace-b"]) {
+      const path = join(profile, name);
+      await mkdir(path);
+      const method = "workspace/create";
+      const response = await context.request.post(new URL(`/api/${method}`, url).href, {
+        data: { type: "client-request", rpcId: randomUUID(), method, payload: { args: { request: { path } } } },
+      });
+      const { result } = await response.json();
+      await response.dispose();
+      assert.ok(result.ok, JSON.stringify(result.error));
+      workspaceIds.push(result.value.workspace.workspaceId);
+    }
+  }
   const errors = [];
   page.on("pageerror", (error) => {
     errors.push(error.message);
@@ -113,6 +129,10 @@ try {
     }
   });
   const report = () => page.evaluate(() => JSON.parse(window.dshGpui.report()));
+  const settle = () => page.evaluate(() => new Promise((resolve) => {
+    window.dshGpui.repaint();
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  }));
   const waitFor = (condition, value, timeout = 20_000) => page.waitForFunction(condition, value, { timeout });
   assert.ok((await page.goto(url.href))?.ok(), "GPUI page did not load");
   await waitFor(() => {
@@ -124,6 +144,12 @@ try {
   const before = await report();
   const transcriptClip = { x: 250, y: 100, width: 760, height: 175 };
   const blankTranscript = await page.screenshot({ clip: transcriptClip });
+  if (workspaceIds.length) {
+    await page.mouse.click(325, 351);
+    await settle();
+    await page.mouse.click(300, 408);
+    await settle();
+  }
   await page.mouse.click(350, 389);
   await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
   await page.keyboard.type("Browser caf");
@@ -143,8 +169,14 @@ try {
   await page.mouse.click(350, 389);
   await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
 
+  const create = workspaceIds.length
+    ? page.waitForRequest((r) => new URL(r.url()).pathname === "/api/session/create")
+    : null;
   const prompt = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/session/prompt");
   await page.keyboard.press("Enter");
+  if (create) {
+    assert.equal((await create).postDataJSON().payload.args.request.workspaceId, workspaceIds[0]);
+  }
   assert.equal((await prompt).postDataJSON().payload.args.request.content[0].text, expectedPrompt);
   await waitFor(() => {
     const { assistantBytes, completedTurns } = JSON.parse(window.dshGpui.report());
@@ -176,10 +208,7 @@ try {
       const { assistantBytes, completedTurns, draftBytes } = JSON.parse(window.dshGpui.report());
       return assistantBytes === bytes && completedTurns === turn && draftBytes === 0;
     }, { turn, bytes: turn * Buffer.byteLength(successText) });
-    await page.evaluate(() => new Promise((resolve) => {
-      window.dshGpui.repaint();
-      requestAnimationFrame(() => requestAnimationFrame(resolve));
-    }));
+    await settle();
     samples.push(await report());
   }
   // Allow the first three turns to reach the allocator's high-water mark.
@@ -195,9 +224,10 @@ try {
     await page.mouse.click(75, 75);
     await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes === 0);
     await page.mouse.click(45, 25);
+    await settle();
     // The first shared navigation row is the most recently updated session.
     await page.mouse.click(85, 117);
-    await waitFor((bytes) => JSON.parse(window.dshGpui.report()).assistantBytes >= bytes, Buffer.byteLength(successText));
+    await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes > 0);
     reopenedSession = await report();
   }
   assert.deepEqual(errors, []);

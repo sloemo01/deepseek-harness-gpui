@@ -45,6 +45,7 @@ Re-apply or retire these when re-vendoring.
 | dsh-gpui-web | Stage an explicit favicon and use the OS clipboard shortcut in the browser test | keep the strict console-error gate and exercise the normal paste event |
 | dsh-gpui-web | Submit repeated keyless turns through the same Session and compare settled WASM bytes from turn 3 onward | measure the composer allocator high-water mark independently of transcript length |
 | dsh-gpui-web | Use the shared GPUI navigation list with a bounded Host Session roster; reuse the composer follow stream when opening saved sessions | reopen durable transcript rows without keeping inactive projections or sockets in the browser |
+| dsh-gpui-web | Apply workspace selection to session history and Host session creation; defer the picker above the composer | preserve workspace identity across hero and saved transcript navigation |
 
 ## Dependency-pruning map
 
@@ -130,6 +131,7 @@ The suggested first step was a canvas2d renderer. Canvas2d cannot reproduce gpui
 3. **Complete.** Linux and Chromium rendered the same text fixture within one pixel at the ink bounds. The browser exercised 5,138 glyph-tile evictions at the 4,194,304-byte monochrome atlas cap and completed 300 text-heavy repaints with no linear-memory growth.
 4. **Complete.** Chromium exercises keyboard input, IME, clipboard, focus, mouse, and wheel. The keyless test creates a Session, submits the composer draft, renders live assistant chunks, and verifies the completed response.
 5. **Session sidebar.** The browser lists the latest 128 Host sessions and can start a draft or reopen a saved transcript using shared GPUI navigation.
+6. **Workspace switching.** The hero chip switches the workspace used for new sessions and sidebar history.
 
 Each milestone is committed compile-green on both wasm32 and the native host target.
 

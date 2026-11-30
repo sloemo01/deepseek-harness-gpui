@@ -23,6 +23,7 @@ const MAX_SESSIONS: usize = 128;
 #[serde(rename_all = "camelCase")]
 pub(super) struct SessionSummary {
     pub(super) session_id: SharedString,
+    cwd: Option<String>,
     #[serde(default)]
     updated_at: i64,
     #[serde(default)]
@@ -110,10 +111,16 @@ impl Hero {
 
     pub(super) fn publish_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let fallback = cx.t(ns::WORKSPACE, "actions.newSession");
+        let workspace_path = self
+            .workspaces
+            .iter()
+            .find(|workspace| self.selected_workspace.as_deref() == Some(&workspace.workspace_id))
+            .map(|workspace| workspace.path.as_str());
         let rows: Vec<_> = self
             .sessions
             .items
             .iter()
+            .filter(|row| workspace_path.is_none() || row.cwd.as_deref() == workspace_path)
             .map(|row| {
                 let title = row
                     .projections

@@ -128,3 +128,7 @@ On Linux Chromium, a 40-turn run retained 292,200 bytes of assistant text. WASM 
 ### Session sidebar
 
 The Sessions control loads the latest 128 sessions from the Host. Choose New session to return to the hero or select a saved session to restore its transcript. The browser keeps one active Session follow stream. Run the keyless test with `--sessions true` to verify both paths.
+
+### Workspace switching
+
+Choose a workspace from the hero chip. The selected workspace scopes the sidebar history and supplies the `workspaceId` for the next session. Use `--workspaces true --sessions true` to exercise the workspace picker and restore a session from the selected workspace using the mock.
