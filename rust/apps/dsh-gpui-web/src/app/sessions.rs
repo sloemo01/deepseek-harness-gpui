@@ -60,6 +60,29 @@ pub(super) struct Sessions {
     pub(super) pinned: std::collections::HashSet<String>,
     /// Session whose row `…` menu is open, with its window anchor.
     pub(super) menu: Option<(SharedString, gpui::Point<gpui::Pixels>)>,
+    /// Host reading state from `sessionStatus/follow`, by session.
+    pub(super) reads: std::collections::HashMap<String, ReadState>,
+    pub(super) rename: Option<super::session_menu::RenameDialog>,
+}
+
+/// One `sessionStatus/follow` item.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ReadState {
+    pub(super) session_id: String,
+    pub(super) completed_turn: u64,
+    #[serde(default)]
+    pub(super) failed: bool,
+    pub(super) read_turn: u64,
+    #[serde(default)]
+    pub(super) manual_unread: bool,
+}
+
+impl ReadState {
+    /// Oracle completion reminder: a manual mark or an unread completion.
+    pub(super) fn unread(&self) -> bool {
+        self.manual_unread || self.completed_turn > self.read_turn
+    }
 }
 
 impl Sessions {
@@ -110,6 +133,8 @@ impl Sessions {
             archived: Default::default(),
             pinned: Default::default(),
             menu: None,
+            reads: Default::default(),
+            rename: None,
         }
     }
 }
@@ -135,6 +160,22 @@ impl Sessions {
 }
 
 impl Hero {
+    /// Running wins; then an unread completion, failed when it errored. The
+    /// open session reads as seen.
+    fn session_activity(&self, row: &SessionSummary) -> SessionActivity {
+        if row.running {
+            return SessionActivity::Running;
+        }
+        if self.turn.session.as_deref() == Some(row.session_id.as_ref()) {
+            return SessionActivity::Idle;
+        }
+        match self.sessions.reads.get(row.session_id.as_ref()) {
+            Some(read) if read.unread() && read.failed => SessionActivity::Failed,
+            Some(read) if read.unread() => SessionActivity::Unread,
+            _ => SessionActivity::Idle,
+        }
+    }
+
     pub(super) fn refresh_sessions(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.sessions.loading {
             return;
@@ -191,11 +232,7 @@ impl Hero {
                 row: SessionRow {
                     selected: self.turn.session.as_deref() == Some(row.session_id.as_ref()),
                     blank: row.blank,
-                    activity: if row.running {
-                        SessionActivity::Running
-                    } else {
-                        SessionActivity::Idle
-                    },
+                    activity: self.session_activity(row),
                     pinned: self.sessions.pinned.contains(row.session_id.as_ref()),
                     trailing: (row.updated_at > 0)
                         .then(|| super::chat::relative_time(row.updated_at, cx)),
