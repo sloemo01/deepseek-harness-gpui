@@ -2486,6 +2486,13 @@ enum BrowserSettingsConnection {
     Connected,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct BrowserActionNotice {
+    text: String,
+    action_label: String,
+    session_id: String,
+}
+
 #[derive(Clone, Copy)]
 struct ShellState {
     draft: RwSignal<String>,
@@ -2530,6 +2537,10 @@ struct ShellState {
     transcript_rows: RwSignal<Vec<TranscriptRow>>,
     browser_transcript: RwSignal<BrowserTranscriptProjection>,
     transcript_events: RwSignal<Vec<SessionWireEvent>>,
+    /// `(seq, surfaceOp == append)` retained before the ui-core wire event
+    /// drops the top-level surface operation; fork availability is defined on
+    /// that oracle envelope field.
+    transcript_surface_ops: RwSignal<Vec<(i64, bool)>>,
     user_questions_baseline: RwSignal<UserQuestionProjectionView>,
     user_questions: RwSignal<UserQuestionProjectionView>,
     pending_interactions: RwSignal<Vec<BrowserPendingInteraction>>,
@@ -2550,6 +2561,10 @@ struct ShellState {
     rename_dialog: RwSignal<Option<RenameDialogState>>,
     connection_error: RwSignal<Option<String>>,
     notice: RwSignal<Option<String>>,
+    /// Migration fork warning toast; unlike generic status notices this one
+    /// owns the oracle's inline Open-original-session action and timed hold.
+    action_notice: RwSignal<Option<BrowserActionNotice>>,
+    action_notice_generation: RwSignal<u64>,
     models: RwSignal<Vec<ModelRow>>,
     selected_model: RwSignal<Option<ModelRow>>,
     /// Monotonic catalog generation. Refreshes are bounded to one retained
@@ -3113,6 +3128,61 @@ fn session_display_title(row: &SessionRow, locale: &str) -> String {
     copy_value(locale, "workspace:session.untitled")
 }
 
+fn increment_decimal_digits(digits: &str) -> String {
+    let canonical = digits.trim_start_matches('0');
+    let canonical = if canonical.is_empty() { "0" } else { canonical };
+    let mut bytes = canonical.as_bytes().to_vec();
+    let mut carry = 1u8;
+    for byte in bytes.iter_mut().rev() {
+        if carry == 0 {
+            break;
+        }
+        let value = *byte - b'0' + carry;
+        *byte = b'0' + value % 10;
+        carry = value / 10;
+    }
+    let mut out = if carry == 1 {
+        "1".to_owned()
+    } else {
+        String::new()
+    };
+    out.push_str(std::str::from_utf8(&bytes).unwrap_or(canonical));
+    out
+}
+
+/// Oracle fork-title increment: trailing ASCII or full-width parenthesized
+/// decimal numbers advance as arbitrary-precision integers; unnumbered titles
+/// start at ` (1)`.
+fn incremented_fork_title(title: &str) -> String {
+    for (open, close) in [('(', ')'), ('（', '）')] {
+        if !title.ends_with(close) {
+            continue;
+        }
+        let close_start = title.len() - close.len_utf8();
+        if let Some(open_at) = title[..close_start].rfind(open) {
+            let digits = &title[open_at + open.len_utf8()..close_start];
+            if !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()) {
+                return format!(
+                    "{}{}{}{}",
+                    &title[..open_at + open.len_utf8()],
+                    increment_decimal_digits(digits),
+                    close,
+                    &title[close_start + close.len_utf8()..]
+                );
+            }
+        }
+    }
+    format!("{title} (1)")
+}
+
+fn increased_fork_title(title: &str, taken: &std::collections::HashSet<String>) -> String {
+    let mut next = incremented_fork_title(title);
+    while taken.contains(&next) {
+        next = incremented_fork_title(&next);
+    }
+    next
+}
+
 fn relative_time_label(updated_at: u64, locale: &str) -> String {
     const MINUTE: u64 = 60_000;
     const HOUR: u64 = 3_600_000;
@@ -3309,27 +3379,113 @@ async fn toggle_archive_session(state: ShellState, session_id: String, archived:
     }
 }
 
-/// The transcript opens the child; the sidebar fork leaves selection intact.
-async fn fork_session(state: ShellState, session_id: String, at_seq: Option<i64>) {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ForkInvocation {
+    Transcript,
+    SessionRow,
+    Shortcut,
+}
+
+/// The transcript opens the child after creation and inherited-title rename;
+/// the sidebar fork leaves selection intact. Only the row action carries the
+/// oracle migration preflight (`allowMigration: false`).
+async fn fork_session(
+    state: ShellState,
+    session_id: String,
+    at_seq: Option<i64>,
+    invocation: ForkInvocation,
+) {
     let mut request = json!({"sessionId":session_id});
     if let Some(at_seq) = at_seq {
         request["atSeq"] = json!(at_seq);
     }
-    let result = unary_call("session/fork", json!({"request":request})).await;
-    match result {
-        Ok(value) => {
-            state.notice.set(None);
-            refresh_sessions(state).await;
-            if at_seq.is_some() && state.session_id.get_untracked().as_deref() == Some(&session_id)
-            {
-                if let Some(child) = value.get("sessionId").and_then(Value::as_str) {
-                    select_session(state, child.to_owned());
+    if invocation == ForkInvocation::SessionRow {
+        request["allowMigration"] = json!(false);
+    }
+    let result = unary_call_detailed("session/fork", json!({"request":request}), None).await;
+    let value = match result {
+        Ok(value) => value,
+        Err((code, error)) => {
+            let locale = state.locale.get_untracked();
+            let notice = match invocation {
+                ForkInvocation::Transcript => None,
+                ForkInvocation::SessionRow
+                    if code.as_deref() == Some("session/migration-required") =>
+                {
+                    let text = copy_value(&locale, "workspace:toast.forkRequiresOpen");
+                    let action_label = copy_value(&locale, "workspace:toast.openForkSource");
+                    state.action_notice_generation.update(|generation| {
+                        *generation += 1;
+                    });
+                    let generation = state.action_notice_generation.get_untracked();
+                    state.action_notice.set(Some(BrowserActionNotice {
+                        text,
+                        action_label,
+                        session_id: session_id.clone(),
+                    }));
+                    wasm_bindgen_futures::spawn_local(async move {
+                        // Oracle WorkspaceToast hold: 6000ms at full opacity,
+                        // then the shared primitive's one-second fade.
+                        gloo_timers::future::TimeoutFuture::new(7000).await;
+                        if state.action_notice_generation.get_untracked() == generation {
+                            state.action_notice.set(None);
+                        }
+                    });
+                    None
                 }
+                ForkInvocation::SessionRow => None,
+                ForkInvocation::Shortcut if code.as_deref() == Some("session/fork-unavailable") => {
+                    Some(copy_value(&locale, "workspace:shortcut.noCompletedTurn"))
+                }
+                ForkInvocation::Shortcut => {
+                    Some(copy_value(&locale, "workspace:shortcut.forkFailed"))
+                }
+            };
+            if let Some(notice) = notice {
+                state
+                    .notice
+                    .set(Some(if notice.is_empty() { error } else { notice }));
             }
+            return;
         }
-        Err(error) => {
-            state.notice.set(Some(format!("Fork failed: {error}")));
+    };
+    state.notice.set(None);
+    refresh_sessions(state).await;
+    let Some(child) = value
+        .get("sessionId")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+    else {
+        return;
+    };
+    let rows = state.sessions.get_untracked();
+    let source_title = rows
+        .iter()
+        .find(|row| row.id == session_id)
+        .map(|row| row.title.trim().to_owned())
+        .filter(|title| !title.is_empty());
+    if let Some(source_title) = source_title {
+        let taken = rows
+            .iter()
+            .map(|row| row.title.trim().to_owned())
+            .filter(|title| !title.is_empty())
+            .collect::<std::collections::HashSet<_>>();
+        let title = increased_fork_title(&source_title, &taken);
+        if unary_call(
+            "session/rename",
+            json!({"request":{"sessionId":child.clone(),"title":title}}),
+        )
+        .await
+        .is_err()
+        {
+            // Oracle fork failure handling leaves the source view unchanged
+            // when the child-title update cannot settle.
+            return;
         }
+        refresh_sessions(state).await;
+    }
+    if at_seq.is_some() && state.session_id.get_untracked().as_deref() == Some(&session_id) {
+        select_session(state, child);
     }
 }
 
@@ -4581,6 +4737,46 @@ fn preserve_systemic_surface_rows(
     }
 }
 
+/// Re-materialize the oracle inherited-history Chat node. The neutral row
+/// projector owns durable message rows and deliberately ignores session seed
+/// metadata; the browser shell adds the single latest inherited marker as a
+/// sequence-ordered surface row so it breaks process disclosure exactly where
+/// the fork seed ended.
+fn insert_inherited_history_marker(
+    projection: &mut BrowserTranscriptProjection,
+    events: &[SessionWireEvent],
+) {
+    let Some(marker) = events
+        .iter()
+        .filter(|event| {
+            event.event_type == "session/end-seed"
+                && event.data.get("inherited").and_then(Value::as_bool) == Some(true)
+        })
+        .max_by_key(|event| event.seq)
+    else {
+        return;
+    };
+    let key = format!("inherited-history:{}", marker.seq);
+    if projection.rows.iter().any(|row| row.key() == key) {
+        return;
+    }
+    projection
+        .rows
+        .push(BrowserChatRow::Surface(BrowserSurfaceRow {
+            key,
+            seq: marker.seq as f64,
+            time_ms: marker.time,
+            kind: "inherited-history".to_owned(),
+            text: String::new(),
+            data: json!({ "inherited": true }),
+        }));
+    projection.rows.sort_by(|left, right| {
+        left.seq()
+            .partial_cmp(&right.seq())
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+}
+
 fn project_wire_transcript(events: &[SessionWireEvent]) -> BrowserTranscriptProjection {
     let records = events
         .iter()
@@ -4588,6 +4784,7 @@ fn project_wire_transcript(events: &[SessionWireEvent]) -> BrowserTranscriptProj
         .collect::<Vec<_>>();
     let mut projection = project_browser_transcript(&records, BrowserTranscriptBudget::default());
     preserve_systemic_surface_rows(&mut projection, events);
+    insert_inherited_history_marker(&mut projection, events);
     projection
 }
 
@@ -4650,6 +4847,7 @@ fn clear_session_transcript(state: ShellState) {
     state.session_working_directory.set(None);
     state.transcript_rows.set(Vec::new());
     state.transcript_events.set(Vec::new());
+    state.transcript_surface_ops.set(Vec::new());
     state
         .user_questions_baseline
         .set(UserQuestionProjectionView::default());
@@ -4678,11 +4876,58 @@ fn normalize_session_follow_value(mut value: Value) -> Value {
     value
 }
 
+fn surface_op_is_append(value: &Value) -> bool {
+    value.get("surfaceOp").and_then(Value::as_str) == Some("append")
+}
+
+fn capture_follow_surface_ops(state: ShellState, value: &Value) {
+    match value.get("type").and_then(Value::as_str) {
+        Some("snapshot") => {
+            let ops = value
+                .get("records")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|record| {
+                    let event = record.get("event")?;
+                    Some((event.get("seq")?.as_i64()?, surface_op_is_append(event)))
+                })
+                .collect::<Vec<_>>();
+            state.transcript_surface_ops.set(ops);
+        }
+        Some("event") => {
+            if let Some(event) = value.get("event")
+                && let Some(seq) = event.get("seq").and_then(Value::as_i64)
+            {
+                let append = surface_op_is_append(event);
+                state.transcript_surface_ops.update(|ops| {
+                    if let Some(existing) = ops.iter_mut().find(|(existing, _)| *existing == seq) {
+                        existing.1 = append;
+                    } else if ops.len() < 4096 {
+                        ops.push((seq, append));
+                    }
+                });
+            }
+        }
+        _ => {}
+    }
+}
+
+fn follow_surface_append(state: ShellState, seq: i64) -> bool {
+    state
+        .transcript_surface_ops
+        .get_untracked()
+        .iter()
+        .find(|(existing, _)| *existing == seq)
+        .is_some_and(|(_, append)| *append)
+}
+
 fn apply_session_follow_value(
     state: ShellState,
     projection: &mut TranscriptProjection,
     value: Value,
 ) -> Result<(), String> {
+    capture_follow_surface_ops(state, &value);
     let frame = serde_json::from_value::<SessionFollowFrame>(normalize_session_follow_value(value))
         .map_err(|error| error.to_string().chars().take(256).collect::<String>())?;
     cache_follow_events(state, &frame);
@@ -6341,7 +6586,7 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                         let fork_id = fork_id.clone();
                         move |_| {
                           state.session_menu.set(None);
-                          wasm_bindgen_futures::spawn_local(fork_session(state, fork_id.clone(), None));
+                          wasm_bindgen_futures::spawn_local(fork_session(state, fork_id.clone(), None, ForkInvocation::SessionRow));
                         }
                       }>{fork_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.fork")}</strong></span>{menu_shortcut_hint(state, "session.fork")}</button>
                       <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
@@ -7875,9 +8120,12 @@ fn run_browser_shortcut(state: ShellState, command: &str, target: Option<&web_sy
                         error: None,
                     }));
                 }
-                "session.fork" if !row.blank => {
-                    wasm_bindgen_futures::spawn_local(fork_session(state, row.id, None))
-                }
+                "session.fork" if !row.blank => wasm_bindgen_futures::spawn_local(fork_session(
+                    state,
+                    row.id,
+                    None,
+                    ForkInvocation::Shortcut,
+                )),
                 "session.fork" => notice("workspace:shortcut.noCompletedTurn"),
                 "session.archive" => wasm_bindgen_futures::spawn_local(toggle_archive_session(
                     state, row.id, archived,
@@ -9050,19 +9298,22 @@ fn BrowserMessageActions(
             {sequence.filter(|_| assistant).map(|sequence| view! {
                 <BrowserMessageFeedback state=state locale=locale sequence=sequence/>
             })}
-            {branch.map(|(at_seq, available)| view! {
+            {branch.map(|(at_seq, available)| {
+                let reason_id = format!("branch-reason-{at_seq}");
+                view! {
                 <button type="button" class="mia-action"
                     aria-label=chat_t(locale, "message.branch")
-                    title=chat_t(locale, if available { "message.branch" } else { "message.branchUnavailable" })
                     aria-disabled=(!available).then_some("true")
+                    aria-describedby=(!available).then_some(reason_id.clone())
                     data-unavailable=(!available).then_some("")
                     on:click=move |_| {
                         if available && let Some(session_id) = state.session_id.get_untracked() {
-                            wasm_bindgen_futures::spawn_local(fork_session(state, session_id, Some(at_seq)));
+                            wasm_bindgen_futures::spawn_local(fork_session(state, session_id, Some(at_seq), ForkInvocation::Transcript));
                         }
                     }
                 >{fork_icon(16)}</button>
-            })}
+                {(!available).then(|| view! { <span id=reason_id.clone() class="dsh-visuallyHidden">{chat_t(locale, "message.branchUnavailable")}</span> })}
+            }})}
             {assistant.then(|| view! { <span class="mia-endInfo">{usage.map(|usage| view! { <BrowserUsagePanel usage=usage locale=locale/> })}<span class="mia-time mia-timeEnd">{time.clone()}</span></span> })}
         </div>
     }
@@ -10222,6 +10473,191 @@ fn WorkspaceChangesCard(
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+struct FinalAssistantEvidence {
+    seq: f64,
+    has_text: bool,
+}
+
+fn assistant_attempt_evidence(
+    event: &SessionWireEvent,
+    boundary_seq: i64,
+) -> Option<FinalAssistantEvidence> {
+    let stream = event.data.get("stream")?.as_array()?;
+    let mut text = String::new();
+    let mut reasoning = String::new();
+    let mut other_content = false;
+    for record in stream {
+        match record.get("type").and_then(Value::as_str) {
+            Some("text-chunks") => {
+                if let Some(texts) = record.get("texts").and_then(Value::as_array) {
+                    for part in texts {
+                        text.push_str(part.as_str().unwrap_or_default());
+                    }
+                }
+            }
+            Some("reasoning-chunks") => {
+                if let Some(texts) = record.get("texts").and_then(Value::as_array) {
+                    for part in texts {
+                        reasoning.push_str(part.as_str().unwrap_or_default());
+                    }
+                }
+            }
+            Some("chunk") => {
+                let chunk = record.get("chunk").unwrap_or(&Value::Null);
+                match chunk.get("type").and_then(Value::as_str) {
+                    Some("text-delta") => text.push_str(
+                        chunk
+                            .get("text")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default(),
+                    ),
+                    Some("reasoning-delta") => reasoning.push_str(
+                        chunk
+                            .get("text")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default(),
+                    ),
+                    Some("block-end") => {
+                        let block = chunk.get("block").unwrap_or(&Value::Null);
+                        match block.get("type").and_then(Value::as_str) {
+                            Some("text") => text.push_str(
+                                block
+                                    .get("text")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default(),
+                            ),
+                            Some("reasoning" | "thinking") => reasoning.push_str(
+                                block
+                                    .get("text")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default(),
+                            ),
+                            Some(_) => other_content = true,
+                            None => {}
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    (other_content || !text.trim().is_empty() || !reasoning.trim().is_empty()).then_some(
+        FinalAssistantEvidence {
+            seq: boundary_seq as f64 - 0.9,
+            has_text: !text.trim().is_empty(),
+        },
+    )
+}
+
+/// Oracle turn-tail branch availability: the closing final Assistant must be
+/// the latest transcript-bearing node in its completed Turn. Later final
+/// Assistants (including interruption-synthetic closers), tool evidence,
+/// retries, and turn errors make the action visible but unavailable.
+fn browser_branch_available(state: ShellState, turn: u64) -> bool {
+    let events = state.transcript_events.get_untracked();
+    let mut finals = Vec::<FinalAssistantEvidence>::new();
+    let mut latest_nonassistant = None::<f64>;
+    let turn_start = events
+        .iter()
+        .find(|event| {
+            event.event_type == "turn/start"
+                && event.data.get("turn").and_then(Value::as_u64) == Some(turn)
+        })
+        .map(|event| event.seq);
+    let turn_end = events
+        .iter()
+        .rev()
+        .find(|event| {
+            event.event_type == "turn/end"
+                && event.data.get("turn").and_then(Value::as_u64) == Some(turn)
+        })
+        .map(|event| event.seq);
+    // User/steering rows do not carry turn coordinates in the durable event
+    // data; the conversation engine derives their turn from position. Include
+    // them in the later-node evidence exactly where that positional envelope
+    // is known.
+    if let Some(start) = turn_start {
+        for event in events.iter().filter(|event| {
+            event.event_type == "user/message"
+                && event.seq > start
+                && turn_end.is_none_or(|end| event.seq < end)
+        }) {
+            latest_nonassistant = Some(latest_nonassistant.unwrap_or(0.0).max(event.seq as f64));
+        }
+    }
+    for event in events
+        .iter()
+        .filter(|event| event.data.get("turn").and_then(Value::as_u64) == Some(turn))
+    {
+        match event.event_type.as_str() {
+            "assistant/message" if follow_surface_append(state, event.seq) => {
+                let text = wire_content_text(
+                    event
+                        .data
+                        .pointer("/message/content")
+                        .unwrap_or(&Value::Null),
+                );
+                finals.push(FinalAssistantEvidence {
+                    seq: event.seq as f64,
+                    has_text: !text.trim().is_empty(),
+                });
+            }
+            "assistant/attempt" => {
+                let step = event.data.get("step").and_then(Value::as_u64);
+                let boundary = events
+                    .iter()
+                    .rev()
+                    .find(|candidate| {
+                        candidate.event_type == "step/end"
+                            && candidate.data.get("turn").and_then(Value::as_u64) == Some(turn)
+                            && candidate.data.get("step").and_then(Value::as_u64) == step
+                    })
+                    .or_else(|| {
+                        events.iter().rev().find(|candidate| {
+                            candidate.event_type == "turn/end"
+                                && candidate.data.get("turn").and_then(Value::as_u64) == Some(turn)
+                        })
+                    });
+                if let Some(boundary) = boundary
+                    && let Some(evidence) = assistant_attempt_evidence(event, boundary.seq)
+                {
+                    finals.push(evidence);
+                }
+            }
+            "tool/call" | "llm/retry" => {
+                latest_nonassistant =
+                    Some(latest_nonassistant.unwrap_or(0.0).max(event.seq as f64));
+            }
+            "tool/result" if follow_surface_append(state, event.seq) => {
+                latest_nonassistant =
+                    Some(latest_nonassistant.unwrap_or(0.0).max(event.seq as f64));
+            }
+            "turn/end"
+                if event.data.pointer("/reason/kind").and_then(Value::as_str) == Some("error") =>
+            {
+                latest_nonassistant =
+                    Some(latest_nonassistant.unwrap_or(0.0).max(event.seq as f64));
+            }
+            _ => {}
+        }
+    }
+    finals.sort_by(|left, right| {
+        left.seq
+            .partial_cmp(&right.seq)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let Some(closing) = finals.iter().rev().find(|evidence| evidence.has_text) else {
+        return false;
+    };
+    let latest_final = finals.last().map(|evidence| evidence.seq).unwrap_or(0.0);
+    let latest = latest_nonassistant
+        .unwrap_or(latest_final)
+        .max(latest_final);
+    latest == closing.seq
+}
+
 #[derive(Clone)]
 struct BrowserTurnTailData {
     text: String,
@@ -10244,7 +10680,7 @@ fn browser_turn_tail_data(state: ShellState, turn: u64) -> Option<BrowserTurnTai
         if row.turn != turn {
             continue;
         }
-        if !row.streaming {
+        if !row.streaming && !row.text.trim().is_empty() {
             final_row = Some(row.clone());
         }
         if let Some(step_usage) = &row.usage {
@@ -10303,7 +10739,7 @@ fn BrowserTurnTail(
 ) -> impl IntoView {
     let turn_key = turn.turn;
     let end_seq = turn.seq as i64;
-    let branch_available = turn.end_kind != BrowserTurnEndKind::Error;
+    let branch_available = browser_branch_available(state, turn_key);
     browser_turn_tail_data(state, turn_key).map(move |tail| {
         let reveal = if tail.ends_with_response { "always" } else { "hover" };
         let usage = detailed_usage.then_some(tail.usage.clone()).flatten();
@@ -10477,6 +10913,16 @@ fn BrowserChatRowView(
             }.into_any()
         }
         BrowserChatRow::Surface(row) => match row.kind.as_str() {
+            "inherited-history" => view! {
+                <div class="tm-inheritedHistoryRow" data-key=row.key role="separator" aria-label=chat_t(locale, "message.inheritedHistory")>
+                    <span class="tm-inheritedHistoryLine" aria-hidden="true"></span>
+                    <span class="tm-inheritedHistoryCaption" aria-hidden="true">
+                        {fork_icon(14)}
+                        <span class="tm-inheritedHistoryLabel">{chat_t(locale, "message.inheritedHistory")}</span>
+                    </span>
+                    <span class="tm-inheritedHistoryLine" aria-hidden="true"></span>
+                </div>
+            }.into_any(),
             "system" | "context" => surface_context_row_view(state, row, locale),
             "turn-max-tokens" => view! {
                 <div class="tm-turnErrorRow" data-key=row.key data-event-kind=row.kind role="status">
@@ -20378,6 +20824,7 @@ fn BrowserApp() -> impl IntoView {
         transcript_rows: RwSignal::new(Vec::new()),
         browser_transcript: RwSignal::new(BrowserTranscriptProjection::default()),
         transcript_events: RwSignal::new(Vec::new()),
+        transcript_surface_ops: RwSignal::new(Vec::new()),
         user_questions_baseline: RwSignal::new(UserQuestionProjectionView::default()),
         user_questions: RwSignal::new(UserQuestionProjectionView::default()),
         pending_interactions: RwSignal::new(Vec::new()),
@@ -20397,6 +20844,8 @@ fn BrowserApp() -> impl IntoView {
         rename_dialog: RwSignal::new(None),
         connection_error: RwSignal::new(None),
         notice: RwSignal::new(None),
+        action_notice: RwSignal::new(None),
+        action_notice_generation: RwSignal::new(0),
         models: RwSignal::new(Vec::new()),
         selected_model: RwSignal::new(None),
         model_catalog_generation: RwSignal::new(0),
@@ -20882,6 +21331,21 @@ fn BrowserApp() -> impl IntoView {
         />
         {move || state.connection_error.get().map(|error| view! { <div class="dsh-connection-banner" role="status">{format!("Host connection is unavailable: {error}")}</div> })}
         {move || state.notice.get().map(|notice| view! { <div class="dsh-connection-banner dsh-connection-bannerNotice" role="status">{notice}</div> })}
+        {move || state.action_notice.get().map(|notice| {
+            let source_id = notice.session_id.clone();
+            view! {
+              <div class="dsh-toast" role="alert" style="--dsh-toast-hold:6000ms">
+                <span class="dsh-toastIcon" aria-hidden="true">{warning_icon(16)}</span>
+                <span class="dsh-toastText">
+                  {notice.text}
+                  <button type="button" class="dsh-toastAction" on:click=move |_| {
+                      state.action_notice.set(None);
+                      select_session(state, source_id.clone());
+                  }>{notice.action_label}</button>
+                </span>
+              </div>
+            }
+        })}
       </div>
     }
 }
