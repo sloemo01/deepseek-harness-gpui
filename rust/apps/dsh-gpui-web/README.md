@@ -118,3 +118,9 @@ The test starts `dsh-web` with an isolated profile and the repository's mock LLM
 | Wasm linear memory plus tracked renderer GPU allocations | 17,973,248 | 17,997,824 | 24,977,408 |
 
 Linear memory grew by 6,488,064 bytes over the turn. The atlas stayed at one 1,048,576-byte monochrome texture.
+
+#### Repeated turns
+
+The keyless test defaults to ten turns in the same session. Use `--turns 40` for a longer run. The mock repeats the same streamed answer, and each turn verifies the prompt and cumulative assistant byte count. The test records WASM and renderer allocations after each turn and requires zero additional linear-memory growth after turn 3.
+
+On Linux Chromium, a 40-turn run retained 292,200 bytes of assistant text. WASM linear memory grew by 6,488,064 bytes before the first settled sample and held at 23,396,352 bytes through turn 40. GPU instance buffers held at 532,480 bytes, GPU textures held at 1,048,576 bytes, and renderer scratch capacity held at 2,944 bytes. In a separate ten-turn run, the allocator reached the same plateau on turn 2.
