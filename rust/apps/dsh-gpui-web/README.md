@@ -138,3 +138,15 @@ The Linux workspace-and-sidebar run used 21,233,664 bytes of WASM memory after t
 ### Settings
 
 The settings modal reads the profile's appearance preference from the Host and writes Light, Dark or System using the namespace revision. The browser reloads the preference from the Host at startup. Add `--settings true` to the keyless run to verify the write, Escape dismissal, and persistence across a page reload.
+
+On Linux, applying Dark held WASM linear memory at 21,233,664 bytes. The renderer used 532,480 bytes of GPU buffers, 1,048,576 bytes of atlas textures and 3,088 bytes of scratch capacity.
+
+### Files and preview panels
+
+With a session selected, Files opens that session's workspace directory. Open a folder to descend or a text file to view its first 120 lines. The browser retains at most 128 directory entries and a 16,384-byte UTF-8 preview. Closing the panel releases both. The Host resolves file scope from the session ID.
+
+```bash
+node apps/dsh-gpui-web/smoke/composer-e2e.mjs --sessions true --workspaces true --settings true --panels true
+```
+
+The Linux panel test opened a directory and a 40-byte text preview. The settled transcript, Files and Preview samples each measured 21,233,664 bytes of WASM linear memory, 532,480 bytes of GPU buffers, 1,048,576 bytes of atlas textures and 3,088 bytes of renderer scratch capacity.

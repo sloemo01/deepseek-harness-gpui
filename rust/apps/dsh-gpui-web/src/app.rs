@@ -29,10 +29,11 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::transport::{self, Mux};
 
 mod composer;
+mod panels;
 mod sessions;
 mod settings;
 
-use self::{composer::Turn, sessions::Sessions, settings::Settings};
+use self::{composer::Turn, panels::Panels, sessions::Sessions, settings::Settings};
 use dsh_client_ui_conversation::units::u119c::InputBarEvent;
 
 const CANVAS_ID: &str = "dsh-gpui";
@@ -95,6 +96,7 @@ struct Hero {
     turn: Turn,
     sessions: Sessions,
     settings: Settings,
+    panels: Panels,
     preset: Entity<AgentPresetSeatView>,
     presets: AgentPresetSeatState,
     preset_loading: bool,
@@ -226,6 +228,7 @@ impl Hero {
             turn: Turn::new(),
             sessions: Sessions::new(window, cx),
             settings: Settings::new(cx),
+            panels: Panels::default(),
             preset,
             presets: AgentPresetSeatState::default(),
             preset_loading: false,
@@ -468,6 +471,9 @@ impl Render for Hero {
             .child(body)
             .child(self.session_sidebar(cx))
             .child(self.settings_button(cx))
+            .when(self.turn.session.is_some(), |shell| {
+                shell.child(self.right_sidebar(window, cx))
+            })
             .when(self.settings.open, |shell| {
                 shell.child(gpui::deferred(self.settings_modal(cx)).with_priority(2))
             })

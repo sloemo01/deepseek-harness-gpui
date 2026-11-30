@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +17,7 @@ const successText = ("GPUI streamed answer from the keyless model.\n\n"
   + "The scrollable transcript keeps the assistant response available. ".repeat(110)).trimEnd();
 const turns = Number(args.turns ?? 10);
 assert.ok(Number.isInteger(turns) && turns >= 1 && turns <= 50, "--turns must be an integer from 1 to 50");
+const fixtureText = "GPUI preview fixture\nwith a second line.";
 const expectedPrompt = "Browser café pasted text";
 const key = "gpui-e2e-keyless";
 const profile = await mkdtemp(join(tmpdir(), "dsh-gpui-composer-"));
@@ -84,6 +85,7 @@ try {
   ], {
     ...process.env,
     DSH_HOME: profile,
+    DSH_WEB_STATE_DIR: join(profile, "web-backend"),
     DSH_TELEMETRY_DISABLED: "1",
     DEEPSEEK_BASE_URL: baseURL,
     DEEPSEEK_API_KEY: key,
@@ -103,10 +105,14 @@ try {
   assert.ok(login.ok(), `Host login returned HTTP ${login.status()}`);
   await login.dispose();
   const workspaceIds = [];
-  if (args.workspaces === "true") {
+  if (args.workspaces === "true" || args.panels === "true") {
     for (const name of ["gpui-workspace-a", "gpui-workspace-b"]) {
       const path = join(profile, name);
       await mkdir(path);
+      if (args.panels === "true") {
+        await mkdir(join(path, "docs"));
+        await writeFile(join(path, "docs", "gpui-fixture.txt"), fixtureText);
+      }
       const method = "workspace/create";
       const response = await context.request.post(new URL(`/api/${method}`, url).href, {
         data: { type: "client-request", rpcId: randomUUID(), method, payload: { args: { request: { path } } } },
@@ -233,15 +239,52 @@ try {
     await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes > 0);
     reopenedSession = await report();
   }
+  let filesSample;
+  let previewSample;
+  if (args.panels === "true") {
+    const list = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/list");
+    await page.mouse.click(1165, 25);
+    const root = await list;
+    assert.equal(root.request().postDataJSON().payload.args.workspaceFileScopeId,
+      (await prompt).postDataJSON().payload.args.request.sessionId);
+    assert.ok((await root.json()).result.ok);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).fileRows === 1);
+    await settle();
+    filesSample = await report();
+    const directoryList = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/list");
+    await page.mouse.click(950, 72);
+    const directory = await directoryList;
+    assert.equal(directory.request().postDataJSON().payload.args.path, "docs");
+    assert.ok((await directory.json()).result.ok);
+    await settle();
+    const read = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/read");
+    await page.mouse.click(950, 108);
+    const preview = await read;
+    assert.equal(preview.request().postDataJSON().payload.args.path, "docs/gpui-fixture.txt");
+    const { result } = await preview.json();
+    assert.ok(result.ok, JSON.stringify(result.error));
+    assert.equal(result.value.text, fixtureText);
+    await waitFor((bytes) => JSON.parse(window.dshGpui.report()).previewBytes === bytes, Buffer.byteLength(fixtureText));
+    await settle();
+    previewSample = await report();
+    await page.mouse.click(1165, 25);
+    await waitFor(() => {
+      const {fileRows, previewBytes} = JSON.parse(window.dshGpui.report());
+      return fileRows === 0 && previewBytes === 0;
+    });
+  }
   let settingsSample;
   if (args.settings === "true") {
     const describe = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/settings/describe");
     await page.mouse.click(1230, 25);
     assert.ok((await describe).ok());
-    await waitFor(() => JSON.parse(window.dshGpui.report()).settingsOpen);
+    await waitFor(() => {
+      const { settingsOpen, settingsEditable } = JSON.parse(window.dshGpui.report());
+      return settingsOpen && settingsEditable;
+    });
     await settle();
     const mutate = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/settings/mutate");
-    await page.mouse.click(555, 436);
+    await page.mouse.click(580, 436);
     const mutation = await mutate;
     assert.equal(mutation.request().postDataJSON().payload.args.ops[0].value, "dark");
     assert.ok((await mutation.json()).result.ok);
@@ -259,6 +302,8 @@ try {
     streaming,
     after,
     reopenedSession,
+    filesSample,
+    previewSample,
     settingsSample,
     repeatedTurns: samples.map((sample, index) => ({
       turn: index + 1,
