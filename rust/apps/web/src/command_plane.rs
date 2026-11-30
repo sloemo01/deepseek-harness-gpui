@@ -26,11 +26,12 @@ use dsh_api_session_controller::units::u002::catalog::{
 };
 use dsh_api_session_controller::units::u002::commands::{
     AgentDefaultModelFacade, AttachmentFailure, CommandLogger, CommandProjectionFacade,
-    FileUploadFacade, ForkSeedFacade, ForkSessionQueryFacade, LlmCommandFacade,
-    PromptUploadBinding, SessionTitleFacade, StoredImage, WorkspaceFacade, WorkspaceRegistryFacade,
+    FileUploadFacade, ForkSessionQueryFacade, LlmCommandFacade, PromptUploadBinding,
+    SessionTitleFacade, StoredImage, WorkspaceFacade, WorkspaceRegistryFacade,
 };
 use dsh_api_session_controller::units::u002::composer::ModelApiKeyResolver;
 use dsh_api_session_controller::units::u002::composition::NativeSessionServices;
+use dsh_api_session_controller::units::u002::fork::CoreForkSeed;
 use dsh_api_session_controller::units::u002::live::LiveAgentHost;
 use dsh_api_session_controller::units::u002::wire::{
     ModelSelection, SessionWireEvent, SessionWireHeader,
@@ -935,29 +936,6 @@ impl ForkSessionQueryFacade for HostForkQuery {
             current = parent.as_str().to_owned();
         }
         Ok(ancestors)
-    }
-}
-
-/// Fork seed builder over the canonical core port of `buildForkSeed`. Events
-/// round-trip through the shared wire conversion; the boundary is validated by
-/// the controller before this seam runs, so a range failure is an integration
-/// defect and fails loudly rather than fabricating a seed.
-pub struct CoreForkSeed;
-
-impl ForkSeedFacade for CoreForkSeed {
-    fn build_fork_seed(&self, events: &[SessionWireEvent], boundary: i64) -> Result<Vec<SessionWireEvent>, String> {
-        use dsh_api_session_controller::units::u002::live::{
-            core_event_to_wire, wire_event_to_core,
-        };
-        let core = events
-            .iter()
-            .map(wire_event_to_core)
-            .collect::<Result<Vec<_>, _>>()
-            .expect("fork source events round-trip through the shared wire conversion");
-        let boundary = u64::try_from(boundary).expect("fork boundary is validated non-negative");
-        let seed = dsh_core_session::units::u023a::build_fork_seed_events(&core, boundary)
-            .expect("fork boundary is validated against the source log before seeding");
-        Ok(seed.iter().map(core_event_to_wire).collect())
     }
 }
 
