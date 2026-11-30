@@ -68,6 +68,6 @@ compatibility worker or activate legacy TypeScript tooling. The current
 composition is deliberately narrow: text-only content, the configured browser
 default model route (NVIDIA NIM/Nemotron by default), and the smoke tool
 registry rather than the complete production tool/preset/provider catalog. Full
-controller paging, projections, subagent/assistant streaming, jobs, settings,
+projections, subagent/assistant streaming, jobs, settings,
 uploads, workspace file actions, and multi-process live-session coordination
 remain migration gaps.

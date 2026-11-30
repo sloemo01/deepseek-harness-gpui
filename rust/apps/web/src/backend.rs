@@ -46,12 +46,13 @@ use dsh_api_session_controller::units::u003::wire::{
     AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
     SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
     SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
-    SessionFollowFrame, SessionFollowRequest, SessionId as WireSessionId, SessionListValue,
-    SessionProjectionBaseline, SessionProjectionChangeValue, SessionProjectionHints,
-    SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
-    SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSearchItem,
-    SessionSearchRequest, SessionSearchValue, SessionSelectModelRequest, SessionSummary,
-    SessionWireEvent, SessionWireHeader,
+    SessionEventEntry, SessionEventsPage, SessionFollowFrame, SessionFollowRequest,
+    SessionId as WireSessionId, SessionListValue, SessionPageRequest, SessionProjectionBaseline,
+    SessionProjectionChangeValue, SessionProjectionHints, SessionProjectionHintsKind,
+    SessionProjectionsRequest, SessionProjectionsValue, SessionPromptRequest, SessionRenameRequest,
+    SessionRenameValue, SessionSearchItem, SessionSearchRequest, SessionSearchValue,
+    SessionSelectModelRequest, SessionSummary, SessionTurnWindow, SessionWireEvent,
+    SessionWireHeader, SubagentMode,
 };
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
@@ -446,6 +447,235 @@ fn wire_event(event: &EventEnvelope) -> SessionWireEvent {
         ignorable: event.ignorable,
         source_event_seqs: event.source_event_seqs.clone(),
         surface_op: event.surface_op.clone(),
+    }
+}
+
+const DEFAULT_HISTORY_MAX_MESSAGES: usize = 50;
+const JSON_SAFE_INTEGER_MAX: i64 = 9_007_199_254_740_991;
+
+fn validate_history_page_request(request: &SessionPageRequest) -> Result<(), RemoteFailure> {
+    if let Some(through_seq) = request.through_seq {
+        if !(-1..=JSON_SAFE_INTEGER_MAX).contains(&through_seq) {
+            return Err(bad_request(
+                "throughSeq must be an integer greater than or equal to -1",
+            ));
+        }
+    }
+    if let Some(before_seq) = request.before_seq {
+        if !(0..=JSON_SAFE_INTEGER_MAX).contains(&before_seq) {
+            return Err(bad_request("beforeSeq must be a non-negative safe integer"));
+        }
+    }
+    if let Some(max_messages) = request.max_messages {
+        if max_messages == 0 || max_messages as u128 > JSON_SAFE_INTEGER_MAX as u128 {
+            return Err(bad_request("maxMessages must be a positive safe integer"));
+        }
+    }
+    if let Some(window) = &request.turn_window {
+        let maximum = request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES);
+        if window.min_messages == 0
+            || window.min_messages > maximum
+            || window.min_messages as u128 > JSON_SAFE_INTEGER_MAX as u128
+        {
+            return Err(bad_request(
+                "turnWindow.minMessages must be a positive safe integer no greater than maxMessages",
+            ));
+        }
+        if window.min_turns == 0 || window.min_turns as u128 > JSON_SAFE_INTEGER_MAX as u128 {
+            return Err(bad_request(
+                "turnWindow.minTurns must be a positive safe integer",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn is_append_surface_event(event: &EventEnvelope) -> bool {
+    event.surface_op.as_ref().and_then(Value::as_str) == Some("append")
+}
+
+/// Logical source seqs. Persistence decoding expands physical `[start,end]`
+/// pairs before events reach this host; accepting the pair form here as well
+/// keeps this pure projection correct for directly supplied physical rows.
+fn event_source_seqs(event: &EventEnvelope) -> Vec<i64> {
+    let mut output = Vec::new();
+    let Some(items) = event.source_event_seqs.as_ref().and_then(Value::as_array) else {
+        return output;
+    };
+    for item in items {
+        if let Some(seq) = item.as_i64() {
+            output.push(seq);
+        } else if let Some(range) = item.as_array()
+            && range.len() == 2
+            && let Some(start) = range[0].as_i64()
+            && let Some(end) = range[1].as_i64()
+        {
+            output.extend(start..=end);
+        }
+    }
+    output
+}
+
+/// Oracle `paginate`: one contiguous backwards, message-aligned page. The cut
+/// includes replacement-source events with the message that cites them, while
+/// `turnWindow` can extend the cut to a Turn boundary after both minima.
+fn paginate_session_history<'a>(
+    events: &'a [EventEnvelope],
+    before_seq: Option<usize>,
+    max_messages: usize,
+    through_seq: i64,
+    turn_window: Option<&SessionTurnWindow>,
+) -> (Vec<&'a EventEnvelope>, bool) {
+    let through_end = if through_seq < 0 {
+        0usize
+    } else {
+        through_seq as usize + 1
+    };
+    let end = through_end
+        .min(before_seq.unwrap_or(through_end))
+        .min(events.len());
+    let mut count = 0usize;
+    let mut turns = 0usize;
+    let mut cut = 0usize;
+    for index in (0..end).rev() {
+        let event = &events[index];
+        if let Some(window) = turn_window
+            && event.kind == "turn/start"
+        {
+            turns += 1;
+            if count >= window.min_messages && turns >= window.min_turns {
+                cut = index;
+                break;
+            }
+        }
+        if !matches!(event.kind.as_str(), "user/message" | "assistant/message")
+            || !is_append_surface_event(event)
+        {
+            continue;
+        }
+        count += 1;
+        let mut group_start = event.seq.get() as i64;
+        for source in event_source_seqs(event) {
+            if source >= 0 && source < group_start {
+                group_start = source;
+            }
+        }
+        if count >= max_messages {
+            cut = group_start as usize;
+            break;
+        }
+    }
+    (events[cut..end].iter().collect(), cut > 0)
+}
+
+fn session_page_not_found(address: &SessionAddress) -> RemoteFailure {
+    match address {
+        SessionAddress::Session { session_id } => failure_with_details(
+            "session/not-found",
+            format!("session \"{}\" not found", session_id.as_str()),
+            json!({ "sessionId": session_id.as_str() }),
+        ),
+        SessionAddress::Subagent {
+            parent_session_id,
+            child_session_id,
+            ..
+        } => failure_with_details(
+            "subagent/not-found",
+            "subagent is unavailable",
+            json!({
+                "parentSessionId": parent_session_id.as_str(),
+                "childSessionId": child_session_id.as_str(),
+            }),
+        ),
+    }
+}
+
+fn validate_history_address(
+    address: &SessionAddress,
+    header: &CoreSessionHeader,
+    inherited_event_count: usize,
+    projections: Option<&BTreeMap<String, Value>>,
+) -> Result<(), RemoteFailure> {
+    match address {
+        SessionAddress::Session { .. } => {
+            if header.origin.is_some() {
+                return Err(failure_with_details(
+                    "session/agent-busy",
+                    "subagent Sessions require their durable parent address",
+                    json!({ "reason": "use subagent delivery for this child session" }),
+                ));
+            }
+            Ok(())
+        }
+        SessionAddress::Subagent {
+            parent_session_id,
+            child_session_id,
+            mode,
+        } => {
+            if header.origin.is_none()
+                || header.parent_session.as_ref().map(|id| id.as_str())
+                    != Some(parent_session_id.as_str())
+            {
+                return Err(failure_with_details(
+                    "subagent/unauthorized",
+                    "subagent does not belong to the supplied parent",
+                    json!({ "childSessionId": child_session_id.as_str() }),
+                ));
+            }
+            let identity = projections.and_then(|values| values.get("subagent"));
+            if identity == Some(&Value::Null) {
+                return Err(failure_with_details(
+                    "subagent/catalog-diagnostic",
+                    "subagent descriptor is corrupt",
+                    json!({
+                        "parentSessionId": parent_session_id.as_str(),
+                        "childSessionId": child_session_id.as_str(),
+                        "reason": "corrupt",
+                    }),
+                ));
+            }
+            let Some(identity) = identity.and_then(Value::as_object) else {
+                return Err(failure_with_details(
+                    "subagent/catalog-diagnostic",
+                    "subagent descriptor is unavailable",
+                    json!({
+                        "parentSessionId": parent_session_id.as_str(),
+                        "childSessionId": child_session_id.as_str(),
+                        "reason": "unsupported",
+                    }),
+                ));
+            };
+            let seq = identity.get("seq").and_then(Value::as_i64).unwrap_or(-1);
+            if seq < inherited_event_count as i64 {
+                return Err(failure_with_details(
+                    "subagent/catalog-diagnostic",
+                    "subagent descriptor is unavailable",
+                    json!({
+                        "parentSessionId": parent_session_id.as_str(),
+                        "childSessionId": child_session_id.as_str(),
+                        "reason": "unsupported",
+                    }),
+                ));
+            }
+            let identity_mode = identity
+                .get("mode")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown");
+            let requested_mode = match mode {
+                SubagentMode::OneShot => "one-shot",
+                SubagentMode::Continuable => "continuable",
+                SubagentMode::Unknown => "unknown",
+                SubagentMode::External => "external",
+            };
+            if requested_mode != "unknown" && identity_mode != requested_mode {
+                return Err(failure_with_details(
+                    "subagent/unauthorized",
+                    "subagent mode does not match the supplied address",
+                    json!({ "childSessionId": child_session_id.as_str() }),
+                ));
+            }
+            Ok(())
+        }
     }
 }
 
@@ -4249,24 +4479,79 @@ impl BrowserBackend {
         Ok(committed)
     }
 
-    async fn session_events(&self, request: Value) -> Result<Value, RemoteFailure> {
-        let session_id = request
-            .get("address")
-            .and_then(|address| address.get("sessionId"))
-            .and_then(Value::as_str)
-            .ok_or_else(|| bad_request("session/events requires address.sessionId"))?;
-        let max_messages = request
-            .get("maxMessages")
-            .and_then(Value::as_u64)
-            .unwrap_or(128) as usize;
-        let (_header, events) = self.read_session(session_id).await?;
-        let start = events.len().saturating_sub(max_messages);
-        encode(json!({
-            "records": events[start..]
-                .iter()
-                .map(|event| json!({ "event": wire_event(event) }))
-                .collect::<Vec<_>>(),
-        }))
+    /// Oracle `session.events`/`session.page`: one passive, exact-cut,
+    /// message-aligned history page. The inclusive cursor is the supplied
+    /// `throughSeq` or the observed log end selected atomically by this read.
+    async fn session_events(&self, request: SessionPageRequest) -> Result<Value, RemoteFailure> {
+        validate_history_page_request(&request)?;
+        let session_id = match &request.address {
+            SessionAddress::Session { session_id } => session_id.as_str().to_owned(),
+            SessionAddress::Subagent {
+                child_session_id, ..
+            } => child_session_id.as_str().to_owned(),
+        };
+        let (header, events) = self.read_session(&session_id).await.map_err(|error| {
+            if error.code == "session/not-found" {
+                session_page_not_found(&request.address)
+            } else {
+                error
+            }
+        })?;
+        if header.cwd.is_none() {
+            return Err(session_page_not_found(&request.address));
+        }
+        let inherited_event_count = find_inherited_event_count(&events).get() as usize;
+        let projections = if matches!(request.address, SessionAddress::Subagent { .. }) {
+            Some(
+                self.projection_baseline_for_session(
+                    &session_id,
+                    &header,
+                    Arc::new(events.clone()),
+                )
+                .values,
+            )
+        } else {
+            None
+        };
+        validate_history_address(
+            &request.address,
+            &header,
+            inherited_event_count,
+            projections.as_ref(),
+        )?;
+        let observed_cursor = events
+            .last()
+            .map(|event| event.seq.get() as i64)
+            .unwrap_or(-1);
+        let cursor = match request.through_seq {
+            None => observed_cursor,
+            Some(-1) => -1,
+            Some(value) => value,
+        };
+        if cursor > observed_cursor {
+            return Err(bad_request(format!(
+                "session history cut {cursor} exceeds {observed_cursor}"
+            )));
+        }
+        let max_messages = request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES);
+        let before_seq = request.before_seq.map(|value| value as usize);
+        let (page_events, has_more) = paginate_session_history(
+            &events,
+            before_seq,
+            max_messages,
+            cursor,
+            request.turn_window.as_ref(),
+        );
+        encode(SessionEventsPage {
+            records: page_events
+                .into_iter()
+                .map(|event| SessionEventEntry {
+                    event: wire_event(event),
+                })
+                .collect(),
+            has_more,
+            cursor,
+        })
     }
 
     /// One non-activating projection read: the exact sequenced baseline at
@@ -6887,6 +7172,16 @@ fn finish_dispatcher(
             let backend = backend.clone();
             Box::pin(async move {
                 let request = decode(&args, 0, "session/events request")?;
+                backend.session_events(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "page", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/page request")?;
                 backend.session_events(request).await
             })
         })
@@ -10805,6 +11100,71 @@ mod tests {
             }
             dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Absent => Ok(Value::Null),
         }
+    }
+
+    #[tokio::test]
+    async fn session_page_carrier_returns_oracle_message_aligned_page() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let user_message = |id: &str, text: &str| {
+            event(
+                "user/message",
+                0,
+                json!({
+                    "id": id,
+                    "role": "user",
+                    "content": [{"type":"text","text":text}],
+                    "source": {"kind":"user"}
+                }),
+            )
+            .expect("user event")
+        };
+        backend
+            .append_events(
+                &session_id,
+                vec![
+                    user_message("user-page-1", "first"),
+                    user_message("user-page-2", "second"),
+                ],
+            )
+            .await
+            .expect("append page messages");
+        let (_header, events) = backend.read_session(&session_id).await.expect("read");
+        let cursor = events.last().expect("last event").seq.get() as i64;
+        let page = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/page",
+            json!({ "request": {
+                "address": {"kind":"session","sessionId":session_id.as_str()},
+                "maxMessages": 1,
+            } }),
+        )
+        .await
+        .expect("session/page is mounted");
+        assert_eq!(page["cursor"], json!(cursor));
+        assert_eq!(page["hasMore"], json!(true));
+        let records = page["records"].as_array().expect("records");
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0]["type"], json!("event"));
+        assert_eq!(records[0]["event"]["type"], json!("user/message"));
+        assert_eq!(
+            records[0]["event"]["data"]["content"][0]["text"],
+            json!("second")
+        );
+
+        let empty = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/events",
+            json!({ "request": {
+                "address": {"kind":"session","sessionId":session_id.as_str()},
+                "throughSeq": -1,
+            } }),
+        )
+        .await
+        .expect("session/events alias is mounted");
+        assert_eq!(empty["cursor"], json!(-1));
+        assert_eq!(empty["records"], json!([]));
+        assert_eq!(empty["hasMore"], json!(false));
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
