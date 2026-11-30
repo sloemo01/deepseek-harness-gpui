@@ -146,11 +146,14 @@ async function run(side) {
   await step("footer-menu", async () => {
     await click(60, 774);
     await shot("footer-menu");
+    await closeMenus();
+    await page.waitForTimeout(400);
   });
   await step("settings", async () => {
     const sections = ["general", "models", "plugins", "presets", "remote"];
     const navY = gpui ? [134, 178, 222, 266, 310] : [108, 152, 196, 240, 284];
     for (let i = 0; i < sections.length; i++) {
+      await closeMenus();
       await click(60, 774);
       await click(100, 652);
       await page.waitForTimeout(1500);

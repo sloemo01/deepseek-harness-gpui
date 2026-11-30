@@ -193,7 +193,7 @@ Note: clicking x=228 on the row (my first attempt) hit **Archive** in GPUI and a
 |---|---|---|---|---|---|
 | 1 | Start cards vertical position | Compass glyph centre y ≈ 249; cards "Workspace files" ≈ 333, "New terminal" ≈ 415, "More tools" ≈ 500 | ≈ 268, 349, 431, 515 | +16 to +19 lower | Medium |
 | 2 | Card borders | Visible 1 px border on every card (bands at y 308–310, 318–319, …) | Border barely visible (not detected at ΔL 30) | border fainter | Medium |
-| 3 | "New terminal" chevron | Inline after the title ("New terminal ⌄") | Right-aligned at the card edge (x≈1808/1.0 in the zoom) | ≈ 280 px apart | Medium |
+| 3 | "New terminal" chevron | Inline after the title ("New terminal ⌄") | Right-aligned at the card edge (x≈1156) | ≈ 190 px apart | Medium |
 | 4 | Tab strip | Plain "Start" label with icon (x 726–775) | "Start" chip with fill plus a "+" new-tab button (x 827–840) | extra control | Medium |
 | 5 | Divider line colour | `#d6d6d6` light / `#434345` dark | `#e0e0e0` light / `#3a3a3c` dark | ΔL 10 / 9 | Low |
 | 6 | Composer in the narrowed column | Placeholder clipped with "…" ("Message or run a task, / commands, @ files or sessi…"), width ≈ 296–680 | Full placeholder, composer ≈ 296–687, 3–4 px higher | +7 wide, −4 y | Low |
@@ -223,6 +223,77 @@ Note: clicking x=228 on the row (my first attempt) hit **Archive** in GPUI and a
 | 1 | Menu width | Card x 11–136 | Card x 11–250 (spans the sidebar) | +114 | High |
 | 2 | Menu height / item pitch | Card y 625–755 (130 tall), items Settings 643–658, Feedback 684–696, Sign in 724–738 (40 px pitch) | Card y 644–754 (110 tall), items 658–672, 693–705, 727–740 (34 px pitch) | −20 tall, −6 pitch | High |
 | 3 | Item left inset | Icon x 27 (≈16 from card edge) | Icon x 24 | −3 | Low |
-| 4 | Card edge | 1 px border `#ecedee` light / `#2c2c2c` dark, radius ≈ 12 | No border, shadow only | border missing | Low |
+| 4 | Card edge | 1 px border `#ecedee` light / `#2c2c2c` dark, | No border, shadow only | border missing | Low |
 | 5 | Menu surface | `#fbfdfd` light / `#28282d` dark | `#fdfefe` light / `#26272b` dark | ΔL ≤ 4 | None |
 | 6 | "More" trigger row | Pill fill `#eceef0` | Pill fill `#ebedef` | ≤ 1 level | None |
+
+## Screen 10: Settings modal, each section, light and dark
+
+`compare/{light,dark}/{oracle,gpui}-settings-{general,models,plugins,presets,remote}.png`, opened through the footer account menu → Settings. Sections are re-opened for each capture. In both products the **Plugins** item closes the modal and routes to the Plugins page (Screen 11), so `settings-plugins` shows that page.
+
+General section (frame and rows):
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Modal surface in dark | `#2c2c2e` | `#151517` (page colour; the modal outline vanishes against the page) | ΔL 23 | High (dark) |
+| 2 | Modal vertical extent | y 24–776 (752 tall), title ink centre ≈ y 58 | y 50–750 (700 tall), title centre ≈ y 83 | top +26, bottom −26 | High |
+| 3 | Scrim in dark | `#0d0d0e` (sidebar), `#0a0a0b` (main) | `#151515`, `#101011` | GPUI lighter by 8 / 6 levels | Low |
+| 4 | Nav selected fill | `#ebeef2` light / `#43454a` dark | `#f1f3f5` light / `#353638` dark | ΔL 4 / 14 | Medium |
+| 5 | Nav item y (General…Remote connection) | 108, 152, 196, 240, 284 | 134, 178, 223, 267, 310 | +26 (same pitch) | Medium (follows #2) |
+| 6 | Row spacing in the content column | Permission title y ≈ 105, Language 189, Appearance 251, Font size 398, Work details 476, Collapse 553, Replies 629, Coding view 724 | ≈ 124, 201, 260, 404, 469, 534, 598, 663 | +19, +12, +9, +6, −7, −19, −31, −61 (GPUI rows 3–12 px shorter) | Medium |
+| 7 | "Replies After Collapse" description | Wraps to two lines at x≈630 | Single line | −16 px row height | Low |
+| 8 | "Show coding view" toggle | ON (dark pill) | OFF (light pill) and a "Keyboard shortcuts / Edit shortcuts" row visible at the bottom | different profile default or settings state; confirm | Medium |
+| 9 | Dropdown/control fill in dark | `#2c2c2e`-family pills | Lighter pills (≈ `#353638` on `#151517`) | follows the surface change | Low |
+| 10 | Divider lines between rows | `#e0e0e0` light | `#f0f0f0` light | ΔL 16, fainter | Low |
+
+Other sections:
+
+| # | Section | Difference | Oracle | GPUI | Noticeability |
+|---|---|---|---|---|---|
+| 11 | Models | "Add model provider" card border | Dashed 1 px | Solid 1 px | Medium |
+| 12 | Models | Provider card / "Edit" button | Heavier border on "DeepSeek API" card | Lighter border | Low |
+| 13 | Agent presets | Built-in presets listed | Four cards in a 2×2 grid: Standard (default), PTC mode, Minimal mode, Creator mode | Two cards: Standard and Creator mode only | High |
+| 14 | Agent presets | "Custom" section | "Let the agent help me create a preset" button | Absent | High |
+| 15 | Agent presets | Standard card title | Truncated with ellipsis ("Standa…") before the "New task default" pill | Title overlaps the pill and is cut ("Standarc") | Medium |
+| 16 | Remote connection | Content | Orange warning banner ("This address cannot be used to sign in from another device…"), "Access address" card with the tokenised URL and a "Copy link" button, "Pairing requests" card with instructions | Two plain rows: "Access address http://127.0.0.1:3081" and "QR code login / Create QR code" (disabled) | High |
+| 17 | All | Heading y inside the content column | "Models"/"Agent presets"/"Remote connection" at y ≈ 89 | y ≈ 121 | Low (follows #2) |
+
+## Screen 11: Plugins page (waited 3 s and 15 s), light and dark
+
+`compare/{light,dark}/{oracle,gpui}-plugins-3s.png`, `...-plugins-15s.png`. The GPUI page loaded within 3 s in this pass (no skeleton); the 3 s and 15 s captures are pixel-identical on both sides. The earlier skeleton report is not reproducible with fresh profiles.
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | "Built-in plugin settings" section | Subagent, Web search and fetch, Agent loop, Shell (four rows at y 158–399) | Section absent | 4 rows missing, everything below shifts ≈ 324 px | High |
+| 2 | "Custom plugin indexes" toggle | OFF | ON (blue) | state differs between profiles; confirm default | Medium |
+| 3 | Experimental plugin icons | Blue-tinted glyph set (waveform, grid, shield, pull-request) | Orange/amber tinted glyphs for Custom plugin indexes, Auto authorization review, Change requests | colour scheme differs | Medium |
+| 4 | Row pitch | 68 px (158, 226, 294, 362 …) | 66 px (168, 234, 300, 366) | −2 per row | Low |
+| 5 | Descriptions | Truncated with "…" at the toggle column (x ≈ 1150) | Hard-clipped at the toggle column ("…runs allowed calls at o") | no ellipsis | Low |
+| 6 | Subtitle | y 65–78 | y 68–81 | +3 | Low |
+| 7 | Header buttons | "Refresh" and split "Add plugin" at y 28–60 | Same y; Refresh border `#f0f0f0` vs `#e0e0e0` | border fainter | Low |
+| 8 | Content right edge | 1232 | 1232 | 0 | None |
+
+## Screen 12: Automation tasks, light and dark
+
+`compare/{light,dark}/{oracle,gpui}-automation.png`. Layout is nearly identical.
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Page content width | Right edge 1223 (scrollbar gutter reserved) | Right edge 1232 | +9 (New button 1119–1223 vs 1128–1232) | Low |
+| 2 | "+" icon inside the "New" button | White | Dim grey | contrast | Low |
+| 3 | Tab "Enabled" chip fill | `#e4e5e7` light / `#39393b` dark | `#f2f3f4` light / `#28282a` dark | ΔL 14 light, 17 dark | Medium |
+| 4 | Search field border | `#e0e0e0` light / `#3a3a3c` dark, 1 px, y 126–162 | `#f0f0f0` / `#28282a` | fainter | Medium |
+| 5 | Search placeholder x | text starts ≈ 363 | ≈ 359 | −4 | Low |
+| 6 | Recommended grid | Second column starts x ≈ 796 | ≈ 800 | +4; descriptions wrap at different words ("follow-up," vs "follows") | Low |
+| 7 | Tab text x | Enabled 339–391 | 339–390 | 0 | None |
+
+## Screen 13: "More" menu in the sidebar, light and dark
+
+`compare/{light,dark}/{oracle,gpui}-more-menu.png`.
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Popover contents | "Browse other plugins", "Create your plugin" | Same two rows | none | None |
+| 2 | Popover position | Icon x 21, text x 42 | Icon x 22, text x 43 | +1 | None |
+| 3 | Trigger row fill | `#eceef0` / `#2c2c2d` | `#eceef0` / `#2d2d2e` | ≤1 | None |
+| 4 | Workspace rows behind popover | Start y 240 | y 239 | −1 | None |
