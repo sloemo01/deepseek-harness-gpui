@@ -270,8 +270,15 @@ impl Hero {
 
     fn workspace_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
-        let empty = self.sessions.items.is_empty() && !self.sessions.failed;
         let flat = self.sessions.view.group_by == super::sidebar_view::GroupBy::Flat;
+        // Oracle WorkspaceBrowser: grouped views are empty only without
+        // workspace groups; the flat view only without session rows.
+        let empty = !self.sessions.failed
+            && if flat {
+                self.sessions.items.is_empty()
+            } else {
+                self.workspaces.is_empty()
+            };
         let header = match self.search_header(cx) {
             Some(search) => search,
             None => div()
