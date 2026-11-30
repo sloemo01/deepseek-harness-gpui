@@ -310,6 +310,20 @@ try {
     assert.equal(pinned.request().postDataJSON().payload.args.request.sessionId,
       (await prompt).postDataJSON().payload.args.request.sessionId);
     assert.ok((await pinned.json()).result.ok);
+    // The header Download and Copy actions read the stored log for the ZIP and Markdown.
+    const sessionId = (await prompt).postDataJSON().payload.args.request.sessionId;
+    const exported = await page.evaluate(async (id) => {
+      const response = await fetch("/api/session/exportLog", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ type: "client-request", rpcId: "export", method: "session/exportLog",
+          payload: { args: { sessionId: id } } }),
+      });
+      return response.json();
+    }, sessionId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    assert.equal(exported.result.value.header.id, sessionId);
+    assert.ok(exported.result.value.events.length > 0);
     // Sidebar search queries the Host and Escape restores the tree.
     await page.mouse.click(SEARCH_SESSIONS.x, SEARCH_SESSIONS.y);
     await settle();
