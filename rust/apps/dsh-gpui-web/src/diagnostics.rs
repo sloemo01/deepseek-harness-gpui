@@ -28,6 +28,7 @@ thread_local! {
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static PENDING_APPROVALS: Cell<usize> = const { Cell::new(0) };
     static TRIGGER_ROWS: Cell<usize> = const { Cell::new(0) };
+    static TRAJECTORY_RECORDS: Cell<usize> = const { Cell::new(0) };
     static WORKSPACES_LOADED: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -41,6 +42,11 @@ pub(crate) fn mark_presets_loaded() {
 
 pub(crate) fn mark_workspaces_loaded() {
     WORKSPACES_LOADED.set(true);
+}
+
+/// Ledger records in the open Trajectory tab; zero while it is closed.
+pub(crate) fn set_trajectory_records(records: usize) {
+    TRAJECTORY_RECORDS.set(records);
 }
 
 /// Rows in the open composer trigger menu; zero while it is closed.
@@ -135,7 +141,7 @@ pub(crate) fn report() -> String {
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -157,6 +163,7 @@ pub(crate) fn report() -> String {
         SESSION_ROWS.get(),
         PENDING_APPROVALS.get(),
         TRIGGER_ROWS.get(),
+        TRAJECTORY_RECORDS.get(),
         FILE_ROWS.get(),
         PREVIEW_BYTES.get(),
         SETTINGS_OPEN.get(),
