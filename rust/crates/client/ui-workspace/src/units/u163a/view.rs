@@ -125,6 +125,7 @@ fn preorder_workspace_rows(groups: &[GroupNode], selected: Option<&str>) -> Vec<
             depth,
             expanded: group.expanded,
             contains_current: group.contains_current,
+            card: None,
         });
         if group.expanded {
             rows.extend(group.sessions.iter().map(|session| {
@@ -224,7 +225,9 @@ impl WorkspaceBrowser {
                 | NavigationEvent::Dismiss
                 | NavigationEvent::SessionMenu { .. }
                 | NavigationEvent::ArchiveSession(_)
-                | NavigationEvent::SetPinned { .. } => {}
+                | NavigationEvent::SetPinned { .. }
+                | NavigationEvent::WorkspaceMenu { .. }
+                | NavigationEvent::NewSessionIn(_) => {}
             }
             cx.notify();
         }));
