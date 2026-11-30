@@ -351,8 +351,8 @@ impl Hero {
         if self.turn.session.is_some() || self.turn.has_rows() {
             self.open_session(None, window, cx);
         }
-        self.turn.draft = if existing.is_empty() {
-            prompt.to_owned()
+        self.turn.draft = if existing.is_empty() || prompt.is_empty() {
+            if prompt.is_empty() { existing } else { prompt.to_owned() }
         } else {
             format!("{existing}\n{prompt}")
         };

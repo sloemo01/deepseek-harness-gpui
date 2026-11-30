@@ -149,7 +149,13 @@ impl Hero {
                             });
                         })
                     },
-                    start_creator_draft: None,
+                    start_creator_draft: Some(hero_action(
+                        hero.clone(),
+                        |hero, window, cx| {
+                            hero.close_settings_from(window, cx);
+                            hero.start_session_with_prompt("", Some("cordis"), window, cx);
+                        },
+                    )),
                     close_settings: hero_action(hero, |hero, window, cx| {
                         hero.close_settings_from(window, cx)
                     }),
