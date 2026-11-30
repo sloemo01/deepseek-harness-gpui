@@ -17,5 +17,5 @@ pub(crate) mod prelude {
 
 pub mod units;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "leptos-browser"))]
 pub mod web;

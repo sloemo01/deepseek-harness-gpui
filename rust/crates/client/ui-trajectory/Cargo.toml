@@ -5,6 +5,18 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[features]
+default = ["leptos-browser"]
+# The Leptos browser view (`web` module) on wasm32.
+leptos-browser = ["dep:leptos", "dep:wasm-bindgen", "dep:js-sys", "dep:web-sys"]
+gpui-wasm = [
+    "dep:dsh-client-ui-primitives",
+    "dep:dsh-prelude",
+    "dep:dsh-ui-prelude",
+    "dep:lyon",
+    "dep:dsh-util-values",
+]
+
 [dependencies]
 dsh-client-ui-core = { path = "../ui-core" }
 serde = { workspace = true }
@@ -12,9 +24,8 @@ indexmap = "2"
 pulldown-cmark = { version = "0.13", default-features = false }
 thiserror = { workspace = true }
 
-# Native (GPUI) presentation dependencies. `dsh-prelude` pulls tokio with full
-# features, which cannot compile for wasm32, so the browser target depends on
-# the re-exported crates directly and gates the GPUI units out.
+# Native (GPUI) presentation dependencies. On wasm32 they are optional behind
+# `gpui-wasm`; the tokio-backed live-result unit stays native-only.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 dsh-client-ui-primitives = { path = "../ui-primitives" }
 dsh-prelude = { path = "../../prelude" }
@@ -23,12 +34,19 @@ lyon = "1"
 dsh-util-values = { path = "../../util/values" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+# The GPUI web client enables `gpui-wasm` for the native table and timeline
+# units; the Leptos browser build leaves it off.
+dsh-client-ui-primitives = { path = "../ui-primitives", optional = true }
+dsh-prelude = { path = "../../prelude", optional = true }
+dsh-ui-prelude = { path = "../../ui-prelude", optional = true }
+lyon = { version = "1", optional = true }
+dsh-util-values = { path = "../../util/values", optional = true }
 chrono = { workspace = true }
 serde_json = { workspace = true }
-leptos = { workspace = true }
-wasm-bindgen = { workspace = true }
-js-sys = { workspace = true }
-web-sys = { workspace = true, features = [
+leptos = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+js-sys = { workspace = true, optional = true }
+web-sys = { workspace = true, optional = true, features = [
     "CssStyleDeclaration",
     "Document",
     "DomRect",

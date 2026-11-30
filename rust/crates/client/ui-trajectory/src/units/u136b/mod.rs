@@ -4,9 +4,9 @@
 //! `TrajectoryTable.tsx`; `view.rs` is its native GPUI render adapter.
 
 pub mod model;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "gpui-wasm"))]
 mod vector;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "gpui-wasm"))]
 pub mod view;
 
 pub use model::{
@@ -14,7 +14,7 @@ pub use model::{
     RecordPresentationValue, RecordState, RequestPurpose, TableRecord, ToolCallTextParts,
     TrajectoryRequestNumber, TrajectoryUsage,
 };
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "gpui-wasm"))]
 pub use view::{RecordTarget, TrajectoryTable, TrajectoryTableEvent, TrajectoryTableSnapshot};
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

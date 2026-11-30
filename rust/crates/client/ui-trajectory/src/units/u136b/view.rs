@@ -781,6 +781,42 @@ fn key_color(kind: TrajectoryCellKind, cx: &App) -> Hsla {
     }
 }
 
+/// `@container trajectory-table (max-width: 620px)`: tags collapse to icons.
+const NARROW_TABLE_WIDTH: f32 = 620.0;
+
+/// `.kindTag` foreground and background per kind (`TrajectoryTable.module.css`).
+fn kind_tag_colors(kind: TrajectoryCellKind, cx: &App) -> (Hsla, Hsla) {
+    use crate::units::u140b::style::srgb_mix;
+    let p = cx.theme().palette;
+    let (fg, bg) = match kind {
+        TrajectoryCellKind::System | TrajectoryCellKind::Compacted => {
+            (p.alias_label_secondary, p.alias_bg_module_platform)
+        }
+        TrajectoryCellKind::User => (
+            p.alias_state_business_primary,
+            p.alias_state_business_tertiary,
+        ),
+        TrajectoryCellKind::Context => (
+            srgb_mix(p.alias_state_success_primary, p.alias_label_secondary, 0.68),
+            p.alias_state_success_tertiary,
+        ),
+        TrajectoryCellKind::Message => {
+            let brand = p.alias_brand_primary_new_colorprimary_new_color;
+            let mixed = srgb_mix(brand, p.alias_state_error_secondary, 0.55);
+            (
+                srgb_mix(brand, p.alias_state_error_secondary, 0.60),
+                srgb_mix(mixed, p.alias_bg_layer_1, 0.15),
+            )
+        }
+        TrajectoryCellKind::Tool => (p.alias_state_warn_label, p.alias_state_warn_tertiary),
+        TrajectoryCellKind::Subtool => (
+            srgb_mix(p.alias_state_warn_label, p.alias_label_tertiary, 0.62),
+            srgb_mix(p.alias_state_warn_tertiary, p.alias_bg_layer_1, 0.58),
+        ),
+    };
+    (fg.into(), bg.into())
+}
+
 fn kind_label_key(kind: TrajectoryCellKind) -> &'static str {
     match kind {
         TrajectoryCellKind::System => "kind.system",
@@ -2321,27 +2357,45 @@ impl TrajectoryTable {
             );
         }
         if !is_summary && !is_request_only {
-            let color = key_color(record.cell.kind, cx);
+            // `.kindSlot` right-aligns the `.kindTag` pill; its icon is only
+            // revealed in the narrow container layout.
+            let (color, background) = kind_tag_colors(record.cell.kind, cx);
+            let table_width = f32::from(self.table_scroll.bounds().size.width);
+            let narrow = table_width > 0.0 && table_width <= NARROW_TABLE_WIDTH;
+            let slot_width = if narrow {
+                19.0
+            } else if self.translator.locale() == TrajectoryLocale::Zh {
+                44.0
+            } else {
+                76.0
+            };
+            let tag = div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .h(px(19.0))
+                .rounded(px(3.0))
+                .bg(background)
+                .text_size(px(10.0))
+                .line_height(px(16.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(color);
+            let tag = if narrow {
+                tag.w(px(19.0))
+                    .justify_center()
+                    .child(kind_icon(record.cell.kind, color.into()))
+            } else {
+                tag.px(px(5.0))
+                    .child(t.text(kind_label_key(record.cell.kind)))
+            };
             event = event.child(
                 div()
                     .flex()
-                    .items_center()
+                    .flex_none()
+                    .items_end()
                     .justify_end()
-                    .gap(px(3.0))
-                    .w(px(if self.translator.locale() == TrajectoryLocale::Zh {
-                        44.0
-                    } else {
-                        76.0
-                    }))
-                    .h(px(19.0))
-                    .px(px(5.0))
-                    .rounded(px(3.0))
-                    .text_size(px(10.0))
-                    .line_height(px(16.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(color)
-                    .child(kind_icon(record.cell.kind, color))
-                    .child(t.text(kind_label_key(record.cell.kind))),
+                    .w(px(slot_width))
+                    .child(tag),
             );
         }
 
