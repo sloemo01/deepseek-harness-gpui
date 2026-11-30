@@ -21,7 +21,10 @@ use super::pages::{self, Panel};
 /// Oracle `.moreMenu` width.
 const NAV_MENU_WIDTH: f32 = 288.0;
 /// Oracle account menu width (`Menu` default list width).
-const ACCOUNT_MENU_WIDTH: f32 = 240.0;
+const ACCOUNT_MENU_WIDTH: f32 = 125.0;
+/// Measured oracle footer-menu row pitch and left inset.
+const ACCOUNT_ITEM_HEIGHT: f32 = 40.0;
+const ACCOUNT_ITEM_INSET: f32 = 11.0;
 /// Oracle gap between a launcher and its menu.
 const MENU_GAP: f32 = 4.0;
 /// Oracle `MenuItemButton` row height.
@@ -41,6 +44,24 @@ fn item(
     select: Select,
     cx: &mut Context<Hero>,
 ) -> impl IntoElement {
+    item_sized(
+        id, glyph, glyph_size, label, trailing, select, ITEM_HEIGHT, 8.0, cx,
+    )
+}
+
+/// A menu row with an explicit height and horizontal inset (the footer account menu).
+#[allow(clippy::too_many_arguments)]
+fn item_sized(
+    id: impl Into<SharedString>,
+    glyph: &'static str,
+    glyph_size: f32,
+    label: SharedString,
+    trailing: Option<AnyElement>,
+    select: Select,
+    height: f32,
+    inset: f32,
+    cx: &mut Context<Hero>,
+) -> impl IntoElement {
     let p = cx.theme().palette;
     let id: SharedString = id.into();
     div()
@@ -48,8 +69,8 @@ fn item(
         .flex()
         .items_center()
         .gap(px(8.0))
-        .h(px(ITEM_HEIGHT))
-        .px(px(8.0))
+        .h(px(height))
+        .px(px(inset))
         .rounded(px(radius::MD))
         .cursor_pointer()
         .text_size(px(13.0))
@@ -336,8 +357,10 @@ impl Hero {
     fn account_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
         pages::set_account_menu_rows(3);
         surface(ACCOUNT_MENU_WIDTH, cx)
+            .border_1()
+            .border_color(cx.theme().palette.alias_border_l3)
             .on_mouse_down_out(cx.listener(|hero, _, _, cx| hero.close_account_menu(cx)))
-            .child(item(
+            .child(item_sized(
                 "account-settings",
                 "settings-outline",
                 14.0,
@@ -347,9 +370,11 @@ impl Hero {
                     hero.close_account_menu(cx);
                     hero.open_settings(window, cx);
                 }),
+                ACCOUNT_ITEM_HEIGHT,
+                ACCOUNT_ITEM_INSET,
                 cx,
             ))
-            .child(item(
+            .child(item_sized(
                 "account-contact",
                 "paper-plane-outline",
                 14.0,
@@ -359,9 +384,11 @@ impl Hero {
                     hero.close_account_menu(cx);
                     open_contact_form();
                 }),
+                ACCOUNT_ITEM_HEIGHT,
+                ACCOUNT_ITEM_INSET,
                 cx,
             ))
-            .child(item(
+            .child(item_sized(
                 "account-signin",
                 "user-outline",
                 14.0,
@@ -371,6 +398,8 @@ impl Hero {
                     hero.close_account_menu(cx);
                     hero.open_sign_in(cx);
                 }),
+                ACCOUNT_ITEM_HEIGHT,
+                ACCOUNT_ITEM_INSET,
                 cx,
             ))
     }
