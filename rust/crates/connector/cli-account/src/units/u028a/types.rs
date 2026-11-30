@@ -349,7 +349,7 @@ impl CliCancellationToken {
         if let Ok(mut slot) = self.state.reason.lock() {
             *slot = Some(reason.clone());
         }
-        let _ = self.state.sender.send(Some(reason));
+        self.state.sender.send_replace(Some(reason));
     }
 
     pub fn cancel_message(&self, message: impl Into<String>) {

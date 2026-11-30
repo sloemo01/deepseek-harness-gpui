@@ -145,6 +145,10 @@ struct ExecutionInner {
     stderr: OutputReader,
     terminator: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
     done_sender: tokio::sync::watch::Sender<bool>,
+    // Held for the channel lifetime: with zero receivers `send` discards the
+    // value, so a process settling before any `done()` waiter subscribes (the
+    // common fast-command case) would leave every later waiter pending.
+    _done_receiver: tokio::sync::watch::Receiver<bool>,
 }
 
 /// Live shell process handle. The handle is cloneable; clones share the same
@@ -626,7 +630,7 @@ impl LocalBashExecutor {
             ),
         };
 
-        let (done_sender, _) = tokio::sync::watch::channel(false);
+        let (done_sender, done_receiver) = tokio::sync::watch::channel(false);
         let inner = Arc::new(ExecutionInner {
             state: Mutex::new(ExecutionState {
                 status: ShellProcessStatus::Running,
@@ -641,6 +645,7 @@ impl LocalBashExecutor {
             stderr,
             terminator: Mutex::new(terminator),
             done_sender,
+            _done_receiver: done_receiver,
         });
         let execution = ShellExecution {
             inner: inner.clone(),
@@ -691,7 +696,7 @@ fn settle_outcome(
         hook.on_process_done(process, &stderr, false, None);
     }
     deadline.disarm();
-    let _ = inner.done_sender.send(true);
+    inner.done_sender.send_replace(true);
 }
 
 fn settle_failure(
@@ -721,7 +726,7 @@ fn settle_failure(
         hook.on_process_done(process, &stderr, provider_rejected, provider_error.as_ref());
     }
     deadline.disarm();
-    let _ = inner.done_sender.send(true);
+    inner.done_sender.send_replace(true);
 }
 
 #[cfg(all(test, unix))]
