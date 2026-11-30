@@ -206,7 +206,7 @@ pub fn render_picker_popover(
         .left(px(placement.x))
         .top(px(placement.y))
         .rounded(px(16.0))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
         .bg(p.menu_surface_fill)
         .shadow_lg()
@@ -260,7 +260,7 @@ pub fn render_clock_picker(
                     } else {
                         gpui::transparent_black().into()
                     })
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(if selected {
                         p.alias_button_ghost_active_border
                     } else {
@@ -381,7 +381,7 @@ pub fn render_date_picker(
                     } else {
                         gpui::transparent_black().into()
                     })
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(if selected {
                         p.alias_button_ghost_active_border
                     } else {

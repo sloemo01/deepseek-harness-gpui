@@ -340,7 +340,7 @@ fn manual_button(
             .text_color(p.alias_label_primary_foreground);
     } else {
         button = button
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .text_color(p.alias_label_primary);
     }
@@ -438,7 +438,7 @@ pub fn render_manual_create_panel(
         .flex_basis(relative(0.47))
         .min_w(px(0.))
         .min_h(px(0.))
-        .border_l(px(0.5))
+        .border_l(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l4)
         .bg(p.alias_bg_base)
         .text_color(p.alias_label_primary)
@@ -452,7 +452,7 @@ pub fn render_manual_create_panel(
                 .h(px(44.))
                 .min_h(px(44.))
                 .px(px(24.))
-                .border_b(px(0.5))
+                .border_b(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .child(
                     dsh_ui_prelude::div()
@@ -493,7 +493,7 @@ pub fn render_manual_create_panel(
                 .gap(px(8.))
                 .px(px(24.))
                 .py(px(20.))
-                .border_t(px(0.5))
+                .border_t(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l4)
                 .bg(p.alias_bg_base)
                 .child(

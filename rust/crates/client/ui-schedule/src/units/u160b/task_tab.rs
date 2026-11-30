@@ -209,7 +209,7 @@ fn render_task_detail_summary(
                         .flex_none()
                         .size(px(40.0))
                         .rounded(px(10.0))
-                        .border(px(0.5))
+                        .border(dsh_ui_prelude::components::hairline())
                         .border_color(p.alias_border_l1)
                         .bg(p.alias_card_tile_fill)
                         .text_color(p.alias_label_secondary)
@@ -244,7 +244,7 @@ fn render_task_detail_summary(
         .child(
             div()
                 .rounded(px(radius::LG))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l1)
                 .bg(p.alias_bg_layer_1)
                 .p(px(12.0))

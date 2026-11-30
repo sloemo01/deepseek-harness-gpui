@@ -927,7 +927,7 @@ fn small_button(
         .rounded(px(radius::MD))
         .text_size(px(13.))
         .line_height(px(20.))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l3)
         .text_color(p.alias_label_primary)
         .child(label);

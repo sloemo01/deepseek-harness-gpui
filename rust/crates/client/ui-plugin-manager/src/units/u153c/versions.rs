@@ -293,7 +293,7 @@ fn button(
         .child(content);
     match style {
         ButtonStyle::Ghost => {}
-        ButtonStyle::Outline => b = b.border(px(0.5)).border_color(p.alias_border_l1),
+        ButtonStyle::Outline => b = b.border(dsh_ui_prelude::components::hairline()).border_color(p.alias_border_l1),
         ButtonStyle::Primary => {
             b = b
                 .bg(p.alias_button_primary_fill)
@@ -312,7 +312,7 @@ fn tag(text: String, cx: &App) -> Div {
     div()
         .px(px(6.))
         .rounded_full()
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l1)
         .text_size(px(11.))
         .line_height(px(16.))
@@ -528,7 +528,7 @@ pub fn render_section(
             div()
                 .rounded(px(20.))
                 .overflow_hidden()
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l4)
                 .bg(p.alias_bg_layer_2)
                 .child(summary)
@@ -555,7 +555,7 @@ fn render_expanded(
             .gap(px(12.))
             .py(px(12.))
             .min_h(px(28.))
-            .border_b(px(0.5))
+            .border_b(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l1)
     };
     let title = |version: String, blocked| {

@@ -101,7 +101,7 @@ fn small_button(
         .rounded(px(radius::MD))
         .text_size(px(13.))
         .line_height(px(20.))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(if danger {
             p.alias_state_error_primary
         } else {
@@ -172,7 +172,7 @@ fn row_button(
         })
         .child(label);
     if !danger {
-        node = node.border(px(0.5)).border_color(p.alias_border_l3);
+        node = node.border(dsh_ui_prelude::components::hairline()).border_color(p.alias_border_l3);
     }
     if disabled {
         return node.opacity(0.4);
@@ -636,7 +636,7 @@ impl ModelsSettingsSection {
                     .px(px(6.))
                     .py(px(1.))
                     .rounded(px(radius::XS))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l3)
                     .text_size(px(11.))
                     .line_height(px(16.))
@@ -722,7 +722,7 @@ impl ModelsSettingsSection {
             .py(px(12.))
             .px(px(14.))
             .rounded(px(radius::XL))
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l4)
             .bg(p.alias_bg_layer_2)
             .child(

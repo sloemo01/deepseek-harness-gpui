@@ -110,7 +110,7 @@ impl RenderOnce for ConversationRootFrame {
                     .pt(px(conversation_metrics::HEADER_PADDING_TOP))
                     .pr(px(conversation_metrics::HEADER_PADDING_RIGHT))
                     .pl(px(conversation_metrics::HEADER_PADDING_LEFT))
-                    .border_b(px(0.5))
+                    .border_b(dsh_ui_prelude::components::hairline())
                     .border_color(palette.alias_border_l2)
                     .child(header),
             );

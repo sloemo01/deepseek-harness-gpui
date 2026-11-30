@@ -622,7 +622,7 @@ fn button(
                 .text_color(p.alias_label_primary_foreground)
         })
         .when(!primary, |b| {
-            b.border(px(0.5))
+            b.border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .text_color(p.alias_label_primary)
         })
@@ -715,7 +715,7 @@ impl AutomationPage {
             .gap(px(20.0))
             .h(px(44.0))
             .px(px(24.0))
-            .border_b(px(0.5))
+            .border_b(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .child(
                 div()
@@ -995,7 +995,7 @@ impl AutomationPage {
             .gap(px(8.0))
             .py(px(20.0))
             .px(px(24.0))
-            .border_t(px(0.5))
+            .border_t(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l4)
             .child(
                 div()
@@ -1046,7 +1046,7 @@ impl AutomationPage {
                 .w(relative(0.47))
                 .min_w_0()
                 .h_full()
-                .border_l(px(0.5))
+                .border_l(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l4)
                 .bg(p.alias_bg_base)
                 .child(header)

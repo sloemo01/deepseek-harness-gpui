@@ -468,7 +468,7 @@ pub fn render_context_meter(
             .overflow_y_scroll()
             .p(px(metrics::PANEL_PADDING))
             .rounded(px(metrics::PANEL_RADIUS))
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(palette.alias_border_l2)
             .bg(palette.specific_menu)
             .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))

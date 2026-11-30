@@ -452,7 +452,7 @@ pub fn render_desktop_channel_row(
         .justify_between()
         .gap(px(8.0))
         .py(px(16.0))
-        .border_b(px(0.5))
+        .border_b(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
         .child(text)
         .child(selector)

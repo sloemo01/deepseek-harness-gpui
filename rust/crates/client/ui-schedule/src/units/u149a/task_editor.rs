@@ -467,7 +467,7 @@ fn editor_row(
         .justify_between()
         .gap(px(12.));
     if !last {
-        row = row.border_b(px(0.5)).border_color(p.alias_border_l3);
+        row = row.border_b(dsh_ui_prelude::components::hairline()).border_color(p.alias_border_l3);
     }
     row.child(editor_row_label(label, cx)).child(control)
 }
@@ -636,7 +636,7 @@ pub fn render_task_editor_fields_with(
             .px(px(if multiline { 12. } else { 8. }))
             .py(px(if multiline { 12. } else { 4.5 }))
             .rounded(px(if multiline { radius::LG } else { radius::MD }))
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(if multiline {
                 p.alias_border_l3
             } else {
@@ -681,7 +681,7 @@ pub fn render_task_editor_fields_with(
         .min_w_0()
         .px(px(12.))
         .rounded(px(radius::LG))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l3);
     let target_label = match draft.target {
         DraftTargetKind::Session => t.t0("host.currentConversation"),
@@ -740,7 +740,7 @@ pub fn render_task_editor_fields_with(
         .min_w_0()
         .px(px(12.))
         .rounded(px(radius::LG))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l3);
     let frequency_label_key = match frequency_value {
         "weekdays" => "rule.weekdays",
@@ -968,7 +968,7 @@ pub fn render_task_editor_fields_with(
                 .px(px(10.))
                 .py(px(8.))
                 .rounded(px(radius::MD))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .text_color(if draft.timing.rrule.is_empty() {
                     p.alias_label_secondary

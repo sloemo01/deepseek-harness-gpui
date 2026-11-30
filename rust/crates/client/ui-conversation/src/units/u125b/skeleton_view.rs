@@ -43,7 +43,7 @@ pub fn conversation_header(
         .pr(px(conversation::HEADER_PADDING_RIGHT))
         .when(!input.blank, |header| {
             header
-                .border_b(px(0.5))
+                .border_b(dsh_ui_prelude::components::hairline())
                 .border_color(palette.alias_border_l3)
         });
     if input.blank {

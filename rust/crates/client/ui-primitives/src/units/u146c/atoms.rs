@@ -86,7 +86,7 @@ pub fn button(
         .bg(fill);
     if variant == ButtonVariant::Outline {
         // `box-shadow: inset 0 0 0 var(--dsh-hairline-width, 0.5px) border-l3`.
-        element = element.border(px(0.5)).border_color(p.alias_border_l3);
+        element = element.border(dsh_ui_prelude::components::hairline()).border_color(p.alias_border_l3);
     }
     if disabled {
         element = element.cursor(CursorStyle::Arrow).opacity(0.4);
@@ -136,7 +136,7 @@ pub fn checkbox(
         .flex_none()
         .size(px(16.0))
         .rounded(px(radius::XS))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(if checked {
             p.alias_button_primary_fill
         } else {
@@ -286,7 +286,7 @@ pub fn tag(tone: TagTone, label: impl IntoElement, cx: &App) -> gpui::Div {
         .whitespace_nowrap();
     element = match tone {
         TagTone::Outline => element
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l4)
             .text_color(p.alias_label_tertiary),
         TagTone::Solid => element
@@ -575,7 +575,7 @@ pub fn json_block(
                 .max_h(px(200.0))
                 .overflow_y_scroll()
                 .bg(p.alias_markdown_code_block)
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l1)
                 .rounded(px(radius::LG))
                 .font_family(typography.code_family.clone())
@@ -607,7 +607,7 @@ pub fn input(
         .gap(px(6.0))
         .h(px(32.0))
         .px(px(8.0))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .rounded(px(radius::MD))
         .border_color(p.alias_border_l4)
         .bg(p.alias_bg_layer_1)
@@ -656,7 +656,7 @@ pub fn search_field(
         .h(px(32.0 + 3.0 + 0.5))
         .pb(px(3.0))
         .px(px(8.0))
-        .border_b(px(0.5))
+        .border_b(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
         .cursor(CursorStyle::IBeam)
         .text_color(p.alias_label_tertiary)

@@ -700,7 +700,7 @@ impl Render for DirectoryDialog {
                     .pl(px(24.))
                     .pr(px(14.))
                     .pb(px(8.))
-                    .border_b(px(0.5))
+                    .border_b(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l3)
                     .child(
                         div()
@@ -754,7 +754,7 @@ impl Render for DirectoryDialog {
                     .gap(px(8.))
                     .px(px(24.))
                     .py(px(16.))
-                    .border_t(px(0.5))
+                    .border_t(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l3)
                     .text_size(px(13.))
                     .child(Self::act(

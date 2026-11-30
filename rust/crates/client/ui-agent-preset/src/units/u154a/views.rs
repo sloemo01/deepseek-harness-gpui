@@ -1070,7 +1070,7 @@ impl AgentPresetSectionView {
                     cx,
                 )
                 .max_h(px(style::section::VIEWER_MAX_HEIGHT))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l4)
                 .rounded(px(radius::LG))
                 .bg(p.alias_bg_layer_2),

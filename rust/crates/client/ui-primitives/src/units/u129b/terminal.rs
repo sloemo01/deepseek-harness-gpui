@@ -482,7 +482,7 @@ impl Render for TerminalBlockView {
             .max_h(px(150.0))
             .overflow_y_scroll()
             .when(snapshot.body, |element| {
-                element.border_b(px(0.5)).border_color(p.alias_border_l2)
+                element.border_b(dsh_ui_prelude::components::hairline()).border_color(p.alias_border_l2)
             })
             .child(
                 div()

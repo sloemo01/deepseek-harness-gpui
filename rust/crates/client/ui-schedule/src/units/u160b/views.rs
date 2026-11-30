@@ -253,7 +253,7 @@ fn outline_button(
         .px(px(if compact { 8.0 } else { 12.0 }))
         .py(px(if compact { 3.0 } else { 6.0 }))
         .rounded(px(radius::SM))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
         .text_size(px(if compact { 12.0 } else { 13.0 }))
         .line_height(px(20.0))
@@ -394,7 +394,7 @@ pub fn render_schedule_create_card(
                 .flex_none()
                 .size(px(40.0))
                 .rounded(px(10.0))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l1)
                 .bg(p.alias_card_tile_fill)
                 .text_color(p.alias_label_secondary)
@@ -460,7 +460,7 @@ pub fn render_schedule_create_card(
         .px(px(10.0))
         .py(px(8.0))
         .overflow_hidden()
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l1)
         .rounded(px(radius::LG))
         .bg(p.alias_card_fill)
@@ -854,7 +854,7 @@ pub fn render_rule_weekday_row(
             } else {
                 gpui::transparent_black().into()
             })
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(if selected {
                 p.alias_button_ghost_active_border
             } else {
@@ -874,7 +874,7 @@ pub fn render_rule_weekday_row(
         .items_center()
         .justify_between()
         .gap(px(12.0))
-        .border_b(px(0.5))
+        .border_b(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l3)
         .child(
             div()

@@ -300,7 +300,7 @@ fn card_head(
                 .justify_center()
                 .size(px(48.0))
                 .rounded(px(radius::LG))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .overflow_hidden()
                 .child(icon),
@@ -417,7 +417,7 @@ fn package_card(
         .px(px(16.0))
         .py(px(12.0))
         .rounded(px(radius::LG))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(if highlighted {
             p.alias_border_selected
         } else {
@@ -490,7 +490,7 @@ fn item_card(
         .px(px(16.0))
         .py(px(12.0))
         .rounded(px(radius::LG))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l3)
         .bg(p.alias_bg_layer_2)
         .child(head)
@@ -530,7 +530,7 @@ fn detail_top(
             .justify_center()
             .size(px(48.0))
             .rounded(px(radius::LG))
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .overflow_hidden()
             .child(icon_el),
@@ -649,7 +649,7 @@ fn rows_section(
                 .h(px(28.0))
                 .px(px(8.0))
                 .rounded(px(radius::SM))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .text_size(px(13.0))
                 .child(if filter.is_empty() {
@@ -747,7 +747,7 @@ fn rows_section(
                     .justify_center()
                     .size(px(40.0))
                     .rounded(px(radius::MD))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l3)
                     .overflow_hidden()
                     .child(package_artwork(
@@ -1320,7 +1320,7 @@ fn subject_block(lines: &super::logic::SubjectLines, copy: &PageCopy, cx: &App) 
         .flex_col()
         .gap(px(2.0))
         .rounded(px(radius::MD))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l3)
         .bg(p.alias_bg_layer_2)
         .px(px(12.0))
@@ -1561,7 +1561,7 @@ fn install_dialog(
                     .h(px(32.0))
                     .px(px(10.0))
                     .rounded(px(radius::SM))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l3)
                     .text_size(px(13.0))
                     .child(if install.spec.is_empty() {
@@ -1685,7 +1685,7 @@ fn install_dialog(
                 .flex_col()
                 .gap(px(4.0))
                 .rounded(px(radius::MD))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l2)
                 .bg(p.alias_bg_overlay)
                 .p(px(8.0));
@@ -2197,7 +2197,7 @@ fn install_dialog(
                 .flex()
                 .flex_col()
                 .rounded(px(radius::MD))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .bg(p.alias_bg_layer_2)
                 .px(px(10.0))
@@ -2359,7 +2359,7 @@ fn list_skeleton(copy: &PageCopy, cx: &App) -> Div {
                 .px(px(16.0))
                 .py(px(12.0))
                 .rounded(px(radius::LG))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .child(
                     div()
@@ -2555,7 +2555,7 @@ pub fn render_page(input: &PageInput, cx: &App) -> Div {
                 .gap(px(8.0))
                 .px(px(16.0))
                 .py(px(12.0))
-                .border_b(px(0.5))
+                .border_b(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .child(button(
                     "more-back",
@@ -2664,7 +2664,7 @@ pub fn render_page(input: &PageInput, cx: &App) -> Div {
             .gap(px(8.0))
             .px(px(16.0))
             .py(px(12.0))
-            .border_b(px(0.5))
+            .border_b(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .child(
                 div()
@@ -3046,7 +3046,7 @@ pub fn render_page(input: &PageInput, cx: &App) -> Div {
                 .gap(px(8.0))
                 .rounded(px(radius::MD))
                 .bg(p.alias_bg_layer_3)
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l2)
                 .shadow_lg()
                 .px(px(12.0))

@@ -503,7 +503,7 @@ pub(crate) fn footer_button(
             palette.alias_button_primary_fill
         })
     } else {
-        base.border(px(0.5)).border_color(palette.alias_border_l3)
+        base.border(dsh_ui_prelude::components::hairline()).border_color(palette.alias_border_l3)
     };
     if disabled {
         base.opacity(0.5).cursor_default().child(label)

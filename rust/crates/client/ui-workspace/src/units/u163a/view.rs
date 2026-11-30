@@ -345,7 +345,7 @@ impl WorkspaceBrowser {
             .gap(px(6.0))
             .px(px(if self.rail { 0.0 } else { 8.0 }))
             .rounded(px(if self.rail { 12.0 } else { 8.0 }))
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(if self.rail {
                 gpui::Hsla::from(gpui::transparent_black())
             } else {
@@ -733,7 +733,7 @@ impl Render for WorkspacePicker {
                 .px(px(8.0))
                 .gap(px(6.0))
                 .rounded(px(8.0))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .child(
                     icon("search-outline")

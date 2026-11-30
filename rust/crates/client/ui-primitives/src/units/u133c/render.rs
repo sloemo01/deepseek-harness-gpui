@@ -810,7 +810,7 @@ fn render_list(
                 .flex_none()
                 .size(px(16.0))
                 .rounded(px(radius::XS))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(if *checked {
                     p.alias_button_primary_fill
                 } else {
@@ -919,7 +919,7 @@ fn render_table(
                 div()
                     .flex()
                     .flex_row()
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l2)
                     .child(content)
                     .into_any_element()
@@ -931,7 +931,7 @@ fn render_table(
         .flex()
         .flex_col()
         .my(px(16.0))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
         .rounded(px(radius::SM));
     if wide {
@@ -1024,7 +1024,7 @@ pub fn render_footnote_section(
             .flex_col()
             .mt(px(16.0))
             .pt(px(8.0))
-            .border_t(px(0.5))
+            .border_t(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l2)
             .text_size(px(12.0))
             .line_height(px(18.0))

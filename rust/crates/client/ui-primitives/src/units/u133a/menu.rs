@@ -778,7 +778,7 @@ impl RenderOnce for Menu {
             .max_w(px(geometry::MAX_WIDTH))
             .p(px(geometry::CARD_PADDING))
             .rounded(px(radius::MD))
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l1)
             .bg(p.alias_bg_layer_1)
             .text_color(p.alias_label_primary)
@@ -796,7 +796,7 @@ impl RenderOnce for Menu {
                     .px(px(8.))
                     .h(px(30.))
                     .rounded(px(radius::SM))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l2)
                     .text_color(if value.is_empty() {
                         p.alias_label_tertiary

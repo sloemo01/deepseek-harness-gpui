@@ -319,7 +319,7 @@ fn tag(text: String, tone: Option<dsh_ui_prelude::gpui::Rgba>, cx: &App) -> AnyE
         .h(px(style::cards::STATUS_TAG_HEIGHT))
         .px(px(style::cards::STATUS_TAG_PAD_X))
         .rounded_full()
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(color.opacity(0.35))
         .text_size(px(style::cards::STATUS_TAG_FONT))
         .line_height(px(style::cards::STATUS_TAG_HEIGHT - 1.0))
@@ -461,7 +461,7 @@ fn button_element(
         base = base.bg(fill);
     }
     if let Some(outline) = outline {
-        base = base.border(px(0.5)).border_color(outline);
+        base = base.border(dsh_ui_prelude::components::hairline()).border_color(outline);
     }
     if enabled {
         base = base.hover(move |style| style.bg(hover));
@@ -670,7 +670,7 @@ fn artwork(
         .justify_center()
         .size(px(edge))
         .rounded(px(radius::LG))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l3)
         .text_color(p.alias_label_secondary)
         .child(match source {
@@ -1200,7 +1200,7 @@ fn row_view(
     let mut item = div()
         .flex()
         .flex_col()
-        .border_b(px(0.5))
+        .border_b(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l2)
         .child(line);
     if let Some(meta) = &row.declared.meta
@@ -1279,7 +1279,7 @@ fn rows_section(
                     .h(px(32.0))
                     .px(px(10.0))
                     .rounded(px(radius::MD))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l4)
                     .bg(p.alias_bg_layer_3)
                     .text_size(px(13.0))
@@ -1969,7 +1969,7 @@ fn add_plugin_menu(
         .rounded(px(radius::MD))
         .rounded_tl(px(0.0))
         .rounded_bl(px(0.0))
-        .border_l(px(0.5))
+        .border_l(dsh_ui_prelude::components::hairline())
         .border_color(separator.opacity(0.3))
         .bg(p.alias_button_primary_fill)
         .text_color(foreground)
@@ -2034,7 +2034,7 @@ fn add_plugin_menu(
                     .max_w(px(max_width))
                     .p(px(4.0))
                     .rounded(px(radius::MD))
-                    .border(px(0.5))
+                    .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l1)
                     .bg(p.alias_bg_layer_1)
                     .shadow_lg()
@@ -2258,7 +2258,7 @@ pub(crate) fn modal_shell(
         .max_w(px(max_width))
         .max_h(px(style::install::DIALOG_MAX_HEIGHT))
         .rounded(px(12.0))
-        .border(px(0.5))
+        .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l1)
         .bg(p.alias_bg_module_platform)
         .shadow_lg()

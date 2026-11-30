@@ -108,7 +108,7 @@ pub fn render_hero_shell(
                 .pt(px(1.0))
                 .pb(px(0.0))
                 .px(px(metrics::BADGE_PADDING_X))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(palette.alias_interactive_bg_hover)
                 .rounded(px(metrics::BADGE_RADIUS))
                 .bg(palette.alias_state_business_tertiary)

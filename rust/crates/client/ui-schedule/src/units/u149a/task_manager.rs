@@ -403,7 +403,7 @@ pub fn render_task_manager_list_with_search(
                                 .rounded_br(px(radius::MD))
                                 .bg(p.alias_button_primary_fill)
                                 .text_color(p.alias_label_primary_foreground)
-                                .border_l(px(0.5))
+                                .border_l(dsh_ui_prelude::components::hairline())
                                 .border_color(
                                     dsh_ui_prelude::gpui::Hsla::from(
                                         p.alias_label_primary_foreground,
@@ -454,7 +454,7 @@ pub fn render_task_manager_list_with_search(
                 .px(px(10.))
                 .gap(px(6.))
                 .rounded(px(radius::MD))
-                .border(px(0.5))
+                .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .child(
                     icon("search-outline")
@@ -512,7 +512,7 @@ pub fn render_task_manager_list_with_search(
             .justify_center()
             .size(px(36.))
             .rounded(px(radius::MD))
-            .border(px(0.5))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .child(icon("ellipsis-outline").size(16.));
         if clearing || !catalog_ready {
@@ -569,7 +569,7 @@ pub fn render_task_manager_list_with_search(
                         .items_center()
                         .justify_center()
                         .rounded(px(empty_style::ACTION_RADIUS))
-                        .border(px(0.5))
+                        .border(dsh_ui_prelude::components::hairline())
                         .border_color(p.alias_border_l3)
                         .cursor_pointer()
                         .text_color(p.alias_label_primary)
