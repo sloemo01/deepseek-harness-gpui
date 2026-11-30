@@ -123,7 +123,10 @@ try {
     console.error(error.message);
   });
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
+    if (message.type() === "error") {
+      errors.push(message.text());
+      console.error(message.text());
+    }
     if (message.type() === "warning" && message.text().startsWith("[dsh_gpui_web")) {
       console.warn(message.text());
     }
@@ -230,6 +233,25 @@ try {
     await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes > 0);
     reopenedSession = await report();
   }
+  let settingsSample;
+  if (args.settings === "true") {
+    const describe = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/settings/describe");
+    await page.mouse.click(1230, 25);
+    assert.ok((await describe).ok());
+    await waitFor(() => JSON.parse(window.dshGpui.report()).settingsOpen);
+    await settle();
+    const mutate = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/settings/mutate");
+    await page.mouse.click(555, 436);
+    const mutation = await mutate;
+    assert.equal(mutation.request().postDataJSON().payload.args.ops[0].value, "dark");
+    assert.ok((await mutation.json()).result.ok);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).themePreference === "dark");
+    settingsSample = await report();
+    await page.keyboard.press("Escape");
+    await waitFor(() => !JSON.parse(window.dshGpui.report()).settingsOpen);
+    await page.reload();
+    await waitFor(() => window.dshGpui && JSON.parse(window.dshGpui.report()).themePreference === "dark");
+  }
   assert.deepEqual(errors, []);
   if (args.screenshot) await page.screenshot({ path: args.screenshot });
   console.log(JSON.stringify({
@@ -237,6 +259,7 @@ try {
     streaming,
     after,
     reopenedSession,
+    settingsSample,
     repeatedTurns: samples.map((sample, index) => ({
       turn: index + 1,
       ...sample,

@@ -132,3 +132,9 @@ The Sessions control loads the latest 128 sessions from the Host. Choose New ses
 ### Workspace switching
 
 Choose a workspace from the hero chip. The selected workspace scopes the sidebar history and supplies the `workspaceId` for the next session. Use `--workspaces true --sessions true` to exercise the workspace picker and restore a session from the selected workspace using the mock.
+
+The Linux workspace-and-sidebar run used 21,233,664 bytes of WASM memory after the turn and after reopening the transcript. The renderer used 532,480 bytes of GPU buffers, 1,048,576 bytes of atlas textures and 3,052 bytes of scratch capacity at both samples.
+
+### Settings
+
+The settings modal reads the profile's appearance preference from the Host and writes Light, Dark or System using the namespace revision. The browser reloads the preference from the Host at startup. Add `--settings true` to the keyless run to verify the write, Escape dismissal, and persistence across a page reload.
