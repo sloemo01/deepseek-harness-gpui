@@ -983,7 +983,7 @@ impl Hero {
                     .w_full()
                     .max_w(px(width))
                     .mx_auto()
-                    .pb(px(4.0))
+                    .pb(px(0.0))
                     .map(|seat| match self.takeover(window, cx) {
                         // The oracle takeover occupies the composer seat.
                         Some(card) => seat.child(card),

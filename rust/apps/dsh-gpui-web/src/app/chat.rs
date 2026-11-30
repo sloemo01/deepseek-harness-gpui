@@ -1355,10 +1355,11 @@ pub(super) fn stats_pills(
         pills.push(pill(None, format!("{}%", used * 100 / window), cx));
     }
     (!pills.is_empty()).then(|| {
+        // Oracle footer: groups sit about 22px further apart.
         div()
             .flex()
             .items_center()
-            .gap(px(12.0))
+            .gap(px(34.0))
             .children(pills)
             .into_any_element()
     })
