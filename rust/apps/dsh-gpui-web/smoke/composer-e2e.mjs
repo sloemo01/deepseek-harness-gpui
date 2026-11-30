@@ -41,6 +41,8 @@ const AUTOMATION_ROW = { x: 140, y: 170 };
 const MORE_LAUNCHER = { x: 140, y: 204 };
 const FOOTER_MORE = { x: 60, y: 774 };
 const SIGN_IN_ITEM = { x: 100, y: 732 };
+// Footer account menu: Settings, Contact us, Sign in.
+const SETTINGS_ITEM = { x: 100, y: 652 };
 assert.ok(Number.isInteger(turns) && turns >= 1 && turns <= 50, "--turns must be an integer from 1 to 50");
 const colorScheme = args["color-scheme"] ?? "light";
 assert.ok(["light", "dark"].includes(colorScheme), "--color-scheme must be light or dark");
@@ -404,6 +406,8 @@ try {
   if (args.settings === "true") {
     const describe = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/settings/describe");
     await page.mouse.click(SETTINGS.x, SETTINGS.y);
+    await settle();
+    await page.mouse.click(SETTINGS_ITEM.x, SETTINGS_ITEM.y);
     assert.ok((await describe).ok());
     await waitFor(() => {
       const { settingsOpen, settingsEditable } = JSON.parse(window.dshGpui.report());
