@@ -10,7 +10,7 @@ use std::{
     collections::HashMap,
     rc::Rc,
     sync::{Arc, OnceLock},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -27,6 +27,7 @@ use dsh_ui_prelude::{
     metrics::{motion, radius},
     px,
 };
+use web_time::Instant;
 
 use crate::units::{
     u153a::config_ledger::{ConfigLedger, OfficialItem, row_config_key},
