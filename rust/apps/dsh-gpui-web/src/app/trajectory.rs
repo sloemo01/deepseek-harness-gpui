@@ -783,9 +783,18 @@ fn timeline(trajectory: &Trajectory, cx: &App) -> AnyElement {
                     Kind::System | Kind::Compacted => p.alias_label_secondary,
                 }
             };
+            // Oracle `.span` has opacity 0.78 unless message, tool or error.
+            let opacity = if span.is_error
+                || matches!(span.kind, Kind::Message | Kind::Tool | Kind::Subtool)
+            {
+                1.0
+            } else {
+                0.78
+            };
             track = track.child(
                 div()
                     .absolute()
+                    .opacity(opacity)
                     .top(px(7.0 + span.lane as f32 * LANE_PITCH))
                     .left(relative(left))
                     .w(relative(width))
