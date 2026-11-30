@@ -29,6 +29,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::transport::{self, Mux};
 
 mod activity;
+mod add_workspace;
 mod approval;
 mod chat;
 mod md;
@@ -58,6 +59,9 @@ struct Workspace {
     path: String,
     #[serde(default)]
     title: String,
+    /// ISO-8601 creation time from the workspace feed.
+    #[serde(default)]
+    created_at: String,
 }
 
 impl Workspace {
@@ -128,6 +132,8 @@ struct Hero {
     presets_section: presets_section::PresetsSection,
     approvals: approval::Approvals,
     trigger: trigger::Trigger,
+    directory: Entity<dsh_client_ui_directory_picker_browse::units::u145b::DirectoryDialog>,
+    adding_workspace: bool,
     model_names: Rc<std::cell::RefCell<std::collections::HashMap<(String, String), SharedString>>>,
     model_providers: std::collections::HashSet<String>,
     model_catalog: Rc<std::cell::RefCell<Vec<chat::ModelOption>>>,
@@ -305,6 +311,7 @@ impl Hero {
             }
         };
         cx.defer_in(window, |this, window, cx| this.refresh_sessions(window, cx));
+        let directory = Self::directory_dialog(window, cx);
         Self {
             composer,
             turn: Turn::new(),
@@ -321,6 +328,8 @@ impl Hero {
             presets_section: presets_section::PresetsSection::default(),
             approvals: approval::Approvals::default(),
             trigger: trigger::Trigger::new(cx),
+            directory,
+            adding_workspace: false,
             model_names: Rc::default(),
             model_providers: std::collections::HashSet::new(),
             model_catalog: Rc::default(),
@@ -596,6 +605,8 @@ impl Render for Hero {
             .children(self.session_menu(cx))
             .children(self.rename_dialog(cx))
             .children(self.view_menu(cx))
+            .children(self.workspace_row_menu(cx))
+            .children(self.add_workspace_dialog(cx))
             .when(self.settings.open, |shell| {
                 shell.child(gpui::deferred(self.settings_modal(window, cx)).with_priority(2))
             })

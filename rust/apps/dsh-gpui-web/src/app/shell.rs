@@ -294,7 +294,11 @@ impl Hero {
                         })
                         .on_click(cx.listener(|hero, _, _, cx| hero.toggle_view_menu(cx))),
                 )
-                .child(icon_button("add-workspace", "project-add-outline", 16.0, cx))
+                .child(
+                    icon_button("add-workspace", "project-add-outline", 16.0, cx).on_click(
+                        cx.listener(|hero, _, window, cx| hero.open_add_workspace(window, cx)),
+                    ),
+                )
                 .into_any_element(),
         };
         if let Some(results) = self.search_results(cx) {

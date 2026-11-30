@@ -1,0 +1,206 @@
+//! Add workspace through the shared directory-picker dialog.
+//!
+//! The dialog asks for listings with `directoryPicker/list`, creates folders
+//! with `directoryPicker/createDirectory`, and Open registers the chosen
+//! folder with `workspace/create` and selects it for the next session.
+
+use dsh_client_ui_directory_picker_browse::units::u145b::{
+    Creation, DirectoryDialog, Entry, Listing, Request, Selection, failure_text,
+};
+use dsh_ui_prelude::locale::Catalog;
+use gpui::{AnyElement, Context, Entity, MouseButton, Window, div, prelude::*, rgba};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::Hero;
+use crate::transport;
+
+#[derive(Deserialize)]
+struct WireEntry {
+    name: String,
+    path: String,
+    #[serde(default)]
+    hidden: bool,
+}
+
+#[derive(Deserialize)]
+struct WireListing {
+    path: String,
+    home: String,
+    #[serde(default)]
+    crumbs: Vec<WireEntry>,
+    #[serde(default)]
+    entries: Vec<WireEntry>,
+    #[serde(default)]
+    truncated: bool,
+}
+
+fn entry(wire: WireEntry) -> Entry {
+    Entry {
+        name: wire.name,
+        path: wire.path,
+        hidden: wire.hidden,
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreatedWorkspace {
+    workspace_id: String,
+}
+
+impl Hero {
+    pub(super) fn directory_dialog(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<DirectoryDialog> {
+        let locale = cx.global::<Catalog>().locale();
+        let dialog = cx.new(|cx| DirectoryDialog::new(locale, cx));
+        cx.subscribe_in(&dialog, window, |hero, _, request: &Request, window, cx| {
+            hero.list_directory_for_picker(request.ticket, request.path.clone(), window, cx);
+        })
+        .detach();
+        cx.subscribe_in(
+            &dialog,
+            window,
+            |hero, dialog, selection: &Selection, window, cx| match selection {
+                Selection::Cancel => {
+                    hero.adding_workspace = false;
+                    cx.notify();
+                }
+                Selection::Open(path) => {
+                    hero.create_workspace(path.clone(), dialog.clone(), window, cx)
+                }
+            },
+        )
+        .detach();
+        cx.subscribe_in(
+            &dialog,
+            window,
+            |hero, dialog, creation: &Creation, window, cx| {
+                hero.create_directory(creation, dialog.clone(), window, cx);
+            },
+        )
+        .detach();
+        dialog
+    }
+
+    pub(super) fn open_add_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.adding_workspace = true;
+        self.directory
+            .update(cx, |dialog, cx| dialog.show(window, cx));
+        cx.notify();
+    }
+
+    fn list_directory_for_picker(
+        &mut self,
+        ticket: dsh_client_ui_directory_picker_browse::units::u145b::Ticket,
+        path: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let dialog = self.directory.clone();
+        cx.spawn_in(window, async move |_, cx| {
+            let result =
+                transport::unary::<WireListing>("directoryPicker/list", json!({ "path": path }))
+                    .await
+                    .map(|wire| Listing {
+                        path: wire.path,
+                        home: wire.home,
+                        crumbs: wire.crumbs.into_iter().map(entry).collect(),
+                        entries: wire.entries.into_iter().map(entry).collect(),
+                        truncated: wire.truncated,
+                    })
+                    .map_err(|error| failure_text(&Value::String(error)));
+            let _ = dialog.update(cx, |dialog, cx| dialog.settle(ticket, result, cx));
+        })
+        .detach();
+    }
+
+    fn create_directory(
+        &mut self,
+        creation: &Creation,
+        dialog: Entity<DirectoryDialog>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let ticket = creation.ticket;
+        let args = json!({ "path": creation.parent, "name": creation.name });
+        cx.spawn_in(window, async move |_, cx| {
+            let result = transport::unary::<String>("directoryPicker/createDirectory", args)
+                .await
+                .map_err(|error| failure_text(&Value::String(error)));
+            let _ = dialog.update(cx, |dialog, cx| dialog.settle_created(ticket, result, cx));
+        })
+        .detach();
+    }
+
+    fn create_workspace(
+        &mut self,
+        path: String,
+        dialog: Entity<DirectoryDialog>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        dialog.update(cx, |dialog, cx| dialog.set_busy(true, cx));
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = transport::unary::<CreatedWorkspace>(
+                "workspace/create",
+                json!({ "request": { "path": path } }),
+            )
+            .await;
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                dialog.update(cx, |dialog, cx| dialog.set_busy(false, cx));
+                match result {
+                    Ok(created) => {
+                        hero.selected_workspace = Some(created.workspace_id);
+                        hero.adding_workspace = false;
+                        dialog.update(cx, |dialog, cx| dialog.dismiss(window, cx));
+                        hero.open_session(None, window, cx);
+                        hero.sync_composer(window, cx);
+                    }
+                    Err(error) => log::warn!("workspace/create: {error}"),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The picker over the oracle modal mask.
+    pub(super) fn add_workspace_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.adding_workspace {
+            return None;
+        }
+        let dialog = self.directory.clone();
+        Some(
+            gpui::deferred(
+                div()
+                    .id("add-workspace-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(rgba(0x0000003d))
+                    .occlude()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|hero, _, window, cx| {
+                            hero.adding_workspace = false;
+                            hero.directory
+                                .update(cx, |dialog, cx| dialog.dismiss(window, cx));
+                            cx.notify();
+                        }),
+                    )
+                    .child(
+                        div()
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .child(dialog),
+                    ),
+            )
+            .with_priority(3)
+            .into_any_element(),
+        )
+    }
+}

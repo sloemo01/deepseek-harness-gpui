@@ -24,11 +24,22 @@ use crate::transport;
 /// Oracle session menu width.
 const MENU_WIDTH: f32 = 147.0;
 
-/// Open Rename session dialog.
+/// What the open sidebar dialog acts on.
+#[derive(Clone)]
+pub(super) enum DialogTarget {
+    RenameSession(SharedString),
+    RenameWorkspace(SharedString),
+    DeleteWorkspace {
+        id: SharedString,
+        name: SharedString,
+    },
+}
+
+/// Open sidebar dialog: rename (with its field) or delete confirmation.
 pub(super) struct RenameDialog {
-    session: SharedString,
-    input: Entity<ComposerInput>,
-    _submit: Subscription,
+    target: DialogTarget,
+    input: Option<Entity<ComposerInput>>,
+    _submit: Option<Subscription>,
 }
 
 #[derive(Deserialize)]
@@ -195,24 +206,46 @@ impl Hero {
             .title_of(&session)
             .map(|title| title.to_string())
             .unwrap_or_default();
-        let input = cx.new(|cx| {
-            let mut draft = Draft::new(&title);
-            draft.select_all();
-            let mut input = ComposerInput::new(draft, "", cx);
-            input.set_can_submit(|draft| !draft.text().trim().is_empty());
-            input
-        });
-        let submit = cx.subscribe_in(&input, window, |hero, _, event, window, cx| {
-            if let ComposerInputEvent::Submit { .. } = event {
-                hero.confirm_rename(window, cx);
+        self.open_dialog(
+            DialogTarget::RenameSession(session.into()),
+            Some(title),
+            window,
+            cx,
+        );
+    }
+
+    pub(super) fn open_dialog(
+        &mut self,
+        target: DialogTarget,
+        initial: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (input, submit) = match initial {
+            Some(text) => {
+                let input = cx.new(|cx| {
+                    let mut draft = Draft::new(&text);
+                    draft.select_all();
+                    let mut input = ComposerInput::new(draft, "", cx);
+                    input.set_can_submit(|draft| !draft.text().trim().is_empty());
+                    input
+                });
+                let submit = cx.subscribe_in(&input, window, |hero, _, event, window, cx| {
+                    if let ComposerInputEvent::Submit { .. } = event {
+                        hero.confirm_rename(window, cx);
+                    }
+                });
+                window.focus(&input.read(cx).focus_handle(cx));
+                (Some(input), Some(submit))
             }
-        });
-        window.focus(&input.read(cx).focus_handle(cx));
+            None => (None, None),
+        };
         self.sessions.rename = Some(RenameDialog {
-            session: session.into(),
+            target,
             input,
             _submit: submit,
         });
+        cx.notify();
     }
 
     fn close_rename(&mut self, cx: &mut Context<Self>) {
@@ -224,22 +257,35 @@ impl Hero {
         let Some(dialog) = self.sessions.rename.take() else {
             return;
         };
-        let title = dialog.input.read(cx).draft().text().trim().to_owned();
-        if title.is_empty() {
+        let text = dialog
+            .input
+            .as_ref()
+            .map(|input| input.read(cx).draft().text().trim().to_owned())
+            .unwrap_or_default();
+        let (method, args) = match &dialog.target {
+            DialogTarget::RenameSession(id) => (
+                "session/rename",
+                json!({ "request": { "sessionId": id.as_ref(), "title": text } }),
+            ),
+            DialogTarget::RenameWorkspace(id) => (
+                "workspace/rename",
+                json!({ "request": { "workspaceId": id.as_ref(), "title": text } }),
+            ),
+            DialogTarget::DeleteWorkspace { id, .. } => (
+                "workspace/delete",
+                json!({ "request": { "workspaceId": id.as_ref() } }),
+            ),
+        };
+        if dialog.input.is_some() && text.is_empty() {
             self.sessions.rename = Some(dialog);
             return;
         }
-        let session = dialog.session.to_string();
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
-            let result = transport::unary::<Value>(
-                "session/rename",
-                json!({ "request": { "sessionId": session, "title": title } }),
-            )
-            .await;
+            let result = transport::unary::<Value>(method, args).await;
             let _ = owner.update_in(cx, |hero, window, cx| {
                 if let Err(error) = result {
-                    log::warn!("session/rename: {error}");
+                    log::warn!("{method}: {error}");
                 }
                 hero.refresh_sessions(window, cx);
             });
@@ -247,10 +293,37 @@ impl Hero {
         .detach();
     }
 
-    /// Oracle Rename session dialog: 380px card, 28px radius.
+    /// Oracle sidebar dialog: 380px card, 28px radius.
     pub(super) fn rename_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let dialog = self.sessions.rename.as_ref()?;
         let p = cx.theme().palette;
+        let (title_key, confirm_key) = match &dialog.target {
+            DialogTarget::RenameSession(_) => ("rename.session.title", (ns::WORKSPACE, "rename")),
+            DialogTarget::RenameWorkspace(_) => {
+                ("rename.workspace.title", (ns::WORKSPACE, "rename"))
+            }
+            DialogTarget::DeleteWorkspace { .. } => ("delete.workspace", (ns::COMMON, "delete")),
+        };
+        let body = match &dialog.target {
+            DialogTarget::DeleteWorkspace { name, .. } => div()
+                .text_size(px(14.0))
+                .line_height(px(22.0))
+                .text_color(p.alias_label_secondary)
+                .child(cx.t(ns::WORKSPACE, "delete.desc").replace("{name}", name))
+                .into_any_element(),
+            _ => div()
+                .flex()
+                .items_center()
+                .h(px(44.0))
+                .px(px(14.0))
+                .rounded(px(16.0))
+                .border_1()
+                .border_color(p.alias_border_l3)
+                .text_size(px(14.0))
+                .text_color(p.alias_label_primary)
+                .child(div().flex_1().min_w_0().children(dialog.input.clone()))
+                .into_any_element(),
+        };
         let button = |id: &'static str, label: SharedString, primary: bool| {
             div()
                 .id(id)
@@ -301,7 +374,7 @@ impl Hero {
                             .line_height(px(24.0))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(p.alias_label_primary)
-                            .child(cx.t(ns::WORKSPACE, "rename.session.title")),
+                            .child(cx.t(ns::WORKSPACE, title_key)),
                     )
                     .child(
                         div()
@@ -321,19 +394,7 @@ impl Hero {
                             ),
                     ),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .h(px(44.0))
-                    .px(px(14.0))
-                    .rounded(px(16.0))
-                    .border_1()
-                    .border_color(p.alias_border_l3)
-                    .text_size(px(14.0))
-                    .text_color(p.alias_label_primary)
-                    .child(div().flex_1().min_w_0().child(dialog.input.clone())),
-            )
+            .child(body)
             .child(
                 div()
                     .flex()
@@ -344,9 +405,10 @@ impl Hero {
                             .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx))),
                     )
                     .child(
-                        button("rename-confirm", cx.t(ns::WORKSPACE, "rename"), true).on_click(
-                            cx.listener(|hero, _, window, cx| hero.confirm_rename(window, cx)),
-                        ),
+                        button("rename-confirm", cx.t(confirm_key.0, confirm_key.1), true)
+                            .on_click(
+                                cx.listener(|hero, _, window, cx| hero.confirm_rename(window, cx)),
+                            ),
                     ),
             );
         Some(
@@ -389,6 +451,152 @@ impl Hero {
             MenuAction::Archive => self.archive_session(session, window, cx),
         }
         cx.notify();
+    }
+
+    /// Workspace group menu: Rename, Show in folder, then Delete workspace.
+    pub(super) fn workspace_row_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (workspace, position) = self.sessions.workspace_menu.clone()?;
+        let row = self
+            .workspaces
+            .iter()
+            .find(|row| row.workspace_id == workspace.as_ref())?;
+        let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
+        let name: SharedString = row.display_title(&localized_default).into();
+        let path = row.path.clone();
+        let p = cx.theme().palette;
+        let owner = cx.weak_entity();
+        let item =
+            |key: &'static str,
+             glyph: &'static str,
+             label: SharedString,
+             danger: bool,
+             run: std::rc::Rc<dyn Fn(&mut Hero, &mut Window, &mut Context<Hero>)>| {
+                let owner = owner.clone();
+                div()
+                    .id(key)
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .h(px(34.0))
+                    .px(px(8.0))
+                    .rounded(px(8.0))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .text_color(if danger {
+                        p.alias_state_error_primary
+                    } else {
+                        p.alias_label_primary
+                    })
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(move |_, window, cx| {
+                        let run = run.clone();
+                        let _ = owner.update(cx, |hero, cx| {
+                            hero.sessions.workspace_menu = None;
+                            run(hero, window, cx);
+                            cx.notify();
+                        });
+                    })
+                    .child(icon(glyph).size(14.0).color(if danger {
+                        p.alias_state_error_primary
+                    } else {
+                        p.alias_label_secondary
+                    }))
+                    .child(label)
+            };
+        let rename_id = workspace.clone();
+        let rename_title = row.title.clone();
+        let delete_id = workspace.clone();
+        let delete_name = name.clone();
+        let menu = div()
+            .flex()
+            .flex_col()
+            .w(px(155.0))
+            .p(px(4.0))
+            .rounded(px(12.0))
+            .bg(p.alias_bg_base)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(item(
+                "workspace-menu-rename",
+                "edit-outline",
+                cx.t(ns::WORKSPACE, "rename"),
+                false,
+                std::rc::Rc::new(move |hero, window, cx| {
+                    hero.open_dialog(
+                        DialogTarget::RenameWorkspace(rename_id.clone()),
+                        Some(rename_title.clone()),
+                        window,
+                        cx,
+                    )
+                }),
+            ))
+            .child(item(
+                "workspace-menu-reveal",
+                "folder-open-outline",
+                cx.t("open-in-app", "menu.reveal"),
+                false,
+                std::rc::Rc::new(move |_, window, cx| {
+                    let path = path.clone();
+                    cx.spawn_in(window, async move |_, _| {
+                        if let Err(error) = transport::unary::<Value>(
+                            "session/openWorkspacePath",
+                            json!({ "request": { "path": path, "action": "reveal" } }),
+                        )
+                        .await
+                        {
+                            log::warn!("session/openWorkspacePath: {error}");
+                        }
+                    })
+                    .detach();
+                }),
+            ))
+            .child(
+                div()
+                    .my(px(2.0))
+                    .mx(px(8.0))
+                    .h(px(1.0))
+                    .bg(p.alias_border_l2),
+            )
+            .child(item(
+                "workspace-menu-delete",
+                "trash-outline",
+                cx.t(ns::WORKSPACE, "delete.workspace"),
+                true,
+                std::rc::Rc::new(move |hero, window, cx| {
+                    hero.open_dialog(
+                        DialogTarget::DeleteWorkspace {
+                            id: delete_id.clone(),
+                            name: delete_name.clone(),
+                        },
+                        None,
+                        window,
+                        cx,
+                    )
+                }),
+            ));
+        let dismiss = cx.weak_entity();
+        Some(
+            gpui::deferred(
+                div()
+                    .id("workspace-menu-scrim")
+                    .absolute()
+                    .inset_0()
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        let _ = dismiss.update(cx, |hero, cx| {
+                            hero.sessions.workspace_menu = None;
+                            cx.notify();
+                        });
+                    })
+                    .child(
+                        gpui::anchored()
+                            .position(gpui::point(position.x - px(12.0), position.y + px(16.0)))
+                            .snap_to_window_with_margin(px(8.0))
+                            .child(menu),
+                    ),
+            )
+            .with_priority(2)
+            .into_any_element(),
+        )
     }
 
     /// The open row menu, anchored below its `…` button.
