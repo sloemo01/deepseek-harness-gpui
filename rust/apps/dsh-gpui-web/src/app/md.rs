@@ -10,7 +10,8 @@ use dsh_ui_prelude::{
 };
 use gpui::{
     AnyElement, App, FontStyle, FontWeight, HighlightStyle, IntoElement, ParentElement,
-    SharedString, StrikethroughStyle, Styled, StyledText, div, px,
+    InteractiveElement, SharedString, StatefulInteractiveElement, StrikethroughStyle, Styled,
+    StyledText, div, px,
 };
 
 const BLOCK_GAP: f32 = 16.0;
@@ -170,15 +171,63 @@ fn block(node: &MarkdownNode, cx: &App) -> AnyElement {
             .text_color(p.alias_label_secondary)
             .child(blocks(&node.children, cx))
             .into_any_element(),
-        MarkdownKind::CodeBlock { text, .. } => div()
-            .p(px(12.0))
-            .rounded(px(12.0))
-            .bg(p.alias_markdown_code_block)
-            .font_family(theme.typography.code_family.clone())
-            .text_size(px(13.0))
-            .line_height(px(20.0))
-            .child(SharedString::from(text.trim_end_matches('\n').to_owned()))
-            .into_any_element(),
+        MarkdownKind::CodeBlock { info, text } => {
+            let code = text.trim_end_matches('\n').to_owned();
+            let lang = info
+                .as_deref()
+                .and_then(|info| info.split_whitespace().next())
+                .filter(|lang| !lang.is_empty())
+                .map(|lang| SharedString::from(lang.to_owned()));
+            let copy = code.clone();
+            let tool = |glyph: &'static str| {
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .size(px(24.0))
+                    .rounded(px(6.0))
+                    .child(dsh_ui_prelude::icon(glyph).size(14.0).color(p.alias_label_tertiary))
+            };
+            div()
+                .flex()
+                .flex_col()
+                .rounded(px(16.0))
+                .bg(p.alias_markdown_code_block)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .h(px(40.0))
+                        .pl(px(20.0))
+                        .pr(px(14.0))
+                        .text_size(px(12.0))
+                        .text_color(p.alias_label_tertiary)
+                        .font_family(theme.typography.code_family.clone())
+                        .child(div().flex_1().children(lang))
+                        .child(tool("wrap-lines-outline"))
+                        .child(
+                            tool("copy-outline")
+                                .id(SharedString::from(format!("code-copy-{}", node.source.start)))
+                                .cursor_pointer()
+                                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                                .on_click(move |_, _, cx| {
+                                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                        copy.clone(),
+                                    ));
+                                }),
+                        ),
+                )
+                .child(
+                    div()
+                        .px(px(20.0))
+                        .pb(px(18.0))
+                        .font_family(theme.typography.code_family.clone())
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
+                        .child(SharedString::from(code)),
+                )
+                .into_any_element()
+        }
         MarkdownKind::Rule => div().h(px(1.0)).bg(p.alias_border_l2).into_any_element(),
         MarkdownKind::Container(_) => blocks(&node.children, cx),
         _ => inline_element(std::slice::from_ref(node), cx),
