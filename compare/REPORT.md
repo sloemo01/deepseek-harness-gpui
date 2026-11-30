@@ -81,3 +81,44 @@ Notes
 - `chat-open` (the session row click) now lands on the session. The earlier captures had hit "New Session" and are not used.
 - The footer menu capture was not checked by eye, so I have no finding for it yet.
 - Not captured yet: dark mode for every screen, approval card, session row hover and row menu, and pixel probes.
+
+---
+
+# Pass 4: full measured comparison (supersedes the eyeballed numbers above)
+
+**Method.** Fresh isolated profiles for both hosts per theme, same mock model, two workspaces created through `workspace/create` before the page loads, Preview Notice dismissed on the oracle. Driver: `compare/compare.mjs` (extends the `composer-e2e.mjs` launch/RPC approach; GPUI clicked by coordinate, oracle by the same coordinates or DOM locators). 1280×800, DPR 1, Playwright Chromium, GPUI @ `gpui-rust-rewrite` `82f2b3fd`. Pairs live in `compare/light/` and `compare/dark/` as `{oracle,gpui}-<screen>.png`; `compare/late-empty/` holds the zero-session workspace-refresh check. Colours are sampled from PNG pixels. Positions are ink bounding boxes / row bands measured from the PNGs (text glyph extents, so ±1 px of antialiasing). Oracle sizes are from the screenshots; I did not need DOM computed styles because the oracle values are the same pixels. Positive px = GPUI further right/lower/larger than oracle.
+
+Ignored as oracle-only environment items: Preview Notice, version string, stale oracle workspaces. Workspace names differ only by the `oracle-`/`gpui-` prefix. The workspace order differs between sides (see sidebar table).
+
+**Not reachable with the keyless mock:** approval card (the mock sequence never requests a tool call needing approval), so no pair exists.
+
+## Screen 1: Home (empty state), light and dark
+
+`compare/{light,dark}/{oracle,gpui}-home.png`
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Sidebar lists no workspaces at zero sessions | Workspaces listed (`ws-b` expanded with "New Session" row, `ws-a`) | "No sessions yet" empty state replaces the whole workspace list although the chip shows `gpui-cmp-ws-b` (workspaces exist: they appear as soon as one session exists; same after a workspace is created after load, see `late-empty/`) | 2 workspace rows missing | High |
+| 2 | Composer toolbar row missing | Second row inside composer: "+", access mode "Workspace Write ⌄", model "DeepSeek-V4.1-Flash High ⌄", send button, row centred y≈484 | Only "+" and send button; no access-mode or model chip | 2 controls missing, composer same height (468–508) | High |
+| 3 | Right-sidebar toggle missing from the hero | Panel icon at x 1248–1261, y 19–32 | Nothing at that position | 13×13 icon absent | Medium |
+| 4 | Version badge | Black pill 16–168 × 36–48 (dev version string) | Pill 16–67 × 36–48 (`0.0.0`) | width −101 (oracle-only string) | Ignored (environment) |
+| 5 | "New Session" button border | `#e0e0e0` light / `#616267` dark | `#f0f0f0` light / `#525458` dark | ΔL ≈ 16 lighter light, 15 darker dark | Low |
+| 6 | Sidebar/main divider | `#dadbdc` (light) / `#3f3f40` (dark) at x 279 | `#f4f5f6` (light) / `#222223` (dark) | near-invisible in GPUI | Medium |
+| 7 | Composer shadow | Soft ring starting y 378 under the card; hairline border | Shadow starts higher/darker (`#f8f8f8` at y 390 vs `#fcfcfc`), no border hairline | ≈ 1 level | Low |
+| 8 | Workspace header y | "Workspaces" ink 243–258 (chat state) | 240–256 | −3 | Low |
+
+Identical: hero logo, title, "Preview" pill, chip row (`302–329`, `363–378`), composer frame rows, background fills (`#ffffff`/`#f9fafb` light, `#151517`/`#1b1b1c` dark), nav rows (Plugins 130–146, Automation 165–179, More 199–213).
+
+## Screen 2: Sidebar with workspaces and sessions (after one finished turn), light and dark
+
+`compare/{light,dark}/{oracle,gpui}-sidebar-sessions.png`, `...-chat-turn.png`, `...-late-workspace.png`, `...-new-session.png`
+
+| # | Difference | Oracle | GPUI | px / colour | Noticeability |
+|---|---|---|---|---|---|
+| 1 | Workspace list start / row pitch | "Workspaces" 243–258, `ws-b` 278–292, session 312–324, `ws-a` 347–362 | 240–256, 273–288, 308–320, 341–356 | −3, −5, −4, −6 (GPUI rows pack ~1–2 px tighter) | Medium |
+| 2 | Workspace order | Newest workspace first: `late`, `b`, `a` | `b` (active), then `late`, `a` | ordering rule differs | Medium |
+| 3 | Session-row title truncation | Ellipsis "Here is the answer from th…" ink 43–174 (hover) | Hard clip "Here is the answer from th" without ellipsis, 55–169 (hover)  | 12 px shorter, no "…" | Medium |
+| 4 | Session-row indent | Session title ink starts x 43 (aligned with workspace name x 42) | Session title starts x 55 (workspace name x 42) | +12 | Low |
+| 5 | Active-row fill | `#eceef0` light / `#2c2c2d` dark | `#eceef0` light / `#2d2d2e` dark | ≤1 level | None |
+| 6 | Zero-session refresh | n/a | Workspace created after load listed only once a session exists (`late-empty/`) | see Home #1 | High |
+| 7 | Workspace created after load, sessions present | Listed within 3 s, at top | Listed within 3 s, in third position | listed ✓ | None (works) |
