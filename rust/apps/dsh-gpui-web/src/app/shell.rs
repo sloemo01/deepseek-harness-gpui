@@ -358,70 +358,24 @@ impl Hero {
 
     fn sidebar_footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
-        let item = |id: &'static str, label: SharedString, cx: &mut Context<Self>| {
-            div()
-                .id(id)
-                .flex()
-                .items_center()
-                .h(px(40.0))
-                .px(px(12.0))
-                .rounded(px(8.0))
-                .cursor_pointer()
-                .text_size(px(14.0))
-                .line_height(px(22.0))
-                .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                .on_click(cx.listener(move |hero, _, window, cx| {
-                    hero.more_open = false;
-                    if id == "more-settings" {
-                        hero.open_settings(window, cx);
-                    }
-                    cx.notify();
-                }))
-                .child(label)
-        };
-        let menu = self.more_open.then(|| {
-            div()
-                .absolute()
-                .left(px(sb::PAINT_INSET))
-                .bottom(px(36.0))
-                .w(px(116.0))
-                .flex()
-                .flex_col()
-                .p(px(4.0))
-                .rounded(px(12.0))
-                .bg(p.alias_bg_base)
-                .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-                .occlude()
-                .child(item("more-settings", cx.t("settings", "title"), cx))
-                .child(item("more-feedback", cx.t("settings.account", "contactUs"), cx))
-                .child(item("more-sign-in", cx.t("settings.account", "signIn"), cx))
-        });
         div()
-            .relative()
+            .id("sidebar-more")
+            .track_focus(&self.settings.opener)
+            .flex()
             .flex_none()
-            .children(menu)
-            .child(
-                div()
-                    .id("sidebar-more")
-                    .track_focus(&self.settings.opener)
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .h(px(32.0))
-                    .mx(px(sb::PAINT_INSET))
-                    .mb(px(4.0))
-                    .px(px(8.0))
-                    .rounded(px(radius::MD))
-                    .cursor_pointer()
-                    .line_height(px(20.0))
-                    .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                    .on_click(cx.listener(|hero, _, _, cx| {
-                        hero.more_open = !hero.more_open;
-                        cx.notify();
-                    }))
-                    .child(icon("ellipsis-outline").size(16.0).color(p.alias_label_secondary))
-                    .child(cx.t(ns::COMMON, "more")),
-            )
+            .items_center()
+            .gap(px(8.0))
+            .h(px(32.0))
+            .mx(px(sb::PAINT_INSET))
+            .mb(px(4.0))
+            .px(px(8.0))
+            .rounded(px(radius::MD))
+            .cursor_pointer()
+            .line_height(px(20.0))
+            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+            .on_click(cx.listener(|hero, _, window, cx| hero.open_settings(window, cx)))
+            .child(icon("ellipsis-outline").size(16.0).color(p.alias_label_secondary))
+            .child(cx.t(ns::COMMON, "more"))
     }
 }
 
