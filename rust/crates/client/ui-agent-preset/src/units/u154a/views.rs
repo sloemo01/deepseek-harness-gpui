@@ -728,6 +728,7 @@ impl AgentPresetSectionView {
         });
         let tag = div()
             .flex()
+            .flex_none()
             .items_center()
             .px(px(8.0))
             .py(px(1.0))
@@ -850,6 +851,7 @@ impl AgentPresetSectionView {
                             .child(
                                 div()
                                     .min_w_0()
+                                    .flex_shrink()
                                     .text_size(px(style::section::NAME_FONT))
                                     .line_height(px(style::section::NAME_LINE))
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
