@@ -2359,6 +2359,7 @@ dependencies = [
  "dsh-credentials-authorization",
  "dsh-credentials-credentials",
  "dsh-credentials-credentials-local",
+ "dsh-experimental-plugin-market-bundle",
  "dsh-extensions-tool-cordis",
  "dsh-host",
  "dsh-host-authentication-token",
