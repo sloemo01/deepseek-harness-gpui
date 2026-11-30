@@ -15,3 +15,5 @@ mod fonts;
 mod text_fixture;
 #[cfg(target_arch = "wasm32")]
 mod transport;
+#[cfg(target_arch = "wasm32")]
+mod stack_segment;

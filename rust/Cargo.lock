@@ -4940,6 +4940,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
+ "stacksafe",
  "tokio",
  "uuid",
  "wasm-bindgen",
