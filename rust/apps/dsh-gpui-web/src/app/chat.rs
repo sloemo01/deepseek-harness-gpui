@@ -243,6 +243,8 @@ pub(super) fn derive_lines(
             });
         }
         let stats = group.end.and_then(|row| row.stats.as_ref());
+        let mut interleaved = false;
+        let mut reply_keys = Vec::new();
         if let Some(duration_ms) = stats.and_then(|stats| stats.duration_ms) {
             // "On next message" keeps the newest finished turn open; a click
             // then toggles against that default.
@@ -253,24 +255,69 @@ pub(super) fn derive_lines(
                 duration_ms,
                 expanded: open,
             });
-            let kinds = group.turn.map(|turn| activity.summary_kinds(turn)).unwrap_or_default();
-            if open && !kinds.is_empty() {
-                let steps_key = format!("{turn_key}:steps");
-                let steps_open = expanded.contains(&steps_key);
-                let glyph = steps
+            if open {
+                interleaved = true;
+                let shown: Vec<&Step> = steps.iter().filter(|step| prefs.shows(step)).collect();
+                let mut events: Vec<(i64, u8, Option<&TranscriptRow>, Option<&Step>)> = shown
                     .iter()
-                    .find(|step| !matches!(step.kind, StepKind::Thinking | StepKind::Context))
-                    .or(steps.first())
-                    .map_or("sparkle", |step| step.kind.glyph());
-                lines.push(ChatLine::Summary {
-                    key: steps_key,
-                    kinds,
-                    glyph,
-                    expanded: steps_open,
-                });
-                if steps_open {
-                    lines.extend(step_lines(&turn_key));
+                    .map(|step| (step.seq, step.rank, None, Some(*step)))
+                    .collect();
+                let shown_replies = if prefs.final_reply_only {
+                    &group.replies[group.replies.len().saturating_sub(1)..]
+                } else {
+                    &group.replies[..]
+                };
+                events.extend(shown_replies.iter().map(|reply| {
+                    (reply.seq.unwrap_or(i64::MAX), 1, Some(*reply), None)
+                }));
+                events.sort_by_key(|(seq, rank, ..)| (*seq, *rank));
+                let files = group.turn.map(|turn| activity.produced(turn)).unwrap_or_default();
+                let mut members: Vec<&Step> = Vec::new();
+                let mut group_ix = 0usize;
+                let mut flush = |members: &mut Vec<&Step>, lines: &mut Vec<ChatLine>| {
+                    if members.is_empty() {
+                        return;
+                    }
+                    let key = format!("{turn_key}:steps:{group_ix}");
+                    group_ix += 1;
+                    let is_open = expanded.contains(&key);
+                    let glyph = members
+                        .iter()
+                        .find(|step| !matches!(step.kind, StepKind::Thinking | StepKind::Context))
+                        .or(members.first())
+                        .map_or("sparkle", |step| step.kind.glyph());
+                    lines.push(ChatLine::Summary {
+                        key: key.clone(),
+                        kinds: activity::group_kinds(members),
+                        glyph,
+                        expanded: is_open,
+                    });
+                    if is_open {
+                        for (ordinal, step) in members.iter().enumerate() {
+                            lines.push(ChatLine::Step {
+                                key: format!("{key}:{ordinal}"),
+                                step: (*step).clone(),
+                            });
+                        }
+                    }
+                    members.clear();
+                };
+                for (_, _, reply, step) in events {
+                    if let Some(step) = step {
+                        members.push(step);
+                    } else if let Some(reply) = reply {
+                        flush(&mut members, &mut lines);
+                        if let TranscriptRowContent::Raw(text) = &reply.content {
+                            reply_keys.push(reply.key.clone());
+                            lines.push(ChatLine::Assistant {
+                                key: reply.key.clone(),
+                                text: shared(&reply.key, text),
+                                files: files.clone(),
+                            });
+                        }
+                    }
                 }
+                flush(&mut members, &mut lines);
             }
         } else if running && ix == last && group.user.is_some() {
             lines.extend(step_lines(&turn_key));
@@ -297,9 +344,8 @@ pub(super) fn derive_lines(
         } else {
             &group.replies[..]
         };
-        let mut reply_keys = Vec::new();
         let files = group.turn.map(|turn| activity.produced(turn)).unwrap_or_default();
-        for reply in shown_replies {
+        for reply in shown_replies.iter().filter(|_| !interleaved) {
             if let TranscriptRowContent::Raw(text) = &reply.content {
                 reply_keys.push(reply.key.clone());
                 lines.push(ChatLine::Assistant {
@@ -493,9 +539,9 @@ pub(super) fn render_line(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(7.0))
+                    .gap(px(6.0))
                     .h(px(24.0))
-                    .text_size(px(14.0))
+                    .text_size(px(13.0))
                     .line_height(px(24.0))
                     .text_color(tertiary)
                     .child(icon(step.kind.glyph()).size(14.0).color(tertiary))
@@ -530,9 +576,11 @@ pub(super) fn render_line(
                 12.0,
                 div()
                     .id(SharedString::from(key.clone()))
+                    .group("process-group")
                     .flex()
                     .items_center()
-                    .gap(px(7.0))
+                    .gap(px(6.0))
+                    .when(*expanded, |row| row.pb(px(8.0)))
                     .text_size(px(14.0))
                     .line_height(px(24.0))
                     .text_color(tertiary)
@@ -541,11 +589,16 @@ pub(super) fn render_line(
                         let toggle = toggle.clone();
                         let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                     })
-                    .child(icon(glyph).size(14.0).color(tertiary))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(16.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon(if *expanded { "chevron-up-outline" } else { glyph }).size(14.0).color(tertiary)),
+                    )
                     .child(label)
-                    .when(*expanded, |row| {
-                        row.child(icon("chevron-up-outline").size(14.0).color(tertiary))
-                    })
                     .into_any_element(),
             )
         }

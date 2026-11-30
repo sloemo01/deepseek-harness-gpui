@@ -184,6 +184,10 @@ pub(super) struct Step {
     command: Option<SharedString>,
     /// File a write or edit call produced, as the model spelled it.
     produced: Option<SharedString>,
+    /// Session event sequence and block rank (reasoning < text < tool call)
+    /// that order this step against interim replies.
+    pub(super) seq: i64,
+    pub(super) rank: u8,
 }
 
 /// One file listed by a turn's `workspace/changes` summary.
@@ -315,6 +319,8 @@ impl Activity {
                         call_id: None,
                         command: None,
                         produced: None,
+                        seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
+                        rank: 0,
                     });
                 }
             }
@@ -338,6 +344,8 @@ impl Activity {
                                 call_id: None,
                                 command: None,
                                 produced: None,
+                                seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
+                                rank: 0,
                             }
                         }
                         Some("tool-call") => {
@@ -365,6 +373,8 @@ impl Activity {
                                     .then(|| arg("path").or_else(|| arg("file_path")))
                                     .flatten()
                                     .map(|path| SharedString::from(path.to_owned())),
+                                seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
+                                rank: 2,
                             }
                         }
                         _ => continue,
@@ -456,25 +466,6 @@ impl Activity {
         self.started_at.get(&turn).copied()
     }
 
-    /// Ordered activities of a turn for its done-tense title; thinking and
-    /// context are named only when nothing else ran.
-    pub(super) fn summary_kinds(&self, turn: u64) -> Vec<StepKind> {
-        let steps = self.steps(turn);
-        let work = steps
-            .iter()
-            .any(|step| !matches!(step.kind, StepKind::Thinking | StepKind::Context));
-        let mut kinds = Vec::new();
-        for step in steps {
-            if work && matches!(step.kind, StepKind::Thinking | StepKind::Context) {
-                continue;
-            }
-            if !kinds.contains(&step.kind) {
-                kinds.push(step.kind);
-            }
-        }
-        kinds
-    }
-
     /// Activity of the newest step in the running turn, defaulting to thinking.
     pub(super) fn live_kind(&self, turn: u64) -> StepKind {
         self.steps(turn)
@@ -483,4 +474,26 @@ impl Activity {
             .find(|step| step.kind != StepKind::Context)
             .map_or(StepKind::Thinking, |step| step.kind)
     }
+}
+
+/// Done-tense activities of one process group: ranked by distinct tool-call
+/// count (ties by first appearance); thinking and context are named only when
+/// no tool ran.
+pub(super) fn group_kinds(steps: &[&Step]) -> Vec<StepKind> {
+    let mut counts: Vec<(StepKind, usize)> = Vec::new();
+    let tools = steps
+        .iter()
+        .any(|step| !matches!(step.kind, StepKind::Thinking | StepKind::Context));
+    for step in steps {
+        if tools && matches!(step.kind, StepKind::Thinking | StepKind::Context) {
+            continue;
+        }
+        match counts.iter_mut().find(|(kind, _)| *kind == step.kind) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((step.kind, 1)),
+        }
+    }
+    // Stable sort keeps first appearance among equal counts.
+    counts.sort_by(|a, b| b.1.cmp(&a.1));
+    counts.into_iter().map(|(kind, _)| kind).collect()
 }
