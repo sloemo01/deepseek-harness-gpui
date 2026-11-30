@@ -49,6 +49,12 @@ dsh-client-ui-reference = { path = "../../crates/client/ui-reference" }
 dsh-client-ui-directory-picker-browse = { path = "../../crates/client/ui-directory-picker-browse" }
 dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory", default-features = false, features = ["gpui-wasm"] }
 dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
+dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
+dsh-client-ui-settings-agent-loop = { path = "../../crates/client/ui-settings-agent-loop" }
+dsh-client-ui-settings-shell = { path = "../../crates/client/ui-settings-shell" }
+dsh-client-ui-settings-subagent = { path = "../../crates/client/ui-settings-subagent" }
+dsh-client-ui-settings-web-search = { path = "../../crates/client/ui-settings-web-search" }
+futures = { workspace = true }
 js-sys = { workspace = true }
 log = "0.4"
 serde = { workspace = true }
