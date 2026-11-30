@@ -418,6 +418,10 @@ impl Activity {
         }
     }
 
+    pub(super) fn changes_seq(&self, turn: u64) -> Option<i64> {
+        self.changes_seq.get(&turn).copied()
+    }
+
     pub(super) fn changes(&self, turn: u64) -> &[ChangedFile] {
         self.changes.get(&turn).map_or(&[], Vec::as_slice)
     }

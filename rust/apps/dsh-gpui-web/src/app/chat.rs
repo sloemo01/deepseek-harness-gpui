@@ -123,6 +123,8 @@ pub(super) enum ChatLine {
         files: Vec<ChangedFile>,
         /// Whether the fold past four rows is open.
         unfolded: bool,
+        /// `workspace/changes` event sequence, for the diff route.
+        seq: i64,
     },
 }
 
@@ -319,6 +321,7 @@ pub(super) fn derive_lines(
                 key: format!("{turn_key}:changes"),
                 files: activity.changes(turn).to_vec(),
                 unfolded: expanded.contains(&format!("{turn_key}:changes")),
+                seq: activity.changes_seq(turn).unwrap_or_default(),
             });
         }
         if let (Some(end), Some(stats)) = (group.end, stats)
@@ -600,7 +603,7 @@ pub(super) fn render_line(
                 .child(super::md::render(text, cx))
                 .into_any_element(),
         ),
-        ChatLine::Changes { key, files, unfolded } => {
+        ChatLine::Changes { key, files, unfolded, seq } => {
             let title = match files.as_slice() {
                 [one] => cx.t_with("deliverables", "changes.singleTitle", &[("name", &one.display)]),
                 many => cx.t_with(
@@ -633,7 +636,20 @@ pub(super) fn render_line(
             const FOLD: usize = 4;
             let foldable = files.len() > FOLD;
             let shown = if foldable && !*unfolded { FOLD } else { files.len() };
+            let open_diff = |id: String, index: usize, name: SharedString| {
+                let hero = hero.clone();
+                let seq = *seq;
+                move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                    let name = name.clone();
+                    let _ = hero.update(cx, |hero, cx| hero.open_changes_diff(seq, index, name, window, cx));
+                    let _ = &id;
+                }
+            };
             let header = div()
+                .id("changes-header")
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover))
+                .on_click(open_diff(String::new(), 0, files.first().map(|f| f.display.clone()).unwrap_or_default()))
                 .flex()
                 .items_center()
                 .gap(px(10.0))
@@ -676,8 +692,12 @@ pub(super) fn render_line(
                 .flex_col()
                 .border_t(px(0.5))
                 .border_color(p.alias_border_l2)
-                .children(files.iter().take(shown).map(|file| {
+                .children(files.iter().enumerate().take(shown).map(|(ix, file)| {
                     div()
+                        .id(SharedString::from(format!("changes-row-{ix}")))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(hover))
+                        .on_click(open_diff(String::new(), ix, file.display.clone()))
                         .flex()
                         .items_center()
                         .justify_between()
