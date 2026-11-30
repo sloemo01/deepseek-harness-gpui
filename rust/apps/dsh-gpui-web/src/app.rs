@@ -28,6 +28,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::transport::{self, Mux};
 
+mod account;
 mod activity;
 mod add_workspace;
 mod header_menus;
@@ -123,6 +124,7 @@ enum WorkspaceFrame {
 }
 
 struct Hero {
+    account: account::Account,
     composer: Entity<InputBar>,
     turn: Turn,
     sessions: Sessions,
@@ -327,7 +329,14 @@ impl Hero {
         };
         cx.defer_in(window, |this, window, cx| this.refresh_sessions(window, cx));
         let directory = Self::directory_dialog(window, cx);
+        let account = account::Account::new(cx);
+        cx.subscribe_in(&account.ui, window, |this, _, command, window, cx| {
+            this.account_command(command.clone(), window, cx);
+        })
+        .detach();
+        cx.defer_in(window, |this, _, cx| this.refresh_account(cx));
         Self {
+            account,
             composer,
             turn: Turn::new(),
             sessions: Sessions::new(window, cx),
@@ -631,6 +640,7 @@ impl Render for Hero {
             .children(self.add_workspace_dialog(cx))
             .children(self.header_popover(window, cx))
             .children(self.toast_overlay(cx))
+            .child(self.account.overlay.clone())
             .when(self.settings.open, |shell| {
                 shell.child(gpui::deferred(self.settings_modal(window, cx)).with_priority(2))
             })

@@ -79,6 +79,22 @@ fn separator(cx: &App) -> impl IntoElement {
         .bg(cx.theme().palette.alias_border_l2)
 }
 
+/// Menu fill composited onto the page base. The oracle blurs what lies behind
+/// its translucent menus; GPUI has no backdrop blur, so the fill is flattened
+/// to keep the covered text from showing through.
+pub(super) fn flattened_menu_fill(p: &dsh_ui_prelude::Palette) -> gpui::Hsla {
+    let fill = p.menu_surface_fill;
+    let base = p.alias_bg_base;
+    let mix = |top: f32, bottom: f32| top * fill.a + bottom * (1.0 - fill.a);
+    gpui::Rgba {
+        r: mix(fill.r, base.r),
+        g: mix(fill.g, base.g),
+        b: mix(fill.b, base.b),
+        a: 1.0,
+    }
+    .into()
+}
+
 fn surface(width: f32, cx: &App) -> gpui::Div {
     let p = cx.theme().palette;
     div()
@@ -87,7 +103,7 @@ fn surface(width: f32, cx: &App) -> gpui::Div {
         .w(px(width))
         .p(px(4.0))
         .rounded(px(radius::LG))
-        .bg(p.menu_surface_fill)
+        .bg(flattened_menu_fill(&p))
         .shadow(cx.theme().elevation_soft(p.alias_border_l3))
         .text_color(p.alias_label_primary)
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -351,9 +367,9 @@ impl Hero {
                 14.0,
                 cx.t("settings.account", "signIn"),
                 None,
-                Rc::new(|hero, window, cx| {
+                Rc::new(|hero, _, cx| {
                     hero.close_account_menu(cx);
-                    hero.open_settings(window, cx);
+                    hero.open_sign_in(cx);
                 }),
                 cx,
             ))
