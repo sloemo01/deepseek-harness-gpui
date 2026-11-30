@@ -553,7 +553,7 @@ pub(super) fn render_line(
             } else {
                 cx.t(ns, tkey)
             };
-            let expandable = step.detail.is_some() && (step.error || step.kind == StepKind::Thinking);
+            let expandable = step.detail.is_some();
             let toggle = key.clone();
             let thinking = step.kind == StepKind::Thinking;
             let row = div()
@@ -595,7 +595,7 @@ pub(super) fn render_line(
                             .child(format!("{}  +{} -{}", format_bytes(diff.bytes), diff.added, diff.deleted)),
                     )
                 })
-                .when(expandable && (step.error || thinking), |row| {
+                .when(expandable, |row| {
                     row.child(
                         icon(if *expanded { "chevron-up-outline" } else { "chevron-down-outline" })
                             .size(14.0)
@@ -614,6 +614,7 @@ pub(super) fn render_line(
                                 .py(px(4.0))
                                 .text_size(px(if thinking { 13.0 } else { 12.0 }))
                                 .line_height(px(if thinking { 20.0 } else { 18.0 }))
+                                .when(!thinking, |body| body.font_family("monospace"))
                                 .text_color(if step.error {
                                     p.alias_state_error_primary
                                 } else {

@@ -14,6 +14,8 @@ use serde_json::Value;
 const MAX_TURNS: usize = 64;
 /// Retained steps per turn.
 const MAX_STEPS: usize = 64;
+const PREVIEW_LINES: usize = 24;
+const PREVIEW_CHARS: usize = 2000;
 const MAX_SUMMARY_CHARS: usize = 240;
 
 /// The oracle `dsh-client-ui-chat` activity kinds; `Context` is the separate
@@ -306,6 +308,27 @@ fn tool_summary(kind: StepKind, raw: &str) -> SharedString {
         .map_or_else(|| clip(raw), clip)
 }
 
+/// Bounded expansion body of a tool result: the first lines and characters.
+fn preview(text: &str) -> SharedString {
+    let mut out = String::new();
+    for (ix, line) in text.lines().take(PREVIEW_LINES).enumerate() {
+        if ix > 0 {
+            out.push('\n');
+        }
+        out.push_str(line);
+        if out.len() >= PREVIEW_CHARS {
+            let cut = (0..=PREVIEW_CHARS).rev().find(|at| out.is_char_boundary(*at)).unwrap_or(0);
+            out.truncate(cut);
+            out.push('…');
+            return out.into();
+        }
+    }
+    if text.lines().count() > PREVIEW_LINES {
+        out.push_str("\n…");
+    }
+    out.into()
+}
+
 fn result_text(message: &Value) -> String {
     message
         .get("content")
@@ -527,11 +550,8 @@ impl Activity {
             }
             "tool/result" => {
                 let message = data.get("message").unwrap_or(&Value::Null);
-                if !data.get("isError").and_then(Value::as_bool).unwrap_or(false)
-                    && !message.get("isError").and_then(Value::as_bool).unwrap_or(false)
-                {
-                    return;
-                }
+                let failed = data.get("isError").and_then(Value::as_bool).unwrap_or(false)
+                    || message.get("isError").and_then(Value::as_bool).unwrap_or(false);
                 let Some(call_id) = message.get("toolCallId").and_then(Value::as_str) else {
                     return;
                 };
@@ -542,11 +562,13 @@ impl Activity {
                         .rev()
                         .find(|step| step.call_id.as_deref() == Some(call_id))
                     {
-                        step.error = true;
                         if !text.trim().is_empty() {
-                            step.summary = clip(&text);
-                            step.detail = Some(text.trim().to_owned().into());
+                            if failed {
+                                step.summary = clip(&text);
+                            }
+                            step.detail = Some(preview(text.trim()));
                         }
+                        step.error = failed;
                         return;
                     }
                 }
