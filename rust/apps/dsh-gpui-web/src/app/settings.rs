@@ -157,9 +157,7 @@ fn fold_namespace(state: &mut GeneralControlsState, ns: &str, value: &Value) {
                 let size = value
                     .get(spec.field)
                     .and_then(Value::as_u64)
-                    .map_or(spec.default, |size| {
-                        (size as u32).clamp(spec.min, spec.max)
-                    });
+                    .map_or(spec.default, |size| (size as u32).clamp(spec.min, spec.max));
                 match role {
                     FontRole::Text => state.text_font_size = size,
                     FontRole::Code => state.code_font_size = size,
@@ -216,8 +214,9 @@ impl Hero {
         }
         if ns == "locale" {
             let code = self.settings.general.language.clone();
-            if let Some(locale) =
-                dsh_ui_prelude::Locale::ALL.into_iter().find(|locale| locale.code() == code)
+            if let Some(locale) = dsh_ui_prelude::Locale::ALL
+                .into_iter()
+                .find(|locale| locale.code() == code)
             {
                 cx.update_global::<dsh_ui_prelude::locale::Catalog, _>(|catalog, _| {
                     catalog.set_locale(locale)
@@ -244,8 +243,10 @@ impl Hero {
                 hero.settings.pending = false;
                 match result {
                     Ok(snapshot) => {
-                        hero.settings.writable =
-                            snapshot.get("writable").and_then(Value::as_bool).unwrap_or(false);
+                        hero.settings.writable = snapshot
+                            .get("writable")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
                         let namespaces = snapshot
                             .get("namespaces")
                             .and_then(Value::as_array)
@@ -372,7 +373,11 @@ impl Hero {
         cx.notify();
     }
 
-    pub(super) fn settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn settings_modal(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let p = cx.theme().palette;
         let viewport = window.viewport_size();
         let height = (f32::from(viewport.height) - 100.0).clamp(320.0, 800.0);
@@ -403,12 +408,15 @@ impl Hero {
                     .track_focus(&self.settings.focus)
                     .tab_group()
                     .occlude()
-                    .on_mouse_down(MouseButton::Left, cx.listener(|hero, _, _, cx| {
-                        cx.stop_propagation();
-                        if hero.settings.menu.take().is_some() {
-                            cx.notify();
-                        }
-                    }))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|hero, _, _, cx| {
+                            cx.stop_propagation();
+                            if hero.settings.menu.take().is_some() {
+                                cx.notify();
+                            }
+                        }),
+                    )
                     .on_key_down(cx.listener(|hero, event: &gpui::KeyDownEvent, window, cx| {
                         if event.keystroke.key == "escape" {
                             cx.stop_propagation();
@@ -462,7 +470,9 @@ impl Hero {
                             )
                             .child(
                                 icon_button("close-settings", "close-outline", 16.0, cx).on_click(
-                                    cx.listener(|hero, _, window, cx| hero.close_settings(window, cx)),
+                                    cx.listener(|hero, _, window, cx| {
+                                        hero.close_settings(window, cx)
+                                    }),
                                 ),
                             ),
                     )
@@ -538,7 +548,10 @@ impl Hero {
             .children(Section::ALL.into_iter().map(|section| {
                 let active = self.settings.section == section;
                 div()
-                    .id(SharedString::from(format!("settings-nav-{}", section as u8)))
+                    .id(SharedString::from(format!(
+                        "settings-nav-{}",
+                        section as u8
+                    )))
                     .flex()
                     .items_center()
                     .gap(px(10.0))
@@ -557,7 +570,11 @@ impl Hero {
                         }
                         cx.notify();
                     }))
-                    .child(icon(section.glyph()).size(16.0).color(p.alias_label_primary))
+                    .child(
+                        icon(section.glyph())
+                            .size(16.0)
+                            .color(p.alias_label_primary),
+                    )
                     .child(section.label(cx))
             }))
     }
@@ -607,7 +624,10 @@ impl Hero {
                             .get("settingsPath")
                             .and_then(Value::as_array)
                             .map(|path| {
-                                path.iter().filter_map(Value::as_str).map(str::to_owned).collect()
+                                path.iter()
+                                    .filter_map(Value::as_str)
+                                    .map(str::to_owned)
+                                    .collect()
                             })
                             .unwrap_or_default(),
                         id,
@@ -617,10 +637,14 @@ impl Hero {
                 })
                 .collect();
             rows.sort_by_key(|row| row.custom);
-            let refs: Vec<&str> = rows.iter().filter_map(|row| row.credential.as_deref()).collect();
-            let described = transport::unary::<Value>("credentials/describe", json!({ "refs": refs }))
-                .await
-                .unwrap_or(Value::Null);
+            let refs: Vec<&str> = rows
+                .iter()
+                .filter_map(|row| row.credential.as_deref())
+                .collect();
+            let described =
+                transport::unary::<Value>("credentials/describe", json!({ "refs": refs }))
+                    .await
+                    .unwrap_or(Value::Null);
             for row in &mut rows {
                 row.configured = row
                     .credential
@@ -715,59 +739,68 @@ impl Hero {
                             .child(cx.t("settings.models", "intro")),
                     ),
             )
-            .children(self.settings.providers.iter().enumerate().map(|(index, row)| {
-                let dot = match row.configured {
-                    Some(true) => Some(p.alias_state_success_primary),
-                    Some(false) => Some(p.alias_state_error_primary),
-                    None => None,
-                };
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .h(px(54.0))
-                    .pl(px(14.0))
-                    .pr(px(14.0))
-                    .rounded(px(16.0))
-                    .border_1()
-                    .border_color(p.alias_border_l3)
-                    .child(div().text_size(px(14.0)).child(row.name.clone()))
-                    .when(row.custom, |card| {
-                        card.child(
-                            div()
-                                .px(px(5.0))
-                                .rounded(px(4.0))
-                                .border(px(0.5))
-                                .border_color(p.alias_border_l4)
-                                .text_size(px(11.0))
-                                .line_height(px(16.0))
-                                .text_color(p.alias_label_secondary)
-                                .child(cx.t("settings.models", "customTag")),
-                        )
-                    })
-                    .when_some(dot, |card, color| {
-                        card.child(div().ml(px(2.0)).size(px(7.0)).rounded_full().bg(color))
-                    })
-                    .child(div().flex_1())
-                    .child(small_button(
-                        format!("provider-edit-{}", row.id).into(),
-                        cx.t("settings.models", "edit"),
-                    ))
-                    .when(row.custom, |card| {
-                        card.child(
-                            div()
-                                .id(SharedString::from(format!("provider-remove-{}", row.id)))
-                                .px(px(14.0))
-                                .text_size(px(12.0))
-                                .text_color(p.alias_state_error_primary)
-                                .cursor_pointer()
-                                .on_click(cx.listener(move |hero, _, window, cx| {
-                                    hero.remove_provider(index, window, cx)
-                                }))
-                                .child(cx.t("settings.models", "remove")),
-                        )
-                    })
-            }))
+            .children(
+                self.settings
+                    .providers
+                    .iter()
+                    .enumerate()
+                    .map(|(index, row)| {
+                        let dot = match row.configured {
+                            Some(true) => Some(p.alias_state_success_primary),
+                            Some(false) => Some(p.alias_state_error_primary),
+                            None => None,
+                        };
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .h(px(54.0))
+                            .pl(px(14.0))
+                            .pr(px(14.0))
+                            .rounded(px(16.0))
+                            .border_1()
+                            .border_color(p.alias_border_l3)
+                            .child(div().text_size(px(14.0)).child(row.name.clone()))
+                            .when(row.custom, |card| {
+                                card.child(
+                                    div()
+                                        .px(px(5.0))
+                                        .rounded(px(4.0))
+                                        .border(px(0.5))
+                                        .border_color(p.alias_border_l4)
+                                        .text_size(px(11.0))
+                                        .line_height(px(16.0))
+                                        .text_color(p.alias_label_secondary)
+                                        .child(cx.t("settings.models", "customTag")),
+                                )
+                            })
+                            .when_some(dot, |card, color| {
+                                card.child(div().ml(px(2.0)).size(px(7.0)).rounded_full().bg(color))
+                            })
+                            .child(div().flex_1())
+                            .child(small_button(
+                                format!("provider-edit-{}", row.id).into(),
+                                cx.t("settings.models", "edit"),
+                            ))
+                            .when(row.custom, |card| {
+                                card.child(
+                                    div()
+                                        .id(SharedString::from(format!(
+                                            "provider-remove-{}",
+                                            row.id
+                                        )))
+                                        .px(px(14.0))
+                                        .text_size(px(12.0))
+                                        .text_color(p.alias_state_error_primary)
+                                        .cursor_pointer()
+                                        .on_click(cx.listener(move |hero, _, window, cx| {
+                                            hero.remove_provider(index, window, cx)
+                                        }))
+                                        .child(cx.t("settings.models", "remove")),
+                                )
+                            })
+                    }),
+            )
             .child(
                 div()
                     .flex()
@@ -812,8 +845,16 @@ impl Hero {
         match kind {
             GeneralControlKind::PermissionSelector => vec![
                 choice("read-only", "settings.permission", "preset.readOnly"),
-                choice("workspace-write", "settings.permission", "preset.workspaceWrite"),
-                choice(FULL_ACCESS_PRESET, "settings.permission", "preset.fullAccess"),
+                choice(
+                    "workspace-write",
+                    "settings.permission",
+                    "preset.workspaceWrite",
+                ),
+                choice(
+                    FULL_ACCESS_PRESET,
+                    "settings.permission",
+                    "preset.fullAccess",
+                ),
             ],
             GeneralControlKind::LanguageSelector => LANGUAGE_OPTIONS
                 .iter()
@@ -961,50 +1002,58 @@ impl Hero {
                         .border_b(px(0.5))
                         .border_color(p.alias_border_l2)
                         .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
-                        .child(div().flex().gap(px(8.0)).children(
-                            [
-                                (GeneralTheme::Light, "light-outline", "appearance.light"),
-                                (GeneralTheme::Dark, "dark-outline", "appearance.dark"),
-                                (GeneralTheme::System, "followsystem-outline", "appearance.system"),
-                            ]
-                            .map(|(theme, glyph, key)| {
-                                let active = theme == selected;
-                                div()
-                                    .id(key)
-                                    .flex()
-                                    .flex_col()
-                                    .flex_1()
-                                    .items_center()
-                                    .justify_center()
-                                    .gap(px(6.0))
-                                    .h(px(84.0))
-                                    .rounded(px(16.0))
-                                    .border(px(if active { 1.0 } else { 0.5 }))
-                                    .border_color(if active {
-                                        p.alias_border_l4
-                                    } else {
-                                        p.alias_border_l3
-                                    })
-                                    .when(active, |cube| cube.bg(p.alias_interactive_bg_hover_solid))
-                                    .when(enabled, |cube| {
-                                        cube.cursor_pointer().on_click(cx.listener(
-                                            move |hero, _, window, cx| {
-                                                hero.general_intent(
-                                                    GeneralControlIntent::SelectTheme(theme),
-                                                    window,
-                                                    cx,
-                                                )
-                                            },
-                                        ))
-                                    })
-                                    .child(icon(glyph).size(16.0).color(p.alias_label_primary))
-                                    .child(
-                                        div()
-                                            .text_size(px(14.0))
-                                            .child(cx.t("settings.theme", key)),
-                                    )
-                            }),
-                        ))
+                        .child(
+                            div().flex().gap(px(8.0)).children(
+                                [
+                                    (GeneralTheme::Light, "light-outline", "appearance.light"),
+                                    (GeneralTheme::Dark, "dark-outline", "appearance.dark"),
+                                    (
+                                        GeneralTheme::System,
+                                        "followsystem-outline",
+                                        "appearance.system",
+                                    ),
+                                ]
+                                .map(|(theme, glyph, key)| {
+                                    let active = theme == selected;
+                                    div()
+                                        .id(key)
+                                        .flex()
+                                        .flex_col()
+                                        .flex_1()
+                                        .items_center()
+                                        .justify_center()
+                                        .gap(px(6.0))
+                                        .h(px(84.0))
+                                        .rounded(px(16.0))
+                                        .border(px(if active { 1.0 } else { 0.5 }))
+                                        .border_color(if active {
+                                            p.alias_border_l4
+                                        } else {
+                                            p.alias_border_l3
+                                        })
+                                        .when(active, |cube| {
+                                            cube.bg(p.alias_interactive_bg_hover_solid)
+                                        })
+                                        .when(enabled, |cube| {
+                                            cube.cursor_pointer().on_click(cx.listener(
+                                                move |hero, _, window, cx| {
+                                                    hero.general_intent(
+                                                        GeneralControlIntent::SelectTheme(theme),
+                                                        window,
+                                                        cx,
+                                                    )
+                                                },
+                                            ))
+                                        })
+                                        .child(icon(glyph).size(16.0).color(p.alias_label_primary))
+                                        .child(
+                                            div()
+                                                .text_size(px(14.0))
+                                                .child(cx.t("settings.theme", key)),
+                                        )
+                                }),
+                            ),
+                        )
                         .into_any_element(),
                 );
             }
@@ -1013,13 +1062,17 @@ impl Hero {
             | GeneralControlKind::SessionLogSwitch => {
                 let state = &self.settings.general;
                 let (checked, make): (bool, fn(bool) -> GeneralControlIntent) = match row.kind {
-                    GeneralControlKind::DeveloperToolsSwitch => {
-                        (state.developer_tools, GeneralControlIntent::SetDeveloperTools)
-                    }
+                    GeneralControlKind::DeveloperToolsSwitch => (
+                        state.developer_tools,
+                        GeneralControlIntent::SetDeveloperTools,
+                    ),
                     GeneralControlKind::ActionCardsSwitch => {
                         (state.action_cards, GeneralControlIntent::SetActionCards)
                     }
-                    _ => (state.session_log_upload, GeneralControlIntent::SetSessionLogUpload),
+                    _ => (
+                        state.session_log_upload,
+                        GeneralControlIntent::SetSessionLogUpload,
+                    ),
                 };
                 let hero = cx.weak_entity();
                 let change: SwitchChange = std::rc::Rc::new(move |next, window, cx| {
@@ -1055,15 +1108,12 @@ impl Hero {
                         cx.notify();
                     });
                 });
-                let mut anchor = div()
-                    .relative()
-                    .flex_none()
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|hero, event: &gpui::MouseDownEvent, _, _| {
-                            hero.settings.menu_at = Some(event.position);
-                        }),
-                    );
+                let mut anchor = div().relative().flex_none().on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|hero, event: &gpui::MouseDownEvent, _, _| {
+                        hero.settings.menu_at = Some(event.position);
+                    }),
+                );
                 anchor = if matches!(kind, GeneralControlKind::FontSize { .. }) {
                     anchor.child(
                         div()
@@ -1180,7 +1230,11 @@ impl Hero {
                     }))
                     .child(choice.label)
                     .when(selected, |row| {
-                        row.child(icon("check-outline").size(14.0).color(p.alias_label_primary))
+                        row.child(
+                            icon("check-outline")
+                                .size(14.0)
+                                .color(p.alias_label_primary),
+                        )
                     })
             }))
     }

@@ -234,6 +234,11 @@ try {
   await page.mouse.wheel(0, 640);
   await waitFor(() => JSON.parse(window.dshGpui.report()).transcriptScrollY < 0);
   const after = await report();
+  // The mock turn asks nothing, edits no files and sets no goal: every card counter that exists must be idle.
+  assert.equal(typeof after.cards, "object", "report() must expose the cards map");
+  for (const name of ["pendingQuestions", "feedbackOpen", "goalBar"]) {
+    assert.ok((after.cards[name] ?? 0) === 0, `card counter ${name} must be 0 after a plain turn`);
+  }
   const samples = [after];
   for (let turn = 2; turn <= turns; turn++) {
     const text = `Browser repetition ${turn}`;

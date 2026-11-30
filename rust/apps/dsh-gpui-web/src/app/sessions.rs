@@ -4,8 +4,8 @@ use dsh_ui_prelude::{
     Localize,
     locale::ns,
     navigation::{
-        NavigationEvent, NavigationList, NavigationMode, NavigationRow, SessionActivity, SessionCard,
-        SessionRow,
+        NavigationEvent, NavigationList, NavigationMode, NavigationRow, SessionActivity,
+        SessionCard, SessionRow,
     },
 };
 use gpui::{App, Context, Entity, SharedString, Window, prelude::*};
@@ -135,7 +135,10 @@ impl Sessions {
                     hero.open_session(Some(id.as_ref()), window, cx)
                 }
             }
-            NavigationEvent::SetExpanded { workspace, expanded } => {
+            NavigationEvent::SetExpanded {
+                workspace,
+                expanded,
+            } => {
                 if *expanded {
                     hero.sessions.collapsed.remove(workspace);
                 } else {
@@ -157,7 +160,10 @@ impl Sessions {
             NavigationEvent::SetPinned { session, pinned } => {
                 hero.set_pinned(session.to_string(), *pinned, window, cx);
             }
-            NavigationEvent::WorkspaceMenu { workspace, position } => {
+            NavigationEvent::WorkspaceMenu {
+                workspace,
+                position,
+            } => {
                 hero.sessions.workspace_menu = Some((workspace.clone(), *position));
                 cx.notify();
             }
@@ -295,7 +301,11 @@ impl Hero {
                         }),
                         status: Some(cx.t(
                             ns::WORKSPACE,
-                            if row.running { "status.running" } else { "status.idle" },
+                            if row.running {
+                                "status.running"
+                            } else {
+                                "status.idle"
+                            },
                         )),
                     }),
                     ..SessionRow::default()
@@ -303,7 +313,8 @@ impl Hero {
             }
         };
         let view = self.sessions.view;
-        let archived = |row: &SessionSummary| self.sessions.archived.contains(row.session_id.as_ref());
+        let archived =
+            |row: &SessionSummary| self.sessions.archived.contains(row.session_id.as_ref());
         let visible = |row: &&SessionSummary| match view.archived_filter {
             ArchiveFilter::Hide => !archived(row),
             ArchiveFilter::All => true,
@@ -370,8 +381,10 @@ impl Hero {
                     .filter(|workspace| parent[workspace.workspace_id.as_str()] == of)
                     .collect()
             };
-            let mut stack: Vec<(&super::Workspace, usize)> =
-                children(None).into_iter().map(|workspace| (workspace, 0)).collect();
+            let mut stack: Vec<(&super::Workspace, usize)> = children(None)
+                .into_iter()
+                .map(|workspace| (workspace, 0))
+                .collect();
             stack.reverse();
             // Depth of the shallowest collapsed group whose subtree is hidden.
             let mut hidden_below: Option<usize> = None;
@@ -404,7 +417,9 @@ impl Hero {
                     card: Some(SessionCard {
                         path: Some(workspace.path.clone().into()),
                         age: created_label(&workspace.created_at).map(|time| {
-                            cx.t(ns::WORKSPACE, "hover.created").replace("{time}", &time).into()
+                            cx.t(ns::WORKSPACE, "hover.created")
+                                .replace("{time}", &time)
+                                .into()
                         }),
                         status: None,
                     }),

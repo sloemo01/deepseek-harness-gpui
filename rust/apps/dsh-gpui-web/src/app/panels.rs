@@ -8,8 +8,8 @@ use dsh_ui_prelude::{
     ActiveTheme, Localize, components::truncated, icon, metrics::radius, panel::PanelState,
 };
 use gpui::{
-    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled,
-    Window, div, prelude::*, px,
+    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
+    div, prelude::*, px,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -71,7 +71,40 @@ struct Preview {
 enum Tab {
     Start,
     Files,
-    File { path: String, name: SharedString },
+    File {
+        path: String,
+        name: SharedString,
+    },
+    /// A plan under review, shown in full.
+    Plan {
+        text: SharedString,
+    },
+    /// One changed file's turn diff, from `workspaceChanges/diff`.
+    Diff {
+        seq: i64,
+        index: usize,
+        name: SharedString,
+    },
+}
+
+#[derive(Deserialize)]
+struct DiffHunk {
+    lines: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct DiffReply {
+    kind: String,
+    #[serde(default)]
+    hunks: Vec<DiffHunk>,
+}
+
+struct DiffView {
+    seq: i64,
+    index: usize,
+    /// Diff lines with their leading `+`, `-` or space marker, hunks separated by an empty line.
+    lines: Vec<SharedString>,
+    note: Option<&'static str>,
 }
 
 #[derive(Default)]
@@ -84,6 +117,7 @@ pub(super) struct Panels {
     tree_loaded: bool,
     listing_truncated: bool,
     preview: Option<Preview>,
+    diff: Option<DiffView>,
     wrap: bool,
     pending: bool,
     failed: bool,
@@ -110,7 +144,9 @@ impl Panels {
     fn publish(&self) {
         crate::diagnostics::set_panel_data(
             self.tree.len(),
-            self.preview.as_ref().map_or(0, |preview| preview.text.len()),
+            self.preview
+                .as_ref()
+                .map_or(0, |preview| preview.text.len()),
         );
     }
 }
@@ -118,7 +154,14 @@ impl Panels {
 /// Oracle three-column solve: the right bar takes 45% of the viewport while
 /// the center keeps its minimum.
 pub(super) fn right_width(viewport: f32, sidebar: f32) -> f32 {
-    compute_columns(viewport, sidebar, viewport * RIGHTBAR_DEFAULT_RATIO, sidebar, false).rightbar
+    compute_columns(
+        viewport,
+        sidebar,
+        viewport * RIGHTBAR_DEFAULT_RATIO,
+        sidebar,
+        false,
+    )
+    .rightbar
 }
 
 impl Hero {
@@ -166,12 +209,125 @@ impl Hero {
         cx.notify();
     }
 
+    /// Open the right sidebar on a diff tab for one file of a turn's changes.
+    pub(super) fn open_changes_diff(
+        &mut self,
+        seq: i64,
+        index: usize,
+        name: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(session_id) = self.turn.session.clone() else {
+            return;
+        };
+        if !self.panels.open {
+            self.panels.open = true;
+            self.panels.tabs = vec![Tab::Start];
+            self.panels.active = 0;
+        }
+        let tab = Tab::Diff { seq, index, name };
+        if let Some(ix) = self
+            .panels
+            .tabs
+            .iter()
+            .position(|existing| *existing == tab)
+        {
+            self.panels.active = ix;
+        } else if let Some(Tab::Start) = self.panels.active_tab() {
+            self.panels.tabs[self.panels.active] = tab;
+        } else {
+            self.panels.tabs.push(tab);
+            self.panels.active = self.panels.tabs.len() - 1;
+        }
+        self.panels.diff = None;
+        self.sync_right_width(window);
+        self.sync_composer(window, cx);
+        let generation = self.panels.generation;
+        cx.notify();
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = transport::unary::<DiffReply>(
+                "workspaceChanges/diff",
+                json!({"sessionId": session_id, "seq": seq, "index": index}),
+            )
+            .await;
+            let _ = owner.update(cx, |hero, cx| {
+                if hero.panels.generation != generation {
+                    return;
+                }
+                match result {
+                    Ok(reply) => {
+                        let note = match reply.kind.as_str() {
+                            "binary" => Some("changes.binary"),
+                            "oversized" => Some("changes.oversized"),
+                            _ => None,
+                        };
+                        let mut lines = Vec::new();
+                        for (ix, hunk) in reply.hunks.into_iter().enumerate() {
+                            if ix > 0 {
+                                lines.push(SharedString::default());
+                            }
+                            lines.extend(hunk.lines.into_iter().take(2000).map(SharedString::from));
+                        }
+                        hero.panels.diff = Some(DiffView {
+                            seq,
+                            index,
+                            lines,
+                            note,
+                        });
+                    }
+                    Err(error) => {
+                        log::warn!("{error}");
+                        hero.panels.failed = true;
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Open the right sidebar on the full text of a plan under review.
+    pub(super) fn open_plan_tab(
+        &mut self,
+        text: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.panels.open {
+            self.panels.open = true;
+            self.panels.tabs = vec![Tab::Start];
+            self.panels.active = 0;
+        }
+        let tab = Tab::Plan { text };
+        if let Some(ix) = self
+            .panels
+            .tabs
+            .iter()
+            .position(|existing| *existing == tab)
+        {
+            self.panels.active = ix;
+        } else if let Some(Tab::Start) = self.panels.active_tab() {
+            self.panels.tabs[self.panels.active] = tab;
+        } else {
+            self.panels.tabs.push(tab);
+            self.panels.active = self.panels.tabs.len() - 1;
+        }
+        self.sync_right_width(window);
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
     fn close_tab(&mut self, ix: usize, cx: &mut Context<Self>) {
         if ix >= self.panels.tabs.len() {
             return;
         }
         if let Tab::File { path, .. } = &self.panels.tabs[ix]
-            && self.panels.preview.as_ref().is_some_and(|preview| &preview.path == path)
+            && self
+                .panels
+                .preview
+                .as_ref()
+                .is_some_and(|preview| &preview.path == path)
         {
             self.panels.preview = None;
         }
@@ -187,7 +343,11 @@ impl Hero {
     fn activate_tab(&mut self, ix: usize, window: &Window, cx: &mut Context<Self>) {
         self.panels.active = ix;
         if let Some(Tab::File { path, .. }) = self.panels.tabs.get(ix).cloned()
-            && self.panels.preview.as_ref().is_none_or(|preview| preview.path != path)
+            && self
+                .panels
+                .preview
+                .as_ref()
+                .is_none_or(|preview| preview.path != path)
         {
             self.preview_file(path, window, cx);
         }
@@ -294,12 +454,23 @@ impl Hero {
         cx.notify();
     }
 
-    fn open_file_tab(&mut self, path: String, name: SharedString, window: &Window, cx: &mut Context<Self>) {
+    fn open_file_tab(
+        &mut self,
+        path: String,
+        name: SharedString,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let tab = Tab::File {
             path: path.clone(),
             name,
         };
-        if let Some(ix) = self.panels.tabs.iter().position(|existing| *existing == tab) {
+        if let Some(ix) = self
+            .panels
+            .tabs
+            .iter()
+            .position(|existing| *existing == tab)
+        {
             self.panels.active = ix;
         } else {
             self.panels.tabs.push(tab);
@@ -362,7 +533,11 @@ impl Hero {
     }
 
     /// The docked column; `None` while closed or without a session.
-    pub(super) fn right_sidebar(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn right_sidebar(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         if !self.panels.open || self.turn.session.is_none() {
             return None;
         }
@@ -379,6 +554,19 @@ impl Hero {
         let body = match self.panels.active_tab().cloned() {
             Some(Tab::Files) => self.files_body(cx).into_any_element(),
             Some(Tab::File { path, .. }) => self.file_body(&path, cx).into_any_element(),
+            Some(Tab::Plan { text }) => div()
+                .id("plan-full")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .p(px(16.0))
+                .text_size(px(14.0))
+                .line_height(px(24.0))
+                .child(super::md::render(&text, cx))
+                .into_any_element(),
+            Some(Tab::Diff { seq, index, name }) => {
+                self.diff_body(seq, index, &name, cx).into_any_element()
+            }
             _ => self.start_body(cx).into_any_element(),
         };
         Some(
@@ -439,6 +627,20 @@ impl Hero {
                     guide_artwork("guide-files", 16.0).into_any_element(),
                     cx.t("sidebarFiles", "type.label"),
                 ),
+                Tab::Plan { .. } => (
+                    icon("compass-outline")
+                        .size(16.0)
+                        .color(p.alias_label_tertiary)
+                        .into_any_element(),
+                    cx.t("plan", "preview.title"),
+                ),
+                Tab::Diff { name, .. } => (
+                    FileTypeIcon::path(name.to_string())
+                        .size(16.0)
+                        .render(cx)
+                        .into_any_element(),
+                    name.clone(),
+                ),
                 Tab::File { name, .. } => (
                     FileTypeIcon::path(name.to_string())
                         .size(16.0)
@@ -485,17 +687,23 @@ impl Hero {
                                     cx.stop_propagation();
                                     hero.close_tab(ix, cx);
                                 }))
-                                .child(icon("close-outline").size(14.0).color(p.alias_label_tertiary)),
+                                .child(
+                                    icon("close-outline")
+                                        .size(14.0)
+                                        .color(p.alias_label_tertiary),
+                                ),
                         )
                     }),
             );
         }
         strip
-            .child(tool("right-new-tab", "plus-outline").on_click(cx.listener(|hero, _, _, cx| {
-                hero.panels.tabs.push(Tab::Start);
-                hero.panels.active = hero.panels.tabs.len() - 1;
-                cx.notify();
-            })))
+            .child(
+                tool("right-new-tab", "plus-outline").on_click(cx.listener(|hero, _, _, cx| {
+                    hero.panels.tabs.push(Tab::Start);
+                    hero.panels.active = hero.panels.tabs.len() - 1;
+                    cx.notify();
+                })),
+            )
             .child(div().flex_1())
             .child(tool("right-split", "compare-split-outline").opacity(0.4))
             .child(
@@ -583,9 +791,11 @@ impl Hero {
             .px(px(24.0))
             .py(px(14.0))
             .child(
-                div()
-                    .mb(px(16.0))
-                    .child(icon("compass-outline").size(56.0).color(p.specific_guide_hero)),
+                div().mb(px(16.0)).child(
+                    icon("compass-outline")
+                        .size(56.0)
+                        .color(p.specific_guide_hero),
+                ),
             )
             .child(
                 card("guide-files")
@@ -598,12 +808,18 @@ impl Hero {
             )
             .child(
                 card("guide-terminal")
-                    .child(seat(guide_artwork("guide-terminal", 26.0).into_any_element()))
+                    .child(seat(
+                        guide_artwork("guide-terminal", 26.0).into_any_element(),
+                    ))
                     .child(text(
                         cx.t("sidebarTerminal", "new"),
                         Some(cx.t("sidebarTerminal", "description")),
                     ))
-                    .child(icon("chevron-down-outline").size(14.0).color(p.alias_label_tertiary)),
+                    .child(
+                        icon("chevron-down-outline")
+                            .size(14.0)
+                            .color(p.alias_label_tertiary),
+                    ),
             )
             .child(
                 card("guide-more")
@@ -637,7 +853,12 @@ impl Hero {
             .child(div().text_color(p.alias_label_primary).child(name))
     }
 
-    fn tool_header(&self, path: &str, tools: Vec<(&'static str, &'static str)>, cx: &App) -> impl IntoElement {
+    fn tool_header(
+        &self,
+        path: &str,
+        tools: Vec<(&'static str, &'static str)>,
+        cx: &App,
+    ) -> impl IntoElement {
         let p = cx.theme().palette;
         let hover = p.alias_interactive_bg_hover;
         div()
@@ -675,7 +896,10 @@ impl Hero {
             .min_h_0()
             .child(self.tool_header(
                 "",
-                vec![("files-reload", "refresh-outline"), ("files-search", "search-outline")],
+                vec![
+                    ("files-reload", "refresh-outline"),
+                    ("files-search", "search-outline"),
+                ],
                 cx,
             ))
             .child(
@@ -703,7 +927,9 @@ impl Hero {
                         tree.child(cx.t("common", "load.failed"))
                     })
                     .when(
-                        self.panels.tree.is_empty() && self.panels.tree_loaded && !self.panels.pending,
+                        self.panels.tree.is_empty()
+                            && self.panels.tree_loaded
+                            && !self.panels.pending,
                         |tree| {
                             tree.child(
                                 PanelState::Empty {
@@ -720,11 +946,18 @@ impl Hero {
                         let kind = row.kind;
                         let expanded = row.expanded;
                         let glyph: AnyElement = match kind {
-                            EntryKind::Directory => icon(if expanded { "folder-open" } else { "folder-close" })
+                            EntryKind::Directory => icon(if expanded {
+                                "folder-open"
+                            } else {
+                                "folder-close"
+                            })
+                            .size(16.0)
+                            .color(p.alias_label_tertiary)
+                            .into_any_element(),
+                            _ => FileTypeIcon::path(name.to_string())
                                 .size(16.0)
-                                .color(p.alias_label_tertiary)
+                                .render(cx)
                                 .into_any_element(),
-                            _ => FileTypeIcon::path(name.to_string()).size(16.0).render(cx).into_any_element(),
                         };
                         div()
                             .id(SharedString::from(format!("file-row-{}", row.path)))
@@ -760,6 +993,78 @@ impl Hero {
             )
     }
 
+    fn diff_body(
+        &self,
+        seq: i64,
+        index: usize,
+        name: &str,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let code = cx.theme().typography.code_family.clone();
+        let diff = self
+            .panels
+            .diff
+            .as_ref()
+            .filter(|diff| diff.seq == seq && diff.index == index);
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .child(self.tool_header(name, Vec::new(), cx))
+            .child(
+                div()
+                    .id("diff-preview")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .pt(px(8.0))
+                    .font_family(code)
+                    .text_size(px(11.0))
+                    .line_height(px(19.0))
+                    .text_color(p.alias_label_primary)
+                    .when_some(diff, |body, diff| {
+                        body.children(diff.note.map(|key| {
+                            div()
+                                .px(px(16.0))
+                                .text_color(p.alias_label_tertiary)
+                                .child(cx.t("deliverables", key))
+                        }))
+                        .children(diff.lines.iter().map(|line| {
+                            let (bg, color) = match line.chars().next() {
+                                Some('+') => (
+                                    Some(p.alias_file_diff_added_bg),
+                                    p.alias_file_diff_added_marker,
+                                ),
+                                Some('-') => (
+                                    Some(p.alias_file_diff_deleted_bg),
+                                    p.alias_file_diff_deleted_marker,
+                                ),
+                                _ => (None, p.alias_label_primary),
+                            };
+                            div()
+                                .px(px(16.0))
+                                .min_h(px(19.0))
+                                .text_color(color)
+                                .when_some(bg, |row, bg| row.bg(bg))
+                                .child(line.clone())
+                        }))
+                    })
+                    .when(diff.is_none(), |body| {
+                        body.child(
+                            PanelState::Loading {
+                                message: Some(cx.t("sidebarFiles", "loading")),
+                                rows: 1,
+                            }
+                            .render(None, cx),
+                        )
+                    }),
+            )
+    }
+
     fn file_body(&self, path: &str, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let code = cx.theme().typography.code_family.clone();
@@ -776,7 +1081,14 @@ impl Hero {
             .child(self.tool_header(
                 path,
                 vec![
-                    ("file-wrap", if self.panels.wrap { "wrap-fill" } else { "nowrap-fill" }),
+                    (
+                        "file-wrap",
+                        if self.panels.wrap {
+                            "wrap-fill"
+                        } else {
+                            "nowrap-fill"
+                        },
+                    ),
                     ("file-reload", "refresh-outline"),
                     ("file-tree", "workspace-tree-outline"),
                 ],
@@ -795,15 +1107,16 @@ impl Hero {
                     .line_height(px(19.0))
                     .text_color(p.alias_label_primary)
                     .when_some(preview, |body, preview| {
-                        body.child(preview.text.clone()).when(preview.truncated, |body| {
-                            body.child(
-                                div()
-                                    .pt(px(8.0))
-                                    .font_weight(FontWeight::NORMAL)
-                                    .text_color(p.alias_label_tertiary)
-                                    .child(cx.t("sidebarFiles", "truncated")),
-                            )
-                        })
+                        body.child(preview.text.clone())
+                            .when(preview.truncated, |body| {
+                                body.child(
+                                    div()
+                                        .pt(px(8.0))
+                                        .font_weight(FontWeight::NORMAL)
+                                        .text_color(p.alias_label_tertiary)
+                                        .child(cx.t("sidebarFiles", "truncated")),
+                                )
+                            })
                     })
                     .when(preview.is_none() && self.panels.pending, |body| {
                         body.child(
@@ -819,7 +1132,10 @@ impl Hero {
 }
 
 fn guide_artwork(glyph: &'static str, size: f32) -> gpui::Img {
-    gpui::img(dsh_ui_prelude::icons::icon_asset_path(glyph, Default::default()))
-        .size(px(size))
-        .flex_none()
+    gpui::img(dsh_ui_prelude::icons::icon_asset_path(
+        glyph,
+        Default::default(),
+    ))
+    .size(px(size))
+    .flex_none()
 }

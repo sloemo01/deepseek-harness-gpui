@@ -30,20 +30,23 @@ use crate::transport::{self, Mux};
 
 mod activity;
 mod add_workspace;
-mod motion;
-mod header_menus;
 mod approval;
+mod cards;
 mod chat;
-mod fish;
-mod md;
 mod composer;
+mod dock;
+mod feedback;
+mod fish;
+mod header_menus;
+mod md;
+mod motion;
 mod panels;
 mod presets_section;
-mod sessions;
 mod session_menu;
+mod sessions;
+mod settings;
 mod shell;
 mod shell_keys;
-mod settings;
 mod sidebar_view;
 mod toast;
 mod trajectory;
@@ -137,6 +140,9 @@ struct Hero {
     more_open: bool,
     presets_section: presets_section::PresetsSection,
     approvals: approval::Approvals,
+    questions: cards::Questions,
+    dock: dock::Dock,
+    feedback: Option<feedback::FeedbackDialog>,
     trigger: trigger::Trigger,
     directory: Entity<dsh_client_ui_directory_picker_browse::units::u145b::DirectoryDialog>,
     adding_workspace: bool,
@@ -344,6 +350,9 @@ impl Hero {
             more_open: false,
             presets_section: presets_section::PresetsSection::default(),
             approvals: approval::Approvals::default(),
+            questions: cards::Questions::default(),
+            dock: dock::Dock::default(),
+            feedback: None,
             trigger: trigger::Trigger::new(cx),
             directory,
             adding_workspace: false,
@@ -613,12 +622,7 @@ impl Render for Hero {
         };
         self.sync_right_width(window);
         let right = self.right_sidebar(window, cx);
-        let main = div()
-            .relative()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .child(body);
+        let main = div().relative().flex_1().min_w_0().h_full().child(body);
         div()
             .relative()
             .flex()
@@ -632,12 +636,16 @@ impl Render for Hero {
             .children(self.workspace_row_menu(cx))
             .children(self.add_workspace_dialog(cx))
             .children(self.header_popover(window, cx))
+            .children(self.feedback_dialog(window, cx))
             .children(self.toast_overlay(cx))
             .when(self.settings.open, |shell| {
                 shell.child(
                     gpui::deferred(motion::modal_enter(
                         "settings-motion",
-                        div().absolute().inset_0().child(self.settings_modal(window, cx)),
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .child(self.settings_modal(window, cx)),
                     ))
                     .with_priority(2),
                 )
