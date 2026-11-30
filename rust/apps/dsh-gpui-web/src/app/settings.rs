@@ -98,6 +98,8 @@ pub(super) struct Settings {
     pub(super) namespaces: Vec<Value>,
     /// The main area shows the Plugins page instead of the conversation.
     pub(super) plugins_page: bool,
+    /// `settings/openSettingsDocument` failed; the header shows the error.
+    pub(super) open_failed: bool,
     /// The Plugins page surface, created when the page first opens.
     pub(super) plugins: Option<gpui::Entity<super::settings_plugins::PluginManagerSurface>>,
 }
@@ -134,6 +136,7 @@ impl Settings {
             pi_ai: Value::Null,
             namespaces: Vec::new(),
             plugins_page: false,
+            open_failed: false,
             plugins: None,
         }
     }
@@ -408,6 +411,22 @@ impl Hero {
         self.close_settings(window, cx);
     }
 
+    fn open_settings_document(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.settings.open_failed = false;
+        cx.spawn_in(window, async move |owner, cx| {
+            let result =
+                transport::unary::<Value>("settings/openSettingsDocument", json!({})).await;
+            let _ = owner.update_in(cx, |hero, _, cx| {
+                if let Err(error) = result {
+                    log::warn!("{error}");
+                    hero.settings.open_failed = true;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings.open = false;
         self.settings.menu = None;
@@ -478,36 +497,65 @@ impl Hero {
                         div()
                             .flex()
                             .flex_none()
-                            .items_center()
-                            .gap(px(12.0))
-                            .h(px(62.0))
-                            .pt(px(6.0))
-                            .pl(px(24.0))
-                            .pr(px(20.0))
+                            .h(px(54.0))
                             .child(
                                 div()
                                     .flex_1()
-                                    .text_size(px(18.0))
-                                    .line_height(px(28.0))
+                                    .min_w_0()
+                                    .pt(px(22.0))
+                                    .pr(px(12.0))
+                                    .pb(px(8.0))
+                                    .pl(px(24.0))
+                                    .text_size(px(16.0))
+                                    .line_height(px(24.0))
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(cx.t("settings", "title")),
                             )
                             .child(
                                 div()
                                     .flex()
-                                    .items_center()
-                                    .h(px(28.0))
-                                    .px(px(10.0))
-                                    .rounded(px(8.0))
-                                    .border(px(0.5))
-                                    .border_color(p.alias_border_l3)
-                                    .text_size(px(13.0))
-                                    .child(cx.t("settings", "openDocument")),
-                            )
-                            .child(
-                                icon_button("close-settings", "close-outline", 16.0, cx).on_click(
-                                    cx.listener(|hero, _, window, cx| hero.close_settings(window, cx)),
-                                ),
+                                    .items_start()
+                                    .gap(px(8.0))
+                                    .pt(px(20.0))
+                                    .pr(px(14.0))
+                                    .pb(px(8.0))
+                                    .pl(px(10.0))
+                                    .when(self.settings.open_failed, |row| {
+                                        row.child(
+                                            div()
+                                                .h(px(28.0))
+                                                .flex()
+                                                .items_center()
+                                                .text_size(px(12.0))
+                                                .text_color(p.alias_state_error_primary)
+                                                .child("Could not open configuration file"),
+                                        )
+                                    })
+                                    .child(
+                                        div()
+                                            .id("open-settings-document")
+                                            .flex()
+                                            .items_center()
+                                            .h(px(28.0))
+                                            .px(px(10.0))
+                                            .rounded(px(8.0))
+                                            .border(px(0.5))
+                                            .border_color(p.alias_border_l3)
+                                            .cursor_pointer()
+                                            .text_size(px(12.0))
+                                            .line_height(px(18.0))
+                                            .on_click(cx.listener(|hero, _, window, cx| {
+                                                hero.open_settings_document(window, cx)
+                                            }))
+                                            .child(cx.t("settings", "openDocument")),
+                                    )
+                                    .child(
+                                        icon_button("close-settings", "close-outline", 14.0, cx)
+                                            .size(px(28.0))
+                                            .on_click(cx.listener(|hero, _, window, cx| {
+                                                hero.close_settings(window, cx)
+                                            })),
+                                    ),
                             ),
                     )
                     .child(
@@ -522,7 +570,7 @@ impl Hero {
                                     .flex_1()
                                     .min_w_0()
                                     .overflow_y_scroll()
-                                    .pl(px(36.0))
+                                    .pl(px(CONTENT_INSET))
                                     .pr(px(CONTENT_INSET))
                                     .pb(px(24.0))
                                     .child(body),
@@ -576,21 +624,23 @@ impl Hero {
             .flex()
             .flex_col()
             .flex_none()
-            .gap(px(0.0))
-            .w(px(200.0))
-            .pl(px(12.0))
+            .gap(px(4.0))
+            .w(px(212.0))
+            .pt(px(10.0))
+            .px(px(12.0))
             .children(Section::ALL.into_iter().map(|section| {
                 let active = self.settings.section == section;
                 div()
                     .id(SharedString::from(format!("settings-nav-{}", section as u8)))
                     .flex()
                     .items_center()
-                    .gap(px(10.0))
-                    .h(px(44.0))
-                    .px(px(12.0))
+                    .gap(px(8.0))
+                    .h(px(40.0))
+                    .pl(px(12.0))
                     .rounded(px(10.0))
                     .cursor_pointer()
-                    .text_size(px(15.0))
+                    .text_size(px(14.0))
+                    .line_height(px(22.0))
                     .when(active, |row| row.bg(p.alias_interactive_bg_hover_solid))
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                     .on_click(cx.listener(move |hero, _, window, cx| {
