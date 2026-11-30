@@ -55,5 +55,5 @@ stacksafe = "0.1.4"
 uuid = { workspace = true, features = ["js"] }
 wasm-bindgen = { workspace = true }
 wasm-bindgen-futures = { workspace = true }
-web-sys = { workspace = true, features = ["CloseEvent", "console", "Event", "Headers", "Location", "MessageEvent", "Request", "RequestCredentials", "RequestInit", "RequestMode", "Response", "WebSocket", "Window"] }
+web-sys = { workspace = true, features = ["CloseEvent", "console", "Event", "Headers", "Location", "MessageEvent", "Request", "RequestCredentials", "RequestInit", "RequestMode", "Response", "Storage", "WebSocket", "Window"] }
 woff2-patched = "0.4"

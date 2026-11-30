@@ -39,6 +39,7 @@ mod sessions;
 mod session_menu;
 mod shell;
 mod settings;
+mod sidebar_view;
 mod trigger;
 
 use self::{composer::Turn, panels::Panels, sessions::Sessions, settings::Settings};
@@ -594,6 +595,7 @@ impl Render for Hero {
             .children(right)
             .children(self.session_menu(cx))
             .children(self.rename_dialog(cx))
+            .children(self.view_menu(cx))
             .when(self.settings.open, |shell| {
                 shell.child(gpui::deferred(self.settings_modal(window, cx)).with_priority(2))
             })

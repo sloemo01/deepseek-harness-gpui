@@ -13,6 +13,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::Hero;
+use super::sidebar_view::{ArchiveFilter, GroupBy, OrderBy, ViewOptions};
 use crate::transport;
 
 const MAX_SESSIONS: usize = 128;
@@ -63,6 +64,9 @@ pub(super) struct Sessions {
     /// Host reading state from `sessionStatus/follow`, by session.
     pub(super) reads: std::collections::HashMap<String, ReadState>,
     pub(super) rename: Option<super::session_menu::RenameDialog>,
+    pub(super) view: ViewOptions,
+    pub(super) view_menu: bool,
+    pub(super) search: Option<super::sidebar_view::SessionSearch>,
 }
 
 /// One `sessionStatus/follow` item.
@@ -101,7 +105,9 @@ impl Sessions {
             list
         });
         cx.subscribe_in(&list, window, |hero, _, event, window, cx| match event {
-            NavigationEvent::OpenSession(id) => hero.open_session(Some(id.as_ref()), window, cx),
+            NavigationEvent::OpenSession(id) | NavigationEvent::ArchivedSessionRequested(id) => {
+                hero.open_session(Some(id.as_ref()), window, cx)
+            }
             NavigationEvent::SetExpanded { workspace, expanded } => {
                 if *expanded {
                     hero.sessions.collapsed.remove(workspace);
@@ -135,6 +141,9 @@ impl Sessions {
             menu: None,
             reads: Default::default(),
             rename: None,
+            view: ViewOptions::load(),
+            view_menu: false,
+            search: None,
         }
     }
 }
@@ -252,48 +261,137 @@ impl Hero {
                 },
             }
         };
+        let view = self.sessions.view;
+        let archived = |row: &SessionSummary| self.sessions.archived.contains(row.session_id.as_ref());
+        let visible = |row: &&SessionSummary| match view.archived_filter {
+            ArchiveFilter::Hide => !archived(row),
+            ArchiveFilter::All => true,
+            ArchiveFilter::Only => archived(row),
+        };
+        // Pinned sessions lead; the Host list is already newest first.
+        let pinned_first = |members: &mut Vec<&SessionSummary>| {
+            members.sort_by_key(|row| !self.sessions.pinned.contains(row.session_id.as_ref()));
+        };
         let mut rows = Vec::new();
         let mut sessions = 0;
-        for workspace in &self.workspaces {
-            let mut members: Vec<_> = self
+        if view.group_by == GroupBy::Flat {
+            let mut members: Vec<_> = self.sessions.items.iter().filter(visible).collect();
+            pinned_first(&mut members);
+            sessions = members.len();
+            rows.extend(members.into_iter().map(|row| {
+                let mut nav = session_row(row, 0, cx);
+                if let NavigationRow::Session { row: nav_row, .. } = &mut nav {
+                    nav_row.archived = archived(row);
+                }
+                nav
+            }));
+        } else {
+            let latest = |path: &str| {
+                self.sessions
+                    .items
+                    .iter()
+                    .filter(|row| row.cwd.as_deref() == Some(path))
+                    .map(|row| row.updated_at)
+                    .max()
+                    .unwrap_or(0)
+            };
+            let mut order: Vec<&super::Workspace> = self.workspaces.iter().collect();
+            if view.order_by == OrderBy::Updated {
+                order.sort_by_key(|workspace| std::cmp::Reverse(latest(&workspace.path)));
+            }
+            // Tree mode nests a workspace under the deepest other workspace
+            // whose path contains it; other modes keep every group at the root.
+            let parent: std::collections::HashMap<&str, Option<&str>> = order
+                .iter()
+                .map(|workspace| {
+                    let parent = (view.group_by == GroupBy::Tree)
+                        .then(|| {
+                            self.workspaces
+                                .iter()
+                                .filter(|other| {
+                                    other.workspace_id != workspace.workspace_id
+                                        && workspace
+                                            .path
+                                            .strip_prefix(other.path.as_str())
+                                            .is_some_and(|rest| rest.starts_with('/'))
+                                })
+                                .max_by_key(|other| other.path.len())
+                                .map(|other| other.workspace_id.as_str())
+                        })
+                        .flatten();
+                    (workspace.workspace_id.as_str(), parent)
+                })
+                .collect();
+            let children = |of: Option<&str>| -> Vec<&super::Workspace> {
+                order
+                    .iter()
+                    .copied()
+                    .filter(|workspace| parent[workspace.workspace_id.as_str()] == of)
+                    .collect()
+            };
+            let mut stack: Vec<(&super::Workspace, usize)> =
+                children(None).into_iter().map(|workspace| (workspace, 0)).collect();
+            stack.reverse();
+            // Depth of the shallowest collapsed group whose subtree is hidden.
+            let mut hidden_below: Option<usize> = None;
+            while let Some((workspace, depth)) = stack.pop() {
+                let mut kids: Vec<_> = children(Some(workspace.workspace_id.as_str()))
+                    .into_iter()
+                    .map(|kid| (kid, depth + 1))
+                    .collect();
+                kids.reverse();
+                stack.extend(kids);
+                if hidden_below.is_some_and(|limit| depth > limit) {
+                    continue;
+                }
+                hidden_below = None;
+                let mut members: Vec<_> = self
+                    .sessions
+                    .items
+                    .iter()
+                    .filter(visible)
+                    .filter(|row| row.cwd.as_deref() == Some(workspace.path.as_str()))
+                    .collect();
+                pinned_first(&mut members);
+                let id: SharedString = workspace.workspace_id.clone().into();
+                let expanded = !self.sessions.collapsed.contains(&id);
+                rows.push(NavigationRow::WorkspaceGroup {
+                    id: id.clone(),
+                    title: workspace.display_title(&localized_default).into(),
+                    depth,
+                    expanded,
+                    contains_current: members
+                        .iter()
+                        .any(|row| self.turn.session.as_deref() == Some(row.session_id.as_ref())),
+                });
+                if !expanded {
+                    hidden_below = Some(depth);
+                    continue;
+                }
+                sessions += members.len();
+                rows.extend(members.into_iter().map(|row| {
+                    let mut nav = session_row(row, depth + 1, cx);
+                    if let NavigationRow::Session { row: nav_row, .. } = &mut nav {
+                        nav_row.archived = archived(row);
+                    }
+                    nav
+                }));
+            }
+            let loose: Vec<_> = self
                 .sessions
                 .items
                 .iter()
-                .filter(|row| !self.sessions.archived.contains(row.session_id.as_ref()))
-                .filter(|row| row.cwd.as_deref() == Some(workspace.path.as_str()))
+                .filter(visible)
+                .filter(|row| {
+                    !self
+                        .workspaces
+                        .iter()
+                        .any(|workspace| row.cwd.as_deref() == Some(workspace.path.as_str()))
+                })
                 .collect();
-            // Pinned sessions lead their group; the sort is stable.
-            members.sort_by_key(|row| !self.sessions.pinned.contains(row.session_id.as_ref()));
-            let id: SharedString = workspace.workspace_id.clone().into();
-            let expanded = !self.sessions.collapsed.contains(&id);
-            rows.push(NavigationRow::WorkspaceGroup {
-                id: id.clone(),
-                title: workspace.display_title(&localized_default).into(),
-                depth: 0,
-                expanded,
-                contains_current: members
-                    .iter()
-                    .any(|row| self.turn.session.as_deref() == Some(row.session_id.as_ref())),
-            });
-            if expanded {
-                sessions += members.len();
-                rows.extend(members.into_iter().map(|row| session_row(row, 1, cx)));
-            }
+            sessions += loose.len();
+            rows.extend(loose.into_iter().map(|row| session_row(row, 0, cx)));
         }
-        let loose: Vec<_> = self
-            .sessions
-            .items
-            .iter()
-            .filter(|row| !self.sessions.archived.contains(row.session_id.as_ref()))
-            .filter(|row| {
-                !self
-                    .workspaces
-                    .iter()
-                    .any(|workspace| row.cwd.as_deref() == Some(workspace.path.as_str()))
-            })
-            .collect();
-        sessions += loose.len();
-        rows.extend(loose.into_iter().map(|row| session_row(row, 0, cx)));
         crate::diagnostics::set_session_rows(sessions);
         self.sessions
             .list
