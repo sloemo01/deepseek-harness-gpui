@@ -286,7 +286,7 @@ impl Hero {
                 .flex_none()
                 .items_center()
                 .gap(px(4.0))
-                .h(px(32.0))
+                .h(px(36.0))
                 .pl(px(11.0))
                 .child(
                     div()
