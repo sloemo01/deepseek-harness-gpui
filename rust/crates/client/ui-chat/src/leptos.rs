@@ -1560,6 +1560,7 @@ mod tests {
             revision: 1,
             diagnostics: Vec::new(),
             turn_facts: Vec::new(),
+            inherited_seed_seq: None,
         };
         let html = transcript_component_locale_at(
             &snapshot,
@@ -1583,6 +1584,7 @@ mod tests {
             revision: 2,
             diagnostics: Vec::new(),
             turn_facts: Vec::new(),
+            inherited_seed_seq: None,
         };
         let html = transcript_component_locale_at(
             &snapshot,
@@ -1653,6 +1655,7 @@ mod tests {
                     subagent_count: 0,
                 },
             ],
+            inherited_seed_seq: None,
         };
         let html = transcript_html_for_locale(&snapshot, "zh");
         assert!(html.contains("已完成，用时"));
