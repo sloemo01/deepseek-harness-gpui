@@ -33,6 +33,7 @@ mod add_workspace;
 mod header_menus;
 mod approval;
 mod chat;
+mod highlight;
 mod md;
 mod composer;
 mod panels;

@@ -182,6 +182,8 @@ pub(super) struct Step {
     call_id: Option<String>,
     /// Bash command line, shown on the approval card.
     command: Option<SharedString>,
+    /// File a write or edit call produced, as the model spelled it.
+    produced: Option<SharedString>,
 }
 
 /// One file listed by a turn's `workspace/changes` summary.
@@ -312,6 +314,7 @@ impl Activity {
                         error: false,
                         call_id: None,
                         command: None,
+                        produced: None,
                     });
                 }
             }
@@ -334,6 +337,7 @@ impl Activity {
                                 error: false,
                                 call_id: None,
                                 command: None,
+                                produced: None,
                             }
                         }
                         Some("tool-call") => {
@@ -344,17 +348,23 @@ impl Activity {
                                 Some(other) => other.to_string(),
                                 None => String::new(),
                             };
+                            let args = serde_json::from_str::<Value>(&raw).ok();
+                            let arg = |key: &str| {
+                                args.as_ref()
+                                    .and_then(|args| args.get(key))
+                                    .and_then(Value::as_str)
+                            };
                             Step {
                                 kind,
                                 tool: Some(name.to_owned().into()),
                                 summary: tool_summary(kind, &raw),
                                 error: false,
                                 call_id: block.get("id").and_then(Value::as_str).map(Into::into),
-                                command: serde_json::from_str::<Value>(&raw)
-                                    .ok()
-                                    .and_then(|args| {
-                                        args.get("command").and_then(Value::as_str).map(clip)
-                                    }),
+                                command: arg("command").map(clip),
+                                produced: matches!(kind, StepKind::Write | StepKind::Edit)
+                                    .then(|| arg("path").or_else(|| arg("file_path")))
+                                    .flatten()
+                                    .map(|path| SharedString::from(path.to_owned())),
                             }
                         }
                         _ => continue,
@@ -425,6 +435,17 @@ impl Activity {
     /// Turn number whose `turn/start` event carried `seq`.
     pub(super) fn turn_of_start(&self, seq: i64) -> Option<u64> {
         self.turn_by_start_seq.get(&seq).copied()
+    }
+
+    /// Paths the turn's write and edit calls produced, for file chips.
+    pub(super) fn produced(&self, turn: u64) -> Vec<SharedString> {
+        let mut paths: Vec<SharedString> = Vec::new();
+        for path in self.steps(turn).iter().filter_map(|step| step.produced.as_ref()) {
+            if !paths.contains(path) {
+                paths.push(path.clone());
+            }
+        }
+        paths
     }
 
     pub(super) fn steps(&self, turn: u64) -> &[Step] {
