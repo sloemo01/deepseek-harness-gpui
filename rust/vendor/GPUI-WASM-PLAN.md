@@ -48,6 +48,8 @@ Re-apply or retire these when re-vendoring.
 | dsh-gpui-web | Use the shared GPUI navigation list with a bounded Host Session roster; reuse the composer follow stream when opening saved sessions | reopen durable transcript rows without keeping inactive projections or sockets in the browser |
 | dsh-gpui-web | Apply workspace selection to session history and Host session creation; defer the picker above the composer | preserve workspace identity across hero and saved transcript navigation |
 | dsh-gpui-web | Add a profile-backed appearance modal with revision-fenced Host settings writes | apply the shared GPUI theme and persist the profile preference across browser reloads |
+| gpui | On wasm32, `Scene::finish` sorts primitives with `sort_unstable_by_key` | a stable sort allocates a scratch buffer of half of each primitive list every frame (about 275 KB of sprites in a long transcript); the variably sized blocks fragmented the heap and grew it by 327,680 bytes at turn 24 of a 40-turn dark run. Primitives sharing an `order` do not overlap |
+| dsh-gpui-web | Retain one freed `stacker` segment in a wasm-only global allocator | `#[stacksafe]` allocates a 2 MiB segment per outermost call on wasm32; freed segments fragmented the heap and grew it by 2,162,688 bytes at an unpredictable turn |
 | dsh-gpui-web | Add session-scoped file browsing and text preview with a single in-flight request, capped entries and capped preview bytes | extend right-sidebar coverage without retaining file state across closed panels or session changes |
 
 ## Dependency-pruning map
@@ -122,8 +124,9 @@ The suggested first step was a canvas2d renderer. Canvas2d cannot reproduce gpui
 ## Memory discipline
 
 - Atlas: monochrome textures `R8`, polychrome `RGBA8`, 1024×1024 each, at most 4 per kind; LRU eviction above that. GPU-resident, not counted in wasm linear memory.
-- Render loop: per-primitive-kind scratch instance buffers are cleared, not reallocated, each frame; GPU buffers grow geometrically and are reused.
+- Render loop: per-primitive-kind scratch instance buffers are cleared, not reallocated, each frame; GPU buffers grow geometrically and are reused. On wasm32 the scene sorts its primitive lists in place, so finishing a frame allocates nothing.
 - Glyph rasterization reuses an RGBA scratch buffer and uploads only its alpha channel as each new tile. Shaping reuses a rustybuzz buffer across runs.
+- Stack segments: on `wasm32-unknown-unknown`, `stacker` cannot read the stack limit, so each outermost `#[stacksafe]` call in GPUI's element and taffy recursion allocates and frees a 2 MiB segment. The `dsh-gpui-web` global allocator retains one freed segment for the next request of the same layout. Without it, small allocations landed in freed segments and the heap grew once by 2,162,688 bytes at an unpredictable turn.
 - Fonts: font bytes are held once (`'static` after registration); faces are parsed lazily and cached per `FontId`.
 - Measurement: the smoke test (`apps/dsh-gpui-web/smoke`) records `WebAssembly.Memory.buffer.byteLength` after boot, after first paint, and after N frames of steady-state repaint, and fails if steady-state growth exceeds a bound. Results, with native RSS for the same surface, are recorded in `apps/dsh-gpui-web/README.md` in bytes.
 
