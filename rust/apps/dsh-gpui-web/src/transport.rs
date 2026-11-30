@@ -119,7 +119,7 @@ pub struct Mux {
 
 impl Mux {
     pub fn open(
-        endpoints: &[&'static str],
+        endpoints: &[(&'static str, Value)],
         on_item: impl Fn(&'static str, Value) + 'static,
         on_error: impl Fn(String) + 'static,
     ) -> Result<Self, String> {
@@ -139,16 +139,17 @@ impl Mux {
 
         let streams: Vec<_> = endpoints
             .iter()
-            .map(|endpoint| (*endpoint, uuid::Uuid::new_v4().to_string()))
+            .map(|(endpoint, _)| (*endpoint, uuid::Uuid::new_v4().to_string()))
             .collect();
         let open_frames: Vec<_> = streams
             .iter()
-            .map(|(endpoint, id)| {
+            .zip(endpoints)
+            .map(|((endpoint, id), (_, args))| {
                 json!({
                     "type": "open",
                     "streamId": id,
                     "endpoint": endpoint,
-                    "payload": {"args": {}},
+                    "payload": {"args": args},
                 })
                 .to_string()
             })

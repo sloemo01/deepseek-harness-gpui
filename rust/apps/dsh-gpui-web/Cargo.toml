@@ -20,10 +20,18 @@ name = "dsh-gpui-web-text-native"
 path = "src/bin/dsh-gpui-web-text-native.rs"
 required-features = ["native-text-fixture"]
 
+[[bin]]
+name = "dsh-gpui-web-llm-mock"
+path = "src/bin/dsh-gpui-web-llm-mock.rs"
+required-features = ["composer-e2e"]
+
 [features]
 native-text-fixture = ["dep:gpui", "dep:woff2-patched"]
+composer-e2e = ["dep:dsh-test-support-llm-mock-server", "dep:tokio"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dsh-test-support-llm-mock-server = { path = "../../crates/test-support/llm-mock-server", optional = true }
+tokio = { workspace = true, optional = true }
 gpui = { workspace = true, optional = true }
 woff2-patched = { version = "0.4", optional = true }
 
@@ -31,6 +39,7 @@ woff2-patched = { version = "0.4", optional = true }
 console_error_panic_hook = "0.1.7"
 gpui = { workspace = true }
 dsh-ui-prelude = { path = "../../crates/ui-prelude" }
+dsh-client-ui-core = { path = "../../crates/client/ui-core" }
 dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset", default-features = false, features = ["gpui-wasm"] }
 dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
 js-sys = { workspace = true }

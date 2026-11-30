@@ -93,3 +93,28 @@ At 1280×800 and device pixel ratio 1 the reference exercised Latin kerning, lig
 | Renderer instance and path scratch capacity | 5,896 |
 
 The test evicted 5,138 tiles. After repacking, five pixels in the reference crop changed by one level in one 8-bit channel. The steady-state GPU and renderer scratch allocations stayed constant.
+
+
+### Composer turn
+
+The GPUI shell creates a session with `session/create`, waits for the initial `session/follow` snapshot, then submits using `session/prompt`. It renders user and assistant text from the bounded session projection and shows assistant deltas as they arrive.
+
+With the dist built, run the keyless browser test from `rust/`:
+
+```bash
+cargo build -p dsh-app-web --bin dsh-web
+cargo build -p dsh-gpui-web --features composer-e2e --bin dsh-gpui-web-llm-mock
+node apps/dsh-gpui-web/smoke/composer-e2e.mjs --screenshot /tmp/gpui-turn.png
+```
+
+The test starts `dsh-web` with an isolated profile and the repository's mock LLM server. It clicks the composer, types, commits an IME composition, pastes through Chromium's clipboard, blurs and refocuses the editor, and submits with Enter. It checks the exact prompt on the wire, verifies that assistant text paints before turn completion, checks the completed 7,305-byte reply, and scrolls the transcript with the wheel.
+
+| Measure | Before turn (bytes) | During streaming (bytes) | After turn and scroll (bytes) |
+| --- | ---: | ---: | ---: |
+| Wasm linear memory | 16,908,288 | 16,908,288 | 23,396,352 |
+| GPU instance buffers | 16,384 | 40,960 | 532,480 |
+| GPU atlas textures | 1,048,576 | 1,048,576 | 1,048,576 |
+| GPU intermediate path targets | 0 | 0 | 0 |
+| Wasm linear memory plus tracked renderer GPU allocations | 17,973,248 | 17,997,824 | 24,977,408 |
+
+Linear memory grew by 6,488,064 bytes over the turn. The atlas stayed at one 1,048,576-byte monochrome texture.

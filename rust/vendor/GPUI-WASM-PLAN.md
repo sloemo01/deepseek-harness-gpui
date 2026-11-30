@@ -30,7 +30,6 @@ Re-apply or retire these when re-vendoring.
 | gpui | `Application::run` keeps the `App` alive on wasm32 after `Platform::run` returns | the browser event loop cannot block; natively `run` never returns |
 | gpui_util | `smol`, `async_zip`, `which` gated off wasm32; `archive`, `command`, `shell_env` modules gated; wasm32 branches in `paths::try_from_bytes`, `set_pre_exec_to_start_new_session`, `get_windows_git_bash` | process spawning, archives, and PATH lookup are host concerns |
 | gpui_http_client | `zed-async-tar` built without default features; `async-tar`, `async-compression`, `async-fs`, `tempfile`, `sha2` and module `github_download` gated off wasm32 | the `xattr` default feature of `zed-async-tar` no longer compiles against `libc 0.2.191` on Linux (pre-existing native breakage); the download helpers are unused by DSH |
-
 | gpui, dsh-gpui-web | Apply runtime canvas and IME layout through CSSOM properties and serve the GPUI shell stylesheet as a dist asset | preserve the Host Content Security Policy for scripts and styles |
 | dsh-gpui-web | Home hero composed from the shared GPUI foundation, workspace chip, preset seat, and Hero InputBar. Bundles Inter and JetBrains Mono | browser fonts require explicit registration, and the native shell owns host-only startup and session wiring |
 | dsh-gpui-web | Same-origin fetch and two logical mux subscriptions. Accepted JSON bodies and frames are capped at 1,048,576 bytes and messages are applied during dispatch | the Host login cookie authenticates unary, workspace and event requests without a second credential flow |
@@ -38,9 +37,11 @@ Re-apply or retire these when re-vendoring.
 | dsh-host-frontend-static | Resolve the exact `/gpui/` URL to the sibling GPUI index asset | serve both UI entry points from one dist root |
 | dsh-client-ui-conversation | Native-only Cordis, token-meter projection and composer-meter paths. Minimal tokio features for wasm32 | the blank hero uses shared composer geometry, draft logic and chrome without loading host projection services |
 | dsh-client-ui-agent-preset | Make the GPUI presentation unit available to wasm32 behind `gpui-wasm` | the GPUI hero shares the seat view without linking Leptos. The default `leptos-browser` feature preserves the existing Leptos callers |
-
 | gpui | Enforce four 1024×1024 textures per atlas kind, reuse the shaping and coverage buffers | keep the texture and transient glyph memory bounded under varying sizes and atlas churn |
 | dsh-gpui-web | Browser stress mode and optional Linux reference fixture use the same font assets and text layout | compare baseline placement and verify that atlas eviction preserves glyph coverage |
+| dsh-client-ui-core | Use a browser-safe monotonic clock for the wasm32 composer draft | completing IME composition calls `Instant::now()` to suppress an adjacent Enter submission |
+| dsh-gpui-web | Reuse the neutral Session follow frames and bounded transcript projection. Follow a Session before submitting its prompt. | render durable user messages and live assistant blocks through the existing Session controller endpoints |
+| dsh-gpui-web | Keyless Playwright test and a native CLI for the shared mock model server | exercise actual composer input and the Host model-streaming path |
 
 ## Dependency-pruning map
 
@@ -67,6 +68,8 @@ The native app crate `apps/dsh-gpui` reaches 120 workspace crates. Its UI stack 
 
 | Crate group | Class | Wasm32 strategy |
 | --- | --- | --- |
+| `dsh-client-ui-core` composer and transcript projection | client (gated) | the browser owns draft/IME state and a bounded view of the session follow stream. The Host owns session creation, prompt execution, and persistence. |
+| `dsh-test-support-llm-mock-server` | host test fixture | the optional app test runner starts it outside the wasm process |
 | `dsh-gpui-web-text-native` | host test fixture | optional GPUI reference binary shares test text and fonts with the browser fixture |
 | `dsh-prelude` | client (gated) | wasm32 `tokio` features `sync`, `macros`, `rt` |
 | `dsh-ui-prelude` (theme, metrics, components, composer, locale, icons, fonts) | client (gated) | depends on gpui + prelude only |
@@ -122,7 +125,7 @@ The suggested first step was a canvas2d renderer. Canvas2d cannot reproduce gpui
 1. **Complete.** Blank canvas window with the event loop running in the browser (wasm client crate, dispatcher, platform, window, rAF loop).
 2. **Complete.** The browser renders the home hero with the authenticated workspace stream and preset roster from `dsh-web`. Chromium completed 300 additional repaints with no linear-memory growth.
 3. **Complete.** Linux and Chromium rendered the same text fixture within one pixel at the ink bounds. The browser exercised 5,138 glyph-tile evictions at the 4,194,304-byte monochrome atlas cap and completed 300 text-heavy repaints with no linear-memory growth.
-4. Interactive composer turn end-to-end.
+4. **Complete.** Chromium exercises keyboard input, IME, clipboard, focus, mouse, and wheel. The keyless test creates a Session, submits the composer draft, renders live assistant chunks, and verifies the completed response.
 
 Each milestone is committed compile-green on both wasm32 and the native host target.
 

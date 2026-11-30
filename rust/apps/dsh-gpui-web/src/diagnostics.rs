@@ -1,6 +1,6 @@
 //! Console logging and the `window.dshGpui` diagnostics hook.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fmt::Write as _;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 
@@ -16,6 +16,10 @@ thread_local! {
     static BACKEND_READY: Cell<bool> = const { Cell::new(false) };
     static PRESETS_LOADED: Cell<bool> = const { Cell::new(false) };
     pub(crate) static TEXT_PAGE: Cell<u32> = const { Cell::new(0) };
+    static DRAFT_BYTES: Cell<usize> = const { Cell::new(0) };
+    static ASSISTANT_BYTES: Cell<usize> = const { Cell::new(0) };
+    static COMPLETED_TURNS: Cell<u32> = const { Cell::new(0) };
+    static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ScrollHandle>> = const { RefCell::new(None) };
     static WORKSPACES_LOADED: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -29,6 +33,22 @@ pub(crate) fn mark_presets_loaded() {
 
 pub(crate) fn mark_workspaces_loaded() {
     WORKSPACES_LOADED.set(true);
+}
+
+pub(crate) fn set_draft_bytes(bytes: usize) {
+    DRAFT_BYTES.set(bytes);
+}
+
+pub(crate) fn set_assistant_bytes(bytes: usize) {
+    ASSISTANT_BYTES.set(bytes);
+}
+
+pub(crate) fn mark_turn_completed() {
+    COMPLETED_TURNS.set(COMPLETED_TURNS.get().saturating_add(1));
+}
+
+pub(crate) fn set_transcript_scroll(scroll: gpui::ScrollHandle) {
+    TRANSCRIPT_SCROLL.replace(Some(scroll));
 }
 
 struct ConsoleLogger;
@@ -72,7 +92,7 @@ pub(crate) fn report() -> String {
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"transcriptScrollY\":{}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -88,6 +108,12 @@ pub(crate) fn report() -> String {
         BACKEND_READY.get(),
         PRESETS_LOADED.get(),
         WORKSPACES_LOADED.get(),
+        DRAFT_BYTES.get(),
+        ASSISTANT_BYTES.get(),
+        COMPLETED_TURNS.get(),
+        TRANSCRIPT_SCROLL.with_borrow(|scroll| {
+            scroll.as_ref().map_or(0, |scroll| f32::from(scroll.offset().y) as i32)
+        }),
     )
     .expect("writing to a String cannot fail");
     json
