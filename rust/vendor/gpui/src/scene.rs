@@ -124,6 +124,7 @@ impl Scene {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn finish(&mut self) {
         self.shadows.sort_by_key(|shadow| shadow.order);
         self.quads.sort_by_key(|quad| quad.order);
@@ -134,6 +135,25 @@ impl Scene {
         self.polychrome_sprites
             .sort_by_key(|sprite| (sprite.order, sprite.tile.tile_id));
         self.surfaces.sort_by_key(|surface| surface.order);
+    }
+
+    /// Web: sort in place. A stable sort allocates a scratch buffer of half
+    /// the primitive list every frame, and those variably sized blocks
+    /// fragment the single wasm heap until it grows. Primitives that share an
+    /// `order` do not overlap, so their relative order does not change the
+    /// frame.
+    #[cfg(target_arch = "wasm32")]
+    pub fn finish(&mut self) {
+        self.shadows.sort_unstable_by_key(|shadow| shadow.order);
+        self.quads.sort_unstable_by_key(|quad| quad.order);
+        self.paths.sort_unstable_by_key(|path| path.order);
+        self.underlines
+            .sort_unstable_by_key(|underline| underline.order);
+        self.monochrome_sprites
+            .sort_unstable_by_key(|sprite| (sprite.order, sprite.tile.tile_id));
+        self.polychrome_sprites
+            .sort_unstable_by_key(|sprite| (sprite.order, sprite.tile.tile_id));
+        self.surfaces.sort_unstable_by_key(|surface| surface.order);
     }
 
     #[cfg_attr(
