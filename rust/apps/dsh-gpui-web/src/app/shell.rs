@@ -21,9 +21,9 @@ pub(super) const SIDEBAR_WIDTH: f32 = 280.0;
 /// Collapsed rail width: `RAIL_BUTTON` plus both rail paddings.
 pub(super) const RAIL_WIDTH: f32 = sb::RAIL_BUTTON + 2.0 * sb::RAIL_PADDING_X;
 /// Oracle gap between the New Session button and the first navigation row.
-const NAV_MARGIN_TOP: f32 = 17.0;
+const NAV_MARGIN_TOP: f32 = 18.0;
 /// Oracle gap between the last navigation row and the Workspaces header.
-const WORKSPACES_MARGIN_TOP: f32 = 11.0;
+const WORKSPACES_MARGIN_TOP: f32 = 10.0;
 
 impl Hero {
     /// Current sidebar width that the main column must leave free.
