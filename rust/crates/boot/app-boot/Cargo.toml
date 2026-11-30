@@ -48,6 +48,7 @@ dsh-bundle-headless = { path = "../../bundle/headless" }
 dsh-bundle-sdk-app = { path = "../../bundle/sdk-app" }
 dsh-bundle-sdk-minimal = { path = "../../bundle/sdk-minimal" }
 dsh-bundle-web-app = { path = "../../bundle/web-app" }
+dsh-experimental-plugin-market-bundle = { path = "../../experimental/plugin-market-bundle" }
 dsh-host-webserver = { path = "../../host/webserver" }
 dsh-client-modules = { path = "../../client/modules" }
 dsh-client-connection = { path = "../../client/connection" }

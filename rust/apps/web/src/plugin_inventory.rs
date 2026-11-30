@@ -18,6 +18,7 @@ use serde_json::{Map, Value, json};
 const EMBEDDED_DATA: &str = include_str!("plugin_inventory_data.json");
 const BASE_BUNDLE: &str = "@deepseek-ai/dsh-base";
 const WEB_BUNDLE: &str = "@deepseek-ai/dsh-web-app";
+const MARKET_BUNDLE: &str = "@deepseek-ai/dsh-experimental-plugin-market-bundle";
 const AGENT_PRESET_MODULE: &str = "@deepseek-ai/dsh-agent-preset";
 const DIRECTORY_PICKER_ROW: &str = "directory-picker";
 const DIRECTORY_PICKER_AUTO: &str = "@deepseek-ai/dsh-host-directory-picker-auto";
@@ -129,7 +130,11 @@ fn selected_bundles(profile_dir: &Path) -> Vec<String> {
         .map(str::to_owned)
         .collect::<Vec<_>>();
     if selected.is_empty() {
-        vec![BASE_BUNDLE.to_owned(), WEB_BUNDLE.to_owned()]
+        vec![
+            BASE_BUNDLE.to_owned(),
+            WEB_BUNDLE.to_owned(),
+            MARKET_BUNDLE.to_owned(),
+        ]
     } else {
         selected
     }
@@ -230,12 +235,26 @@ fn inventory_entry(entry_id: &str, module: &str, enabled: bool, meta: Option<Val
     Value::Object(object)
 }
 
+/// Format the same prefix as `Math.random().toString(16).slice(2, 10)`.
+/// V8's uniform double is one 53-bit integer over 2^53; radix-16 rendering is
+/// the exact 14-nibble binary fraction with trailing zero nibbles omitted.
+fn math_random_hex_prefix(entropy53: u64) -> String {
+    if entropy53 == 0 {
+        return String::new();
+    }
+    let scaled = entropy53 << 3;
+    let digits = format!("{scaled:014x}");
+    let trimmed = digits.trim_end_matches('0');
+    trimmed[..trimmed.len().min(8)].to_owned()
+}
+
+fn oracle_loader_entry_id() -> String {
+    math_random_hex_prefix(rand::random::<u64>() >> 11)
+}
+
 fn dynamic_entry_ids() -> &'static (String, String) {
     static IDS: OnceLock<(String, String)> = OnceLock::new();
-    IDS.get_or_init(|| {
-        let id = || uuid::Uuid::new_v4().simple().to_string()[..8].to_owned();
-        (id(), id())
-    })
+    IDS.get_or_init(|| (oracle_loader_entry_id(), oracle_loader_entry_id()))
 }
 
 #[derive(Debug)]
@@ -602,6 +621,43 @@ mod tests {
         .expect("manifest");
         std::fs::write(profile.join("cordis.patch.yml"), "[]\n").expect("patch");
         profile
+    }
+
+    #[test]
+    fn loader_entry_id_formats_math_random_radix16_prefix() {
+        assert_eq!(math_random_hex_prefix(0), "");
+        assert_eq!(math_random_hex_prefix(1u64 << 52), "8");
+        assert_eq!(math_random_hex_prefix(1), "00000000");
+        assert_eq!(math_random_hex_prefix((1u64 << 52) + 1), "80000000");
+        for (entropy, expected) in [
+            (6575061302405073u64, "badfde0a"),
+            (8103974973961815u64, "e6542dac"),
+            (1710965100563776u64, "30a0e8d8"),
+            (1406773525466232u64, "27fb9fe2"),
+            (786999074182183u64, "165e2c02"),
+            (2206068138949194u64, "3eb3421e"),
+        ] {
+            assert_eq!(math_random_hex_prefix(entropy), expected);
+        }
+    }
+
+    #[test]
+    fn default_web_profile_includes_the_oracle_market_bundle() {
+        let root = test_root();
+        let profile = root.join("profile");
+        std::fs::create_dir_all(&profile).expect("profile");
+        let plugins =
+            list_plugins(&profile, DirectoryPickerInventoryKind::Native).expect("plugins");
+        let plugins = plugins.as_array().expect("plugin rows");
+        assert_eq!(plugins.len(), 220);
+        for entry_id in ["include:plugin-market", "include:ui-plugin-market"] {
+            let row = plugins
+                .iter()
+                .find(|row| row["entryId"] == json!(entry_id))
+                .expect("oracle market row");
+            assert_eq!(row["enabled"], json!(true), "{entry_id}");
+        }
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]

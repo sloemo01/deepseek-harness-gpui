@@ -24,6 +24,7 @@ use dsh_bundle_headless::units::u103a as headless;
 use dsh_bundle_sdk_app::units::u100b as sdk;
 use dsh_bundle_sdk_minimal::units::u100b as minimal;
 use dsh_bundle_web_app::units::u099c as web;
+use dsh_experimental_plugin_market_bundle::units::u070a as plugin_market;
 
 pub fn template(name: &str) -> Option<&'static [&'static str]> {
     match name {
@@ -45,6 +46,7 @@ pub fn embedded_bundle_patches(name: &str) -> Option<&'static [(&'static str, &'
         sdk::NAME => Some(sdk::PATCHES),
         minimal::NAME => Some(minimal::PATCHES),
         web::NAME => Some(web::PATCHES),
+        plugin_market::NAME => Some(plugin_market::PATCHES),
         _ => None,
     }
 }
@@ -484,5 +486,22 @@ mod tests {
             assert!(!profile.tree.entries.is_empty(), "{name}");
             assert!(profile.dump().contains("!!js"), "{name}");
         }
+    }
+
+    #[test]
+    fn embedded_plugin_market_bundle_supplies_the_oracle_patch() {
+        let patches = embedded_bundle_patches(plugin_market::NAME).expect("embedded market bundle");
+        assert_eq!(patches.len(), 1);
+        assert_eq!(patches[0].0, "cordis.patch.yml");
+        assert!(
+            patches[0]
+                .1
+                .contains("name: '@deepseek-ai/dsh-plugin-market'")
+        );
+        assert!(
+            patches[0]
+                .1
+                .contains("name: '@deepseek-ai/dsh-client-ui-plugin-market'")
+        );
     }
 }
