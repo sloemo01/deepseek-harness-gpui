@@ -263,6 +263,22 @@ impl Hero {
         self.voice_refresh(window, cx);
     }
 
+    /// Escape cancels an active capture; returns whether it did.
+    pub(super) fn voice_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let cancelled = self.voice.runtime.escape_pressed();
+        if cancelled {
+            self.voice_refresh(window, cx);
+        }
+        cancelled
+    }
+
+    /// Window deactivation discards a recording in progress.
+    pub(super) fn voice_blurred(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.voice.runtime.window_blurred() {
+            self.voice_refresh(window, cx);
+        }
+    }
+
     fn voice_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let readiness = self.voice.readiness.state().clone();
         let Some(catalog) = readiness.catalog.clone() else {
