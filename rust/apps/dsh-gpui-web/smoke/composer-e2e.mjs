@@ -186,12 +186,27 @@ try {
   for (const sample of samples.slice(3)) {
     assert.equal(sample.linearMemoryBytes, samples[2].linearMemoryBytes, "WASM linear memory grew after turn 3");
   }
+  let reopenedSession;
+  if (args.sessions === "true") {
+    const sessionList = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/session/list");
+    await page.mouse.click(45, 25);
+    assert.ok((await sessionList).ok());
+    await waitFor(() => JSON.parse(window.dshGpui.report()).sessionRows > 0);
+    await page.mouse.click(75, 75);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes === 0);
+    await page.mouse.click(45, 25);
+    // The first shared navigation row is the most recently updated session.
+    await page.mouse.click(85, 117);
+    await waitFor((bytes) => JSON.parse(window.dshGpui.report()).assistantBytes >= bytes, Buffer.byteLength(successText));
+    reopenedSession = await report();
+  }
   assert.deepEqual(errors, []);
   if (args.screenshot) await page.screenshot({ path: args.screenshot });
   console.log(JSON.stringify({
     before,
     streaming,
     after,
+    reopenedSession,
     repeatedTurns: samples.map((sample, index) => ({
       turn: index + 1,
       ...sample,

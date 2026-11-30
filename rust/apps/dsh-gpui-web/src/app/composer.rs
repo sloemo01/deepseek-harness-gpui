@@ -40,7 +40,8 @@ pub(super) struct Turn {
     pub(super) error: Option<SharedString>,
     draft_revision: u64,
     submission_generation: u64,
-    session: Option<String>,
+    pub(super) session: Option<String>,
+    follow_generation: u64,
     carrier: Option<Mux>,
     snapshot_ready: bool,
     queued: Option<String>,
@@ -61,6 +62,7 @@ impl Turn {
             draft_revision: 0,
             submission_generation: 0,
             session: None,
+            follow_generation: 0,
             carrier: None,
             snapshot_ready: false,
             queued: None,
@@ -114,6 +116,35 @@ impl Turn {
 }
 
 impl Hero {
+    pub(super) fn open_session(
+        &mut self,
+        id: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.turn.locked() {
+            return;
+        }
+        self.sessions.open = false;
+        if self.turn.session.as_deref() != id || id.is_none() {
+            let previous_follow = self.turn.follow_generation;
+            let previous_submission = self.turn.submission_generation;
+            let next_draft = self.turn.draft_revision + 1;
+            self.turn = Turn::new();
+            self.turn.follow_generation = previous_follow + 1;
+            self.turn.submission_generation = previous_submission + 1;
+            self.turn.draft_revision = next_draft;
+            if let Some(id) = id {
+                self.turn.session = Some(id.to_owned());
+                self.follow_session(id.to_owned(), window, cx);
+            }
+            crate::diagnostics::reset_transcript();
+            self.sync_composer(window, cx);
+            self.publish_sessions(window, cx);
+        }
+        cx.notify();
+    }
+
     pub(super) fn sync_composer(&self, window: &Window, cx: &mut Context<Self>) {
         let mut props = Self::composer_props(column_width(window), cx);
         props.facts.draft.clone_from(&self.turn.draft);
@@ -177,6 +208,8 @@ impl Hero {
     }
 
     fn follow_session(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.turn.follow_generation += 1;
+        let generation = self.turn.follow_generation;
         let owner = cx.weak_entity();
         let failed_owner = owner.clone();
         let target = window.to_async(cx);
@@ -193,14 +226,20 @@ impl Hero {
             &[(FOLLOW, args)],
             move |_, value| {
                 let _ = target.clone().update(|window, cx| {
-                    let _ = owner.update(cx, |this, cx| this.receive_session(value, window, cx));
+                    let _ = owner.update(cx, |this, cx| {
+                        if this.turn.follow_generation == generation {
+                            this.receive_session(value, window, cx);
+                        }
+                    });
                 });
             },
             move |error| {
                 let _ = failed_target.clone().update(|window, cx| {
                     let _ = failed_owner.update(cx, |this, cx| {
-                        this.turn.snapshot_ready = false;
-                        this.turn_failed(error, window, cx);
+                        if this.turn.follow_generation == generation {
+                            this.turn.snapshot_ready = false;
+                            this.turn_failed(error, window, cx);
+                        }
                     });
                 });
             },
@@ -238,6 +277,9 @@ impl Hero {
         if ended {
             self.turn.wait_for_end = false;
             crate::diagnostics::mark_turn_completed();
+            if self.sessions.open {
+                self.refresh_sessions(window, cx);
+            }
         }
         if opened {
             self.turn.snapshot_ready = true;
