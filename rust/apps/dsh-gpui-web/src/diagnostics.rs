@@ -20,6 +20,7 @@ thread_local! {
     static ASSISTANT_BYTES: Cell<usize> = const { Cell::new(0) };
     static COMPLETED_TURNS: Cell<u32> = const { Cell::new(0) };
     static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ScrollHandle>> = const { RefCell::new(None) };
+    static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static WORKSPACES_LOADED: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -45,6 +46,15 @@ pub(crate) fn set_assistant_bytes(bytes: usize) {
 
 pub(crate) fn mark_turn_completed() {
     COMPLETED_TURNS.set(COMPLETED_TURNS.get().saturating_add(1));
+}
+
+pub(crate) fn set_session_rows(rows: usize) {
+    SESSION_ROWS.set(rows);
+}
+
+pub(crate) fn reset_transcript() {
+    ASSISTANT_BYTES.set(0);
+    COMPLETED_TURNS.set(0);
 }
 
 pub(crate) fn set_transcript_scroll(scroll: gpui::ScrollHandle) {
@@ -92,7 +102,7 @@ pub(crate) fn report() -> String {
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"transcriptScrollY\":{}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"sessionRows\":{},\"transcriptScrollY\":{}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -111,6 +121,7 @@ pub(crate) fn report() -> String {
         DRAFT_BYTES.get(),
         ASSISTANT_BYTES.get(),
         COMPLETED_TURNS.get(),
+        SESSION_ROWS.get(),
         TRANSCRIPT_SCROLL.with_borrow(|scroll| {
             scroll.as_ref().map_or(0, |scroll| f32::from(scroll.offset().y) as i32)
         }),

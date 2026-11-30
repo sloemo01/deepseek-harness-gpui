@@ -29,8 +29,9 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::transport::{self, Mux};
 
 mod composer;
+mod sessions;
 
-use self::composer::Turn;
+use self::{composer::Turn, sessions::Sessions};
 use dsh_client_ui_conversation::units::u119c::InputBarEvent;
 
 const CANVAS_ID: &str = "dsh-gpui";
@@ -91,6 +92,7 @@ enum WorkspaceFrame {
 struct Hero {
     composer: Entity<InputBar>,
     turn: Turn,
+    sessions: Sessions,
     preset: Entity<AgentPresetSeatView>,
     presets: AgentPresetSeatState,
     preset_loading: bool,
@@ -217,6 +219,7 @@ impl Hero {
         Self {
             composer,
             turn: Turn::new(),
+            sessions: Sessions::new(window, cx),
             preset,
             presets: AgentPresetSeatState::default(),
             preset_loading: false,
@@ -428,9 +431,22 @@ impl Render for Hero {
             return crate::text_fixture::screen(crate::diagnostics::TEXT_PAGE.get())
                 .into_any_element();
         }
-        if self.turn.has_rows() {
-            return self.conversation(window, cx).into_any_element();
-        }
+        let body = if self.turn.has_rows() {
+            self.conversation(window, cx).into_any_element()
+        } else {
+            self.home(window, cx).into_any_element()
+        };
+        div()
+            .relative()
+            .size_full()
+            .child(body)
+            .child(self.session_sidebar(cx))
+            .into_any_element()
+    }
+}
+
+impl Hero {
+    fn home(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
         let typography = theme.typography.clone();
