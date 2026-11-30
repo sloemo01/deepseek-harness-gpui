@@ -43,6 +43,36 @@ pub enum NavigationEvent {
     OpenSession(SharedString),
     ArchivedSessionRequested(SharedString),
     Dismiss,
+    /// Row `…` button; `position` is the click point in window coordinates.
+    SessionMenu {
+        session: SharedString,
+        position: gpui::Point<gpui::Pixels>,
+    },
+    /// Row archive button.
+    ArchiveSession(SharedString),
+    /// Row pin button; `pinned` is the requested state.
+    SetPinned {
+        session: SharedString,
+        pinned: bool,
+    },
+}
+
+/// Localized labels for the hover actions of session rows, enabled with
+/// [`NavigationList::set_row_actions`].
+#[derive(Clone, Debug)]
+pub struct RowActionLabels {
+    pub menu: SharedString,
+    pub archive: SharedString,
+    pub pin: SharedString,
+    pub unpin: SharedString,
+}
+
+/// Detail lines of a session row's hover card.
+#[derive(Clone, Debug, Default)]
+pub struct SessionCard {
+    pub path: Option<SharedString>,
+    pub age: Option<SharedString>,
+    pub status: Option<SharedString>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -64,6 +94,8 @@ pub struct SessionRow {
     pub activity: SessionActivity,
     /// Localized compact interaction label or relative time.
     pub trailing: Option<SharedString>,
+    /// Hover card details; rows without one keep the plain title tooltip.
+    pub card: Option<SessionCard>,
 }
 
 #[derive(Clone, Debug)]
@@ -165,6 +197,9 @@ pub struct NavigationList {
     mode: NavigationMode,
     handles: HashMap<NavigationId, FocusHandle>,
     scroll: ScrollHandle,
+    row_actions: Option<RowActionLabels>,
+    /// Session row under the pointer; only it renders hover actions.
+    hovered: Option<SharedString>,
 }
 
 impl EventEmitter<NavigationEvent> for NavigationList {}
@@ -176,9 +211,19 @@ impl NavigationList {
             mode,
             handles: HashMap::new(),
             scroll: ScrollHandle::new(),
+            row_actions: None,
+            hovered: None,
         };
         list.reconcile_handles(cx);
         list
+    }
+
+    /// Show `…`, archive and pin buttons on hovered session rows. They emit
+    /// [`NavigationEvent::SessionMenu`], [`NavigationEvent::ArchiveSession`]
+    /// and [`NavigationEvent::SetPinned`].
+    pub fn set_row_actions(&mut self, labels: Option<RowActionLabels>, cx: &mut Context<Self>) {
+        self.row_actions = labels;
+        cx.notify();
     }
 
     /// Publish the visible order. Preserve focus by identity and return to the
@@ -282,7 +327,16 @@ impl Render for NavigationList {
             let id = row.id();
             let focus = self.handles[&id].clone();
             let (title, path) = row.tooltip();
-            let element = row_element(row, self.mode, cx).track_focus(&focus);
+            let card = match row {
+                NavigationRow::Session { row, .. } => row.card.clone(),
+                _ => None,
+            };
+            let actions = self.row_actions_element(row, cx);
+            let hover_id = match row {
+                NavigationRow::Session { id, .. } if self.row_actions.is_some() => Some(id.clone()),
+                _ => None,
+            };
+            let element = row_element(row, self.mode, actions, cx).track_focus(&focus);
             let element = match self.mode {
                 NavigationMode::Tree => element.focus_ring_inset(cx),
                 NavigationMode::WorkspacePicker => {
@@ -292,9 +346,25 @@ impl Render for NavigationList {
             };
             let click_id = id.clone();
             element
-                .tooltip(move |_, cx| {
-                    cx.new(|_| NavigationTooltip(title.clone(), path.clone()))
-                        .into()
+                .when_some(hover_id, |element, id| {
+                    element.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                        if *hovered {
+                            this.hovered = Some(id.clone());
+                        } else if this.hovered.as_ref() == Some(&id) {
+                            this.hovered = None;
+                        } else {
+                            return;
+                        }
+                        cx.notify();
+                    }))
+                })
+                .tooltip(move |_, cx| match &card {
+                    Some(card) => cx
+                        .new(|_| SessionHoverCard(title.clone(), card.clone()))
+                        .into(),
+                    None => cx
+                        .new(|_| NavigationTooltip(title.clone(), path.clone()))
+                        .into(),
                 })
                 .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                     // GPUI also synthesizes a click on Enter/Space key-up.
@@ -407,7 +477,98 @@ fn keyboard_command(
     }
 }
 
-fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<Div> {
+impl NavigationList {
+    fn row_actions_element(
+        &self,
+        row: &NavigationRow,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let labels = self.row_actions.as_ref()?;
+        let NavigationRow::Session { id, row, .. } = row else {
+            return None;
+        };
+        if row.blank || row.archived || self.hovered.as_ref() != Some(id) {
+            return None;
+        }
+        let p = cx.theme().palette;
+        let button = |key: &str, glyph: &'static str, label: SharedString| {
+            div()
+                .id(SharedString::from(format!("{key}:{id}")))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(24.0))
+                .rounded(px(radius::XS))
+                .text_color(p.alias_label_tertiary)
+                .hover(move |style| {
+                    style
+                        .bg(p.alias_interactive_bg_hover)
+                        .text_color(p.alias_label_primary)
+                })
+                .tooltip(move |_, cx| cx.new(|_| NavigationTooltip(label.clone(), None)).into())
+                .child(icon(glyph).size(14.0))
+        };
+        let menu_id = id.clone();
+        let archive_id = id.clone();
+        let pin_id = id.clone();
+        let pinned = row.pinned;
+        Some(
+            div()
+                .flex_none()
+                .items_center()
+                .gap(px(4.0))
+                .flex()
+                .child(
+                    button("row-menu", "ellipsis-outline", labels.menu.clone()).on_click(
+                        cx.listener(move |_, event: &gpui::ClickEvent, _, cx| {
+                            cx.stop_propagation();
+                            cx.emit(NavigationEvent::SessionMenu {
+                                session: menu_id.clone(),
+                                position: event.position(),
+                            });
+                        }),
+                    ),
+                )
+                .child(
+                    button("row-archive", "archive-outline", labels.archive.clone()).on_click(
+                        cx.listener(move |_, _: &gpui::ClickEvent, _, cx| {
+                            cx.stop_propagation();
+                            cx.emit(NavigationEvent::ArchiveSession(archive_id.clone()));
+                        }),
+                    ),
+                )
+                .child(
+                    button(
+                        "row-pin",
+                        if pinned { "pin-fill" } else { "pin-outline" },
+                        if pinned {
+                            labels.unpin.clone()
+                        } else {
+                            labels.pin.clone()
+                        },
+                    )
+                    .on_click(cx.listener(
+                        move |_, _: &gpui::ClickEvent, _, cx| {
+                            cx.stop_propagation();
+                            cx.emit(NavigationEvent::SetPinned {
+                                session: pin_id.clone(),
+                                pinned: !pinned,
+                            });
+                        },
+                    )),
+                )
+                .into_any_element(),
+        )
+    }
+}
+
+fn row_element(
+    row: &NavigationRow,
+    mode: NavigationMode,
+    actions: Option<AnyElement>,
+    cx: &App,
+) -> Stateful<Div> {
     let p = cx.theme().palette;
     let id = match row.id() {
         NavigationId::Workspace(id) => SharedString::from(format!("workspace:{id}")),
@@ -422,6 +583,7 @@ fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<
         ),
         NavigationMode::WorkspacePicker => (8.0, 8.0, 13.0),
     };
+    let hover_actions = actions.is_some();
     let mut root = div()
         .id(id)
         .flex()
@@ -537,17 +699,26 @@ fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<
                     }),
             )
             .when(!row.blank, |root| {
+                // The hover actions replace the trailing label and pin marker.
+                let hide =
+                    move |element: Div| element.when(hover_actions, |element| element.hidden());
                 root.children(row.trailing.clone().map(|label| {
-                    truncated(label)
-                        .max_w(relative(0.4))
-                        .text_size(px(10.0))
-                        .line_height(px(16.0))
-                        .text_color(p.alias_label_tertiary)
+                    hide(
+                        truncated(label)
+                            .max_w(relative(0.4))
+                            .text_size(px(10.0))
+                            .line_height(px(16.0))
+                            .text_color(p.alias_label_tertiary),
+                    )
                 }))
                 .children((row.pinned && !row.archived).then(|| {
-                    leading_slot().child(icon("pin-fill").size(14.0).color(p.alias_label_caption))
+                    hide(
+                        leading_slot()
+                            .child(icon("pin-fill").size(14.0).color(p.alias_label_caption)),
+                    )
                 }))
-            }),
+            })
+            .children(actions),
     }
 }
 
@@ -597,6 +768,53 @@ fn activity_marker(activity: SessionActivity, cx: &App) -> Option<AnyElement> {
 }
 
 struct NavigationTooltip(SharedString, Option<SharedString>);
+
+/// Dark session hover card: title, workspace path, age and run status.
+struct SessionHoverCard(SharedString, SessionCard);
+
+impl Render for SessionHoverCard {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let p = theme.palette;
+        let line = |text: SharedString| {
+            div()
+                .text_size(px(12.0))
+                .line_height(px(16.0))
+                .text_color(p.alias_tooltip_label)
+                .child(text)
+        };
+        div()
+            .flex()
+            .flex_col()
+            .w(px(244.0))
+            .px(px(16.0))
+            .py(px(12.0))
+            .gap(px(8.0))
+            .rounded(px(16.0))
+            .bg(p.alias_tooltip_bg)
+            .shadow(theme.elevation_prominent(p.alias_border_l1))
+            .child(
+                div()
+                    .text_size(px(14.0))
+                    .line_height(px(20.0))
+                    .text_color(gpui::white())
+                    .child(self.0.clone()),
+            )
+            .children(self.1.path.clone().map(line))
+            .children(self.1.age.clone().map(line))
+            .children(self.1.status.clone().map(|status| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .text_size(px(12.0))
+                    .line_height(px(20.0))
+                    .text_color(p.alias_tooltip_label)
+                    .child(div().size(px(6.0)).rounded_full().bg(p.alias_tooltip_label))
+                    .child(status)
+            }))
+    }
+}
 
 impl Render for NavigationTooltip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
