@@ -25,6 +25,9 @@ const FIRST_SESSION = { x: 140, y: 350 };
 const SETTINGS = { x: 60, y: 774 };
 // Sidebar: a hovered session row's pin button, and the Workspaces search button.
 const ROW_PIN = { x: 251 };
+// Conversation header view tabs.
+const CHAT_TAB = { x: 322, y: 61 };
+const TRAJECTORY_TAB = { x: 400, y: 61 };
 const REOPENED_ROW_Y = 316;
 const SEARCH_SESSIONS = { x: 194, y: 250 };
 // Right sidebar: header expand control, Start card, first tree row, Collapse.
@@ -278,6 +281,13 @@ try {
     const { triggerRows, draftBytes } = JSON.parse(window.dshGpui.report());
     return triggerRows === 0 && draftBytes === 0;
   });
+  // The Trajectory tab follows the session for its ledger and releases the
+  // records when the Chat tab returns.
+  await page.mouse.click(TRAJECTORY_TAB.x, TRAJECTORY_TAB.y);
+  await waitFor(() => JSON.parse(window.dshGpui.report()).trajectoryRecords > 0);
+  const trajectorySample = await report();
+  await page.mouse.click(CHAT_TAB.x, CHAT_TAB.y);
+  await waitFor(() => JSON.parse(window.dshGpui.report()).trajectoryRecords === 0);
   let reopenedSession;
   if (args.sessions === "true") {
     // The sidebar refreshes the Host session list after each completed turn.
@@ -381,6 +391,7 @@ try {
     after,
     reopenedSession,
     menuSample,
+    trajectorySample,
     filesSample,
     previewSample,
     settingsSample,

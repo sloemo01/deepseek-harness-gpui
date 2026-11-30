@@ -30,6 +30,7 @@ use crate::transport::{self, Mux};
 
 mod activity;
 mod add_workspace;
+mod header_menus;
 mod approval;
 mod chat;
 mod md;
@@ -41,6 +42,7 @@ mod session_menu;
 mod shell;
 mod settings;
 mod sidebar_view;
+mod trajectory;
 mod trigger;
 
 use self::{composer::Turn, panels::Panels, sessions::Sessions, settings::Settings};
@@ -134,6 +136,11 @@ struct Hero {
     trigger: trigger::Trigger,
     directory: Entity<dsh_client_ui_directory_picker_browse::units::u145b::DirectoryDialog>,
     adding_workspace: bool,
+    /// Open Trajectory tab state; `None` shows the Chat tab.
+    trajectory: Option<trajectory::Trajectory>,
+    header_menu: Option<header_menus::HeaderMenu>,
+    toast: Option<SharedString>,
+    toast_seq: u64,
     model_names: Rc<std::cell::RefCell<std::collections::HashMap<(String, String), SharedString>>>,
     model_providers: std::collections::HashSet<String>,
     model_catalog: Rc<std::cell::RefCell<Vec<chat::ModelOption>>>,
@@ -330,6 +337,10 @@ impl Hero {
             trigger: trigger::Trigger::new(cx),
             directory,
             adding_workspace: false,
+            trajectory: None,
+            header_menu: None,
+            toast: None,
+            toast_seq: 0,
             model_names: Rc::default(),
             model_providers: std::collections::HashSet::new(),
             model_catalog: Rc::default(),
@@ -607,6 +618,8 @@ impl Render for Hero {
             .children(self.view_menu(cx))
             .children(self.workspace_row_menu(cx))
             .children(self.add_workspace_dialog(cx))
+            .children(self.header_popover(window, cx))
+            .children(self.toast_overlay(cx))
             .when(self.settings.open, |shell| {
                 shell.child(gpui::deferred(self.settings_modal(window, cx)).with_priority(2))
             })

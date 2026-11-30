@@ -1020,9 +1020,32 @@ pub(super) fn header(
     preset: SharedString,
     right_open: bool,
     header_width: f32,
+    trajectory: bool,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> impl IntoElement {
+    use super::header_menus::HeaderMenu;
+    let menu_owner = hero.clone();
+    let open_menu = move |menu: HeaderMenu| {
+        let owner = menu_owner.clone();
+        move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut App| {
+            let _ = owner.update(cx, |hero, cx| hero.toggle_header_menu(menu, cx));
+        }
+    };
+    let tab_owner = hero.clone();
+    let select_tab = move |to_trajectory: bool| {
+        let owner = tab_owner.clone();
+        move |_: &gpui::ClickEvent, window: &mut gpui::Window, cx: &mut App| {
+            let _ = owner.update(cx, |hero, cx| {
+                if to_trajectory {
+                    hero.open_trajectory(window, cx);
+                } else {
+                    hero.close_trajectory();
+                }
+                cx.notify();
+            });
+        }
+    };
     // Title row = header minus its 20px/12px insets.
     let show_preset = header_width - 32.0 > PRESET_LABEL_MIN_ROW;
     let p = cx.theme().palette;
@@ -1041,8 +1064,10 @@ pub(super) fn header(
             .hover(move |style| style.bg(hover))
             .child(icon(glyph).size(15.0).color(secondary))
     };
-    let tab = |label: SharedString, active: bool| {
+    let tab = |id: &'static str, label: SharedString, active: bool| {
         div()
+            .id(id)
+            .cursor_pointer()
             .relative()
             .flex()
             .items_center()
@@ -1109,14 +1134,13 @@ pub(super) fn header(
                 })
                 .child(div().flex_1())
                 .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(28.0))
-                        .child(icon("flat-list-outline").size(16.0).color(secondary)),
+                    header_button("session-panel", "flat-list-outline")
+                        .on_click(open_menu(HeaderMenu::Panel)),
                 )
-                .child(header_button("conversation-more", "ellipsis-outline"))
+                .child(
+                    header_button("conversation-more", "ellipsis-outline")
+                        .on_click(open_menu(HeaderMenu::More)),
+                )
                 // The oracle unmounts this expand control while the right
                 // sidebar is open; the sidebar's own Collapse button replaces it.
                 .when(!right_open, |row| {
@@ -1133,8 +1157,25 @@ pub(super) fn header(
                 .items_end()
                 .flex_1()
                 .gap(px(16.0))
-                .child(tab(cx.t("chat", "view.chat"), true))
-                .child(tab(cx.t("trajectory", "view.trajectory"), false)),
+                .child(tab("view-chat", cx.t("chat", "view.chat"), !trajectory).on_click(select_tab(false)))
+                .child(
+                    tab("view-trajectory", cx.t("trajectory", "view.trajectory"), trajectory)
+                        .on_click(select_tab(true)),
+                )
+                .child(
+                    div()
+                        .id("more-views")
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(22.0))
+                        .mb(px(6.0))
+                        .rounded(px(6.0))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(hover))
+                        .on_click(open_menu(HeaderMenu::Views))
+                        .child(icon("ellipsis-outline").size(14.0).color(tertiary)),
+                ),
         )
 }
 

@@ -4937,6 +4937,7 @@ dependencies = [
  "dsh-client-ui-primitives",
  "dsh-client-ui-reference",
  "dsh-client-ui-settings-general",
+ "dsh-client-ui-trajectory",
  "dsh-test-support-llm-mock-server",
  "dsh-ui-prelude",
  "gpui",

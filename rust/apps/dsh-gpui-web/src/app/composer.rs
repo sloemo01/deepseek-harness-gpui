@@ -50,7 +50,7 @@ pub(super) struct Turn {
     sending: bool,
     wait_for_end: bool,
     transcript: TranscriptProjection,
-    lines: Rc<RefCell<Vec<ChatLine>>>,
+    pub(super) lines: Rc<RefCell<Vec<ChatLine>>>,
     list: ListState,
     /// Turn keys whose "Completed in" disclosure is open.
     expanded: HashSet<String>,
@@ -174,6 +174,7 @@ impl Hero {
             self.acknowledge_open_session(window, cx);
             self.panels.reset();
             self.trigger.reset();
+            self.close_trajectory();
             crate::diagnostics::set_panel_data(0, 0);
             crate::diagnostics::reset_transcript();
             self.sync_composer(window, cx);
@@ -727,7 +728,7 @@ impl Hero {
             .join("\n\n")
     }
 
-    fn session_title(&self, cx: &App) -> SharedString {
+    pub(super) fn session_title(&self, cx: &App) -> SharedString {
         self.turn
             .session
             .as_deref()
@@ -867,8 +868,17 @@ impl Hero {
             .bg(p.alias_bg_base)
             .font_family(theme.typography.text_family.clone())
             .text_color(p.alias_label_primary)
-            .child(chat::header(title, preset, self.panels.is_open(), column, hero.clone(), cx))
-            .child(
+            .child(chat::header(
+                title,
+                preset,
+                self.panels.is_open(),
+                column,
+                self.trajectory.is_some(),
+                hero.clone(),
+                cx,
+            ))
+            .children(self.trajectory_view(cx))
+            .when(self.trajectory.is_none(), |column| column.child(
                 list(self.turn.list.clone(), move |ix, _, cx| {
                     let lines = lines.borrow();
                     let Some(line) = lines.get(ix) else {
@@ -887,7 +897,7 @@ impl Hero {
                 .flex_1()
                 .min_h_0()
                 .w_full(),
-            )
+            ))
             .child(
                 div()
                     .w_full()

@@ -47,6 +47,7 @@ dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
 dsh-client-ui-commands = { path = "../../crates/client/ui-commands" }
 dsh-client-ui-reference = { path = "../../crates/client/ui-reference" }
 dsh-client-ui-directory-picker-browse = { path = "../../crates/client/ui-directory-picker-browse" }
+dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory", default-features = false, features = ["gpui-wasm"] }
 dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
 js-sys = { workspace = true }
 log = "0.4"
@@ -56,5 +57,5 @@ stacksafe = "0.1.4"
 uuid = { workspace = true, features = ["js"] }
 wasm-bindgen = { workspace = true }
 wasm-bindgen-futures = { workspace = true }
-web-sys = { workspace = true, features = ["CloseEvent", "console", "Event", "Headers", "Location", "MessageEvent", "Request", "RequestCredentials", "RequestInit", "RequestMode", "Response", "Storage", "WebSocket", "Window"] }
+web-sys = { workspace = true, features = ["CloseEvent", "console", "Event", "Headers", "Location", "MessageEvent", "Request", "RequestCredentials", "RequestInit", "Blob", "Document", "Element", "HtmlAnchorElement", "HtmlElement", "RequestMode", "Response", "Storage", "Url", "WebSocket", "Window"] }
 woff2-patched = "0.4"
