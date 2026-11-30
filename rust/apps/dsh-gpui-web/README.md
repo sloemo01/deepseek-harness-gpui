@@ -173,3 +173,10 @@ node apps/dsh-gpui-web/smoke/composer-e2e.mjs --sessions true --workspaces true 
 ```
 
 The Linux panel test opened a directory and a 40-byte text preview. The settled transcript, Files and Preview samples each measured 21,233,664 bytes of WASM linear memory, 532,480 bytes of GPU buffers, 1,048,576 bytes of atlas textures and 3,088 bytes of renderer scratch capacity.
+
+### Known gaps against the oracle
+
+- The approval, question, plan review, todo, goal, plan chip and feedback cards are implemented from the oracle source but have not been compared against live oracle screenshots, and `composer-e2e.mjs` has no counters for them.
+- The edited-files card matches the oracle layout and four-row fold, but clicking it does not yet open the diff in the right sidebar (`workspaceChanges/diff`), and it has no hover preview.
+- The "View full plan" sidebar link is not implemented.
+- The `--turns 3` and `--turns 40` light and dark smoke gates were not re-run after the card changes. `cargo check -p dsh-gpui` and `cargo check -p dsh-gpui-web` pass.
