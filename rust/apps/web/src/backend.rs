@@ -1169,7 +1169,7 @@ fn settings_defaults() -> Value {
         "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": "compact", "developerTools": false},
         "ui-chat": {"transcriptView": null, "collapseTiming": "completion", "foldedReplies": "all", "performanceUsage": "detailed", "linkOpening": "sidebar"},
         "ui-conversation": {"busyEnter": "queue"},
-        "ui-settings": {"enabled": false},
+        "ui-settings": {"enabled": true},
         "locale": {"preference": null},
         "ui-theme": {"preference": "system"},
         "permission": {"defaultPreset": null},
