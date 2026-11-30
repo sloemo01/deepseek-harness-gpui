@@ -20,6 +20,8 @@ thread_local! {
     static ASSISTANT_BYTES: Cell<usize> = const { Cell::new(0) };
     static COMPLETED_TURNS: Cell<u32> = const { Cell::new(0) };
     static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ScrollHandle>> = const { RefCell::new(None) };
+    static SETTINGS_OPEN: Cell<bool> = const { Cell::new(false) };
+    static THEME_PREFERENCE: Cell<dsh_ui_prelude::ThemePreference> = const { Cell::new(dsh_ui_prelude::ThemePreference::System) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static WORKSPACES_LOADED: Cell<bool> = const { Cell::new(false) };
 }
@@ -46,6 +48,14 @@ pub(crate) fn set_assistant_bytes(bytes: usize) {
 
 pub(crate) fn mark_turn_completed() {
     COMPLETED_TURNS.set(COMPLETED_TURNS.get().saturating_add(1));
+}
+
+pub(crate) fn set_settings_open(open: bool) {
+    SETTINGS_OPEN.set(open);
+}
+
+pub(crate) fn set_theme_preference(preference: dsh_ui_prelude::ThemePreference) {
+    THEME_PREFERENCE.set(preference);
 }
 
 pub(crate) fn set_session_rows(rows: usize) {
@@ -102,7 +112,7 @@ pub(crate) fn report() -> String {
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"sessionRows\":{},\"transcriptScrollY\":{}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"sessionRows\":{},\"settingsOpen\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -122,6 +132,8 @@ pub(crate) fn report() -> String {
         ASSISTANT_BYTES.get(),
         COMPLETED_TURNS.get(),
         SESSION_ROWS.get(),
+        SETTINGS_OPEN.get(),
+        THEME_PREFERENCE.get().as_str(),
         TRANSCRIPT_SCROLL.with_borrow(|scroll| {
             scroll.as_ref().map_or(0, |scroll| f32::from(scroll.offset().y) as i32)
         }),

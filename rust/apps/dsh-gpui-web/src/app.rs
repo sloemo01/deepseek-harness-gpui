@@ -30,8 +30,9 @@ use crate::transport::{self, Mux};
 
 mod composer;
 mod sessions;
+mod settings;
 
-use self::{composer::Turn, sessions::Sessions};
+use self::{composer::Turn, sessions::Sessions, settings::Settings};
 use dsh_client_ui_conversation::units::u119c::InputBarEvent;
 
 const CANVAS_ID: &str = "dsh-gpui";
@@ -93,6 +94,7 @@ struct Hero {
     composer: Entity<InputBar>,
     turn: Turn,
     sessions: Sessions,
+    settings: Settings,
     preset: Entity<AgentPresetSeatView>,
     presets: AgentPresetSeatState,
     preset_loading: bool,
@@ -190,7 +192,10 @@ impl Hero {
                     let _ = item_owner.update(cx, |this, cx| match endpoint {
                         WORKSPACES => this.update_workspaces(value, window, cx),
                         EVENTS => match value.get("type").and_then(Value::as_str) {
-                            Some("ready") => crate::diagnostics::mark_backend_ready(),
+                            Some("ready") => {
+                                crate::diagnostics::mark_backend_ready();
+                                this.load_settings(window, cx);
+                            }
                             Some("event")
                                 if value.get("event").and_then(Value::as_str)
                                     == Some("plugin-manager/changed") =>
@@ -220,6 +225,7 @@ impl Hero {
             composer,
             turn: Turn::new(),
             sessions: Sessions::new(window, cx),
+            settings: Settings::new(cx),
             preset,
             presets: AgentPresetSeatState::default(),
             preset_loading: false,
@@ -461,6 +467,10 @@ impl Render for Hero {
             .size_full()
             .child(body)
             .child(self.session_sidebar(cx))
+            .child(self.settings_button(cx))
+            .when(self.settings.open, |shell| {
+                shell.child(gpui::deferred(self.settings_modal(cx)).with_priority(2))
+            })
             .into_any_element()
     }
 }
