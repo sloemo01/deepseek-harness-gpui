@@ -133,7 +133,7 @@ try {
   await waitFor((bytes) => JSON.parse(window.dshGpui.report()).draftBytes === bytes, 13);
 
   await page.evaluate(() => navigator.clipboard.writeText(" pasted text"));
-  await page.keyboard.press("Control+V");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+V" : "Control+V");
   await waitFor((bytes) => JSON.parse(window.dshGpui.report()).draftBytes === bytes, Buffer.byteLength(expectedPrompt));
 
   await page.locator("textarea").evaluate((textarea) => textarea.blur());
