@@ -29,6 +29,7 @@ const PROFILE_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-web-app",
     "@deepseek-ai/dsh-experimental-plugin-market-bundle",
 ];
+const MARKET_SELECTION_MIGRATION: &str = ".dsh-market-selection-v1";
 
 /// Oracle `pluginManager` Remote method parameter names in declaration order.
 /// Optional trailing parameters tolerate absence through the gateway's
@@ -145,6 +146,8 @@ pub struct PluginManagement {
 fn seed_profile_dir(profile_dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(profile_dir).map_err(|error| error.to_string())?;
     let manifest_path = profile_dir.join("package.json");
+    let migration_path = profile_dir.join(MARKET_SELECTION_MIGRATION);
+    let mut selection_initialized = false;
     if !manifest_path.is_file() {
         let bundles = PROFILE_BUNDLES
             .iter()
@@ -157,6 +160,35 @@ fn seed_profile_dir(profile_dir: &Path) -> Result<(), String> {
                 "{{\n  \"name\": \"dsh-profile-web\",\n  \"private\": true,\n  \"dependencies\": {{}},\n  \"dsh\": {{\n    \"profile\": {{\n      \"bundles\": [{bundles}]\n    }}\n  }}\n}}\n"
             ),
         )?;
+        selection_initialized = true;
+    } else if let Ok(mut manifest) = serde_json::from_str::<Value>(
+        &std::fs::read_to_string(&manifest_path).map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())
+    {
+        let legacy_default = vec![
+            json!("@deepseek-ai/dsh-base"),
+            json!("@deepseek-ai/dsh-web-app"),
+        ];
+        if !migration_path.is_file()
+            && manifest
+                .pointer("/dsh/profile/bundles")
+                .and_then(Value::as_array)
+                .is_some_and(|bundles| bundles == &legacy_default)
+        {
+            manifest["dsh"]["profile"]["bundles"] = json!(PROFILE_BUNDLES);
+            write_text_if_changed(
+                &manifest_path,
+                &format!(
+                    "{}\n",
+                    serde_json::to_string_pretty(&manifest).map_err(|error| error.to_string())?
+                ),
+            )?;
+        }
+        selection_initialized = true;
+    }
+    if selection_initialized && !migration_path.is_file() {
+        write_text_if_changed(&migration_path, "market-selection-v1\n")?;
     }
     let patch_path = profile_dir.join("cordis.patch.yml");
     if !patch_path.is_file() {
@@ -433,6 +465,70 @@ mod tests {
         assert!(
             profile.join("pnpm-workspace.yaml").is_file(),
             "pnpm mutations run in the oracle profile workspace shape"
+        );
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn seeding_migrates_the_installation_owned_pre_market_web_tuple() {
+        let root = test_root();
+        let profile = root.join("profile");
+        std::fs::create_dir_all(&profile).expect("profile");
+        std::fs::write(
+            profile.join("package.json"),
+            r#"{
+  "name": "dsh-profile-web",
+  "private": true,
+  "dependencies": {},
+  "dsh": {"profile": {"bundles": [
+    "@deepseek-ai/dsh-base",
+    "@deepseek-ai/dsh-web-app"
+  ]}}
+}
+"#,
+        )
+        .expect("legacy manifest");
+        seed_profile(&profile, &root.join("installation").join("package.json")).expect("seed");
+        let manifest: Value = serde_json::from_str(
+            &std::fs::read_to_string(profile.join("package.json")).expect("manifest"),
+        )
+        .expect("manifest json");
+        assert_eq!(
+            manifest.pointer("/dsh/profile/bundles"),
+            Some(&json!(PROFILE_BUNDLES)),
+            "the installation-owned two-bundle tuple gains the oracle market bundle"
+        );
+        assert!(
+            profile.join(MARKET_SELECTION_MIGRATION).is_file(),
+            "the one-time migration is recorded before any later user deselection"
+        );
+
+        std::fs::write(
+            profile.join("package.json"),
+            r#"{
+  "name": "dsh-profile-web",
+  "private": true,
+  "dependencies": {},
+  "dsh": {"profile": {"bundles": [
+    "@deepseek-ai/dsh-base",
+    "@deepseek-ai/dsh-web-app"
+  ]}}
+}
+"#,
+        )
+        .expect("deselected manifest");
+        seed_profile(&profile, &root.join("installation").join("package.json")).expect("reseed");
+        let deselected: Value = serde_json::from_str(
+            &std::fs::read_to_string(profile.join("package.json")).expect("manifest"),
+        )
+        .expect("deselected json");
+        assert_eq!(
+            deselected.pointer("/dsh/profile/bundles"),
+            Some(&json!([
+                "@deepseek-ai/dsh-base",
+                "@deepseek-ai/dsh-web-app"
+            ])),
+            "a later user deselection is not reverted by the legacy-state migration"
         );
         std::fs::remove_dir_all(&root).ok();
     }
