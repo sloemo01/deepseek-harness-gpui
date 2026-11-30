@@ -28,6 +28,11 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::transport::{self, Mux};
 
+mod composer;
+
+use self::composer::Turn;
+use dsh_client_ui_conversation::units::u119c::InputBarEvent;
+
 const CANVAS_ID: &str = "dsh-gpui";
 const EVENTS: &str = "$events";
 const WORKSPACES: &str = "workspace/follow";
@@ -85,6 +90,7 @@ enum WorkspaceFrame {
 
 struct Hero {
     composer: Entity<InputBar>,
+    turn: Turn,
     preset: Entity<AgentPresetSeatView>,
     presets: AgentPresetSeatState,
     preset_loading: bool,
@@ -111,10 +117,23 @@ impl Hero {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let composer =
             cx.new(|cx| InputBar::new(Self::composer_props(column_width(window), cx), window, cx));
+        cx.subscribe_in(
+            &composer,
+            window,
+            |this, _, event, window, cx| match event {
+                InputBarEvent::DraftChanged(draft) => {
+                    if this.turn.draft != *draft {
+                        this.turn.draft.clone_from(draft);
+                        this.sync_composer(window, cx);
+                    }
+                }
+                InputBarEvent::Submit { draft, .. } => this.submit(draft, window, cx),
+                _ => {}
+            },
+        )
+        .detach();
         cx.observe_window_bounds(window, |this, window, cx| {
-            let props = Self::composer_props(column_width(window), cx);
-            this.composer
-                .update(cx, |input, cx| input.update(props, cx));
+            this.sync_composer(window, cx);
             cx.notify();
         })
         .detach();
@@ -163,7 +182,7 @@ impl Hero {
         let item_window = window.to_async(cx);
         let error_app = cx.to_async();
         let mux = Mux::open(
-            &[EVENTS, WORKSPACES],
+            &[(EVENTS, json!({})), (WORKSPACES, json!({}))],
             move |endpoint, value| {
                 let _ = item_window.clone().update(|window, cx| {
                     let _ = item_owner.update(cx, |this, cx| match endpoint {
@@ -197,6 +216,7 @@ impl Hero {
         };
         Self {
             composer,
+            turn: Turn::new(),
             preset,
             presets: AgentPresetSeatState::default(),
             preset_loading: false,
@@ -216,6 +236,7 @@ impl Hero {
             facts: InputBarFacts {
                 live_input: true,
                 live_keyboard: true,
+                live_actions: true,
                 owner_placeholder: Some(cx.t(ns::CONVERSATION, "placeholder.hero")),
                 uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
                 column_width: column,
@@ -407,6 +428,9 @@ impl Render for Hero {
             return crate::text_fixture::screen(crate::diagnostics::TEXT_PAGE.get())
                 .into_any_element();
         }
+        if self.turn.has_rows() {
+            return self.conversation(window, cx).into_any_element();
+        }
         let theme = cx.theme();
         let p = theme.palette;
         let typography = theme.typography.clone();
@@ -504,9 +528,12 @@ impl Render for Hero {
                             }),
                     )
                     .child(div().w_full().child(self.composer.clone()))
-                    .when_some(self.host_error.clone(), |root, error| {
-                        root.child(div().text_color(p.alias_state_error_primary).child(error))
-                    }),
+                    .when_some(
+                        self.turn.error.clone().or_else(|| self.host_error.clone()),
+                        |root, error| {
+                            root.child(div().text_color(p.alias_state_error_primary).child(error))
+                        },
+                    ),
             )
             .into_any_element()
     }

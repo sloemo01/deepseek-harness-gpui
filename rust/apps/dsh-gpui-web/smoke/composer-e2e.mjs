@@ -1,0 +1,177 @@
+// Keyless GPUI composer integration through dsh-web and the shared mock model.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, token, index, all) => {
+  if (token.startsWith("--")) pairs.push([token.slice(2), all[index + 1]]);
+  return pairs;
+}, []));
+const successText = ("GPUI streamed answer from the keyless model.\n\n"
+  + "The scrollable transcript keeps the assistant response available. ".repeat(110)).trimEnd();
+const expectedPrompt = "Browser café pasted text";
+const key = "gpui-e2e-keyless";
+const profile = await mkdtemp(join(tmpdir(), "dsh-gpui-composer-"));
+const processes = [];
+let browser;
+
+function launch(executable, argv, env = process.env) {
+  const child = spawn(executable, argv, { env, stdio: ["ignore", "pipe", "pipe"] });
+  processes.push(child);
+  // Keep a bounded diagnostic tail for failures before startup completes.
+  let errors = "";
+  child.stderr.on("data", (chunk) => { errors = (errors + chunk).slice(-4096); });
+  return { child, errors: () => errors };
+}
+
+function waitForOutput(process, decode, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const { child } = process;
+    const lines = createInterface({ input: child.stdout });
+    const timer = setTimeout(() => finish(new Error("child startup timed out")), timeoutMs);
+    const fail = (error) => finish(error);
+    const exit = (code) => finish(new Error(`child exited (${code}): ${process.errors()}`));
+    function finish(error, value) {
+      clearTimeout(timer);
+      lines.close();
+      child.stdout.resume();
+      child.off("error", fail);
+      child.off("exit", exit);
+      if (error) reject(error);
+      else resolve(value);
+    }
+    child.once("error", fail);
+    child.once("exit", exit);
+    lines.on("line", (line) => {
+      const value = decode(line);
+      if (value) finish(null, value);
+    });
+  });
+}
+
+async function stop(child) {
+  if (child.exitCode !== null || child.signalCode !== null || !child.pid) return;
+  await new Promise((resolve) => {
+    const deadline = setTimeout(() => child.kill("SIGKILL"), 3_000);
+    child.once("exit", () => {
+      clearTimeout(deadline);
+      resolve();
+    });
+    child.kill("SIGTERM");
+  });
+}
+
+try {
+  const mock = launch(args.mock ?? "target/debug/dsh-gpui-web-llm-mock", [
+    "--port", "0", "--sequence", "slow_success", "--repeat-last",
+    "--api-key", key, "--chunk-size", "96", "--chunk-delay-ms", "35",
+    "--success-text", successText,
+  ]);
+  const baseURL = await waitForOutput(mock, (line) => {
+    const value = JSON.parse(line);
+    return value.type === "ready" ? value.baseURL : null;
+  }, 15_000);
+  const host = launch(args.host ?? "target/debug/dsh-web", [
+    "--port", "0", "--dist", args.dist ?? "apps/web/dist",
+  ], {
+    ...process.env,
+    DSH_HOME: profile,
+    DSH_TELEMETRY_DISABLED: "1",
+    DEEPSEEK_BASE_URL: baseURL,
+    DEEPSEEK_API_KEY: key,
+  });
+  const entry = await waitForOutput(host, (line) => /^dsh web: (https?:\/\/\S+\?\S+)$/.exec(line)?.[1], 120_000);
+  const url = new URL("/gpui/", entry);
+  browser = await chromium.launch({
+    executablePath: args.chromium,
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  });
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  const page = await context.newPage();
+  const login = await context.request.get(entry);
+  assert.ok(login.ok(), `Host login returned HTTP ${login.status()}`);
+  await login.dispose();
+  const errors = [];
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+    console.error(error.message);
+  });
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+    if (message.type() === "warning" && message.text().startsWith("[dsh_gpui_web")) {
+      console.warn(message.text());
+    }
+  });
+  const report = () => page.evaluate(() => JSON.parse(window.dshGpui.report()));
+  const waitFor = (condition, value, timeout = 20_000) => page.waitForFunction(condition, value, { timeout });
+  assert.ok((await page.goto(url.href))?.ok(), "GPUI page did not load");
+  await waitFor(() => {
+    if (!window.dshGpui) return false;
+    const { backendReady, presetsLoaded, workspacesLoaded, frames } = JSON.parse(window.dshGpui.report());
+    return backendReady && presetsLoaded && workspacesLoaded && frames > 0;
+  });
+
+  const before = await report();
+  const transcriptClip = { x: 250, y: 100, width: 760, height: 175 };
+  const blankTranscript = await page.screenshot({ clip: transcriptClip });
+  await page.mouse.click(350, 389);
+  await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
+  await page.keyboard.type("Browser caf");
+  await waitFor((bytes) => JSON.parse(window.dshGpui.report()).draftBytes === bytes, 11);
+
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Input.imeSetComposition", { text: "e\u0301", selectionStart: 2, selectionEnd: 2 });
+  await cdp.send("Input.insertText", { text: "é" });
+  await waitFor((bytes) => JSON.parse(window.dshGpui.report()).draftBytes === bytes, 13);
+
+  await page.evaluate(() => navigator.clipboard.writeText(" pasted text"));
+  await page.keyboard.press("Control+V");
+  await waitFor((bytes) => JSON.parse(window.dshGpui.report()).draftBytes === bytes, Buffer.byteLength(expectedPrompt));
+
+  await page.locator("textarea").evaluate((textarea) => textarea.blur());
+  await waitFor(() => !(document.activeElement instanceof HTMLTextAreaElement));
+  await page.mouse.click(350, 389);
+  await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
+
+  const prompt = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/session/prompt");
+  await page.keyboard.press("Enter");
+  assert.equal((await prompt).postDataJSON().payload.args.request.content[0].text, expectedPrompt);
+  await waitFor(() => {
+    const { assistantBytes, completedTurns } = JSON.parse(window.dshGpui.report());
+    return assistantBytes > 0 && completedTurns === 0;
+  });
+  const streaming = await report();
+  await waitFor((expected) => {
+    const { assistantBytes, completedTurns, draftBytes } = JSON.parse(window.dshGpui.report());
+    return assistantBytes === expected && completedTurns === 1 && draftBytes === 0;
+  }, Buffer.byteLength(successText));
+  const paintedTranscript = await page.screenshot({ clip: transcriptClip });
+  assert.ok(!paintedTranscript.equals(blankTranscript), "the transcript did not paint");
+  await page.mouse.move(640, 370);
+  await page.mouse.wheel(0, 640);
+  await waitFor(() => JSON.parse(window.dshGpui.report()).transcriptScrollY < 0);
+  const after = await report();
+  assert.deepEqual(errors, []);
+  if (args.screenshot) await page.screenshot({ path: args.screenshot });
+  console.log(JSON.stringify({
+    before,
+    streaming,
+    after,
+    turnLinearMemoryGrowthBytes: after.linearMemoryBytes - before.linearMemoryBytes,
+  }, null, 2));
+} finally {
+  try {
+    await browser?.close();
+  } finally {
+    await Promise.allSettled(processes.reverse().map(stop));
+    await rm(profile, { recursive: true, force: true });
+  }
+}
