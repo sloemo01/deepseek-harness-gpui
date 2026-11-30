@@ -47,6 +47,7 @@ use dsh_client_ui_conversation::units::u119c::InputBarEvent;
 const CANVAS_ID: &str = "dsh-gpui";
 const EVENTS: &str = "$events";
 const WORKSPACES: &str = "workspace/follow";
+const SESSION_STATUS: &str = "sessionStatus/follow";
 const MAX_WORKSPACES: usize = 256;
 
 #[derive(Deserialize)]
@@ -258,11 +259,16 @@ impl Hero {
         let item_window = window.to_async(cx);
         let error_app = cx.to_async();
         let mux = Mux::open(
-            &[(EVENTS, json!({})), (WORKSPACES, json!({}))],
+            &[
+                (EVENTS, json!({})),
+                (WORKSPACES, json!({})),
+                (SESSION_STATUS, json!({})),
+            ],
             move |endpoint, value| {
                 let _ = item_window.clone().update(|window, cx| {
                     let _ = item_owner.update(cx, |this, cx| match endpoint {
                         WORKSPACES => this.update_workspaces(value, window, cx),
+                        SESSION_STATUS => this.update_reads(value, window, cx),
                         EVENTS => match value.get("type").and_then(Value::as_str) {
                             Some("waterfall" | "cancel") => {
                                 this.receive_remote_event(&value, cx);
@@ -587,6 +593,7 @@ impl Render for Hero {
             .child(main)
             .children(right)
             .children(self.session_menu(cx))
+            .children(self.rename_dialog(cx))
             .when(self.settings.open, |shell| {
                 shell.child(gpui::deferred(self.settings_modal(window, cx)).with_priority(2))
             })

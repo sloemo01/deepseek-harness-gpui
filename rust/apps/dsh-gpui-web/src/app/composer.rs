@@ -171,6 +171,7 @@ impl Hero {
                 self.turn.session = Some(id.to_owned());
                 self.follow_session(id.to_owned(), window, cx);
             }
+            self.acknowledge_open_session(window, cx);
             self.panels.reset();
             self.trigger.reset();
             crate::diagnostics::set_panel_data(0, 0);

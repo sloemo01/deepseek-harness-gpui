@@ -1,15 +1,22 @@
-//! Sidebar session row actions: pin, archive, and the row `…` menu.
+//! Sidebar session row actions: pin, archive, read state, rename, and the
+//! row `…` menu.
 //!
 //! Pin and archive go through the Host workspace RPCs; the workspace feed
 //! then republishes `pinnedSessionIds` / `archivedSessionIds`, which the
-//! sidebar tree reads. The menu mirrors the oracle order: Pin, Fork, Copy
-//! Session ID, then Archive.
+//! sidebar tree reads. Read state follows `sessionStatus/follow`; viewing a
+//! session acknowledges its completed turns. The menu mirrors the oracle
+//! order: Pin, Rename, Mark as unread, Fork, Copy Session ID, then Archive.
 
+use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::{ActiveTheme, Localize, icon, locale::ns};
 use gpui::{
-    AnyElement, ClipboardItem, Context, MouseButton, SharedString, Window, div, prelude::*, px,
+    AnyElement, ClipboardItem, Context, Entity, Focusable, FontWeight, KeyDownEvent, MouseButton,
+    SharedString, Subscription, Window, div, prelude::*, px, rgba,
 };
-use serde_json::json;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::sessions::ReadState;
 
 use super::Hero;
 use crate::transport;
@@ -17,9 +24,31 @@ use crate::transport;
 /// Oracle session menu width.
 const MENU_WIDTH: f32 = 147.0;
 
+/// Open Rename session dialog.
+pub(super) struct RenameDialog {
+    session: SharedString,
+    input: Entity<ComposerInput>,
+    _submit: Subscription,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum ReadFrame {
+    Baseline {
+        items: Vec<ReadState>,
+    },
+    Changed {
+        state: ReadState,
+    },
+    #[serde(other)]
+    Other,
+}
+
 #[derive(Clone, Copy)]
 enum MenuAction {
     Pin(bool),
+    Rename,
+    MarkUnread(bool),
     Fork,
     CopyId,
     Archive,
@@ -74,6 +103,276 @@ impl Hero {
         .detach();
     }
 
+    /// Apply one `sessionStatus/follow` frame and acknowledge the open session.
+    pub(super) fn update_reads(
+        &mut self,
+        value: Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match serde_json::from_value::<ReadFrame>(value) {
+            Ok(ReadFrame::Baseline { items }) => {
+                self.sessions.reads = items
+                    .into_iter()
+                    .map(|item| (item.session_id.clone(), item))
+                    .collect();
+            }
+            Ok(ReadFrame::Changed { state }) => {
+                self.sessions.reads.insert(state.session_id.clone(), state);
+            }
+            Ok(ReadFrame::Other) => return,
+            Err(error) => {
+                log::warn!("sessionStatus/follow: {error}");
+                return;
+            }
+        }
+        self.acknowledge_open_session(window, cx);
+        self.publish_sessions(window, cx);
+    }
+
+    /// Viewing a session reads its completed turns, keeping a manual mark.
+    pub(super) fn acknowledge_open_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.turn.session.clone() else {
+            return;
+        };
+        let Some(read) = self.sessions.reads.get(&id) else {
+            return;
+        };
+        if read.completed_turn > read.read_turn {
+            let through = read.completed_turn;
+            self.send_read_action(
+                id,
+                json!({ "type": "acknowledge", "throughTurn": through }),
+                window,
+                cx,
+            );
+        }
+    }
+
+    fn mark_unread(
+        &mut self,
+        session: String,
+        unread: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let through = self
+            .sessions
+            .reads
+            .get(&session)
+            .map_or(0, |read| read.completed_turn);
+        let action = if unread {
+            json!({ "type": "unread" })
+        } else {
+            json!({ "type": "read", "throughTurn": through })
+        };
+        self.send_read_action(session, action, window, cx);
+    }
+
+    fn send_read_action(
+        &mut self,
+        session: String,
+        action: Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.spawn_in(window, async move |_, _| {
+            if let Err(error) = transport::unary::<Value>(
+                "sessionStatus/mark",
+                json!({ "sessionId": session, "action": action }),
+            )
+            .await
+            {
+                log::warn!("sessionStatus/mark: {error}");
+            }
+        })
+        .detach();
+    }
+
+    fn open_rename(&mut self, session: String, window: &mut Window, cx: &mut Context<Self>) {
+        let title = self
+            .sessions
+            .title_of(&session)
+            .map(|title| title.to_string())
+            .unwrap_or_default();
+        let input = cx.new(|cx| {
+            let mut draft = Draft::new(&title);
+            draft.select_all();
+            let mut input = ComposerInput::new(draft, "", cx);
+            input.set_can_submit(|draft| !draft.text().trim().is_empty());
+            input
+        });
+        let submit = cx.subscribe_in(&input, window, |hero, _, event, window, cx| {
+            if let ComposerInputEvent::Submit { .. } = event {
+                hero.confirm_rename(window, cx);
+            }
+        });
+        window.focus(&input.read(cx).focus_handle(cx));
+        self.sessions.rename = Some(RenameDialog {
+            session: session.into(),
+            input,
+            _submit: submit,
+        });
+    }
+
+    fn close_rename(&mut self, cx: &mut Context<Self>) {
+        self.sessions.rename = None;
+        cx.notify();
+    }
+
+    fn confirm_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(dialog) = self.sessions.rename.take() else {
+            return;
+        };
+        let title = dialog.input.read(cx).draft().text().trim().to_owned();
+        if title.is_empty() {
+            self.sessions.rename = Some(dialog);
+            return;
+        }
+        let session = dialog.session.to_string();
+        cx.notify();
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = transport::unary::<Value>(
+                "session/rename",
+                json!({ "request": { "sessionId": session, "title": title } }),
+            )
+            .await;
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                if let Err(error) = result {
+                    log::warn!("session/rename: {error}");
+                }
+                hero.refresh_sessions(window, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Oracle Rename session dialog: 380px card, 28px radius.
+    pub(super) fn rename_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let dialog = self.sessions.rename.as_ref()?;
+        let p = cx.theme().palette;
+        let button = |id: &'static str, label: SharedString, primary: bool| {
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .h(px(36.0))
+                .px(px(14.0))
+                .rounded(px(12.0))
+                .cursor_pointer()
+                .text_size(px(14.0))
+                .when(primary, |button| {
+                    button
+                        .bg(p.alias_label_primary)
+                        .text_color(p.alias_bg_base)
+                })
+                .when(!primary, |button| {
+                    button
+                        .border_1()
+                        .border_color(p.alias_border_l3)
+                        .text_color(p.alias_label_primary)
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                })
+                .child(label)
+        };
+        let card = div()
+            .id("rename-dialog")
+            .flex()
+            .flex_col()
+            .w(px(380.0))
+            .p(px(24.0))
+            .gap(px(20.0))
+            .rounded(px(28.0))
+            .bg(p.alias_bg_base)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_key_down(cx.listener(|hero, event: &KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    hero.close_rename(cx);
+                }
+            }))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .text_size(px(16.0))
+                            .line_height(px(24.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.alias_label_primary)
+                            .child(cx.t(ns::WORKSPACE, "rename.session.title")),
+                    )
+                    .child(
+                        div()
+                            .id("rename-close")
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .size(px(28.0))
+                            .rounded(px(8.0))
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                            .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx)))
+                            .child(
+                                icon("close-outline")
+                                    .size(16.0)
+                                    .color(p.alias_label_secondary),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .h(px(44.0))
+                    .px(px(14.0))
+                    .rounded(px(16.0))
+                    .border_1()
+                    .border_color(p.alias_border_l3)
+                    .text_size(px(14.0))
+                    .text_color(p.alias_label_primary)
+                    .child(div().flex_1().min_w_0().child(dialog.input.clone())),
+            )
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.0))
+                    .child(
+                        button("rename-cancel", cx.t(ns::COMMON, "cancel"), false)
+                            .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx))),
+                    )
+                    .child(
+                        button("rename-confirm", cx.t(ns::WORKSPACE, "rename"), true).on_click(
+                            cx.listener(|hero, _, window, cx| hero.confirm_rename(window, cx)),
+                        ),
+                    ),
+            );
+        Some(
+            gpui::deferred(
+                div()
+                    .id("rename-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(rgba(0x0000003d))
+                    .occlude()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|hero, _, _, cx| hero.close_rename(cx)),
+                    )
+                    .child(card),
+            )
+            .with_priority(3)
+            .into_any_element(),
+        )
+    }
+
     fn run_menu_action(
         &mut self,
         session: SharedString,
@@ -85,6 +384,8 @@ impl Hero {
         let session = session.to_string();
         match action {
             MenuAction::Pin(pinned) => self.set_pinned(session, pinned, window, cx),
+            MenuAction::Rename => self.open_rename(session, window, cx),
+            MenuAction::MarkUnread(unread) => self.mark_unread(session, unread, window, cx),
             MenuAction::Fork => self.fork_session_id(session, None, window, cx),
             MenuAction::CopyId => cx.write_to_clipboard(ClipboardItem::new_string(session)),
             MenuAction::Archive => self.archive_session(session, window, cx),
@@ -97,6 +398,11 @@ impl Hero {
         let (session, position) = self.sessions.menu.clone()?;
         let p = cx.theme().palette;
         let pinned = self.sessions.pinned.contains(session.as_ref());
+        let unread = self
+            .sessions
+            .reads
+            .get(session.as_ref())
+            .is_some_and(ReadState::unread);
         let owner = cx.weak_entity();
         let item =
             |key: &'static str, glyph: &'static str, label: SharedString, action: MenuAction| {
@@ -151,6 +457,29 @@ impl Hero {
                     },
                 ),
                 MenuAction::Pin(!pinned),
+            ))
+            .child(item(
+                "session-menu-rename",
+                "edit-outline",
+                cx.t(ns::WORKSPACE, "rename"),
+                MenuAction::Rename,
+            ))
+            .child(item(
+                "session-menu-read",
+                if unread {
+                    "mail-read-outline"
+                } else {
+                    "mail-unread-outline"
+                },
+                cx.t(
+                    ns::WORKSPACE,
+                    if unread {
+                        "menu.markRead"
+                    } else {
+                        "menu.markUnread"
+                    },
+                ),
+                MenuAction::MarkUnread(!unread),
             ))
             .child(item(
                 "session-menu-fork",
