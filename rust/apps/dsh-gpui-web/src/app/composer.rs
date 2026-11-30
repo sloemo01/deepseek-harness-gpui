@@ -195,6 +195,7 @@ impl Hero {
         props.facts.draft.clone_from(&self.turn.draft);
         props.facts.draft_rev = self.turn.draft_revision;
         props.facts.session_present = self.turn.session.is_some();
+        props.facts.hero_seats = self.turn.session.is_none();
         let needs_workspace = self.turn.session.is_none() && self.selected_workspace.is_none();
         props.facts.inert = self.turn.busy() || needs_workspace;
         props.facts.workspace_trigger_available = needs_workspace && !self.turn.busy();
@@ -251,13 +252,32 @@ impl Hero {
         );
         let compact = card - 16.0 <= chat::PERMISSION_LABEL_MIN_ROW;
         let compact_usage = self.turn.prefs.compact_usage;
+        let hero_defaults = self.turn.session.is_none();
+        let default_permission = hero_defaults.then(|| {
+            self.settings
+                .general
+                .permission
+                .clone()
+                .unwrap_or_else(|| "workspace-write".to_owned())
+        });
+        let default_model = hero_defaults
+            .then(|| {
+                self.model_catalog.borrow().first().map(|option| chat::ModelRef {
+                    provider: option.provider.clone(),
+                    model: option.id.clone(),
+                    reasoning_effort: None,
+                })
+            })
+            .flatten();
         let plan_seat = self.plan_seat_state();
         let plan_owner = cx.weak_entity();
         props.render_slot = Some(Box::new(move |slot, locked, _, cx| {
             use dsh_client_ui_conversation::units::u119c::InputBarSlot;
             let values = projections.borrow();
             match slot {
-                InputBarSlot::Permission => chat::permission_chip(&values, compact, cx),
+                InputBarSlot::Permission => {
+                    chat::permission_chip(&values, compact, default_permission.as_deref(), cx)
+                }
                 InputBarSlot::Plan => {
                     super::dock::plan_chip(&values, locked, plan_seat, plan_owner.clone(), cx)
                 }
@@ -266,6 +286,7 @@ impl Hero {
                     &names.borrow(),
                     &catalog.borrow(),
                     model_open,
+                    default_model.clone(),
                     hero.clone(),
                     cx,
                 ),
@@ -798,7 +819,7 @@ impl Hero {
     }
 
     /// Load every configured provider's models once for the model picker.
-    fn load_model_names(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn load_model_names(&mut self, window: &Window, cx: &mut Context<Self>) {
         if !self.model_providers.insert("*".into()) {
             return;
         }

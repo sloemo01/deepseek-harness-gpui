@@ -728,7 +728,10 @@ impl Hero {
             cx,
         );
 
+        let toggle_right = cx.weak_entity();
+        let right_open = self.panels.is_open();
         div()
+            .relative()
             .size_full()
             .flex()
             .items_center()
@@ -737,6 +740,33 @@ impl Hero {
             .bg(p.alias_bg_base)
             .font_family(typography.text_family.clone())
             .pt(px(HERO_HEADER_HEIGHT))
+            .when(!right_open, |root| {
+                // Oracle home header: the right-sidebar expand control sits at
+                // the header's right inset.
+                let hover = p.alias_interactive_bg_hover;
+                root.child(
+                    div().absolute().top(px(10.0)).right(px(12.0)).child(
+                        div()
+                            .id("toggle-right-sidebar")
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .size(px(28.0))
+                            .rounded(px(8.0))
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(hover))
+                            .on_click(move |_, window, cx| {
+                                let _ = toggle_right
+                                    .update(cx, |hero, cx| hero.toggle_right(window, cx));
+                            })
+                            .child(
+                                dsh_ui_prelude::icons::icon("panel-left-outline")
+                                    .size(15.0)
+                                    .color(p.alias_label_secondary),
+                            ),
+                    ),
+                )
+            })
             .pl(px(conv::HERO_PADDING_X))
             .pr(px(conv::HERO_PADDING_X + HERO_SCROLL_GUTTER))
             .child(

@@ -182,7 +182,7 @@ impl Hero {
     /// Publish the docked column width before the composer measures its row.
     pub(super) fn sync_right_width(&self, window: &Window) {
         let viewport = f32::from(window.viewport_size().width);
-        super::set_right_width(if self.panels.open && self.turn.session.is_some() {
+        super::set_right_width(if self.panels.open {
             if self.panels.fullscreen {
                 viewport - self.sidebar_width()
             } else {
@@ -552,7 +552,7 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if !self.panels.open || self.turn.session.is_none() {
+        if !self.panels.open {
             return None;
         }
         let viewport = f32::from(window.viewport_size().width);

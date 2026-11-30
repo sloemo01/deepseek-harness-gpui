@@ -1176,6 +1176,13 @@ fn settings_defaults() -> Value {
         "action-cards": {"enabled": true},
         "session-log-deepseek": {"enabled": false},
         "llm": {"providers": {}},
+        "agent-loop": {},
+        "bash-sandbox": {},
+        "subagent": {},
+        "subagent-model-selection-settings": {},
+        "web": {},
+        "web-deepseek-api": {},
+        "web-search-deepseek": {},
         (SHORTCUTS_SETTINGS_NAMESPACE): null,
     })
 }

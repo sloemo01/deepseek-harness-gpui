@@ -1571,10 +1571,15 @@ pub(super) const PRESET_LABEL_MIN_ROW: f32 = 540.0;
 pub(super) fn permission_chip(
     values: &ProjectionValues,
     compact: bool,
+    fallback: Option<&str>,
     cx: &App,
 ) -> Option<AnyElement> {
     let p = cx.theme().palette;
-    let value = values.permissions.as_ref()?.current_value.as_deref()?;
+    let value = values
+        .permissions
+        .as_ref()
+        .and_then(|permissions| permissions.current_value.as_deref())
+        .or(fallback)?;
     let (glyph, key) = match value {
         "read-only" => ("permission-read-only", "preset.readOnly"),
         "full-access" => ("permission-full-access", "preset.fullAccess"),
@@ -1621,11 +1626,13 @@ pub(super) fn model_chip(
     names: &HashMap<(String, String), SharedString>,
     catalog: &[ModelOption],
     open: bool,
+    fallback: Option<ModelRef>,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
     let p = cx.theme().palette;
-    let model = values.model()?;
+    let model = values.model().cloned().or(fallback)?;
+    let model = &model;
     let name = names
         .get(&(model.provider.clone(), model.model.clone()))
         .cloned()

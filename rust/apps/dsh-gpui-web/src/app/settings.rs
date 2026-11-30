@@ -342,6 +342,7 @@ impl Hero {
                             hero.adopt_namespace(ns, revision, &value, cx);
                         }
                         crate::diagnostics::set_settings_editable(hero.settings.writable);
+                        hero.load_model_names(window, cx);
                         hero.apply_conversation_settings(window, cx);
                     }
                     Err(error) => {
