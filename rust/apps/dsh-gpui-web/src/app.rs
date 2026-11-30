@@ -28,6 +28,10 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::transport::{self, Mux};
 
+mod activity;
+mod approval;
+mod chat;
+mod md;
 mod composer;
 mod panels;
 mod sessions;
@@ -105,6 +109,9 @@ struct Hero {
     selected_workspace: Option<String>,
     workspace_open: bool,
     more_open: bool,
+    approvals: approval::Approvals,
+    model_names: Rc<std::cell::RefCell<std::collections::HashMap<(String, String), SharedString>>>,
+    model_providers: std::collections::HashSet<String>,
     sidebar_generation: u64,
     text_fixture: bool,
     host_error: Option<SharedString>,
@@ -137,9 +144,17 @@ fn set_sidebar_width(width: f32) {
     SIDEBAR_WIDTH.set(width);
 }
 
+thread_local! {
+    static RIGHT_WIDTH: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+}
+
+fn set_right_width(width: f32) {
+    RIGHT_WIDTH.set(width);
+}
+
 /// Width of the main column beside the left sidebar.
 fn column_width(window: &Window) -> f32 {
-    (f32::from(window.viewport_size().width) - SIDEBAR_WIDTH.get()).max(0.0)
+    (f32::from(window.viewport_size().width) - SIDEBAR_WIDTH.get() - RIGHT_WIDTH.get()).max(0.0)
 }
 
 impl Hero {
@@ -222,7 +237,11 @@ impl Hero {
                     let _ = item_owner.update(cx, |this, cx| match endpoint {
                         WORKSPACES => this.update_workspaces(value, window, cx),
                         EVENTS => match value.get("type").and_then(Value::as_str) {
+                            Some("waterfall" | "cancel") => {
+                                this.receive_remote_event(&value, cx);
+                            }
                             Some("ready") => {
+                                this.receive_remote_event(&value, cx);
                                 crate::diagnostics::mark_backend_ready();
                                 this.load_settings(window, cx);
                             }
@@ -265,6 +284,9 @@ impl Hero {
             selected_workspace: None,
             workspace_open: false,
             more_open: false,
+            approvals: approval::Approvals::default(),
+            model_names: Rc::default(),
+            model_providers: std::collections::HashSet::new(),
             sidebar_generation: 0,
             text_fixture: web_sys::window()
                 .and_then(|window| window.location().search().ok())
@@ -497,21 +519,25 @@ impl Render for Hero {
         } else {
             self.home(window, cx).into_any_element()
         };
+        set_right_width(if self.panels.is_open() && self.turn.session.is_some() {
+            panels::right_width(f32::from(window.viewport_size().width), self.sidebar_width())
+        } else {
+            0.0
+        });
+        let right = self.right_sidebar(window, cx);
         let main = div()
             .relative()
             .flex_1()
             .min_w_0()
             .h_full()
-            .child(body)
-            .when(self.turn.session.is_some(), |main| {
-                main.child(self.right_sidebar(window, cx))
-            });
+            .child(body);
         div()
             .relative()
             .flex()
             .size_full()
             .child(self.left_sidebar(cx))
             .child(main)
+            .children(right)
             .when(self.settings.open, |shell| {
                 shell.child(gpui::deferred(self.settings_modal(cx)).with_priority(2))
             })

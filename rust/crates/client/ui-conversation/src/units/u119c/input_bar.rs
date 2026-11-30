@@ -838,7 +838,9 @@ impl Render for InputBar {
             && !claim_active
             && !self.editor.read(cx).draft().composition_guard();
         let placeholder_element = if show_placeholder {
-            let fallback = div().child(placeholder.clone()).into_any_element();
+            // Bare text: a wrapper div collapses to zero width inside the
+            // docked nowrap box and ellipsizes the whole placeholder away.
+            let fallback = placeholder.clone().into_any_element();
             let chained = if facts.session_present && decision.editable && !decision.can_steer_queue
             {
                 self.render_slot(
@@ -888,7 +890,7 @@ impl Render for InputBar {
             input = input.child(div().text_color(palette.alias_label_caption).child(hint));
         }
 
-        let mut grow = div().relative().child(input);
+        let mut grow = div().relative().w_full().child(input);
         if let Some(placeholder_element) = placeholder_element {
             let mut placeholder_box = div()
                 .absolute()

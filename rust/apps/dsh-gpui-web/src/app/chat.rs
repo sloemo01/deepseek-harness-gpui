@@ -1,0 +1,1054 @@
+//! Conversation chrome from the oracle `ConversationRoot`, `UserMessage`,
+//! `TurnProcess`, `MessageActions` and `StatsPills` views: the session header,
+//! user bubbles, the per-turn disclosure, assistant replies with their action
+//! row, and the stats pills below the docked composer.
+
+use std::collections::{HashMap, HashSet};
+
+use dsh_client_ui_core::chat::format::{
+    format_cache_hit_percent, format_message_clock, format_run_duration, format_tokens,
+    format_tokens_per_second,
+};
+use dsh_client_ui_core::conversation::browser::{
+    TranscriptRow, TranscriptRowContent, TranscriptRowKind,
+};
+use dsh_ui_prelude::{
+    ActiveTheme, Locale, Localize,
+    components::truncated,
+    icons::icon,
+    metrics::conversation as conv,
+};
+use gpui::{
+    AnimationExt, AnyElement, App, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled,
+    WeakEntity, div, prelude::*, px,
+};
+use serde::Deserialize;
+
+use super::Hero;
+use super::activity::{self, Activity, Step, StepKind, Tense};
+
+/// Oracle `.header` height: 10px top padding, a 30px title row, and the tabs.
+pub(super) const HEADER_HEIGHT: f32 = 76.0;
+const ACTION_BUTTON: f32 = 28.0;
+
+/// One rendered transcript item. Each variant is one `ListState` row, so a
+/// streamed reply re-measures only its own row.
+#[derive(Clone, PartialEq)]
+pub(super) enum ChatLine {
+    User {
+        key: String,
+        text: SharedString,
+        time: Option<i64>,
+    },
+    Disclosure {
+        key: String,
+        duration_ms: u64,
+        expanded: bool,
+    },
+    /// One process step (Think, Bash, Read, …) from the turn activity.
+    Step {
+        key: String,
+        step: Step,
+    },
+    /// Completed-turn summary ("Ran commands, read files, edited files").
+    Summary {
+        key: String,
+        kinds: Vec<StepKind>,
+        glyph: &'static str,
+        expanded: bool,
+    },
+    /// Running-turn indicator ("Deep diving for 3s ···").
+    Live {
+        key: String,
+        started_at: i64,
+        kind: StepKind,
+        tense: Tense,
+    },
+    Assistant {
+        key: String,
+        text: SharedString,
+    },
+    Actions {
+        key: String,
+        /// Reply rows whose text Copy joins when clicked.
+        reply_keys: Vec<String>,
+        total_tokens: u64,
+        time: Option<i64>,
+        seq: Option<i64>,
+        feedback: Option<bool>,
+    },
+    Error {
+        key: String,
+        text: SharedString,
+    },
+}
+
+impl ChatLine {
+    pub(super) fn assistant_bytes(&self) -> usize {
+        match self {
+            Self::Assistant { text, .. } => text.len(),
+            _ => 0,
+        }
+    }
+}
+
+#[derive(Default)]
+struct Group<'a> {
+    user: Option<&'a TranscriptRow>,
+    turn: Option<u64>,
+    /// Activity of a tool call the model is still streaming.
+    preparing: Option<StepKind>,
+    replies: Vec<&'a TranscriptRow>,
+    errors: Vec<(&'a str, SharedString)>,
+    end: Option<&'a TranscriptRow>,
+}
+
+/// Fold projection rows into oracle turn order: the user bubble, then (once
+/// the turn ends) the "Completed in" disclosure with its collapsed steps, the
+/// reply text, and the action row.
+pub(super) fn derive_lines(
+    rows: &[TranscriptRow],
+    expanded: &HashSet<String>,
+    feedback: &HashMap<String, bool>,
+    activity: &Activity,
+    running: bool,
+    texts: &mut HashMap<String, SharedString>,
+) -> Vec<ChatLine> {
+    // Reuse the shared text of an unchanged row instead of copying the whole
+    // transcript on every streamed chunk; keep only rows still projected.
+    let mut kept: HashMap<String, SharedString> = HashMap::with_capacity(texts.len());
+    let mut shared = |key: &str, text: &str| -> SharedString {
+        let value = match texts.remove(key) {
+            Some(existing) if existing.as_ref() == text => existing,
+            _ => SharedString::from(text.to_owned()),
+        };
+        kept.insert(key.to_owned(), value.clone());
+        value
+    };
+    let mut groups: Vec<Group<'_>> = vec![Group::default()];
+    // `turn/start` precedes the user message it answers, so a started turn
+    // belongs to the next user group, or to the current one if none follows.
+    let mut pending_turn: Option<u64> = None;
+    for row in rows {
+        match (&row.kind, &row.content) {
+            (TranscriptRowKind::User, TranscriptRowContent::UserMessage { .. }) => {
+                groups.push(Group {
+                    user: Some(row),
+                    turn: pending_turn.take(),
+                    ..Group::default()
+                });
+            }
+            (TranscriptRowKind::Assistant, TranscriptRowContent::Raw(_)) => {
+                let group = groups.last_mut().expect("one group exists");
+                group.replies.push(row);
+                if row.stats.is_some() {
+                    group.end = Some(row);
+                }
+            }
+            (TranscriptRowKind::Error, TranscriptRowContent::AgentError { message }) => {
+                if let Some(message) = message {
+                    let group = groups.last_mut().expect("one group exists");
+                    group.errors.push((&row.key, message.clone().into()));
+                }
+            }
+            (TranscriptRowKind::Process, TranscriptRowContent::ToolCalling { name })
+                if row.streaming =>
+            {
+                groups.last_mut().expect("one group exists").preparing =
+                    Some(StepKind::of_tool(name));
+            }
+            (TranscriptRowKind::Notice, TranscriptRowContent::TurnStarted) => {
+                if let Some(previous) = pending_turn.take() {
+                    let group = groups.last_mut().expect("one group exists");
+                    group.turn.get_or_insert(previous);
+                }
+                pending_turn = row.seq.and_then(|seq| activity.turn_of_start(seq));
+            }
+            _ => {}
+        }
+    }
+
+    if let Some(turn) = pending_turn {
+        groups.last_mut().expect("one group exists").turn.get_or_insert(turn);
+    }
+    let mut lines = Vec::new();
+    let last = groups.len() - 1;
+    for (ix, group) in groups.into_iter().enumerate() {
+        let steps = group.turn.map_or(&[][..], |turn| activity.steps(turn));
+        let step_lines = |turn_key: &str| {
+            steps
+                .iter()
+                .enumerate()
+                .map(|(ordinal, step)| ChatLine::Step {
+                    key: format!("{turn_key}:step:{ordinal}"),
+                    step: step.clone(),
+                })
+                .collect::<Vec<_>>()
+        };
+        let turn_key = group
+            .user
+            .map_or_else(|| "turn:head".to_owned(), |user| user.key.clone());
+        if let Some(user) = group.user
+            && let TranscriptRowContent::UserMessage { text, .. } = &user.content
+        {
+            lines.push(ChatLine::User {
+                key: user.key.clone(),
+                text: shared(&user.key, text),
+                time: user.time,
+            });
+        }
+        let stats = group.end.and_then(|row| row.stats.as_ref());
+        if let Some(duration_ms) = stats.and_then(|stats| stats.duration_ms) {
+            let open = expanded.contains(&turn_key);
+            lines.push(ChatLine::Disclosure {
+                key: format!("{turn_key}:process"),
+                duration_ms,
+                expanded: open,
+            });
+            let kinds = group.turn.map(|turn| activity.summary_kinds(turn)).unwrap_or_default();
+            if open && !kinds.is_empty() {
+                let steps_key = format!("{turn_key}:steps");
+                let steps_open = expanded.contains(&steps_key);
+                let glyph = steps
+                    .iter()
+                    .find(|step| !matches!(step.kind, StepKind::Thinking | StepKind::Context))
+                    .or(steps.first())
+                    .map_or("sparkle", |step| step.kind.glyph());
+                lines.push(ChatLine::Summary {
+                    key: steps_key,
+                    kinds,
+                    glyph,
+                    expanded: steps_open,
+                });
+                if steps_open {
+                    lines.extend(step_lines(&turn_key));
+                }
+            }
+        } else if running && ix == last && group.user.is_some() {
+            lines.extend(step_lines(&turn_key));
+            if group.replies.is_empty()
+                && let Some(turn) = group.turn
+                && let Some(started_at) = activity.started_at(turn)
+            {
+                let (kind, tense) = match group.preparing {
+                    Some(kind) => (kind, Tense::Prepare),
+                    None => (activity.live_kind(turn), Tense::Live),
+                };
+                lines.push(ChatLine::Live {
+                    key: format!("{turn_key}:live"),
+                    started_at,
+                    kind,
+                    tense,
+                });
+            }
+        }
+        let mut reply_keys = Vec::new();
+        for reply in &group.replies {
+            if let TranscriptRowContent::Raw(text) = &reply.content {
+                reply_keys.push(reply.key.clone());
+                lines.push(ChatLine::Assistant {
+                    key: reply.key.clone(),
+                    text: shared(&reply.key, text),
+                });
+            }
+        }
+        lines.extend(group.errors.into_iter().map(|(key, text)| ChatLine::Error {
+            key: key.to_owned(),
+            text,
+        }));
+        if let (Some(end), Some(stats)) = (group.end, stats)
+            && stats.duration_ms.is_some()
+        {
+            let total = if stats.total_tokens > 0 {
+                stats.total_tokens
+            } else {
+                stats.input_tokens + stats.output_tokens
+            };
+            lines.push(ChatLine::Actions {
+                key: format!("{}:actions", end.key),
+                reply_keys,
+                total_tokens: total,
+                time: end.time,
+                seq: end.seq,
+                feedback: feedback.get(&end.key).copied(),
+            });
+        }
+    }
+    *texts = kept;
+    lines
+}
+
+fn now_ms() -> i64 {
+    js_sys::Date::now() as i64
+}
+
+fn clock(time: Option<i64>) -> Option<SharedString> {
+    time.map(|time| format_message_clock(time, now_ms(), Locale::En).into())
+}
+
+fn duration_label(ms: u64) -> SharedString {
+    format_run_duration(ms.try_into().unwrap_or(i64::MAX), Locale::En)
+        .into_iter()
+        .map(|part| part.text)
+        .collect::<String>()
+        .into()
+}
+
+fn action_button(
+    id: SharedString,
+    glyph: &'static str,
+    color: impl Into<Hsla>,
+    hover: impl Into<Hsla>,
+) -> gpui::Stateful<gpui::Div> {
+    let color: Hsla = color.into();
+    let hover: Hsla = hover.into();
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(ACTION_BUTTON))
+        .rounded(px(8.0))
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover))
+        .child(icon(glyph).size(16.0).color(color))
+}
+
+/// Render one transcript row inside the centred chat column.
+pub(super) fn render_line(
+    line: &ChatLine,
+    first: bool,
+    last: bool,
+    content_width: f32,
+    hero: WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let tertiary = p.alias_label_tertiary;
+    let hover = p.alias_interactive_bg_hover;
+    let (top, body): (f32, AnyElement) = match line {
+        ChatLine::User { key, text, time } => {
+            let copy = text.clone();
+            let body = div()
+                .flex()
+                .flex_col()
+                .items_end()
+                .child(
+                    div()
+                        .max_w(px(content_width * 0.8))
+                        .px(px(16.0))
+                        .py(px(10.0))
+                        .rounded(px(20.0))
+                        .bg(p.specific_bubble)
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .text_color(p.alias_label_primary)
+                        .whitespace_normal()
+                        .child(text.clone()),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .mt(px(6.0))
+                        .when_some(clock(*time), |row, time| {
+                            row.child(
+                                div()
+                                    .text_size(px(13.0))
+                                    .line_height(px(24.0))
+                                    .text_color(tertiary)
+                                    .child(time),
+                            )
+                        })
+                        .child(
+                            action_button(format!("{key}-copy").into(), "copy-outline", tertiary, hover)
+                                .on_click(move |_, _, cx| {
+                                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                        copy.to_string(),
+                                    ));
+                                }),
+                        ),
+                )
+                .into_any_element();
+            (if first { 16.0 } else { 24.0 }, body)
+        }
+        ChatLine::Disclosure {
+            key,
+            duration_ms,
+            expanded,
+        } => {
+            let toggle = key.trim_end_matches(":process").to_owned();
+            let body = div()
+                .id(SharedString::from(key.clone()))
+                .flex()
+                .items_center()
+                .pb(px(8.0))
+                .border_b_1()
+                .border_color(p.alias_border_l2)
+                .cursor_pointer()
+                .text_size(px(14.0))
+                .line_height(px(24.0))
+                .text_color(tertiary)
+                .on_click(move |_, _, cx| {
+                    let toggle = toggle.clone();
+                    let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
+                })
+                .child(cx.t("chat", "message.turnProcess.took"))
+                .child(duration_label(*duration_ms))
+                .child(
+                    div().ml(px(4.0)).child(
+                        icon(if *expanded {
+                            "chevron-up-outline"
+                        } else {
+                            "chevron-down-outline"
+                        })
+                        .size(14.0)
+                        .color(tertiary),
+                    ),
+                )
+                .into_any_element();
+            (16.0, body)
+        }
+        ChatLine::Step { step, .. } => {
+            let (ns, key) = activity::row_title(step);
+            let title = if (ns, key) == ("conversation", "tool.title.generic") {
+                step.tool.clone().unwrap_or_else(|| cx.t(ns, key))
+            } else {
+                cx.t(ns, key)
+            };
+            (
+                if first { 16.0 } else { 4.0 },
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(7.0))
+                    .h(px(24.0))
+                    .text_size(px(14.0))
+                    .line_height(px(24.0))
+                    .text_color(tertiary)
+                    .child(icon(step.kind.glyph()).size(14.0).color(tertiary))
+                    .child(div().flex_none().child(title))
+                    .child(div().flex_none().size(px(2.0)).rounded_full().bg(p.alias_label_caption))
+                    .child(
+                        truncated(step.summary.clone())
+                            .flex_1()
+                            .text_size(px(13.0))
+                            .when(step.error, |summary| {
+                                summary.text_color(p.alias_state_error_primary)
+                            }),
+                    )
+                    .into_any_element(),
+            )
+        }
+        ChatLine::Summary {
+            key,
+            kinds,
+            glyph,
+            expanded,
+        } => {
+            let labels: Vec<String> = kinds
+                .iter()
+                .map(|kind| cx.t("chat", &kind.label_key(Tense::Done)).to_string())
+                .collect();
+            let label = activity::compose_labels(&labels, |key, args| {
+                cx.t_with("chat", key, args).to_string()
+            });
+            let toggle = key.clone();
+            (
+                12.0,
+                div()
+                    .id(SharedString::from(key.clone()))
+                    .flex()
+                    .items_center()
+                    .gap(px(7.0))
+                    .text_size(px(14.0))
+                    .line_height(px(24.0))
+                    .text_color(tertiary)
+                    .cursor_pointer()
+                    .on_click(move |_, _, cx| {
+                        let toggle = toggle.clone();
+                        let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
+                    })
+                    .child(icon(glyph).size(14.0).color(tertiary))
+                    .child(label)
+                    .when(*expanded, |row| {
+                        row.child(icon("chevron-up-outline").size(14.0).color(tertiary))
+                    })
+                    .into_any_element(),
+            )
+        }
+        ChatLine::Live {
+            key,
+            started_at,
+            kind,
+            tense,
+        } => {
+            let elapsed = (now_ms() - started_at).max(0) as u64;
+            // The oracle names the running activity; long waits read "Deep diving".
+            let label = if *tense == Tense::Live && elapsed >= 3_000 {
+                cx.t_with(
+                    "chat",
+                    "chat.deepDivingFor",
+                    &[("duration", &duration_label(elapsed / 1000 * 1000))],
+                )
+            } else {
+                cx.t("chat", &kind.label_key(*tense))
+            };
+            let color = p.alias_label_deep_diving;
+            (
+                16.0,
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .pt(px(8.0))
+                    .border_t_1()
+                    .border_color(p.alias_border_l2)
+                    .text_size(px(13.0))
+                    .line_height(px(20.0))
+                    .text_color(color)
+                    .child(icon("sparkle").size(14.0).color(color))
+                    .child(label)
+                    .with_animation(
+                        SharedString::from(key.clone()),
+                        gpui::Animation::new(std::time::Duration::from_millis(1600))
+                            .repeat()
+                            .with_easing(gpui::ease_in_out),
+                        |row, delta| row.opacity(0.55 + 0.45 * (1.0 - (delta * 2.0 - 1.0).abs())),
+                    )
+                    .into_any_element(),
+            )
+        }
+        ChatLine::Assistant { text, .. } => (
+            12.0,
+            div()
+                .text_size(px(14.0))
+                .line_height(px(24.0))
+                .text_color(p.alias_label_primary)
+                .whitespace_normal()
+                .child(super::md::render(text, cx))
+                .into_any_element(),
+        ),
+        ChatLine::Error { text, .. } => (
+            12.0,
+            div()
+                .text_size(px(14.0))
+                .line_height(px(24.0))
+                .text_color(p.alias_state_error_primary)
+                .child(text.clone())
+                .into_any_element(),
+        ),
+        ChatLine::Actions {
+            key,
+            reply_keys,
+            total_tokens,
+            time,
+            seq,
+            feedback,
+        } => {
+            let reply_keys = reply_keys.clone();
+            let copy_hero = hero.clone();
+            let like_key = key.trim_end_matches(":actions").to_owned();
+            let dislike_key = like_key.clone();
+            let like_hero = hero.clone();
+            let dislike_hero = hero.clone();
+            let fork_seq = *seq;
+            let usage = cx.t_with(
+                "chat",
+                "message.turnUsage.consumed",
+                &[(
+                    "total",
+                    &cx.t_with(
+                        "chat",
+                        "message.turnUsage.count",
+                        &[("count", &format_tokens(*total_tokens, Locale::En))],
+                    ),
+                )],
+            );
+            let body = div()
+                .flex()
+                .items_center()
+                .ml(px(-6.0))
+                .gap(px(8.0))
+                .child(
+                    action_button(format!("{key}-copy").into(), "copy-outline", tertiary, hover)
+                        .on_click(move |_, _, cx| {
+                            let Some(text) = copy_hero
+                                .read_with(cx, |hero, _| hero.reply_text(&reply_keys))
+                                .ok()
+                            else {
+                                return;
+                            };
+                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                        }),
+                )
+                .child(
+                    action_button(
+                        format!("{key}-like").into(),
+                        if *feedback == Some(true) { "like-fill" } else { "like-outline" },
+                        tertiary,
+                        hover,
+                    )
+                    .on_click(move |_, _, cx| {
+                        let key = like_key.clone();
+                        let _ = like_hero.update(cx, |hero, cx| hero.set_feedback(key, true, cx));
+                    }),
+                )
+                .child(
+                    action_button(
+                        format!("{key}-dislike").into(),
+                        if *feedback == Some(false) {
+                            "dislike-fill"
+                        } else {
+                            "dislike-outline"
+                        },
+                        tertiary,
+                        hover,
+                    )
+                    .on_click(move |_, _, cx| {
+                        let key = dislike_key.clone();
+                        let _ = dislike_hero
+                            .update(cx, |hero, cx| hero.set_feedback(key, false, cx));
+                    }),
+                )
+                .child(
+                    action_button(format!("{key}-branch").into(), "branch-outline", tertiary, hover)
+                        .on_click(move |_, window, cx| {
+                            let _ = hero.update(cx, |hero, cx| {
+                                hero.fork_session(fork_seq, window, cx);
+                            });
+                        }),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .ml(px(16.0))
+                        .text_size(px(12.0))
+                        .line_height(px(24.0))
+                        .text_color(tertiary)
+                        .child(icon("database-outline").size(15.0).color(tertiary))
+                        .child(usage),
+                )
+                .when_some(clock(*time), |row, time| {
+                    row.child(
+                        div()
+                            .ml(px(8.0))
+                            .text_size(px(12.0))
+                            .line_height(px(24.0))
+                            .text_color(tertiary)
+                            .child(time),
+                    )
+                })
+                .into_any_element();
+            (16.0, body)
+        }
+    };
+    div()
+        .w_full()
+        .flex()
+        .justify_center()
+        .px(px(conv::HERO_PADDING_X))
+        .pt(px(top))
+        .pb(px(if last { 32.0 } else { 0.0 }))
+        .child(div().w(px(content_width)).max_w_full().child(body))
+        .into_any_element()
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct SessionStats {
+    #[serde(default)]
+    turns: u64,
+    #[serde(default)]
+    steps: u64,
+    #[serde(default)]
+    decode_ms: u64,
+    #[serde(default)]
+    decode_tokens: u64,
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TokenUsage {
+    #[serde(default)]
+    uncached_input_tokens: u64,
+    #[serde(default)]
+    output_tokens: u64,
+    #[serde(default)]
+    cache_read_tokens: u64,
+    #[serde(default)]
+    cache_write_tokens: u64,
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ContextPressure {
+    #[serde(default)]
+    context_window: Option<u64>,
+    #[serde(default)]
+    pressure_tokens: Option<u64>,
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ModelRef {
+    pub(super) provider: String,
+    pub(super) model: String,
+    #[serde(default)]
+    pub(super) reasoning_effort: Option<String>,
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ModelSelection {
+    #[serde(default)]
+    pub(super) last_used: Option<ModelRef>,
+    #[serde(default)]
+    pub(super) next: Option<ModelRef>,
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Permissions {
+    #[serde(default)]
+    pub(super) current_value: Option<String>,
+}
+
+/// The `session/projections` values the conversation chrome reads.
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ProjectionValues {
+    #[serde(default)]
+    session_stats: Option<SessionStats>,
+    #[serde(default)]
+    token_usage: Option<TokenUsage>,
+    #[serde(default)]
+    context_pressure: Option<ContextPressure>,
+    #[serde(default)]
+    pub(super) model_selection: Option<ModelSelection>,
+    #[serde(default)]
+    pub(super) permissions: Option<Permissions>,
+    #[serde(default)]
+    pub(super) agent_preset: Option<String>,
+}
+
+impl ProjectionValues {
+    pub(super) fn model(&self) -> Option<&ModelRef> {
+        let selection = self.model_selection.as_ref()?;
+        selection.next.as_ref().or(selection.last_used.as_ref())
+    }
+}
+
+fn pill(glyph: Option<&'static str>, label: String, cx: &App) -> AnyElement {
+    let tertiary = cx.theme().palette.alias_label_tertiary;
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .h(px(22.0))
+        .px(px(8.0))
+        .rounded(px(8.0))
+        .text_size(px(12.0))
+        .line_height(px(20.0))
+        .text_color(tertiary)
+        .whitespace_nowrap()
+        .map(|pill| match glyph {
+            Some(glyph) => pill.child(icon(glyph).size(14.0).color(tertiary)),
+            None => pill.child(
+                div()
+                    .size(px(12.0))
+                    .rounded_full()
+                    .border(px(1.5))
+                    .border_color(tertiary),
+            ),
+        })
+        .child(label)
+        .into_any_element()
+}
+
+/// The oracle `StatsPills` row: activity, usage, and context occupancy.
+pub(super) fn stats_pills(values: &ProjectionValues, cx: &App) -> Option<AnyElement> {
+    let mut pills = Vec::new();
+    if let Some(stats) = values.session_stats.as_ref().filter(|stats| stats.steps > 0) {
+        let mut label = cx
+            .t_with(
+                "chat",
+                "stats.counts",
+                &[
+                    ("turns", &stats.turns.to_string()),
+                    ("steps", &stats.steps.to_string()),
+                ],
+            )
+            .to_string();
+        if stats.decode_ms > 0 {
+            let tps = stats.decode_tokens as f64 / (stats.decode_ms as f64 / 1000.0);
+            label.push_str(" · ");
+            label.push_str(&cx.t_with(
+                "chat",
+                "message.tokensPerSecond",
+                &[("tps", &format_tokens_per_second(tps))],
+            ));
+        }
+        pills.push(pill(Some("gauge-outline"), label, cx));
+    }
+    if let Some(usage) = &values.token_usage {
+        let billed =
+            usage.uncached_input_tokens + usage.cache_read_tokens + usage.cache_write_tokens;
+        if billed > 0 || usage.output_tokens > 0 {
+            let mut label = cx
+                .t_with(
+                    "chat",
+                    "message.turnUsage.count",
+                    &[("count", &format_tokens(billed + usage.output_tokens, Locale::En))],
+                )
+                .to_string();
+            if let Some(percent) = format_cache_hit_percent(usage.cache_read_tokens, billed, 0) {
+                label.push_str(" · ");
+                label.push_str(&cx.t_with("chat", "stats.cacheHit", &[("percent", &percent)]));
+            }
+            pills.push(pill(Some("database-outline"), label, cx));
+        }
+    }
+    if let Some(pressure) = &values.context_pressure
+        && let Some(window) = pressure.context_window.filter(|window| *window > 0)
+    {
+        let used = pressure.pressure_tokens.unwrap_or(0);
+        pills.push(pill(None, format!("{}%", used * 100 / window), cx));
+    }
+    (!pills.is_empty()).then(|| {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.0))
+            .children(pills)
+            .into_any_element()
+    })
+}
+
+/// Oracle conversation header: session title crumb, preset label, panel
+/// actions, and the Chat / Trajectory view tabs.
+pub(super) fn header(
+    title: SharedString,
+    preset: SharedString,
+    right_open: bool,
+    header_width: f32,
+    hero: WeakEntity<Hero>,
+    cx: &App,
+) -> impl IntoElement {
+    // Title row = header minus its 20px/12px insets.
+    let show_preset = header_width - 32.0 > PRESET_LABEL_MIN_ROW;
+    let p = cx.theme().palette;
+    let tertiary = p.alias_label_tertiary;
+    let secondary = p.alias_label_secondary;
+    let hover = p.alias_interactive_bg_hover;
+    let header_button = |id: &'static str, glyph: &'static str| {
+        div()
+            .id(id)
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(28.0))
+            .rounded(px(8.0))
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover))
+            .child(icon(glyph).size(15.0).color(secondary))
+    };
+    let tab = |label: SharedString, active: bool| {
+        div()
+            .relative()
+            .flex()
+            .items_center()
+            .h(px(conv::TAB_HIT_BOX - 9.0))
+            .px(px(8.0))
+            .text_size(px(13.0))
+            .line_height(px(16.0))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(if active {
+                p.alias_state_business_primary
+            } else {
+                tertiary
+            })
+            .child(label)
+            .when(active, |tab| {
+                tab.child(
+                    div()
+                        .absolute()
+                        .bottom(px(0.0))
+                        .left(px(0.0))
+                        .right(px(0.0))
+                        .h(px(conv::TAB_INDICATOR))
+                        .bg(p.alias_state_business_primary),
+                )
+            })
+    };
+    div()
+        .flex()
+        .flex_col()
+        .flex_none()
+        .h(px(HEADER_HEIGHT))
+        .pt(px(10.0))
+        .pl(px(20.0))
+        .pr(px(12.0))
+        .border_b_1()
+        .border_color(p.alias_border_l3)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .h(px(28.0))
+                .gap(px(10.0))
+                .child(
+                    truncated(title)
+                        .max_w(px(236.0))
+                        .px(px(8.0))
+                        .text_size(px(14.0))
+                        .line_height(px(20.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.alias_label_primary),
+                )
+                .when(show_preset, |row| {
+                    row.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .text_size(px(12.0))
+                            .line_height(px(22.0))
+                            .text_color(tertiary)
+                            .child(icon("agent-preset-outline").size(14.0).color(tertiary))
+                            .child(preset),
+                    )
+                })
+                .child(div().flex_1())
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(28.0))
+                        .child(icon("flat-list-outline").size(16.0).color(secondary)),
+                )
+                .child(header_button("conversation-more", "ellipsis-outline"))
+                // The oracle unmounts this expand control while the right
+                // sidebar is open; the sidebar's own Collapse button replaces it.
+                .when(!right_open, |row| {
+                    row.child(header_button("toggle-right-sidebar", "panel-left-outline").on_click(
+                        move |_, window, cx| {
+                            let _ = hero.update(cx, |hero, cx| hero.toggle_right(window, cx));
+                        },
+                    ))
+                }),
+        )
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .flex_1()
+                .gap(px(16.0))
+                .child(tab(cx.t("chat", "view.chat"), true))
+                .child(tab(cx.t("trajectory", "view.trajectory"), false)),
+        )
+}
+
+/// Mirror of `ui-workspace` `relative_time` buckets for compact row times.
+pub(super) fn relative_time(at_ms: i64, cx: &App) -> SharedString {
+    const MINUTE: i64 = 60_000;
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 86_400_000;
+    let diff = (now_ms() - at_ms).max(0);
+    let (key, n) = if diff < MINUTE {
+        return cx.t("workspace", "time.now");
+    } else if diff < HOUR {
+        ("time.minutes", diff / MINUTE)
+    } else if diff < DAY {
+        ("time.hours", diff / HOUR)
+    } else if diff < 30 * DAY {
+        ("time.days", diff / DAY)
+    } else if diff < 365 * DAY {
+        ("time.months", diff / (30 * DAY))
+    } else {
+        ("time.years", diff / (365 * DAY))
+    };
+    cx.t_with("workspace", key, &[("n", &n.to_string())])
+}
+
+/// Oracle `PermissionSelect` container query: the mode label collapses once
+/// the composer row is at most this wide.
+pub(super) const PERMISSION_LABEL_MIN_ROW: f32 = 460.0;
+/// Oracle `AgentPresetLabel` container query on the header title row.
+pub(super) const PRESET_LABEL_MIN_ROW: f32 = 540.0;
+
+/// Composer `Permission` slot: the session's current access preset.
+pub(super) fn permission_chip(
+    values: &ProjectionValues,
+    compact: bool,
+    cx: &App,
+) -> Option<AnyElement> {
+    let p = cx.theme().palette;
+    let value = values.permissions.as_ref()?.current_value.as_deref()?;
+    let (glyph, key) = match value {
+        "read-only" => ("permission-read-only", "preset.readOnly"),
+        "full-access" => ("permission-full-access", "preset.fullAccess"),
+        "auto-review" => ("permission-auto-review", "preset.autoReview"),
+        _ => ("permission-workspace-write", "preset.workspaceWrite"),
+    };
+    Some(
+        div()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .h(px(28.0))
+            .pl(px(12.0))
+            .pr(px(4.0))
+            .rounded(px(8.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(p.alias_label_secondary)
+            .child(icon(glyph).size(16.0).color(p.alias_label_secondary))
+            .when(!compact, |chip| chip.child(cx.t("permission.access", key)))
+            .child(icon("chevron-down-outline").size(14.0).color(p.alias_label_caption))
+            .into_any_element(),
+    )
+}
+
+/// Composer `Model` slot: catalog display name plus reasoning effort.
+pub(super) fn model_chip(
+    values: &ProjectionValues,
+    names: &HashMap<(String, String), SharedString>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let p = cx.theme().palette;
+    let model = values.model()?;
+    let name = names
+        .get(&(model.provider.clone(), model.model.clone()))
+        .cloned()
+        .unwrap_or_else(|| model.model.clone().into());
+    Some(
+        div()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .h(px(28.0))
+            .pl(px(8.0))
+            .pr(px(4.0))
+            .rounded(px(8.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(p.alias_label_secondary)
+            .child(name)
+            .when_some(model.reasoning_effort.clone(), |chip, effort| {
+                let mut label = effort;
+                if let Some(first) = label.get_mut(0..1) {
+                    first.make_ascii_uppercase();
+                }
+                chip.child(div().text_color(p.alias_label_caption).child(label))
+            })
+            .child(icon("chevron-down-outline").size(14.0).color(p.alias_label_caption))
+            .into_any_element(),
+    )
+}

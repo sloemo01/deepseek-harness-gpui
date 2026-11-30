@@ -4931,6 +4931,7 @@ dependencies = [
  "dsh-client-ui-agent-preset",
  "dsh-client-ui-conversation",
  "dsh-client-ui-core",
+ "dsh-client-ui-primitives",
  "dsh-test-support-llm-mock-server",
  "dsh-ui-prelude",
  "gpui",
