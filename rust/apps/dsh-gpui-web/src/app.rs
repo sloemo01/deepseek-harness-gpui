@@ -42,6 +42,7 @@ mod session_menu;
 mod shell;
 mod settings;
 mod sidebar_view;
+mod toast;
 mod trajectory;
 mod trigger;
 
@@ -139,7 +140,7 @@ struct Hero {
     /// Open Trajectory tab state; `None` shows the Chat tab.
     trajectory: Option<trajectory::Trajectory>,
     header_menu: Option<header_menus::HeaderMenu>,
-    toast: Option<SharedString>,
+    toast: Option<toast::Toast>,
     toast_seq: u64,
     model_names: Rc<std::cell::RefCell<std::collections::HashMap<(String, String), SharedString>>>,
     model_providers: std::collections::HashSet<String>,

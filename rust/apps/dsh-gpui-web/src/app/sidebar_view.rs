@@ -111,6 +111,15 @@ impl Hero {
         cx.notify();
     }
 
+    pub(super) fn set_archive_filter(
+        &mut self,
+        filter: ArchiveFilter,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.pick_view(ViewPick::Filter(filter), window, cx);
+    }
+
     fn pick_view(&mut self, pick: ViewPick, window: &mut Window, cx: &mut Context<Self>) {
         let view = &mut self.sessions.view;
         match pick {

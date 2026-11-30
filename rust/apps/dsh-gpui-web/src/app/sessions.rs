@@ -120,6 +120,7 @@ impl Sessions {
                 Some(dsh_ui_prelude::navigation::RowActionLabels {
                     menu: cx.t(ns::COMMON, "more"),
                     archive: cx.t(ns::WORKSPACE, "menu.archiveSession"),
+                    unarchive: super::session_menu::unarchive_label(cx),
                     pin: cx.t(ns::WORKSPACE, "menu.pinSession"),
                     unpin: cx.t(ns::WORKSPACE, "menu.unpinSession"),
                     new_session: cx.t(ns::WORKSPACE, "actions.newSession"),
@@ -147,7 +148,11 @@ impl Sessions {
                 cx.notify();
             }
             NavigationEvent::ArchiveSession(session) => {
-                hero.archive_session(session.to_string(), window, cx);
+                if hero.sessions.archived.contains(session.as_ref()) {
+                    hero.unarchive_session(session.to_string(), window, cx);
+                } else {
+                    hero.archive_session(session.to_string(), window, cx);
+                }
             }
             NavigationEvent::SetPinned { session, pinned } => {
                 hero.set_pinned(session.to_string(), *pinned, window, cx);
