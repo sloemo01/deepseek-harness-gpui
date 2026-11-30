@@ -8,7 +8,7 @@
 //! order: Pin, Rename, Mark as unread, Fork, Copy Session ID, then Archive.
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
-use dsh_ui_prelude::{ActiveTheme, Localize, icon, locale::ns};
+use dsh_ui_prelude::{ActiveTheme, Locale, Localize, icon, locale::ns};
 use gpui::{
     AnyElement, ClipboardItem, Context, Entity, Focusable, FontWeight, KeyDownEvent, MouseButton,
     SharedString, Subscription, Window, div, prelude::*, px, rgba,
@@ -20,6 +20,34 @@ use super::sessions::ReadState;
 
 use super::Hero;
 use crate::transport;
+
+/// `workspace` `menu.unarchiveSession`, copied from the oracle dictionary
+/// because the shared client catalog predates the key.
+const UNARCHIVE_SESSION: &[(Locale, &str)] = &[
+    (Locale::Zh, "取消归档"),
+    (Locale::En, "Unarchive session"),
+    (Locale::Ja, "セッションのアーカイブを解除"),
+    (Locale::Es, "Desarchivar sesión"),
+    (Locale::Fr, "Session de désarchivage"),
+    (Locale::De, "Sitzung dearchivieren"),
+    (Locale::Ru, "Разархивировать сеанс"),
+    (Locale::Pt, "Desarquivar sessão"),
+];
+
+pub(super) fn unarchive_label(cx: &gpui::App) -> SharedString {
+    let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
+    let find = |locale| {
+        UNARCHIVE_SESSION
+            .iter()
+            .find(|(l, _)| *l == locale)
+            .map(|(_, t)| *t)
+    };
+    SharedString::from(
+        find(locale)
+            .or_else(|| find(Locale::En))
+            .unwrap_or_default(),
+    )
+}
 
 /// Oracle session menu width.
 const MENU_WIDTH: f32 = 147.0;
@@ -90,7 +118,17 @@ impl Hero {
         if self.turn.session.as_deref() == Some(session.as_str()) {
             self.open_session(None, window, cx);
         }
-        self.workspace_session_call("workspace/archiveSession", session, window, cx);
+        self.workspace_session_call("workspace/archiveSession", session.clone(), window, cx);
+        self.show_archive_toast(session.into(), window, cx);
+    }
+
+    pub(super) fn unarchive_session(
+        &mut self,
+        session: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.workspace_session_call("workspace/unarchiveSession", session, window, cx);
     }
 
     /// The workspace feed publishes the resulting pinned/archived sets.
@@ -445,7 +483,13 @@ impl Hero {
             MenuAction::MarkUnread(unread) => self.mark_unread(session, unread, window, cx),
             MenuAction::Fork => self.fork_session_id(session, None, window, cx),
             MenuAction::CopyId => cx.write_to_clipboard(ClipboardItem::new_string(session)),
-            MenuAction::Archive => self.archive_session(session, window, cx),
+            MenuAction::Archive => {
+                if self.sessions.archived.contains(&session) {
+                    self.unarchive_session(session, window, cx);
+                } else {
+                    self.archive_session(session, window, cx);
+                }
+            }
         }
         cx.notify();
     }
@@ -601,6 +645,7 @@ impl Hero {
         let (session, position) = self.sessions.menu.clone()?;
         let p = cx.theme().palette;
         let pinned = self.sessions.pinned.contains(session.as_ref());
+        let archived = self.sessions.archived.contains(session.as_ref());
         let unread = self
             .sessions
             .reads
@@ -700,8 +745,16 @@ impl Hero {
             .child(separator())
             .child(item(
                 "session-menu-archive",
-                "archive-outline",
-                cx.t(ns::WORKSPACE, "menu.archiveSession"),
+                if archived {
+                    "unarchive-outline"
+                } else {
+                    "archive-outline"
+                },
+                if archived {
+                    unarchive_label(cx)
+                } else {
+                    cx.t(ns::WORKSPACE, "menu.archiveSession")
+                },
                 MenuAction::Archive,
             ));
         let dismiss = cx.weak_entity();

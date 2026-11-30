@@ -50,7 +50,7 @@ pub enum NavigationEvent {
         session: SharedString,
         position: gpui::Point<gpui::Pixels>,
     },
-    /// Row archive button.
+    /// Row archive button; on an archived row it requests unarchiving.
     ArchiveSession(SharedString),
     /// Row pin button; `pinned` is the requested state.
     SetPinned {
@@ -72,6 +72,7 @@ pub enum NavigationEvent {
 pub struct RowActionLabels {
     pub menu: SharedString,
     pub archive: SharedString,
+    pub unarchive: SharedString,
     pub pin: SharedString,
     pub unpin: SharedString,
     pub new_session: SharedString,
@@ -558,7 +559,7 @@ impl NavigationList {
         let NavigationRow::Session { id, row, .. } = row else {
             return None;
         };
-        if row.blank || row.archived {
+        if row.blank {
             return None;
         }
         let button = |key: &str, glyph: &'static str, label: SharedString| {
@@ -583,6 +584,7 @@ impl NavigationList {
         let archive_id = id.clone();
         let pin_id = id.clone();
         let pinned = row.pinned;
+        let archived = row.archived;
         Some(
             div()
                 .flex_none()
@@ -601,33 +603,48 @@ impl NavigationList {
                     ),
                 )
                 .child(
-                    button("row-archive", "archive-outline", labels.archive.clone()).on_click(
-                        cx.listener(move |_, _: &gpui::ClickEvent, _, cx| {
-                            cx.stop_propagation();
-                            cx.emit(NavigationEvent::ArchiveSession(archive_id.clone()));
-                        }),
-                    ),
-                )
-                .child(
                     button(
-                        "row-pin",
-                        if pinned { "pin-fill" } else { "pin-outline" },
-                        if pinned {
-                            labels.unpin.clone()
+                        "row-archive",
+                        if archived {
+                            "unarchive-outline"
                         } else {
-                            labels.pin.clone()
+                            "archive-outline"
+                        },
+                        if archived {
+                            labels.unarchive.clone()
+                        } else {
+                            labels.archive.clone()
                         },
                     )
                     .on_click(cx.listener(
                         move |_, _: &gpui::ClickEvent, _, cx| {
                             cx.stop_propagation();
-                            cx.emit(NavigationEvent::SetPinned {
-                                session: pin_id.clone(),
-                                pinned: !pinned,
-                            });
+                            cx.emit(NavigationEvent::ArchiveSession(archive_id.clone()));
                         },
                     )),
                 )
+                .when(!archived, |row| {
+                    row.child(
+                        button(
+                            "row-pin",
+                            if pinned { "pin-fill" } else { "pin-outline" },
+                            if pinned {
+                                labels.unpin.clone()
+                            } else {
+                                labels.pin.clone()
+                            },
+                        )
+                        .on_click(cx.listener(
+                            move |_, _: &gpui::ClickEvent, _, cx| {
+                                cx.stop_propagation();
+                                cx.emit(NavigationEvent::SetPinned {
+                                    session: pin_id.clone(),
+                                    pinned: !pinned,
+                                });
+                            },
+                        )),
+                    )
+                })
                 .into_any_element(),
         )
     }

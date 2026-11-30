@@ -1,5 +1,5 @@
 //! Conversation header popovers: the session `…` menu, the session panel's
-//! Environment popover and the view-tab overflow menu, plus the shell toast.
+//! Environment popover and the view-tab overflow menu.
 
 use dsh_ui_prelude::{ActiveTheme, Locale, Localize, icon, locale::Catalog};
 use gpui::{
@@ -140,37 +140,10 @@ fn session_log_text(cx: &App, key: &str) -> SharedString {
     )
 }
 
-/// Toast lifetime, as the oracle shell overlay shows a copy confirmation.
-const TOAST_MS: u64 = 2_400;
-
 impl Hero {
     pub(super) fn toggle_header_menu(&mut self, menu: HeaderMenu, cx: &mut Context<Self>) {
         self.header_menu = (self.header_menu != Some(menu)).then_some(menu);
         cx.notify();
-    }
-
-    pub(super) fn show_toast(
-        &mut self,
-        text: SharedString,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.toast_seq += 1;
-        let seq = self.toast_seq;
-        self.toast = Some(text);
-        cx.notify();
-        cx.spawn_in(window, async move |owner, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(TOAST_MS))
-                .await;
-            let _ = owner.update(cx, |hero, cx| {
-                if hero.toast_seq == seq {
-                    hero.toast = None;
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
     }
 
     /// Markdown of the visible transcript, titled with the session title.
@@ -388,35 +361,6 @@ impl Hero {
                     ),
             )
             .with_priority(2)
-            .into_any_element(),
-        )
-    }
-
-    /// Bottom-center confirmation pill.
-    pub(super) fn toast_overlay(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let text = self.toast.clone()?;
-        let p = cx.theme().palette;
-        Some(
-            gpui::deferred(
-                div()
-                    .absolute()
-                    .bottom(px(120.0))
-                    .left_0()
-                    .right_0()
-                    .flex()
-                    .justify_center()
-                    .child(
-                        div()
-                            .px(px(14.0))
-                            .py(px(8.0))
-                            .rounded(px(12.0))
-                            .bg(p.alias_tooltip_bg)
-                            .text_size(px(13.0))
-                            .text_color(p.alias_tooltip_label)
-                            .child(text),
-                    ),
-            )
-            .with_priority(4)
             .into_any_element(),
         )
     }
