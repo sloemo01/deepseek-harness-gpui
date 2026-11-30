@@ -4,8 +4,8 @@ use dsh_client_ui_conversation::units::u119c::InputBarVariant;
 use dsh_client_ui_core::conversation::browser::{SessionFollowFrame, TranscriptProjection};
 use dsh_ui_prelude::{ActiveTheme, Localize, locale::ns, metrics::composer as cm};
 use gpui::{
-    App, Context, IntoElement, ListAlignment, ListState, ParentElement, SharedString,
-    Styled, Window, div, list, prelude::*, px,
+    App, Context, IntoElement, ListAlignment, ListState, ParentElement, SharedString, Styled,
+    Window, div, list, prelude::*, px,
 };
 use std::{
     cell::RefCell,
@@ -198,8 +198,10 @@ impl Hero {
         props.facts.workspace_trigger_available = needs_workspace && !self.turn.busy();
         props.facts.workspace_picker_open = self.workspace_open;
         if needs_workspace {
-            props.facts.owner_placeholder =
-                Some(cx.t(dsh_ui_prelude::locale::ns::CONVERSATION, "placeholder.workspace"));
+            props.facts.owner_placeholder = Some(cx.t(
+                dsh_ui_prelude::locale::ns::CONVERSATION,
+                "placeholder.workspace",
+            ));
         }
         props.facts.submission_pending = self.turn.busy();
         props.facts.running = self.turn.wait_for_end;
@@ -229,7 +231,9 @@ impl Hero {
             props.facts.phase = dsh_client_ui_core::composer::InputPhase::Claimed;
         }
         let (menu, menu_copy, menu_height) = self.trigger_view(window, cx);
-        crate::diagnostics::set_trigger_rows(menu.groups.iter().map(|group| group.rows.len()).sum());
+        crate::diagnostics::set_trigger_rows(
+            menu.groups.iter().map(|group| group.rows.len()).sum(),
+        );
         let menu_owner = cx.weak_entity();
         let projections = self.turn.projections.clone();
         let names = self.model_names.clone();
@@ -238,8 +242,11 @@ impl Hero {
         let hero = cx.weak_entity();
         // Card inner row: the card shrinks inside the column's side insets.
         let column = column_width(window);
-        let card = cm::card_max_width(column)
-            .min(column - 2.0 * (cm::SIDE_CLEARANCE + dsh_ui_prelude::metrics::conversation::HERO_PADDING_X));
+        let card = cm::card_max_width(column).min(
+            column
+                - 2.0
+                    * (cm::SIDE_CLEARANCE + dsh_ui_prelude::metrics::conversation::HERO_PADDING_X),
+        );
         let compact = card - 16.0 <= chat::PERMISSION_LABEL_MIN_ROW;
         let compact_usage = self.turn.prefs.compact_usage;
         props.render_slot = Some(Box::new(move |slot, _, _, cx| {
@@ -389,7 +396,9 @@ impl Hero {
                     .into_iter()
                     .flatten()
                 {
-                    self.turn.activity.apply(record.get("event").unwrap_or(record));
+                    self.turn
+                        .activity
+                        .apply(record.get("event").unwrap_or(record));
                 }
             }
             Some("event") => {
@@ -797,19 +806,31 @@ impl Hero {
                 )
                 .await
                 .unwrap_or_default();
-                let provider_name: SharedString =
-                    provider.name.clone().unwrap_or_else(|| provider.id.clone()).into();
-                catalog.extend(models.into_iter().take(64).map(|model| chat::ModelOption {
-                    name: model.name.clone().unwrap_or_else(|| model.id.clone()).into(),
-                    provider: model.provider,
-                    provider_name: provider_name.clone(),
-                    id: model.id,
+                let provider_name: SharedString = provider
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| provider.id.clone())
+                    .into();
+                catalog.extend(models.into_iter().take(64).map(|model| {
+                    chat::ModelOption {
+                        name: model
+                            .name
+                            .clone()
+                            .unwrap_or_else(|| model.id.clone())
+                            .into(),
+                        provider: model.provider,
+                        provider_name: provider_name.clone(),
+                        id: model.id,
+                    }
                 }));
             }
             let _ = this.update_in(cx, |this, window, cx| {
                 let mut names = this.model_names.borrow_mut();
                 for option in &catalog {
-                    names.insert((option.provider.clone(), option.id.clone()), option.name.clone());
+                    names.insert(
+                        (option.provider.clone(), option.id.clone()),
+                        option.name.clone(),
+                    );
                 }
                 drop(names);
                 *this.model_catalog.borrow_mut() = catalog;
@@ -856,10 +877,16 @@ impl Hero {
         let theme = cx.theme();
         let p = theme.palette;
         let column = column_width(window);
+        let column_px = column;
         let width = cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE;
         let content_width = dsh_ui_prelude::metrics::conversation::chat_content_width(column);
         crate::diagnostics::set_assistant_bytes(
-            self.turn.lines.borrow().iter().map(ChatLine::assistant_bytes).sum(),
+            self.turn
+                .lines
+                .borrow()
+                .iter()
+                .map(ChatLine::assistant_bytes)
+                .sum(),
         );
         let lines = self.turn.lines.clone();
         let font_size = self.turn.prefs.font_size;
@@ -883,35 +910,39 @@ impl Hero {
                 cx,
             ))
             .children(self.trajectory_view(cx))
-            .when(self.trajectory.is_none(), |column| column.child(
-                list(self.turn.list.clone(), move |ix, _, cx| {
-                    let lines = lines.borrow();
-                    let Some(line) = lines.get(ix) else {
-                        return div().into_any_element();
-                    };
-                    chat::render_line(
-                        line,
-                        ix == 0,
-                        ix + 1 == lines.len(),
-                        content_width,
-                        font_size,
-                        hero.clone(),
-                        cx,
-                    )
-                })
-                .flex_1()
-                .min_h_0()
-                .w_full(),
-            ))
+            .when(self.trajectory.is_none(), |column| {
+                column.child(
+                    list(self.turn.list.clone(), move |ix, _, cx| {
+                        let lines = lines.borrow();
+                        let Some(line) = lines.get(ix) else {
+                            return div().into_any_element();
+                        };
+                        chat::render_line(
+                            line,
+                            ix == 0,
+                            ix + 1 == lines.len(),
+                            content_width,
+                            column_px,
+                            font_size,
+                            hero.clone(),
+                            cx,
+                        )
+                    })
+                    .flex_1()
+                    .min_h_0()
+                    .w_full(),
+                )
+            })
             .child(
                 div()
                     .w_full()
                     .max_w(px(width))
                     .mx_auto()
                     .pb(px(4.0))
-                    .children(self.approval_card(cx).map(|card| {
-                        div().px(px(cm::SIDE_CLEARANCE)).child(card)
-                    }))
+                    .children(
+                        self.approval_card(cx)
+                            .map(|card| div().px(px(cm::SIDE_CLEARANCE)).child(card)),
+                    )
                     .child(self.composer.clone())
                     .when_some(self.turn.error.clone(), |composer, error| {
                         composer.child(div().text_color(p.alias_state_error_primary).child(error))

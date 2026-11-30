@@ -338,9 +338,24 @@ try {
   let previewSample;
   if (args.panels === "true") {
     // Open the docked right sidebar on its Start tab, then choose Workspace files.
+    if (args["debug-shots"]) {
+      await page.mouse.move(640, 300);
+      await page.mouse.wheel(0, -100000);
+      await settle();
+      await shot(`chat-top-${colorScheme}`);
+    }
     await page.mouse.click(RIGHT_TOGGLE.x, RIGHT_TOGGLE.y);
     await settle();
     await shot(`start-${colorScheme}`);
+    if (args["debug-shots"]) {
+      // The user bubble at the narrowed transcript width.
+      await page.mouse.move(480, 300);
+      await page.mouse.wheel(0, -100000);
+      await settle();
+      await shot(`start-top-${colorScheme}`);
+      await page.mouse.wheel(0, 100000);
+      await settle();
+    }
     const list = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/list");
     await page.mouse.click(FILES_CARD.x, FILES_CARD.y);
     const root = await list;
