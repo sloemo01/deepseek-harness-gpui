@@ -1425,8 +1425,10 @@ fn render_chat_node_with_process(
         ChatNodeData::Context(_)
         | ChatNodeData::SystemPrompt(_)
         | ChatNodeData::TurnTrigger(_)
-        | ChatNodeData::InheritedHistory(_)
         | ChatNodeData::Unknown(_) => context_row(node, cx),
+        ChatNodeData::InheritedHistory(_) => {
+            crate::units::u115a::transcript::render_inherited_history_divider(cx)
+        }
         ChatNodeData::ModelRetry(_) => retry_row(node, cx),
         ChatNodeData::TurnError(_) | ChatNodeData::TurnMaxTokens(_) => error_row(node, cx),
         ChatNodeData::TurnProcess(_) => {

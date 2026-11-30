@@ -185,6 +185,11 @@ pub enum Row {
         data: Box<TurnTailChatData>,
         has_later_chat_node: bool,
     },
+    /// Divider between a forked Session's inherited history and its own
+    /// messages, anchored at the latest inherited end-seed marker.
+    InheritedHistory {
+        seq: u64,
+    },
 }
 
 impl Row {
@@ -203,6 +208,7 @@ impl Row {
             | Self::Context { seq, .. }
             | Self::Error { seq, .. }
             | Self::TurnStatus { seq, .. }
+            | Self::InheritedHistory { seq }
             | Self::TurnTail { seq, .. } => *seq,
             Self::RunningStatus { .. } => u64::MAX,
         }
@@ -828,11 +834,44 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
     }
 }
 
+/// Emit the inherited-history divider ahead of the first row anchored after
+/// the latest inherited end-seed marker, mirroring the oracle's single divider
+/// Node at the marker seq. Sessions without inherited history emit nothing.
+fn push_inherited_divider_before(
+    out: &mut impl FnMut(Row),
+    divider_pending: &mut Option<f64>,
+    anchor_seq: f64,
+) {
+    if let Some(marker) = *divider_pending
+        && anchor_seq > marker
+    {
+        out(Row::InheritedHistory {
+            seq: browser_seq(marker),
+        });
+        *divider_pending = None;
+    }
+}
+
+fn flush_inherited_divider(out: &mut impl FnMut(Row), divider_pending: &mut Option<f64>) {
+    if let Some(marker) = divider_pending.take() {
+        out(Row::InheritedHistory {
+            seq: browser_seq(marker),
+        });
+    }
+}
+
 fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Vec<Row> {
     let mut out = Vec::new();
+    let mut divider_pending = snapshot.inherited_seed_seq;
     for row in &snapshot.rows {
+        push_inherited_divider_before(
+            &mut |row| out.push(row),
+            &mut divider_pending,
+            row.anchor_seq(),
+        );
         push_browser_row(&mut |row| out.push(row), row, lang);
     }
+    flush_inherited_divider(&mut |row| out.push(row), &mut divider_pending);
     mark_user_action_visibility(&mut out);
     out
 }
@@ -976,7 +1015,10 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
                 }
             }
         }
-        Row::Process { .. } | Row::RunningStatus { .. } | Row::TurnStatus { .. } => {}
+        Row::Process { .. }
+        | Row::RunningStatus { .. }
+        | Row::TurnStatus { .. }
+        | Row::InheritedHistory { .. } => {}
     }
 }
 
@@ -1189,7 +1231,7 @@ pub fn row_resident_bytes(row: &Row) -> usize {
             body,
             ..
         } => title.len() + summary.len() + body.as_ref().map_or(0, String::len),
-        Row::RunningStatus { .. } => 0,
+        Row::RunningStatus { .. } | Row::InheritedHistory { .. } => 0,
         Row::TurnStatus {
             label, duration, ..
         } => label.len() + duration.iter().map(|part| part.text.len()).sum::<usize>(),
@@ -1399,6 +1441,7 @@ pub fn browser_rows_tail_within(
     }
     let mut out = VecDeque::new();
     let mut resident_bytes = 0usize;
+    let mut divider_pending = snapshot.inherited_seed_seq;
     for transcript_row in &snapshot.rows {
         let mut emit = |mut row: Row| {
             enforce_row_budget(&mut row, max_item_bytes);
@@ -1418,7 +1461,28 @@ pub fn browser_rows_tail_within(
                 out.push_back(row);
             }
         };
+        push_inherited_divider_before(&mut emit, &mut divider_pending, transcript_row.anchor_seq());
         push_browser_row(&mut emit, transcript_row, lang);
+    }
+    {
+        let mut emit = |row: Row| {
+            let row_bytes = row_resident_bytes(&row);
+            while !out.is_empty()
+                && (out.len() >= max_items || resident_bytes + row_bytes > max_bytes)
+            {
+                if let Some(evicted) = out.pop_front() {
+                    resident_bytes = resident_bytes.saturating_sub(row_resident_bytes(&evicted));
+                }
+            }
+            if row_bytes <= max_bytes
+                && out.len() < max_items
+                && resident_bytes + row_bytes <= max_bytes
+            {
+                resident_bytes += row_bytes;
+                out.push_back(row);
+            }
+        };
+        flush_inherited_divider(&mut emit, &mut divider_pending);
     }
     let mut rows: Vec<_> = out.into_iter().collect();
     mark_user_action_visibility(&mut rows);
@@ -1887,6 +1951,46 @@ pub fn render_row(
     render_row_impl(row, interaction, None, None, None, cx)
 }
 
+/// Oracle MessageItem InheritedHistoryNodeView: hairline – branch glyph caption
+/// – hairline, padding 2px 0 20px, tertiary ink, font-delta-aware glyph edge.
+pub fn render_inherited_history_divider(cx: &App) -> gpui::AnyElement {
+    let c = cx.theme().palette;
+    let delta = cx.theme().typography.delta();
+    let locale = render_locale(cx);
+    let line = || {
+        div()
+            .flex_1()
+            .min_w(px(16.0))
+            .h(px(0.5))
+            .bg(c.alias_border_l2)
+    };
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(12.0))
+        .pt(px(2.0))
+        .pb(px(20.0))
+        .child(line())
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(6.0))
+                .text_color(c.alias_label_tertiary)
+                .child(icon("branch-outline").size(14.0 + delta))
+                .child(
+                    div()
+                        .text_size(px(13.0 + delta))
+                        .line_height(px(24.0 + delta))
+                        .child(locale_t(locale, "message.inheritedHistory")),
+                ),
+        )
+        .child(line())
+        .into_any_element()
+}
+
 fn render_row_impl(
     row: &Row,
     interaction: Option<&TurnTailInteraction>,
@@ -2150,6 +2254,7 @@ fn render_row_impl(
             .text_color(c.alias_label_tertiary)
             .child(text.clone())
             .into_any_element(),
+        Row::InheritedHistory { .. } => render_inherited_history_divider(cx),
         Row::RunningStatus {
             start_time_ms,
             now_ms,
@@ -2338,6 +2443,96 @@ mod tests {
             && data.questions[0].question == "Which label?"
             && data.answers[0].selected == ["Read Result"]));
     }
+    #[test]
+    fn inherited_end_seed_projects_one_divider_at_the_boundary() {
+        let mut assembler = BrowserTranscriptAssembler::new();
+        let user = |seq, text| BrowserEvent {
+            surface_op: Some(json!("append")),
+            ..BrowserEvent::durable(
+                "user/message",
+                seq,
+                seq * 10.0,
+                json!({"content":[{"type":"text","text":text}],"source":{"kind":"user"}}),
+            )
+        };
+        assembler.apply(user(2.0, "inherited"));
+        assembler.apply(user(4.0, "still inherited"));
+        assembler.apply(BrowserEvent::durable(
+            "session/end-seed",
+            5.0,
+            50.0,
+            json!({"inherited": true}),
+        ));
+        assembler.apply(user(7.0, "own"));
+        let rows = browser_rows(&assembler.snapshot(), "en");
+        assert!(matches!(
+            rows.as_slice(),
+            [
+                Row::User { .. },
+                Row::User { .. },
+                Row::InheritedHistory { seq },
+                Row::User { .. },
+            ] if *seq == browser_seq(5.0)
+        ));
+    }
+
+    #[test]
+    fn non_inherited_end_seed_and_missing_marker_project_no_divider() {
+        let mut assembler = BrowserTranscriptAssembler::new();
+        let user = |seq, text| BrowserEvent {
+            surface_op: Some(json!("append")),
+            ..BrowserEvent::durable(
+                "user/message",
+                seq,
+                seq * 10.0,
+                json!({"content":[{"type":"text","text":text}],"source":{"kind":"user"}}),
+            )
+        };
+        assembler.apply(user(2.0, "only"));
+        assert!(
+            !browser_rows(&assembler.snapshot(), "en")
+                .iter()
+                .any(|row| matches!(row, Row::InheritedHistory { .. }))
+        );
+        assembler.apply(BrowserEvent::durable(
+            "session/end-seed",
+            3.0,
+            30.0,
+            json!({}),
+        ));
+        assembler.apply(user(4.0, "after unmarked seed"));
+        assert!(
+            !browser_rows(&assembler.snapshot(), "en")
+                .iter()
+                .any(|row| matches!(row, Row::InheritedHistory { .. }))
+        );
+    }
+
+    #[test]
+    fn inherited_divider_is_the_tail_row_when_the_cut_is_the_window_end() {
+        let mut assembler = BrowserTranscriptAssembler::new();
+        assembler.apply(BrowserEvent {
+            surface_op: Some(json!("append")),
+            ..BrowserEvent::durable(
+                "user/message",
+                2.0,
+                20.0,
+                json!({"content":[{"type":"text","text":"inherited"}],"source":{"kind":"user"}}),
+            )
+        });
+        assembler.apply(BrowserEvent::durable(
+            "session/end-seed",
+            5.0,
+            50.0,
+            json!({"inherited": true}),
+        ));
+        let rows = browser_rows(&assembler.snapshot(), "en");
+        assert!(matches!(
+            rows.as_slice(),
+            [Row::User { .. }, Row::InheritedHistory { .. }]
+        ));
+    }
+
     fn ev(seq: u64, kind: &str, data: dsh_ui_prelude::serde_json::Value) -> Event {
         Event {
             kind: kind.into(),
@@ -2615,6 +2810,7 @@ mod tests {
             revision: 4096,
             diagnostics: Vec::new(),
             turn_facts: Vec::new(),
+            inherited_seed_seq: None,
         };
         let before = rss_mib().expect("ps RSS unavailable");
         let rows = browser_rows_tail_within(&snapshot, "en", 64 * 1024, 256, usize::MAX);
@@ -2761,6 +2957,7 @@ mod tests {
             revision: 4,
             diagnostics: Vec::new(),
             turn_facts: Vec::new(),
+            inherited_seed_seq: None,
         };
 
         let rows = browser_rows(&snapshot, "en");
@@ -2864,6 +3061,7 @@ mod tests {
             revision: 2,
             diagnostics: Vec::new(),
             turn_facts: Vec::new(),
+            inherited_seed_seq: None,
         };
         let rows = browser_rows(&snapshot, "en");
         assert!(
@@ -2922,6 +3120,7 @@ mod tests {
             revision: 1,
             diagnostics: Vec::new(),
             turn_facts: Vec::new(),
+            inherited_seed_seq: None,
         };
         let rows = browser_rows(&snapshot, "en");
         assert!(
@@ -3002,6 +3201,7 @@ mod tests {
             revision: 3,
             diagnostics: Vec::new(),
             turn_facts: Vec::new(),
+            inherited_seed_seq: None,
         };
         let rows = browser_rows(&snapshot, "en");
         let visibility = rows
@@ -3028,6 +3228,7 @@ mod tests {
             revision: 32,
             diagnostics: Vec::new(),
             turn_facts: Vec::new(),
+            inherited_seed_seq: None,
         };
         let rows = browser_rows_tail_within(&snapshot, "en", 64 * 1024, 5, usize::MAX);
         let texts: Vec<&str> = rows

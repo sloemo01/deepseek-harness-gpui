@@ -505,6 +505,11 @@ pub struct BrowserTranscriptSnapshot {
     /// This is not a parallel event log; it is bounded by `MAX_TURN_FACTS`.
     #[serde(default)]
     pub turn_facts: Vec<BrowserTurnFacts>,
+    /// Durable seq of the latest inherited `session/end-seed` marker in the
+    /// loaded window. Renderers project the oracle's inherited-history divider
+    /// at this boundary; Sessions without inherited history omit it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inherited_seed_seq: Option<f64>,
 }
 
 struct ExactContext<State> {
@@ -534,6 +539,9 @@ pub struct BrowserTranscriptAssembler {
     preparing_args: HashMap<String, String>,
     preparing_total_bytes: usize,
     turn_facts: BTreeMap<u32, BrowserTurnFacts>,
+    /// Highest-seq inherited `session/end-seed` marker in the loaded window;
+    /// the oracle projects exactly one divider at that boundary.
+    latest_inherited_seed_seq: Option<f64>,
     last_event_time: f64,
     revision: u64,
     diagnostics: Vec<String>,
@@ -553,6 +561,7 @@ impl Default for BrowserTranscriptAssembler {
             preparing_args: HashMap::new(),
             preparing_total_bytes: 0,
             turn_facts: BTreeMap::new(),
+            latest_inherited_seed_seq: None,
             last_event_time: 0.0,
             revision: 0,
             diagnostics: Vec::new(),
@@ -693,6 +702,15 @@ impl BrowserTranscriptAssembler {
         self.fold_assistant(&event);
         self.fold_tool(&event);
         self.fold_turn_process(&event);
+        if !event.transient
+            && event.kind == "session/end-seed"
+            && event.data.get("inherited") == Some(&Value::Bool(true))
+            && self
+                .latest_inherited_seed_seq
+                .is_none_or(|latest| event.seq > latest)
+        {
+            self.latest_inherited_seed_seq = Some(event.seq);
+        }
         self.last_event_time = event.time;
         self.revision += 1;
         changed || true
@@ -1684,6 +1702,7 @@ impl BrowserTranscriptAssembler {
             revision: self.revision,
             diagnostics: self.diagnostics.clone(),
             turn_facts: self.turn_facts.values().copied().collect(),
+            inherited_seed_seq: self.latest_inherited_seed_seq,
         }
     }
 }
