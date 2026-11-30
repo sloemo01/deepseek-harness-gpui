@@ -3112,6 +3112,7 @@ dependencies = [
  "dsh-ui-prelude",
  "dsh-util-official-bundles",
  "unicode-normalization",
+ "web-time",
 ]
 
 [[package]]
@@ -4934,14 +4935,22 @@ dependencies = [
  "dsh-client-ui-core",
  "dsh-client-ui-directory-picker-browse",
  "dsh-client-ui-input-trigger",
+ "dsh-client-ui-plugin-manager",
  "dsh-client-ui-primitives",
  "dsh-client-ui-reference",
+ "dsh-client-ui-schedule",
+ "dsh-client-ui-settings-account",
+ "dsh-client-ui-settings-agent-loop",
  "dsh-client-ui-settings-general",
+ "dsh-client-ui-settings-shell",
+ "dsh-client-ui-settings-subagent",
+ "dsh-client-ui-settings-web-search",
  "dsh-client-ui-trajectory",
  "dsh-session-query-session-log-export",
  "dsh-test-support-llm-mock-server",
  "dsh-ui-prelude",
  "gpui",
+ "jiff",
  "js-sys",
  "log",
  "serde",
@@ -9220,10 +9229,12 @@ dependencies = [
  "jiff-static",
  "jiff-tzdb",
  "jiff-tzdb-platform",
+ "js-sys",
  "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "wasm-bindgen",
  "windows-link 0.2.1",
 ]
 

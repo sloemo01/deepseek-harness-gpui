@@ -180,3 +180,15 @@ The Linux panel test opened a directory and a 40-byte text preview. The settled 
 - Clicking the edited-files card or a file row opens that file's turn diff (`workspaceChanges/diff`) in the right sidebar as plain `+`/`-` lines. There is no split view and no hover preview. The diff and plan tabs are not exercised by the smoke.
 - "View full plan" opens the plan Markdown in a sidebar tab.
 - `composer-e2e.mjs --turns 3` and `--turns 40` (light and dark) pass. One earlier dark run failed the linear-memory growth check and three reruns passed, so that gate is intermittently flaky.
+
+## Global panels
+
+The sidebar's Plugins and Automation tasks rows open full-page panels (`src/app/pages.rs`) in the main column; opening a Session returns to the conversation. The Plugins page (`src/app/plugins_page.rs`) runs the shared plugin-manager reducer and page over `pluginManager/*`, `pluginInventory/list`, `settings/describe` and `settings/mutate`. The Automation tasks page (`src/app/automation_page.rs`) reads `schedule/catalog` and writes `schedule/create`, `schedule/edit`, `schedule/run`, `schedule/deleteInactive` and `schedule/history`. `window.dshGpui.pages()` reports the active panel, package and task counts, and open menu rows.
+
+The automation editor (`src/app/automation_page/editor.rs`) fills the shared field shells with `ComposerInput` entities for the name, instruction and custom rule, and opens select, date and clock popovers at the clicked trigger through `render_task_editor_fields_with`. The popover hangs from the pointer position at the click, not from the trigger's bounds, and its surfaces are flattened onto the page base because GPUI has no backdrop blur.
+
+The footer account menu's Sign in opens the shared `AccountUi` dialog (`src/app/account.rs`). It drives `account/getState`, `account/startSignIn`, `account/cancelSignIn` and `account/signOut`, polls `account/getState` once a second while an attempt is open, and opens the authorization URL in a new tab. Avatar, profile and balance reads and the `$events` account stream are not wired.
+
+Known gaps: the Rust host serves no `pluginRegistryProbe/fastest`, so the install dialog's registry probe fails over to its default. The clock popover does not scroll the selected hour into view.
+
+`composer-e2e.mjs --pages true` opens Plugins and Automation tasks and asserts that `pluginInventory/list` and `schedule/catalog` answer ok. It then drives the create menu, the manual editor inputs, each popover, the More menu, the account menu, and the Sign in dialog's `account/startSignIn` request, asserting that each step repaints. Add `--debug-shots <dir>` to save screenshots.

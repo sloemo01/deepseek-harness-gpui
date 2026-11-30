@@ -22,7 +22,7 @@ use crate::units::u148a::text::Translate;
 use crate::units::u160b::vector::{VectorShape, paint_vector_shapes};
 
 use super::task_editor::{
-    ProjectChoices, TaskEditorDispatch, TaskEditorDraft, draft_target, render_task_editor_fields,
+    ProjectChoices, TaskEditorDispatch, TaskEditorDraft, draft_target, render_task_editor_fields_with, EditorInputs,
     task_draft_issue,
 };
 use super::wire::ScheduleCreateRequest;
@@ -376,6 +376,7 @@ pub fn render_manual_create_panel(
     dirty: bool,
     failure_key: Option<&str>,
     editor_dispatch: &TaskEditorDispatch,
+    inputs: EditorInputs,
     dispatch: &ManualCreatePanelDispatch,
     t: &dyn Translate,
     cx: &App,
@@ -404,7 +405,7 @@ pub fn render_manual_create_panel(
                 .child(t.t0(key)),
         );
     }
-    scroll = scroll.child(render_task_editor_fields(
+    scroll = scroll.child(render_task_editor_fields_with(
         id_prefix,
         draft,
         projects,
@@ -412,6 +413,7 @@ pub fn render_manual_create_panel(
         false,
         None,
         editor_dispatch,
+        inputs,
         t,
         cx,
     ));

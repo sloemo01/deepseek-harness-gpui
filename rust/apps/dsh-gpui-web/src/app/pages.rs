@@ -1,0 +1,377 @@
+//! Global main-column panels the sidebar selects (oracle `ui-layout` `main`
+//! slot with the `sidebar.panellist` launchers): the Plugins page and the
+//! Automation tasks page, the panel rows' selected and pinned state, and the
+//! routing back to the conversation.
+
+use std::cell::Cell;
+
+use dsh_ui_prelude::{
+    ActiveTheme, Localize,
+    components::truncated,
+    icons::icon,
+    locale::ns,
+    metrics::{radius, sidebar as sb},
+};
+use gpui::{
+    AnyElement, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    prelude::*, px,
+};
+use serde_json::Value;
+use wasm_bindgen::JsCast;
+
+use super::Hero;
+use super::automation_page::{AutomationEvent, AutomationPage};
+use super::plugins_page::PluginManagerSurface;
+
+/// Oracle panel row height (`.panelRow` min-height plus its 2px pitch).
+const PANEL_ROW_HEIGHT: f32 = 32.0;
+/// Oracle gap between consecutive panel rows.
+const PANEL_ROW_GAP: f32 = 2.0;
+/// Oracle unpin button edge and its top offset inside the row.
+const UNPIN_SIZE: f32 = 28.0;
+
+/// A sidebar panel id, as the oracle's `MainPanelId`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Panel {
+    Plugins,
+    Schedules,
+}
+
+impl Panel {
+    /// Registration order of the oracle panel list.
+    pub(super) const ALL: [Self; 2] = [Self::Plugins, Self::Schedules];
+
+    pub(super) fn id(self) -> &'static str {
+        match self {
+            Self::Plugins => "plugins",
+            Self::Schedules => "schedules",
+        }
+    }
+
+    pub(super) fn glyph(self) -> &'static str {
+        match self {
+            Self::Plugins => "plugin-pinwheel-outline",
+            Self::Schedules => "clock-outline",
+        }
+    }
+
+    pub(super) fn label(self, cx: &gpui::App) -> SharedString {
+        match self {
+            Self::Plugins => cx.t("pluginManager", "panel"),
+            Self::Schedules => cx.t("schedule.manager", "panel"),
+        }
+    }
+
+    /// The Plugins launcher always shows and never enters the More menu.
+    pub(super) fn fixed(self) -> bool {
+        self == Self::Plugins
+    }
+}
+
+thread_local! {
+    static ACTIVE_PANEL: Cell<Option<Panel>> = const { Cell::new(None) };
+    static PLUGIN_PACKAGES: Cell<usize> = const { Cell::new(0) };
+    static SCHEDULE_TASKS: Cell<Option<usize>> = const { Cell::new(None) };
+    static NAV_MENU_ROWS: Cell<usize> = const { Cell::new(0) };
+    static ACCOUNT_MENU_ROWS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Installed packages the Plugins page last listed.
+pub(super) fn set_plugin_packages(count: usize) {
+    PLUGIN_PACKAGES.set(count);
+}
+
+/// Tasks in the last schedule catalog; `None` before the first read.
+pub(super) fn set_schedule_tasks(count: Option<usize>) {
+    SCHEDULE_TASKS.set(count);
+}
+
+/// Rows in the open sidebar More menu; zero while it is closed.
+pub(super) fn set_nav_menu_rows(rows: usize) {
+    NAV_MENU_ROWS.set(rows);
+}
+
+/// Rows in the open footer account menu; zero while it is closed.
+pub(super) fn set_account_menu_rows(rows: usize) {
+    ACCOUNT_MENU_ROWS.set(rows);
+}
+
+/// JSON for `window.dshGpui.pages()`.
+fn pages_report() -> String {
+    let panel = ACTIVE_PANEL
+        .get()
+        .map_or("null".to_owned(), |panel| format!("\"{}\"", panel.id()));
+    let tasks = SCHEDULE_TASKS
+        .get()
+        .map_or("null".to_owned(), |count| count.to_string());
+    format!(
+        "{{\"activePanel\":{panel},\"pluginPackages\":{},\"scheduleTasks\":{tasks},\"navMenuRows\":{},\"accountMenuRows\":{}}}",
+        PLUGIN_PACKAGES.get(),
+        NAV_MENU_ROWS.get(),
+        ACCOUNT_MENU_ROWS.get(),
+    )
+}
+
+/// Adds `pages()` to the `window.dshGpui` diagnostics object.
+pub(super) fn install_pages_hook() {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Ok(hook) = js_sys::Reflect::get(&window, &"dshGpui".into()) else {
+        return;
+    };
+    if !hook.is_object() {
+        return;
+    }
+    let report = wasm_bindgen::closure::Closure::<dyn Fn() -> String>::new(pages_report);
+    let _ = js_sys::Reflect::set(&hook, &"pages".into(), report.as_ref().unchecked_ref());
+    // The diagnostics hook lives for the page.
+    report.forget();
+}
+
+/// Main-panel routing and the panel launchers' pin state.
+#[derive(Default)]
+pub(super) struct Pages {
+    /// The selected global panel; `None` shows the conversation.
+    pub(super) active: Option<Panel>,
+    plugins: Option<Entity<PluginManagerSurface>>,
+    automation: Option<Entity<AutomationPage>>,
+    /// The Automation tasks launcher is unpinned into the More menu.
+    pub(super) schedules_unpinned: bool,
+    /// The sidebar More menu is open.
+    pub(super) nav_menu: bool,
+    /// The footer account menu is open.
+    pub(super) account_menu: bool,
+}
+
+impl Pages {
+    pub(super) fn pinned(&self, panel: Panel) -> bool {
+        panel.fixed() || !(panel == Panel::Schedules && self.schedules_unpinned)
+    }
+}
+
+impl Hero {
+    /// Select a global panel in the main column, as the oracle `selectPanel`.
+    pub(super) fn open_panel(&mut self, panel: Panel, window: &mut Window, cx: &mut Context<Self>) {
+        self.pages.nav_menu = false;
+        self.pages.account_menu = false;
+        self.header_menu = None;
+        self.pages.active = Some(panel);
+        ACTIVE_PANEL.set(Some(panel));
+        match panel {
+            Panel::Plugins => {
+                if self.pages.plugins.is_none() {
+                    let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
+                    let width = f32::from(window.viewport_size().width);
+                    self.pages.plugins =
+                        Some(cx.new(|cx| PluginManagerSurface::new(locale, width, window, cx)));
+                } else if let Some(page) = &self.pages.plugins {
+                    page.update(cx, |page, cx| page.show_list(cx));
+                }
+            }
+            Panel::Schedules => {
+                if self.pages.automation.is_none() {
+                    let workspaces = self.automation_workspaces();
+                    let page = cx.new(|cx| AutomationPage::new(workspaces, window, cx));
+                    cx.subscribe_in(&page, window, |hero, _, event, window, cx| match event {
+                        AutomationEvent::StartSession(prompt) => {
+                            hero.start_session_with_prompt(prompt, None, window, cx)
+                        }
+                        AutomationEvent::OpenSession(id) => {
+                            hero.open_session(Some(id.as_str()), window, cx)
+                        }
+                    })
+                    .detach();
+                    self.pages.automation = Some(page);
+                } else if let Some(page) = &self.pages.automation {
+                    page.update(cx, |page, cx| page.refresh(cx));
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// Return the main column to the conversation.
+    pub(super) fn close_panel(&mut self, cx: &mut Context<Self>) {
+        if self.pages.active.take().is_some() {
+            ACTIVE_PANEL.set(None);
+            cx.notify();
+        }
+    }
+
+    /// Workspaces offered as automation task projects.
+    pub(super) fn automation_workspaces(&self) -> Vec<(String, String, String)> {
+        self.workspaces
+            .iter()
+            .map(|row| {
+                (
+                    row.workspace_id.clone(),
+                    row.path.clone(),
+                    row.title.clone(),
+                )
+            })
+            .collect()
+    }
+
+    /// The selected panel's page, replacing the conversation body.
+    pub(super) fn panel_body(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let p = cx.theme().palette;
+        let page = match self.pages.active? {
+            Panel::Plugins => self.pages.plugins.clone()?.into_any_element(),
+            Panel::Schedules => self.pages.automation.clone()?.into_any_element(),
+        };
+        Some(
+            div()
+                .size_full()
+                .bg(p.alias_bg_base)
+                .font_family(cx.theme().typography.text_family.clone())
+                .text_color(p.alias_label_primary)
+                .child(page)
+                .into_any_element(),
+        )
+    }
+
+    /// Route one `$events` frame to the open pages.
+    pub(super) fn forward_page_event(&mut self, frame: &Value, cx: &mut Context<Self>) {
+        let Some(name) = frame.get("event").and_then(Value::as_str) else {
+            return;
+        };
+        let args = frame.get("args").cloned().unwrap_or(Value::Null);
+        if let Some(page) = &self.pages.plugins {
+            page.update(cx, |page, cx| match name {
+                name if name.starts_with("plugin-manager/") => page.host_event(name, &args, cx),
+                "web/providers-changed" => page.web_providers_changed(cx),
+                "credentials/reference-updated" => {
+                    let reference = args
+                        .as_array()
+                        .and_then(|args| args.first())
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_owned();
+                    page.web_credential_changed(&reference, cx);
+                }
+                "llm/adapters-updated" | "settings/document-updated" => {
+                    page.subagent_catalog_changed(cx)
+                }
+                _ => {}
+            });
+        }
+        if name == "schedule/changed"
+            && let Some(page) = &self.pages.automation
+        {
+            page.update(cx, |page, cx| page.refresh(cx));
+        }
+    }
+
+    /// The wide sidebar's panel launchers and the More launcher.
+    pub(super) fn panel_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(PANEL_ROW_GAP))
+            .children(
+                Panel::ALL
+                    .into_iter()
+                    .filter(|panel| self.pages.pinned(*panel))
+                    .map(|panel| self.panel_row(panel, cx).into_any_element()),
+            )
+            .child(self.more_launcher(cx))
+    }
+
+    fn panel_row(&self, panel: Panel, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let active = self.pages.active == Some(panel);
+        let group: SharedString = format!("panel-{}", panel.id()).into();
+        div()
+            .id(SharedString::from(format!("nav-{}", panel.id())))
+            .group(group.clone())
+            .relative()
+            .flex()
+            .items_center()
+            .gap(px(sb::LABEL_GAP))
+            .h(px(PANEL_ROW_HEIGHT))
+            .pl(px(10.0))
+            .pr(px(if panel.fixed() { 10.0 } else { 38.0 }))
+            .rounded(px(radius::MD))
+            .cursor_pointer()
+            .line_height(px(22.0))
+            .when(active, |row| row.bg(p.alias_interactive_bg_hover))
+            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+            .on_click(cx.listener(move |hero, _, window, cx| hero.open_panel(panel, window, cx)))
+            .child(icon(panel.glyph()).size(16.0).color(p.alias_label_primary))
+            .child(truncated(panel.label(cx)))
+            .when(!panel.fixed(), |row| {
+                row.child(
+                    div()
+                        .id(SharedString::from(format!("unpin-{}", panel.id())))
+                        .absolute()
+                        .right(px(0.0))
+                        .top(px(2.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(UNPIN_SIZE))
+                        .rounded(px(radius::MD))
+                        .cursor_pointer()
+                        .invisible()
+                        .group_hover(group, |s| s.visible())
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| s.text_color(p.alias_label_primary))
+                        .on_click(cx.listener(move |hero, _, _, cx| {
+                            cx.stop_propagation();
+                            hero.set_panel_pinned(panel, false, cx);
+                        }))
+                        .child(icon("pin-fill").size(14.0)),
+                )
+            })
+    }
+
+    /// Pin or unpin one panel launcher; the fixed panel is ignored.
+    pub(super) fn set_panel_pinned(&mut self, panel: Panel, pinned: bool, cx: &mut Context<Self>) {
+        if panel == Panel::Schedules {
+            self.pages.schedules_unpinned = !pinned;
+            cx.notify();
+        }
+    }
+
+    /// Start a new Session whose draft carries `prompt`, appended to a draft
+    /// that already exists (oracle `startSession` with `whenDraftExists:
+    /// 'append'`), optionally selecting an agent preset.
+    pub(super) fn start_session_with_prompt(
+        &mut self,
+        prompt: &str,
+        preset: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.pages.nav_menu = false;
+        self.header_menu = None;
+        let existing = self.turn.draft.clone();
+        self.close_panel(cx);
+        if self.turn.session.is_some() || self.turn.has_rows() {
+            self.open_session(None, window, cx);
+        }
+        self.turn.draft = if existing.is_empty() {
+            prompt.to_owned()
+        } else {
+            format!("{existing}\n{prompt}")
+        };
+        if let Some(preset) = preset
+            && self
+                .presets
+                .options
+                .iter()
+                .any(|option| option.id == preset)
+        {
+            self.presets.current = preset.to_owned();
+            self.publish_presets(window, cx);
+        }
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    /// Label for the More launcher; shared by both sidebar widths.
+    pub(super) fn more_label(cx: &gpui::App) -> SharedString {
+        cx.t(ns::SIDEBAR, "panels.more")
+    }
+}

@@ -35,6 +35,12 @@ const RIGHT_TOGGLE = { x: 1254, y: 24 };
 const FILES_CARD = { x: 992, y: 358 };
 const FIRST_TREE_ROW = { x: 760, y: 98 };
 const RIGHT_COLLAPSE = { x: 1260, y: 24 };
+// Sidebar navigation rows (32px, starting at y 122): Plugins, then Automation tasks.
+const PLUGINS_ROW = { x: 140, y: 138 };
+const AUTOMATION_ROW = { x: 140, y: 170 };
+const MORE_LAUNCHER = { x: 140, y: 204 };
+const FOOTER_MORE = { x: 60, y: 774 };
+const SIGN_IN_ITEM = { x: 100, y: 732 };
 assert.ok(Number.isInteger(turns) && turns >= 1 && turns <= 50, "--turns must be an integer from 1 to 50");
 const colorScheme = args["color-scheme"] ?? "light";
 assert.ok(["light", "dark"].includes(colorScheme), "--color-scheme must be light or dark");
@@ -417,6 +423,91 @@ try {
     await page.reload();
     await waitFor(() => window.dshGpui && JSON.parse(window.dshGpui.report()).themePreference === "dark");
   }
+  let pagesSample;
+  if (args.pages === "true") {
+    // Plugins lists the installed inventory and Automation tasks reads the
+    // schedule catalog; both must answer ok through the Host.
+    const rpcOk = async (response) => {
+      assert.ok(response.ok(), `HTTP ${response.status()} for ${response.url()}`);
+      const { result } = await response.json();
+      assert.ok(result.ok, JSON.stringify(result.error));
+    };
+    const inventory = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/pluginInventory/list");
+    await page.mouse.click(PLUGINS_ROW.x, PLUGINS_ROW.y);
+    await rpcOk(await inventory);
+    await settle();
+    await shot(`plugins-${colorScheme}`);
+    const catalog = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/schedule/catalog");
+    await page.mouse.click(AUTOMATION_ROW.x, AUTOMATION_ROW.y);
+    await rpcOk(await catalog);
+    await settle();
+    await shot(`automation-${colorScheme}`);
+    // Manual creation: split-button menu, then the editor's live inputs and
+    // popovers. Every step must repaint the canvas region it affects.
+    const clip = async (box) => page.screenshot({ clip: box });
+    const changed = async (box, before, what) => {
+      await settle();
+      assert.ok(!(await clip(box)).equals(before), `${what} did not repaint`);
+    };
+    const menuBox = { x: 1040, y: 60, width: 220, height: 90 };
+    const menuBefore = await clip(menuBox);
+    await page.mouse.click(1216, 44);
+    await changed(menuBox, menuBefore, "the create menu");
+    await shot(`create-menu-${colorScheme}`);
+    await page.mouse.click(1148, 118);
+    await settle();
+    await shot(`editor-${colorScheme}`);
+    const createBox = { x: 1180, y: 745, width: 80, height: 40 };
+    const createBefore = await clip(createBox);
+    const titleBox = { x: 835, y: 100, width: 420, height: 30 };
+    const titleBefore = await clip(titleBox);
+    await page.mouse.click(1045, 115);
+    await page.keyboard.type("Nightly digest");
+    await changed(titleBox, titleBefore, "the title input");
+    await page.mouse.click(1045, 237);
+    await page.keyboard.type("Summarize the day");
+    await changed(createBox, createBefore, "the Create button enabling");
+    await shot(`editor-typed-${colorScheme}`);
+    const rowsBox = { x: 960, y: 490, width: 300, height: 300 };
+    for (const [name, y] of [["repeat", 481], ["date", 517], ["time", 554], ["zone", 591]]) {
+      const before = await clip(rowsBox);
+      await page.mouse.click(1190, y);
+      await changed(rowsBox, before, `the ${name} popover`);
+      await shot(`editor-${name}-${colorScheme}`);
+      await page.mouse.click(900, 700);
+      await settle();
+    }
+    // Choosing Every day removes the Date row.
+    const dateRowBox = { x: 835, y: 500, width: 420, height: 36 };
+    const dateRowBefore = await clip(dateRowBox);
+    await page.mouse.click(1190, 481);
+    await settle();
+    await page.mouse.click(1072, 587);
+    await changed(dateRowBox, dateRowBefore, "the Every day choice");
+    await shot(`editor-daily-${colorScheme}`);
+    // Sidebar More menu, then the footer account menu and its Sign in dialog.
+    await page.mouse.click(MORE_LAUNCHER.x, MORE_LAUNCHER.y);
+    await settle();
+    await shot(`more-menu-${colorScheme}`);
+    await page.keyboard.press("Escape");
+    await page.mouse.click(900, 600);
+    await settle();
+    await page.mouse.click(FOOTER_MORE.x, FOOTER_MORE.y);
+    await settle();
+    await shot(`account-menu-${colorScheme}`);
+    await page.mouse.click(SIGN_IN_ITEM.x, SIGN_IN_ITEM.y);
+    await settle();
+    await shot(`sign-in-${colorScheme}`);
+    // The dialog's Sign in button asks the Host to start an attempt.
+    const signIn = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/account/startSignIn");
+    await page.mouse.click(766, 463);
+    await signIn;
+    await settle();
+    await shot(`sign-in-started-${colorScheme}`);
+    await page.keyboard.press("Escape");
+    await settle();
+    pagesSample = await report();
+  }
   assert.deepEqual(errors, []);
   if (args.screenshot) await page.screenshot({ path: args.screenshot });
   console.log(JSON.stringify({
@@ -429,6 +520,7 @@ try {
     filesSample,
     previewSample,
     settingsSample,
+    pagesSample,
     repeatedTurns: samples.map((sample, index) => ({
       turn: index + 1,
       ...sample,

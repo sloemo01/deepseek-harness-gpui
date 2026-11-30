@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing,
-    gpui::{App, ClickEvent, Div, ElementId, Stateful, Window, prelude::*},
+    gpui::{AnyElement, App, ClickEvent, Div, ElementId, Stateful, Window, prelude::*},
     icon,
     metrics::radius,
     px,
@@ -525,6 +525,45 @@ pub fn render_task_editor_fields(
     t: &dyn Translate,
     cx: &App,
 ) -> Div {
+    render_task_editor_fields_with(
+        id_prefix,
+        draft,
+        projects,
+        disabled,
+        held,
+        original,
+        dispatch,
+        EditorInputs::default(),
+        t,
+        cx,
+    )
+}
+
+/// Live text inputs that replace the static text shells of
+/// [`render_task_editor_fields`]. An absent slot keeps the static text.
+#[derive(Default)]
+pub struct EditorInputs {
+    /// Name field content.
+    pub title: Option<AnyElement>,
+    /// Instruction field content.
+    pub prompt: Option<AnyElement>,
+    /// Custom recurrence rule field content.
+    pub rrule: Option<AnyElement>,
+}
+
+/// [`render_task_editor_fields`] with live text inputs in the field shells.
+pub fn render_task_editor_fields_with(
+    id_prefix: &str,
+    draft: &TaskEditorDraft,
+    projects: &ProjectChoices,
+    disabled: bool,
+    held: bool,
+    original: Option<&ScheduleCatalogEntry>,
+    dispatch: &TaskEditorDispatch,
+    mut inputs: EditorInputs,
+    t: &dyn Translate,
+    cx: &App,
+) -> Div {
     let p = cx.theme().palette;
     let clock = if draft.timing.frequency == FrequencyPreset::Daily {
         format!("{}:00", draft.timing.daily_time)
@@ -587,6 +626,11 @@ pub fn render_task_editor_fields(
         } else {
             value.clone()
         };
+        let slot = if multiline {
+            inputs.prompt.take()
+        } else {
+            inputs.title.take()
+        };
         let mut input = dsh_ui_prelude::div()
             .min_h(px(if multiline { 112. } else { 32. }))
             .px(px(if multiline { 12. } else { 8. }))
@@ -612,8 +656,11 @@ pub fn render_task_editor_fields(
                 }
             } else {
                 p.alias_label_primary
-            })
-            .child(shown);
+            });
+        input = match slot {
+            Some(slot) => input.child(slot),
+            None => input.child(shown),
+        };
         if disabled {
             input = input.opacity(0.45);
         }
@@ -928,10 +975,14 @@ pub fn render_task_editor_fields(
                 } else {
                     p.alias_label_primary
                 })
-                .child(if draft.timing.rrule.is_empty() {
-                    String::new()
-                } else {
-                    draft.timing.rrule.clone()
+                .child(match inputs.rrule.take() {
+                    Some(slot) => slot,
+                    None => if draft.timing.rrule.is_empty() {
+                        String::new()
+                    } else {
+                        draft.timing.rrule.clone()
+                    }
+                    .into_any_element(),
                 }),
         );
         root = root.child(advanced);
