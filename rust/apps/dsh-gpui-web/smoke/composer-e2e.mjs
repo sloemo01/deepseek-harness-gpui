@@ -271,6 +271,7 @@ try {
     await waitFor(() => JSON.parse(window.dshGpui.report()).fileRows === 1);
     await settle();
     filesSample = await report();
+    await shot(`files-${colorScheme}`);
     const directoryList = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/list");
     await page.mouse.click(950, 72);
     const directory = await directoryList;
@@ -287,6 +288,7 @@ try {
     await waitFor((bytes) => JSON.parse(window.dshGpui.report()).previewBytes === bytes, Buffer.byteLength(fixtureText));
     await settle();
     previewSample = await report();
+    await shot(`preview-${colorScheme}`);
     await page.mouse.click(1165, 25);
     await waitFor(() => {
       const {fileRows, previewBytes} = JSON.parse(window.dshGpui.report());
