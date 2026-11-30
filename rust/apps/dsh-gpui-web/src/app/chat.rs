@@ -85,6 +85,7 @@ pub(super) enum ChatLine {
     Step {
         key: String,
         step: Step,
+        expanded: bool,
     },
     /// Completed-turn summary ("Ran commands, read files, edited files").
     Summary {
@@ -224,9 +225,13 @@ pub(super) fn derive_lines(
                 .iter()
                 .enumerate()
                 .filter(|(_, step)| prefs.shows(step))
-                .map(|(ordinal, step)| ChatLine::Step {
-                    key: format!("{turn_key}:step:{ordinal}"),
-                    step: step.clone(),
+                .map(|(ordinal, step)| {
+                    let key = format!("{turn_key}:step:{ordinal}");
+                    ChatLine::Step {
+                        expanded: expanded.contains(&key),
+                        key,
+                        step: step.clone(),
+                    }
                 })
                 .collect::<Vec<_>>()
         };
@@ -294,8 +299,10 @@ pub(super) fn derive_lines(
                     });
                     if is_open {
                         for (ordinal, step) in members.iter().enumerate() {
+                            let step_key = format!("{key}:{ordinal}");
                             lines.push(ChatLine::Step {
-                                key: format!("{key}:{ordinal}"),
+                                expanded: expanded.contains(&step_key),
+                                key: step_key,
                                 step: (*step).clone(),
                             });
                         }
@@ -388,6 +395,14 @@ pub(super) fn derive_lines(
     }
     *texts = kept;
     lines
+}
+
+fn format_bytes(bytes: usize) -> String {
+    if bytes < 1024 {
+        format!("{bytes} B")
+    } else {
+        format!("{:.1} KB", bytes as f64 / 1024.0)
+    }
 }
 
 fn now_ms() -> i64 {
@@ -527,42 +542,88 @@ pub(super) fn render_line(
                 .into_any_element();
             (16.0, body)
         }
-        ChatLine::Step { step, .. } => {
-            let (ns, key) = activity::row_title(step);
+        ChatLine::Step { key, step, expanded } => {
+            let (ns, tkey) = activity::row_title(step);
             let title = if matches!(step.tool.as_ref().map(|t| t.as_ref()), Some("grep" | "glob")) {
                 SharedString::from(if step.tool.as_ref().map(|t| t.as_ref()) == Some("grep") { "Grep" } else { "Glob" })
-            } else if (ns, key) == ("conversation", "tool.title.generic") {
-                step.tool.clone().unwrap_or_else(|| cx.t(ns, key))
+            } else if (ns, tkey) == ("conversation", "tool.title.generic") {
+                step.tool.clone().unwrap_or_else(|| cx.t(ns, tkey))
             } else {
-                cx.t(ns, key)
+                cx.t(ns, tkey)
             };
-            (
-                if first { 16.0 } else { 4.0 },
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .h(px(24.0))
-                    .text_size(px(13.0))
-                    .line_height(px(24.0))
-                    .text_color(tertiary)
-                    .child(icon(step.kind.glyph()).size(14.0).color(tertiary))
-                    .child(div().flex_none().child(title))
-                    .child(div().flex_none().size(px(2.0)).rounded_full().bg(gpui::rgb(0x00AD_B2B8)))
-                    .child(
-                        truncated(step.summary.clone())
-                            .flex_1()
+            let expandable = step.detail.is_some() && (step.error || step.kind == StepKind::Thinking);
+            let toggle = key.clone();
+            let thinking = step.kind == StepKind::Thinking;
+            let row = div()
+                .id(SharedString::from(key.clone()))
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .h(px(24.0))
+                .text_size(px(13.0))
+                .line_height(px(24.0))
+                .text_color(tertiary)
+                .when(expandable, |row| {
+                    row.cursor_pointer().on_click(move |_, _, cx| {
+                        let toggle = toggle.clone();
+                        let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
+                    })
+                })
+                .child(icon(step.kind.glyph()).size(14.0).color(tertiary))
+                .child(div().flex_none().child(title))
+                .child(div().flex_none().size(px(2.0)).rounded_full().bg(gpui::rgb(0x00AD_B2B8)))
+                .child(
+                    truncated(step.summary.clone())
+                        .flex_1()
+                        .text_size(px(13.0))
+                        .when(
+                            matches!(step.kind, StepKind::Read | StepKind::Edit | StepKind::Write),
+                            |summary| summary.underline(),
+                        )
+                        .when(step.error, |summary| {
+                            summary.text_color(p.alias_state_error_primary)
+                        }),
+                )
+                .when_some(step.diff, |row, diff| {
+                    row.child(
+                        div()
+                            .flex_none()
                             .text_size(px(13.0))
-                            .when(
-                                matches!(step.kind, StepKind::Read | StepKind::Edit | StepKind::Write),
-                                |summary| summary.underline(),
-                            )
-                            .when(step.error, |summary| {
-                                summary.text_color(p.alias_state_error_primary)
-                            }),
+                            .text_color(p.alias_label_caption)
+                            .child(format!("{}  +{} -{}", format_bytes(diff.bytes), diff.added, diff.deleted)),
                     )
-                    .into_any_element(),
-            )
+                })
+                .when(expandable && (step.error || thinking), |row| {
+                    row.child(
+                        icon(if *expanded { "chevron-up-outline" } else { "chevron-down-outline" })
+                            .size(14.0)
+                            .color(tertiary),
+                    )
+                });
+            let body = div()
+                .flex()
+                .flex_col()
+                .child(row)
+                .when(*expanded, |col| {
+                    col.when_some(step.detail.clone(), |col, detail| {
+                        col.child(
+                            div()
+                                .pl(px(21.0))
+                                .py(px(4.0))
+                                .text_size(px(if thinking { 13.0 } else { 12.0 }))
+                                .line_height(px(if thinking { 20.0 } else { 18.0 }))
+                                .text_color(if step.error {
+                                    p.alias_state_error_primary
+                                } else {
+                                    p.alias_label_secondary
+                                })
+                                .whitespace_normal()
+                                .child(detail),
+                        )
+                    })
+                })
+                .into_any_element();
+            (if first { 16.0 } else { 4.0 }, body)
         }
         ChatLine::Summary {
             key,

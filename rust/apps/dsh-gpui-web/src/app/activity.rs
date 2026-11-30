@@ -188,6 +188,47 @@ pub(super) struct Step {
     /// that order this step against interim replies.
     pub(super) seq: i64,
     pub(super) rank: u8,
+    /// Expansion body: the full reasoning text, or a failed call's error.
+    pub(super) detail: Option<SharedString>,
+    /// Edit rows: bytes written and `+added -deleted` line counts.
+    pub(super) diff: Option<EditDiff>,
+}
+
+/// Size and line counts an edit row shows beside its path.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) struct EditDiff {
+    pub(super) bytes: usize,
+    pub(super) added: usize,
+    pub(super) deleted: usize,
+}
+
+/// Path relative to the workspace root, or the path unchanged outside it.
+fn relativize(path: &str, cwd: Option<&str>) -> String {
+    cwd.map(|cwd| cwd.trim_end_matches('/'))
+        .and_then(|cwd| path.strip_prefix(cwd))
+        .and_then(|rest| rest.strip_prefix('/'))
+        .filter(|rest| !rest.is_empty())
+        .unwrap_or(path)
+        .to_owned()
+}
+
+fn count_lines(text: &str) -> usize {
+    if text.is_empty() { 0 } else { text.lines().count().max(1) }
+}
+
+/// Line counts of an `apply_patch` input: `+`/`-` lines outside file headers.
+fn patch_counts(patch: &str) -> (usize, usize) {
+    patch.lines().fold((0, 0), |(added, deleted), line| {
+        if line.starts_with("+++") || line.starts_with("---") {
+            (added, deleted)
+        } else if line.starts_with('+') {
+            (added + 1, deleted)
+        } else if line.starts_with('-') {
+            (added, deleted + 1)
+        } else {
+            (added, deleted)
+        }
+    })
 }
 
 /// One file listed by a turn's `workspace/changes` summary.
@@ -204,6 +245,8 @@ pub(super) struct Activity {
     changes_seq: HashMap<u64, i64>,
     changes: HashMap<u64, Vec<ChangedFile>>,
     turns: BTreeMap<u64, Vec<Step>>,
+    /// Workspace root that path summaries display relative to.
+    cwd: Option<String>,
     turn_by_start_seq: HashMap<i64, u64>,
     started_at: HashMap<u64, i64>,
     current: Option<u64>,
@@ -261,7 +304,13 @@ fn result_text(message: &Value) -> String {
 
 impl Activity {
     pub(super) fn clear(&mut self) {
-        *self = Self::default();
+        let cwd = self.cwd.take();
+        *self = Self { cwd, ..Self::default() };
+    }
+
+    /// Workspace root for relative path summaries; set before events fold in.
+    pub(super) fn set_cwd(&mut self, cwd: Option<String>) {
+        self.cwd = cwd;
     }
 
     fn steps_mut(&mut self) -> Option<&mut Vec<Step>> {
@@ -321,6 +370,8 @@ impl Activity {
                         produced: None,
                         seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                         rank: 0,
+                        detail: None,
+                        diff: None,
                     });
                 }
             }
@@ -346,6 +397,8 @@ impl Activity {
                                 produced: None,
                                 seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                                 rank: 0,
+                                detail: Some(text.trim().to_owned().into()),
+                                diff: None,
                             }
                         }
                         Some("tool-call") => {
@@ -362,10 +415,33 @@ impl Activity {
                                     .and_then(|args| args.get(key))
                                     .and_then(Value::as_str)
                             };
+                            let mut summary = tool_summary(kind, &raw);
+                            if matches!(kind, StepKind::Read | StepKind::Edit | StepKind::Write)
+                                && let Some(path) = arg("path").or_else(|| arg("file_path"))
+                            {
+                                summary = relativize(path, self.cwd.as_deref()).into();
+                            }
+                            let diff = match (name, kind) {
+                                ("edit", _) => {
+                                    let new = arg("new_string").unwrap_or_default();
+                                    Some(EditDiff {
+                                        bytes: new.len(),
+                                        added: count_lines(new),
+                                        deleted: count_lines(arg("old_string").unwrap_or_default()),
+                                    })
+                                }
+                                ("apply_patch", _) => {
+                                    let (added, deleted) = patch_counts(arg("input").unwrap_or_default());
+                                    Some(EditDiff { bytes: arg("input").map_or(0, str::len), added, deleted })
+                                }
+                                _ => None,
+                            };
                             Step {
                                 kind,
                                 tool: Some(name.to_owned().into()),
-                                summary: tool_summary(kind, &raw),
+                                summary,
+                                detail: None,
+                                diff,
                                 error: false,
                                 call_id: block.get("id").and_then(Value::as_str).map(Into::into),
                                 command: arg("command").map(clip),
@@ -404,6 +480,7 @@ impl Activity {
                         step.error = true;
                         if !text.trim().is_empty() {
                             step.summary = clip(&text);
+                            step.detail = Some(text.trim().to_owned().into());
                         }
                         return;
                     }

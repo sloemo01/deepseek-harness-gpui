@@ -378,6 +378,8 @@ impl Hero {
         match value.get("type").and_then(Value::as_str) {
             Some("snapshot") => {
                 self.turn.activity.clear();
+                let cwd = self.turn.session.as_deref().and_then(|id| self.sessions.cwd_of(id));
+                self.turn.activity.set_cwd(cwd);
                 for record in value
                     .get("records")
                     .and_then(Value::as_array)
