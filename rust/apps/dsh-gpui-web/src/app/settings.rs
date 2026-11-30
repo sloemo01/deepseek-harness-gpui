@@ -100,6 +100,7 @@ pub(super) struct Settings {
     pub(super) plugins_page: bool,
     /// `settings/openSettingsDocument` failed; the header shows the error.
     pub(super) open_failed: bool,
+    pub(super) remote: super::settings_remote::Remote,
     /// Font-family text fields per role with their Enter subscriptions.
     pub(super) font_inputs: Vec<(FontRole, gpui::Entity<dsh_ui_prelude::composer::ComposerInput>, gpui::Subscription)>,
     /// The Plugins page surface, created when the page first opens.
@@ -169,6 +170,7 @@ impl Settings {
             namespaces: Vec::new(),
             plugins_page: false,
             open_failed: false,
+            remote: Default::default(),
             plugins: None,
         }
     }
@@ -494,6 +496,7 @@ impl Hero {
             Section::General => self.general_section(cx).into_any_element(),
             Section::Models => self.models_section(cx).into_any_element(),
             Section::AgentPresets => self.presets_section_view(window, cx),
+            Section::RemoteConnection => self.remote_section(cx).into_any_element(),
             other => self.pending_section(other, cx).into_any_element(),
         };
         div()
@@ -704,6 +707,9 @@ impl Hero {
                         hero.settings.menu = None;
                         if section == Section::Models {
                             hero.load_providers(window, cx);
+                        }
+                        if section == Section::RemoteConnection {
+                            hero.load_remote(window, cx);
                         }
                         cx.notify();
                     }))

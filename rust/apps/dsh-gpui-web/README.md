@@ -173,3 +173,9 @@ node apps/dsh-gpui-web/smoke/composer-e2e.mjs --sessions true --workspaces true 
 ```
 
 The Linux panel test opened a directory and a 40-byte text preview. The settled transcript, Files and Preview samples each measured 21,233,664 bytes of WASM linear memory, 532,480 bytes of GPU buffers, 1,048,576 bytes of atlas textures and 3,088 bytes of renderer scratch capacity.
+
+### Known gaps
+
+- Models: the Edit and Add provider and credential dialogs are not ported. The native editor in `apps/dsh-gpui/src/models_settings.rs` depends on settings-schema operations and host traits that the web client does not have.
+- Remote connection: only the access address and the one-time login QR code are shown. Pairing requests, cancelling a ticket and ticket expiry are not ported.
+- Shortcuts: the dialog lists three editable commands (`shortcuts.open`, `settings.open`, `session.fork`) because `dsh-client-shortcuts` does not build for wasm.
