@@ -257,6 +257,12 @@ impl Hero {
             },
         )
         .detach();
+        cx.observe_window_activation(window, |this, window, cx| {
+            if !window.is_window_active() {
+                this.voice_blurred(window, cx);
+            }
+        })
+        .detach();
         cx.observe_window_bounds(window, |this, window, cx| {
             this.sync_composer(window, cx);
             cx.notify();
