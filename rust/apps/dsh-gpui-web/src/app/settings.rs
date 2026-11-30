@@ -94,6 +94,12 @@ pub(super) struct Settings {
     providers_loading: bool,
     /// The `llm-pi-ai` settings value, for declared providers' key references.
     pi_ai: Value,
+    /// Latest served namespace views, for the section surfaces.
+    pub(super) namespaces: Vec<Value>,
+    /// The main area shows the Plugins page instead of the conversation.
+    pub(super) plugins_page: bool,
+    /// The Plugins page surface, created when the page first opens.
+    pub(super) plugins: Option<gpui::Entity<super::settings_plugins::PluginManagerSurface>>,
 }
 
 /// One provider card of the Models section.
@@ -126,6 +132,9 @@ impl Settings {
             providers: Vec::new(),
             providers_loading: false,
             pi_ai: Value::Null,
+            namespaces: Vec::new(),
+            plugins_page: false,
+            plugins: None,
         }
     }
 }
@@ -252,6 +261,13 @@ impl Hero {
                             .cloned()
                             .unwrap_or_default();
                         hero.settings.failed = namespaces.is_empty();
+                        hero.settings.namespaces.clone_from(&namespaces);
+                        if let Some(surface) = hero.settings.plugins.clone() {
+                            let writable = hero.settings.writable;
+                            surface.update(cx, |surface, cx| {
+                                surface.apply_settings_directory(&namespaces, writable, cx)
+                            });
+                        }
                         for namespace in &namespaces {
                             let (Some(ns), Some(revision)) = (
                                 namespace.get("ns").and_then(Value::as_str),
@@ -336,14 +352,7 @@ impl Hero {
             .await;
             let _ = owner.update_in(cx, |hero, window, cx| {
                 match result {
-                    Ok(namespace) => {
-                        let revision = namespace.get("revision").and_then(Value::as_u64);
-                        let value = namespace.get("value").cloned().unwrap_or(Value::Null);
-                        if let Some(revision) = revision {
-                            hero.adopt_namespace(ns, revision, &value, cx);
-                        }
-                        hero.apply_conversation_settings(window, cx);
-                    }
+                    Ok(namespace) => hero.adopt_settings_view(&namespace, window, cx),
                     Err(error) => {
                         log::warn!("{error}");
                         hero.settings.failed = true;
@@ -354,6 +363,41 @@ impl Hero {
             });
         })
         .detach();
+    }
+
+    /// Adopt one accepted namespace view (`settings/mutate` answer).
+    pub(super) fn adopt_settings_view(
+        &mut self,
+        view: &Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(ns), Some(revision)) = (
+            view.get("ns").and_then(Value::as_str),
+            view.get("revision").and_then(Value::as_u64),
+        ) else {
+            return;
+        };
+        let value = view.get("value").cloned().unwrap_or(Value::Null);
+        self.adopt_namespace(ns, revision, &value, cx);
+        match self
+            .settings
+            .namespaces
+            .iter_mut()
+            .find(|known| known.get("ns").and_then(Value::as_str) == Some(ns))
+        {
+            Some(known) => *known = view.clone(),
+            None => self.settings.namespaces.push(view.clone()),
+        }
+        if let Some(surface) = self.settings.plugins.clone() {
+            surface.update(cx, |surface, cx| surface.accept_settings_namespace(view, cx));
+        }
+        self.apply_conversation_settings(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn settings_writable(&self) -> bool {
+        self.settings.writable
     }
 
     pub(super) fn settings_revision(&self, ns: &str) -> Option<u64> {
@@ -550,6 +594,12 @@ impl Hero {
                     .when(active, |row| row.bg(p.alias_interactive_bg_hover_solid))
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                     .on_click(cx.listener(move |hero, _, window, cx| {
+                        // The oracle's Plugins entry is a link to the Plugins page.
+                        if section == Section::Plugins {
+                            hero.close_settings(window, cx);
+                            hero.open_plugins_page(window, cx);
+                            return;
+                        }
                         hero.settings.section = section;
                         hero.settings.menu = None;
                         if section == Section::Models {

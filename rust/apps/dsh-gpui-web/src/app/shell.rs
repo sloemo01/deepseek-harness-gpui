@@ -160,7 +160,13 @@ impl Hero {
                     .flex_col()
                     .mt(px(NAV_MARGIN_TOP))
                     .px(px(sb::PAINT_INSET))
-                    .child(nav_row("nav-plugins", "plugin-pinwheel-outline", cx.t("pluginManager", "panel"), cx))
+                    .child(
+                        nav_row("nav-plugins", "plugin-pinwheel-outline", cx.t("pluginManager", "panel"), cx)
+                            .when(self.settings.plugins_page, |row| {
+                                row.bg(p.alias_interactive_bg_hover_solid)
+                            })
+                            .on_click(cx.listener(|hero, _, window, cx| hero.open_plugins_page(window, cx))),
+                    )
                     .child(nav_row("nav-schedules", "clock-outline", cx.t("schedule.manager", "panel"), cx))
                     .child(nav_row("nav-more", "apps-add-outline", cx.t(ns::SIDEBAR, "panels.more"), cx)),
             )
@@ -378,7 +384,7 @@ fn nav_row(
     glyph: &'static str,
     label: SharedString,
     cx: &Context<Hero>,
-) -> impl IntoElement {
+) -> gpui::Stateful<gpui::Div> {
     let p = cx.theme().palette;
     div()
         .id(id)

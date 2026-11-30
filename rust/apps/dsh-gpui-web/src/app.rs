@@ -41,6 +41,8 @@ mod sessions;
 mod session_menu;
 mod shell;
 mod settings;
+mod settings_host;
+mod settings_plugins;
 mod sidebar_view;
 mod trajectory;
 mod trigger;
@@ -292,11 +294,15 @@ impl Hero {
                                 crate::diagnostics::mark_backend_ready();
                                 this.load_settings(window, cx);
                             }
-                            Some("event")
-                                if value.get("event").and_then(Value::as_str)
-                                    == Some("plugin-manager/changed") =>
-                            {
-                                this.load_presets(window, cx);
+                            Some("event") => {
+                                let name = value.get("event").and_then(Value::as_str);
+                                if name == Some("plugin-manager/changed") {
+                                    this.load_presets(window, cx);
+                                }
+                                if let Some(name) = name {
+                                    let args = value.get("args").unwrap_or(&Value::Null);
+                                    this.plugins_host_event(name, args, cx);
+                                }
                             }
                             _ => {}
                         },
@@ -593,7 +599,9 @@ impl Render for Hero {
             return crate::text_fixture::screen(crate::diagnostics::TEXT_PAGE.get())
                 .into_any_element();
         }
-        let body = if self.turn.has_rows() {
+        let body = if self.settings.plugins_page {
+            self.plugins_page_view(window, cx)
+        } else if self.turn.has_rows() {
             self.conversation(window, cx).into_any_element()
         } else {
             self.home(window, cx).into_any_element()
