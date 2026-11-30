@@ -11,7 +11,7 @@ use std::rc::Rc;
 use dsh_experimental_client_ui_voice_input::units::u077a::{
     Recording, RecordingError, RecordingErrorKind, VoiceCaptureDevice, rms_amplitude,
 };
-use js_sys::{Array, Float32Array, Object, Reflect};
+use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
@@ -227,7 +227,7 @@ impl MicShared {
     }
 
     /// Measured RMS input level from the analyser.
-    fn level(&self) -> f32 {
+    pub fn level(&self) -> f32 {
         let browser = self.browser.borrow();
         let Some(browser) = browser.as_ref() else {
             return 0.0;
@@ -235,6 +235,11 @@ impl MicShared {
         let mut frame = [0.0_f32; ANALYSER_FFT as usize];
         browser.analyser.get_float_time_domain_data(&mut frame);
         rms_amplitude(&frame)
+    }
+
+    /// Release a preview acquisition.
+    pub fn release_preview(&self) {
+        self.release();
     }
 
     fn release(&self) {

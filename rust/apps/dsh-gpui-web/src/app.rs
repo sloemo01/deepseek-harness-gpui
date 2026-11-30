@@ -64,6 +64,7 @@ mod trajectory;
 mod trigger;
 mod mic;
 mod voice;
+mod voice_settings;
 
 use self::{composer::Turn, panels::Panels, sessions::Sessions, settings::Settings};
 use dsh_client_ui_conversation::units::u119c::InputBarEvent;

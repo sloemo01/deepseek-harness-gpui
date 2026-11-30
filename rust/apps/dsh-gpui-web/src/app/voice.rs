@@ -98,7 +98,7 @@ impl Hero {
         let current: Rc<RefCell<Option<Rc<MicShared>>>> = Rc::default();
         let slot = current.clone();
         let runtime = VoiceInputRuntime::new(move || {
-            let (device, shared) = BrowserMic::new("");
+            let (device, shared) = BrowserMic::new(&super::voice_settings::stored_microphone().id);
             *slot.borrow_mut() = Some(shared);
             Box::new(device) as Box<dyn VoiceCaptureDevice>
         });
@@ -307,7 +307,7 @@ impl Hero {
             });
         });
         cx.spawn_in(window, async move |this, cx| {
-            let result = shared.start("", on_interrupt).await;
+            let result = shared.start(&super::voice_settings::stored_microphone().id, on_interrupt).await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.voice
                     .runtime
