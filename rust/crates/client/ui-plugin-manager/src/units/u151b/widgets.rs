@@ -152,25 +152,30 @@ pub fn switch(
     let p = cx.theme().palette;
     let track = div()
         .flex()
+        .flex_none()
         .items_center()
-        .w(px(32.0))
-        .h(px(18.0))
+        .w(px(36.0))
+        .h(px(20.0))
         .rounded_full()
         .px(px(2.0))
         .bg(if checked {
-            p.alias_button_primary_fill
+            p.alias_brand_primary
         } else {
-            p.alias_bg_layer_2
+            p.alias_border_l3
         })
         .child(
             div()
-                .size(px(14.0))
+                .size(px(16.0))
                 .rounded_full()
-                .bg(p.alias_label_primary_inverted)
+                .bg(if checked {
+                    p.alias_label_primary_foreground
+                } else {
+                    p.alias_switch_thumb
+                })
                 .when(checked, |thumb| thumb.ml_auto()),
         );
     if disabled {
-        track.opacity(0.45).into_any_element()
+        track.opacity(0.5).into_any_element()
     } else {
         clickable(id, track, gesture, dispatch, cx).into_any_element()
     }
