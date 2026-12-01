@@ -150,6 +150,10 @@ impl Turn {
             "maxTokensRows",
             count_of(|l| matches!(l, chat::ChatLine::MaxTokens { .. })),
         );
+        crate::diagnostics::set_card_count(
+            "hoverFooters",
+            count_of(|line| matches!(line, ChatLine::Actions { hover_only: true, .. })),
+        );
         let anchor = self.list.logical_scroll_top();
         if !next.iter().any(|line| matches!(line, ChatLine::Live { .. })) {
             crate::diagnostics::set_running_status_label("");
