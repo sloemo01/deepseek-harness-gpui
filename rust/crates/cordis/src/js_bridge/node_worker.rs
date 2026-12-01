@@ -1767,6 +1767,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Duplex, Readable } from 'node:stream';
+import { spawn as nodeSpawn } from 'node:child_process';
 
 const configEvalAnchor = __DSH_CONFIG_EVAL_ANCHOR_JSON__;
 
@@ -2713,6 +2714,7 @@ function applySessionEventsToMirror(agentId, invocation) {
     }
     session.events.push(event);
     session.seq = event.seq + 1;
+    session.turnBoundary = undefined;
     if (event.surfaceOp === 'append' || event.surfaceOp === undefined) {
       if (event.surfaceOp === 'append') session.surface.nodes.push(event.seq);
     } else if (typeof event.surfaceOp === 'object' && event.surfaceOp !== null) {
@@ -2784,10 +2786,12 @@ function mirrorAgent(id) {
   };
   Object.defineProperty(agent, 'inbox', { get() {
     const invocation = invocationContext.getStore();
-    if (!invocation || invocation.agentId !== id || invocation.inbox === undefined) {
+    if (!invocation || invocation.agentId !== id) {
       throw new Error('agent inbox is only available during its mirrored pre-step');
     }
-    return invocation.inbox;
+    // Pre-steps edit the next-step queue; tool calls of the same agent read
+    // the pending queues the native host pushes on every inbox change.
+    return invocation.inbox ?? inboxMirrorOf(id);
   } });
   agent.ctx = {
     fiber: { uid: id, assertActive: assertBridgeFiberActive },
@@ -2924,6 +2928,7 @@ function applyAgentSnapshot(roster) {
     disposeMirroredAgent(agent);
     agentMirror.delete(id);
     agentFactsById.delete(id);
+    inboxMirror.delete(id);
   }
 }
 
@@ -2936,6 +2941,8 @@ function applySubagentSnapshot(snapshot) {
       parentId: child.parentId,
       rootId: child.rootId,
       ancestors: Array.isArray(child.ancestors) ? [...child.ancestors] : [],
+      name: child.name,
+      path: child.path ?? undefined,
     });
   }
   const providers = new Map();
@@ -2960,16 +2967,81 @@ function applySubagentSnapshot(snapshot) {
   }
 }
 
+const inboxMirror = new Map();
+
+function inboxMirrorOf(id) {
+  let view = inboxMirror.get(id);
+  if (view === undefined) {
+    view = { nextStep: [], nextTurn: [] };
+    inboxMirror.set(id, view);
+  }
+  return view;
+}
+
+// `agents/inbox`: the native pending queues of one live agent after a change;
+// `inserted` carries the message whose insertion raised the oracle's
+// `agent/inbox/inserted` event.
+function applyAgentInbox(args) {
+  if (!args || typeof args.agentId !== 'string') return;
+  const view = inboxMirrorOf(args.agentId);
+  view.nextStep = Array.isArray(args.nextStep) ? args.nextStep : [];
+  view.nextTurn = Array.isArray(args.nextTurn) ? args.nextTurn : [];
+  const agent = agentMirror.get(args.agentId);
+  if (agent !== undefined && args.inserted !== undefined && args.inserted !== null) {
+    void workerEvents.parallel(agentEventReceiver(agent), 'agent/inbox/inserted', { agent, message: args.inserted })
+      .catch((error) => console.error('agent/inbox/inserted', error));
+  }
+}
+
 function applyPushEvent(event) {
   if (!event || typeof event.name !== 'string') return;
+  if (event.name === 'agents/inbox') {
+    applyAgentInbox(event.args);
+    return;
+  }
+  if (event.name === 'tools/result') {
+    deliverToolResult(event.args);
+    return;
+  }
   if (event.name === 'agents/snapshot') applyAgentSnapshot(event.args);
   else if (event.name === 'subagents/snapshot') applySubagentSnapshot(event.args);
   else if (event.name === 'webUpgradeSocket') deliverUpgradeSocketEvent(event.args);
 }
 
+// Mirrors packages/core/agent/src/projection.ts `turnBoundaryProjectionDefinition`.
+function foldTurnBoundary(events) {
+  const state = { openTurnStartSeq: null, lastStepStartSeq: null, lastStepBoundary: null, lastTurn: 0 };
+  for (const event of events) {
+    switch (event?.type) {
+      case 'turn/start':
+        state.openTurnStartSeq = event.seq;
+        state.lastTurn = event.data.turn;
+        break;
+      case 'turn/end':
+        state.openTurnStartSeq = null;
+        break;
+      case 'step/start':
+        state.lastStepStartSeq = event.seq;
+        state.lastStepBoundary = { kind: 'start', seq: event.seq };
+        break;
+      case 'step/end':
+        state.lastStepBoundary = { kind: 'end', seq: event.seq };
+        break;
+      default:
+        break;
+    }
+  }
+  return state;
+}
+
 function makeAgentsProjection() {
   return {
     __bridgeProjection: 'agents',
+    turnBoundaryOf(session) {
+      // Tool invocations carry the native fold; pre-step mirrors fold the
+      // committed events they received.
+      return session?.turnBoundary ?? foldTurnBoundary(session?.events ?? []);
+    },
     list() {
       return [...agentMirror.values()];
     },
@@ -3032,7 +3104,7 @@ function makeSubagentsProjection() {
       for (const link of subagentMirror.links.values()) {
         if (link.rootId === root.id) active += 1;
       }
-      return { active, max: subagentMirror.maxActive };
+      return { running: active, limit: subagentMirror.maxActive };
     },
     prompt(request) {
       return hostServiceCall('subagents/prompt', { request });
@@ -3094,7 +3166,15 @@ function makeSubagentsProjection() {
         return { self: 'lead' };
       }
       if (!agentMirror.has(link.rootId)) throw unavailable();
-      return { self: agent.id, parent: link.parentId === link.rootId ? 'lead' : link.parentId };
+      // Mirrors oracle `agentAddress`: `lead` for the root path, the path when
+      // every link is named, otherwise the Session id.
+      const address = (path, id) => (path === '' ? 'lead' : path ?? id);
+      const parentPath = link.parentId === link.rootId ? '' : subagentMirror.links.get(link.parentId)?.path;
+      return { self: address(link.path, agent.id), parent: address(parentPath, link.parentId) };
+    },
+    listDescendants(rootSessionId, signal) {
+      signal?.throwIfAborted();
+      return hostServiceCall('subagents/listDescendants', { rootId: agentIdOf(rootSessionId) });
     },
     list() {
       return [...subagentMirror.providers.keys()];
@@ -5335,6 +5415,98 @@ function getWorkerRootContext() {
   return root;
 }
 
+// ---------------------------------------------------------------------------
+// `subprocess` projection.
+//
+// Bridged plugins (the glob and grep tools) spawn commands through
+// `ctx.subprocess.spawn(spec)`. The worker runs the command with Node's
+// `child_process` and exposes the oracle handle surface for the stdio modes
+// they use: bounded collection keeping the output tail, raw pipes, inherit.
+// ---------------------------------------------------------------------------
+
+function subprocessScrubbedEnv(overrides) {
+  const base = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !/(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)/iu.test(name)) base[name] = value;
+  }
+  for (const [name, value] of Object.entries(overrides ?? {})) {
+    if (value === undefined) delete base[name];
+    else base[name] = value;
+  }
+  return base;
+}
+
+function collectOutput(stream, maxBytes) {
+  let retained = Buffer.alloc(0);
+  let total = 0;
+  stream.on('data', (chunk) => {
+    total += chunk.length;
+    retained = Buffer.concat([retained, chunk]);
+    if (retained.length > maxBytes) retained = retained.subarray(retained.length - maxBytes);
+  });
+  return {
+    readFrom(fromByte) {
+      const dropped = total - retained.length;
+      const lossy = fromByte < dropped;
+      const start = lossy ? 0 : fromByte - dropped;
+      return { text: retained.subarray(start).toString('utf8'), nextOffset: total, lossy };
+    },
+  };
+}
+
+function makeSubprocessProjection() {
+  return {
+    __bridgeProjection: 'subprocess',
+    async spawn(spec) {
+      const [program, ...argv] = spec.argv;
+      const mode = (value) => (value === 'pipe' ? 'pipe' : value === 'inherit' ? 'inherit' : 'pipe');
+      const stdin = spec.stdio.stdin === 'ignore' ? 'ignore' : 'pipe';
+      const child = nodeSpawn(program, argv, {
+        cwd: spec.cwd,
+        env: subprocessScrubbedEnv(spec.env),
+        stdio: [stdin, mode(spec.stdio.stdout), mode(spec.stdio.stderr)],
+      });
+      const collected = {};
+      for (const name of ['stdout', 'stderr']) {
+        const output = spec.stdio[name];
+        if (output !== null && typeof output === 'object' && child[name]) {
+          collected[name] = collectOutput(child[name], output.maxBytes);
+        }
+      }
+      if (typeof spec.stdio.stdin === 'object' && child.stdin) child.stdin.end(spec.stdio.stdin.data);
+      const exited = new Promise((resolve) => child.once('close', (exitCode, signal) => resolve({ exitCode, signal })));
+      const failed = new Promise((_resolve, reject) => child.once('error', reject));
+      const done = Promise.race([exited, failed]);
+      void done.catch(() => undefined);
+      let escalation;
+      const terminate = () => {
+        if (child.exitCode !== null || child.signalCode !== null) return;
+        child.kill('SIGTERM');
+        escalation ??= setTimeout(() => child.kill('SIGKILL'), spec.graceMs);
+        escalation.unref?.();
+      };
+      if (spec.signal) {
+        if (spec.signal.aborted) terminate();
+        else spec.signal.addEventListener('abort', terminate, { once: true });
+      }
+      void done.then(() => clearTimeout(escalation), () => clearTimeout(escalation));
+      return {
+        stdin: spec.stdio.stdin === 'pipe' ? child.stdin : undefined,
+        stdout: spec.stdio.stdout === 'pipe' ? child.stdout : undefined,
+        stderr: spec.stdio.stderr === 'pipe' ? child.stderr : undefined,
+        control: undefined,
+        collected,
+        done,
+        terminate,
+        async waitForExit() {
+          await done.catch(() => undefined);
+          return true;
+        },
+      };
+    },
+  };
+}
+
 function installBridgeProjections(scope, scopeServices) {
   const startupHost = scope?.services?.webStartup?.host;
   if (typeof startupHost === 'string' && startupHost.length > 0) {
@@ -5362,6 +5534,10 @@ function installBridgeProjections(scope, scopeServices) {
       },
     };
     serviceOwners.set('sandboxPolicy', 'bridge-projection');
+  }
+  if (names.includes('subprocess') && serviceRegistry.subprocess === undefined) {
+    serviceRegistry.subprocess = makeSubprocessProjection();
+    serviceOwners.set('subprocess', 'bridge-projection');
   }
   if (names.includes('tools') && serviceRegistry.tools === undefined) {
     serviceRegistry.tools = makeToolsProjection();
@@ -6596,6 +6772,28 @@ async function handleInvokeCordisInspect({ invocationId, request }) {
     activeInvocations.delete(invocationId);
   }
 }
+// Exec objects of bridged tool calls, kept until the native `tools/result`
+// arrives so listeners see the same object identity the tool saw.
+const toolExecByCallId = new Map();
+
+function deliverToolResult(args) {
+  if (!args || typeof args.callId !== 'string') return;
+  const exec = toolExecByCallId.get(args.callId) ?? { callId: args.callId, name: args.name };
+  toolExecByCallId.delete(args.callId);
+  // Listeners append durable events (for example `deliverables/presented`)
+  // after the tool settled, outside any pre-step.
+  const agentId = typeof args.agentId === 'string' ? args.agentId : undefined;
+  const context = {
+    agentId,
+    appendSessionEvent(kind, data) {
+      void hostServiceCall('agents/appendEvent', { agentId, kind, data })
+        .catch((error) => console.error('tools/result session append', error));
+    },
+  };
+  void invocationContext.run(context, () => workerEvents.parallel({}, 'tools/result', exec, args.result ?? {}))
+    .catch((error) => console.error('tools/result', error));
+}
+
 async function handleInvoke(params) {
   const { callbackId, invocationId, kind, args, exec, value } = params;
   const definition = toolCallbacks.get(callbackId);
@@ -6640,6 +6838,7 @@ async function handleInvoke(params) {
   delete execShim.sessionId;
   delete execShim.cwd;
   delete execShim.captureFileIntents;
+  if (typeof facts.callId === 'string') toolExecByCallId.set(facts.callId, execShim);
   const invokeBody = async () => {
     try {
       const agentFacts = facts.agent ?? undefined;
@@ -6657,6 +6856,7 @@ async function handleInvoke(params) {
           agent.session.id = sessionFacts.id;
           agent.session.workingDirectory = sessionFacts.workingDirectory;
           agent.session.header.id = sessionFacts.header?.id;
+          agent.session.turnBoundary = sessionFacts.turnBoundary ?? undefined;
         } else {
           const session = Object.assign({}, sessionFacts);
           session.requestContext = () => sessionFacts.requestContext ?? undefined;
@@ -8357,6 +8557,78 @@ try {
   if (question.value.answers?.[0]?.selected?.[0] !== 'Alpha' || localCalls.length !== 1) {
     throw new Error('scoped Host waterfall did not settle after local listeners');
   }
+  toolCallbacks.set('turn-boundary-test', {
+    execute(_args, exec) {
+      return serviceRegistry.agents.turnBoundaryOf(exec.agent.session);
+    },
+  });
+  const boundary = { openTurnStartSeq: 4, lastStepStartSeq: 6, lastStepBoundary: { kind: 'start', seq: 6 }, lastTurn: 2 };
+  const withBoundary = await handleInvoke({
+    ...invocation, callbackId: 'turn-boundary-test',
+    exec: { agent: { id: live.id, scopeKey: live.scopeKey, session: { turnBoundary: boundary } } },
+  });
+  if (!sameJson(withBoundary.value, boundary)) throw new Error('tool session lost the native turn boundary');
+  const folded = foldTurnBoundary([
+    { type: 'turn/start', seq: 1, data: { turn: 1 } }, { type: 'step/start', seq: 2 },
+    { type: 'step/end', seq: 3 }, { type: 'turn/end', seq: 4 },
+  ]);
+  if (folded.openTurnStartSeq !== null || folded.lastTurn !== 1 || folded.lastStepBoundary.kind !== 'end') {
+    throw new Error('mirrored events must fold to the oracle turn boundary');
+  }
+  const inserted = [];
+  const stopInserted = registerEventListener('agent/inbox/inserted', ({ agent, message }) => {
+    inserted.push([agent.id, message.id]);
+  });
+  toolCallbacks.set('inbox-test', {
+    execute(_args, exec) {
+      return exec.agent.inbox.nextStep.map((message) => message.id);
+    },
+  });
+  applyPushEvent({ name: 'agents/inbox', args: {
+    agentId: live.id, nextStep: [{ id: 'm1' }], nextTurn: [], inserted: { id: 'm1' },
+  } });
+  const inboxRead = await handleInvoke({ ...invocation, callbackId: 'inbox-test' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  stopInserted();
+  if (!sameJson(inboxRead.value, ['m1']) || !sameJson(inserted, [[live.id, 'm1']])) {
+    throw new Error('tool calls must read the pushed inbox and receive agent/inbox/inserted');
+  }
+  const settled = [];
+  const stopResult = registerEventListener('tools/result', (exec, result) => { settled.push([exec, result.isError]); });
+  toolCallbacks.set('tool-result-test', { execute: () => 'ok' });
+  const resultExec = { callId: 'result-call' };
+  let seenExec;
+  toolCallbacks.set('tool-result-test', { execute(_args, exec) { seenExec = exec; return 'ok'; } });
+  await handleInvoke({ ...invocation, callbackId: 'tool-result-test', exec: { ...invocation.exec, callId: 'result-call' } });
+  applyPushEvent({ name: 'tools/result', args: { callId: 'result-call', name: 'probe', result: { isError: false } } });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  stopResult();
+  if (settled.length !== 1 || settled[0][0] !== seenExec || settled[0][1] !== false || resultExec === undefined) {
+    throw new Error('tools/result must reach listeners with the exec object the tool saw');
+  }
+  applyAgentSnapshot([{ id: 'cap-root' }]);
+  applySubagentSnapshot({ children: [{ childId: 'cap-kid', parentId: 'cap-root', rootId: 'cap-root' }], maxActive: 4 });
+  if (!sameJson(makeSubagentsProjection().capacityOf(mirrorAgent('cap-root')), { running: 1, limit: 4 })) {
+    throw new Error('subagent capacity must report running and limit');
+  }
+  const spawned = await makeSubprocessProjection().spawn({
+    argv: ['node', '-e', "process.stdout.write('x'.repeat(10)); process.exit(1)"], cwd: '/tmp', graceMs: 100,
+    stdio: { stdin: 'ignore', stdout: { maxBytes: 4 }, stderr: { maxBytes: 4 } },
+  });
+  const spawnOutcome = await spawned.done;
+  const tail = spawned.collected.stdout.readFrom(0);
+  if (spawnOutcome.exitCode !== 1 || tail.text !== 'xxxx' || !tail.lossy || tail.nextOffset !== 10) {
+    throw new Error('subprocess projection must collect the output tail and report the exit');
+  }
+  try {
+    await (await makeSubprocessProjection().spawn({
+      argv: ['/nonexistent/dsh-rg'], cwd: '/tmp', graceMs: 100,
+      stdio: { stdin: 'ignore', stdout: { maxBytes: 4 }, stderr: { maxBytes: 4 } },
+    })).done;
+    throw new Error('a missing executable must reject');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
   console.log('worker-memory-assertions-passed');
   process.exit(0);
 } catch (error) {
@@ -8371,8 +8643,12 @@ try {
         let script = format!("{WORKER_SCRIPT}\n{driver}")
             .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json)
             .replace("__DSH_CONFIG_EVAL_ANCHOR_JSON__", "null");
+        // The script exceeds Linux's per-argument limit, so it runs from a file.
+        let script_dir = tempfile::tempdir().expect("worker harness directory");
+        let script_path = script_dir.path().join("worker-memory-harness.mjs");
+        std::fs::write(&script_path, &script).expect("write worker memory harness");
         let output = std::process::Command::new("node")
-            .args(["--input-type=module", "-e", &script])
+            .arg(&script_path)
             .output()
             .expect("spawn node worker memory harness");
         assert!(

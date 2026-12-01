@@ -26,6 +26,48 @@ fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::V
     })
 }
 
+/// Pending-queue facts for `agents/inbox`: both lanes after a change, plus the
+/// message whose insertion raises the oracle's `agent/inbox/inserted`.
+pub(super) fn inbox_facts(
+    agent: &dsh_core_agent::Agent,
+    inserted: Option<&dsh_core_agent::UserMessage>,
+) -> dsh_prelude::serde_json::Value {
+    let state = agent.inbox_state();
+    let lane = |messages: &[dsh_core_agent::UserMessage]| {
+        messages
+            .iter()
+            .map(|message| message.as_value().clone())
+            .collect::<Vec<_>>()
+    };
+    dsh_prelude::serde_json::json!({
+        "agentId": agent.id().to_string(),
+        "nextStep": lane(&state.next_step),
+        "nextTurn": lane(&state.next_turn),
+        "inserted": inserted.map(|message| message.as_value().clone()),
+    })
+}
+
+/// Mirror one live agent's inbox changes into the worker so bridged plugins
+/// read `agent.inbox` and receive `agent/inbox/inserted` outside pre-steps.
+fn observe_agent_inbox(node_bridge: &Arc<NodeJsBridge>, agent: &Arc<dsh_core_agent::Agent>) {
+    let bridge = node_bridge.clone();
+    let weak = Arc::downgrade(agent);
+    agent.observe_inbox(move |notification| {
+        let Some(agent) = weak.upgrade() else {
+            return;
+        };
+        let inserted = match &notification {
+            dsh_core_agent::InboxNotification::Inserted(message) => Some(message.clone()),
+            _ => None,
+        };
+        let facts = inbox_facts(&agent, inserted.as_ref());
+        let bridge = bridge.clone();
+        tokio::spawn(async move {
+            bridge.push_event("agents/inbox", facts).await;
+        });
+    });
+}
+
 fn agent_roster_facts(registry: &LiveAgentRegistry) -> Vec<dsh_prelude::serde_json::Value> {
     registry.list().iter().map(agent_facts).collect()
 }
@@ -212,6 +254,19 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
                 let joined = self.subagents.join_tree_work(&root).await?;
                 json!(joined)
             }
+            "listDescendants" => {
+                let root_id = param_str(&params, "rootId")
+                    .ok_or_else(|| "subagent listing requires a root session".to_owned())?;
+                self.subagents.list_descendants(root_id).await?
+            }
+            "resolveName" => {
+                let caller_id = param_str(&params, "callerId")
+                    .ok_or_else(|| "subagent name resolution requires a live caller".to_owned())?;
+                let name = param_str(&params, "name")
+                    .ok_or_else(|| "subagent name resolution requires a name".to_owned())?;
+                let caller = self.subagents.exact_live_by_id(caller_id)?;
+                json!(self.subagents.resolve_name(caller, name).await?)
+            }
             "activationResult" => {
                 let child_id = param_str(&params, "childId")
                     .ok_or_else(|| "subagent result requires a child id".to_owned())?;
@@ -383,6 +438,20 @@ impl JsAgentPlaneServiceHandler {
                 }
                 Ok(Some(Value::Null))
             }
+            "appendEvent" => {
+                let agent_id = param_str(&params, "agentId")
+                    .ok_or_else(|| "session append requires a live agent".to_owned())?;
+                let kind = param_str(&params, "kind")
+                    .ok_or_else(|| "session append requires an event kind".to_owned())?;
+                let agent = self
+                    .agents
+                    .get(&dsh_core::ids::SessionId::from(agent_id.to_owned()))
+                    .ok_or_else(|| "session append requires the exact live agent".to_owned())?;
+                agent
+                    .append_event(kind, params.get("data").cloned().unwrap_or(Value::Null))
+                    .map_err(|error| error.to_string())?;
+                Ok(Some(Value::Null))
+            }
             "whenIdle" => {
                 let agent_id = param_str(&params, "agentId")
                     .ok_or_else(|| "agent idle observation requires a live agent".to_owned())?;
@@ -434,9 +503,15 @@ pub fn install_agent_plane_bridge(
             .push_event("subagents/snapshot", initial_subagents)
             .await;
     });
+    for agent in agents.list() {
+        observe_agent_inbox(node_bridge, &agent);
+    }
     let bridge = node_bridge.clone();
     let registry = agents.clone();
-    agents.observe_lifecycle(move |_agent, _edge| {
+    agents.observe_lifecycle(move |agent, edge| {
+        if edge == dsh_core_agent::AgentLifecycleEdge::Created {
+            observe_agent_inbox(&bridge, agent);
+        }
         let bridge = bridge.clone();
         let registry = registry.clone();
         tokio::spawn(async move {
@@ -457,4 +532,41 @@ pub fn install_agent_plane_bridge(
                 .await;
         });
     });
+}
+
+/// Forward every settled tool result to the worker as `tools/result`, the
+/// event bridged plugins (`present`, structured subagent output) listen on.
+struct ToolResultBridge {
+    bridge: Arc<NodeJsBridge>,
+}
+
+impl dsh_core_tools::units::u022b::ToolResultObserver for ToolResultBridge {
+    fn observe(
+        &self,
+        exec: &dsh_core_tools::units::u022b::ToolRunContext,
+        result: &dsh_core_tools::units::u022b::ToolExecutionResult,
+    ) -> dsh_core_tools::units::u022b::BoxFuture<'static, Result<(), dsh_core_tools::units::u022b::HarnessError>>
+    {
+        let args = dsh_prelude::serde_json::json!({
+            "callId": exec.call_id.clone(),
+            "name": exec.name.clone(),
+            "agentId": exec.agent.as_ref().map(|agent| agent.id().to_string()),
+            "result": result,
+        });
+        let bridge = self.bridge.clone();
+        Box::pin(async move {
+            bridge.push_event("tools/result", args).await;
+            Ok(())
+        })
+    }
+}
+
+/// Install the `tools/result` forwarding observer on the composed registry.
+pub fn install_tool_result_bridge(
+    node_bridge: &Arc<NodeJsBridge>,
+    tools: &dsh_core_tools::units::u022a::ToolRegistry,
+) {
+    tools.add_result_observer(Arc::new(ToolResultBridge {
+        bridge: node_bridge.clone(),
+    }));
 }

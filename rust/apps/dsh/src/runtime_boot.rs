@@ -11,7 +11,7 @@ pub use dsh_app_cli::profile_resolution::install_anchor;
 use dsh_app_cli::profile_resolution::{ProfileResolution, prepare_profile_resolution};
 use dsh_boot_app_boot::units::u093a::{
     self as app_boot, Booted, ComposeProfile, Composition, LaunchEnvironment, Platform, Registry,
-    agent_plane_bridge::install_agent_plane_bridge, boot_with, compose_profile,
+    agent_plane_bridge::{install_agent_plane_bridge, install_tool_result_bridge}, boot_with, compose_profile,
     embedded_bundle_patches, environment, load_overlay_patches, required_startup_entry_ids,
     subagent_service::NativeSubagentService,
 };
@@ -616,6 +616,9 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             .runtime
             .get::<HarnessCredentialService>("credentials"),
     ) {
+        if let Some(tools) = booted.runtime.get::<dsh_core_tools::units::u022a::ToolRegistry>("tools") {
+            install_tool_result_bridge(&node_bridge, &tools);
+        }
         install_agent_plane_bridge(
             &node_bridge,
             (*agents).clone(),

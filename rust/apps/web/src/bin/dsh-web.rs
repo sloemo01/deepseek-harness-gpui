@@ -21,7 +21,7 @@ use dsh_app_web::webhost::{
     validate_index_asset_links, validate_shell_html,
 };
 use dsh_boot_app_boot::units::u093a::{
-    Platform, Registry, agent_plane_bridge::install_agent_plane_bridge, register_builtin_factories,
+    Platform, Registry, agent_plane_bridge::{install_agent_plane_bridge, install_tool_result_bridge}, register_builtin_factories,
     required_startup_entry_ids, resolve_home, subagent_service::NativeSubagentService,
 };
 use dsh_boot_app_boot::units::u093d::{PluginPackagesConfig, PluginPackagesPlugin};
@@ -472,6 +472,9 @@ async fn open_profile(
                         approval,
                         (*agents).clone(),
                     ))));
+                }
+                if let Some(tools) = runtime.get::<dsh_core_tools::units::u022a::ToolRegistry>("tools") {
+                    install_tool_result_bridge(&node_bridge, &tools);
                 }
                 install_agent_plane_bridge(
                     &node_bridge,
