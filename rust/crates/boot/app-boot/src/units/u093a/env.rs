@@ -292,6 +292,11 @@ fn resolved(path: &Path) -> PathBuf {
     }
 }
 
+/// The Harness home directory (`DSH_HOME`, else `~/.dsh`).
+pub(crate) fn dsh_home() -> PathBuf {
+    resolve_dsh_home()
+}
+
 fn resolve_dsh_home() -> PathBuf {
     if let Some(value) = env::var_os("DSH_HOME").filter(|v| !v.is_empty()) {
         return expand_tilde(Path::new(&value));

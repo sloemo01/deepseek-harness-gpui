@@ -36,6 +36,14 @@ fn supports_type(limits: &ImageAttachmentLimits, media_type: ImageMediaType) -> 
     limits.media_types.contains(&media_type)
 }
 
+/// Cordis service key under which the canonical attachment store is mounted.
+pub const ATTACHMENTS_SERVICE_KEY: &str = "attachments";
+
+/// Sized service cell for the trait-object store; the native Cordis service
+/// map stores typed `Arc` values, so consumers look this cell up under
+/// [`ATTACHMENTS_SERVICE_KEY`].
+pub struct AttachmentStoreProvider(pub std::sync::Arc<dyn AttachmentStore>);
+
 /// Immutable binary attachment service. Implementations validate bytes before
 /// publishing references and own all persistence/cancellation details.
 #[async_trait]
