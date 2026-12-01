@@ -51,6 +51,10 @@ Re-apply or retire these when re-vendoring.
 | gpui | On wasm32, `Scene::finish` sorts primitives with `sort_unstable_by_key` | a stable sort allocates a scratch buffer of half of each primitive list every frame (about 275 KB of sprites in a long transcript); the variably sized blocks fragmented the heap and grew it by 327,680 bytes at turn 24 of a 40-turn dark run. Primitives sharing an `order` do not overlap |
 | dsh-gpui-web | Retain one freed `stacker` segment in a wasm-only global allocator | `#[stacksafe]` allocates a 2 MiB segment per outermost call on wasm32; freed segments fragmented the heap and grew it by 2,162,688 bytes at an unpredictable turn |
 | dsh-gpui-web | Add session-scoped file browsing and text preview with a single in-flight request, capped entries and capped preview bytes | extend right-sidebar coverage without retaining file state across closed panels or session changes |
+| gpui | `gpui.rs` re-exports `Instant` (`std` natively, `web_time` on wasm32), the wasm32 `Timer`, and a public `web` embedding module (`WebLaunchOptions`, `set_launch_options`, `RendererStats`, `last_renderer_stats`); the native-only `gpui.rs` modules are gated `cfg(not(wasm32))` | callers across the crate import one monotonic clock and the browser embedder reaches the web backend without depending on private paths |
+| gpui | `text_system.rs` selects the Linux text-system branch for `target_arch = "wasm32"` as well | the wasm32 backend takes the same font-system branch as Linux |
+| gpui | `platform.rs` declares `platform::web` and re-exports it on wasm32; `current_platform` on wasm32 returns `WebPlatform` regardless of the headless flag | the browser backend replaces the native platform selection; the headless flag has no browser meaning |
+| gpui_util | `util.rs` gates the native-only helpers on `cfg(not(wasm32))` and excludes wasm32 from the `not(windows)` branch | the same process and PATH concerns as the other `gpui_util` gates |
 
 ## Dependency-pruning map
 
