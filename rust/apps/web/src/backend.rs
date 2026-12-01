@@ -3561,6 +3561,9 @@ impl BrowserBackend {
             ),
         };
         title_plane.set_model(turn_composition.model.clone());
+        if let Some(runtime) = &profile_llm {
+            title_plane.set_llm(runtime.clone());
+        }
         turn_composition =
             turn_composition.with_system_prompt(system_prompt_composition.system_prompt.clone());
         if let Some(changes) = &workspace_changes {
