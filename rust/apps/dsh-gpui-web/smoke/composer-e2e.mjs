@@ -34,9 +34,6 @@ const TRAJECTORY_TAB = { x: 400, y: 61 };
 const REOPENED_ROW_Y = 320;
 const SEARCH_SESSIONS = { x: 194, y: 252 };
 // Right sidebar: header expand control, Start card, first tree row, Collapse.
-const RIGHT_TOGGLE = { x: 1254, y: 24 };
-const FILES_CARD = { x: 992, y: 358 };
-const FIRST_TREE_ROW = { x: 760, y: 98 };
 const RIGHT_COLLAPSE = { x: 1260, y: 24 };
 // Sidebar navigation rows (32px, starting at y 122): Plugins, then Automation tasks.
 const PLUGINS_ROW = { x: 140, y: 138 };
@@ -238,7 +235,7 @@ smoke: try {
       if (floating) await writeFile(join(path, "gpui-floating.txt"), fixtureText);
       if (args.panels === "true") {
         await mkdir(join(path, "docs"));
-        await writeFile(join(path, "docs", "gpui-fixture.txt"), fixtureText);
+        await writeFile(join(path, "docs", "fixture.txt"), fixtureText);
       }
       const method = "workspace/create";
       const response = await context.request.post(new URL(`/api/${method}`, url).href, {
@@ -950,7 +947,7 @@ smoke: try {
       assert.equal(samples.some(sample => sample > 0 && sample < width), !reducedMotion);
     };
     await sampleSlide();
-    await page.mouse.click(RIGHT_TOGGLE.x, RIGHT_TOGGLE.y);
+    await page.keyboard.press(`${primary}+Shift+b`);
     await waitFor(() => {
       const {dockVisibleWidth, dockSliding} = JSON.parse(window.dshGpui.report());
       return dockVisibleWidth > 0 && !dockSliding;
@@ -969,7 +966,8 @@ smoke: try {
       await settle();
     }
     const list = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/list");
-    await page.mouse.click(FILES_CARD.x, FILES_CARD.y);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).fileGuideCenter);
+    await page.mouse.click(...(await report()).fileGuideCenter);
     const root = await list;
     assert.equal(root.request().postDataJSON().payload.args.workspaceFileScopeId,
       (await prompt).postDataJSON().payload.args.request.sessionId);
@@ -979,15 +977,17 @@ smoke: try {
     filesSample = await report();
     await shot(`files-${colorScheme}`);
     const directoryList = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/list");
-    await page.mouse.click(FIRST_TREE_ROW.x, FIRST_TREE_ROW.y);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).fileRowCenters.docs);
+    await page.mouse.click(...(await report()).fileRowCenters.docs);
     const directory = await directoryList;
     assert.equal(directory.request().postDataJSON().payload.args.path, "docs");
     assert.ok((await directory.json()).result.ok);
     await settle();
     const read = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/read");
-    await page.mouse.click(FIRST_TREE_ROW.x + 30, FIRST_TREE_ROW.y + 30);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).fileRowCenters["docs/fixture.txt"]);
+    await page.mouse.click(...(await report()).fileRowCenters["docs/fixture.txt"]);
     const preview = await read;
-    assert.equal(preview.request().postDataJSON().payload.args.path, "docs/gpui-fixture.txt");
+    assert.equal(preview.request().postDataJSON().payload.args.path, "docs/fixture.txt");
     const { result } = await preview.json();
     assert.ok(result.ok, JSON.stringify(result.error));
     assert.equal(result.value.text, fixtureText);
@@ -1069,7 +1069,7 @@ smoke: try {
       await settle();
       const refresh = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/read");
       await page.keyboard.press(`${primary}+Alt+r`);
-      assert.equal((await refresh).request().postDataJSON().payload.args.path, "docs/gpui-fixture.txt");
+      assert.equal((await refresh).request().postDataJSON().payload.args.path, "docs/fixture.txt");
       await page.keyboard.press(`${primary}+Alt+w`);
       await waitFor(() => JSON.parse(window.dshGpui.report()).previewBytes === 0);
     }
