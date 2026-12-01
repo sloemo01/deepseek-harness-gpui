@@ -728,6 +728,7 @@ pub(super) fn render_line(
                         .when_some(clock(*time), |row, time| {
                             row.child(
                                 div()
+                                    .pr(px(12.0))
                                     .text_size(px(13.0))
                                     .line_height(px(24.0))
                                     .text_color(tertiary)
@@ -1459,6 +1460,7 @@ pub(super) fn render_line(
                     truncated(summary)
                         .flex_1()
                         .text_size(px(13.0))
+                        .line_height(px(24.0))
                         .when(
                             matches!(step.kind, StepKind::Read | StepKind::Edit | StepKind::Write),
                             |summary| summary.underline(),
@@ -2039,7 +2041,6 @@ pub(super) fn render_line(
                 .when_some(clock(*time), |row, time| {
                     row.child(
                         div()
-                            .ml(px(8.0))
                             .text_size(px(12.0))
                             .line_height(px(24.0))
                             .text_color(tertiary)
