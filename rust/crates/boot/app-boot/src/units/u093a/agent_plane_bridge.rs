@@ -519,3 +519,39 @@ pub fn install_agent_plane_bridge(
         });
     });
 }
+
+/// Forward every settled tool result to the worker as `tools/result`, the
+/// event bridged plugins (`present`, structured subagent output) listen on.
+struct ToolResultBridge {
+    bridge: Arc<NodeJsBridge>,
+}
+
+impl dsh_core_tools::units::u022b::ToolResultObserver for ToolResultBridge {
+    fn observe(
+        &self,
+        exec: &dsh_core_tools::units::u022b::ToolRunContext,
+        result: &dsh_core_tools::units::u022b::ToolExecutionResult,
+    ) -> dsh_core_tools::units::u022b::BoxFuture<'static, Result<(), dsh_core_tools::units::u022b::HarnessError>>
+    {
+        let args = dsh_prelude::serde_json::json!({
+            "callId": exec.call_id.clone(),
+            "name": exec.name.clone(),
+            "result": result,
+        });
+        let bridge = self.bridge.clone();
+        Box::pin(async move {
+            bridge.push_event("tools/result", args).await;
+            Ok(())
+        })
+    }
+}
+
+/// Install the `tools/result` forwarding observer on the composed registry.
+pub fn install_tool_result_bridge(
+    node_bridge: &Arc<NodeJsBridge>,
+    tools: &dsh_core_tools::units::u022a::ToolRegistry,
+) {
+    tools.add_result_observer(Arc::new(ToolResultBridge {
+        bridge: node_bridge.clone(),
+    }));
+}
