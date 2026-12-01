@@ -1536,6 +1536,20 @@ impl LlmAdapter for DeepSeekAdapter {
         }
         let cancellation = options.signal.clone();
         let mut byte_stream = response.bytes_stream();
+        // The durable replay envelope names the requested model, as the oracle's
+        // `replayState(model, blocks)` does.
+        let replay_model = options.model.clone();
+        let retag = move |mut chunk: StreamChunk| {
+            if let StreamChunk::Finish {
+                replay_state: Some(envelope),
+                ..
+            } = &mut chunk
+            {
+                envelope.response =
+                    json!({"kind": "deepseek-messages", "version": 1, "model": replay_model});
+            }
+            chunk
+        };
         let inner_stream = stream! {
             let mut decoder = DeepSeekSseDecoder::default();
             let mut finished = false;
@@ -1570,7 +1584,7 @@ impl LlmAdapter for DeepSeekAdapter {
                             Ok(text) => match decoder.push_text(text) {
                                 Ok(events) => for chunk in events {
                                     if matches!(chunk, StreamChunk::Finish { .. }) { finished = true; }
-                                    yield chunk;
+                                    yield retag(chunk);
                                     if finished { break; }
                                 },
                                 Err(error) => {
@@ -1602,7 +1616,7 @@ impl LlmAdapter for DeepSeekAdapter {
                         let mut emitted_finish = false;
                         for chunk in events {
                             if matches!(chunk, StreamChunk::Finish { .. }) { emitted_finish = true; }
-                            yield chunk;
+                            yield retag(chunk);
                         }
                         if !emitted_finish {
                             yield StreamChunk::Finish { reason: FinishReason::Error { failure: LlmFailure::new("DeepSeek stream closed before finish", "STREAM_CLOSED") }, replay_state: None };

@@ -656,6 +656,7 @@ pub trait TurnSession: Send + Sync {
         &self,
         _route: &ModelRoute,
         _context_window: Option<u64>,
+        _system_prompt_in_history: bool,
     ) -> Result<(), Failure> {
         Ok(())
     }
@@ -728,6 +729,12 @@ pub trait PreparedModel: Send + Sync {
     /// Capacity of the prepared route, when the adapter advertises one.
     fn context_window(&self) -> Option<u64> {
         None
+    }
+
+    /// Whether the route incorporates updated system instructions in the
+    /// conversation history (`systemPromptUpdate: "in-history"`).
+    fn system_prompt_in_history(&self) -> bool {
+        false
     }
 
     /// Resolved request-error retry policy supplied by the adapter, when any.
