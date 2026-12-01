@@ -1,9 +1,11 @@
-//! Native composition of PTC execution: `@deepseek-ai/dsh-ptc-runtime-node`
-//! provides the `ptcRuntime` service and `@deepseek-ai/dsh-tool-executor-ptc`
-//! selects `run_code` execution in the mounting scope. Both reuse the
-//! composition's `sandbox`, `sandboxPolicy`, and `approval` services; a missing
-//! `sandboxPolicy` fails the call with the same context error as the oracle,
-//! and an unusable sandbox backend settles as a `sandbox-unavailable` run failure.
+//! Native composition of PTC execution: `@deepseek-ai/dsh-tool-executor-ptc`
+//! selects `run_code` execution in the mounting scope over a Node process
+//! runtime it builds from the composition's `sandbox` and `sandboxPolicy`
+//! services. The legacy `@deepseek-ai/dsh-ptc-runtime-node` row keeps providing
+//! the TypeScript `ptcRuntime` for legacy JavaScript plugins such as
+//! `workflow-ptc`. A missing `sandboxPolicy` fails the call with the oracle's
+//! context error, and an unusable sandbox backend settles as a
+//! `sandbox-unavailable` run failure.
 
 use std::sync::Arc;
 
@@ -34,9 +36,6 @@ use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 
 use super::sandbox_factories::{ComposedEscalationApprover, escalation_failure_to_harness};
 
-/// `ptcRuntime` service value; `Arc<dyn PtcRuntime>` cannot be stored by concrete type.
-pub struct PtcRuntimeService(pub Arc<dyn ptc::PtcRuntime>);
-
 fn ptc_mode(mode: SandboxMode) -> ptc::SandboxMode {
     match mode {
         SandboxMode::ReadOnly => ptc::SandboxMode::ReadOnly,
@@ -59,82 +58,20 @@ fn number(config: &Value, key: &str, default: f64) -> Result<f64> {
         Some(value) => value
             .as_f64()
             .filter(|number| number.is_finite() && *number > 0.0)
-            .ok_or_else(|| anyhow!("ptc-runtime-node: {key} must be positive and finite")),
-    }
-}
-
-struct PtcRuntimeNodePlugin {
-    config: NodeRuntimeConfig,
-}
-
-#[async_trait]
-impl Plugin for PtcRuntimeNodePlugin {
-    fn name(&self) -> &'static str {
-        "ptc-runtime-node"
-    }
-
-    async fn apply(&self, ctx: &Context) -> Result<()> {
-        let sandbox = ctx
-            .get::<LocalSandboxProvider>("sandbox")
-            .ok_or_else(|| anyhow!("ptc-runtime-node: missing required service sandbox"))?;
-        let policy = ctx.get::<SandboxPolicyService>("sandboxPolicy").ok_or_else(|| {
-            anyhow!("ptc-runtime-node: missing required service sandboxPolicy")
-        })?;
-        let mut config = self.config.clone();
-        config.default_mode = ptc_mode(policy.default_mode());
-        let runtime: Arc<dyn ptc::PtcRuntime> = Arc::new(NodePtcRuntime::new(config, sandbox));
-        ctx.provide("ptcRuntime", Arc::new(PtcRuntimeService(runtime)))?;
-        Ok(())
-    }
-}
-
-struct PtcRuntimeNodeFactory([String; 2]);
-
-impl NativeFactory for PtcRuntimeNodeFactory {
-    fn required_services(&self) -> &[String] {
-        &self.0
-    }
-
-    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
-        let defaults = NodeRuntimeConfig::default();
-        let launch = config.get("launch").cloned().unwrap_or(Value::Null);
-        let mut parsed = NodeRuntimeConfig {
-            timeout_ms: number(&config, "timeoutMs", defaults.timeout_ms)?,
-            max_timeout_ms: number(&config, "maxTimeoutMs", defaults.max_timeout_ms)?,
-            max_output_bytes: number(&config, "maxOutputBytes", defaults.max_output_bytes as f64)?
-                as usize,
-            max_old_generation_size_mb: number(
-                &config,
-                "maxOldGenerationSizeMb",
-                f64::from(defaults.max_old_generation_size_mb),
-            )? as u32,
-            grace_ms: number(&config, "graceMs", defaults.grace_ms as f64)? as u64,
-            ..defaults
-        };
-        if let Some(executable) = launch.get("executable").and_then(Value::as_str) {
-            parsed.executable = executable.into();
-        }
-        if parsed.max_output_bytes < 4 {
-            return Err(anyhow!("ptc-runtime-node: maxOutputBytes must be an integer of at least 4"));
-        }
-        Ok(Arc::new(PtcRuntimeNodePlugin { config: parsed }))
+            .ok_or_else(|| anyhow!("{PLUGIN_NAME}: runtime.{key} must be positive and finite")),
     }
 }
 
 /// Reads composition services on each call; held by the executor for its lifetime.
 struct ComposedPtcHost {
     services: WeakServices,
+    runtime: Arc<dyn ptc::PtcRuntime>,
 }
 
 #[async_trait]
 impl PtcHost for ComposedPtcHost {
     fn runtime(&self) -> Result<Arc<dyn ptc::PtcRuntime>, HarnessError> {
-        self.services
-            .get::<PtcRuntimeService>("ptcRuntime")
-            .map(|service| service.0.clone())
-            .ok_or_else(|| {
-                context_unavailable("dsh-tools: mode \"ptc\" requires a PTC runtime — load a ctx.ptcRuntime implementation (e.g. @deepseek-ai/dsh-ptc-runtime-node) or load @deepseek-ai/dsh-tool-executor-native")
-            })
+        Ok(self.runtime.clone())
     }
 
     fn sandbox_policy(
@@ -212,6 +149,7 @@ impl PtcHost for ComposedPtcHost {
 
 struct ToolExecutorPtcPlugin {
     config: RunCodeConfig,
+    runtime: NodeRuntimeConfig,
 }
 
 #[async_trait]
@@ -231,7 +169,16 @@ impl Plugin for ToolExecutorPtcPlugin {
             .get::<dsh_core_scope::units::u041a::ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE)
             .as_deref()
             .copied();
-        let host = Arc::new(ComposedPtcHost { services: ctx.weak_services() });
+        let sandbox = ctx
+            .get::<LocalSandboxProvider>("sandbox")
+            .ok_or_else(|| anyhow!("{PLUGIN_NAME}: missing required service sandbox"))?;
+        let policy = ctx
+            .get::<SandboxPolicyService>("sandboxPolicy")
+            .ok_or_else(|| anyhow!("{PLUGIN_NAME}: missing required service sandboxPolicy"))?;
+        let mut runtime_config = self.runtime.clone();
+        runtime_config.default_mode = ptc_mode(policy.default_mode());
+        let runtime: Arc<dyn ptc::PtcRuntime> = Arc::new(NodePtcRuntime::new(runtime_config, sandbox));
+        let host = Arc::new(ComposedPtcHost { services: ctx.weak_services(), runtime });
         let executor = PtcExecutor::new(registry.clone(), host, self.config)
             .map_err(|error| anyhow!(error.to_string()))?;
         for section in executor.sections() {
@@ -262,7 +209,7 @@ impl Plugin for ToolExecutorPtcPlugin {
     }
 }
 
-struct ToolExecutorPtcFactory([String; 3]);
+struct ToolExecutorPtcFactory([String; 4]);
 
 impl NativeFactory for ToolExecutorPtcFactory {
     fn required_services(&self) -> &[String] {
@@ -282,6 +229,7 @@ impl NativeFactory for ToolExecutorPtcFactory {
             }
         };
         Ok(Arc::new(ToolExecutorPtcPlugin {
+            runtime: runtime_config(&config)?,
             config: RunCodeConfig {
                 max_sub_calls_per_minute: natural("maxSubCallsPerMinute", defaults.max_sub_calls_per_minute)?,
                 max_parallel_sub_calls: natural("maxParallelSubCalls", defaults.max_parallel_sub_calls)?,
@@ -290,18 +238,40 @@ impl NativeFactory for ToolExecutorPtcFactory {
     }
 }
 
-/// Register the PTC runtime and executor factories.
+/// Node runtime limits from the executor row's optional `runtime` object.
+fn runtime_config(config: &Value) -> Result<NodeRuntimeConfig> {
+    let row = config.get("runtime").cloned().unwrap_or(Value::Null);
+    let defaults = NodeRuntimeConfig::default();
+    let mut parsed = NodeRuntimeConfig {
+        timeout_ms: number(&row, "timeoutMs", defaults.timeout_ms)?,
+        max_timeout_ms: number(&row, "maxTimeoutMs", defaults.max_timeout_ms)?,
+        max_output_bytes: number(&row, "maxOutputBytes", defaults.max_output_bytes as f64)? as usize,
+        max_old_generation_size_mb: number(
+            &row,
+            "maxOldGenerationSizeMb",
+            f64::from(defaults.max_old_generation_size_mb),
+        )? as u32,
+        grace_ms: number(&row, "graceMs", defaults.grace_ms as f64)? as u64,
+        ..defaults
+    };
+    if let Some(executable) = row.get("executable").and_then(Value::as_str) {
+        parsed.executable = executable.into();
+    }
+    if parsed.max_output_bytes < 4 {
+        return Err(anyhow!("{PLUGIN_NAME}: runtime.maxOutputBytes must be at least 4"));
+    }
+    Ok(parsed)
+}
+
+/// Register the PTC executor factory.
 pub fn register_ptc_factories(registry: &mut Registry) {
-    registry.register_default(
-        "@deepseek-ai/dsh-ptc-runtime-node",
-        Arc::new(PtcRuntimeNodeFactory(["sandbox".into(), "sandboxPolicy".into()])),
-    );
     registry.register_default(
         "@deepseek-ai/dsh-tool-executor-ptc",
         Arc::new(ToolExecutorPtcFactory([
             "tools".into(),
             "systemPrompt".into(),
-            "ptcRuntime".into(),
+            "sandbox".into(),
+            "sandboxPolicy".into(),
         ])),
     );
 }
@@ -318,15 +288,15 @@ mod tests {
     }
 
     #[test]
-    fn registers_native_factories_for_the_runtime_and_the_executor() {
+    fn registers_the_native_executor_factory_and_leaves_the_legacy_runtime_row() {
         let registry = registry();
-        assert!(registry.has_native("@deepseek-ai/dsh-ptc-runtime-node"));
+        assert!(!registry.has_native("@deepseek-ai/dsh-ptc-runtime-node"));
         assert!(registry.has_native("@deepseek-ai/dsh-tool-executor-ptc"));
     }
 
     #[test]
     fn executor_limits_must_be_natural_numbers() {
-        let factory = ToolExecutorPtcFactory(["tools".into(), "systemPrompt".into(), "ptcRuntime".into()]);
+        let factory = ToolExecutorPtcFactory(["tools".into(), "systemPrompt".into(), "sandbox".into(), "sandboxPolicy".into()]);
         assert!(factory.create(json!({"maxParallelSubCalls": 4})).is_ok());
         let error = factory.create(json!({"maxSubCallsPerMinute": 0})).err().expect("zero rejected");
         assert_eq!(error.to_string(), "ptc-tool-executor: maxSubCallsPerMinute must be a natural number of at least 1");
@@ -334,9 +304,9 @@ mod tests {
 
     #[test]
     fn runtime_limits_are_validated_when_the_row_loads() {
-        let factory = PtcRuntimeNodeFactory(["sandbox".into(), "sandboxPolicy".into()]);
-        assert!(factory.create(json!({"timeoutMs": 5000, "launch": {"executable": "node"}})).is_ok());
-        let error = factory.create(json!({"timeoutMs": -1})).err().expect("negative rejected");
-        assert_eq!(error.to_string(), "ptc-runtime-node: timeoutMs must be positive and finite");
+        let factory = ToolExecutorPtcFactory(["tools".into(), "systemPrompt".into(), "sandbox".into(), "sandboxPolicy".into()]);
+        assert!(factory.create(json!({"runtime": {"timeoutMs": 5000, "executable": "node"}})).is_ok());
+        let error = factory.create(json!({"runtime": {"timeoutMs": -1}})).err().expect("negative rejected");
+        assert_eq!(error.to_string(), "ptc-tool-executor: runtime.timeoutMs must be positive and finite");
     }
 }
