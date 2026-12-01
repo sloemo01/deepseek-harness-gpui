@@ -49,6 +49,7 @@ const SETTINGS_ITEM = { x: 100, y: 652 };
 assert.ok(Number.isInteger(turns) && turns >= 1 && turns <= 50, "--turns must be an integer from 1 to 50");
 const colorScheme = args["color-scheme"] ?? "light";
 assert.ok(["light", "dark"].includes(colorScheme), "--color-scheme must be light or dark");
+const reducedMotion = args["reduced-motion"] === "true";
 const fixtureText = "GPUI preview fixture\nwith a second line.";
 const expectedPrompt = "Browser café pasted text";
 const key = "gpui-e2e-keyless";
@@ -166,6 +167,7 @@ try {
     viewport: { width: 1280, height: 800 },
     permissions: ["clipboard-read", "clipboard-write"],
     colorScheme,
+    reducedMotion: reducedMotion ? "reduce" : "no-preference",
     ...(args.video ? { recordVideo: { dir: args.video, size: { width: 1280, height: 800 } } } : {}),
   });
   const page = await context.newPage();
@@ -507,8 +509,30 @@ try {
       await settle();
       await shot(`chat-top-${colorScheme}`);
     }
+    const sampleSlide = () => page.evaluate(() => {
+      window.dockSlide = [];
+      const record = () => {
+        window.dockSlide.push(JSON.parse(window.dshGpui.report()).dockVisibleWidth);
+        window.dockSlideFrame = requestAnimationFrame(record);
+      };
+      record();
+    });
+    const assertSlide = async (width) => {
+      const samples = await page.evaluate(() => {
+        cancelAnimationFrame(window.dockSlideFrame);
+        return window.dockSlide;
+      });
+      assert.equal(samples.some(sample => sample > 0 && sample < width), !reducedMotion);
+    };
+    await sampleSlide();
     await page.mouse.click(RIGHT_TOGGLE.x, RIGHT_TOGGLE.y);
+    await waitFor(() => {
+      const {dockVisibleWidth, dockSliding} = JSON.parse(window.dshGpui.report());
+      return dockVisibleWidth > 0 && !dockSliding;
+    });
     await settle();
+    const openWidth = (await report()).dockVisibleWidth;
+    await assertSlide(openWidth);
     await shot(`start-${colorScheme}`);
     if (args["debug-shots"]) {
       // The user bubble at the narrowed transcript width.
@@ -583,11 +607,13 @@ try {
       await page.keyboard.press(`${primary}+Alt+w`);
       await waitFor(() => JSON.parse(window.dshGpui.report()).previewBytes === 0);
     }
+    await sampleSlide();
     await page.mouse.click(RIGHT_COLLAPSE.x, RIGHT_COLLAPSE.y);
     await waitFor(() => {
-      const {fileRows, previewBytes} = JSON.parse(window.dshGpui.report());
-      return fileRows === 0 && previewBytes === 0;
+      const {fileRows, previewBytes, dockVisibleWidth} = JSON.parse(window.dshGpui.report());
+      return fileRows === 0 && previewBytes === 0 && dockVisibleWidth === 0;
     });
+    await assertSlide(openWidth);
   }
   let settingsSample;
   if (args.settings === "true") {
