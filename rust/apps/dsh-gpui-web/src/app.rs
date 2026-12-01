@@ -35,6 +35,7 @@ mod approval;
 mod automation_page;
 mod cards;
 mod chat;
+mod connection;
 mod composer;
 mod dock;
 mod feedback;
@@ -183,6 +184,10 @@ struct Hero {
     sidebar_generation: u64,
     text_fixture: bool,
     host_error: Option<SharedString>,
+    link: connection::Link,
+    link_gen: u64,
+    link_attempt: u32,
+    link_shown_at: f64,
     _mux: Option<Mux>,
 }
 
@@ -248,6 +253,7 @@ impl Hero {
                     cx,
                 ),
                 InputBarEvent::Stop => this.cancel_turn(window, cx),
+                InputBarEvent::RetryContinuation => this.retry_continuation(window, cx),
                 InputBarEvent::ToggleCommandMenu => this.toggle_plus_menu(window, cx),
                 InputBarEvent::CommandMenuKey(key) => this.trigger_key(key, window, cx),
                 InputBarEvent::RequestWorkspace => {
@@ -310,50 +316,7 @@ impl Hero {
             )
         });
 
-        let item_owner = cx.weak_entity();
-        let error_owner = item_owner.clone();
-        let item_window = window.to_async(cx);
-        let error_app = cx.to_async();
-        let mux = Mux::open(
-            &[
-                (EVENTS, json!({})),
-                (WORKSPACES, json!({})),
-                (SESSION_STATUS, json!({})),
-            ],
-            move |endpoint, value| {
-                let _ = item_window.clone().update(|window, cx| {
-                    let _ = item_owner.update(cx, |this, cx| match endpoint {
-                        WORKSPACES => this.update_workspaces(value, window, cx),
-                        SESSION_STATUS => this.update_reads(value, window, cx),
-                        EVENTS => match value.get("type").and_then(Value::as_str) {
-                            Some("waterfall" | "cancel") => {
-                                this.receive_remote_event(&value, cx);
-                            }
-                            Some("ready") => {
-                                this.receive_remote_event(&value, cx);
-                                crate::diagnostics::mark_backend_ready();
-                                this.load_settings(window, cx);
-                            }
-                            Some("event") => {
-                                if value.get("event").and_then(Value::as_str)
-                                    == Some("plugin-manager/changed")
-                                {
-                                    this.load_presets(window, cx);
-                                }
-                                this.forward_page_event(&value, cx);
-                            }
-                            _ => {}
-                        },
-                        _ => {}
-                    });
-                });
-            },
-            move |error| {
-                let _ = error_owner.update(&mut error_app.clone(), |this, cx| {
-                    this.host_failed(error, cx)
-                });
-            },
-        );
+        let mux = Self::open_mux(window, cx);
         let (mux, host_error) = match mux {
             Ok(mux) => (Some(mux), None),
             Err(error) => {
@@ -416,8 +379,62 @@ impl Hero {
                 .and_then(|window| window.location().search().ok())
                 .is_some_and(|search| search == "?gpui-text-test"),
             host_error,
+            link: connection::Link::Connected,
+            link_gen: 0,
+            link_attempt: 0,
+            link_shown_at: 0.0,
             _mux: mux,
         }
+    }
+
+    /// Opens the main Host event stream: workspaces, session status and events.
+    fn open_mux(window: &mut Window, cx: &mut Context<Self>) -> Result<Mux, String> {
+        let item_owner = cx.weak_entity();
+        let error_owner = item_owner.clone();
+        let item_window = window.to_async(cx);
+        let error_window = item_window.clone();
+        Mux::open(
+            &[
+                (EVENTS, json!({})),
+                (WORKSPACES, json!({})),
+                (SESSION_STATUS, json!({})),
+            ],
+            move |endpoint, value| {
+                let _ = item_window.clone().update(|window, cx| {
+                    let _ = item_owner.update(cx, |this, cx| match endpoint {
+                        WORKSPACES => this.update_workspaces(value, window, cx),
+                        SESSION_STATUS => this.update_reads(value, window, cx),
+                        EVENTS => match value.get("type").and_then(Value::as_str) {
+                            Some("waterfall" | "cancel") => {
+                                this.receive_remote_event(&value, cx);
+                            }
+                            Some("ready") => {
+                                this.receive_remote_event(&value, cx);
+                                crate::diagnostics::mark_backend_ready();
+                                this.mux_ready(window, cx);
+                                this.load_settings(window, cx);
+                            }
+                            Some("event") => {
+                                if value.get("event").and_then(Value::as_str)
+                                    == Some("plugin-manager/changed")
+                                {
+                                    this.load_presets(window, cx);
+                                }
+                                this.forward_page_event(&value, cx);
+                            }
+                            _ => {}
+                        },
+                        _ => {}
+                    });
+                });
+            },
+            move |error| {
+                log::warn!("{error}");
+                let _ = error_window.clone().update(|window, cx| {
+                    let _ = error_owner.update(cx, |this, cx| this.mux_lost(window, cx));
+                });
+            },
+        )
     }
 
     fn composer_props(column: f32, cx: &App) -> InputBarProps {

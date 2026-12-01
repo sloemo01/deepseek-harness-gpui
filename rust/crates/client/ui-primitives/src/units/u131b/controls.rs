@@ -1,10 +1,11 @@
 //! Controlled primitive controls and their exact state/color/geometry rules.
 
+use web_time::Instant;
 use std::{
     cell::Cell,
     rc::Rc,
     sync::OnceLock,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use dsh_ui_prelude::{

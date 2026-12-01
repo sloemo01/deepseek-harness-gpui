@@ -1,0 +1,199 @@
+//! Host event-connection recovery: reconnect backoff and the sidebar pill.
+
+use std::time::Duration;
+
+use dsh_ui_prelude::metrics::radius;
+use dsh_ui_prelude::{ActiveTheme, Localize, icons::icon};
+use gpui::{
+    Context, InteractiveElement, AnimationExt as _, IntoElement, ParentElement, Styled, Window, div, prelude::*, px,
+};
+
+
+use dsh_client_ui_primitives::units::u131b::controls::{
+    StateDotAppearance, StateDotState, state_dot,
+};
+
+use super::Hero;
+
+/// First reconnect delay and growth, matching `connection/recovery-config.ts`.
+const BASE_MS: u64 = 500;
+const MAX_MS: u64 = 10_000;
+/// How long the "Connected" confirmation stays visible.
+const RECOVERED_MS: u64 = 2_000;
+/// Minimum time the reconnecting pill stays visible.
+const CONNECTING_MIN_MS: f64 = 800.0;
+
+/// Visible connection phase of the main Host event stream.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Link {
+    Connected,
+    Disconnected,
+    Connecting,
+    Recovered,
+}
+
+/// Delay before reconnect attempt `attempt` (0-based): 50-100% of the capped
+/// exponential delay, like `connection/recovery-config.ts`.
+fn backoff(attempt: u32) -> Duration {
+    let cap = (BASE_MS << attempt.min(8)).min(MAX_MS) as f64;
+    Duration::from_millis((cap * (0.5 + 0.5 * js_sys::Math::random())) as u64)
+}
+
+impl Hero {
+    /// The mux dropped: show the outage and schedule the next attempt.
+    pub(super) fn mux_lost(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self._mux = None;
+        self.link_gen += 1;
+        let generation = self.link_gen;
+        if self.link == Link::Connected {
+            self.link_shown_at = js_sys::Date::now();
+        }
+        self.link = Link::Connecting;
+        let delay = backoff(self.link_attempt);
+        self.link_attempt += 1;
+        cx.notify();
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(delay).await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.link_gen == generation {
+                    this.reconnect(window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Start a connection attempt now, replacing any pending one.
+    pub(super) fn reconnect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.link_gen += 1;
+        self.link = Link::Connecting;
+        match Self::open_mux(window, cx) {
+            Ok(mux) => self._mux = Some(mux),
+            Err(error) => {
+                log::warn!("{error}");
+                self.mux_lost(window, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// The Host answered `ready`: confirm recovery briefly.
+    pub(super) fn mux_ready(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let recovering = matches!(self.link, Link::Connecting | Link::Disconnected);
+        self.link_attempt = 0;
+        if !recovering {
+            return;
+        }
+        self.link_gen += 1;
+        let generation = self.link_gen;
+        let hold = (CONNECTING_MIN_MS - (js_sys::Date::now() - self.link_shown_at)).max(0.0);
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(hold as u64))
+                .await;
+            let shown = this.update(cx, |this, cx| {
+                if this.link_gen != generation {
+                    return false;
+                }
+                this.link = Link::Recovered;
+                cx.notify();
+                true
+            });
+            if !shown.unwrap_or(false) {
+                return;
+            }
+            cx.background_executor()
+                .timer(Duration::from_millis(RECOVERED_MS))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.link_gen == generation && this.link == Link::Recovered {
+                    this.link = Link::Connected;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The `ConnectionIndicator` pill; empty while connected.
+    pub(super) fn connection_pill(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        crate::diagnostics::set_card_count("connectionPill", usize::from(self.link != Link::Connected));
+        let p = cx.theme().palette;
+        let (fill, ink, glyph, label, key) = match self.link {
+            Link::Connected => return None,
+            Link::Disconnected => (
+                p.alias_state_warn_tertiary,
+                p.alias_state_warn_label,
+                icon("refresh-outline").size(14.0).color(p.alias_state_warn_label).into_any_element(),
+                cx.t("settings", "connection.error"),
+                "connection-reconnect",
+            ),
+            Link::Connecting => (
+                p.alias_state_warn_tertiary,
+                p.alias_state_warn_label,
+                state_dot(
+                    StateDotState::Ongoing,
+                    Some(14.0),
+                    StateDotAppearance::Dot,
+                    false,
+                    "connection-dot",
+                    cx,
+                ),
+                cx.t("settings", "connection.connecting"),
+                "connection-restart",
+            ),
+            Link::Recovered => (
+                p.alias_state_success_tertiary,
+                p.alias_state_success_primary,
+                icon("check-outline").size(14.0).color(p.alias_state_success_primary).into_any_element(),
+                cx.t("settings", "connection.connected"),
+                "connection-recovered",
+            ),
+        };
+        let mut border = ink;
+        border.a = 0.2;
+        let pill = div()
+            .id(key)
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(4.0))
+            .h(px(28.0))
+            .px(px(8.0))
+            .rounded(px(radius::SM))
+            .border_1()
+            .border_color(border)
+            .bg(fill)
+            .text_color(ink)
+            .text_size(px(12.0))
+            .line_height(px(18.0))
+            .font_weight(gpui::FontWeight::MEDIUM)
+            .child(div().flex().size(px(14.0)).items_center().justify_center().child(glyph))
+            .child(label)
+            .when(self.link == Link::Connecting, |pill| pill.child(dots()));
+        Some(if self.link == Link::Recovered {
+            pill.into_any_element()
+        } else {
+            pill.cursor_pointer()
+                .on_click(cx.listener(|hero, _, window, cx| hero.reconnect(window, cx)))
+                .into_any_element()
+        })
+    }
+}
+
+/// The trailing "..." whose second and third dots appear in turn.
+fn dots() -> impl IntoElement {
+    let dot = |id: &'static str, from: f32| {
+        div().child(".").with_animation(
+            id,
+            gpui::Animation::new(Duration::from_millis(1500)).repeat(),
+            move |dot, delta| dot.opacity(if delta < from { 0.0 } else { 1.0 }),
+        )
+    };
+    div()
+        .flex()
+        .w(px(12.0))
+        .child(".")
+        .child(dot("connection-dot-2", 0.3333))
+        .child(dot("connection-dot-3", 0.6667))
+}

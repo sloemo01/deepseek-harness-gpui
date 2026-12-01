@@ -159,6 +159,9 @@ pub(super) enum ChatLine {
         feedback: Option<bool>,
         usage: Option<TurnUsage>,
         usage_open: bool,
+        /// The turn's last row is the max-tokens warning, so the oracle reveals
+        /// the actions on hover only.
+        hover_only: bool,
     },
     Error {
         key: String,
@@ -572,6 +575,10 @@ pub(super) fn derive_lines(
                     .and_then(|turn| activity.usage(turn))
                     .cloned(),
                 usage_open: expanded.contains(&format!("{}:usage", end.key)),
+                hover_only: matches!(
+                    group.turn.and_then(|turn| activity.outcome(turn)),
+                    Some(activity::TurnOutcome::MaxTokens)
+                ),
             });
         }
     }
@@ -742,7 +749,7 @@ pub(super) fn render_line(
                         ),
                 )
                 .into_any_element();
-            (if first { 16.0 } else { 24.0 }, body)
+            (if first { 16.0 } else { 15.0 }, body)
         }
         ChatLine::Trigger {
             key,
@@ -1158,7 +1165,7 @@ pub(super) fn render_line(
             let body = div()
                 .flex()
                 .items_center()
-                .pb(px(8.0))
+                .pb(px(12.0))
                 .border_b_1()
                 .border_color(p.alias_border_l2)
                 .text_size(px(14.0))
@@ -1239,7 +1246,23 @@ pub(super) fn render_line(
                             let toggle = toggle.clone();
                             let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                         })
-                        .child(div().min_w_0().child(status))
+                        .child({
+                            let text = div().min_w_0().child(status);
+                            if active {
+                                text.with_animation(
+                                    SharedString::from(format!("{key}-shimmer")),
+                                    gpui::Animation::new(std::time::Duration::from_millis(1600))
+                                        .repeat()
+                                        .with_easing(gpui::ease_in_out),
+                                    |text, delta| {
+                                        text.opacity(0.55 + 0.45 * (1.0 - (delta * 2.0 - 1.0).abs()))
+                                    },
+                                )
+                                .into_any_element()
+                            } else {
+                                text.into_any_element()
+                            }
+                        })
                         .child(
                             icon(if *expanded {
                                 "chevron-down-outline"
@@ -1310,35 +1333,19 @@ pub(super) fn render_line(
                                 .bg(p.alias_state_error_primary),
                         ),
                 )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .gap(px(6.0))
-                                .child(
-                                    div()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(p.alias_state_error_primary)
-                                        .child(cx.t(
-                                            "chat",
-                                            if stopped {
-                                                "message.taskStopped"
-                                            } else {
-                                                "message.turnError"
-                                            },
-                                        )),
-                                )
-                                .child(
-                                    div()
-                                        .text_color(p.alias_label_secondary)
-                                        .child(failure_text(code.as_deref(), message, cx)),
-                                ),
-                        ),
-                )
+                .child(div().flex_1().min_w_0().child(inline_title_message(
+                    &cx.t(
+                        "chat",
+                        if stopped {
+                            "message.taskStopped"
+                        } else {
+                            "message.turnError"
+                        },
+                    ),
+                    p.alias_state_error_primary.into(),
+                    &failure_text(code.as_deref(), message, cx),
+                    p.alias_label_secondary.into(),
+                )))
                 .children(
                     code.clone()
                         .filter(|code| code != "INTERRUPTED")
@@ -1352,7 +1359,7 @@ pub(super) fn render_line(
                         }),
                 )
                 .into_any_element();
-            (if first { 16.0 } else { 8.0 }, body)
+            (if first { 16.0 } else { 5.0 }, body)
         }
         ChatLine::MaxTokens { .. } => {
             let body = div()
@@ -1370,27 +1377,14 @@ pub(super) fn render_line(
                         .p(px(1.0))
                         .child(div().size_full().rounded_full().bg(p.alias_state_warn_primary)),
                 )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(6.0))
-                        .child(
-                            div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(p.alias_state_warn_primary)
-                                .child(cx.t("chat", "message.maxTokens")),
-                        )
-                        .child(
-                            div()
-                                .text_color(p.alias_label_secondary)
-                                .child(cx.t("chat", "message.maxTokens.hint")),
-                        ),
-                )
+                .child(div().flex_1().min_w_0().child(inline_title_message(
+                    &cx.t("chat", "message.maxTokens"),
+                    p.alias_state_warn_primary.into(),
+                    &cx.t("chat", "message.maxTokens.hint"),
+                    p.alias_label_secondary.into(),
+                )))
                 .into_any_element();
-            (if first { 16.0 } else { 8.0 }, body)
+            (if first { 16.0 } else { 5.0 }, body)
         }
         ChatLine::Disclosure {
             key,
@@ -1892,6 +1886,7 @@ pub(super) fn render_line(
             feedback,
             usage: turn_usage,
             usage_open,
+            hover_only,
         } => {
             let usage_key = format!("{}:usage", key.trim_end_matches(":actions"));
             let usage_hero = hero.clone();
@@ -1915,11 +1910,19 @@ pub(super) fn render_line(
                     ),
                 )],
             );
+            let reveal_group = SharedString::from(format!("{key}:reveal"));
             let body = div()
+                .group(reveal_group.clone())
                 .flex()
                 .items_center()
                 .ml(px(-6.0))
                 .gap(px(8.0))
+                .when(*hover_only, |row| {
+                    row.invisible().group_hover(reveal_group, |mut style| {
+                        style.visibility = Some(gpui::Visibility::Visible);
+                        style
+                    })
+                })
                 .child(
                     action_button(
                         format!("{key}-copy").into(),
@@ -2991,4 +2994,34 @@ fn whale_tail(color: gpui::Rgba) -> gpui::Img {
         svg.into_bytes(),
     ));
     gpui::img(image).size(px(14.0))
+}
+
+/// A semibold title followed by a message in one wrapping text flow, so wrapped
+/// lines return to the title's left edge like the oracle's inline spans.
+fn inline_title_message(
+    title: &str,
+    title_color: gpui::Hsla,
+    message: &str,
+    message_color: gpui::Hsla,
+) -> gpui::StyledText {
+    // An en space stands in for the oracle's 6px title margin.
+    let text = format!("{title}\u{2002}{message}");
+    let split = title.len();
+    gpui::StyledText::new(text).with_highlights([
+        (
+            0..split,
+            gpui::HighlightStyle {
+                color: Some(title_color),
+                font_weight: Some(FontWeight::SEMIBOLD),
+                ..Default::default()
+            },
+        ),
+        (
+            split..split + '\u{2002}'.len_utf8() + message.len(),
+            gpui::HighlightStyle {
+                color: Some(message_color),
+                ..Default::default()
+            },
+        ),
+    ])
 }

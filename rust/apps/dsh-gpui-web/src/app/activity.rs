@@ -1144,6 +1144,27 @@ impl Activity {
             .find_map(|(seq, started)| (*started == turn).then_some(*seq))
     }
 
+    /// Whether the newest turn ended in a failure the user may continue from
+    /// (`conversationContinuation`'s `CONTINUABLE_FAILURES`).
+    pub(super) fn continuable(&self) -> bool {
+        const CONTINUABLE: [&str; 6] = [
+            "RATE_LIMIT",
+            "SERVER",
+            "TIMEOUT",
+            "TRANSPORT",
+            "EMPTY_RESPONSE",
+            "STREAM_CLOSED",
+        ];
+        let Some(newest) = self.turns.keys().next_back() else {
+            return false;
+        };
+        matches!(
+            self.outcomes.get(newest),
+            Some(TurnOutcome::Error { code, .. })
+                if CONTINUABLE.contains(&code.as_deref().unwrap_or(""))
+        )
+    }
+
     pub(super) fn outcome(&self, turn: u64) -> Option<&TurnOutcome> {
         self.outcomes.get(&turn)
     }
