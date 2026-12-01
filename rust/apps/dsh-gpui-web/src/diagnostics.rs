@@ -29,6 +29,7 @@ thread_local! {
     static PRESENTED_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static FLOAT_MENU_ROW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static DOCK_DIVIDER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static PAIRING_DENY_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static DOCK_SLIDE: Cell<(f32, bool)> = const { Cell::new((0.0, false)) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static PENDING_APPROVALS: Cell<usize> = const { Cell::new(0) };
@@ -82,6 +83,9 @@ pub(crate) fn set_settings_editable(editable: bool) {
 
 pub(crate) fn set_settings_open(open: bool) {
     SETTINGS_OPEN.set(open);
+    if !open {
+        clear_pairing_deny_bounds();
+    }
 }
 
 pub(crate) fn set_theme_preference(preference: dsh_ui_prelude::ThemePreference) {
@@ -161,6 +165,14 @@ pub(crate) fn dock_divider_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
     DOCK_DIVIDER_BOUNDS.set(Some(bounds));
 }
 
+pub(crate) fn pairing_deny_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    PAIRING_DENY_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn clear_pairing_deny_bounds() {
+    PAIRING_DENY_BOUNDS.set(None);
+}
+
 pub(crate) fn set_dock_slide(width: f32, sliding: bool) {
     DOCK_SLIDE.set((width, sliding));
 }
@@ -181,7 +193,7 @@ pub(crate) fn report() -> String {
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"turnUsageTokens\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"presentedCardCenter\":{},\"floatMenuRowCenter\":{},\"dockDividerCenter\":{},\"dockVisibleWidth\":{dock_width},\"dockSliding\":{dock_sliding},\"cards\":{{{}}}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"turnUsageTokens\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"presentedCardCenter\":{},\"floatMenuRowCenter\":{},\"pairingDenyCenter\":{},\"dockDividerCenter\":{},\"dockVisibleWidth\":{dock_width},\"dockSliding\":{dock_sliding},\"cards\":{{{}}}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -215,6 +227,7 @@ pub(crate) fn report() -> String {
         }),
         serde_json::json!(center(PRESENTED_CARD_BOUNDS.get())),
         serde_json::json!(center(FLOAT_MENU_ROW_BOUNDS.get())),
+        serde_json::json!(center(PAIRING_DENY_BOUNDS.get())),
         serde_json::json!(center(DOCK_DIVIDER_BOUNDS.get()).filter(|_| CARDS.with_borrow(|cards| cards.get("dockPanes") == Some(&2)))),
         CARDS.with_borrow(|cards| {
             cards

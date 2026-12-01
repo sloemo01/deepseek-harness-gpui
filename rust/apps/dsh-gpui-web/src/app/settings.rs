@@ -491,6 +491,7 @@ impl Hero {
         let viewport = window.viewport_size();
         let height = (f32::from(viewport.height) - 48.0).clamp(320.0, 800.0);
         let width = (f32::from(viewport.width) - 32.0).min(824.0);
+        crate::diagnostics::clear_pairing_deny_bounds();
         let body = match self.settings.section {
             Section::General => self.general_section(cx).into_any_element(),
             Section::Models => self.models_section(cx).into_any_element(),

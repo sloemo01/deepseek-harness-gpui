@@ -690,17 +690,18 @@ try {
       await applicantRequest("request", credentials);
       const updatedValue = (await (await updated).json()).result.value;
       assert.deepEqual(updatedValue.requests.map(row => row.id), [credentials.id]);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).pairingDenyCenter !== null);
       await settle();
       if (args["debug-shots"]) {
         await page.screenshot({
           path: join(args["debug-shots"], "pairing-owner-pending.png"),
-          clip: { x: 461, y: 303, width: 570, height: 245 },
+          clip: { x: 461, y: 303, width: 570, height: 310 },
         });
       }
       pairingSample = await report();
       const decided = page.waitForResponse(r => new URL(r.url()).pathname === "/api/remoteConnection/decidePairing");
       const reconciled = pending();
-      await page.mouse.click(970, 488);
+      await page.mouse.click(...pairingSample.pairingDenyCenter);
       const decision = await decided;
       assert.deepEqual(decision.request().postDataJSON().payload.args, { id: credentials.id, decision: "deny" });
       assert.equal((await decision.json()).result.value, "denied");
