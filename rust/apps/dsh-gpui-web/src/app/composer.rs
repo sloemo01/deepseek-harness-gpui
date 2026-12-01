@@ -58,13 +58,15 @@ pub(super) struct Turn {
     feedback: HashMap<String, bool>,
     pub(super) projections: Rc<RefCell<ProjectionValues>>,
     projections_pending: bool,
-    activity: Activity,
+    pub(super) activity: Activity,
     ticking: bool,
     /// Shared row texts reused across re-derivations.
     texts: HashMap<String, SharedString>,
     pub(super) prefs: chat::ChatPrefs,
     /// The queued submission steers the running turn instead of queueing.
     steer: bool,
+    /// Native-action state of presented-file cards.
+    pub(super) presented: super::presented::PresentedUi,
 }
 
 impl Turn {
@@ -99,6 +101,7 @@ impl Turn {
             texts: HashMap::new(),
             prefs: chat::ChatPrefs::default(),
             steer: false,
+            presented: super::presented::PresentedUi::default(),
         }
     }
 
@@ -118,7 +121,7 @@ impl Turn {
 
     /// Re-derives the oracle turn layout and invalidates only the list rows
     /// whose content changed, so the list re-measures those rows.
-    fn sync_lines(&mut self) {
+    pub(super) fn sync_lines(&mut self) {
         let next = chat::derive_lines(
             &self.transcript.rows,
             &self.expanded,
@@ -127,6 +130,8 @@ impl Turn {
             self.wait_for_end,
             &mut self.texts,
             self.prefs,
+            self.session.as_deref(),
+            &self.presented,
         );
         let anchor = self.list.logical_scroll_top();
         let mut lines = self.lines.borrow_mut();
@@ -471,6 +476,9 @@ impl Hero {
         let had_rows = self.turn.has_rows();
         self.turn.transcript.apply_frame(frame);
         self.turn.sync_lines();
+        if self.turn.activity.all_presented().next().is_some() {
+            self.load_present_host(window, cx);
+        }
         if ended || opened || dock_event {
             self.refresh_projections(window, cx);
             self.load_changes(window, cx);

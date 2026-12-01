@@ -106,6 +106,8 @@ pub(super) enum ChatLine {
         files: Vec<PresentedFile>,
         /// Whether the fold past four cards is open.
         all: bool,
+        host: super::presented::HostState,
+        views: Vec<super::presented::FileView>,
     },
     /// Completed-turn summary ("Ran commands, read files, edited files").
     Summary {
@@ -184,6 +186,8 @@ pub(super) fn derive_lines(
     running: bool,
     texts: &mut HashMap<String, SharedString>,
     prefs: ChatPrefs,
+    session: Option<&str>,
+    presented: &super::presented::PresentedUi,
 ) -> Vec<ChatLine> {
     // Reuse the shared text of an unchanged row instead of copying the whole
     // transcript on every streamed chunk; keep only rows still projected.
@@ -457,10 +461,23 @@ pub(super) fn derive_lines(
             && !activity.presented(turn).is_empty()
         {
             let key = format!("{turn_key}:presented");
+            let files = activity.presented(turn).to_vec();
+            let views = files
+                .iter()
+                .map(|file| {
+                    presented.view(super::presented::file_url(
+                        session.unwrap_or_default(),
+                        file.seq,
+                        file.index,
+                    ))
+                })
+                .collect();
             lines.push(ChatLine::Presented {
                 all: expanded.contains(&key),
                 key,
-                files: activity.presented(turn).to_vec(),
+                files,
+                host: presented.host.clone(),
+                views,
             });
         }
         if let (Some(end), Some(stats)) = (group.end, stats)
@@ -754,8 +771,15 @@ pub(super) fn render_line(
                 .into_any_element();
             (16.0, body)
         }
-        ChatLine::Presented { key, files, all } => {
+        ChatLine::Presented {
+            key,
+            files,
+            all,
+            host,
+            views,
+        } => {
             const COLLAPSED_COUNT: usize = 4;
+            let host_usable = host.usable();
             let single = files.len() == 1;
             let foldable = files.len() > COLLAPSED_COUNT;
             let shown = if foldable && !*all {
@@ -787,9 +811,25 @@ pub(super) fn render_line(
                             extension.into()
                         }
                     });
+                let view = views.get(ix).cloned();
+                let directory = matches!(
+                    host,
+                    super::presented::HostState::Ready { file_manager, .. } if file_manager == "directory"
+                );
+                let phase = view.as_ref().and_then(|view| view.phase);
+                let status = match phase {
+                    Some(phase) => cx.t("deliverables", phase.key(directory)),
+                    None => status,
+                };
+                let status_error = phase.is_some_and(|phase| phase.is_error());
                 let hover_status = cx.t("deliverables", "presented.preview");
                 let path = file.path.to_string();
                 let open_hero = hero.clone();
+                let menu_hero = hero.clone();
+                let context_hero = hero.clone();
+                let context_url = view.as_ref().map(|view| view.url.clone()).unwrap_or_default();
+                let context_path = path.clone();
+                let path_for_menu = path.clone();
                 div()
                     .id(SharedString::from(format!("{key}:{ix}")))
                     .group(SharedString::from(format!("{key}:{ix}:card")))
@@ -812,6 +852,17 @@ pub(super) fn render_line(
                         let path = path.clone();
                         let _ = open_hero.update(cx, |hero, cx| {
                             hero.open_workspace_path(path, window, cx);
+                        });
+                    })
+                    .on_mouse_down(gpui::MouseButton::Right, move |event, window, cx| {
+                        let menu = super::presented::MenuState {
+                            url: context_url.clone(),
+                            path: context_path.clone(),
+                            point: event.position,
+                            context: true,
+                        };
+                        let _ = context_hero.update(cx, |hero, cx| {
+                            hero.open_present_menu(menu, window, cx);
                         });
                     })
                     .child(
@@ -846,18 +897,22 @@ pub(super) fn render_line(
                                     .h(px(16.0))
                                     .text_size(px(10.0))
                                     .line_height(px(16.0))
-                                    .text_color(tertiary)
+                                    .text_color(if status_error {
+                                        p.alias_state_error_primary
+                                    } else {
+                                        tertiary
+                                    })
                                     .child(
                                         div()
                                             .absolute()
                                             .inset_0()
-                                            .group_hover(
+                                            .when(phase.is_none(), |layer| layer.group_hover(
                                                 SharedString::from(format!("{key}:{ix}:card")),
                                                 |style| style.invisible(),
-                                            )
+                                            ))
                                             .child(truncated(status)),
                                     )
-                                    .child(
+                                    .when(phase.is_none(), |status_row| status_row.child(
                                         div()
                                             .absolute()
                                             .inset_0()
@@ -871,9 +926,28 @@ pub(super) fn render_line(
                                                 },
                                             )
                                             .child(truncated(hover_status)),
-                                    ),
+                                    )),
                             ),
                     )
+                    .when(host_usable, |card| {
+                        let url = view.as_ref().map(|view| view.url.clone()).unwrap_or_default();
+                        let apps = view.as_ref().and_then(|view| view.apps.clone());
+                        card.child(file_actions(
+                            ix,
+                            &url,
+                            &path_for_menu,
+                            apps,
+                            phase.is_some_and(|phase| {
+                                matches!(
+                                    phase,
+                                    super::presented::Phase::Opening
+                                        | super::presented::Phase::Revealing
+                                )
+                            }),
+                            menu_hero.clone(),
+                            cx,
+                        ))
+                    })
             };
             let toggle_key = key.clone();
             let toggle_hero = hero.clone();
@@ -886,10 +960,56 @@ pub(super) fn render_line(
                     &[("count", &files.len().to_string())],
                 )
             };
+            let retry_hero = hero.clone();
+            let status_line: Option<AnyElement> = match host {
+                super::presented::HostState::Error => Some(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(p.alias_label_secondary)
+                        .child(cx.t("deliverables", "presented.hostError"))
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("{key}:host-retry")))
+                                .flex()
+                                .items_center()
+                                .h(px(24.0))
+                                .px(px(8.0))
+                                .rounded(px(radius::MD))
+                                .border(dsh_ui_prelude::components::hairline())
+                                .border_color(p.alias_border_l3)
+                                .text_color(p.alias_label_primary)
+                                .cursor_pointer()
+                                .hover(move |style| style.bg(hover))
+                                .on_click(move |_, window, cx| {
+                                    let _ = retry_hero.update(cx, |hero, cx| {
+                                        hero.retry_present_host(window, cx)
+                                    });
+                                })
+                                .child(cx.t("deliverables", "presented.retry")),
+                        )
+                        .into_any_element(),
+                ),
+                super::presented::HostState::Ready {
+                    available: false, ..
+                } => Some(
+                    div()
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(p.alias_label_secondary)
+                        .child(cx.t("deliverables", "presented.unavailable"))
+                        .into_any_element(),
+                ),
+                _ => None,
+            };
             let body = div()
                 .flex()
                 .flex_col()
                 .gap(px(16.0))
+                .children(status_line)
                 .child(
                     div()
                         .flex()
@@ -1080,17 +1200,29 @@ pub(super) fn render_line(
                     })
                 })
                 .into_any_element();
+            // Nested rows carry their 4px gap inside the guide border so the
+            // line stays continuous across the separate list rows.
             let body = div()
                 .when(indent > 0, |nested| {
                     nested
                         .ml(px(22.0 * indent as f32))
                         .pl(px(8.0))
+                        .pt(px(4.0))
                         .border_l(dsh_ui_prelude::components::hairline())
                         .border_color(p.alias_border_l2)
                 })
                 .child(body)
                 .into_any_element();
-            (if first { 16.0 } else { 4.0 }, body)
+            (
+                if indent > 0 {
+                    0.0
+                } else if first {
+                    16.0
+                } else {
+                    4.0
+                },
+                body,
+            )
         }
         ChatLine::Summary {
             key,
@@ -2407,6 +2539,114 @@ fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App)
                         .whitespace_nowrap()
                         .children(values),
                 )
+        })
+        .into_any_element()
+}
+
+/// Split Open button of one presented card (`OpenTargetButton`, compact): the
+/// default action beside a chevron that lists the registered handlers.
+fn file_actions(
+    ix: usize,
+    url: &str,
+    path: &str,
+    apps: Option<super::presented::Apps>,
+    busy: bool,
+    hero: WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
+    use super::presented::Apps;
+    let p = cx.theme().palette;
+    let loading = matches!(apps, Some(Apps::Loading) | None);
+    let list: Vec<&super::presented::App> = match &apps {
+        Some(Apps::Loaded(list)) => list.iter().collect(),
+        _ => Vec::new(),
+    };
+    let preferred = list
+        .iter()
+        .find(|app| app.default)
+        .or_else(|| list.first())
+        .map(|app| app.id.clone());
+    let reveal_default = preferred.is_none() && !loading;
+    let has_menu = loading || matches!(apps, Some(Apps::Failed)) || list.len() + 1 > 1;
+    let main_label = match &preferred {
+        Some(id) => {
+            let name = list
+                .iter()
+                .find(|app| &app.id == id)
+                .map(|app| app.name.clone())
+                .unwrap_or_default();
+            cx.t_with("open-in-app", "open.title", &[("app", name.as_str())])
+        }
+        None => cx.t("open-in-app", "path.reveal"),
+    };
+    let _ = main_label;
+    let main_url = url.to_owned();
+    let main_hero = hero.clone();
+    let menu_url = url.to_owned();
+    let menu_path = path.to_owned();
+    let hover = p.alias_interactive_bg_hover;
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .relative()
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .when(busy, |split| split.opacity(0.5))
+        .child(
+            div()
+                .id(SharedString::from(format!("present-main-{ix}")))
+                .flex()
+                .items_center()
+                .justify_center()
+                .h(px(24.0))
+                .px(px(6.0))
+                .rounded(px(radius::SM))
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover))
+                .on_click(move |_, window, cx| {
+                    let url = main_url.clone();
+                    let application = preferred.clone();
+                    let _ = main_hero.update(cx, |hero, cx| {
+                        hero.present_action(url, reveal_default, application, window, cx)
+                    });
+                })
+                .child(
+                    icon(if reveal_default {
+                        "folder-open-outline"
+                    } else {
+                        "right-up-outline"
+                    })
+                    .size(13.0)
+                    .color(p.alias_label_secondary),
+                ),
+        )
+        .when(has_menu, |split| {
+            split.child(
+                div()
+                    .id(SharedString::from(format!("present-more-{ix}")))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .h(px(24.0))
+                    .px(px(4.0))
+                    .rounded(px(radius::SM))
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(hover))
+                    .on_click(move |event, window, cx| {
+                        let menu = super::presented::MenuState {
+                            url: menu_url.clone(),
+                            path: menu_path.clone(),
+                            point: event.position(),
+                            context: false,
+                        };
+                        let _ = hero.update(cx, |hero, cx| hero.open_present_menu(menu, window, cx));
+                    })
+                    .child(
+                        icon("chevron-down-outline")
+                            .size(10.0)
+                            .color(p.alias_label_secondary),
+                    ),
+            )
         })
         .into_any_element()
 }
