@@ -247,9 +247,9 @@ impl SpeechHost {
 }
 
 /// SenseVoice configuration rooted at the DSH home's `speech-to-text/sensevoice`
-/// directory. The `DSH_SENSEVOICE_*_URL` variables replace the release download
-/// URLs for mirrors; each replacement must serve the same pinned file.
-pub fn sensevoice_config(state_root: &Path) -> SenseVoiceConfig {
+/// directory. A profile mirror takes precedence over environment overrides.
+/// Each replacement must serve the same pinned file.
+pub fn sensevoice_config(state_root: &Path, profile_dir: &Path) -> Result<SenseVoiceConfig, String> {
     let data_root = SPEECH_DATA_ROOT
         .iter()
         .fold(state_root.to_path_buf(), |path, part| path.join(part));
@@ -264,7 +264,11 @@ pub fn sensevoice_config(state_root: &Path) -> SenseVoiceConfig {
     override_url("DSH_SENSEVOICE_NATIVE_LIBRARY_URL", &mut config.native_library_url);
     override_url("DSH_SENSEVOICE_MODEL_ARCHIVE_URL", &mut config.model_archive_url);
     override_url("DSH_SENSEVOICE_VAD_MODEL_URL", &mut config.vad_model_url);
-    config
+    if let Some(url) = crate::plugin_inventory::sensevoice_model_archive_url(profile_dir)? {
+        config.model_archive_url = url;
+    }
+    config.validate().map_err(|error| format!("SenseVoice configuration: {error}"))?;
+    Ok(config)
 }
 
 fn now_millis() -> u64 {

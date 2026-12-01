@@ -197,6 +197,13 @@ impl Hero {
         cx.notify();
     }
 
+    pub(super) fn open_voice_setup_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_panel(Panel::Plugins, window, cx);
+        if let Some(page) = &self.pages.plugins {
+            page.update(cx, |page, cx| page.show_voice_bundle(cx));
+        }
+    }
+
     /// Return the main column to the conversation.
     pub(super) fn close_panel(&mut self, cx: &mut Context<Self>) {
         if self.pages.active.take().is_some() {

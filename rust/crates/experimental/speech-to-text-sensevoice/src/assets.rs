@@ -22,8 +22,6 @@ const NATIVE_DIR: &str = "native/sherpa-onnx-v1.13.8";
 const MODEL_DIR: &str = "models/sensevoice-onnx";
 /// VAD model path under the data root.
 const VAD_RELATIVE_PATH: &str = "models/silero/silero_vad.onnx";
-/// Native library archive digest, pinned to the v1.13.8 linux-x64 release.
-const NATIVE_ARCHIVE_SHA256: &str = "3892d184be41027e18165e67f549cd4e4cdd8dcd73ac5579e97afd55e14e30b6";
 /// SenseVoice model archive digest, pinned to the 2024-07-17 release.
 const MODEL_ARCHIVE_SHA256: &str = "f6b2a72ebcb1ac7a764d4cfccd886e6bcb2a95c4657c2199d0ba95ed4b9ea71a";
 const MODEL_INT8_SHA256: &str = "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51";
@@ -32,8 +30,32 @@ const TOKENS_SHA256: &str = "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb
 /// Silero VAD digest from the GitHub `asr-models` release.
 const VAD_SHA256: &str = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6";
 
-const ONNXRUNTIME_LIB: &str = "libonnxruntime.so";
-const SHERPA_C_API_LIB: &str = "libsherpa-onnx-c-api.so";
+pub(crate) struct NativeRelease {
+    pub(crate) url: &'static str,
+    sha256: &'static str,
+    onnxruntime: &'static str,
+    sherpa_c_api: &'static str,
+}
+
+pub(crate) const fn native_release() -> Option<NativeRelease> {
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        Some(NativeRelease {
+            url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-linux-x64-shared-lib.tar.bz2",
+            sha256: "3892d184be41027e18165e67f549cd4e4cdd8dcd73ac5579e97afd55e14e30b6",
+            onnxruntime: "libonnxruntime.so",
+            sherpa_c_api: "libsherpa-onnx-c-api.so",
+        })
+    } else if cfg!(all(target_os = "macos", any(target_arch = "aarch64", target_arch = "x86_64"))) {
+        Some(NativeRelease {
+            url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-osx-universal2-shared-lib.tar.bz2",
+            sha256: "c1cca5b4a1867543e27d42fbea513983e73f629d0aa53b43b51555a71d2108d9",
+            onnxruntime: "libonnxruntime.dylib",
+            sherpa_c_api: "libsherpa-onnx-c-api.dylib",
+        })
+    } else {
+        None
+    }
+}
 
 /// Byte progress of one download, reported at most once per chunk.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +68,8 @@ pub struct DownloadProgress {
 /// Failure while acquiring or verifying a runtime file.
 #[derive(Debug, thiserror::Error)]
 pub enum AssetError {
+    #[error("SenseVoice is not supported on {os}/{arch}")]
+    UnsupportedPlatform { os: &'static str, arch: &'static str },
     #[error("download of {resource} failed: {message}")]
     Network { resource: String, message: String },
     #[error("download of {resource} returned HTTP {status}")]
@@ -77,18 +101,22 @@ pub async fn ensure_files(
     config: &SenseVoiceConfig,
     report: &(dyn Fn(DownloadProgress) + Send + Sync),
 ) -> Result<EngineFiles, AssetError> {
+    let native = native_release().ok_or(AssetError::UnsupportedPlatform {
+        os: std::env::consts::OS,
+        arch: std::env::consts::ARCH,
+    })?;
     let data_root = PathBuf::from(&config.data_root);
     let client = reqwest::Client::new();
 
     let native_dir = data_root.join(NATIVE_DIR);
-    let onnxruntime = native_dir.join(ONNXRUNTIME_LIB);
-    let sherpa_c_api = native_dir.join(SHERPA_C_API_LIB);
+    let onnxruntime = native_dir.join(native.onnxruntime);
+    let sherpa_c_api = native_dir.join(native.sherpa_c_api);
     if !(onnxruntime.is_file() && sherpa_c_api.is_file()) {
         let archive = data_root.join("downloads").join("sherpa-onnx-native.tar.bz2");
-        download_verified(&client, &config.native_library_url, &archive, NATIVE_ARCHIVE_SHA256, "sherpa-onnx runtime", report).await?;
+        download_verified(&client, &config.native_library_url, &archive, native.sha256, "sherpa-onnx runtime", report).await?;
         let members = vec![
-            Member { name: ONNXRUNTIME_LIB.into(), destination: onnxruntime.clone(), sha256: None },
-            Member { name: SHERPA_C_API_LIB.into(), destination: sherpa_c_api.clone(), sha256: None },
+            Member { name: native.onnxruntime.into(), destination: onnxruntime.clone(), sha256: None },
+            Member { name: native.sherpa_c_api.into(), destination: sherpa_c_api.clone(), sha256: None },
         ];
         extract_members(archive.clone(), members).await?;
     }
@@ -155,7 +183,7 @@ async fn download_verified(
         tokio::fs::create_dir_all(parent).await.map_err(|error| io_error(parent, error))?;
     }
     let partial = destination.with_extension("part");
-    let network = |error: reqwest::Error| AssetError::Network { resource: resource.into(), message: error.to_string() };
+    let network = |error: reqwest::Error| AssetError::Network { resource: resource.into(), message: error.without_url().to_string() };
     let response = client.get(url).send().await.map_err(network)?;
     let status = response.status();
     if !status.is_success() {

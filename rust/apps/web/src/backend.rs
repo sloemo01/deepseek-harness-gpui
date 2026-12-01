@@ -3128,6 +3128,7 @@ pub struct BrowserBackend {
     session_content_hooks: Arc<crate::session_content::SessionContentHooks>,
     session_content_runtime: SyncMutex<Option<dsh_cordis::Runtime>>,
     plugin_management: Option<crate::plugin_management::PluginManagement>,
+    speech: Arc<crate::speech::SpeechHost>,
     host_event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
     schedule: Arc<dsh_schedule_schedule::units::u024b::ScheduleService>,
     schedule_host: Arc<crate::schedule::WebScheduleHostFacade>,
@@ -3746,6 +3747,10 @@ impl BrowserBackend {
                     None
                 }
             },
+            speech: Arc::new(crate::speech::SpeechHost::new(crate::speech::sensevoice_config(
+                state_root,
+                &state_root.join("profile"),
+            )?)),
             host_event_bus: SyncMutex::new(None),
             schedule,
             schedule_host,
@@ -13289,9 +13294,7 @@ fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<Brows
     use dsh_experimental_client_ui_voice_input::units::u077a::types::{
         SpeechSelectionPatch, TranscriptionRequest,
     };
-    let host = Arc::new(crate::speech::SpeechHost::new(crate::speech::sensevoice_config(
-        &backend.state_root,
-    )));
+    let host = backend.speech.clone();
     let gate = {
         let backend = backend.clone();
         Arc::new(move || {

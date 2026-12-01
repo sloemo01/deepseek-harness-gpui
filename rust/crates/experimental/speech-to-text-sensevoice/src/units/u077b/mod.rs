@@ -87,7 +87,10 @@ impl SenseVoiceConfig {
         if self.data_root.is_empty() {
             return Err("dataRoot is required".into());
         }
-        for url in [&self.native_library_url, &self.model_archive_url, &self.vad_model_url] {
+        if !self.native_library_url.is_empty() || crate::assets::native_release().is_some() {
+            validate_download_url(&self.native_library_url)?;
+        }
+        for url in [&self.model_archive_url, &self.vad_model_url] {
             validate_download_url(url)?;
         }
         if self.threads == 0 {
@@ -151,8 +154,11 @@ impl SenseVoiceConfig {
     }
 }
 
-/// sherpa-onnx v1.13.8 shared library for linux-x64, pinned by `assets`.
-pub const DEFAULT_NATIVE_LIBRARY_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-linux-x64-shared-lib.tar.bz2";
+/// Pinned sherpa-onnx v1.13.8 shared library for this target, if supported.
+pub const DEFAULT_NATIVE_LIBRARY_URL: &str = match crate::assets::native_release() {
+    Some(release) => release.url,
+    None => "",
+};
 /// SenseVoice int8/fp32 model archive from the sherpa-onnx `asr-models` release.
 pub const DEFAULT_MODEL_ARCHIVE_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2";
 /// Silero VAD model from the sherpa-onnx `asr-models` release.
