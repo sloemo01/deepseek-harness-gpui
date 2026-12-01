@@ -37,11 +37,16 @@ impl Hero {
                         return;
                     }
                     if keystroke.key == "escape"
-                        && hero.header_menu == Some(super::header_menus::HeaderMenu::Panel)
+                        && hero.header_menu.is_some()
                         && !hero.settings.open
                         && !hero.shortcuts.view.read(cx).is_open()
                     {
-                        hero.close_environment_overlay(cx);
+                        if hero.header_menu == Some(super::header_menus::HeaderMenu::Panel) {
+                            hero.close_environment_overlay(cx);
+                        } else {
+                            hero.set_header_menu(None);
+                            cx.notify();
+                        }
                         cx.stop_propagation();
                         return;
                     }

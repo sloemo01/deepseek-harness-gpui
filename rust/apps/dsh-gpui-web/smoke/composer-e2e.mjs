@@ -737,6 +737,43 @@ smoke: try {
   await page.mouse.wheel(0, 640);
   if (!floating) await waitFor(() => JSON.parse(window.dshGpui.report()).transcriptScrollY < 0);
   const after = await report();
+  if (args["header-menu-motion"] === "true") {
+    const select = async index => {
+      const center = (await report()).headerMenuTriggers[index];
+      assert.ok(center);
+      await page.mouse.click(...center);
+    };
+    await select(0);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).headerMenuFrame[0] === "open");
+    await shot("conversation-menu-open");
+    await select(1);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).headerMenuFrame[0] === "views");
+    const views = await page.screenshot();
+    await shot("conversation-menu-replaced");
+    await page.evaluate(() => {
+      window.headerMenuSamples = new Promise((resolve, reject) => {
+        const samples = [];
+        const deadline = performance.now() + 2000;
+        function sample() {
+          const frame = JSON.parse(window.dshGpui.report()).headerMenuFrame;
+          samples.push(frame);
+          if (frame[0] === "closed") resolve(samples);
+          else if (performance.now() >= deadline) reject(new Error(JSON.stringify(samples)));
+          else requestAnimationFrame(sample);
+        }
+        requestAnimationFrame(sample);
+      });
+    });
+    await page.keyboard.press("Escape");
+    const samples = await page.evaluate(() => window.headerMenuSamples);
+    const exit = samples.filter(([phase]) => phase === "exit");
+    if (reducedMotion) assert.equal(exit.length, 0);
+    else assert.ok(exit.some(([, opacity]) => opacity > 0 && opacity < 1), JSON.stringify(samples));
+    assert.deepEqual(samples.at(-1), ["closed", 0]);
+    assert.ok(!(await page.screenshot()).equals(views), "dismissed menu must repaint");
+    await shot("conversation-menu-dismiss");
+    console.log(`Header menu replaced and dismissed (${reducedMotion ? "reduced motion" : "animated"})`);
+  }
   if (!question && !approval && !todos && !floating) {
     assert.equal(after.cards.hoverFooters, 0, "the latest plain reply keeps its footer visible");
   }
