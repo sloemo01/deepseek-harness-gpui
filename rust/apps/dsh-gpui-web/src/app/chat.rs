@@ -20,6 +20,7 @@ use gpui::{
     AnimationExt, AnyElement, App, ClickEvent, FontWeight, Hsla, IntoElement, ParentElement,
     SharedString, Styled, WeakEntity, Window, div, prelude::*, px,
 };
+use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
 use serde::Deserialize;
 
 use super::Hero;
@@ -103,6 +104,8 @@ pub(super) enum ChatLine {
     Presented {
         key: String,
         files: Vec<PresentedFile>,
+        /// Whether the fold past four cards is open.
+        all: bool,
     },
     /// Completed-turn summary ("Ran commands, read files, edited files").
     Summary {
@@ -453,8 +456,10 @@ pub(super) fn derive_lines(
             && group.end.is_some()
             && !activity.presented(turn).is_empty()
         {
+            let key = format!("{turn_key}:presented");
             lines.push(ChatLine::Presented {
-                key: format!("{turn_key}:presented"),
+                all: expanded.contains(&key),
+                key,
                 files: activity.presented(turn).to_vec(),
             });
         }
@@ -713,6 +718,7 @@ pub(super) fn render_line(
                                         .max_h(px(240.0))
                                         .overflow_hidden()
                                         .whitespace_normal()
+                                        .text_color(p.alias_label_secondary)
                                         .child(trigger.text.clone()),
                                 ),
                         )
@@ -748,8 +754,15 @@ pub(super) fn render_line(
                 .into_any_element();
             (16.0, body)
         }
-        ChatLine::Presented { key, files } => {
+        ChatLine::Presented { key, files, all } => {
+            const COLLAPSED_COUNT: usize = 4;
             let single = files.len() == 1;
+            let foldable = files.len() > COLLAPSED_COUNT;
+            let shown = if foldable && !*all {
+                &files[..COLLAPSED_COUNT]
+            } else {
+                &files[..]
+            };
             let card = |file: &PresentedFile, ix: usize| {
                 let name = file
                     .path
@@ -763,8 +776,10 @@ pub(super) fn render_line(
                     .unwrap_or_default();
                 let status = file
                     .description
-                    .clone()
-                    .filter(|text| !text.trim().is_empty())
+                    .as_deref()
+                    .map(|text| strip_trailing_parenthetical(text).to_owned())
+                    .filter(|text| !text.is_empty())
+                    .map(SharedString::from)
                     .unwrap_or_else(|| {
                         if extension.is_empty() {
                             cx.t("deliverables", "presented.file")
@@ -772,8 +787,12 @@ pub(super) fn render_line(
                             extension.into()
                         }
                     });
+                let hover_status = cx.t("deliverables", "presented.preview");
+                let path = file.path.to_string();
+                let open_hero = hero.clone();
                 div()
                     .id(SharedString::from(format!("{key}:{ix}")))
+                    .group(SharedString::from(format!("{key}:{ix}:card")))
                     .flex()
                     .items_center()
                     .gap(px(10.0))
@@ -786,8 +805,15 @@ pub(super) fn render_line(
                     .border(dsh_ui_prelude::components::hairline())
                     .border_color(p.alias_border_l1)
                     .bg(p.alias_card_fill)
+                    .cursor_pointer()
                     .hover(move |style| style.bg(p.alias_card_fill_hover))
                     .w_full()
+                    .on_click(move |_, window, cx| {
+                        let path = path.clone();
+                        let _ = open_hero.update(cx, |hero, cx| {
+                            hero.open_workspace_path(path, window, cx);
+                        });
+                    })
                     .child(
                         div()
                             .flex()
@@ -799,7 +825,7 @@ pub(super) fn render_line(
                             .border(dsh_ui_prelude::components::hairline())
                             .border_color(p.alias_border_l1)
                             .bg(p.alias_card_tile_fill)
-                            .child(icon("guide-files").size(20.0).color(p.alias_link)),
+                            .child(FileTypeIcon::path(file.path.to_string()).size(20.0).render(cx)),
                     )
                     .child(
                         div()
@@ -810,34 +836,107 @@ pub(super) fn render_line(
                             .gap(px(2.0))
                             .child(
                                 truncated(name)
-                                    .w_full()
                                     .text_size(px(13.0))
                                     .line_height(px(20.0))
                                     .font_weight(FontWeight::MEDIUM),
                             )
                             .child(
-                                truncated(status)
-                                    .w_full()
+                                div()
+                                    .relative()
+                                    .h(px(16.0))
                                     .text_size(px(10.0))
                                     .line_height(px(16.0))
-                                    .text_color(tertiary),
+                                    .text_color(tertiary)
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .inset_0()
+                                            .group_hover(
+                                                SharedString::from(format!("{key}:{ix}:card")),
+                                                |style| style.invisible(),
+                                            )
+                                            .child(truncated(status)),
+                                    )
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .inset_0()
+                                            .invisible()
+                                            .group_hover(
+                                                SharedString::from(format!("{key}:{ix}:card")),
+                                                |mut style| {
+                                                    style.visibility =
+                                                        Some(gpui::Visibility::Visible);
+                                                    style
+                                                },
+                                            )
+                                            .child(truncated(hover_status)),
+                                    ),
                             ),
                     )
             };
+            let toggle_key = key.clone();
+            let toggle_hero = hero.clone();
+            let toggle_label = if *all {
+                cx.t("deliverables", "presented.collapse")
+            } else {
+                cx.t_with(
+                    "deliverables",
+                    "presented.all",
+                    &[("count", &files.len().to_string())],
+                )
+            };
             let body = div()
                 .flex()
-                .flex_wrap()
-                .gap(px(10.0))
-                .children(files.iter().enumerate().map(|(ix, file)| {
+                .flex_col()
+                .gap(px(16.0))
+                .child(
                     div()
-                        .w(if single {
-                            gpui::relative(1.0)
-                        } else {
-                            gpui::relative(0.48)
-                        })
-                        .min_w_0()
-                        .child(card(file, ix))
-                }))
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(10.0))
+                        .children(shown.iter().enumerate().map(|(ix, file)| {
+                            div()
+                                .w(if single {
+                                    gpui::relative(1.0)
+                                } else {
+                                    gpui::relative(0.48)
+                                })
+                                .min_w_0()
+                                .child(card(file, ix))
+                        })),
+                )
+                .when(foldable, |column| {
+                    column.child(div().flex().justify_center().child(
+                        div()
+                            .id(SharedString::from(format!("{key}:toggle")))
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .px(px(11.0))
+                            .py(px(1.0))
+                            .rounded(px(radius::SM))
+                            .cursor_pointer()
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
+                            .text_color(tertiary)
+                            .hover(move |style| style.bg(hover))
+                            .on_click(move |_, _, cx| {
+                                let key = toggle_key.clone();
+                                let _ = toggle_hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
+                            })
+                            .child(toggle_label)
+                            .child(
+                                icon(if *all {
+                                    "chevron-up-outline"
+                                } else {
+                                    "chevron-down-outline"
+                                })
+                                .size(14.0)
+                                .color(tertiary),
+                            ),
+                    ))
+                })
                 .into_any_element();
             (4.0, body)
         }
@@ -1449,11 +1548,12 @@ pub(super) fn render_line(
                                 anchor.child(
                                     div()
                                         .absolute()
-                                        .bottom(px(ACTION_BUTTON + 8.0))
+                                        .top(px(-8.0))
                                         .left_0()
                                         .child(
                                             gpui::deferred(
                                                 gpui::anchored()
+                                                    .anchor(gpui::Corner::BottomLeft)
                                                     .snap_to_window_with_margin(px(12.0))
                                                     .child(usage_panel(
                                                         usage,
@@ -2119,6 +2219,20 @@ pub(super) fn model_chip(
 }
 
 /// Localized summary text of a lifecycle notice row.
+/// `cardDescription`: drops one trailing parenthetical from a declared description.
+fn strip_trailing_parenthetical(text: &str) -> &str {
+    let trimmed = text.trim_end();
+    for (open, close) in [('(', ')'), ('（', '）')] {
+        if let Some(inner) = trimmed.strip_suffix(close)
+            && let Some(at) = inner.rfind(open)
+            && !inner[at..].contains([')', '）'])
+        {
+            return inner[..at].trim();
+        }
+    }
+    trimmed.trim()
+}
+
 fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
     use activity::Notice;
     match notice {
@@ -2167,7 +2281,13 @@ fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
             }
         }
         Notice::JobStarted(label) => label.clone().into(),
-        Notice::JobSettled { status, label, .. } => format!("{status} · {label}").into(),
+        Notice::JobSettled { status, label, .. } => {
+            let status = match status.as_str() {
+                "completed" | "running" | "stopping" => cx.t("job", &format!("status.{status}")),
+                other => other.to_owned().into(),
+            };
+            format!("{status} · {label}").into()
+        }
     }
 }
 
@@ -2189,7 +2309,6 @@ fn exact_count(value: u64, cx: &App) -> String {
 /// Turn-usage details dialog (`TurnUsagePanel` over `stat-dialog.module.css`).
 fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
-    let label = |text: SharedString| div().text_color(p.alias_label_tertiary).child(text);
     let mut rows: Vec<(SharedString, String)> = Vec::new();
     if let Some(routes) = usage.routes() {
         rows.push((cx.t("chat", "message.turnUsage.model"), routes));
@@ -2261,18 +2380,33 @@ fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App)
                 .child(exact_count(usage.total, cx)),
         )
         .child(div().h(px(0.5)).mb(px(10.0)).bg(p.alias_border_l2))
-        .child(
+        .child({
+            let (names, values): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
             div()
                 .flex()
-                .flex_col()
-                .gap(px(6.0))
-                .children(rows.into_iter().map(|(name, value)| {
+                .gap(px(16.0))
+                .child(
                     div()
                         .flex()
-                        .gap(px(16.0))
-                        .child(div().w(px(76.0)).flex_none().child(label(name)))
-                        .child(div().flex_1().min_w_0().text_color(p.alias_label_tertiary).child(value))
-                })),
-        )
+                        .flex_col()
+                        .flex_none()
+                        .min_w(px(76.0))
+                        .gap(px(6.0))
+                        .text_color(p.alias_label_tertiary)
+                        .whitespace_nowrap()
+                        .children(names),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(6.0))
+                        .text_color(p.alias_label_tertiary)
+                        .whitespace_nowrap()
+                        .children(values),
+                )
+        })
         .into_any_element()
 }

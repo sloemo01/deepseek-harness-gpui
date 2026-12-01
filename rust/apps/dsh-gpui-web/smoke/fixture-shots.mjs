@@ -47,9 +47,16 @@ try {
     await page.goto(new URL("/gpui/?fixture=transcript", entry).href);
     await page.waitForTimeout(8_000);
     await page.screenshot({ path: join(out, `transcript-${scheme}.png`) });
+    await page.mouse.move(780, 400);
     await page.mouse.wheel(0, 2000);
     await page.waitForTimeout(800);
     await page.screenshot({ path: join(out, `transcript-${scheme}-bottom.png`) });
+    if (args.click) {
+      const [x, y] = args.click.split(",").map(Number);
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: join(out, `transcript-${scheme}-click.png`) });
+    }
     await context.close();
   }
 } finally {

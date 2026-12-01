@@ -63,7 +63,9 @@ fn snapshot(now: i64) -> Value {
         event(9, t(8), "deliverables/presented", json!({
             "turn": 1, "callId": "call-present", "files": [
                 {"path": "/work/report.pdf", "description": "Quarterly revenue report"},
-                {"path": "/work/data.csv"}]})),
+                {"path": "/work/data.csv"},
+                {"path": "/work/src/main.rs", "description": "Entry point (rust)"},
+                {"path": "/work/deck.pptx"}, {"path": "/work/logo.png"}]})),
         event(10, t(9), "assistant/message", json!({
             "turn": 1, "step": 2,
             "message": {"source": source, "content": [
