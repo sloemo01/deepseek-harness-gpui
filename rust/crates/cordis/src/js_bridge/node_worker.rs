@@ -1767,6 +1767,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Duplex, Readable } from 'node:stream';
+import { spawn as nodeSpawn } from 'node:child_process';
 
 const configEvalAnchor = __DSH_CONFIG_EVAL_ANCHOR_JSON__;
 
@@ -5414,6 +5415,98 @@ function getWorkerRootContext() {
   return root;
 }
 
+// ---------------------------------------------------------------------------
+// `subprocess` projection.
+//
+// Bridged plugins (the glob and grep tools) spawn commands through
+// `ctx.subprocess.spawn(spec)`. The worker runs the command with Node's
+// `child_process` and exposes the oracle handle surface for the stdio modes
+// they use: bounded collection keeping the output tail, raw pipes, inherit.
+// ---------------------------------------------------------------------------
+
+function subprocessScrubbedEnv(overrides) {
+  const base = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !/(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)/iu.test(name)) base[name] = value;
+  }
+  for (const [name, value] of Object.entries(overrides ?? {})) {
+    if (value === undefined) delete base[name];
+    else base[name] = value;
+  }
+  return base;
+}
+
+function collectOutput(stream, maxBytes) {
+  let retained = Buffer.alloc(0);
+  let total = 0;
+  stream.on('data', (chunk) => {
+    total += chunk.length;
+    retained = Buffer.concat([retained, chunk]);
+    if (retained.length > maxBytes) retained = retained.subarray(retained.length - maxBytes);
+  });
+  return {
+    readFrom(fromByte) {
+      const dropped = total - retained.length;
+      const lossy = fromByte < dropped;
+      const start = lossy ? 0 : fromByte - dropped;
+      return { text: retained.subarray(start).toString('utf8'), nextOffset: total, lossy };
+    },
+  };
+}
+
+function makeSubprocessProjection() {
+  return {
+    __bridgeProjection: 'subprocess',
+    async spawn(spec) {
+      const [program, ...argv] = spec.argv;
+      const mode = (value) => (value === 'pipe' ? 'pipe' : value === 'inherit' ? 'inherit' : 'pipe');
+      const stdin = spec.stdio.stdin === 'ignore' ? 'ignore' : 'pipe';
+      const child = nodeSpawn(program, argv, {
+        cwd: spec.cwd,
+        env: subprocessScrubbedEnv(spec.env),
+        stdio: [stdin, mode(spec.stdio.stdout), mode(spec.stdio.stderr)],
+      });
+      const collected = {};
+      for (const name of ['stdout', 'stderr']) {
+        const output = spec.stdio[name];
+        if (output !== null && typeof output === 'object' && child[name]) {
+          collected[name] = collectOutput(child[name], output.maxBytes);
+        }
+      }
+      if (typeof spec.stdio.stdin === 'object' && child.stdin) child.stdin.end(spec.stdio.stdin.data);
+      const exited = new Promise((resolve) => child.once('close', (exitCode, signal) => resolve({ exitCode, signal })));
+      const failed = new Promise((_resolve, reject) => child.once('error', reject));
+      const done = Promise.race([exited, failed]);
+      void done.catch(() => undefined);
+      let escalation;
+      const terminate = () => {
+        if (child.exitCode !== null || child.signalCode !== null) return;
+        child.kill('SIGTERM');
+        escalation ??= setTimeout(() => child.kill('SIGKILL'), spec.graceMs);
+        escalation.unref?.();
+      };
+      if (spec.signal) {
+        if (spec.signal.aborted) terminate();
+        else spec.signal.addEventListener('abort', terminate, { once: true });
+      }
+      void done.then(() => clearTimeout(escalation), () => clearTimeout(escalation));
+      return {
+        stdin: spec.stdio.stdin === 'pipe' ? child.stdin : undefined,
+        stdout: spec.stdio.stdout === 'pipe' ? child.stdout : undefined,
+        stderr: spec.stdio.stderr === 'pipe' ? child.stderr : undefined,
+        control: undefined,
+        collected,
+        done,
+        terminate,
+        async waitForExit() {
+          await done.catch(() => undefined);
+          return true;
+        },
+      };
+    },
+  };
+}
+
 function installBridgeProjections(scope, scopeServices) {
   const startupHost = scope?.services?.webStartup?.host;
   if (typeof startupHost === 'string' && startupHost.length > 0) {
@@ -5441,6 +5534,10 @@ function installBridgeProjections(scope, scopeServices) {
       },
     };
     serviceOwners.set('sandboxPolicy', 'bridge-projection');
+  }
+  if (names.includes('subprocess') && serviceRegistry.subprocess === undefined) {
+    serviceRegistry.subprocess = makeSubprocessProjection();
+    serviceOwners.set('subprocess', 'bridge-projection');
   }
   if (names.includes('tools') && serviceRegistry.tools === undefined) {
     serviceRegistry.tools = makeToolsProjection();
@@ -8513,6 +8610,24 @@ try {
   applySubagentSnapshot({ children: [{ childId: 'cap-kid', parentId: 'cap-root', rootId: 'cap-root' }], maxActive: 4 });
   if (!sameJson(makeSubagentsProjection().capacityOf(mirrorAgent('cap-root')), { running: 1, limit: 4 })) {
     throw new Error('subagent capacity must report running and limit');
+  }
+  const spawned = await makeSubprocessProjection().spawn({
+    argv: ['node', '-e', "process.stdout.write('x'.repeat(10)); process.exit(1)"], cwd: '/tmp', graceMs: 100,
+    stdio: { stdin: 'ignore', stdout: { maxBytes: 4 }, stderr: { maxBytes: 4 } },
+  });
+  const spawnOutcome = await spawned.done;
+  const tail = spawned.collected.stdout.readFrom(0);
+  if (spawnOutcome.exitCode !== 1 || tail.text !== 'xxxx' || !tail.lossy || tail.nextOffset !== 10) {
+    throw new Error('subprocess projection must collect the output tail and report the exit');
+  }
+  try {
+    await (await makeSubprocessProjection().spawn({
+      argv: ['/nonexistent/dsh-rg'], cwd: '/tmp', graceMs: 100,
+      stdio: { stdin: 'ignore', stdout: { maxBytes: 4 }, stderr: { maxBytes: 4 } },
+    })).done;
+    throw new Error('a missing executable must reject');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
   }
   console.log('worker-memory-assertions-passed');
   process.exit(0);
