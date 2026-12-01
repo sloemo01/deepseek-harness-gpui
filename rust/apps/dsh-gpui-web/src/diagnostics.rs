@@ -24,6 +24,8 @@ thread_local! {
     static VOICE_CONTROL_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static VOICE_SETUP_DETAILS_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static VOICE_SETTINGS_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 3]> = const { Cell::new([None; 3]) };
+    static PLUGINS_LAUNCHER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static VOICE_SWITCH_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ListState>> = const { RefCell::new(None) };
     static SETTINGS_EDITABLE: Cell<bool> = const { Cell::new(false) };
     static SETTINGS_OPEN: Cell<bool> = const { Cell::new(false) };
@@ -74,6 +76,14 @@ pub(crate) fn voice_settings_bounds(index: usize, bounds: gpui::Bounds<gpui::Pix
     let mut fields = VOICE_SETTINGS_BOUNDS.get();
     fields[index] = Some(bounds);
     VOICE_SETTINGS_BOUNDS.set(fields);
+}
+
+pub(crate) fn plugins_launcher_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    PLUGINS_LAUNCHER_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn voice_switch_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    VOICE_SWITCH_BOUNDS.set(Some(bounds));
 }
 
 pub(crate) fn mark_presets_loaded() {
@@ -401,7 +411,7 @@ pub(crate) fn report() -> String {
     .expect("writing to a String cannot fail");
     write!(
         json,
-        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{}}}",
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{}}}",
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
         serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
         DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes)),
@@ -413,6 +423,8 @@ pub(crate) fn report() -> String {
         serde_json::json!(center(VOICE_CONTROL_BOUNDS.get())),
         serde_json::json!(center(VOICE_SETUP_DETAILS_BOUNDS.get())),
         serde_json::json!(VOICE_SETTINGS_BOUNDS.get().map(center)),
+        serde_json::json!(center(PLUGINS_LAUNCHER_BOUNDS.get())),
+        serde_json::json!(center(VOICE_SWITCH_BOUNDS.get())),
     )
     .expect("writing to a String cannot fail");
     json

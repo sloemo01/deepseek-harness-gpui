@@ -155,7 +155,7 @@ impl Hero {
     pub(super) fn open_panel(&mut self, panel: Panel, window: &mut Window, cx: &mut Context<Self>) {
         if self.pages.active == Some(Panel::Plugins) && panel != Panel::Plugins {
             if let Some(page) = &self.pages.plugins {
-                page.update(cx, |page, _| page.clear_document());
+                page.update(cx, |page, _| page.leave_page());
             }
         }
         self.pages.nav_menu = false;
@@ -215,7 +215,7 @@ impl Hero {
         if let Some(panel) = self.pages.active.take() {
             if panel == Panel::Plugins {
                 if let Some(page) = &self.pages.plugins {
-                    page.update(cx, |page, _| page.clear_document());
+                    page.update(cx, |page, _| page.leave_page());
                 }
             }
             ACTIVE_PANEL.set(None);
@@ -325,6 +325,18 @@ impl Hero {
             .when(active, |row| row.bg(p.alias_interactive_bg_hover))
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .on_click(cx.listener(move |hero, _, window, cx| hero.open_panel(panel, window, cx)))
+            .when(panel == Panel::Plugins, |row| {
+                row.child(
+                    gpui::canvas(
+                        |_, _, _| (),
+                        |bounds, (), _, _| {
+                            crate::diagnostics::plugins_launcher_bounds(bounds);
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
+            })
             .child(
                 icon(panel.glyph())
                     .size(if wide { 16.0 } else { 18.0 })

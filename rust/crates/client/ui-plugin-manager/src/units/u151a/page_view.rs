@@ -92,6 +92,7 @@ pub struct SlotContent {
     pub bundle_activations: HashMap<String, Vec<AnyElement>>,
     pub settings_sections: HashMap<String, Vec<AnyElement>>,
     pub bundle_documents: HashMap<String, Vec<AnyElement>>,
+    pub package_switch_overlays: HashMap<String, AnyElement>,
 }
 
 /// Inputs normally assembled from the framework seats.
@@ -720,6 +721,7 @@ fn enable_switch(
     _locale: Locale,
     dispatch: Dispatch,
     cx: &App,
+    overlay: Option<AnyElement>,
 ) -> AnyElement {
     let enabled = !(busy
         || pkg.read_only_reason.is_some()
@@ -751,17 +753,22 @@ fn enable_switch(
                     ))
                 }),
         )
-        .child(switch(
-            ElementId::Name(SharedString::from(format!("enable-{}", pkg.name))),
-            pkg.enabled,
-            enabled,
-            PageGesture::Manager(ManagerAction::SetEnabled {
-                package: name,
-                enabled: !pkg.enabled,
-            }),
-            dispatch,
-            cx,
-        ))
+        .child(
+            div()
+                .relative()
+                .child(switch(
+                    ElementId::Name(SharedString::from(format!("enable-{}", pkg.name))),
+                    pkg.enabled,
+                    enabled,
+                    PageGesture::Manager(ManagerAction::SetEnabled {
+                        package: name,
+                        enabled: !pkg.enabled,
+                    }),
+                    dispatch,
+                    cx,
+                ))
+                .children(overlay),
+        )
         .into_any_element()
 }
 
@@ -858,6 +865,7 @@ fn package_card(
     in_more: bool,
     dispatch: Dispatch,
     cx: &App,
+    switch_overlay: Option<AnyElement>,
 ) -> AnyElement {
     let p = cx.theme().palette;
     let (title, description, beta) = display_package(pkg, |text| resolve_text(text, locale));
@@ -921,6 +929,7 @@ fn package_card(
                 locale,
                 dispatch.clone(),
                 cx,
+                switch_overlay,
             )),
             PageGesture::Navigate(View::Package {
                 name: pkg.name.clone(),
@@ -1532,6 +1541,7 @@ fn package_detail(
         locale,
         dispatch.clone(),
         cx,
+        None,
     ));
 
     let mut tags = Vec::new();
@@ -2705,6 +2715,7 @@ pub fn render_plugin_manager_page(
                         true,
                         dispatch.clone(),
                         cx,
+                        input.slots.package_switch_overlays.remove(&pkg.name),
                     )
                 })
                 .collect::<Vec<_>>();
@@ -2747,6 +2758,7 @@ pub fn render_plugin_manager_page(
                         false,
                         dispatch.clone(),
                         cx,
+                        input.slots.package_switch_overlays.remove(&pkg.name),
                     )
                 })
                 .collect::<Vec<_>>();
@@ -2763,6 +2775,7 @@ pub fn render_plugin_manager_page(
                         false,
                         dispatch.clone(),
                         cx,
+                        input.slots.package_switch_overlays.remove(&pkg.name),
                     )
                 })
                 .collect::<Vec<_>>();

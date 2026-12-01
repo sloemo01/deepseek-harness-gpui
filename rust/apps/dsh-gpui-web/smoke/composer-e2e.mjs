@@ -159,16 +159,6 @@ smoke: try {
     const value = JSON.parse(line);
     return value.type === "ready" ? value.baseURL : null;
   }, 15_000);
-  if (voiceDetail) {
-    const config = join(profile, "web-backend", "profile");
-    await mkdir(config, { recursive: true });
-    await writeFile(join(config, "package.json"), JSON.stringify({
-      name: "dsh-profile-web", private: true, dsh: { profile: { bundles: [
-        "@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app",
-        "@deepseek-ai/dsh-experimental-voice-input-bundle",
-      ] } },
-    }));
-  }
   const host = launch(args.host ?? "target/debug/dsh-web", [
     "--port", "0", "--dist", args.dist ?? "apps/web/dist",
   ], {
@@ -313,9 +303,13 @@ smoke: try {
       return tracks.length;
     });
     assert.equal(audioTracks, 1, "the app document can open the browser's fixture microphone");
-    await waitFor(() => JSON.parse(window.dshGpui.report()).voiceControlCenter !== null);
-    const [x, y] = (await report()).voiceControlCenter;
-    await page.mouse.click(x, y);
+    await page.mouse.click(...(await report()).pluginsLauncherCenter);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSwitchCenter !== null);
+    const applied = page.waitForResponse(response =>
+      new URL(response.url()).pathname === "/api/pluginManager/setBundleEnabled");
+    await page.mouse.click(...(await report()).voiceSwitchCenter);
+    const { result: change } = await (await applied).json();
+    assert.ok(change.ok, JSON.stringify(change.error));
     await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSetupDetailsCenter !== null);
     const preview = page.waitForResponse(response =>
       new URL(response.url()).pathname === "/api/plugin-manager/detail-file", { timeout: 60_000 });
