@@ -813,6 +813,15 @@ impl NativeSubagentService {
                 if record.settled.swap(true, Ordering::SeqCst) {
                     return;
                 }
+                if let Err(error) = service
+                    .persistence
+                    .flush_session(&record.agent.session())
+                    .await
+                {
+                    eprintln!(
+                        "[subagent] best-effort final session flush failed; the persisted state may be unavailable or stale on resume: {error}"
+                    );
+                }
                 if !record.completion_reported.swap(true, Ordering::SeqCst) {
                     service.report_completion(&record);
                 }
