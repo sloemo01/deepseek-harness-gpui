@@ -425,6 +425,8 @@ try {
     assert.equal(mutation.request().postDataJSON().payload.args.ops[0].value, "dark");
     assert.ok((await mutation.json()).result.ok);
     await waitFor(() => JSON.parse(window.dshGpui.report()).themePreference === "dark");
+    await settle();
+    await shot("settings-nav-dark");
     settingsSample = await report();
     await page.keyboard.press("Escape");
     await waitFor(() => !JSON.parse(window.dshGpui.report()).settingsOpen);
