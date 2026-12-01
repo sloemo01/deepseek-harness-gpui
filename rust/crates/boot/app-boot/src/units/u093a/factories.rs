@@ -1337,6 +1337,42 @@ impl NativeFactory for ToolExecutorNativeFactory {
 
 struct ToolsFactory([String; 1]);
 
+struct TodoToolFactory([String; 1]);
+
+impl NativeFactory for TodoToolFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        Ok(Arc::new(TodoToolPlugin(serde_json::from_value(config)?)))
+    }
+}
+
+struct TodoToolPlugin(dsh_todo_tool_todo::units::u026c::Config);
+
+#[async_trait]
+impl Plugin for TodoToolPlugin {
+    fn name(&self) -> &'static str {
+        "@deepseek-ai/dsh-tool-todo"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let tools = ctx
+            .get::<ToolRegistry>("tools")
+            .ok_or_else(|| anyhow!("tool-todo requires the tools service"))?;
+        let tool = dsh_todo_tool_todo::units::u026c::todo_tool_definition(self.0)
+            .map_err(|error| anyhow!(error.message))?;
+        let registration = tools
+            .register_in_context(ctx, Arc::new(tool))
+            .map_err(|error| anyhow!(error.message))?;
+        ctx.effect(move || async move {
+            drop(registration);
+        })?;
+        Ok(())
+    }
+}
+
 impl NativeFactory for ToolsFactory {
     fn required_services(&self) -> &[String] {
         &self.0
@@ -1714,6 +1750,10 @@ pub fn register_core_factories(registry: &mut Registry) {
     registry.register_default(
         "@deepseek-ai/dsh-tools",
         Arc::new(ToolsFactory(["systemPrompt".into()])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-tool-todo",
+        Arc::new(TodoToolFactory(["tools".into()])),
     );
     registry.register_default(
         "@deepseek-ai/dsh-tool-executor-native",

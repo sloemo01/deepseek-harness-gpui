@@ -2444,6 +2444,7 @@ dependencies = [
  "dsh-subprocess-subprocess",
  "dsh-subprocess-subprocess-local",
  "dsh-telemetry-otel",
+ "dsh-todo-tool-todo",
  "dsh-util-launch-environment",
  "dsh-vendor-include",
  "dsh-vendor-loader",
