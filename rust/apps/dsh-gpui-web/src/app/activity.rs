@@ -354,6 +354,8 @@ pub(super) struct Trigger {
     pub(super) compact: bool,
     pub(super) text: SharedString,
     pub(super) time: Option<i64>,
+    /// Sequence of the waking message, which also records a context step.
+    pub(super) seq: i64,
 }
 
 impl Trigger {
@@ -413,6 +415,7 @@ impl Trigger {
             compact,
             text: text.into(),
             time,
+            seq: 0,
         })
     }
 }
@@ -493,6 +496,8 @@ pub(super) struct Activity {
     turn_by_start_seq: HashMap<i64, u64>,
     /// Non-human message that began each turn.
     triggers: HashMap<u64, Trigger>,
+    /// Turns that carry a human message.
+    humans: std::collections::HashSet<u64>,
     usage: HashMap<u64, TurnUsage>,
     presented: HashMap<u64, Vec<PresentedFile>>,
     /// Sequence of the latest inherited `session/end-seed` marker.
@@ -627,6 +632,7 @@ impl Activity {
                         self.started_at.remove(&oldest);
                         self.turn_by_start_seq.retain(|_, turn| *turn != oldest);
                         self.triggers.remove(&oldest);
+                        self.humans.remove(&oldest);
                         self.usage.remove(&oldest);
                         self.presented.remove(&oldest);
                     }
@@ -711,15 +717,26 @@ impl Activity {
             "user/message" => {
                 let source = data.pointer("/source/kind").and_then(Value::as_str);
                 let time = event.get("time").and_then(Value::as_i64);
-                if let (Some(kind), Some(turn)) = (source, self.current)
-                    && let Some(trigger) = Trigger::from_message(kind, data, time)
+                let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
+                if matches!(source, Some("user" | "user-question-reply")) {
+                    if let Some(turn) = self.current {
+                        self.humans.insert(turn);
+                    }
+                    return;
+                }
+                let Some(source) = source else {
+                    return;
+                };
+                // A waking notice opens a turn no human message claims; it is
+                // only a trigger once the turn ends up without human input.
+                if let Some(turn) = self.current
+                    && let Some(mut trigger) = Trigger::from_message(source, data, time)
                     && !self.triggers.contains_key(&turn)
                 {
+                    trigger.seq = seq;
                     self.triggers.insert(turn, trigger);
-                } else if let Some(source) =
-                    source.filter(|source| !matches!(*source, "user" | "user-question-reply"))
-                    && let Some(steps) = self.steps_mut()
-                {
+                }
+                if let Some(steps) = self.steps_mut() {
                     steps.push(Step {
                         kind: StepKind::Context,
                         tool: None,
@@ -728,7 +745,7 @@ impl Activity {
                         call_id: None,
                         command: None,
                         produced: None,
-                        seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
+                        seq,
                         rank: 0,
                         notice: None,
                         parent: None,
@@ -1047,6 +1064,11 @@ impl Activity {
         paths
     }
 
+    /// A turn started and has not ended.
+    pub(super) fn is_running(&self) -> bool {
+        self.current.is_some()
+    }
+
     /// Sequence of the `turn/start` event of `turn`.
     pub(super) fn start_seq(&self, turn: u64) -> Option<i64> {
         self.turn_by_start_seq
@@ -1054,8 +1076,19 @@ impl Activity {
             .find_map(|(seq, started)| (*started == turn).then_some(*seq))
     }
 
+    /// Trigger of a turn no human message started.
     pub(super) fn trigger(&self, turn: u64) -> Option<&Trigger> {
-        self.triggers.get(&turn)
+        self.triggers
+            .get(&turn)
+            .filter(|_| !self.humans.contains(&turn))
+    }
+
+    /// Whether `step` is the context row of the turn's trigger card.
+    pub(super) fn is_trigger_step(&self, turn: u64, step: &Step) -> bool {
+        step.kind == StepKind::Context
+            && self
+                .trigger(turn)
+                .is_some_and(|trigger| trigger.seq == step.seq)
     }
 
     pub(super) fn usage(&self, turn: u64) -> Option<&TurnUsage> {

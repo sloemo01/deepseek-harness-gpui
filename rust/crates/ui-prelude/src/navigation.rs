@@ -884,6 +884,7 @@ fn row_element(
                 root.children(row.trailing.clone().map(|label| {
                     hide(
                         truncated(label)
+                            .flex_none()
                             .max_w(relative(0.4))
                             .text_size(px(10.0))
                             .line_height(px(16.0))

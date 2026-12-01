@@ -76,6 +76,8 @@ pub(super) enum ChatLine {
         key: String,
         text: SharedString,
         time: Option<i64>,
+        /// A later user message exists: the actions reveal on hover only.
+        earlier: bool,
     },
     Disclosure {
         key: String,
@@ -268,6 +270,9 @@ pub(super) fn derive_lines(
                 .iter()
                 .enumerate()
                 .filter(|(_, step)| prefs.shows(step))
+                .filter(|(_, step)| {
+                    !group.turn.is_some_and(|turn| activity.is_trigger_step(turn, step))
+                })
                 .map(|(ordinal, step)| {
                     let key = format!("{turn_key}:step:{ordinal}");
                     ChatLine::Step {
@@ -305,6 +310,7 @@ pub(super) fn derive_lines(
                 key: user.key.clone(),
                 text: shared(&user.key, text),
                 time: user.time,
+                earlier: false,
             });
         }
         if let Some(turn) = group.turn
@@ -332,7 +338,13 @@ pub(super) fn derive_lines(
             });
             if open {
                 interleaved = true;
-                let shown: Vec<&Step> = steps.iter().filter(|step| prefs.shows(step)).collect();
+                let shown: Vec<&Step> = steps
+                    .iter()
+                    .filter(|step| prefs.shows(step))
+                    .filter(|step| {
+                        !group.turn.is_some_and(|turn| activity.is_trigger_step(turn, step))
+                    })
+                    .collect();
                 let mut events: Vec<(i64, u8, Option<&TranscriptRow>, Option<&Step>)> = shown
                     .iter()
                     .map(|step| (step.seq, step.rank, None, Some(*step)))
@@ -402,7 +414,7 @@ pub(super) fn derive_lines(
                 }
                 flush(&mut members, &mut lines);
             }
-        } else if running && ix == last && group.user.is_some() {
+        } else if running && ix == last && (group.user.is_some() || group.turn.is_some()) {
             lines.extend(step_lines(&turn_key));
             if group.replies.is_empty()
                 && let Some(turn) = group.turn
@@ -508,6 +520,14 @@ pub(super) fn derive_lines(
             key: "inherited-history".to_owned(),
         });
     }
+    let last_user = lines
+        .iter()
+        .rposition(|line| matches!(line, ChatLine::User { .. }));
+    for (ix, line) in lines.iter_mut().enumerate() {
+        if let ChatLine::User { earlier, .. } = line {
+            *earlier = Some(ix) != last_user;
+        }
+    }
     *texts = kept;
     lines
 }
@@ -596,9 +616,17 @@ pub(super) fn render_line(
     // Oracle `.userStack`: min(chat width * 0.702, 82% of the row).
     let stack_max = (content_width * 0.702).min(row * 0.82);
     let (top, body): (f32, AnyElement) = match line {
-        ChatLine::User { key, text, time } => {
+        ChatLine::User {
+            key,
+            text,
+            time,
+            earlier,
+        } => {
             let copy = text.clone();
+            let group = SharedString::from(format!("{key}:user"));
+            let reveal_group = group.clone();
             let body = div()
+                .group(group)
                 .flex()
                 .flex_col()
                 .items_end()
@@ -624,6 +652,12 @@ pub(super) fn render_line(
                         .items_center()
                         .gap(px(8.0))
                         .mt(px(6.0))
+                        .when(*earlier, |row| {
+                            row.invisible().group_hover(reveal_group, |mut style| {
+                                style.visibility = Some(gpui::Visibility::Visible);
+                                style
+                            })
+                        })
                         .when_some(clock(*time), |row, time| {
                             row.child(
                                 div()
@@ -1431,15 +1465,22 @@ pub(super) fn render_line(
                         .border(dsh_ui_prelude::components::hairline())
                         .border_color(p.alias_border_l1)
                         .child(
-                            dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(first)
-                                .size(20.0)
-                                .render(cx),
+                            if single {
+                                dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(first)
+                            } else {
+                                dsh_client_ui_primitives::units::u129a::FileTypeIcon::kind(
+                                    dsh_client_ui_primitives::units::u129a::FileType::Code,
+                                )
+                            }
+                            .size(20.0)
+                            .render(cx),
                         ),
                 )
                 .child(
                     div()
                         .flex()
                         .flex_col()
+                        .flex_1()
                         .min_w_0()
                         .child(
                             truncated(title)
