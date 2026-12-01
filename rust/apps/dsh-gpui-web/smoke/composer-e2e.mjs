@@ -582,6 +582,24 @@ smoke: try {
     assert.ok(preview, "the fetched diff must paint a preview");
     assert.ok(Math.abs(preview[0] - center[0]) <= 1, "the preview is centered on the card, not on the pointer's offset");
     await shot("edited-file-inline-diff");
+    if (args["reopen-edited-file"] === "true") {
+      await page.keyboard.press(`${primary}+Alt+n`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes === 0);
+      await page.keyboard.press(`${primary}+Alt+k`);
+      await page.keyboard.insertText(expectedPrompt);
+      await waitFor(id => JSON.parse(window.dshGpui.report()).firstSearchHit?.[0] === id, sessionId);
+      const summary = page.waitForResponse(response => new URL(response.url()).pathname === "/api/workspaceChanges/summary"
+        && response.request().postDataJSON().payload.args.sessionId === sessionId);
+      await page.mouse.click(...(await report()).firstSearchHit[1]);
+      const reopened = (await (await summary).json()).result;
+      assert.ok(reopened.ok && reopened.value?.files.length > 0, JSON.stringify(reopened.error));
+      await waitFor(expected => {
+        const { assistantBytes, changesCardCenter } = JSON.parse(window.dshGpui.report());
+        return assistantBytes === expected && changesCardCenter !== null;
+      }, Buffer.byteLength(successText));
+      await shot("edited-file-reopened");
+      console.log("Edited-file session and change card reopen from the host snapshot");
+    }
     console.log(JSON.stringify({ editedFile: true, colorScheme, ...(await report()) }));
     assert.deepEqual(errors, [], "browser errors");
     break smoke;
