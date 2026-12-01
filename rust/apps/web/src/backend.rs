@@ -3326,10 +3326,16 @@ impl BrowserBackend {
         let (session_events, _) = broadcast::channel(1024);
         let (control_events, _) = broadcast::channel(256);
         let account = AccountBackend::open(state_root).await?;
-        let projections = SessionProjectionRuntime::new();
-        projections
-            .register_ready_units()
-            .map_err(|error| format!("projection unit registration failed: {error}"))?;
+        let projections = if let Some((profile, _)) = &profile {
+            profile.get::<SessionProjectionRuntime>("sessionProjectionRuntime")
+                .ok_or("web profile has no sessionProjectionRuntime service")?
+        } else {
+            let projections = SessionProjectionRuntime::new();
+            projections
+                .register_ready_units()
+                .map_err(|error| format!("projection unit registration failed: {error}"))?;
+            projections
+        };
         projections
             .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
             .map_err(|error| format!("continuation projection registration failed: {error}"))?;

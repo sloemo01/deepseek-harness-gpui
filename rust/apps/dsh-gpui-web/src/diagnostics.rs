@@ -30,6 +30,7 @@ thread_local! {
     static FLOAT_MENU_ROW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static DOCK_DIVIDER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static PAIRING_DENY_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static PLAN_REVIEW_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
     static DOCK_SLIDE: Cell<(f32, bool)> = const { Cell::new((0.0, false)) };
     static SIDEBAR_SLIDE: Cell<(f32, bool, f32)> = const { Cell::new((0.0, true, 1.0)) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
@@ -174,6 +175,16 @@ pub(crate) fn clear_pairing_deny_bounds() {
     PAIRING_DENY_BOUNDS.set(None);
 }
 
+pub(crate) fn clear_plan_review_bounds() {
+    PLAN_REVIEW_BOUNDS.set([None; 2]);
+}
+
+pub(crate) fn plan_review_bounds(approve: bool, bounds: gpui::Bounds<gpui::Pixels>) {
+    let mut actions = PLAN_REVIEW_BOUNDS.get();
+    actions[usize::from(approve)] = Some(bounds);
+    PLAN_REVIEW_BOUNDS.set(actions);
+}
+
 pub(crate) fn set_dock_slide(width: f32, sliding: bool) {
     DOCK_SLIDE.set((width, sliding));
 }
@@ -244,6 +255,9 @@ pub(crate) fn report() -> String {
         }),
     )
     .expect("writing to a String cannot fail");
+    json.pop();
+    write!(json, ",\"planReviewCenters\":{}}}", serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)))
+        .expect("writing to a String cannot fail");
     json
 }
 

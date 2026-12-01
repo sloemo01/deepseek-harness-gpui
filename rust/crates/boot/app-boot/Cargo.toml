@@ -18,6 +18,7 @@ dsh-api-gateway = { path = "../../api/gateway" }
 dsh-api-remote-access = { path = "../../api/remote-access" }
 dsh-api-remotes = { path = "../../api/remotes" }
 dsh-api-session-controller = { path = "../../api/session-controller" }
+dsh-plan-plan-mode = { path = "../../plan/plan-mode" }
 dsh-session-session-log-deepseek = { path = "../../session/session-log-deepseek" }
 dsh-compaction-command-compact = { path = "../../compaction/command-compact" }
 dsh-compaction-compaction-basic = { path = "../../compaction/compaction-basic" }
