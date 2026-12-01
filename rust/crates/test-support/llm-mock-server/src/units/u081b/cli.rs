@@ -44,6 +44,7 @@ Response:
   --request-id <id>
   --tool-name <name>
   --tool-arguments <json>
+  --run-code-calls <count>   Sequential tools.bash sub-calls in run_code_success (default 3)
 
 Other:
   --help
@@ -223,6 +224,7 @@ const STRING_OPTIONS: &[&str] = &[
     "request-id",
     "tool-name",
     "tool-arguments",
+    "run-code-calls",
 ];
 
 const BOOLEAN_OPTIONS: &[&str] = &["repeat-last", "help"];
@@ -357,6 +359,10 @@ pub fn parse_mock_llm_cli_args(argv: &[String]) -> Result<MockLlmCliParseResult,
     let request_id = get("request-id");
     let tool_name = get("tool-name");
     let tool_arguments = get("tool-arguments");
+    let run_code_calls = match get("run-code-calls") {
+        None => None,
+        Some(value) => Some(bounded_integer_value("--run-code-calls", &value, 1, 64)? as usize),
+    };
 
     let sequence_raw = match get("sequence") {
         None => return Err("dsh-llm-mock-server: --sequence is required".into()),
@@ -424,6 +430,7 @@ pub fn parse_mock_llm_cli_args(argv: &[String]) -> Result<MockLlmCliParseResult,
         request_id,
         tool_name,
         tool_arguments,
+        run_code_calls,
         ..Default::default()
     };
 
@@ -784,6 +791,15 @@ mod tests {
                 "argv {argv:?}: error {error:?} should contain {expected:?}"
             );
         }
+    }
+
+    #[test]
+    fn run_code_calls_option_is_bounded() {
+        let parsed = parse(&["--sequence", "run_code_success,success", "--run-code-calls", "5"]).unwrap();
+        let MockLlmCliParseResult::Run(config) = parsed else { panic!("run config") };
+        assert_eq!(config.server.run_code_calls, Some(5));
+        assert!(parse(&["--sequence", "run_code_success", "--run-code-calls", "0"]).is_err());
+        assert!(parse(&["--sequence", "run_code_success", "--run-code-calls", "65"]).is_err());
     }
 
     #[test]
