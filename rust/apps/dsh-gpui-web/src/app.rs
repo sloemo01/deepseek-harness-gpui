@@ -38,6 +38,7 @@ mod chat;
 mod composer;
 mod dock;
 mod feedback;
+mod fixture;
 mod fish;
 mod header_menus;
 mod highlight;
@@ -349,6 +350,9 @@ impl Hero {
             }
         };
         cx.defer_in(window, |this, window, cx| this.refresh_sessions(window, cx));
+        if fixture::requested() {
+            cx.defer_in(window, |this, window, cx| this.load_fixture(window, cx));
+        }
         let directory = Self::directory_dialog(window, cx);
         let shell_keys = Self::shell_keys(window, cx);
         let account = account::Account::new(cx);
