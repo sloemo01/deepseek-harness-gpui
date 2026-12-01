@@ -165,6 +165,7 @@ struct Hero {
     trigger: trigger::Trigger,
     directory: Entity<dsh_client_ui_directory_picker_browse::units::u145b::DirectoryDialog>,
     adding_workspace: bool,
+    workspace_search: Entity<dsh_client_ui_primitives::units::u146c::TextInput>,
     /// Open Trajectory tab state; `None` shows the Chat tab.
     trajectory: Option<trajectory::Trajectory>,
     header_menu: Option<header_menus::HeaderMenu>,
@@ -336,6 +337,12 @@ impl Hero {
         })
         .detach();
         cx.defer_in(window, |this, _, cx| this.refresh_account(cx));
+        let workspace_search = cx.new(|cx| {
+            let mut input = dsh_client_ui_primitives::units::u146c::TextInput::new("", 13.0, window, cx);
+            input.placeholder = cx.t(ns::WORKSPACE, "picker.search").to_string();
+            input
+        });
+        cx.observe(&workspace_search, |_, _, cx| cx.notify()).detach();
         let shortcuts = Self::new_shortcuts(window, cx);
         let voice = Self::new_voice(window, cx);
         Self {
@@ -362,6 +369,7 @@ impl Hero {
             trigger: trigger::Trigger::new(cx),
             directory,
             adding_workspace: false,
+            workspace_search,
             trajectory: None,
             header_menu: None,
             pages: pages::Pages::default(),
@@ -546,17 +554,30 @@ impl Hero {
         let palette = cx.theme().palette;
         let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
         let close = cx.weak_entity();
+        let needle = self.workspace_search.read(cx).value().to_lowercase();
+        let rows: Vec<_> = self
+            .workspaces
+            .iter()
+            .filter(|row| {
+                needle.is_empty()
+                    || row
+                        .display_title(&localized_default)
+                        .to_lowercase()
+                        .contains(&needle)
+            })
+            .collect();
+        let add_owner = cx.weak_entity();
         div()
             .id("hero-workspaces")
             .absolute()
-            .top(px(30.0))
+            .top(px(31.0))
             .left(px(20.0))
             .occlude()
-            .max_h(px(220.0))
-            .max_w(px(360.0))
-            .overflow_y_scroll()
+            .w(px(256.0))
+            .flex()
+            .flex_col()
             .p(px(4.0))
-            .rounded(px(8.0))
+            .rounded(px(radius::MD))
             .border_1()
             .border_color(palette.alias_border_l2)
             .bg(palette.alias_bg_layer_2)
@@ -568,27 +589,103 @@ impl Hero {
                     cx.notify();
                 });
             })
-            .children(self.workspaces.iter().map(|row| {
-                let owner = cx.weak_entity();
-                let id = row.workspace_id.clone();
+            .child(
                 div()
-                    .id(SharedString::from(id.clone()))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .h(px(37.0))
                     .px(px(8.0))
-                    .py(px(4.0))
-                    .rounded(px(6.0))
+                    .text_size(px(13.0))
+                    .child(
+                        dsh_ui_prelude::icons::icon("search-outline")
+                            .size(14.0)
+                            .color(palette.alias_label_secondary),
+                    )
+                    .child(
+                        div().flex_1().min_w_0().child(
+                            dsh_client_ui_primitives::units::u146c::TextInputElement(
+                                self.workspace_search.clone(),
+                            ),
+                        ),
+                    ),
+            )
+            .child(div().h(px(1.0)).mx(px(4.0)).my(px(2.0)).bg(palette.alias_border_l2))
+            .child(
+                div()
+                    .id("hero-workspaces-list")
+                    .flex()
+                    .flex_col()
+                    .max_h(px(206.0))
+                    .overflow_y_scroll()
+                    .children(rows.into_iter().map(|row| {
+                        let owner = cx.weak_entity();
+                        let id = row.workspace_id.clone();
+                        let current = self.selected_workspace.as_ref() == Some(&id);
+                        div()
+                            .id(SharedString::from(id.clone()))
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(px(8.0))
+                            .h(px(34.0))
+                            .px(px(8.0))
+                            .rounded(px(radius::SM))
+                            .cursor_pointer()
+                            .text_size(px(13.0))
+                            .hover(move |style| style.bg(palette.alias_interactive_bg_hover))
+                            .on_click(move |_, window, cx| {
+                                let _ = owner.update(cx, |this, cx| {
+                                    this.select_workspace(Some(id.clone()), window, cx);
+                                });
+                            })
+                            .child(
+                                dsh_ui_prelude::icons::icon("folder-close")
+                                    .size(14.0)
+                                    .color(palette.alias_label_secondary),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .child(row.display_title(&localized_default)),
+                            )
+                            .when(current, |item| {
+                                item.child(
+                                    dsh_ui_prelude::icons::icon("check-outline")
+                                        .size(14.0)
+                                        .color(palette.alias_label_primary),
+                                )
+                            })
+                    })),
+            )
+            .child(div().h(px(1.0)).mx(px(4.0)).my(px(2.0)).bg(palette.alias_border_l2))
+            .child(
+                div()
+                    .id("hero-workspaces-add")
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .h(px(34.0))
+                    .px(px(8.0))
+                    .rounded(px(radius::SM))
                     .cursor_pointer()
                     .text_size(px(13.0))
                     .hover(move |style| style.bg(palette.alias_interactive_bg_hover))
-                    .when(self.selected_workspace.as_ref() == Some(&id), |row| {
-                        row.bg(palette.alias_interactive_bg_hover)
-                    })
                     .on_click(move |_, window, cx| {
-                        let _ = owner.update(cx, |this, cx| {
-                            this.select_workspace(Some(id.clone()), window, cx);
+                        let _ = add_owner.update(cx, |this, cx| {
+                            this.workspace_open = false;
+                            this.open_add_workspace(window, cx);
                         });
                     })
-                    .child(row.display_title(&localized_default))
-            }))
+                    .child(
+                        dsh_ui_prelude::icons::icon("plus-outline")
+                            .size(14.0)
+                            .color(palette.alias_label_secondary),
+                    )
+                    .child(cx.t(ns::WORKSPACE, "menu.addWorkspace")),
+            )
     }
 
     fn host_failed(&mut self, error: String, cx: &mut Context<Self>) {
@@ -698,6 +795,7 @@ impl Render for Hero {
             .children(self.rename_dialog(cx))
             .children(self.view_menu(cx))
             .children(self.workspace_row_menu(cx))
+            .children(self.floating_panel(cx))
             .children(self.add_workspace_dialog(cx))
             .children(self.header_popover(window, cx))
             .children(self.feedback_dialog(window, cx))
@@ -750,11 +848,13 @@ impl Hero {
         let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
         let label = workspace.map(|row| row.display_title(&localized_default));
         let toggle = cx.weak_entity();
-        let dispatch = Rc::new(move |_, _: &mut Window, cx: &mut App| {
+        let search_focus = self.workspace_search.read(cx).focus.clone();
+        let dispatch = Rc::new(move |_, window: &mut Window, cx: &mut App| {
             let _ = toggle.update(cx, |this, cx| {
                 this.workspace_open = !this.workspace_open && !this.workspaces.is_empty();
                 cx.notify();
             });
+            window.focus(&search_focus);
         }) as dsh_client_ui_conversation::units::u117c::hero::HeroDispatch;
         let workspace_chip = render_workspace_chip(
             label.as_deref(),
