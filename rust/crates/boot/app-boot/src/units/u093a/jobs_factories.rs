@@ -63,6 +63,9 @@ pub struct JobsService {
     registry: LocalJobRegistry,
     agents: Option<Arc<LiveAgentRegistry>>,
     services: Option<WeakServices>,
+    /// Set by `bind_agents`; guards the one-time lifecycle subscription.
+    bound: AtomicBool,
+    me: std::sync::OnceLock<Weak<Self>>,
     owners: Mutex<HashMap<String, JobOwner>>,
     inbox_claimed_observers: Arc<Mutex<HashMap<u64, Arc<InboxClaimedObserver>>>>,
 }
@@ -88,6 +91,8 @@ impl JobsService {
             )?,
             agents,
             services,
+            bound: AtomicBool::new(false),
+            me: std::sync::OnceLock::new(),
             owners: Mutex::new(HashMap::new()),
             inbox_claimed_observers: Arc::new(Mutex::new(HashMap::new())),
         })
@@ -120,8 +125,24 @@ impl JobsService {
         }
     }
 
+    /// The live-agent registry, resolved at call time like the oracle's
+    /// `ctx.get('agents')` so plugin application order does not matter.
+    fn live_agents(&self) -> Option<Arc<LiveAgentRegistry>> {
+        self.agents.clone().or_else(|| {
+            self.services
+                .as_ref()
+                .and_then(|services| services.get::<LiveAgentRegistry>("agents"))
+        })
+    }
+
     fn bind_agents(self: &Arc<Self>) {
-        let Some(agents) = &self.agents else { return };
+        let _ = self.me.set(Arc::downgrade(self));
+        let Some(agents) = self.live_agents() else {
+            return;
+        };
+        if self.bound.swap(true, Ordering::SeqCst) {
+            return;
+        }
         let weak: Weak<Self> = Arc::downgrade(self);
         agents.observe_lifecycle(move |agent, edge| {
             let Some(service) = weak.upgrade() else {
@@ -226,7 +247,12 @@ impl JobsService {
     }
 
     pub fn start(&self, spec: JobSpec) -> std::result::Result<JobId, jobs_local::JobError> {
-        if let (Some(owner), Some(agents)) = (&spec.owner, &self.agents)
+        if !self.bound.load(Ordering::SeqCst)
+            && let Some(me) = self.me.get().and_then(Weak::upgrade)
+        {
+            me.bind_agents();
+        }
+        if let (Some(owner), Some(agents)) = (&spec.owner, self.live_agents())
             && let Some(agent) = agents.get(&CoreSessionId::from(owner.as_str()))
         {
             self.register_agent(&agent);
@@ -939,6 +965,58 @@ mod tests {
             .unwrap();
         agent.claim_inbox(InboxTarget::NextTurn, 2).unwrap();
         assert_eq!(exact_hits.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn owner_resolves_agents_provided_after_the_jobs_service_applied() {
+        use dsh_core::session_header::SessionHeader;
+        use dsh_core_agent::units::u031b::AgentOptions;
+        use dsh_cordis::Runtime;
+
+        struct Capture(Mutex<Option<Context>>);
+
+        #[async_trait]
+        impl Plugin for Capture {
+            fn name(&self) -> &'static str {
+                "capture"
+            }
+            async fn apply(&self, ctx: &Context) -> Result<()> {
+                *self.0.lock().unwrap() = Some(ctx.clone());
+                Ok(())
+            }
+        }
+
+        let mut runtime = Runtime::new();
+        let capture = Capture(Mutex::new(None));
+        runtime.mount(&capture).await.unwrap();
+        let ctx = capture.0.lock().unwrap().clone().unwrap();
+        // The jobs service applies while no `agents` service exists yet.
+        let service = Arc::new(
+            JobsService::new(Default::default(), None, Some(ctx.weak_services())).unwrap(),
+        );
+        service.bind_agents();
+        let agents = LiveAgentRegistry::new();
+        ctx.provide("agents", Arc::new(agents.clone())).unwrap();
+        let session = dsh_core_session::units::u023a::LiveSession::new(
+            SessionHeader::new(CoreSessionId::from("agent-late"), 1),
+            vec![],
+        )
+        .unwrap();
+        agents.activate(session, AgentOptions::default()).unwrap();
+        let _controller = service.registry.attach_controller(None, "tool-jobs");
+        let mut spec = JobSpec::new("test", "owned job", |_handle| {
+            Ok(JobHooks::new(|_reason| Ok(()), async {
+                Ok(jobs_local::JobOutcome {
+                    status: jobs_local::JobOutcomeStatus::Completed,
+                    detail: None,
+                    exit_code: Some(0.0),
+                    result: None,
+                })
+            }))
+        });
+        spec.owner = Some(SessionId::from("agent-late"));
+        service.start(spec).expect("late agent registry owns the job");
+        runtime.shutdown().await;
     }
 
     #[tokio::test]
