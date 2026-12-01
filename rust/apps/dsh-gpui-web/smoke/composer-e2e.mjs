@@ -1351,6 +1351,26 @@ smoke: try {
   }
   assert.deepEqual(errors, []);
   if (args.screenshot) await page.screenshot({ path: args.screenshot });
+  if (args["footer-branch"] === "true") {
+    const { sessionId } = (await prompt).postDataJSON().payload.args.request;
+    const exported = await exportLog(sessionId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    const end = exported.result.value.events.findLast(event => event.type === "turn/end");
+    assert.ok(end);
+    const canvas = await page.locator("#dsh-gpui").boundingBox();
+    assert.ok(canvas);
+    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    for (let step = 0; step < 4; step++) {
+      await page.mouse.wheel(0, 100000);
+      await settle();
+    }
+    const [seq, center] = (await report()).branchButton;
+    assert.equal(seq, end.seq);
+    const fork = page.waitForRequest(r => new URL(r.url()).pathname === "/api/session/fork");
+    await page.mouse.click(...center);
+    assert.deepEqual((await fork).postDataJSON().payload.args.request, { sessionId, atSeq: end.seq });
+    console.log("Footer branch dispatches at the completed turn boundary");
+  }
   console.log(JSON.stringify({
     before,
     streaming,

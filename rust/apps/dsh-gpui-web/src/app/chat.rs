@@ -191,6 +191,7 @@ struct Group<'a> {
     replies: Vec<&'a TranscriptRow>,
     errors: Vec<(&'a str, SharedString)>,
     end: Option<&'a TranscriptRow>,
+    finished: Option<&'a TranscriptRow>,
 }
 
 /// Fold projection rows into oracle turn order: the user bubble, then (once
@@ -258,6 +259,9 @@ pub(super) fn derive_lines(
                     }),
                     _ => pending_turn = started,
                 }
+            }
+            (TranscriptRowKind::Notice, TranscriptRowContent::TurnFinished) => {
+                groups.last_mut().expect("one group exists").finished = Some(row);
             }
             _ => {}
         }
@@ -553,7 +557,7 @@ pub(super) fn derive_lines(
                 reply_keys,
                 total_tokens: total,
                 time: end.time,
-                seq: end.seq,
+                seq: group.finished.and_then(|finished| finished.seq),
                 feedback: feedback.get(&end.key).copied(),
                 usage: usage.cloned(),
                 usage_open: expanded.contains(&format!("{}:usage", end.key)),
@@ -2007,13 +2011,31 @@ pub(super) fn render_line(
                     action_button(
                         format!("{key}-branch").into(),
                         "branch-outline",
-                        tertiary,
-                        hover,
+                        Hsla::from(tertiary).alpha(if fork_seq.is_some() { 1.0 } else { 0.4 }),
+                        if fork_seq.is_some() {
+                            Hsla::from(hover)
+                        } else {
+                            gpui::transparent_black()
+                        },
                     )
-                    .on_click(move |_, window, cx| {
-                        let _ = hero.update(cx, |hero, cx| {
-                            hero.fork_session(fork_seq, window, cx);
-                        });
+                    .when_some(fork_seq, |button, fork_seq| {
+                        button
+                            .relative()
+                            .child(
+                                gpui::canvas(
+                                    |bounds, _, _| bounds,
+                                    move |_, bounds, _, _| {
+                                        crate::diagnostics::branch_button_bounds(fork_seq, bounds);
+                                    },
+                                )
+                                .absolute()
+                                .inset_0(),
+                            )
+                            .on_click(move |_, window, cx| {
+                                let _ = hero.update(cx, |hero, cx| {
+                                    hero.fork_session(Some(fork_seq), window, cx);
+                                });
+                            })
                     }),
                 )
                 .children(turn_usage.as_ref().map(|_| {

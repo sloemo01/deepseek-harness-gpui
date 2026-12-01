@@ -32,6 +32,7 @@ thread_local! {
     static PREVIEW_BYTES: Cell<usize> = const { Cell::new(0) };
     static PRESENTED_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static CHANGES_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static BRANCH_BUTTON_BOUNDS: Cell<Option<(i64, gpui::Bounds<gpui::Pixels>)>> = const { Cell::new(None) };
     static FLOAT_MENU_ROW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static DOCK_DIVIDER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static DOCK_TAB_CENTERS: RefCell<[Vec<Option<[f32; 2]>>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) };
@@ -218,6 +219,10 @@ pub(crate) fn changes_card_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
     CHANGES_CARD_BOUNDS.set(Some(bounds));
 }
 
+pub(crate) fn branch_button_bounds(seq: i64, bounds: gpui::Bounds<gpui::Pixels>) {
+    BRANCH_BUTTON_BOUNDS.set(Some((seq, bounds)));
+}
+
 pub(crate) fn dock_tab_bounds(pane: usize, tab: usize, bounds: gpui::Bounds<gpui::Pixels>) {
     DOCK_TAB_WIDTHS.with_borrow_mut(|panes| {
         let tabs = &mut panes[pane];
@@ -345,8 +350,13 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"changesCardCenter\":{}",
-        serde_json::json!(center(CHANGES_CARD_BOUNDS.get()))
+        ",\"changesCardCenter\":{},\"branchButton\":{}",
+        serde_json::json!(center(CHANGES_CARD_BOUNDS.get())),
+        serde_json::json!(
+            BRANCH_BUTTON_BOUNDS
+                .get()
+                .map(|(seq, bounds)| (seq, center(Some(bounds))))
+        ),
     )
     .expect("writing to a String cannot fail");
     write!(
