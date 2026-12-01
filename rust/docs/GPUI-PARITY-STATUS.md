@@ -56,6 +56,41 @@ Integration branch: `gpui-rust-rewrite`.
 - **Voice detail:** GPUI uses the TypeScript document padding, divider thickness, and viewport-relative scroll cap. Image-only paragraphs do not add a blank text line or paragraph margins. The input device, recognition service, and language dropdowns precede the location note and preparation cards. The preparation card uses a dropdown for the model source. Chrome exercises the detail route and changes the recognition language using the keyboard.
 - **Remaining Phase 8 verification:** Not all chat, card, activity-row, and footer states have been compared in both themes. Matched applicant-page captures and physical microphone recording remain open.
 
+## Side-by-side development
+
+Use Node ^24.22.3 or >=26.13.1, pnpm, the Rust WASM target, and the `wasm-bindgen` CLI version in `rust/Cargo.lock`. From the checkout root, install and build the TypeScript artifacts. Use separate development profiles so neither host writes to the other host's session database.
+
+```sh
+pnpm install
+pnpm run build:artifacts
+cd rust
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+export CARGO_INCREMENTAL=0
+cargo run -p dsh-gpui-web --bin dsh-gpui-web-build -- --profile dev
+cargo build -p dsh-app-web --bin dsh-web
+cargo build -p dsh-gpui-web --features composer-e2e --bin dsh-gpui-web-llm-mock
+```
+
+For a keyless run, start `rust/target/debug/dsh-gpui-web-llm-mock --port 0 --sequence success --repeat-last --api-key gpui-keyless --success-text 'All done'` from the checkout root. In both host shells, set `DEEPSEEK_API_KEY=gpui-keyless` and set `DEEPSEEK_BASE_URL` to the mock's printed `baseURL`. For a tool scenario, start a new mock with the same tool fixture for both hosts.
+
+In a TypeScript host shell at the checkout root:
+
+```sh
+export DSH_HOME="$(mktemp -d "$HOME/dsh-parity-ts.XXXXXX")"
+DSH_TELEMETRY_DISABLED=1 pnpm run start:web --port 0 --no-open
+```
+
+In a Rust host shell at the checkout root:
+
+```sh
+export DSH_HOME="$(mktemp -d "$HOME/dsh-parity-rust.XXXXXX")"
+export DSH_WEB_STATE_DIR="$DSH_HOME/web-backend"
+DSH_TELEMETRY_DISABLED=1 rust/target/debug/dsh-web --port 0 --dist rust/apps/web/dist
+```
+
+Open each host's printed sign-in URL in a separate Chrome context. For Rust, sign in before navigating to `/gpui/` on the same origin. Place TypeScript on the left and GPUI on the right; use the same viewport, theme, locale, workspace name and contents, and model response on both sides. Do not include sign-in tokens in the recording.
+
 ## Build and checks (run from `rust/`, with `CARGO_INCREMENTAL=0`)
 - `cargo check -p dsh-app-web`
 - `cargo check -p dsh-gpui-web --target wasm32-unknown-unknown`
