@@ -665,6 +665,7 @@ pub(super) fn render_line(
     line: &ChatLine,
     first: bool,
     last: bool,
+    after_step: bool,
     content_width: f32,
     column: f32,
     font_size: f32,
@@ -1648,7 +1649,8 @@ pub(super) fn render_line(
                 })),
             };
             (
-                12.0,
+                // Oracle: a reply directly under an activity row sits 1px closer.
+                if after_step { 11.0 } else { 12.0 },
                 div()
                     .text_size(px(font_size))
                     .line_height(px(reply_line))
