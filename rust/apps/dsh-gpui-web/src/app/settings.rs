@@ -864,7 +864,6 @@ impl Hero {
             .flex()
             .flex_col()
             .gap(px(12.0))
-            .pt(px(6.0))
             .child(
                 div()
                     .flex()

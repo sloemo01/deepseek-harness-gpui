@@ -834,6 +834,7 @@ impl AgentPresetSectionView {
             .child(visible_description);
         let id = row.id.clone();
         let broken = row.broken.is_some();
+        let ring = dsh_ui_prelude::metrics::focus::RING_WIDTH;
         let body = div()
             .id(SharedString::from(format!("card-{}", row.id)))
             .track_focus(&body_focus)
@@ -842,9 +843,10 @@ impl AgentPresetSectionView {
             .flex()
             .flex_col()
             .gap(px(12.0))
-            .pt(px(style::section::CARD_PAD.0))
-            .px(px(style::section::CARD_PAD.1))
-            .pb(px(style::section::CARD_PAD.2))
+            // The inset focus ring's transparent border takes part of the padding.
+            .pt(px(style::section::CARD_PAD.0 - ring))
+            .px(px(style::section::CARD_PAD.1 - ring))
+            .pb(px(style::section::CARD_PAD.2 - ring))
             .rounded_t(px(radius::XL))
             .tooltip(tooltip(action))
             .when(disabled || broken, |el| el.cursor_default())
@@ -1204,6 +1206,7 @@ impl Render for AgentPresetSectionView {
                     .child(
                         div()
                             .text_size(px(12.0))
+                            .line_height(px(15.0))
                             .font_weight(gpui::FontWeight::MEDIUM)
                             .text_color(p.alias_label_tertiary)
                             .child(self.copy.t(if group.built_in {
