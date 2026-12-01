@@ -53,7 +53,7 @@ pub(super) struct Turn {
     pub(super) lines: Rc<RefCell<Vec<ChatLine>>>,
     list: ListState,
     /// Turn keys whose "Completed in" disclosure is open.
-    expanded: HashSet<String>,
+    pub(super) expanded: HashSet<String>,
     /// Local thumbs state keyed by the reply row that ended the turn.
     feedback: HashMap<String, bool>,
     pub(super) projections: Rc<RefCell<ProjectionValues>>,
@@ -405,7 +405,7 @@ impl Hero {
         }
     }
 
-    fn receive_session(&mut self, mut value: Value, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn receive_session(&mut self, mut value: Value, window: &mut Window, cx: &mut Context<Self>) {
         if value.get("type").and_then(Value::as_str) == Some("snapshot")
             && let Some(records) = value.get_mut("records").and_then(Value::as_array_mut)
         {

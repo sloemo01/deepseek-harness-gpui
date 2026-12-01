@@ -787,7 +787,7 @@ pub(super) fn render_line(
                     .border_color(p.alias_border_l1)
                     .bg(p.alias_card_fill)
                     .hover(move |style| style.bg(p.alias_card_fill_hover))
-                    .when(single, |card| card.w_full())
+                    .w_full()
                     .child(
                         div()
                             .flex()
@@ -810,12 +810,14 @@ pub(super) fn render_line(
                             .gap(px(2.0))
                             .child(
                                 truncated(name)
+                                    .w_full()
                                     .text_size(px(13.0))
                                     .line_height(px(20.0))
                                     .font_weight(FontWeight::MEDIUM),
                             )
                             .child(
                                 truncated(status)
+                                    .w_full()
                                     .text_size(px(10.0))
                                     .line_height(px(16.0))
                                     .text_color(tertiary),
