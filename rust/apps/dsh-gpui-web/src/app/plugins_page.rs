@@ -1543,6 +1543,19 @@ impl PluginManagerSurface {
                 _ => {}
             }
         }
+        let voice_enabled = self
+            .manager
+            .snapshot()
+            .packages
+            .iter()
+            .any(|pkg| pkg.name == super::voice_settings::BUNDLE && pkg.enabled);
+        if voice_enabled {
+            self.ledger
+                .bundles
+                .insert(super::voice_settings::BUNDLE.to_owned());
+        } else {
+            self.ledger.bundles.remove(super::voice_settings::BUNDLE);
+        }
         if self.voice_card.is_none() {
             self.voice_card = Some(cx.new(|cx| super::voice_settings::VoiceSettingsCard::new(window, cx)));
         }
