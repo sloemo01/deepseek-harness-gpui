@@ -116,6 +116,31 @@ pub(super) struct Pane {
     active: usize,
 }
 
+#[derive(Clone, Copy)]
+struct DraggedTab {
+    pane: usize,
+    index: usize,
+}
+
+struct TabGhost(SharedString);
+
+impl gpui::Render for TabGhost {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        div()
+            .w(px(100.0))
+            .h(px(28.0))
+            .px(px(10.0))
+            .flex()
+            .items_center()
+            .rounded(px(radius::SM))
+            .text_size(px(13.0))
+            .bg(p.alias_interactive_bg_hover_solid)
+            .text_color(p.alias_label_primary)
+            .child(truncated(self.0.clone()))
+    }
+}
+
 impl Pane {
     fn start() -> Self {
         Self {
@@ -126,6 +151,15 @@ impl Pane {
 
     fn active_tab(&self) -> Option<&Tab> {
         self.tabs.get(self.active)
+    }
+
+    fn remove(&mut self, ix: usize) -> Tab {
+        let tab = self.tabs.remove(ix);
+        self.active = self
+            .active
+            .saturating_sub(usize::from(ix < self.active))
+            .min(self.tabs.len().saturating_sub(1));
+        tab
     }
 
     fn open(&mut self, tab: Tab, replace_start: bool) {
@@ -344,11 +378,9 @@ impl Hero {
         let now = js_sys::Date::now();
         let from = self.panels.visible_fraction(now);
         self.panels.open = open;
+        self.panels.split_drag = None;
         if super::motion::reduced() {
             self.panels.slide = None;
-            if !open {
-                self.panels.reset();
-            }
         } else {
             self.panels.slide = Some((now, from));
         }
@@ -356,7 +388,7 @@ impl Hero {
 
     fn open_right(&mut self) {
         if !self.panels.open {
-            if self.panels.slide.is_none() {
+            if self.panels.panes[0].tabs.is_empty() {
                 self.panels.panes[0] = Pane::start();
             }
             self.slide_right(true);
@@ -483,25 +515,69 @@ impl Hero {
         if ix >= self.panels.tabs.len() {
             return;
         }
-        self.panels.tabs.remove(ix);
-        let mut active = self
-            .panels
-            .active
-            .saturating_sub(usize::from(ix < self.panels.active));
+        self.panels.remove(ix);
         if self.panels.tabs.is_empty() {
             if self.panels.split {
                 let remaining = 1 - self.panels.selected;
-                self.panels.panes[0] = std::mem::take(&mut self.panels.panes[remaining]);
-                self.panels.split = false;
-                self.panels.split_fraction = None;
-                self.panels.split_drag = None;
-                self.focus_dock_pane(0, window, cx);
-                active = self.panels.active;
+                self.unsplit_dock(remaining, window, cx);
             } else {
                 self.panels.tabs.push(Tab::Start);
             }
         }
-        self.activate_tab(active.min(self.panels.tabs.len() - 1), window, cx);
+        self.activate_tab(self.panels.active, window, cx);
+    }
+
+    fn unsplit_dock(&mut self, remaining: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.panels.panes[0] = std::mem::take(&mut self.panels.panes[remaining]);
+        self.panels.split = false;
+        self.panels.split_fraction = None;
+        self.panels.split_drag = None;
+        self.focus_dock_pane(0, window, cx);
+    }
+
+    fn move_dock_tab(
+        &mut self,
+        drag: DraggedTab,
+        destination: usize,
+        insertion: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.panels.open || (!self.panels.split && (drag.pane != 0 || destination != 0)) {
+            return;
+        }
+        let source = &mut self.panels.panes[drag.pane];
+        if drag.index >= source.tabs.len() {
+            return;
+        }
+        if drag.pane == destination {
+            let insertion = insertion.saturating_sub(usize::from(drag.index < insertion));
+            let active = source.active;
+            let tab = source.remove(drag.index);
+            let index = insertion.min(source.tabs.len());
+            if active == drag.index {
+                source.active = index;
+            } else if index <= source.active {
+                source.active += 1;
+            }
+            source.tabs.insert(index, tab);
+            cx.notify();
+            return;
+        }
+        let tab = source.remove(drag.index);
+        let empty = source.tabs.is_empty();
+        let target = &mut self.panels.panes[destination];
+        let index = insertion.min(target.tabs.len());
+        target.tabs.insert(index, tab);
+        target.active = index;
+        if empty {
+            self.unsplit_dock(destination, window, cx);
+        } else {
+            self.panels.selected = drag.pane;
+            self.activate_tab(self.panels.active, window, cx);
+            self.focus_dock_pane(destination, window, cx);
+        }
+        self.activate_tab(index, window, cx);
     }
 
     fn activate_tab(&mut self, ix: usize, window: &Window, cx: &mut Context<Self>) {
@@ -894,10 +970,6 @@ impl Hero {
         if let Some((start, _)) = self.panels.slide {
             if now - start >= motion::SLOW.as_millis() as f64 || super::motion::reduced() {
                 self.panels.slide = None;
-                if !self.panels.open {
-                    self.panels.reset();
-                    self.panels.publish();
-                }
             } else {
                 window.request_animation_frame();
             }
@@ -910,14 +982,17 @@ impl Hero {
             self.sync_composer(window, cx);
         }
         crate::diagnostics::set_dock_slide(visible_width, self.panels.slide.is_some());
-        let count = if self.panels.split {
-            2
-        } else if visible {
-            1
-        } else {
+        let count = if !visible {
             0
+        } else if self.panels.split {
+            2
+        } else {
+            1
         };
         crate::diagnostics::set_card_count("dockPanes", count);
+        crate::diagnostics::set_card_count("dockTabsLeft", self.panels.panes[0].tabs.len());
+        crate::diagnostics::set_card_count("dockTabsRight", self.panels.panes[1].tabs.len());
+        crate::diagnostics::clear_dock_tab_bounds();
         crate::diagnostics::set_card_count(
             "planPreview",
             self.panels.panes[..count]
@@ -1054,6 +1129,10 @@ impl Hero {
         };
         div()
             .id(("dock-pane", ix))
+            .on_drop(cx.listener(move |hero, drag: &DraggedTab, window, cx| {
+                let end = hero.panels.panes[ix].tabs.len();
+                hero.move_dock_tab(*drag, ix, end, window, cx);
+            }))
             .track_focus(&self.panel_focus[ix])
             .capture_any_mouse_down(cx.listener(move |hero, _, window, cx| {
                 hero.focus_dock_pane(ix, window, cx);
@@ -1149,6 +1228,9 @@ impl Hero {
             let closeable = count > 1 || *tab != Tab::Start || pane.tabs.len() > 1;
             // The oracle shows a lone Start tab as a plain label with no chip.
             let lone_start = pane.tabs.len() == 1 && *tab == Tab::Start;
+            let ghost_label = label.clone();
+            let bounds = std::rc::Rc::new(std::cell::Cell::new(None));
+            let measured = bounds.clone();
             tabs = tabs.child(
                 div()
                     .id(SharedString::from(format!("right-tab-{ix}")))
@@ -1161,6 +1243,7 @@ impl Hero {
                     .pl(px(10.0))
                     .pr(px(4.0))
                     .rounded(px(radius::SM))
+                    .relative()
                     .cursor_pointer()
                     .text_size(px(13.0))
                     .line_height(px(13.0))
@@ -1168,6 +1251,31 @@ impl Hero {
                         tab.bg(p.alias_interactive_bg_hover_solid)
                     })
                     .hover(move |style| style.bg(hover))
+                    .drag_over::<DraggedTab>(move |style, _, _, _| style.bg(hover))
+                    .on_drag(
+                        DraggedTab {
+                            pane: pane_ix,
+                            index: ix,
+                        },
+                        move |_, _, _, cx| cx.new(|_| TabGhost(ghost_label.clone())),
+                    )
+                    .on_drop(cx.listener(move |hero, drag: &DraggedTab, window, cx| {
+                        let after = bounds
+                            .get()
+                            .is_some_and(|mid| window.mouse_position().x > mid);
+                        hero.move_dock_tab(*drag, pane_ix, ix + usize::from(after), window, cx);
+                    }))
+                    .child(
+                        gpui::canvas(
+                            |_, _, _| (),
+                            move |rect, (), _, _| {
+                                measured.set(Some(rect.center().x));
+                                crate::diagnostics::dock_tab_bounds(pane_ix, ix, rect);
+                            },
+                        )
+                        .absolute()
+                        .inset_0(),
+                    )
                     .on_click(cx.listener(move |hero, _, window, cx| {
                         hero.activate_tab(ix, window, cx);
                     }))
