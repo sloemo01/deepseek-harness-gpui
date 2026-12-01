@@ -3287,6 +3287,7 @@ function makeToolsProjection() {
   const global = new Map();
   const scoped = new Map();
   const executors = new Map();
+  const guards = new Map();
   const readyTools = new WeakMap();
   const currentChecks = new WeakMap();
   const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
@@ -3418,6 +3419,31 @@ function makeToolsProjection() {
     selectExecutor,
     async execute(input) {
       return selectExecutor(input.agent).execute(input);
+    },
+    guard(guard) {
+      if (typeof guard !== 'function') throw new TypeError('tools.guard expects a function');
+      const activation = activationContext.getStore();
+      const key = activation?.commandScope;
+      const layer = guards.get(key) ?? [];
+      guards.set(key, layer);
+      layer.push(guard);
+      const dispose = () => {
+        const at = layer.indexOf(guard);
+        if (at >= 0) layer.splice(at, 1);
+        if (!layer.length && guards.get(key) === layer) guards.delete(key);
+      };
+      activation?.disposers.push(dispose);
+      return dispose;
+    },
+    checkGuards(exec) {
+      const scope = scopeOf(exec.agent);
+      for (const layer of [guards.get(undefined), scope === undefined ? undefined : guards.get(scope)]) {
+        for (const guard of layer ?? []) {
+          const denial = guard(exec);
+          if (denial !== undefined) return typeof denial === 'string' ? { reason: denial } : denial;
+        }
+      }
+      return undefined;
     },
   };
 }
@@ -8330,6 +8356,15 @@ try {
     throw new Error('conditional tools must follow each agent’s selected route');
   }
   removeSearch();
+  const removeGuard = tools.guard(exec => (exec.name === 'denied' ? 'no' : undefined));
+  const removeStructured = tools.guard(exec => (exec.name === 'coded' ? { reason: 'r', code: 'c' } : undefined));
+  if (tools.checkGuards({ name: 'denied' })?.reason !== 'no' || tools.checkGuards({ name: 'coded' })?.code !== 'c'
+      || tools.checkGuards({ name: 'fine' }) !== undefined) {
+    throw new Error('tools.guard must deny monotonically with string or structured reasons');
+  }
+  removeGuard();
+  removeStructured();
+  if (tools.checkGuards({ name: 'denied' }) !== undefined) throw new Error('tools.guard disposer must remove the guard');
   installBridgeProjections({ serviceNames: ['deepseekAuth'], services: {} });
   const auth = serviceRegistry.deepseekAuth;
   const removeDeepSeekProbe = tools.register({ name: 'deepseek-probe' }, {
