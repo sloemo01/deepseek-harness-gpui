@@ -225,6 +225,7 @@ impl gpui::Render for DiffHover {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         div()
+            .relative()
             .flex()
             .flex_col()
             .w(px(self.width))
@@ -235,6 +236,13 @@ impl gpui::Render for DiffHover {
             .border_color(p.alias_border_l2)
             .bg(p.alias_bg_layer_1)
             .shadow_md()
+            .child(
+                gpui::canvas(|_, _, _| (), |bounds, (), _, _| {
+                    crate::diagnostics::set_changes_preview_bounds(bounds);
+                })
+                .absolute()
+                .inset_0(),
+            )
             .child(
                 truncated(self.path.clone())
                     .px(px(12.0))
