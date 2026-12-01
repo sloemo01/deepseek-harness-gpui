@@ -577,7 +577,7 @@ pub fn install_tool_result_bridge(
     }));
 }
 
-struct ToolEventLifetime(CancelToken);
+pub(super) struct ToolEventLifetime(pub(super) CancelToken);
 
 impl Drop for ToolEventLifetime {
     fn drop(&mut self) {

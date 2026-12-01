@@ -437,6 +437,7 @@ impl Hero {
     /// The oracle composer takeover for the current Session: an approval
     /// first, then the newest question request.
     pub(super) fn takeover(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        crate::diagnostics::clear_plan_review_bounds();
         crate::diagnostics::set_card_count("pendingQuestions", self.questions.count());
         if let Some(card) = self.approval_card(window, cx) {
             return Some(card.into_any_element());
@@ -926,6 +927,14 @@ impl Hero {
         let review_id = review.id.clone();
         let full_plan: SharedString = review.plan.clone().into();
         let approve_label = review.approve.label.clone();
+        let action_bounds = |approve| {
+            gpui::canvas(
+                |_, _, _| (),
+                move |bounds, (), _, _| crate::diagnostics::plan_review_bounds(approve, bounds),
+            )
+            .absolute()
+            .inset_0()
+        };
         div()
             .id("plan-review-card")
             .flex()
@@ -1030,6 +1039,8 @@ impl Hero {
                             .gap(px(8.0))
                             .child(
                                 button_frame("plan-review-discuss", ButtonVariant::Outline, busy, cx)
+                                    .relative()
+                                    .child(action_bounds(false))
                                     .gap(px(6.0))
                                     .child(icon("edit-outline").size(14.0))
                                     .child(cx.t(NS, "plan.discuss"))
@@ -1051,6 +1062,8 @@ impl Hero {
                                     busy,
                                     cx,
                                 )
+                                .relative()
+                                .child(action_bounds(true))
                                 .when(!busy, |button| {
                                     button.on_click(cx.listener(move |hero, _, _, cx| {
                                         let answer = serde_json::json!({

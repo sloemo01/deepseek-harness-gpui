@@ -335,6 +335,11 @@ impl PlanModeController {
     /// as `PLAN_REVIEW_INTERRUPTED`, matching the oracle.
     pub fn dispose(&mut self) {
         self.disposed = true;
+        self.pending_intents.clear();
+    }
+
+    pub fn forget_session(&mut self, key: &PlanSessionKey) {
+        self.pending_intents.remove(key);
     }
 
     pub fn is_disposed(&self) -> bool {
@@ -597,6 +602,26 @@ impl PlanModeController {
         call_id: &str,
         turn_concluder: &mut dyn TurnConcluder,
     ) -> Result<ExitPlanModeResult, ExitPlanModeFailure> {
+        let request = self.begin_review(session.as_deref(), args, call_id)?;
+        let Some(interaction) = interaction else {
+            return Err(ExitPlanModeFailure::ToolContextUnavailable(
+                "no user-questions channel is available to review the plan; ask the user to switch the session mode instead".to_owned(),
+            ));
+        };
+        let answer = interaction.ask_plan_review(request).await;
+        self.finish_review(
+            session.expect("begin_review checked the session").session_key(),
+            answer,
+            turn_concluder,
+        )
+    }
+
+    pub fn begin_review(
+        &self,
+        session: Option<&dyn PlanSessionFacade>,
+        args: &ExitPlanModeArgs,
+        call_id: &str,
+    ) -> Result<PlanReviewRequest, ExitPlanModeFailure> {
         let Some(session) = session else {
             return Err(ExitPlanModeFailure::ToolContextUnavailable(format!(
                 "{EXIT_PLAN_MODE} requires a calling agent"
@@ -613,16 +638,16 @@ impl PlanModeController {
             .into());
         }
         validate_exit_plan_args(args)?;
-        let Some(interaction) = interaction else {
-            return Err(ExitPlanModeFailure::ToolContextUnavailable(
-                "no user-questions channel is available to review the plan; ask the user to switch the session mode instead".to_owned(),
-            ));
-        };
+        Ok(args.review_request(call_id))
+    }
 
-        let answer = match interaction
-            .ask_plan_review(args.review_request(call_id))
-            .await
-        {
+    pub fn finish_review(
+        &mut self,
+        session: PlanSessionKey,
+        answer: Result<PlanReviewAnswers, UserQuestionFailure>,
+        turn_concluder: &mut dyn TurnConcluder,
+    ) -> Result<ExitPlanModeResult, ExitPlanModeFailure> {
+        let answer = match answer {
             Ok(answer) => answer,
             Err(UserQuestionFailure::Cancelled) => {
                 turn_concluder.conclude_turn();
@@ -669,7 +694,7 @@ impl PlanModeController {
         }
 
         self.pending_intents.insert(
-            session.session_key(),
+            session,
             PendingIntent {
                 active: false,
                 narrate: false,
@@ -772,8 +797,9 @@ pub fn exit_plan_mode_output_schema() -> Value {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-            "approved": { "type": "boolean", "required": true }
-        }
+            "approved": { "type": "boolean" }
+        },
+        "required": ["approved"]
     })
 }
 

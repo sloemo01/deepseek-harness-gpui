@@ -634,7 +634,8 @@ fn headings_schemas_and_presentation_match_oracle() {
         json!({
             "type":"object",
             "additionalProperties":false,
-            "properties":{"approved":{"type":"boolean","required":true}}
+            "properties":{"approved":{"type":"boolean"}},
+            "required":["approved"]
         })
     );
 }

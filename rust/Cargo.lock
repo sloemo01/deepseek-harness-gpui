@@ -2051,6 +2051,7 @@ dependencies = [
  "dsh-llm-llm",
  "dsh-llm-llm-retry",
  "dsh-llm-token-meter",
+ "dsh-plan-plan-mode",
  "dsh-prelude",
  "dsh-preset-agent-preset-registry",
  "dsh-session-query-session-query",
@@ -2417,6 +2418,7 @@ dependencies = [
  "dsh-llm-llm-deepseek-account",
  "dsh-llm-llm-deepseek-api-key",
  "dsh-llm-llm-pi-ai",
+ "dsh-plan-plan-mode",
  "dsh-prelude",
  "dsh-preset-agent-preset",
  "dsh-preset-agent-preset-registry",
@@ -5632,9 +5634,11 @@ name = "dsh-plan-plan-mode"
 version = "0.0.0"
 dependencies = [
  "dsh-cordis",
+ "dsh-core-agent",
  "dsh-core-scope",
  "dsh-core-system-prompt",
  "dsh-prelude",
+ "dsh-session-session-projection",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

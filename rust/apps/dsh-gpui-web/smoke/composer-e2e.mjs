@@ -105,6 +105,9 @@ async function stop(child) {
 
 try {
   const planReview = args["plan-review"] === "true";
+  const planAction = args["native-plan"] === "true" ? "approve" : args["native-plan"];
+  assert.ok(planAction === undefined || ["approve", "request-changes", "cancel"].includes(planAction));
+  const nativePlan = planAction !== undefined;
   const question = args.question === "true" || planReview;
   const approval = args.approval === "true";
   const floating = args.floating === "true";
@@ -113,11 +116,13 @@ try {
     { content: "Check the tests", status: "pending" },
     { content: "Write the report", status: "completed" },
   ] : null;
-  assert.ok([question, approval, floating, Boolean(todos)].filter(Boolean).length <= 1,
+  assert.ok([question, nativePlan, approval, floating, Boolean(todos)].filter(Boolean).length <= 1,
     "--question, --approval, --floating, and --todos use separate model fixtures");
   assert.ok(!floating || args.shortcuts === "true", "--floating requires --shortcuts");
   const mock = launch(args.mock ?? "target/debug/dsh-gpui-web-llm-mock", [
-    "--port", "0", "--sequence", question || approval || floating || todos ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
+    "--port", "0", "--sequence", question || nativePlan || approval || floating || todos ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
+    ...(nativePlan ? ["--tool-name", "exit_plan_mode", "--tool-arguments",
+      JSON.stringify({ plan: "# Improve the workspace\n\nRead the documentation and add a test." })] : []),
     ...(question ? [
       "--tool-name", "ask_user_question",
       "--tool-arguments", JSON.stringify({ questions: [{
@@ -267,6 +272,54 @@ try {
     if (args["debug-shots"]) await page.screenshot({ path: join(args["debug-shots"], `${name}.png`) });
   };
   await shot("hero");
+  if (nativePlan) {
+    await page.mouse.click(COMPOSER.x, COMPOSER.y);
+    await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
+    await page.keyboard.type("/plan Improve the workspace");
+    const executed = page.waitForResponse(r => new URL(r.url()).pathname === "/api/commands/execute");
+    await page.keyboard.press("Enter");
+    const command = await executed;
+    const { agentId, line } = command.request().postDataJSON().payload.args;
+    assert.equal(line, "/plan Improve the workspace");
+    assert.equal((await command.json()).result.value.result.kind, "success");
+    const actionIndex = Number(planAction === "approve");
+    await waitFor(index => {
+      const view = JSON.parse(window.dshGpui.report());
+      return view.cards.planPreview === 1 && !view.dockSliding && view.planReviewCenters[index];
+    }, actionIndex);
+    await shot(`native-plan-${planAction}-review`);
+    const isMethod = (url, method) => new URL(url).pathname === `/api/${method}`;
+    if (planAction === "cancel") {
+      const response = await context.request.post(new URL("/api/session/cancel", url).href, {
+        data: { type: "client-request", rpcId: randomUUID(), method: "session/cancel",
+          payload: { args: { request: { sessionId: agentId } } } },
+      });
+      assert.ok(response.ok(), await response.text());
+    } else {
+      const [x, y] = (await report()).planReviewCenters[actionIndex];
+      const [request, response] = await Promise.all([
+        page.waitForRequest(r => isMethod(r.url(), "$events/result")),
+        page.waitForResponse(r => isMethod(r.url(), "$events/result")),
+        page.mouse.click(x, y),
+      ]);
+      const outcome = request.postDataJSON().payload.args;
+      assert.match(JSON.stringify(outcome), planAction === "approve" ? /"selected":\["Approve"\]/ : /ASK_CANCELLED/);
+      assert.ok(response.ok(), await response.text());
+    }
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 0);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).completedTurns === 1);
+    const exported = await exportLog(agentId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    const events = exported.result.value.events;
+    assert.deepEqual(events.filter(event => event.type === "plan/mode").map(event => event.data),
+      planAction === "approve" ? [{ active: true }, { active: false }] : [{ active: true }]);
+    assert.ok(events.some(event => event.type === "user/message" &&
+      event.data.content?.some(block => block.text === "Improve the workspace")));
+    await shot(`native-plan-${planAction}-completed`);
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ nativePlan: planAction, ...await report() }));
+    process.exitCode = 0;
+  } else {
   if (args.workspaces === "true") {
     await page.mouse.click(CHIP.x, CHIP.y);
     await settle();
@@ -926,6 +979,7 @@ try {
     })),
     turnLinearMemoryGrowthBytes: after.linearMemoryBytes - before.linearMemoryBytes,
   }, null, 2));
+  }
 } finally {
   try {
     await browser?.close();

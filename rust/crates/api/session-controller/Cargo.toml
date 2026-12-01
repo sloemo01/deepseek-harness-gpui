@@ -10,6 +10,7 @@ dsh-deliverables-workspace-changes = { path = "../../deliverables/workspace-chan
 dsh-prelude = { path = "../../prelude" }
 dsh-cordis = { path = "../../cordis" }
 dsh-api-gateway = { path = "../gateway" }
+dsh-plan-plan-mode = { path = "../../plan/plan-mode" }
 dsh-core = { path = "../../core" }
 dsh-core-agent = { path = "../../core/agent" }
 dsh-core-session = { path = "../../core/session" }
