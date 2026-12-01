@@ -546,6 +546,7 @@ async fn serve_profile(
     let state = WebHostState::with_admission(config, Some(gateway), Some(admission))
         .map_err(|error| error.to_string())?;
 
+    state.install_backend(backend.clone());
     state.install_pairing(backend.remote_connection_state().pairing());
     let server_state = state.clone();
     let server = tokio::spawn(serve_until(server_state, async move {

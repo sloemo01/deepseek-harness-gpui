@@ -8,6 +8,7 @@
 pub mod admission;
 pub mod assets;
 pub mod pairing_api;
+pub mod present_api;
 pub mod remote_events;
 pub mod remote_mux;
 pub mod security;
@@ -175,6 +176,7 @@ pub struct WebHostState {
     file_uploads: Option<Arc<dyn FileUploadIntake>>,
     assets: Option<Arc<AssetService>>,
     pairing: std::sync::OnceLock<Arc<crate::pairing::PairingRequests>>,
+    backend: std::sync::OnceLock<Arc<crate::backend::BrowserBackend>>,
     _static_seat: tokio::sync::Mutex<Option<RegistrationGuard>>,
     _boot_config_seat: Option<RegistrationGuard>,
     _strict_index_seat: Option<RegistrationGuard>,
@@ -258,6 +260,7 @@ impl WebHostState {
             file_uploads,
             assets: assets.clone(),
             pairing: std::sync::OnceLock::new(),
+            backend: std::sync::OnceLock::new(),
             _static_seat: tokio::sync::Mutex::new(static_seat),
             _boot_config_seat: boot_config_seat,
             _strict_index_seat: strict_index_seat,
@@ -298,6 +301,15 @@ impl WebHostState {
         let _ = self.pairing.set(pairing);
     }
 
+    /// Install the backend that resolves presented-file coordinates.
+    pub fn install_backend(&self, backend: Arc<crate::backend::BrowserBackend>) {
+        let _ = self.backend.set(backend);
+    }
+
+    pub(crate) fn backend(&self) -> Option<&Arc<crate::backend::BrowserBackend>> {
+        self.backend.get()
+    }
+
     pub(crate) fn pairing(&self) -> Option<&Arc<crate::pairing::PairingRequests>> {
         self.pairing.get()
     }
@@ -330,6 +342,8 @@ pub fn router(state: Arc<WebHostState>) -> Router {
     if state.admission().is_some() && state.gateway().is_some() {
         router = router
             .route("/api/remote.mux", get(remote_mux::handle))
+            .route("/api/present.host", axum::routing::any(present_api::host))
+            .route("/api/present.open", axum::routing::any(present_api::open))
             .route("/api/{*endpoint}", axum::routing::any(unary_api::handle));
     }
     if state.assets().is_some() && state.admission().is_some() {

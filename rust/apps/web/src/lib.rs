@@ -12,6 +12,7 @@ pub mod plugin_inventory;
 pub mod plugin_management;
 pub mod profile_settings;
 pub mod pairing;
+pub mod present_host;
 pub mod remote_connection;
 pub mod schedule;
 pub mod session_content;

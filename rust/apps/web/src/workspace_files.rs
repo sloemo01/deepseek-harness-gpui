@@ -418,7 +418,7 @@ impl WorkspaceFilesHost {
 
     /// Shared file gates mirroring oracle `locateFile`: inspect the path
     /// itself, require a regular file, then re-check through one stat.
-    fn locate_file(
+    pub(crate) fn locate_file(
         workspace_root: &Path,
         path: &str,
     ) -> Result<(PathBuf, std::fs::Metadata), RemoteFailure> {
