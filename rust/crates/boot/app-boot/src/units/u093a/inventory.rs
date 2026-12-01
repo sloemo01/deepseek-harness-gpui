@@ -500,6 +500,10 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
+        name: "@deepseek-ai/dsh-ptc-runtime-node",
+        reason: "first-party product compatibility admission pending native factory implementation",
+    },
+    LegacyAdmission {
         name: "@deepseek-ai/dsh-repeat-tool-reminder",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
