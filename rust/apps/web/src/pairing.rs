@@ -114,6 +114,10 @@ impl PairingRequests {
         self.limits.poll_interval_ms
     }
 
+    pub fn request_ttl_ms(&self) -> u64 {
+        self.limits.request_ttl_ms
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         let mut inner = self.inner.lock().expect("pairing pool poisoned");
         let now = (self.clock)();

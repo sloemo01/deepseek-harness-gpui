@@ -58,18 +58,27 @@ fn overwrite(headers: &mut axum::http::HeaderMap, name: header::HeaderName, valu
     headers.insert(name, HeaderValue::from_static(value));
 }
 
-/// Apply one consistent browser security policy to every response, including
-/// errors, API envelopes, upgrades denied before upgrade, static assets, and index.
+/// Apply the browser security headers. Only the anonymous pairing document
+/// uses its own content security policy.
 pub async fn apply(
     State(_state): State<Arc<WebHostState>>,
     request: Request<Body>,
     next: Next,
 ) -> Response<Body> {
     let mut response = next.run(request).await;
+    let policy = if response
+        .extensions()
+        .get::<super::pairing_page::Document>()
+        .is_some()
+    {
+        super::pairing_page::CONTENT_SECURITY_POLICY
+    } else {
+        CONTENT_SECURITY_POLICY
+    };
     let headers = response.headers_mut();
     headers.append(
         header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(CONTENT_SECURITY_POLICY),
+        HeaderValue::from_static(policy),
     );
     overwrite(
         headers,
