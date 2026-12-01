@@ -431,6 +431,25 @@ try {
     await page.reload();
     await waitFor(() => window.dshGpui && JSON.parse(window.dshGpui.report()).themePreference === "dark");
   }
+  if (args.shortcuts === "true") {
+    const primary = await page.evaluate(() => navigator.platform.includes("Mac") ? "Meta" : "Control");
+    const keyProfile = primary === "Meta" ? "web:macos" : "web:windows";
+    await page.addInitScript(({ keyProfile }) => {
+      Object.defineProperty(navigator, "platform", { value: keyProfile === "web:macos" ? "MacIntel" : "Win32" });
+      localStorage.setItem("dsh.keybindings.v1", JSON.stringify({
+        schemaVersion: 2,
+        profiles: { [keyProfile]: { "settings.open": { code: "KeyJ", modifiers: ["primary", "alt"] } } },
+      }));
+    }, { keyProfile });
+    await page.reload();
+    await waitFor(() => window.dshGpui && JSON.parse(window.dshGpui.report()).backendReady);
+    await page.keyboard.press(`${primary}+Alt+j`);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).settingsOpen);
+    await settle();
+    await shot("settings-shortcut");
+    await page.keyboard.press("Escape");
+    await waitFor(() => !JSON.parse(window.dshGpui.report()).settingsOpen);
+  }
   let pagesSample;
   if (args.pages === "true") {
     // Plugins lists the installed inventory and Automation tasks reads the

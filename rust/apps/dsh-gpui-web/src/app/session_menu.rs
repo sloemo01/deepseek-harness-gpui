@@ -197,7 +197,7 @@ impl Hero {
         }
     }
 
-    fn mark_unread(
+    pub(super) fn mark_unread(
         &mut self,
         session: String,
         unread: bool,
@@ -237,7 +237,12 @@ impl Hero {
         .detach();
     }
 
-    fn open_rename(&mut self, session: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_rename(
+        &mut self,
+        session: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let title = self
             .sessions
             .title_of(&session)
