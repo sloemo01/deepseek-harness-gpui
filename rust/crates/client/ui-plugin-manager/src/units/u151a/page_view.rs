@@ -101,6 +101,7 @@ pub struct PageInput<'a> {
     pub ledger: &'a ConfigLedger,
     pub tabs: &'a [Tab],
     pub locale: Locale,
+    pub animate_loading: bool,
     /// Layout viewport width used by the stylesheet's clamp/media decisions.
     pub viewport_width: f32,
     pub slots: SlotContent,
@@ -1839,7 +1840,7 @@ fn item_detail(
         .into_any_element()
 }
 
-fn skeleton(_locale: Locale, cx: &App) -> AnyElement {
+fn skeleton(animate: bool, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
     let bar = |width: f32| {
         div()
@@ -1849,7 +1850,7 @@ fn skeleton(_locale: Locale, cx: &App) -> AnyElement {
             .bg(p.alias_bg_skeleton)
             .into_any_element()
     };
-    div()
+    let body = div()
         .flex()
         .flex_col()
         .gap(px(style::cards::GROUP_GAP))
@@ -1881,8 +1882,24 @@ fn skeleton(_locale: Locale, cx: &App) -> AnyElement {
                         .h(px(style::cards::SKELETON_ACTIONS_HEIGHT)),
                 )
                 .into_any_element()
-        }))
-        .into_any_element()
+        }));
+    if !animate {
+        return body.into_any_element();
+    }
+    body.with_animation(
+        "plugin-loading-pulse",
+        Animation::new(Duration::from_secs(2)).repeat(),
+        |element, time| {
+            let delta = if time <= 0.4 {
+                time / 0.4
+            } else {
+                (0.8 - time) / 0.4
+            };
+            let eased = motion::cubic_bezier((0.36, 0.0, 0.64, 1.0), delta);
+            element.opacity(1.0 - 0.4 * eased)
+        },
+    )
+    .into_any_element()
 }
 
 fn add_existing_menu_item(
@@ -2487,7 +2504,7 @@ pub fn render_plugin_manager_page(
 
     if derived.installed_cards && !loaded {
         if snapshot.status == Status::Loading {
-            body = body.child(skeleton(input.locale, cx));
+            body = body.child(skeleton(input.animate_loading, cx));
         } else if snapshot.status == Status::Unavailable {
             body = body.child(
                 div()

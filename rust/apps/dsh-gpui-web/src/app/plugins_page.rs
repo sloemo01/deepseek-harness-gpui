@@ -2286,6 +2286,7 @@ impl Render for PluginManagerSurface {
             ledger: &self.ledger,
             tabs: &self.tabs,
             locale: self.locale,
+            animate_loading: !super::motion::reduced(),
             viewport_width: self.viewport_width,
             slots,
             row_filters: &self.row_filters,
