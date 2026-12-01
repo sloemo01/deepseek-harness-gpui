@@ -67,6 +67,8 @@ pub(super) enum DialogTarget {
 pub(super) struct RenameDialog {
     target: DialogTarget,
     input: Option<Entity<ComposerInput>>,
+    /// Field text when the dialog opened; Rename stays disabled until it changes.
+    initial: String,
     _submit: Option<Subscription>,
 }
 
@@ -256,6 +258,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let initial_text = initial.clone().unwrap_or_default();
         let (input, submit) = match initial {
             Some(text) => {
                 let input = cx.new(|cx| {
@@ -278,6 +281,7 @@ impl Hero {
         self.sessions.rename = Some(RenameDialog {
             target,
             input,
+            initial: initial_text,
             _submit: submit,
         });
         cx.notify();
@@ -289,6 +293,14 @@ impl Hero {
     }
 
     fn confirm_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let unchanged = self.sessions.rename.as_ref().is_some_and(|dialog| {
+            dialog.input.as_ref().is_some_and(|input| {
+                input.read(cx).draft().text().trim() == dialog.initial.trim()
+            })
+        });
+        if unchanged {
+            return;
+        }
         let Some(dialog) = self.sessions.rename.take() else {
             return;
         };
@@ -337,13 +349,15 @@ impl Hero {
             DialogTarget::RenameWorkspace(_) => {
                 ("rename.workspace.title", (ns::WORKSPACE, "rename"))
             }
-            DialogTarget::DeleteWorkspace { .. } => ("delete.workspace", (ns::COMMON, "delete")),
+            DialogTarget::DeleteWorkspace { .. } => {
+                ("delete.workspace", (ns::WORKSPACE, "delete.workspace"))
+            }
         };
         let body = match &dialog.target {
             DialogTarget::DeleteWorkspace { name, .. } => div()
                 .text_size(px(14.0))
                 .line_height(px(22.0))
-                .text_color(p.alias_label_secondary)
+                .text_color(p.alias_label_primary)
                 .child(cx.t(ns::WORKSPACE, "delete.desc").replace("{name}", name))
                 .into_any_element(),
             _ => div()
@@ -359,6 +373,11 @@ impl Hero {
                 .child(div().flex_1().min_w_0().children(dialog.input.clone()))
                 .into_any_element(),
         };
+        let danger_confirm = matches!(dialog.target, DialogTarget::DeleteWorkspace { .. });
+        let unchanged = dialog.input.as_ref().is_some_and(|input| {
+            let text = input.read(cx).draft().text();
+            text.trim().is_empty() || text.trim() == dialog.initial.trim()
+        });
         let button = |id: &'static str, label: SharedString, primary: bool| {
             div()
                 .id(id)
@@ -369,14 +388,21 @@ impl Hero {
                 .rounded(px(12.0))
                 .cursor_pointer()
                 .text_size(px(14.0))
-                .when(primary, |button| {
-                    button.bg(p.alias_label_primary).text_color(p.alias_bg_base)
+                .when(primary && !danger_confirm, |button| {
+                    button
+                        .bg(p.alias_label_primary)
+                        .text_color(p.alias_bg_base)
+                        .when(unchanged, |button| button.opacity(0.3).cursor_default())
                 })
-                .when(!primary, |button| {
+                .when(!primary || danger_confirm, |button| {
                     button
                         .border_1()
                         .border_color(p.alias_border_l3)
-                        .text_color(p.alias_label_primary)
+                        .text_color(if primary {
+                            p.alias_state_error_primary
+                        } else {
+                            p.alias_label_primary
+                        })
                         .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                 })
                 .child(label)
@@ -441,9 +467,11 @@ impl Hero {
                     )
                     .child(
                         button("rename-confirm", cx.t(confirm_key.0, confirm_key.1), true)
-                            .on_click(
-                                cx.listener(|hero, _, window, cx| hero.confirm_rename(window, cx)),
-                            ),
+                            .when(!unchanged, |button| {
+                                button.on_click(cx.listener(|hero, _, window, cx| {
+                                    hero.confirm_rename(window, cx)
+                                }))
+                            }),
                     ),
             );
         Some(

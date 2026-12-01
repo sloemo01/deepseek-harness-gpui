@@ -382,12 +382,27 @@ impl Hero {
                             .gap(px(8.0))
                             .child(
                                 div()
+                                    .flex()
+                                    .items_center()
                                     .flex_1()
                                     .min_w_0()
-                                    .overflow_hidden()
-                                    .text_size(px(13.0))
+                                    .h(px(28.0))
+                                    .px(px(8.0))
+                                    .rounded(px(8.0))
+                                    .border(dsh_ui_prelude::components::hairline())
+                                    .border_color(p.alias_border_l3)
+                                    .font_family(cx.theme().typography.code_family.clone())
+                                    .text_size(px(12.0))
                                     .text_color(p.alias_label_tertiary)
-                                    .child(link_text.clone()),
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .overflow_hidden()
+                                            .whitespace_nowrap()
+                                            .text_ellipsis()
+                                            .child(link_text.clone()),
+                                    ),
                             )
                             .child(
                                 div()

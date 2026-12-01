@@ -20,8 +20,11 @@ const turns = Number(args.turns ?? 10);
 const CHIP = { x: 510, y: 370 };
 const COMPOSER = { x: 700, y: 420 };
 const NEW_SESSION = { x: 140, y: 85 };
-// Below the hero's selected draft row in the first workspace.
+// Below the hero's selected draft row. The sidebar lists workspaces newest
+// first, so with both fixture workspaces present the session's workspace
+// (created first) sits one 36px workspace row lower.
 const FIRST_SESSION = { x: 140, y: 354 };
+const WORKSPACE_ROW_SHIFT = 36;
 const SETTINGS = { x: 60, y: 774 };
 // Sidebar: a hovered session row's pin button, and the Workspaces search button.
 const ROW_PIN = { x: 251 };
@@ -310,15 +313,16 @@ try {
     await settle();
     await shot("sidebar-sessions");
     // The first shared navigation row is the most recently updated session.
-    await page.mouse.click(FIRST_SESSION.x, FIRST_SESSION.y);
+    const shift = args.workspaces === "true" ? WORKSPACE_ROW_SHIFT : 0;
+    await page.mouse.click(FIRST_SESSION.x, FIRST_SESSION.y + shift);
     await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes > 0);
     reopenedSession = await report();
     // The hovered row's pin button pins the session through the workspace RPC.
     // Reopening removes the hero's draft row, so the session sits one row up.
-    await page.mouse.move(FIRST_SESSION.x, REOPENED_ROW_Y);
+    await page.mouse.move(FIRST_SESSION.x, REOPENED_ROW_Y + shift);
     await settle();
     const pin = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspace/pinSession");
-    await page.mouse.click(ROW_PIN.x, REOPENED_ROW_Y);
+    await page.mouse.click(ROW_PIN.x, REOPENED_ROW_Y + shift);
     const pinned = await pin;
     assert.equal(pinned.request().postDataJSON().payload.args.request.sessionId,
       (await prompt).postDataJSON().payload.args.request.sessionId);

@@ -432,7 +432,7 @@ fn open_contact_form() {
     for (name, value) in [
         ("uid", String::new()),
         ("source", String::new()),
-        ("harness_version", env!("CARGO_PKG_VERSION").to_owned()),
+        ("harness_version", env!("DSH_PACKAGE_VERSION").to_owned()),
         ("device_info", device),
     ] {
         params.set(&format!("hide_{name}"), "1");
