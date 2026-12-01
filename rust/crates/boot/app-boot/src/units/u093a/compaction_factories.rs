@@ -9,7 +9,9 @@ use std::sync::Arc;
 
 use dsh_prelude::anyhow::{Result, anyhow};
 use dsh_prelude::async_trait;
-use dsh_api_session_controller::units::u002::compaction::CompactionSettings;
+use dsh_api_session_controller::units::u002::compaction::{CompactionSettings, ManualFailure};
+use dsh_compaction_command_compact::units::u037a as command_compact;
+use dsh_interaction_commands::units::u007c as commands;
 use dsh_compaction_compaction_basic::units::u032a::{BasicCompactionConfig, resolve_config};
 use dsh_compaction_compaction_tool_result_pruner::units::u025a::{
     ToolResultPruneConfig, resolve_config_json,
@@ -103,9 +105,196 @@ impl NativeFactory for PrunerFactory {
     }
 }
 
+struct CompactSeam {
+    settings: Arc<CompactionSettings>,
+}
+
+struct ScopeAgent(String);
+
+impl command_compact::AgentHandle for ScopeAgent {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+#[async_trait]
+impl command_compact::CompactionSeam for CompactSeam {
+    async fn compact_now(
+        &self,
+        agent: Arc<dyn command_compact::AgentHandle>,
+        signal: tokio_util::sync::CancellationToken,
+        command_id: command_compact::CommandId,
+    ) -> Result<Option<command_compact::CompactOutcome>, dsh_prelude::anyhow::Error> {
+        let agent_id = agent
+            .as_any()
+            .downcast_ref::<ScopeAgent>()
+            .ok_or_else(|| anyhow!("command-compact: unexpected agent handle"))?
+            .0
+            .clone();
+        let engine = self
+            .settings
+            .engine_for_agent(&agent_id)
+            .ok_or_else(|| anyhow!("compaction is not available for this agent"))?;
+        match engine.compact_now(command_id.0, signal).await {
+            Ok(None) => Ok(None),
+            Ok(Some(result)) => Ok(Some(command_compact::CompactOutcome {
+                shadowed_seqs: result
+                    .shadowed_seqs
+                    .iter()
+                    .map(|seq| command_compact::SessionSeq(*seq as u64))
+                    .collect(),
+                shadowed_token_count: result.shadowed_token_count,
+                summary_seq: command_compact::SessionSeq(result.summary_seq as u64),
+            })),
+            Err(ManualFailure::Expected(error)) => {
+                use dsh_compaction_compaction_basic::units::u032a::ManualCompactionErrorCode as Code;
+                use command_compact::ManualCompactionErrorCode as Out;
+                let code = match error.code {
+                    Code::Busy => Out::Busy,
+                    Code::Cancelled => Out::Cancelled,
+                    Code::Changed => Out::Changed,
+                    Code::Summary => Out::Summary,
+                    Code::Commit => Out::Commit,
+                    Code::Persistence => Out::Persistence,
+                };
+                Err(command_compact::ManualCompactionError::new(code, error.message).into())
+            }
+            Err(ManualFailure::Unexpected(message)) => Err(anyhow!(message)),
+        }
+    }
+}
+
+struct CompactHandler(Arc<dyn Fn(command_compact::CommandInvocation) -> command_compact::CommandFuture + Send + Sync>);
+
+#[async_trait]
+impl commands::CommandHandler for CompactHandler {
+    async fn invoke(
+        &self,
+        invocation: commands::CommandInvocation,
+    ) -> Result<commands::CommandResult, Box<dyn std::error::Error + Send + Sync>> {
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let watched = {
+            let cancel = cancel.clone();
+            let signal = invocation.signal.clone();
+            dsh_prelude::tokio::spawn(async move {
+                signal.wait().await;
+                cancel.cancel();
+            })
+        };
+        let result = (self.0)(command_compact::CommandInvocation {
+            command_id: command_compact::CommandId(invocation.command_id.as_str().to_owned()),
+            agent: Arc::new(ScopeAgent(invocation.agent.scope_key().as_str().to_owned())),
+            raw_input: invocation.raw_input,
+            signal: cancel,
+        })
+        .await;
+        watched.abort();
+        match result {
+            Ok(command_compact::CommandResult::Success { text, source_event_seq }) => {
+                Ok(commands::CommandResult::Success {
+                    text,
+                    source_event_seq: source_event_seq.map(|seq| seq.0 as _),
+                })
+            }
+            Ok(command_compact::CommandResult::Error { text }) => {
+                Ok(commands::CommandResult::Error { text })
+            }
+            Err(error) => Err(error.to_string().into()),
+        }
+    }
+}
+
+struct CommandCompactPlugin;
+
+#[async_trait]
+impl Plugin for CommandCompactPlugin {
+    fn name(&self) -> &'static str {
+        command_compact::NAME
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let runtime = ctx
+            .get::<commands::CommandRuntime>("commands")
+            .ok_or_else(|| anyhow!("command-compact requires the commands service"))?;
+        let settings = ctx
+            .get::<CompactionSettings>(COMPACTION_SERVICE)
+            .ok_or_else(|| anyhow!("command-compact requires the compaction service"))?;
+        let seam: Arc<dyn command_compact::CompactionSeam> = Arc::new(CompactSeam { settings });
+        // The crate's `apply` owns the handler and drain semantics; capture its
+        // registration request through a recording registry, then register it
+        // on the native command runtime.
+        let mut recorder = RecordingRegistry::default();
+        let live = command_compact::apply(&mut recorder, seam)?;
+        let registration = recorder
+            .take()
+            .ok_or_else(|| anyhow!("command-compact did not register /compact"))?;
+        let mut handle = runtime
+            .register(
+                commands::CommandDefinition {
+                    definition_id: Some(commands::CommandDefinitionId::new(
+                        command_compact::COMPACT_DEFINITION_ID,
+                    )),
+                    name: registration.name,
+                    description: registration.description,
+                    input: None,
+                    record_input: None,
+                    handler: Arc::new(CompactHandler(registration.handler)),
+                },
+                None,
+            )
+            .map_err(|error| anyhow!("{error}"))?;
+        ctx.effect(move || async move {
+            handle.dispose();
+            live.shutdown().await;
+        })?;
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct RecordingRegistry(Option<command_compact::CommandRegistration>);
+
+struct NoopDisposer;
+
+impl command_compact::RegistrationDisposer for NoopDisposer {
+    fn dispose(self: Box<Self>) {}
+}
+
+impl RecordingRegistry {
+    fn take(&mut self) -> Option<command_compact::CommandRegistration> {
+        self.0.take()
+    }
+}
+
+impl command_compact::CommandsRegistry for RecordingRegistry {
+    fn register(
+        &mut self,
+        registration: command_compact::CommandRegistration,
+    ) -> Result<Box<dyn command_compact::RegistrationDisposer>, dsh_prelude::anyhow::Error> {
+        self.0 = Some(registration);
+        Ok(Box::new(NoopDisposer))
+    }
+}
+
+struct CommandCompactFactory([String; 2]);
+
+impl NativeFactory for CommandCompactFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+        Ok(Arc::new(CommandCompactPlugin))
+    }
+}
+
 /// Register the compaction factories as native rows.
 pub fn register_compaction_factories(registry: &mut Registry) {
     registry.register_default("@deepseek-ai/dsh-compaction-basic", Arc::new(CompactionFactory));
+    registry.register_default(
+        "@deepseek-ai/dsh-command-compact",
+        Arc::new(CommandCompactFactory(["commands".into(), COMPACTION_SERVICE.into()])),
+    );
     registry.register_default(
         "@deepseek-ai/dsh-compaction-tool-result-pruner",
         Arc::new(PrunerFactory),
