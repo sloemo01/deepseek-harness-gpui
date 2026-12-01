@@ -67,10 +67,9 @@ pub async fn apply(
 ) -> Response<Body> {
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
-    overwrite(
-        headers,
-        header::HeaderName::from_static("content-security-policy"),
-        CONTENT_SECURITY_POLICY,
+    headers.append(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(CONTENT_SECURITY_POLICY),
     );
     overwrite(
         headers,

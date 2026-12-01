@@ -34,6 +34,10 @@ use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_cordis::{Context as CordisContext, Plugin};
 use dsh_prelude::async_trait;
 use dsh_util_atomic_write::{FileLockOptions, with_file_lock};
+use dsh_util_plugin_detail::units::u072b::{
+    DetailFailure, DetailImageResponse, DocumentOrigin, language_chain, read_package_document_local,
+    read_package_image_local,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -2070,42 +2074,47 @@ impl PluginManager {
         }
     }
 
-    /// Read a bundle's localized long description. Local locale-specific
-    /// markdown wins over README; absent documents report `none`. Network npm
-    /// file sources for not-yet-installed catalog entries are integration-owned.
-    pub fn read_bundle_detail(&self, name: &str, language: &str) -> Result<BundleDetail, String> {
-        let bundles = self.list_bundles()?;
-        if !bundles.iter().any(|bundle| bundle.name == name) {
-            return Err(format!("No such bundle: {name}"));
+    fn local_detail_dir(&self, name: &str) -> Result<Option<PathBuf>, String> {
+        let bundle = self.list_bundles()?.into_iter().find(|bundle| bundle.name == name)
+            .ok_or_else(|| format!("No such bundle: {name}"))?;
+        if bundle.availability == BundleAvailability::Missing {
+            return Ok(None);
         }
-        let package_dir = resolve_bundle_dir(
+        resolve_bundle_dir(
             "dsh",
             name,
             &self.config.install_anchor,
             &self.config.profile_dir,
-        )?;
-        let locale = language.to_ascii_lowercase();
-        let mut candidates = Vec::new();
-        if !locale.is_empty() {
-            candidates.push((format!("README.{locale}.md"), BundleDetailOrigin::Locale));
-            if let Some(short) = locale.split('-').next() {
-                if short != locale {
-                    candidates.push((format!("README.{short}.md"), BundleDetailOrigin::Locale));
-                }
-            }
-        }
-        candidates.push(("README.md".to_owned(), BundleDetailOrigin::Readme));
-        for (file, origin) in candidates {
-            let path = package_dir.join(&file);
-            if let Ok(markdown) = fs::read_to_string(&path) {
-                return Ok(BundleDetail::Found {
-                    origin,
-                    path: path.display().to_string(),
-                    markdown,
-                });
-            }
-        }
-        Ok(BundleDetail::None)
+        ).map(Some)
+    }
+
+    pub fn read_bundle_detail(&self, name: &str, language: &str) -> Result<BundleDetail, String> {
+        let languages = language_chain(language).map_err(|error| error.to_string())?;
+        let Some(root) = self.local_detail_dir(name)? else {
+            return Ok(BundleDetail::None);
+        };
+        let document = read_package_document_local(root, "", &languages, 1024 * 1024)
+            .map_err(|error| error.to_string())?;
+        Ok(document.map_or(BundleDetail::None, |document| BundleDetail::Found {
+            origin: match document.origin {
+                DocumentOrigin::Locale => BundleDetailOrigin::Locale,
+                DocumentOrigin::Readme => BundleDetailOrigin::Readme,
+            },
+            path: document.path,
+            markdown: document.markdown,
+        }))
+    }
+
+    pub fn read_bundle_detail_image(
+        &self,
+        name: &str,
+        document: &str,
+        destination: &str,
+    ) -> Result<Option<DetailImageResponse>, DetailFailure> {
+        let Some(root) = self.local_detail_dir(name).ok().flatten() else {
+            return Ok(None);
+        };
+        read_package_image_local(&root, document, destination, 5 * 1024 * 1024)
     }
 }
 
@@ -2873,6 +2882,30 @@ mod tests {
         for file in ["package.json", "cordis.yml"] {
             fs::copy(source.join(file), target.join(file)).expect("copy profile bundle payload");
         }
+    }
+
+    #[test]
+    fn bundle_detail_uses_locale_document_and_relative_image() {
+        let (root, config) = fixture();
+        let name = "documented";
+        write_bundle(&root, name);
+        select_bundle(&root, name, false);
+        let package = root.path().join("node_modules").join(name);
+        fs::create_dir(package.join("locale")).unwrap();
+        fs::create_dir(package.join("docs")).unwrap();
+        fs::write(package.join("locale/en.json"), r#"{"meta":{"detail":"docs/DETAIL.md"}}"#).unwrap();
+        fs::write(package.join("docs/DETAIL.md"), "![Preview](preview.svg)").unwrap();
+        fs::write(package.join("docs/preview.svg"), "<svg/>").unwrap();
+        let manager = PluginManager::new(config);
+        assert_eq!(manager.read_bundle_detail(name, "en-US").unwrap(), BundleDetail::Found {
+            origin: BundleDetailOrigin::Locale,
+            path: "docs/DETAIL.md".into(),
+            markdown: "![Preview](preview.svg)".into(),
+        });
+        let image = manager.read_bundle_detail_image(name, "docs/DETAIL.md", "preview.svg").unwrap().unwrap();
+        assert_eq!(image.media_type, "image/svg+xml");
+        assert_eq!(image.body, b"<svg/>");
+        assert!(manager.read_bundle_detail_image(name, "docs/DETAIL.md", "../../preview.svg").unwrap().is_none());
     }
 
     #[test]

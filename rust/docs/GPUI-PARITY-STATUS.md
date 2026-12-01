@@ -12,6 +12,8 @@ Integration branch: `gpui-rust-rewrite`.
   - The setup dialog covers the full viewport.
   - The mic shows on the hero composer.
   - Toggling the voice bundle applies live. Any other plugin change reports restart-required (`host-module`).
+  - “Go to setup” opens the installed Voice input bundle's details in both the TypeScript and GPUI browser clients. Both destinations were checked in Chrome without a real API key.
+  - The installed Voice input detail page resolves the localized Markdown preview from the bundled package. The English “Speak your thoughts” artwork was compared in Chrome against TypeScript. GPUI fetched 96,075 SVG bytes and retained a 768,000-byte raster; the browser reported 23,986,176 bytes of WASM linear memory and zero GPU path-target bytes.
 - Pairing toast has the success icon.
 - Settings nav uses the active fill; the picker chevron is 12px.
 - The custom plugin index is enabled by default in the Rust web profile, and its test passes.
@@ -32,8 +34,7 @@ Integration branch: `gpui-rust-rewrite`.
 - **Custom plugin index default (TS side):** not verified. `packages/experimental/plugin-market-bundle/cordis.patch.yml` disables plugin-market when `!ctx.get('profileContext')`.
 
 ## Not done
-- **Voice input "Speak your thoughts" preview:** `docs/preview.svg`, referenced from DETAIL.md, must render in GPUI plugin detail like TS.
-- **Voice input:** “Go to setup” opens the installed voice bundle's details in GPUI and TypeScript. Browser comparison and real microphone recording remain unverified.
+- **Voice input:** real microphone recording remains unverified.
 - **Syntax highlighting** in chat code blocks.
 - **Phase 8:** full side-by-side parity pass and comparison video.
 

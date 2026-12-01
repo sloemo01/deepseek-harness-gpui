@@ -3824,7 +3824,7 @@ impl BrowserBackend {
         *self.plugin_manager.lock().expect("poisoned") = Some(manager);
     }
 
-    fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
+    pub(crate) fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
         self.plugin_manager.lock().expect("poisoned").clone()
     }
 

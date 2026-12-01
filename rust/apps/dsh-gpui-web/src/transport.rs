@@ -38,6 +38,11 @@ fn js_error(error: JsValue) -> String {
 /// Same-origin authenticated request to a document route; returns the HTTP
 /// status and the response text (empty for no-content answers).
 pub async fn http(method: &str, url: &str) -> Result<(u16, String), String> {
+    let (status, _, bytes) = http_bytes(method, url, MAX_RPC_BYTES).await?;
+    Ok((status, String::from_utf8_lossy(&bytes).into_owned()))
+}
+
+pub async fn http_bytes(method: &str, url: &str, limit: u32) -> Result<(u16, String, Vec<u8>), String> {
     let options = RequestInit::new();
     options.set_method(method);
     options.set_mode(RequestMode::SameOrigin);
@@ -49,14 +54,15 @@ pub async fn http(method: &str, url: &str) -> Result<(u16, String), String> {
         .and_then(JsCast::dyn_into)
         .map_err(js_error)?;
     let status = response.status();
+    let content_type = response.headers().get("content-type").map_err(js_error)?.unwrap_or_default();
     let buffer = JsFuture::from(response.array_buffer().map_err(js_error)?)
         .await
         .map_err(js_error)?;
     let buffer = Uint8Array::new(&buffer);
-    if buffer.length() > MAX_RPC_BYTES {
-        return Err(format!("{url} response exceeded {MAX_RPC_BYTES} bytes"));
+    if buffer.length() > limit {
+        return Err(format!("{url} response exceeded {limit} bytes"));
     }
-    Ok((status, String::from_utf8_lossy(&buffer.to_vec()).into_owned()))
+    Ok((status, content_type, buffer.to_vec()))
 }
 
 pub async fn unary<T: DeserializeOwned>(method: &'static str, args: Value) -> Result<T, String> {
