@@ -15,10 +15,8 @@ use std::sync::{Arc, Mutex};
 /// Narrow cross-lane facade for the exact live agent.
 pub trait GoalAgent: Send + Sync {
     fn id(&self) -> &str;
-    /// Append one durable `goal/change` event; returns its sequence number.
-    fn append_goal_change(&self, change: &GoalChangeMeta) -> u64;
-    /// Current log length, the pre-append offset.
-    fn current_seq(&self) -> u64;
+    /// Append one durable `goal/change` event.
+    fn append_goal_change(&self, change: &GoalChangeMeta) -> Result<(), GoalError>;
 }
 
 /// Narrow cross-lane facade for the agent registry liveness check.
@@ -144,6 +142,10 @@ impl GoalService {
             .lock()
             .expect("listeners poisoned")
             .push(listener);
+    }
+
+    pub(super) fn forget_agent(&self, id: &str) {
+        self.runtime.lock().expect("runtime poisoned").remove(id);
     }
 
     /// Subscribe to `goal/activation-changed` process-local notifications.
@@ -273,8 +275,8 @@ impl GoalService {
         agent: &Arc<dyn GoalAgent>,
         change: GoalChangeMeta,
         activation: GoalActivation,
-    ) {
-        agent.append_goal_change(&change);
+    ) -> Result<(), GoalError> {
+        agent.append_goal_change(&change)?;
         self.set_activation(agent, activation);
         let r#ref = super::fold::goal_change_ref(&change);
         let state = self.projections.state_of(agent.id());
@@ -292,6 +294,7 @@ impl GoalService {
         {
             listener(agent.id(), &notification);
         }
+        Ok(())
     }
 
     fn commit_snapshot(
@@ -304,7 +307,7 @@ impl GoalService {
         updated_at: f64,
         activation: GoalActivation,
         now: f64,
-    ) -> GoalView {
+    ) -> Result<GoalView, GoalError> {
         let _ = now;
         let change = GoalChangeMeta::Snapshot(GoalSnapshotChangeMeta {
             operation,
@@ -313,14 +316,14 @@ impl GoalService {
             created_at,
             updated_at,
         });
-        self.commit(agent, change, activation);
-        GoalView {
+        self.commit(agent, change, activation)?;
+        Ok(GoalView {
             snapshot: goal,
             rounds_started,
             created_at,
             updated_at,
             activation,
-        }
+        })
     }
 
     /// Create and arm a goal. A completed goal may be replaced; every other
@@ -360,7 +363,7 @@ impl GoalService {
             blocked_reason: None,
             max_goal_rounds,
         };
-        Ok(self.commit_snapshot(
+        self.commit_snapshot(
             agent,
             GoalOperation::Create,
             goal,
@@ -369,7 +372,7 @@ impl GoalService {
             now,
             GoalActivation::Armed,
             now,
-        ))
+        )
     }
 
     /// Edit objective and/or round cap without changing phase.
@@ -400,7 +403,7 @@ impl GoalService {
         }
         let activation = self.activation_of(agent.id());
         let updated_at = Self::next_mutation_time(&current_state, now);
-        Ok(self.commit_snapshot(
+        self.commit_snapshot(
             agent,
             GoalOperation::Edit,
             goal,
@@ -409,7 +412,7 @@ impl GoalService {
             updated_at,
             activation,
             now,
-        ))
+        )
     }
 
     fn with_phase(current: &GoalSnapshot, phase: GoalPhase) -> GoalSnapshot {
@@ -462,7 +465,7 @@ impl GoalService {
             return Err(Self::transition_error(&current, operation, allowed));
         }
         let updated_at = Self::next_mutation_time(&current_state, now);
-        Ok(self.commit_snapshot(
+        self.commit_snapshot(
             agent,
             operation,
             Self::with_phase(&current, phase),
@@ -471,7 +474,7 @@ impl GoalService {
             updated_at,
             activation,
             now,
-        ))
+        )
     }
 
     /// Pause an active goal and disarm automatic continuation.
@@ -533,7 +536,7 @@ impl GoalService {
             ));
         }
         let updated_at = Self::next_mutation_time(&current_state, now);
-        Ok(self.commit_snapshot(
+        self.commit_snapshot(
             agent,
             GoalOperation::Resume,
             Self::with_phase(&current, GoalPhase::Active),
@@ -542,7 +545,7 @@ impl GoalService {
             updated_at,
             GoalActivation::Armed,
             now,
-        ))
+        )
     }
 
     /// Mark a current non-complete goal complete and disarm it.
@@ -586,7 +589,7 @@ impl GoalService {
         let mut goal = Self::with_phase(&current, GoalPhase::Blocked);
         goal.blocked_reason = Some(validated);
         let updated_at = Self::next_mutation_time(&current_state, now);
-        Ok(self.commit_snapshot(
+        self.commit_snapshot(
             agent,
             GoalOperation::Block,
             goal,
@@ -595,7 +598,7 @@ impl GoalService {
             updated_at,
             GoalActivation::Disarmed,
             now,
-        ))
+        )
     }
 
     /// Clear the current goal while retaining a durable tombstone and
@@ -618,7 +621,7 @@ impl GoalService {
             cleared: tombstone.clone(),
             cleared_at: Self::next_mutation_time(&current_state, now),
         });
-        self.commit(agent, change, GoalActivation::Disarmed);
+        self.commit(agent, change, GoalActivation::Disarmed)?;
         Ok(tombstone)
     }
 }

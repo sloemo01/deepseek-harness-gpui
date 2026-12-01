@@ -47,6 +47,7 @@ use dsh_llm_llm::chat_completions::{
 };
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_plan_plan_mode::units::u032b::{EXIT_PLAN_MODE, runtime::{PlanModeService, SERVICE as PLAN_MODE_SERVICE}};
+use dsh_goal_goal::units::u039b::rounds::{self, GoalRounds, driver as goal_driver};
 use dsh_prelude::async_trait;
 use dsh_prelude::futures::channel::mpsc;
 use dsh_prelude::futures::{SinkExt, StreamExt, stream};
@@ -2288,6 +2289,56 @@ pub struct CanonicalToolResolver {
     plan_mode: Option<Arc<PlanModeService>>,
 }
 
+struct GoalPreStep {
+    agent: Arc<Agent>,
+    rounds: Arc<GoalRounds>,
+}
+
+#[async_trait]
+impl PreStepListener for GoalPreStep {
+    async fn call(&self, input: PreStepHookInput, next: PreStepNext) -> Result<PreStepDecision, Failure> {
+        fn to_goal_messages(messages: &[LoopMessage]) -> Vec<goal_driver::UserMessage> {
+            messages.iter().filter(|message| message.role == MessageRole::User)
+                .filter_map(|message| dsh_prelude::serde_json::from_value(canonical_loop_message(message)).ok())
+                .collect()
+        }
+
+        if !input.messages.iter().any(|message| message.source.as_ref().is_some_and(|source| source["kind"] == "goal")) {
+            return next.run().await;
+        }
+        let signal = goal_driver::PreStepSignal::default();
+        let mut downstream = None;
+        let result = self.rounds.driver().pre_step(
+            rounds::handle(self.agent.clone()),
+            to_goal_messages(&input.messages),
+            signal.clone(),
+            || async {
+                downstream = Some(next.run().await);
+                if input.signal.cause().is_some() {
+                    signal.abort();
+                }
+                match downstream.as_ref().expect("downstream decision") {
+                    Ok(PreStepDecision::Reject) => Ok(goal_driver::PreStepDecision::Reject),
+                    Ok(PreStepDecision::Enter { messages, starts_request_series }) => Ok(goal_driver::PreStepDecision::Enter {
+                        messages: to_goal_messages(messages), starts_request_series: *starts_request_series,
+                    }),
+                    Err(error) => Err(dsh_prelude::anyhow::anyhow!(error.to_string())),
+                }
+            },
+        ).await;
+        if let Some(Err(error)) = downstream {
+            return Err(error);
+        }
+        match result.map_err(|error| failure("GOAL_ROUND_FAILED", error.to_string()))? {
+            goal_driver::PreStepDecision::Reject => Ok(PreStepDecision::Reject),
+            goal_driver::PreStepDecision::Enter { starts_request_series, .. } => match downstream {
+                Some(Ok(PreStepDecision::Enter { messages, .. })) => Ok(PreStepDecision::Enter { messages, starts_request_series }),
+                _ => Err(failure("GOAL_ROUND_FAILED", "missing downstream goal round decision")),
+            },
+        }
+    }
+}
+
 impl CanonicalToolResolver {
     pub fn new(agent: Arc<Agent>, registry: Arc<ToolRegistry>) -> Self {
         Self {
@@ -2597,6 +2648,7 @@ pub struct TurnCompositionServices {
     workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
     compaction: Option<Arc<super::compaction::CompactionSettings>>,
     plan_mode: Option<Arc<PlanModeService>>,
+    goal_rounds: Option<Arc<GoalRounds>>,
 }
 
 fn plan_service(
@@ -2685,11 +2737,17 @@ impl TurnCompositionServices {
             workspace_changes: None,
             compaction: None,
             plan_mode: None,
+            goal_rounds: None,
         }
     }
 
     pub fn with_plan_mode(mut self, service: Arc<PlanModeService>) -> Self {
         self.plan_mode = Some(service);
+        self
+    }
+
+    pub fn with_goal_rounds(mut self, rounds: Arc<GoalRounds>) -> Self {
+        self.goal_rounds = Some(rounds);
         self
     }
 
@@ -2779,6 +2837,7 @@ pub struct AgentTurnComposer {
     hooks: Arc<AgentHookDispatcher>,
     _retry_registration: HookRegistration,
     _plan_registration: Option<HookRegistration>,
+    _goal_registration: Option<HookRegistration>,
     _compaction_registrations: Vec<HookRegistration>,
     _js_pre_step_registration: Option<HookRegistration>,
     _workspace_stopping_registration: Option<HookRegistration>,
@@ -2813,6 +2872,11 @@ impl AgentTurnComposer {
                 executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
             }),
         );
+        let goal_registration = services.goal_rounds.map(|rounds| {
+            hooks.register_pre_step(Some(agent.scope_key()), Arc::new(GoalPreStep {
+                agent: agent.clone(), rounds,
+            }))
+        });
         let plan_registration = (services.plan_mode.is_some() || services.preset_registry.is_some()).then(|| {
             hooks.register_pre_step(Some(agent.scope_key()), Arc::new(PlanPreStep {
                 agent: agent.clone(), presets: services.preset_registry.clone(), fallback: services.plan_mode.clone(),
@@ -2874,6 +2938,7 @@ impl AgentTurnComposer {
             hooks,
             _retry_registration: retry_registration,
             _plan_registration: plan_registration,
+            _goal_registration: goal_registration,
             _compaction_registrations: compaction_registrations,
             _js_pre_step_registration: js_pre_step_registration,
             _workspace_stopping_registration: workspace_stopping_registration,

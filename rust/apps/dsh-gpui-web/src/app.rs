@@ -971,7 +971,12 @@ impl Hero {
                                 row.child(gpui::deferred(self.workspace_menu(cx)).with_priority(1))
                             }),
                     )
-                    .child(div().w_full().child(self.composer.clone()))
+                    .child(
+                        div()
+                            .w_full()
+                            .children(self.composer_dock(window, cx))
+                            .child(self.composer.clone()),
+                    )
                     .when_some(
                         self.turn.error.clone().or_else(|| self.host_error.clone()),
                         |root, error| {
