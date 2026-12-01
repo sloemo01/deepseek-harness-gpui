@@ -846,7 +846,7 @@ impl NativeSubagentService {
             .unwrap_or_default();
         let summary = format!(
             "Background subagent {} finished and will do no further work unless you send it more.",
-            record.label
+            record.name
         );
         let mut content = vec![json!({ "type": "text", "text": summary.clone() })];
         if text.is_empty() {
@@ -868,7 +868,11 @@ impl NativeSubagentService {
             }
         }));
         if let Ok(message) = message {
-            let _ = record.parent.followup(message);
+            let _ = if record.parent.status() == AgentRuntimeStatus::Idle {
+                record.parent.followup(message)
+            } else {
+                record.parent.steer(message)
+            };
         }
     }
 

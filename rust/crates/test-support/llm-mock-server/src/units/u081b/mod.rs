@@ -173,7 +173,8 @@ pub struct MockLlmServerOptions {
     pub tool_arguments: Option<String>,
     /// Number of sequential `tools.bash` sub-calls in the `run_code_success` program; defaults to 3.
     pub run_code_calls: Option<usize>,
-    /// Ordered conversation steps. Each is `{"tool": name, "arguments": {...}}`,
+    /// Ordered conversation steps (a `match`/`not` pair routes a step to requests
+    /// whose body contains / lacks that text). Each is `{"tool": name, "arguments": {...}}`,
     /// `{"text": "..."}`, or `{"behavior": name}`. Conversation requests consume
     /// the steps in order (repeating the last); title requests never consume one.
     pub script: Option<Vec<serde_json::Value>>,
@@ -993,6 +994,10 @@ async fn handle_any(
                 step.get("match")
                     .and_then(|needle| needle.as_str())
                     .is_some_and(|needle| body.contains(needle))
+                    && !step
+                        .get("not")
+                        .and_then(|needle| needle.as_str())
+                        .is_some_and(|needle| body.contains(needle))
             })
             .map(|(index, _)| index);
         let ordered: Vec<usize> = state
