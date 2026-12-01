@@ -234,19 +234,24 @@ impl Hero {
             .unwrap_or_default();
         let caution = (!remote.availability.is_empty() && remote.availability != "available")
             .then(|| {
+                let warning: gpui::Hsla = p.alias_state_warn_primary.into();
                 div()
                     .flex()
-                    .gap(px(10.0))
+                    .gap(px(8.0))
                     .mt(px(12.0))
                     .p(px(12.0))
-                    .rounded(px(12.0))
+                    .rounded(px(radius::LG))
+                    .border(dsh_ui_prelude::components::hairline())
+                    .border_color(warning.opacity(0.4))
                     .bg(p.alias_state_warn_tertiary)
                     .text_size(px(13.0))
                     .line_height(px(20.0))
                     .child(
-                        dsh_ui_prelude::icons::icon("warning-outline")
-                            .size(18.0)
-                            .color(p.alias_state_warn_label),
+                        div().mt(px(2.0)).flex_none().child(
+                            dsh_ui_prelude::icons::icon("warning-outline")
+                                .size(16.0)
+                                .color(warning),
+                        ),
                     )
                     .child(
                         div()
