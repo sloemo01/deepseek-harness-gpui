@@ -50,6 +50,7 @@ thread_local! {
     static HEADER_MENU_FRAME: Cell<(&'static str, f32)> = const { Cell::new(("closed", 0.0)) };
     static FOOTER_COPY_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static CHANGES_PREVIEW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static GOAL_TOGGLE: RefCell<Option<(String, bool, gpui::Bounds<gpui::Pixels>)>> = const { RefCell::new(None) };
     static ENVIRONMENT_OVERLAY_OPACITY: Cell<f32> = const { Cell::new(0.0) };
     static SIDEBAR_SLIDE: Cell<(f32, bool, f32)> = const { Cell::new((0.0, true, 1.0)) };
     static WORKSPACE_LIST_FRAME: Cell<(&'static str, f32)> = const { Cell::new(("", 1.0)) };
@@ -317,6 +318,10 @@ pub(crate) fn set_changes_preview_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
     CHANGES_PREVIEW_BOUNDS.set(Some(bounds));
 }
 
+pub(crate) fn set_goal_toggle(toggle: Option<(String, bool, gpui::Bounds<gpui::Pixels>)>) {
+    GOAL_TOGGLE.replace(toggle);
+}
+
 pub(crate) fn session_panel_toggle_contains(point: &gpui::Point<gpui::Pixels>) -> bool {
     SESSION_PANEL_TOGGLE_BOUNDS
         .get()
@@ -417,7 +422,7 @@ pub(crate) fn report() -> String {
     .expect("writing to a String cannot fail");
     write!(
         json,
-        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{},\"firstSearchHit\":{}}}",
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{},\"firstSearchHit\":{},\"goalToggle\":{}}}",
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
         serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
         DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes)),
@@ -432,6 +437,7 @@ pub(crate) fn report() -> String {
         serde_json::json!(center(PLUGINS_LAUNCHER_BOUNDS.get())),
         serde_json::json!(center(VOICE_SWITCH_BOUNDS.get())),
         SESSION_SEARCH_HIT.with_borrow(|hit| serde_json::json!(hit.as_ref().map(|(id, bounds)| (id, center(Some(*bounds)))))),
+        GOAL_TOGGLE.with_borrow(|toggle| serde_json::json!(toggle.as_ref().map(|(label, resume, bounds)| (label, resume, center(Some(*bounds)))))),
     )
     .expect("writing to a String cannot fail");
     json

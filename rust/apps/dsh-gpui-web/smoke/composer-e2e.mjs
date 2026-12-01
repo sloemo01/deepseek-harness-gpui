@@ -386,9 +386,21 @@ smoke: try {
       event.data.source.round === 1, "first automatic goal round");
     const edited = await goalRpc("edit", { ref: target(created), request: { objective: "Add a regression test" } });
     assert.equal(edited.objective, "Add a regression test");
-    const paused = await goalRpc("pause", { ref: target(edited) });
+    await waitFor(() => JSON.parse(window.dshGpui.report()).goalToggle?.[1] === false);
+    const pause = page.waitForResponse(r => new URL(r.url()).pathname === "/api/goals/pause");
+    await page.mouse.click(...(await report()).goalToggle[2]);
+    const { result: pauseResult } = await (await pause).json();
+    assert.ok(pauseResult.ok, JSON.stringify(pauseResult.error));
+    const paused = pauseResult.value;
+    assert.equal(paused.revision, edited.revision + 1);
     assert.equal(paused.phase, "paused");
     assert.equal(paused.activation, "disarmed");
+    await waitFor(() => {
+      const toggle = JSON.parse(window.dshGpui.report()).goalToggle;
+      return toggle?.[0] === "Paused Goal" && toggle[1];
+    });
+    await shot("native-goal-paused");
+    console.log("Goal pause click renders Paused Goal with Resume enabled");
     const resumed = await goalRpc("resume", { ref: target(paused) });
     assert.equal(resumed.phase, "active");
     assert.equal(resumed.activation, "armed");
