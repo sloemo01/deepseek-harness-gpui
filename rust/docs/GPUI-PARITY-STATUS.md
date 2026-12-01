@@ -41,7 +41,7 @@ Integration branch: `gpui-rust-rewrite`.
 
 ## Not done
 - **Voice input:** real microphone recording remains unverified.
-- **Phase 8:** full side-by-side parity pass and comparison video.
+- **Phase 8:** Light and dark Chrome captures cover the start screen, Settings (General, Models, Agent presets, Remote connection) and Plugins on both clients. The Remote connection warning now uses the TypeScript border, radius and icon alignment. The empty Pairing requests card still has smaller body text and tighter vertical spacing in GPUI. The Plugins comparison still shows differences in labels and switches; the profiles also populated different workspace and session rows, so those captures do not isolate sidebar layout differences. The GPUI pairing smoke exercised the request in both themes and measured 24,444,928 bytes of WASM linear memory in light and 24,313,856 in dark, with zero GPU path-target bytes in both. A matched pairing and voice pass, all remaining chat and sidebar states, and the final comparison video remain open.
 
 ## Build and checks (run from `rust/`, with `CARGO_INCREMENTAL=0`)
 - `cargo check -p dsh-app-web`
