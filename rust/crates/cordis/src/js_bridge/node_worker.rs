@@ -2998,6 +2998,10 @@ function applyPushEvent(event) {
     applyAgentInbox(event.args);
     return;
   }
+  if (event.name === 'tools/result') {
+    deliverToolResult(event.args);
+    return;
+  }
   if (event.name === 'agents/snapshot') applyAgentSnapshot(event.args);
   else if (event.name === 'subagents/snapshot') applySubagentSnapshot(event.args);
   else if (event.name === 'webUpgradeSocket') deliverUpgradeSocketEvent(event.args);
@@ -3099,7 +3103,7 @@ function makeSubagentsProjection() {
       for (const link of subagentMirror.links.values()) {
         if (link.rootId === root.id) active += 1;
       }
-      return { active, max: subagentMirror.maxActive };
+      return { running: active, limit: subagentMirror.maxActive };
     },
     prompt(request) {
       return hostServiceCall('subagents/prompt', { request });
@@ -6671,6 +6675,18 @@ async function handleInvokeCordisInspect({ invocationId, request }) {
     activeInvocations.delete(invocationId);
   }
 }
+// Exec objects of bridged tool calls, kept until the native `tools/result`
+// arrives so listeners see the same object identity the tool saw.
+const toolExecByCallId = new Map();
+
+function deliverToolResult(args) {
+  if (!args || typeof args.callId !== 'string') return;
+  const exec = toolExecByCallId.get(args.callId) ?? { callId: args.callId, name: args.name };
+  toolExecByCallId.delete(args.callId);
+  void workerEvents.parallel({}, 'tools/result', exec, args.result ?? {})
+    .catch((error) => console.error('tools/result', error));
+}
+
 async function handleInvoke(params) {
   const { callbackId, invocationId, kind, args, exec, value } = params;
   const definition = toolCallbacks.get(callbackId);
@@ -6715,6 +6731,7 @@ async function handleInvoke(params) {
   delete execShim.sessionId;
   delete execShim.cwd;
   delete execShim.captureFileIntents;
+  if (typeof facts.callId === 'string') toolExecByCallId.set(facts.callId, execShim);
   const invokeBody = async () => {
     try {
       const agentFacts = facts.agent ?? undefined;
@@ -8468,6 +8485,24 @@ try {
   stopInserted();
   if (!sameJson(inboxRead.value, ['m1']) || !sameJson(inserted, [[live.id, 'm1']])) {
     throw new Error('tool calls must read the pushed inbox and receive agent/inbox/inserted');
+  }
+  const settled = [];
+  const stopResult = registerEventListener('tools/result', (exec, result) => { settled.push([exec, result.isError]); });
+  toolCallbacks.set('tool-result-test', { execute: () => 'ok' });
+  const resultExec = { callId: 'result-call' };
+  let seenExec;
+  toolCallbacks.set('tool-result-test', { execute(_args, exec) { seenExec = exec; return 'ok'; } });
+  await handleInvoke({ ...invocation, callbackId: 'tool-result-test', exec: { ...invocation.exec, callId: 'result-call' } });
+  applyPushEvent({ name: 'tools/result', args: { callId: 'result-call', name: 'probe', result: { isError: false } } });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  stopResult();
+  if (settled.length !== 1 || settled[0][0] !== seenExec || settled[0][1] !== false || resultExec === undefined) {
+    throw new Error('tools/result must reach listeners with the exec object the tool saw');
+  }
+  applyAgentSnapshot([{ id: 'cap-root' }]);
+  applySubagentSnapshot({ children: [{ childId: 'cap-kid', parentId: 'cap-root', rootId: 'cap-root' }], maxActive: 4 });
+  if (!sameJson(makeSubagentsProjection().capacityOf(mirrorAgent('cap-root')), { running: 1, limit: 4 })) {
+    throw new Error('subagent capacity must report running and limit');
   }
   console.log('worker-memory-assertions-passed');
   process.exit(0);
