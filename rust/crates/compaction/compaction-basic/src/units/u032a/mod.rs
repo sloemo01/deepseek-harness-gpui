@@ -21,6 +21,7 @@ pub use config::{
     resolve_target_policy,
 };
 pub use engine::{
+    overflow_retry_decision,
     BasicCompactionEngine, CompactionTrigger, ModelContextInfo, ModelInfoProvider,
     StaticModelInfoProvider, ToolResultPruner,
 };
