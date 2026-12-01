@@ -16,28 +16,33 @@ pub enum LinkIconKind {
     Other,
 }
 
-/// Classifies file-system-ish paths and URLs exactly by basename/extension;
-/// unknown or extensionless values use the oracle's folder fallback.
+/// Derives a file path's link-icon category from its extension, like the
+/// oracle's `classifyLinkPath`: unknown and missing extensions use the plain
+/// paper glyph; the result is never `Url` or `Folder`.
 pub fn classify_link_path(path: &str) -> LinkIconKind {
-    let lower = path.trim_end_matches('/').to_ascii_lowercase();
-    let name = lower.rsplit('/').next().unwrap_or(lower.as_str());
-    let Some((_, ext)) = name.rsplit_once('.') else {
-        return LinkIconKind::Folder;
-    };
-    match ext {
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "avif" | "bmp" | "ico" => {
-            LinkIconKind::Image
-        }
-        "ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs" | "rs" | "py" | "go" | "java" | "c" | "cc"
-        | "cpp" | "h" | "hpp" | "cs" | "rb" | "php" | "swift" | "kt" | "kts" | "scala" | "sh"
-        | "bash" | "zsh" | "fish" | "css" | "scss" | "less" | "html" | "vue" | "svelte" => {
+    use crate::units::u129a::{FileType, classify_file_type, file_extension};
+    use crate::units::u129b::{is_code_file_type, is_link_code_extension};
+    let file_type = classify_file_type(path, None);
+    let extension = file_extension(path);
+    if is_code_file_type(file_type.as_str()) {
+        return if is_link_code_extension(extension) {
             LinkIconKind::Code
-        }
-        "md" | "markdown" | "txt" | "pdf" | "doc" | "docx" | "rtf" | "odt" | "csv" | "tsv"
-        | "xls" | "xlsx" | "ppt" | "pptx" | "json" | "yaml" | "yml" | "toml" | "xml" => {
-            LinkIconKind::Document
-        }
-        _ => LinkIconKind::Other,
+        } else {
+            LinkIconKind::Other
+        };
+    }
+    if extension.is_empty() {
+        return LinkIconKind::Other;
+    }
+    match file_type {
+        FileType::Code | FileType::Html => LinkIconKind::Code,
+        FileType::Image => LinkIconKind::Image,
+        FileType::Excel | FileType::Pdf | FileType::Ppt | FileType::Word => LinkIconKind::Document,
+        FileType::Markdown
+        | FileType::Other
+        | FileType::Video
+        | FileType::Folder
+        | FileType::Detailed(_) => LinkIconKind::Other,
     }
 }
 
@@ -142,9 +147,10 @@ mod tests {
     #[test]
     fn classification_is_extension_and_fallback_exact() {
         assert_eq!(classify_link_path("src/main.rs"), LinkIconKind::Code);
-        assert_eq!(classify_link_path("README.md"), LinkIconKind::Document);
+        assert_eq!(classify_link_path("README.md"), LinkIconKind::Other);
+        assert_eq!(classify_link_path("report.pdf"), LinkIconKind::Document);
         assert_eq!(classify_link_path("photo.JPEG"), LinkIconKind::Image);
-        assert_eq!(classify_link_path("directory"), LinkIconKind::Folder);
+        assert_eq!(classify_link_path("directory"), LinkIconKind::Other);
         assert_eq!(classify_link_path("archive.bin"), LinkIconKind::Other);
     }
 

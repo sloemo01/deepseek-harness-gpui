@@ -749,7 +749,7 @@ pub(super) fn render_line(
                         ),
                 )
                 .into_any_element();
-            (if first { 16.0 } else { 7.0 }, body)
+            (if first { 16.0 } else { 24.0 }, body)
         }
         ChatLine::Trigger {
             key,
@@ -1173,7 +1173,7 @@ pub(super) fn render_line(
                 .text_color(tertiary)
                 .child(cx.t("chat", "message.turnProcess.failed"))
                 .into_any_element();
-            (if first { 16.0 } else { 24.0 }, body)
+            (16.0, body)
         }
         ChatLine::Retry {
             key,
@@ -1393,7 +1393,7 @@ pub(super) fn render_line(
                 .id(SharedString::from(key.clone()))
                 .flex()
                 .items_center()
-                .pb(px(8.0))
+                .pb(px(7.0))
                 .border_b_1()
                 .border_color(p.alias_border_l2)
                 .cursor_pointer()
