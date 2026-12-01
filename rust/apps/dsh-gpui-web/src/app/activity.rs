@@ -328,6 +328,7 @@ pub(super) enum TurnOutcome {
         message: String,
     },
     MaxTokens,
+    Stopped,
 }
 
 /// File a successful `present` call declared for the turn.
@@ -641,6 +642,7 @@ impl Activity {
                 if let Some(turn) = turn {
                     let outcome = match reason {
                         Some("max-tokens" | "length") => Some(TurnOutcome::MaxTokens),
+                        Some("aborted" | "interrupted") => Some(TurnOutcome::Stopped),
                         Some("error") => Some(TurnOutcome::Error {
                             code: data
                                 .pointer("/reason/error/code")

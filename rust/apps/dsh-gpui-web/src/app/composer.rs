@@ -147,6 +147,14 @@ impl Turn {
             count_of(|l| matches!(l, chat::ChatLine::TurnError { .. })),
         );
         crate::diagnostics::set_card_count(
+            "stoppedTurnRows",
+            count_of(|line| matches!(line, ChatLine::Disclosure { stopped: true, .. })),
+        );
+        crate::diagnostics::set_card_count(
+            "stoppedReplyBadges",
+            count_of(|line| matches!(line, ChatLine::Assistant { stopped: true, .. })),
+        );
+        crate::diagnostics::set_card_count(
             "maxTokensRows",
             count_of(|l| matches!(l, chat::ChatLine::MaxTokens { .. })),
         );
