@@ -1113,18 +1113,11 @@ pub(super) fn render_line(
                 .children(status_line)
                 .child(
                     div()
-                        .flex()
-                        .flex_wrap()
+                        .grid()
+                        .grid_cols(if single { 1 } else { 2 })
                         .gap(px(10.0))
                         .children(shown.iter().enumerate().map(|(ix, file)| {
-                            div()
-                                .w(if single {
-                                    gpui::relative(1.0)
-                                } else {
-                                    gpui::relative(0.48)
-                                })
-                                .min_w_0()
-                                .child(card(file, ix))
+                            div().w_full().min_w_0().child(card(file, ix))
                         })),
                 )
                 .when(foldable, |column| {
@@ -1985,7 +1978,7 @@ pub(super) fn render_line(
                 .child(
                     div()
                         .relative()
-                        .ml(px(16.0))
+                        .ml(px(8.0))
                         .child(
                             div()
                                 .id(SharedString::from(usage_key.clone()))
