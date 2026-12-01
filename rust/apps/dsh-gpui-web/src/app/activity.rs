@@ -41,14 +41,6 @@ pub(super) enum StepKind {
     Notice,
 }
 
-/// Tense of an activity label: running now, about to run, or finished.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Tense {
-    Live,
-    Prepare,
-    Done,
-}
-
 impl StepKind {
     /// Oracle `activity(name)`.
     pub(super) fn of_tool(name: &str) -> Self {
@@ -93,17 +85,8 @@ impl StepKind {
         }
     }
 
-    /// `chat` key of this activity's label in one tense. Thinking has no
-    /// prepare form and falls back to "Preparing tool calls".
-    pub(super) fn label_key(self, tense: Tense) -> String {
-        match (tense, self) {
-            (Tense::Live, _) => format!("message.stepProcess.{}", self.slug()),
-            (Tense::Prepare, Self::Thinking | Self::Context | Self::Notice) => {
-                "message.stepProcess.prepare.tools".to_owned()
-            }
-            (Tense::Prepare, _) => format!("message.stepProcess.prepare.{}", self.slug()),
-            (Tense::Done, _) => format!("message.stepProcess.done.{}", self.slug()),
-        }
+    pub(super) fn done_label_key(self) -> String {
+        format!("message.stepProcess.done.{}", self.slug())
     }
 
     /// Native catalog glyph, as `ui-chat` `process_activity_icon`.
@@ -1215,15 +1198,6 @@ impl Activity {
 
     pub(super) fn started_at(&self, turn: u64) -> Option<i64> {
         self.started_at.get(&turn).copied()
-    }
-
-    /// Activity of the newest step in the running turn, defaulting to thinking.
-    pub(super) fn live_kind(&self, turn: u64) -> StepKind {
-        self.steps(turn)
-            .iter()
-            .rev()
-            .find(|step| step.kind != StepKind::Context)
-            .map_or(StepKind::Thinking, |step| step.kind)
     }
 }
 

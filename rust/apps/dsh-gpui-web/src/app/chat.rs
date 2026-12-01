@@ -13,7 +13,7 @@ use dsh_client_ui_core::conversation::browser::{
     TranscriptRow, TranscriptRowContent, TranscriptRowKind,
 };
 use dsh_ui_prelude::{
-    ActiveTheme, Locale, Localize, components::truncated, icons::icon,
+    ActiveTheme, Catalog, Locale, Localize, components::truncated, icons::icon,
     metrics::{conversation as conv, radius},
 };
 use gpui::{
@@ -25,7 +25,7 @@ use serde::Deserialize;
 
 use super::Hero;
 use super::activity::{
-    self, Activity, ChangedFile, PresentedFile, Step, StepKind, Tense, Trigger, TurnUsage,
+    self, Activity, ChangedFile, PresentedFile, Step, StepKind, Trigger, TurnUsage,
 };
 use dsh_client_ui_settings_general::units::u158b::general_controls::TranscriptViewMode;
 
@@ -140,8 +140,6 @@ pub(super) enum ChatLine {
     Live {
         key: String,
         started_at: i64,
-        kind: StepKind,
-        tense: Tense,
     },
     Assistant {
         key: String,
@@ -191,8 +189,6 @@ impl ChatLine {
 struct Group<'a> {
     user: Option<&'a TranscriptRow>,
     turn: Option<u64>,
-    /// Activity of a tool call the model is still streaming.
-    preparing: Option<StepKind>,
     replies: Vec<&'a TranscriptRow>,
     errors: Vec<(&'a str, SharedString)>,
     end: Option<&'a TranscriptRow>,
@@ -248,12 +244,6 @@ pub(super) fn derive_lines(
                     let group = groups.last_mut().expect("one group exists");
                     group.errors.push((&row.key, message.clone().into()));
                 }
-            }
-            (TranscriptRowKind::Process, TranscriptRowContent::ToolCalling { name })
-                if row.streaming =>
-            {
-                groups.last_mut().expect("one group exists").preparing =
-                    Some(StepKind::of_tool(name));
             }
             (TranscriptRowKind::Notice, TranscriptRowContent::TurnStarted) => {
                 if let Some(previous) = pending_turn.take() {
@@ -470,15 +460,9 @@ pub(super) fn derive_lines(
                 && let Some(turn) = group.turn
                 && let Some(started_at) = activity.started_at(turn)
             {
-                let (kind, tense) = match group.preparing {
-                    Some(kind) => (kind, Tense::Prepare),
-                    None => (activity.live_kind(turn), Tense::Live),
-                };
                 lines.push(ChatLine::Live {
                     key: format!("{turn_key}:live"),
                     started_at,
-                    kind,
-                    tense,
                 });
             }
         }
@@ -1570,7 +1554,7 @@ pub(super) fn render_line(
         } => {
             let labels: Vec<String> = kinds
                 .iter()
-                .map(|kind| cx.t("chat", &kind.label_key(Tense::Done)).to_string())
+                .map(|kind| cx.t("chat", &kind.done_label_key()).to_string())
                 .collect();
             let label = activity::compose_labels(&labels, |key, args| {
                 cx.t_with("chat", key, args).to_string()
@@ -1617,22 +1601,13 @@ pub(super) fn render_line(
         ChatLine::Live {
             key,
             started_at,
-            kind,
-            tense,
         } => {
-            let elapsed = (now_ms() - started_at).max(0) as u64;
-            // The oracle names the running activity; long waits read "Deep diving".
-            let label = if *tense == Tense::Live
-                && (elapsed >= 3_000 || matches!(kind, StepKind::Context | StepKind::Notice))
-            {
-                cx.t_with(
-                    "chat",
-                    "chat.deepDivingFor",
-                    &[("duration", &duration_label(elapsed / 1000 * 1000))],
-                )
-            } else {
-                cx.t("chat", &kind.label_key(*tense))
-            };
+            let label = dsh_client_ui_core::chat::browser_transcript::browser_running_status_label(
+                Some(*started_at),
+                now_ms(),
+                cx.global::<Catalog>().locale(),
+            );
+            crate::diagnostics::set_running_status_label(&label);
             let color = p.alias_label_deep_diving;
             (
                 8.0,

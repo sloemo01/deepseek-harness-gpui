@@ -151,6 +151,9 @@ impl Turn {
             count_of(|l| matches!(l, chat::ChatLine::MaxTokens { .. })),
         );
         let anchor = self.list.logical_scroll_top();
+        if !next.iter().any(|line| matches!(line, ChatLine::Live { .. })) {
+            crate::diagnostics::set_running_status_label("");
+        }
         let mut lines = self.lines.borrow_mut();
         let previous_len = lines.len();
         let kept = previous_len.min(next.len());
