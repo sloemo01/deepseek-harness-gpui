@@ -37,6 +37,7 @@ use dsh_sandbox_sandbox::units::u110b::{
 };
 use dsh_sandbox_sandbox_local::units::u110b::LocalSandboxProvider;
 use dsh_sandbox_sandbox_policy::units::u106c::service::SandboxPolicyService;
+use dsh_spill_spill_policy::plugin::{ImagePathsFactory, SpillPolicyConfig, SpillPolicyPlugin};
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 
 use super::sandbox_factories::{ComposedEscalationApprover, escalation_failure_to_harness};
@@ -315,8 +316,38 @@ fn runtime_config(config: &Value) -> Result<NodeRuntimeConfig> {
     Ok(parsed)
 }
 
-/// Register the PTC executor factory.
+struct SpillPolicyFactory([String; 1]);
+
+impl NativeFactory for SpillPolicyFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let max_inline_tokens = match config.get("maxInlineTokens") {
+            None | Some(Value::Null) => None,
+            Some(value) => Some(value.as_u64().ok_or_else(|| {
+                anyhow!("spill-policy: maxInlineTokens must be a non-negative integer (got {value})")
+            })?),
+        };
+        let home = super::env::dsh_home();
+        let image_paths: ImagePathsFactory = Arc::new(move |services| {
+            let access = ComposedImageAccess::local(services, &home);
+            Arc::new(move |reference| access.readable_path(reference))
+        });
+        Ok(Arc::new(
+            SpillPolicyPlugin::new(SpillPolicyConfig { max_inline_tokens }, image_paths)
+                .map_err(|message| anyhow!(message))?,
+        ))
+    }
+}
+
+/// Register the PTC executor factory and the spill policy that shapes its dispatch log.
 pub fn register_ptc_factories(registry: &mut Registry) {
+    registry.register_default(
+        "@deepseek-ai/dsh-spill-policy",
+        Arc::new(SpillPolicyFactory(["tools".into()])),
+    );
     registry.register_default(
         "@deepseek-ai/dsh-tool-executor-ptc",
         Arc::new(ToolExecutorPtcFactory([
@@ -344,6 +375,16 @@ mod tests {
         let registry = registry();
         assert!(!registry.has_native("@deepseek-ai/dsh-ptc-runtime-node"));
         assert!(registry.has_native("@deepseek-ai/dsh-tool-executor-ptc"));
+        assert!(registry.has_native("@deepseek-ai/dsh-spill-policy"));
+    }
+
+    #[test]
+    fn spill_policy_budget_must_be_a_non_negative_integer() {
+        let factory = SpillPolicyFactory(["tools".into()]);
+        assert!(factory.create(json!({"maxInlineTokens": 12500})).is_ok());
+        assert!(factory.create(json!({})).is_ok(), "no budget disables retention");
+        let error = factory.create(json!({"maxInlineTokens": -1})).err().expect("negative rejected");
+        assert_eq!(error.to_string(), "spill-policy: maxInlineTokens must be a non-negative integer (got -1)");
     }
 
     #[test]

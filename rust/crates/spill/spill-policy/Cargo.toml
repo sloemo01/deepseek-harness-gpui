@@ -8,5 +8,20 @@ publish = false
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
 dsh-spill-spill = { path = "../spill" }
+dsh-cordis = { path = "../../cordis" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-scope = { path = "../../core/scope" }
+dsh-core-tools = { path = "../../core/tools" }
+dsh-core-tool-executor-ptc = { path = "../../core/tool-executor-ptc" }
+dsh-llm-llm = { path = "../../llm/llm" }
+dsh-llm-token-meter = { path = "../../llm/token-meter" }
+dsh-attachment-attachment = { path = "../../attachment/attachment" }
+async-trait = { workspace = true }
+tracing = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+dsh-core = { path = "../../core" }
+dsh-core-session = { path = "../../core/session" }
