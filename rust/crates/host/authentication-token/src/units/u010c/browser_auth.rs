@@ -685,6 +685,32 @@ impl BrowserAuth {
         Ok(false)
     }
 
+    /// Mint an owner browser cookie bound to the request's authority, as an
+    /// approved pairing delivers it. Returns the `Set-Cookie` value, or `None`
+    /// when the request names no valid host.
+    pub fn issue_browser_cookie(
+        &self,
+        request: &ConnectionIndexRequest,
+        secure: bool,
+    ) -> Option<String> {
+        let authority = request_audience(request, secure)?;
+        let issued_at = (self.clock)();
+        let expires_at = issued_at + self.max_age_milliseconds;
+        let payload = CookiePayload::Browser {
+            authority: authority.clone(),
+            issued_at,
+            expires_at,
+        };
+        let value = encode_cookie(&payload, &self.secret);
+        Some(session_cookie(
+            &cookie_name(&authority),
+            &value,
+            expires_at,
+            self.max_age_milliseconds / 1000,
+            secure,
+        ))
+    }
+
     /// Exchange the launch token for an independent API operator.
     pub fn authorize_connect(
         &self,
