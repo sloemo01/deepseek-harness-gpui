@@ -439,7 +439,16 @@ struct ServerState {
 }
 
 impl ServerState {
-    fn select_behavior(&self) -> (String, String) {
+    /// Pick the behavior for the next request.
+    ///
+    /// A session-title request (its system prompt names the title task) is
+    /// answered `success` without consuming the script, so the order of the
+    /// scripted turns does not depend on whether the title request overtakes
+    /// the turn's own request.
+    fn select_behavior(&self, title_request: bool) -> (String, String) {
+        if title_request {
+            return ("success".to_owned(), "success".to_owned());
+        }
         let mut cursor = self.cursor.lock().expect("cursor poisoned");
         let selected = self.resolved.sequence.get(*cursor).cloned();
         *cursor += 1;
@@ -946,7 +955,8 @@ async fn handle_any(
         }
     };
 
-    let (script_behavior, behavior) = state.select_behavior();
+    let title_request = body.contains("Create a concise title for an AI coding-assistant session");
+    let (script_behavior, behavior) = state.select_behavior(title_request);
     let attempt = {
         let mut requests = state.requests.lock().expect("requests poisoned");
         let attempt = requests.len() + 1;
