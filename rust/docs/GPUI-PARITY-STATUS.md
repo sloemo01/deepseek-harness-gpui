@@ -2,7 +2,7 @@
 
 Goal: `rust/apps/dsh-gpui-web` (GPUI web client) and `rust/apps/web` (dsh-web host) are an identical clone of the TS DSH Web UI and host.
 
-Integration branch: `gpui-rust-rewrite`. Worker branches that were stopped mid-task and may hold partial commits: `gpui-parity-titles`, `gpui-parity-voice4`. Merge them only after the checks in the last section pass.
+Integration branch: `gpui-rust-rewrite`.
 
 ## Done
 - Sidebar (phase 1). Chat header menus and the Trajectory tab (phase 2).
@@ -27,15 +27,11 @@ Integration branch: `gpui-rust-rewrite`. Worker branches that were stopped mid-t
   - Pairing Deny and the status poll were not compared against TS.
 - **Phase 6, Plugins page first paint:** about 15 s. Host calls are now about 100 ms, so the cost is in transport or in the GPUI client. Still unfound.
 - **Phase 7:** animations and keyboard shortcuts.
-- **Title-plane diffs:** worker `gpui-parity-titles` stopped mid-task; branch state unknown.
+- **Title-plane diffs:** the Rust host logs a bare UUID for the title request's user message and selects the model's first supported reasoning effort, matching the TypeScript request. The full title-plane comparison remains open.
+- **SenseVoice speech-to-text via sherpa-onnx:** the Rust host uses the GitHub `asr-models` release for the model and accepts a mirror via `DSH_SENSEVOICE_MODEL_ARCHIVE_URL`. The native runtime is pinned to Linux x86-64. End-to-end download and inference on that platform remain unverified.
 - **Custom plugin index default (TS side):** not verified. `packages/experimental/plugin-market-bundle/cordis.patch.yml` disables plugin-market when `!ctx.get('profileContext')`.
 
 ## Not done
-- **SenseVoice speech-to-text via sherpa-onnx.**
-  - `rust/crates/experimental/speech-to-text-sensevoice` is a stub, and `rust/apps/web/src/speech.rs` reports unavailable.
-  - In this cloud environment the proxy blocks huggingface.co and hf-mirror.com. GitHub release assets from `k2-fsa/sherpa-onnx` (tag `asr-models`) are reachable.
-  - Make the model URL configurable and default it to the GitHub release.
-  - Worker `gpui-parity-voice4` started this and was stopped; check that branch.
 - **Voice input "Speak your thoughts" preview:** `docs/preview.svg`, referenced from DETAIL.md, must render in GPUI plugin detail like TS.
 - **Never tested:** real voice recording, the "Go to setup" target, and the model download.
 - **Syntax highlighting** in chat code blocks.
