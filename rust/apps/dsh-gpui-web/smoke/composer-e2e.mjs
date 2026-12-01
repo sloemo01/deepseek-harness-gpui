@@ -191,6 +191,16 @@ try {
     ...(args.video ? { recordVideo: { dir: args.video, size: { width: 1280, height: 800 } } } : {}),
   });
   const page = await context.newPage();
+  const compactUsage = args["compact-usage"] === "true";
+  if (compactUsage) {
+    await page.route("**/api/settings/describe", async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      const chat = json.result.value.namespaces.find(namespace => namespace.ns === "ui-chat");
+      chat.value.performanceUsage = "compact";
+      await route.fulfill({ response, json });
+    });
+  }
   if (planReview) {
     // Exercise the review presentation independently of the host's plan-mode command.
     await page.routeWebSocket("**/api/remote.mux", client => {
@@ -590,8 +600,16 @@ try {
       .map((event) => event.data.usage?.totalTokens);
     assert.equal(responseUsage.length, 2, "the fixture must produce a tool call and a final answer");
     assert.ok(responseUsage.every((total) => Number.isSafeInteger(total) && total > 0));
-    assert.equal((await report()).turnUsageTokens, responseUsage.reduce((a, b) => a + b, 0),
-      "the footer includes the usage logged for both fixture responses");
+    assert.equal((await report()).turnUsageTokens, compactUsage ? 0 : responseUsage.reduce((a, b) => a + b, 0),
+      compactUsage ? "compact mode omits the footer usage pill" : "the footer includes the usage logged for both fixture responses");
+    if (compactUsage && args["debug-shots"]) {
+      const canvas = await page.locator("#dsh-gpui").boundingBox();
+      assert.ok(canvas);
+      await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+      await page.mouse.wheel(0, 100000);
+      await settle();
+      await shot("compact-usage-footer");
+    }
   }
   if (args["composer-stats"] === "true") {
     await waitFor(() => {
