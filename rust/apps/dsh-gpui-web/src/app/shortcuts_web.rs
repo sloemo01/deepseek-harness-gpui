@@ -377,6 +377,32 @@ impl Hero {
                 })
                 .map(|command| command.id)
         };
+        let shortcuts = self.shortcuts.view.read(cx);
+        if shortcuts.is_open() {
+            if shortcuts.recording_active()
+                || !matches!(command, Some("page.close" | "shortcuts.open"))
+            {
+                return false;
+            }
+            self.shortcuts.view.update(cx, |view, cx| view.close_reference(window, cx));
+            return true;
+        }
+        if self.settings.open {
+            return match command {
+                Some("page.close") => {
+                    self.close_settings_from(window, cx);
+                    true
+                }
+                Some("shortcuts.open") => {
+                    self.open_shortcuts(window, cx);
+                    true
+                }
+                _ => false,
+            };
+        }
+        if self.overlay_open() {
+            return false;
+        }
         let session = || {
             self.turn
                 .session
