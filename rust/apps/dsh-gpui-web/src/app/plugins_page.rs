@@ -1743,12 +1743,14 @@ impl PluginManagerSurface {
         let effects = self.manager.act(action, now_ms());
         self.run_effects(effects, cx);
         self.ensure_inputs(cx);
+        cx.notify();
     }
 
     fn receive(&mut self, event: Event, cx: &mut Context<Self>) {
         let effects = self.manager.receive(event, now_ms());
         self.run_effects(effects, cx);
         self.ensure_inputs(cx);
+        cx.notify();
     }
 
     fn run_effects(&mut self, effects: Vec<Effect>, cx: &mut Context<Self>) {
