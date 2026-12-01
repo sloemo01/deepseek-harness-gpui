@@ -49,6 +49,7 @@ thread_local! {
     static CHANGES_PREVIEW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static ENVIRONMENT_OVERLAY_OPACITY: Cell<f32> = const { Cell::new(0.0) };
     static SIDEBAR_SLIDE: Cell<(f32, bool, f32)> = const { Cell::new((0.0, true, 1.0)) };
+    static WORKSPACE_LIST_FRAME: Cell<(&'static str, f32)> = const { Cell::new(("", 1.0)) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static PENDING_APPROVALS: Cell<usize> = const { Cell::new(0) };
     static TRIGGER_ROWS: Cell<usize> = const { Cell::new(0) };
@@ -282,7 +283,11 @@ pub(crate) fn set_header_menu_trigger_bounds(index: usize, bounds: gpui::Bounds<
 }
 
 pub(crate) fn header_menu_trigger_contains(point: &gpui::Point<gpui::Pixels>) -> bool {
-    HEADER_MENU_TRIGGER_BOUNDS.get().into_iter().flatten().any(|bounds| bounds.contains(point))
+    HEADER_MENU_TRIGGER_BOUNDS
+        .get()
+        .into_iter()
+        .flatten()
+        .any(|bounds| bounds.contains(point))
 }
 
 pub(crate) fn set_header_menu_frame(phase: &'static str, opacity: f32) {
@@ -309,6 +314,10 @@ pub(crate) fn set_environment_overlay_opacity(opacity: f32) {
 
 pub(crate) fn set_sidebar_slide(width: f32, wide: bool, opacity: f32) {
     SIDEBAR_SLIDE.set((width, wide, opacity));
+}
+
+pub(crate) fn set_workspace_list_frame(id: &'static str, opacity: f32) {
+    WORKSPACE_LIST_FRAME.set((id, opacity));
 }
 
 /// JSON report of linear memory and renderer counters, in bytes.
@@ -376,7 +385,7 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"changesCardCenter\":{},\"branchButton\":{},\"headerMenuTriggers\":{},\"headerMenuFrame\":{},\"footerCopyCenter\":{},\"changesPreviewCenter\":{}",
+        ",\"changesCardCenter\":{},\"branchButton\":{},\"headerMenuTriggers\":{},\"headerMenuFrame\":{},\"footerCopyCenter\":{},\"changesPreviewCenter\":{},\"workspaceListFrame\":{}",
         serde_json::json!(center(CHANGES_CARD_BOUNDS.get())),
         serde_json::json!(
             BRANCH_BUTTON_BOUNDS
@@ -387,6 +396,7 @@ pub(crate) fn report() -> String {
         serde_json::json!(HEADER_MENU_FRAME.get()),
         serde_json::json!(center(FOOTER_COPY_BOUNDS.get())),
         serde_json::json!(center(CHANGES_PREVIEW_BOUNDS.get())),
+        serde_json::json!(WORKSPACE_LIST_FRAME.get()),
     )
     .expect("writing to a String cannot fail");
     write!(
