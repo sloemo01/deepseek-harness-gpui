@@ -17,6 +17,11 @@ use dsh_core_session::{SESSION_FORMAT_VERSION, SessionHeader};
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{Value, json};
 use dsh_session_session_persistence::SessionPersistenceRuntime;
+use dsh_subagent_subagent::units::u021a::{
+    CatalogReadError, ListDescendantsError, SiblingNameReservations, SubagentCatalogEntry,
+    SubagentCatalogState, agent_address, catalog_names, establish_catalog_child_data,
+    join_agent_path, list_descendants_with, resolve_agent_path_with,
+};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SubagentProviderCapabilities {
@@ -60,6 +65,10 @@ struct ChildRecord {
     parent: Arc<Agent>,
     root_id: SessionId,
     label: String,
+    /// Sibling-unique name recorded in the creator's catalog.
+    name: String,
+    /// Slash-separated names from the root; `None` below an unnamed creator.
+    path: Option<String>,
     settled: AtomicBool,
     completion_reported: AtomicBool,
     _composer: Arc<AgentTurnComposer>,
@@ -76,6 +85,7 @@ pub struct NativeSubagentService {
     max_active: usize,
     providers: Mutex<HashMap<String, SubagentProviderDescriptor>>,
     children: Mutex<HashMap<String, Arc<ChildRecord>>>,
+    names: SiblingNameReservations<String>,
     start_lock: dsh_prelude::tokio::sync::Mutex<()>,
     observers: Mutex<Vec<Box<dyn Fn() + Send + Sync>>>,
 }
@@ -88,6 +98,8 @@ pub struct SubagentChildLink {
     pub parent_id: String,
     pub root_id: String,
     pub ancestors: Vec<String>,
+    pub name: String,
+    pub path: Option<String>,
 }
 
 impl NativeSubagentService {
@@ -106,6 +118,7 @@ impl NativeSubagentService {
             max_active,
             providers: Mutex::new(HashMap::new()),
             children: Mutex::new(HashMap::new()),
+            names: SiblingNameReservations::default(),
             start_lock: dsh_prelude::tokio::sync::Mutex::new(()),
             observers: Mutex::new(Vec::new()),
         })
@@ -152,6 +165,8 @@ impl NativeSubagentService {
                     parent_id: record.parent.id().to_string(),
                     root_id: record.root_id.to_string(),
                     ancestors,
+                    name: record.name.clone(),
+                    path: record.path.clone(),
                 }
             })
             .collect()
@@ -169,6 +184,8 @@ impl NativeSubagentService {
                     "parentId": link.parent_id,
                     "rootId": link.root_id,
                     "ancestors": link.ancestors,
+                    "name": link.name,
+                    "path": link.path,
                 })
             })
             .collect::<Vec<_>>();
@@ -406,6 +423,75 @@ impl NativeSubagentService {
             .collect()
     }
 
+    /// Path of an exact live tree member: `""` for a root, `None` below an unnamed creator.
+    fn path_of(&self, member: &Arc<Agent>) -> Option<String> {
+        match self
+            .children
+            .lock()
+            .expect("subagent children poisoned")
+            .get(&member.id().to_string())
+        {
+            Some(record) => record.path.clone(),
+            None => Some(String::new()),
+        }
+    }
+
+    /// Read one parent's direct-child catalog, preferring the live Session.
+    async fn read_catalog(&self, id: &SessionId) -> Result<Vec<SubagentCatalogEntry>, CatalogReadError> {
+        if let Some(agent) = self.agents.get(id) {
+            return catalog_from_events(agent.inherited_event_count(), &agent.events());
+        }
+        if let Some(session) = self.persistence.materialized_session(id) {
+            return catalog_from_events(session.inherited_event_count(), &session.events());
+        }
+        let inspection = self
+            .persistence
+            .inspect_session(id)
+            .await
+            .map_err(|error| CatalogReadError {
+                message: error.to_string(),
+                code: None,
+            })?;
+        catalog_from_events(inspection.inherited_event_count, &inspection.events)
+    }
+
+    /// Oracle `listDescendants`: catalog rows below `root_id` in pre-order.
+    pub async fn list_descendants(&self, root_id: &str) -> Result<Value, String> {
+        let rows = list_descendants_with(
+            SessionId::from(root_id.to_owned()),
+            None,
+            |id| async move { self.read_catalog(&id).await },
+            |id| self.agents.get(id).is_some(),
+        )
+        .await
+        .map_err(|error| match error {
+            ListDescendantsError::Subagent(error) => error.message,
+            ListDescendantsError::Root(error) => error.message,
+        })?;
+        dsh_prelude::serde_json::to_value(rows).map_err(|error| error.to_string())
+    }
+
+    /// Oracle `resolveName`: `lead`, a slash path through catalogs, or a bare id.
+    pub async fn resolve_name(&self, caller: Arc<Agent>, name: &str) -> Result<String, String> {
+        let root = self.root_of(caller)?;
+        if name == "lead" {
+            return Ok(root.id().to_string());
+        }
+        let resolved = resolve_agent_path_with(root.id(), name, |id| async move {
+            self.read_catalog(&id).await
+        })
+        .await
+        .map_err(|error| error.message)?;
+        match resolved {
+            Some(id) => Ok(id.to_string()),
+            None if name.contains('/') => Err(format!(
+                "agent name {} was not found in this subagent tree; use list_agents to see the names",
+                dsh_prelude::serde_json::to_string(name).unwrap_or_default()
+            )),
+            None => Ok(name.to_owned()),
+        }
+    }
+
     fn root_id_for(&self, parent: &Arc<Agent>) -> SessionId {
         self.children
             .lock()
@@ -512,6 +598,23 @@ impl NativeSubagentService {
             .and_then(Value::as_str)
             .unwrap_or("subagent")
             .to_owned();
+        let committed_names = catalog_names(
+            &catalog_from_events(
+                parent.inherited_event_count(),
+                &parent.events(),
+            )
+            .map_err(|error| error.message)?,
+        );
+        let reservation = self
+            .names
+            .reserve(
+                parent.id().to_string(),
+                &committed_names,
+                request.get("name").and_then(Value::as_str),
+            )
+            .map_err(|error| error.message)?;
+        let name = reservation.name().to_owned();
+        let path = join_agent_path(self.path_of(&parent).as_deref(), Some(&name));
         let prompt = request
             .get("prompt")
             .cloned()
@@ -627,6 +730,8 @@ impl NativeSubagentService {
             parent: parent.clone(),
             root_id,
             label: label.clone(),
+            name: name.clone(),
+            path: path.clone(),
             settled: AtomicBool::new(false),
             completion_reported: AtomicBool::new(false),
             _composer: composer,
@@ -674,9 +779,22 @@ impl NativeSubagentService {
         }))
         .map_err(|error| error.to_string())?;
         child.followup(message).map_err(|error| error.to_string())?;
+        parent
+            .append_event(
+                "subagent/catalog",
+                establish_catalog_child_data(
+                    child_session_id.clone(),
+                    child.header().created_at,
+                    label.clone(),
+                    name.clone(),
+                ),
+            )
+            .map_err(|error| error.to_string())?;
+        drop(reservation);
         self.spawn_settlement_observer(record);
         Ok(json!({
             "id": child_id,
+            "name": agent_address(path.as_deref(), &child_id),
             "messageId": message_id,
             "provider": provider_name,
             "local": true,
@@ -830,5 +948,168 @@ impl HeadlessTreeWork for NativeSubagentService {
         self.join_tree_work(agent)
             .await
             .map_err(dsh_prelude::anyhow::Error::msg)
+    }
+}
+
+/// Fold a Session's `subagent/catalog` events into its current direct-child rows.
+fn catalog_from_events(
+    inherited: SessionLogOffset,
+    events: &[dsh_core::events::EventEnvelope],
+) -> Result<Vec<SubagentCatalogEntry>, CatalogReadError> {
+    let mut state = SubagentCatalogState::new(inherited);
+    for event in events {
+        state = state.apply(event).map_err(|message| CatalogReadError {
+            message,
+            code: Some("SESSION_QUERY_CORRUPT_SESSION".to_owned()),
+        })?;
+    }
+    Ok(state.entries())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_api_session_controller::units::u002::composer::TurnCompositionServices;
+    use dsh_core_agent_loop::{
+        Cancellation, Failure, FinishReason, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
+        PreparedModel, StreamChunk,
+    };
+    use dsh_core_tools::units::u022a::ToolRegistry;
+    use dsh_prelude::futures::{StreamExt, stream};
+    use dsh_session_session_persistence_jsonl::JsonlCompression;
+    use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
+
+    struct ReplyModel;
+
+    struct ReplyPrepared(ModelRoute);
+
+    #[async_trait]
+    impl ModelAdapter for ReplyModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(ReplyPrepared(route.clone())))
+        }
+    }
+
+    impl PreparedModel for ReplyPrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.0
+        }
+
+        fn stream(
+            self: Box<Self>,
+            _request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            let chunks = vec![
+                Ok(StreamChunk::TextDelta {
+                    index: 0,
+                    text: "done".into(),
+                }),
+                Ok(StreamChunk::Finish {
+                    reason: FinishReason::Stop,
+                    replay_state: None,
+                }),
+            ];
+            Ok(stream::iter(chunks).boxed())
+        }
+    }
+
+    async fn service_with_parent(
+        root: &std::path::Path,
+    ) -> (Arc<NativeSubagentService>, Arc<Agent>) {
+        let backend = JsonlSessionPersistence::open_root(root, JsonlCompression::None).unwrap();
+        let runtime = SessionPersistenceRuntime::new(Arc::new(backend));
+        let agents = runtime.agents();
+        let session = runtime
+            .create_session(SessionHeader {
+                version: SESSION_FORMAT_VERSION,
+                id: SessionId::from("parent".to_owned()),
+                created_at: 1,
+                is_seeded: false,
+                cwd: Some(root.display().to_string()),
+                parent_session: None,
+                origin: None,
+                delegation_depth: None,
+                agent_preset: None,
+            })
+            .await
+            .unwrap();
+        let options = AgentOptions {
+            provider: Some("test".into()),
+            model: Some("test".into()),
+            ..AgentOptions::default()
+        };
+        let parent = agents.activate(session, options).unwrap();
+        let composition = TurnCompositionServices::new(Arc::new(ReplyModel), Arc::new(ToolRegistry::new()));
+        let service = NativeSubagentService::new(agents, runtime, composition, 3, 4);
+        service
+            .register_provider(SubagentProviderDescriptor::spawn("spawn"))
+            .unwrap();
+        (service, parent)
+    }
+
+    #[tokio::test]
+    async fn children_get_sibling_unique_names_catalog_events_and_listings() {
+        let root = tempfile::tempdir().unwrap();
+        let (service, parent) = service_with_parent(root.path()).await;
+        let first = service
+            .start_activation(parent.clone(), json!({ "prompt": "a", "label": "A" }))
+            .await
+            .unwrap();
+        assert_eq!(first["name"], "agent-1");
+        let second = service
+            .start_activation(
+                parent.clone(),
+                json!({ "prompt": "b", "label": "B", "name": "scout" }),
+            )
+            .await
+            .unwrap();
+        assert_eq!(second["name"], "scout");
+        let duplicate = service
+            .start_activation(
+                parent.clone(),
+                json!({ "prompt": "c", "label": "C", "name": "scout" }),
+            )
+            .await
+            .unwrap_err();
+        assert!(duplicate.contains("already used by another subagent"), "{duplicate}");
+        let invalid = service
+            .start_activation(
+                parent.clone(),
+                json!({ "prompt": "d", "label": "D", "name": "Lead" }),
+            )
+            .await
+            .unwrap_err();
+        assert!(invalid.contains("is invalid"), "{invalid}");
+
+        let catalog = parent
+            .events()
+            .into_iter()
+            .filter(|event| event.kind == "subagent/catalog")
+            .collect::<Vec<_>>();
+        assert_eq!(catalog.len(), 2);
+        assert_eq!(catalog[0].data["name"], "agent-1");
+        assert_eq!(catalog[1].data["mode"], "continuable");
+
+        let rows = service.list_descendants("parent").await.unwrap();
+        let rows = rows.as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["kind"], "child");
+        assert_eq!(rows[0]["id"], first["id"]);
+        assert_eq!(rows[0]["parentId"], "parent");
+        assert_eq!(rows[0]["depth"], 1);
+        assert_eq!(rows[1]["path"], "scout");
+
+        assert_eq!(
+            service.resolve_name(parent.clone(), "scout").await.unwrap(),
+            second["id"].as_str().unwrap()
+        );
+        assert_eq!(service.resolve_name(parent.clone(), "lead").await.unwrap(), "parent");
+        let missing = service.resolve_name(parent, "no/such").await.unwrap_err();
+        assert!(missing.contains("was not found in this subagent tree"), "{missing}");
     }
 }

@@ -2940,6 +2940,8 @@ function applySubagentSnapshot(snapshot) {
       parentId: child.parentId,
       rootId: child.rootId,
       ancestors: Array.isArray(child.ancestors) ? [...child.ancestors] : [],
+      name: child.name,
+      path: child.path ?? undefined,
     });
   }
   const providers = new Map();
@@ -3159,7 +3161,15 @@ function makeSubagentsProjection() {
         return { self: 'lead' };
       }
       if (!agentMirror.has(link.rootId)) throw unavailable();
-      return { self: agent.id, parent: link.parentId === link.rootId ? 'lead' : link.parentId };
+      // Mirrors oracle `agentAddress`: `lead` for the root path, the path when
+      // every link is named, otherwise the Session id.
+      const address = (path, id) => (path === '' ? 'lead' : path ?? id);
+      const parentPath = link.parentId === link.rootId ? '' : subagentMirror.links.get(link.parentId)?.path;
+      return { self: address(link.path, agent.id), parent: address(parentPath, link.parentId) };
+    },
+    listDescendants(rootSessionId, signal) {
+      signal?.throwIfAborted();
+      return hostServiceCall('subagents/listDescendants', { rootId: agentIdOf(rootSessionId) });
     },
     list() {
       return [...subagentMirror.providers.keys()];

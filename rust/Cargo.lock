@@ -2409,6 +2409,7 @@ dependencies = [
  "dsh-shell-shell-env",
  "dsh-spill-spill",
  "dsh-spill-spill-local",
+ "dsh-subagent-subagent",
  "dsh-subprocess-subprocess",
  "dsh-subprocess-subprocess-local",
  "dsh-telemetry-otel",

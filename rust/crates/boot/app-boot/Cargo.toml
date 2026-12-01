@@ -75,6 +75,7 @@ dsh-account-deepseek-auth = { path = "../../account/deepseek-auth" }
 dsh-session-session-checkpoint-policy = { path = "../../session/session-checkpoint-policy" }
 dsh-session-session-telemetry-otel = { path = "../../session/session-telemetry-otel" }
 dsh-session-session-turn-outline = { path = "../../session/session-turn-outline" }
+dsh-subagent-subagent = { path = "../../subagent/subagent" }
 dsh-spill-spill = { path = "../../spill/spill" }
 dsh-spill-spill-local = { path = "../../spill/spill-local" }
 dsh-telemetry-otel = { path = "../../telemetry/otel" }
