@@ -105,6 +105,27 @@ const COMMANDS: &[Command] = &[
         code: "KeyB",
         extra: Some(Modifier::Shift),
     },
+    Command {
+        id: "pane.fullscreen.toggle",
+        label: "Toggle pane fullscreen",
+        aliases: &["fullscreen", "panel"],
+        code: "Enter",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: "page.close",
+        label: "Close page",
+        aliases: &["close", "page"],
+        code: "KeyW",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: "page.refresh",
+        label: "Refresh page",
+        aliases: &["refresh", "page"],
+        code: "KeyR",
+        extra: Some(Modifier::Alt),
+    },
 ];
 
 /// The dialog entity and its accepted override document.
@@ -218,6 +239,7 @@ impl State {
             Some(Value::Null) => None,
             Some(value) => json_chord(value, self.platform),
             None if self.platform == Platform::Linux && command.id != "shortcuts.open" => None,
+            None if self.platform == Platform::Mac && command.id == "page.refresh" => None,
             None => Some(default_chord(command, self.platform)),
         }
     }
@@ -369,6 +391,9 @@ impl Hero {
             Some("workspace.add") => self.open_add_workspace(window, cx),
             Some("sidebar.left.toggle") => self.toggle_sidebar(window, cx),
             Some("sidebar.right.toggle") if session().is_some() => self.toggle_right(window, cx),
+            Some(id @ ("pane.fullscreen.toggle" | "page.close" | "page.refresh")) => {
+                return self.right_panel_shortcut(id, window, cx);
+            }
             Some("session.fork") if session().is_some() && !self.turn_running() => {
                 self.fork_session(None, window, cx)
             }

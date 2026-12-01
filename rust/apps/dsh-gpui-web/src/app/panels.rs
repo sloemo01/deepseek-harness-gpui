@@ -171,6 +171,39 @@ pub(super) fn right_width(viewport: f32, sidebar: f32) -> f32 {
 }
 
 impl Hero {
+    pub(super) fn right_panel_shortcut(
+        &mut self,
+        command: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.panels.open
+            || self.pages.active.is_some()
+            || !self.panel_focus.contains_focused(window, cx)
+        {
+            return false;
+        }
+        match (command, self.panels.active_tab()) {
+            ("pane.fullscreen.toggle", _) => self.toggle_right_fullscreen(window, cx),
+            ("page.close", Some(tab)) if *tab != Tab::Start || self.panels.tabs.len() > 1 => {
+                self.close_tab(self.panels.active, cx);
+            }
+            ("page.refresh", Some(Tab::Files)) => self.list_files(String::new(), window, cx),
+            ("page.refresh", Some(Tab::File { path, .. })) => {
+                self.preview_file(path.clone(), window, cx);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    fn toggle_right_fullscreen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.panels.fullscreen = !self.panels.fullscreen;
+        self.sync_right_width(window);
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
     pub(super) fn toggle_right(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.panels.open {
             self.panels.reset();
@@ -647,6 +680,11 @@ impl Hero {
                 if !hero.finish_file_request(generation, window, cx) {
                     return;
                 }
+                if hero.panels.float.as_ref() != Some(&path)
+                    && !hero.panels.tabs.iter().any(|tab| matches!(tab, Tab::File { path: open, .. } if open == &path))
+                {
+                    return;
+                }
                 match result {
                     Ok(mut page) => {
                         let truncated = !page.eof || page.text.len() > MAX_PREVIEW_BYTES;
@@ -730,6 +768,7 @@ impl Hero {
         Some(
             div()
                 .id("right-sidebar")
+                .track_focus(&self.panel_focus)
                 .flex()
                 .flex_col()
                 .flex_none()
@@ -879,10 +918,7 @@ impl Hero {
                     },
                 )
                 .on_click(cx.listener(|hero, _, window, cx| {
-                    hero.panels.fullscreen = !hero.panels.fullscreen;
-                    hero.sync_right_width(window);
-                    hero.sync_composer(window, cx);
-                    cx.notify();
+                    hero.toggle_right_fullscreen(window, cx);
                 })),
             )
             .child(
