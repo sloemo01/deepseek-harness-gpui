@@ -367,6 +367,31 @@ fn static_spinner(edge: f32, reduced: bool, color: Hsla, progress: f32) -> impl 
     .flex_none()
 }
 
+/// The ongoing spinner in an explicit colour, for surfaces that tint it like
+/// the surrounding text (the connection pill's warning tone).
+pub fn ongoing_spinner(edge: f32, color: Hsla, id: impl Into<ElementId>) -> AnyElement {
+    let progress = Rc::new(Cell::new(0.0_f32));
+    let paint_progress = progress.clone();
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            paint_state_spinner(bounds, paint_progress.get(), false, color, window);
+        },
+    )
+    .size(px(edge))
+    .flex_none()
+    .with_animation(
+        id.into(),
+        Animation::new(Duration::from_millis(1500)).repeat(),
+        move |element, _delta| {
+            let elapsed = spinner_epoch().elapsed().as_secs_f32() % 1.5;
+            progress.set(elapsed / 1.5);
+            element
+        },
+    )
+    .into_any_element()
+}
+
 /// Render the state dot. The ongoing spinner phase derives from one process-wide
 /// epoch, the native equivalent of pinning CSS animations to document time zero.
 pub fn state_dot(
