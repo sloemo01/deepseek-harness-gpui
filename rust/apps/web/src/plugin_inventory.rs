@@ -120,6 +120,11 @@ fn profile_manifest(profile_dir: &Path) -> Value {
         .unwrap_or(Value::Null)
 }
 
+/// Whether the profile manifest selects `bundle`.
+pub fn bundle_enabled(profile_dir: &Path, bundle: &str) -> bool {
+    selected_bundles(profile_dir).iter().any(|name| name == bundle)
+}
+
 fn selected_bundles(profile_dir: &Path) -> Vec<String> {
     let selected = profile_manifest(profile_dir)
         .pointer("/dsh/profile/bundles")
