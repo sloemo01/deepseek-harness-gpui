@@ -445,6 +445,17 @@ impl ResolvedToolSet {
     pub fn is_empty(&self) -> bool {
         self.tools.is_empty()
     }
+
+    /// Admitted definitions in name order, or none once the set is closed or
+    /// when `owner` is not the set's exact owner.
+    pub fn definitions_for(&self, owner: Option<&ScopeKey>) -> Vec<Arc<ToolDefinition>> {
+        if self.closed.load(Ordering::SeqCst) || self.owner.as_ref() != owner {
+            return Vec::new();
+        }
+        let mut definitions: Vec<_> = self.tools.values().cloned().collect();
+        definitions.sort_by(|a, b| a.name.cmp(&b.name));
+        definitions
+    }
 }
 
 /// Parsed input to the shared invocation pipeline.

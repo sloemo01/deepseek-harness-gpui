@@ -3903,8 +3903,16 @@ dependencies = [
 name = "dsh-core-tool-executor-ptc"
 version = "0.0.0"
 dependencies = [
+ "dsh-core",
+ "dsh-core-agent",
+ "dsh-core-scope",
+ "dsh-core-session",
  "dsh-core-tools",
+ "dsh-llm-llm",
  "dsh-prelude",
+ "dsh-ptc-runtime-ptc-runtime",
+ "dsh-sandbox-sandbox",
+ "tokio",
 ]
 
 [[package]]
@@ -5658,6 +5666,9 @@ name = "dsh-ptc-runtime-ptc-runtime-node"
 version = "0.0.0"
 dependencies = [
  "dsh-prelude",
+ "dsh-ptc-runtime-ptc-runtime",
+ "dsh-sandbox-sandbox",
+ "dsh-sandbox-sandbox-local",
  "serde",
  "serde_json",
  "tokio",

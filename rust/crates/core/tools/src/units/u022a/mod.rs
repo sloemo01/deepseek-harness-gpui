@@ -447,6 +447,29 @@ impl ToolRegistry {
         pipeline
     }
 
+    /// Like [`Self::execution_pipeline`], with the registry's live execution
+    /// source passed through `wrap` so an executor can restrict or extend
+    /// which definitions a call resolves (the PTC executor adds its
+    /// `run_code` transport and rejects direct calls to other tools).
+    pub fn execution_pipeline_wrapping(
+        &self,
+        wrap: impl FnOnce(Arc<dyn ToolExecutionSource>) -> Arc<dyn ToolExecutionSource>,
+    ) -> ToolExecutionPipeline {
+        let base: Arc<dyn ToolExecutionSource> = Arc::new(RegistryExecutionSource {
+            state: self.state.clone(),
+            scope_graph: self.scope_graph.clone(),
+        });
+        let mut pipeline = ToolExecutionPipeline::with_source(ResolvedToolSet::empty(), wrap(base));
+        pipeline.use_result_observers(self.result_observers.clone());
+        pipeline.set_approval(
+            self.approval
+                .lock()
+                .expect("tool registry approval poisoned")
+                .clone(),
+        );
+        pipeline
+    }
+
     /// Provide the executor for one scope; an unscoped (`None`) contribution
     /// is the deployment default. Only one live executor may be registered in
     /// each scope. Disposal retires the executor without falling through to a
