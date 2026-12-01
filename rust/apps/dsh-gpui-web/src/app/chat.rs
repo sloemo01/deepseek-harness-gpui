@@ -2353,8 +2353,8 @@ pub(super) fn header(
     let menu_owner = hero.clone();
     let open_menu = move |menu: HeaderMenu| {
         let owner = menu_owner.clone();
-        move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut App| {
-            let _ = owner.update(cx, |hero, cx| hero.toggle_header_menu(menu, cx));
+        move |_: &gpui::ClickEvent, window: &mut gpui::Window, cx: &mut App| {
+            let _ = owner.update(cx, |hero, cx| hero.toggle_header_menu(menu, window, cx));
         }
     };
     let tab_owner = hero.clone();

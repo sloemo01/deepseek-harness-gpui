@@ -174,6 +174,7 @@ struct Hero {
     /// Open Trajectory tab state; `None` shows the Chat tab.
     trajectory: Option<trajectory::Trajectory>,
     header_menu: Option<header_menus::HeaderMenu>,
+    session_panel_pinned: bool,
     /// Global panels the sidebar selects, and the sidebar's More menus.
     pages: pages::Pages,
     toast: Option<toast::Toast>,
@@ -381,6 +382,7 @@ impl Hero {
             workspace_search,
             trajectory: None,
             header_menu: None,
+            session_panel_pinned: true,
             pages: pages::Pages::default(),
             toast: None,
             toast_seq: 0,
