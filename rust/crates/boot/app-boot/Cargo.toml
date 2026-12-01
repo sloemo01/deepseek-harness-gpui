@@ -16,6 +16,9 @@ dsh-api-gateway = { path = "../../api/gateway" }
 dsh-api-remote-access = { path = "../../api/remote-access" }
 dsh-api-remotes = { path = "../../api/remotes" }
 dsh-api-session-controller = { path = "../../api/session-controller" }
+dsh-compaction-command-compact = { path = "../../compaction/command-compact" }
+dsh-compaction-compaction-basic = { path = "../../compaction/compaction-basic" }
+dsh-compaction-compaction-tool-result-pruner = { path = "../../compaction/compaction-tool-result-pruner" }
 dsh-cordis = { path = "../../cordis" }
 dsh-credentials-authorization = { path = "../../credentials/authorization" }
 dsh-credentials-credentials = { path = "../../credentials/credentials" }

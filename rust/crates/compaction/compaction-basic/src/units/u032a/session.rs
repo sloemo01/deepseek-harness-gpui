@@ -103,8 +103,25 @@ pub struct RequestConfig {
     pub extra: std::collections::BTreeMap<String, Value>,
 }
 
-#[derive(Debug, Default)]
+/// Durable write-through hook invoked for every appended event before it joins
+/// the in-memory log.  It returns the sequence the durable log assigned; a
+/// mismatch or error is recorded and surfaced by [`Session::take_sink_error`].
+pub type EventSink = Arc<dyn Fn(&SessionEvent) -> Result<SessionSeq, String> + Send + Sync>;
+
+impl std::fmt::Debug for SessionState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SessionState")
+            .field("id", &self.id)
+            .field("events", &self.events.len())
+            .field("sink", &self.sink.is_some())
+            .finish()
+    }
+}
+
+#[derive(Default)]
 struct SessionState {
+    sink: Option<EventSink>,
+    sink_error: Option<String>,
     id: String,
     events: Vec<SessionEvent>,
     surface_nodes: Vec<SessionSeq>,
@@ -129,6 +146,28 @@ impl Session {
 
     fn lock(&self) -> MutexGuard<'_, SessionState> {
         self.state.lock().expect("session mutex poisoned")
+    }
+
+    /// Rebuild a facade from an already-durable event prefix.  Surface
+    /// markers are replayed with the same positional semantics as `append`.
+    /// Event seqs must equal their index.
+    pub fn from_events(id: impl Into<String>, events: Vec<SessionEvent>) -> Self {
+        let session = Self::new(id);
+        for event in events {
+            let mut state = session.lock();
+            Self::push_event(&mut state, event);
+        }
+        session
+    }
+
+    /// Install the durable write-through sink used by subsequent appends.
+    pub fn set_event_sink(&self, sink: EventSink) {
+        self.lock().sink = Some(sink);
+    }
+
+    /// Take the first durable-write failure recorded since the last call.
+    pub fn take_sink_error(&self) -> Option<String> {
+        self.lock().sink_error.take()
     }
 
     pub fn id(&self) -> String {
@@ -187,17 +226,37 @@ impl Session {
     ) -> SessionEvent {
         let mut state = self.lock();
         let seq = state.events.len() as SessionSeq;
-        let event_type = event_type.into();
         let event = SessionEvent {
             seq,
-            event_type: event_type.clone(),
+            event_type: event_type.into(),
             data,
-            surface_op: surface_op.clone(),
+            surface_op,
             source_event_seqs,
             extra: Default::default(),
         };
-        state.events.push(event.clone());
-        if is_surface_eligible_type(&event_type) {
+        if let Some(sink) = state.sink.clone() {
+            match sink(&event) {
+                Ok(durable) if durable == seq => {}
+                Ok(durable) => {
+                    state.sink_error.get_or_insert(format!(
+                        "durable session assigned seq {durable} to an event expected at seq {seq}"
+                    ));
+                }
+                Err(error) => {
+                    state.sink_error.get_or_insert(error);
+                }
+            }
+        }
+        Self::push_event(&mut state, event.clone());
+        event
+    }
+
+    fn push_event(state: &mut SessionState, event: SessionEvent) {
+        let seq = event.seq;
+        let surface_op = event.surface_op.clone();
+        let eligible = is_surface_eligible_type(&event.event_type);
+        state.events.push(event);
+        if eligible {
             match surface_op.and_then(|op| op.replacement()) {
                 None => state.surface_nodes.push(seq),
                 Some((start, end)) => {
@@ -214,7 +273,6 @@ impl Session {
                 }
             }
         }
-        event
     }
 
     pub fn append_message(&self, event_type: &str, message: &Message) -> SessionEvent {
@@ -414,7 +472,52 @@ pub fn create_user_message(content: Vec<ContentBlock>, source: Value) -> Message
     Message {
         role: "user".into(),
         content,
+        id: Some(uuid::Uuid::new_v4().to_string()),
         source: Some(source),
         ..Message::default()
+    }
+}
+
+#[cfg(test)]
+mod sink_tests {
+    use super::*;
+
+    #[test]
+    fn sink_receives_events_and_reports_seq_mismatch() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let session = Session::from_events("s", Vec::new());
+        let sink_seen = seen.clone();
+        session.set_event_sink(Arc::new(move |event| {
+            sink_seen.lock().unwrap().push(event.event_type.clone());
+            Ok(event.seq)
+        }));
+        session.append("compaction/start", json!({}), None, vec![]);
+        assert_eq!(seen.lock().unwrap().as_slice(), ["compaction/start"]);
+        assert!(session.take_sink_error().is_none());
+        session.set_event_sink(Arc::new(|_| Ok(99)));
+        session.append("compaction/end", json!({}), None, vec![]);
+        assert!(session.take_sink_error().unwrap().contains("seq 99"));
+    }
+
+    #[test]
+    fn from_events_replays_surface_replacement() {
+        let ev = |seq, op| SessionEvent {
+            seq,
+            event_type: "user/message".into(),
+            data: json!({}),
+            surface_op: Some(op),
+            source_event_seqs: vec![],
+            extra: Default::default(),
+        };
+        let session = Session::from_events(
+            "s",
+            vec![
+                ev(0, SurfaceOp::append()),
+                ev(1, SurfaceOp::append()),
+                ev(2, SurfaceOp::replace(0, 1)),
+            ],
+        );
+        assert_eq!(session.surface_nodes(), vec![2]);
+        assert_eq!(session.replace_generation(), 1);
     }
 }

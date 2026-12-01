@@ -22,6 +22,43 @@ use std::{
 
 static NEXT_REALM_NAMESPACE: AtomicU64 = AtomicU64::new(1);
 
+/// Native plugin mounted inside an isolating group. Native plugins publish
+/// plain service names; this wrapper re-publishes each isolated name under its
+/// realm key so consumers that resolve through the same scope find it.
+struct IsolatedNative {
+    inner: Arc<dyn Plugin>,
+    scope: EvalScope,
+}
+
+#[async_trait]
+impl Plugin for IsolatedNative {
+    fn name(&self) -> &'static str {
+        self.inner.name()
+    }
+
+    fn display_name(&self) -> std::borrow::Cow<'_, str> {
+        self.inner.display_name()
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        self.inner.apply(ctx).await?;
+        for (name, _) in &self.scope.isolation_realms {
+            let isolated = self.scope.service_key(name).into_owned();
+            let provided = ctx
+                .erased_service_snapshot()
+                .into_iter()
+                .find(|(key, _)| key.as_ref() == name.as_str())
+                .map(|(_, value)| value);
+            if let Some(value) = provided
+                && !ctx.has(&isolated)
+            {
+                ctx.provide_erased(std::borrow::Cow::Owned(isolated), value)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 pub trait NativeFactory: Send + Sync {
     fn required_services(&self) -> &[String];
     /// Declarative containers can defer interpolation to their child activations.
@@ -788,7 +825,17 @@ async fn activate_with_bridge_provider(
                         .map_err(Into::into)
                         .and_then(|config| factory.create(config))
                     {
-                        Ok(plugin) => runtime.mount(plugin.as_ref()).await,
+                        Ok(plugin) if scope.isolation_realms.is_empty() => {
+                            runtime.mount(plugin.as_ref()).await
+                        }
+                        Ok(plugin) => {
+                            runtime
+                                .mount(&IsolatedNative {
+                                    inner: plugin,
+                                    scope: scope.clone(),
+                                })
+                                .await
+                        }
                         Err(error) => Err(error.into()),
                     };
                     (result, ActivationKind::Native)

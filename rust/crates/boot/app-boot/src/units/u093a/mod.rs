@@ -9,6 +9,7 @@
 
 pub mod agent_plane_bridge;
 pub mod compatibility;
+mod compaction_factories;
 mod composition;
 mod deepseek_auth_bridge;
 mod environment;
@@ -104,6 +105,7 @@ pub fn register_builtin_factories(registry: &mut Registry) {
     register_persistence_backends(registry);
     register_core_factories(registry);
     jobs_factories::register_jobs_factories(registry);
+    compaction_factories::register_compaction_factories(registry);
     register_host_factories(registry);
     dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
