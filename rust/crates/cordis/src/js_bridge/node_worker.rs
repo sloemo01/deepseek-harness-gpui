@@ -1004,6 +1004,7 @@ impl JsBridge for NodeJsBridge {
                     "sessionEvents": invocation.session_events,
                     "inheritedEventCount": invocation.inherited_event_count,
                     "routingKey": invocation.routing_key,
+                    "runtimeContextOnly": invocation.runtime_context_only,
                 }),
                 Duration::from_secs(120),
             )
@@ -7656,6 +7657,13 @@ async function handleInvokePreStep(params) {
       messages: fallbackMessages,
       startsRequestSeries: false,
     });
+    if (params.runtimeContextOnly === true) {
+      // A request retry re-projects only the runtime-context snapshot, as the
+      // oracle's per-attempt `runtimeContext.project(sections)`; other
+      // `agent/pre-step` listeners already ran for this step.
+      await appends;
+      return { decision: sanitizeJson(fallback()), inboxEdits: [], promptSections: sanitizeJson(promptSections) };
+    }
     const decision = await invocationContext.run(invocation, () =>
       workerEvents.waterfall(agentEventReceiver(agent), 'agent/pre-step', payload, fallback));
     if (session?.seq !== undefined) {

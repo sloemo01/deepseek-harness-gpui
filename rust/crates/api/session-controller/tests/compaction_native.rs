@@ -6,16 +6,20 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use dsh_api_session_controller::units::u002::compaction::CompactionSettings;
-use dsh_api_session_controller::units::u002::composer::{AgentTurnComposer, TurnCompositionServices};
-use dsh_compaction_compaction_basic::units::u032a::{BasicCompactionConfig, COMPACTION_INSTRUCTION};
+use dsh_api_session_controller::units::u002::composer::{
+    AgentTurnComposer, TurnCompositionServices,
+};
+use dsh_compaction_compaction_basic::units::u032a::{
+    BasicCompactionConfig, COMPACTION_INSTRUCTION,
+};
 use dsh_core::events::SESSION_FORMAT_VERSION;
 use dsh_core::ids::SessionId;
 use dsh_core::session_header::SessionHeader;
 use dsh_core_agent::units::u031b::AgentOptions;
 use dsh_core_agent::{Agent, LiveAgentRegistry, UserMessage};
 use dsh_core_agent_loop::{
-    Cancellation, Failure, FinishReason, ModelAdapter, ModelRequest, ModelRoute, ModelStream, PreparedModel,
-    StreamChunk,
+    Cancellation, Failure, FinishReason, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
+    PreparedModel, StreamChunk,
 };
 use dsh_core_session::units::u023a::LiveSession;
 use dsh_core_tools::units::u022a::ToolRegistry;
@@ -86,9 +90,11 @@ impl PreparedModel for OverflowPrepared {
             ]
         } else {
             let call = self.model.conversation_calls.fetch_add(1, Ordering::SeqCst);
-            let triggered = last.contains("TRIGGER") || request.messages.iter().any(|message| {
-                message.message.content.to_string().contains("TRIGGER")
-            });
+            let triggered = last.contains("TRIGGER")
+                || request
+                    .messages
+                    .iter()
+                    .any(|message| message.message.content.to_string().contains("TRIGGER"));
             let first_trigger = triggered && !self.model.overflowed.swap(true, Ordering::SeqCst);
             if triggered && (first_trigger || self.model.overflow_always) {
                 vec![Err(Failure::new(
@@ -141,7 +147,13 @@ fn seeded_agent(id: &str) -> Arc<Agent> {
 /// Wait until `turns` turns have ended.
 async fn settle_turns(agent: &Agent, turns: usize) {
     for _ in 0..600 {
-        if agent.events().iter().filter(|event| event.kind == "turn/end").count() >= turns {
+        if agent
+            .events()
+            .iter()
+            .filter(|event| event.kind == "turn/end")
+            .count()
+            >= turns
+        {
             return;
         }
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
@@ -153,19 +165,29 @@ async fn settle_turns(agent: &Agent, turns: usize) {
 async fn warm_up(agent: &Agent) {
     for turn in 0..3 {
         agent
-            .followup(UserMessage::new_text(&format!("greeting {turn} {}", "padding ".repeat(400)), "test"))
+            .followup(UserMessage::new_text(
+                &format!("greeting {turn} {}", "padding ".repeat(400)),
+                "test",
+            ))
             .unwrap();
         settle_turns(agent, turn + 1).await;
     }
 }
 
 fn kinds(agent: &Agent) -> Vec<String> {
-    agent.events().iter().map(|event| event.kind.clone()).collect()
+    agent
+        .events()
+        .iter()
+        .map(|event| event.kind.clone())
+        .collect()
 }
 
 fn install(agent: &Arc<Agent>, model: Arc<OverflowModel>) -> Arc<AgentTurnComposer> {
-    let services = TurnCompositionServices::new(Arc::new(SharedModel(model)), Arc::new(ToolRegistry::new()))
-        .with_compaction(Arc::new(CompactionSettings::new(BasicCompactionConfig::default())));
+    let services =
+        TurnCompositionServices::new(Arc::new(SharedModel(model)), Arc::new(ToolRegistry::new()))
+            .with_compaction(Arc::new(CompactionSettings::new(
+                BasicCompactionConfig::default(),
+            )));
     AgentTurnComposer::install(agent.clone(), services)
 }
 
@@ -207,7 +229,10 @@ async fn context_overflow_compacts_then_retries() {
         .unwrap();
     assert!(end_event.data.get("error").is_none(), "{}", end_event.data);
     assert_eq!(model.summaries.lock().unwrap().len(), 1);
-    assert_eq!(model.conversation_calls.load(Ordering::SeqCst), base_calls + 2);
+    assert_eq!(
+        model.conversation_calls.load(Ordering::SeqCst),
+        base_calls + 2
+    );
     assert_eq!(composer.last_error(), None, "events: {all:?}");
     let text: Value = agent
         .events()
@@ -244,7 +269,10 @@ async fn repeated_overflow_stops_after_the_retry_cap() {
         1,
         "events: {all:?}"
     );
-    assert_eq!(model.conversation_calls.load(Ordering::SeqCst), base_calls + 2);
+    assert_eq!(
+        model.conversation_calls.load(Ordering::SeqCst),
+        base_calls + 2
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -256,13 +284,20 @@ async fn without_compaction_settings_overflow_is_not_recovered() {
         overflowed: Default::default(),
         summaries: Mutex::new(Vec::new()),
     });
-    let services = TurnCompositionServices::new(Arc::new(SharedModel(model.clone())), Arc::new(ToolRegistry::new()));
+    let services = TurnCompositionServices::new(
+        Arc::new(SharedModel(model.clone())),
+        Arc::new(ToolRegistry::new()),
+    );
     let _composer = AgentTurnComposer::install(agent.clone(), services);
     warm_up(&agent).await;
     agent
         .followup(UserMessage::new_text("TRIGGER", "test"))
         .unwrap();
     settle_turns(&agent, 4).await;
-    assert!(!kinds(&agent).iter().any(|kind| kind.starts_with("compaction/")));
+    assert!(
+        !kinds(&agent)
+            .iter()
+            .any(|kind| kind.starts_with("compaction/"))
+    );
     assert_eq!(model.conversation_calls.load(Ordering::SeqCst), 4);
 }

@@ -1360,6 +1360,11 @@ pub struct JsPreStepInvocation {
     /// Exact agent-preset generation key when the activation realm carries one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub routing_key: Option<u64>,
+    /// Project only the runtime-context snapshot (the retry-attempt path):
+    /// the worker skips the `agent/pre-step` waterfall and returns an `enter`
+    /// decision carrying the fallback messages plus any new snapshot.
+    #[serde(default)]
+    pub runtime_context_only: bool,
 }
 
 /// The serializable decision returned by the worker-mediated pre-step waterfall.

@@ -20,16 +20,15 @@ use std::sync::{Arc, Mutex};
 use dsh_compaction_compaction_basic::units::u032a::{
     BasicCompactionConfig, BasicCompactionEngine, CancellationToken as CompactToken,
     CompactionError, CompactionTransactionResult, CompactionTrigger, EpochHeader as CompactHeader,
-    ManualCompactionError, ManualCompactionErrorCode,
     FinishReason as CompactFinish, GenerateOptions, HarnessError, LlmStreamProvider,
-    Message as CompactMessage, ModelContextInfo, ModelInfoProvider, Session as FacadeSession,
-    SessionEvent as FacadeEvent, StreamChunk as CompactChunk, SummaryRoute, SurfaceOp,
-    TokenMeasurement as CompactMeasurement, TokenMeter as CompactMeter, TokenNode,
-    TokenUsage as CompactUsage, ToolResultPruner as CompactPruner,
-    resolve_target_policy,
+    ManualCompactionError, ManualCompactionErrorCode, Message as CompactMessage, ModelContextInfo,
+    ModelInfoProvider, Session as FacadeSession, SessionEvent as FacadeEvent,
+    StreamChunk as CompactChunk, SummaryRoute, SurfaceOp, TokenMeasurement as CompactMeasurement,
+    TokenMeter as CompactMeter, TokenNode, TokenUsage as CompactUsage,
+    ToolResultPruner as CompactPruner, resolve_target_policy,
 };
 use dsh_compaction_compaction_tool_result_pruner::units::u025a::{
-    ShadowPriceData, ToolResultPruneSession, ToolResultPruner, ToolResultPruneConfig,
+    ShadowPriceData, ToolResultPruneConfig, ToolResultPruneSession, ToolResultPruner,
     ToolResultSurfaceEvent,
 };
 use dsh_core::events::EventEnvelope;
@@ -75,7 +74,10 @@ impl CompactionSettings {
     fn register_host(&self, host: &Arc<CompactionHost>) {
         let mut hosts = self.hosts.lock().expect("compaction hosts poisoned");
         hosts.retain(|existing| existing.strong_count() > 0);
-        if !hosts.iter().any(|existing| std::ptr::eq(existing.as_ptr(), Arc::as_ptr(host))) {
+        if !hosts
+            .iter()
+            .any(|existing| std::ptr::eq(existing.as_ptr(), Arc::as_ptr(host)))
+        {
             hosts.push(Arc::downgrade(host));
         }
     }
@@ -112,7 +114,13 @@ pub struct CompactionHost {
     model: Arc<dyn ModelAdapter>,
     fixed: Option<Arc<CompactionSettings>>,
     presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
-    cache: Mutex<Option<(Arc<CompactionSettings>, Option<ToolResultPruneConfig>, Arc<NativeCompaction>)>>,
+    cache: Mutex<
+        Option<(
+            Arc<CompactionSettings>,
+            Option<ToolResultPruneConfig>,
+            Arc<NativeCompaction>,
+        )>,
+    >,
 }
 
 impl CompactionHost {
@@ -150,7 +158,12 @@ impl CompactionHost {
         {
             return Some(engine.clone());
         }
-        match NativeCompaction::new(self.agent.clone(), self.model.clone(), &settings.config, prune) {
+        match NativeCompaction::new(
+            self.agent.clone(),
+            self.model.clone(),
+            &settings.config,
+            prune,
+        ) {
             Ok(engine) => {
                 *cache = Some((settings, prune, engine.clone()));
                 Some(engine)
@@ -236,7 +249,11 @@ impl Default for AgentTokenMeter {
 }
 
 impl CompactMeter for AgentTokenMeter {
-    fn measure(&self, session: &FacadeSession, header: Option<&CompactHeader>) -> CompactMeasurement {
+    fn measure(
+        &self,
+        session: &FacadeSession,
+        header: Option<&CompactHeader>,
+    ) -> CompactMeasurement {
         let events: Vec<TokenMeterEvent> = session
             .events()
             .into_iter()
@@ -263,11 +280,11 @@ impl CompactMeter for AgentTokenMeter {
         let meter_header = header
             .and_then(|header| serde_json::to_value(header).ok())
             .and_then(|value| serde_json::from_value::<MeterHeader>(value).ok());
-        let measured = self
-            .meter
-            .lock()
-            .expect("token meter poisoned")
-            .measure(&session.id(), &events, meter_header.as_ref());
+        let measured = self.meter.lock().expect("token meter poisoned").measure(
+            &session.id(),
+            &events,
+            meter_header.as_ref(),
+        );
         match measured {
             Ok(measurement) => CompactMeasurement {
                 total_tokens: measurement.total_tokens.ceil() as u64,
@@ -412,7 +429,11 @@ impl LlmStreamProvider for AdapterStreamProvider {
                     Some(ModelMessage {
                         message: serde_json::from_value(value).ok()?,
                         replay_state: None,
-                        tool_call_id: if message.role == "tool" { tool_call_id } else { None },
+                        tool_call_id: if message.role == "tool" {
+                            tool_call_id
+                        } else {
+                            None
+                        },
                         is_error,
                     })
                 })
@@ -482,7 +503,11 @@ struct PruneFacade<'a>(&'a FacadeSession);
 
 impl ToolResultPruneSession for PruneFacade<'_> {
     fn surface_nodes(&self) -> Vec<u64> {
-        self.0.surface_nodes().into_iter().map(|seq| seq as u64).collect()
+        self.0
+            .surface_nodes()
+            .into_iter()
+            .map(|seq| seq as u64)
+            .collect()
     }
 
     fn tool_result_event_at(&self, seq: u64) -> Option<ToolResultSurfaceEvent> {
@@ -504,7 +529,11 @@ impl ToolResultPruneSession for PruneFacade<'_> {
             .seq as u64
     }
 
-    fn append_tool_result_replacement(&mut self, original_seq: u64, data: Value) -> Result<u64, String> {
+    fn append_tool_result_replacement(
+        &mut self,
+        original_seq: u64,
+        data: Value,
+    ) -> Result<u64, String> {
         let seq = original_seq as i64;
         Ok(self
             .0
@@ -573,9 +602,14 @@ impl NativeCompaction {
             model,
             signal: signal.clone(),
         });
-        let mut engine =
-            BasicCompactionEngine::new(config, meter.clone(), llm, model_info, None::<SummaryRoute>)
-                .map_err(|error| error.to_string())?;
+        let mut engine = BasicCompactionEngine::new(
+            config,
+            meter.clone(),
+            llm,
+            model_info,
+            None::<SummaryRoute>,
+        )
+        .map_err(|error| error.to_string())?;
         if let Some(prune) = prune {
             engine.set_tool_result_pruner(Arc::new(NativePruner {
                 pruner: ToolResultPruner::new(prune)?,
@@ -609,20 +643,21 @@ impl NativeCompaction {
         (token, watcher)
     }
 
-    async fn run(
-        &self,
-        trigger: CompactionTrigger,
-        signal: &Cancellation,
-    ) -> Result<bool, String> {
+    async fn run(&self, trigger: CompactionTrigger, signal: &Cancellation) -> Result<bool, String> {
         self.signal.set(signal.clone());
         let session = DurableSessionBridge::open(&self.agent);
         let (token, watcher) = Self::token(signal);
-        let result = self.engine.compact_if_needed(&session, trigger, token).await;
+        let result = self
+            .engine
+            .compact_if_needed(&session, trigger, token)
+            .await;
         watcher.abort();
         if let Some(error) = session.take_sink_error() {
             return Err(format!("durable session write failed: {error}"));
         }
-        result.map(|result| result.is_some()).map_err(|error| error.to_string())
+        result
+            .map(|result| result.is_some())
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -674,7 +709,9 @@ impl NativeCompaction {
         match outcome {
             Err(error) => Err(ManualFailure::Expected(ManualCompactionError::new(
                 ManualCompactionErrorCode::Busy,
-                format!("manual compaction requires an idle agent with no waking queued work: {error}"),
+                format!(
+                    "manual compaction requires an idle agent with no waking queued work: {error}"
+                ),
             ))),
             Ok((_, Some(error))) => Err(ManualFailure::Expected(ManualCompactionError::new(
                 ManualCompactionErrorCode::Persistence,
@@ -700,11 +737,15 @@ impl PreStepListener for CompactionPreStepListener {
         if input.signal.cause().is_none()
             && let Some(compaction) = self.0.current()
             && compaction.auto()
-            && let Err(message) = compaction.run(CompactionTrigger::Pressure, &input.signal).await
+            && let Err(message) = compaction
+                .run(CompactionTrigger::Pressure, &input.signal)
+                .await
         {
             let mut warned = compaction.warned_targets.lock().expect("warned poisoned");
             if !message.contains("no context capacity") || warned.insert(message.clone()) {
-                warn(format!("step compaction failed: {message}; continuing the turn"));
+                warn(format!(
+                    "step compaction failed: {message}; continuing the turn"
+                ));
             }
         }
         next.run().await
@@ -733,7 +774,8 @@ impl RequestErrorListener for CompactionRequestErrorListener {
             .agent
             .request_header()
             .and_then(|value| serde_json::from_value::<CompactHeader>(value).ok());
-        let Some(header) = header.filter(|h| !h.config.provider.is_empty() && !h.config.model.is_empty())
+        let Some(header) =
+            header.filter(|h| !h.config.provider.is_empty() && !h.config.model.is_empty())
         else {
             return next.run().await;
         };
@@ -759,7 +801,9 @@ impl RequestErrorListener for CompactionRequestErrorListener {
             return next.run().await;
         }
         let generation_before = FacadeGeneration::of(&this.agent);
-        let outcome = this.run(CompactionTrigger::ContextOverflow, &input.signal).await;
+        let outcome = this
+            .run(CompactionTrigger::ContextOverflow, &input.signal)
+            .await;
         let progressed = FacadeGeneration::of(&this.agent) > generation_before;
         let cancelled = input.signal.cause().is_some();
         let retry = |this: &Arc<NativeCompaction>| {
@@ -786,9 +830,7 @@ impl RequestErrorListener for CompactionRequestErrorListener {
                 ));
                 next.run().await
             }
-            Ok(_) if cancelled || !progressed => {
-                next.run().await
-            }
+            Ok(_) if cancelled || !progressed => next.run().await,
             Ok(_) => retry(this),
         }
     }

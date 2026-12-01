@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, Weak};
 use dsh_cordis::js_bridge::{
     JsBridge, JsPreStepInboxEdit, JsPreStepInvocation, JsToolInvocationHost,
 };
-use dsh_core::events::MessageRole;
+use dsh_core::events::{EventEnvelope, MessageRole};
 use dsh_core::{SessionSeq, events::Message as LoopMessage};
 use dsh_core_agent::{Agent, CancelCause, Cancellation, InboxTarget, UserMessage};
 use dsh_core_agent_loop::units::u029a::{
@@ -857,56 +857,25 @@ impl PreStepListener for JsPreStepBridgeListener {
             return Ok(PreStepDecision::Reject);
         };
         let events = self.agent.events();
-        let mirrored = *self
-            .mirrored_len
-            .lock()
-            .expect("js pre-step cursor poisoned");
-        let start = mirrored.min(events.len());
-        let session_events = events[start..]
-            .iter()
-            .map(dsh_prelude::serde_json::to_value)
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| {
+        let model_selection = dsh_prelude::serde_json::to_value(&input.model_selection).map_err(
+            |error| {
                 failure(
                     "JS_PRE_STEP_SERIALIZATION_FAILED",
-                    format!("failed to serialize session event mirror suffix: {error}"),
+                    format!("failed to serialize model selection: {error}"),
                 )
-            })?;
-        let header = self.agent.header();
-        let invocation = JsPreStepInvocation {
-            agent_id: self.agent.id().as_str().to_owned(),
-            scope_key: self.agent.scope_key().id().to_string(),
-            session_cwd: header.cwd,
-            parent_session_id: header.parent_session.map(|id| id.to_string()),
-            delegation_depth: header.delegation_depth,
-            next_step_inbox: self
-                .agent
-                .inbox_state()
-                .next_step
-                .into_iter()
-                .map(UserMessage::into_value)
-                .collect(),
-            turn: input.position.turn,
-            step: input.position.step,
-            model_selection: dsh_prelude::serde_json::to_value(&input.model_selection).map_err(
-                |error| {
-                    failure(
-                        "JS_PRE_STEP_SERIALIZATION_FAILED",
-                        format!("failed to serialize model selection: {error}"),
-                    )
-                },
-            )?,
-            messages: input.messages.iter().map(canonical_loop_message).collect(),
-            fallback_messages: fallback_messages
+            },
+        )?;
+        let invocation = self.invocation(
+            &events,
+            input.position,
+            model_selection,
+            input.messages.iter().map(canonical_loop_message).collect(),
+            fallback_messages
                 .iter()
                 .map(canonical_loop_message)
                 .collect(),
-            session_events,
-            inherited_event_count: Some(self.agent.inherited_event_count().get()),
-            routing_key: self.preset_registry.as_ref().and_then(|registry| {
-                registry.generation_key_for_scope(self.agent.scope_key().id())
-            }),
-        };
+            false,
+        )?;
         let outcome = self
             .bridge
             .invoke_agent_pre_step(invocation, Arc::new(PreStepSessionHost(self.agent.clone())))
@@ -973,6 +942,100 @@ impl PreStepListener for JsPreStepBridgeListener {
     }
 }
 
+impl JsPreStepBridgeListener {
+    /// Build one worker invocation carrying the unmirrored session-event suffix.
+    fn invocation(
+        &self,
+        events: &[EventEnvelope],
+        position: StepPosition,
+        model_selection: Value,
+        messages: Vec<Value>,
+        fallback_messages: Vec<Value>,
+        runtime_context_only: bool,
+    ) -> Result<JsPreStepInvocation, Failure> {
+        let mirrored = *self
+            .mirrored_len
+            .lock()
+            .expect("js pre-step cursor poisoned");
+        let start = mirrored.min(events.len());
+        let session_events = events[start..]
+            .iter()
+            .map(dsh_prelude::serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| {
+                failure(
+                    "JS_PRE_STEP_SERIALIZATION_FAILED",
+                    format!("failed to serialize session event mirror suffix: {error}"),
+                )
+            })?;
+        let header = self.agent.header();
+        Ok(JsPreStepInvocation {
+            agent_id: self.agent.id().as_str().to_owned(),
+            scope_key: self.agent.scope_key().id().to_string(),
+            session_cwd: header.cwd,
+            parent_session_id: header.parent_session.map(|id| id.to_string()),
+            delegation_depth: header.delegation_depth,
+            next_step_inbox: self
+                .agent
+                .inbox_state()
+                .next_step
+                .into_iter()
+                .map(UserMessage::into_value)
+                .collect(),
+            turn: position.turn,
+            step: position.step,
+            model_selection,
+            messages,
+            fallback_messages,
+            session_events,
+            inherited_event_count: Some(self.agent.inherited_event_count().get()),
+            routing_key: self.preset_registry.as_ref().and_then(|registry| {
+                registry.generation_key_for_scope(self.agent.scope_key().id())
+            }),
+            runtime_context_only,
+        })
+    }
+
+    /// Re-project the bridged runtime-context snapshot for one request retry.
+    /// A compaction between attempts shadows the retained snapshot, so the
+    /// worker returns a fresh message; otherwise it returns none.
+    async fn retry_runtime_context(
+        &self,
+        position: StepPosition,
+    ) -> Result<Vec<LoopMessage>, Failure> {
+        let Some(selection) = self.agent.request_header_config() else {
+            return Ok(Vec::new());
+        };
+        let events = self.agent.events();
+        let invocation =
+            self.invocation(&events, position, selection, Vec::new(), Vec::new(), true)?;
+        let outcome = self
+            .bridge
+            .invoke_agent_pre_step(invocation, Arc::new(PreStepSessionHost(self.agent.clone())))
+            .await
+            .map_err(|error| failure("JS_PRE_STEP_FAILED", error.to_string()))?;
+        *self
+            .mirrored_len
+            .lock()
+            .expect("js pre-step cursor poisoned") = events.len();
+        outcome
+            .decision
+            .get("messages")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|message| {
+                message
+                    .get("source")
+                    .and_then(|source| source.get("kind"))
+                    .and_then(Value::as_str)
+                    == Some("runtime-context")
+            })
+            .map(loop_message_from_user)
+            .collect()
+    }
+}
+
 struct PreStepSessionHost(Arc<Agent>);
 
 #[async_trait]
@@ -1021,6 +1084,7 @@ pub struct LiveAgentTurnSession {
     frames: Arc<AssistantFrameHub>,
     system_prompt: Arc<SystemPrompt>,
     js_runtime_context: bool,
+    js_retry: Mutex<Option<Weak<JsPreStepBridgeListener>>>,
     prompt_capture: Mutex<Option<PromptCapture>>,
     workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
 }
@@ -1044,6 +1108,7 @@ impl LiveAgentTurnSession {
             frames,
             system_prompt,
             js_runtime_context: false,
+            js_retry: Mutex::new(None),
             prompt_capture: Mutex::new(None),
             workspace_changes: None,
         }
@@ -1579,6 +1644,21 @@ impl TurnSession for LiveAgentTurnSession {
                 message: runtime_context_message(&projected),
             })
             .await?;
+        }
+        if !first_attempt && native_runtime.is_none() {
+            // Bridged runtime-context contributions come from the worker; a
+            // compaction between attempts requires a fresh snapshot.
+            let listener = self
+                .js_retry
+                .lock()
+                .expect("js retry lock poisoned")
+                .as_ref()
+                .and_then(Weak::upgrade);
+            if let Some(listener) = listener {
+                for message in listener.retry_runtime_context(position).await? {
+                    self.commit(TurnEvent::Input { position, message }).await?;
+                }
+            }
         }
         Ok(())
     }
@@ -2673,16 +2753,16 @@ impl AgentTurnComposer {
             ));
         }
         let js_pre_step_registration = services.js_bridge.as_ref().map(|bridge| {
-            hooks.register_pre_step(
-                Some(agent.scope_key()),
-                Arc::new(JsPreStepBridgeListener {
-                    bridge: bridge.clone(),
-                    agent: agent.clone(),
-                    session: session.clone(),
-                    preset_registry: services.preset_registry.clone(),
-                    mirrored_len: Mutex::new(0),
-                }),
-            )
+            let listener = Arc::new(JsPreStepBridgeListener {
+                bridge: bridge.clone(),
+                agent: agent.clone(),
+                session: session.clone(),
+                preset_registry: services.preset_registry.clone(),
+                mirrored_len: Mutex::new(0),
+            });
+            *session.js_retry.lock().expect("js retry lock poisoned") =
+                Some(Arc::downgrade(&listener));
+            hooks.register_pre_step(Some(agent.scope_key()), listener)
         });
         let last_turn = agent.turn_boundary().last_turn;
         let workspace_stopping_registration = services.workspace_changes.map(|changes| {
