@@ -363,7 +363,7 @@ impl Hero {
                 .into_any_element()
         };
         div()
-            .pt(px(8.0))
+            .pt(px(2.0))
             .child(
                 div()
                     .text_size(px(16.0))

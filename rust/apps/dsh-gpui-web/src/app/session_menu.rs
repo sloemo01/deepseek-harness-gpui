@@ -531,7 +531,6 @@ impl Hero {
             .find(|row| row.workspace_id == workspace.as_ref())?;
         let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
         let name: SharedString = row.display_title(&localized_default).into();
-        let path = row.path.clone();
         let p = cx.theme().palette;
         let owner = cx.weak_entity();
         let item =
@@ -549,6 +548,7 @@ impl Hero {
                     .h(px(34.0))
                     .px(px(8.0))
                     .rounded(px(8.0))
+                    .when(key == "workspace-menu-reveal", |item| item.opacity(0.4))
                     .cursor_pointer()
                     .text_size(px(13.0))
                     .text_color(if danger {
@@ -604,20 +604,8 @@ impl Hero {
                 "folder-open-outline",
                 cx.t("open-in-app", "menu.reveal"),
                 false,
-                std::rc::Rc::new(move |_, window, cx| {
-                    let path = path.clone();
-                    cx.spawn_in(window, async move |_, _| {
-                        if let Err(error) = transport::call(
-                            "session/openWorkspacePath",
-                            json!({ "request": { "path": path, "action": "reveal" } }),
-                        )
-                        .await
-                        {
-                            log::warn!("session/openWorkspacePath: {error}");
-                        }
-                    })
-                    .detach();
-                }),
+                // The browser cannot open a file manager; TS shows this item disabled.
+                std::rc::Rc::new(|_, _, _| {}),
             ))
             .child(
                 div()
