@@ -10,6 +10,7 @@ use dsh_client_ui_deliverables::units::u167a::{
     wire::{ChangesDiff, changes_diff_from_json},
 };
 use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, FileTypeKind};
+use dsh_client_ui_primitives::units::u146c::code_highlighting::language_for_path;
 use dsh_ui_prelude::{
     ActiveTheme, Localize, components::truncated, icon, metrics::radius, panel::PanelState,
 };
@@ -98,8 +99,58 @@ enum Tab {
 struct DiffView {
     seq: i64,
     index: usize,
-    hunks: Vec<(String, Vec<DiffRow>)>,
+    hunks: Vec<DiffHunk>,
     note: Option<&'static str>,
+}
+
+struct DiffHunk {
+    header: String,
+    rows: Vec<DiffRow>,
+    highlights: Vec<Vec<super::highlight::Span>>,
+}
+
+fn diff_highlights(rows: &[DiffRow], language: Option<&str>) -> Vec<Vec<super::highlight::Span>> {
+    let Some(language) = language else {
+        return vec![Vec::new(); rows.len()];
+    };
+    let mut highlights = vec![Vec::new(); rows.len()];
+    for new_side in [false, true] {
+        let mut source = String::new();
+        let mut line_ranges = Vec::new();
+        for (index, row) in rows.iter().enumerate() {
+            if if new_side {
+                row.new.is_none()
+            } else {
+                row.old.is_none()
+            } {
+                continue;
+            }
+            let start = source.len();
+            source.push_str(&row.text);
+            if !new_side || row.kind == DiffRowKind::Add {
+                line_ranges.push((index, start..source.len()));
+            }
+            source.push('\n');
+        }
+        let Some(spans) = super::highlight::spans(&source, language) else {
+            continue;
+        };
+        for (index, range) in line_ranges {
+            let start = spans.partition_point(|span| span.range.end <= range.start);
+            highlights[index].extend(
+                spans[start..]
+                    .iter()
+                    .take_while(|span| span.range.start < range.end)
+                    .map(|span| {
+                        let mut span = span.clone();
+                        span.range = span.range.start.max(range.start) - range.start
+                            ..span.range.end.min(range.end) - range.start;
+                        span
+                    }),
+            );
+        }
+    }
+    highlights
 }
 
 async fn fetch_diff(session_id: String, seq: i64, index: usize) -> Result<DiffView, String> {
@@ -113,12 +164,21 @@ async fn fetch_diff(session_id: String, seq: i64, index: usize) -> Result<DiffVi
     let (hunks, note) = match reply {
         ChangesDiff::Binary { .. } => (Vec::new(), Some("changes.binary")),
         ChangesDiff::Oversized { .. } => (Vec::new(), Some("changes.oversized")),
-        ChangesDiff::Text { hunks, .. } => {
+        ChangesDiff::Text { hunks, path, .. } => {
             let (hunks, _) = rendered_hunks(&hunks);
+            let language = language_for_path(&path);
             (
                 hunks
                     .iter()
-                    .map(|hunk| (hunk_header(hunk), hunk_rows(hunk)))
+                    .map(|hunk| {
+                        let rows = hunk_rows(hunk);
+                        let highlights = diff_highlights(&rows, language);
+                        DiffHunk {
+                            header: hunk_header(hunk),
+                            rows,
+                            highlights,
+                        }
+                    })
                     .collect(),
                 None,
             )
@@ -191,17 +251,24 @@ fn diff_lines(diff: Option<&DiffView>, hover: bool, cx: &App) -> gpui::Stateful<
                     .text_color(p.alias_label_tertiary)
                     .child(cx.t("deliverables", key))
             }))
-            .children(diff.hunks.iter().map(|(header, lines)| {
+            .children(diff.hunks.iter().map(|hunk| {
+                let DiffHunk {
+                    header,
+                    rows,
+                    highlights,
+                } = hunk;
                 div()
                     .flex()
                     .flex_col()
-                    .child(
-                        div()
-                            .px(px(16.0))
-                            .text_color(p.alias_label_tertiary)
-                            .child(header.clone()),
-                    )
-                    .children(lines.iter().map(|line| {
+                    .when(!hover, |hunk| {
+                        hunk.child(
+                            div()
+                                .px(px(16.0))
+                                .text_color(p.alias_label_tertiary)
+                                .child(header.clone()),
+                        )
+                    })
+                    .children(rows.iter().zip(highlights).map(|(line, spans)| {
                         let (sign, bg, color) = match line.kind {
                             DiffRowKind::Add => (
                                 "+",
@@ -231,7 +298,21 @@ fn diff_lines(diff: Option<&DiffView>, hover: bool, cx: &App) -> gpui::Stateful<
                             .child(number(line.old))
                             .child(number(line.new))
                             .child(div().w(px(14.0)).flex_none().text_color(color).child(sign))
-                            .child(div().min_w_0().whitespace_nowrap().child(line.text.clone()))
+                            .child(
+                                div().min_w_0().whitespace_nowrap().child(
+                                    gpui::StyledText::new(line.text.clone()).with_highlights(
+                                        spans
+                                            .iter()
+                                            .filter_map(|span| {
+                                                Some((
+                                                    span.range.clone(),
+                                                    span.style(cx.theme().appearance)?,
+                                                ))
+                                            })
+                                            .collect::<Vec<_>>(),
+                                    ),
+                                ),
+                            )
                     }))
             }))
         })
@@ -249,6 +330,21 @@ fn diff_lines(diff: Option<&DiffView>, hover: bool, cx: &App) -> gpui::Stateful<
 impl gpui::Render for DiffHover {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
+        let appearance = cx.theme().appearance;
+        let colored_spans = self
+            .result
+            .as_ref()
+            .and_then(|result| result.as_ref().ok())
+            .map_or(0, |diff| {
+                diff.hunks
+                    .iter()
+                    .flat_map(|hunk| hunk.highlights.iter().flatten())
+                    .filter(|span| {
+                        span.style(appearance)
+                            .is_some_and(|style| style.color.is_some())
+                    })
+                    .count()
+            });
         div()
             .relative()
             .flex()
@@ -264,8 +360,12 @@ impl gpui::Render for DiffHover {
             .child(
                 gpui::canvas(
                     |_, _, _| (),
-                    |bounds, (), _, _| {
+                    move |bounds, (), _, _| {
                         crate::diagnostics::set_changes_preview_bounds(bounds);
+                        crate::diagnostics::set_card_count(
+                            "changesPreviewColorSpans",
+                            colored_spans,
+                        );
                     },
                 )
                 .absolute()
