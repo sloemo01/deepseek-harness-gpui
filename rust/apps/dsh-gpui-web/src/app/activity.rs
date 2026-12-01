@@ -338,6 +338,9 @@ pub(super) struct ChangedFile {
 /// File a successful `present` call declared for the turn.
 #[derive(Clone, PartialEq, Debug)]
 pub(super) struct PresentedFile {
+    /// Declaring event sequence and the file's index in that event.
+    pub(super) seq: i64,
+    pub(super) index: usize,
     pub(super) path: SharedString,
     pub(super) description: Option<SharedString>,
 }
@@ -744,11 +747,13 @@ impl Activity {
                     return;
                 };
                 let files = self.presented.entry(turn).or_default();
-                for file in data
+                let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
+                for (index, file) in data
                     .get("files")
                     .and_then(Value::as_array)
                     .into_iter()
                     .flatten()
+                    .enumerate()
                 {
                     let Some(path) = file
                         .get("path")
@@ -758,6 +763,8 @@ impl Activity {
                         continue;
                     };
                     files.push(PresentedFile {
+                        seq,
+                        index,
                         path: path.to_owned().into(),
                         description: file
                             .get("description")
@@ -1053,6 +1060,11 @@ impl Activity {
 
     pub(super) fn usage(&self, turn: u64) -> Option<&TurnUsage> {
         self.usage.get(&turn).filter(|usage| usage.attempts > 0)
+    }
+
+    /// Every declared file across the retained turns.
+    pub(super) fn all_presented(&self) -> impl Iterator<Item = &PresentedFile> {
+        self.presented.values().flatten()
     }
 
     pub(super) fn presented(&self, turn: u64) -> &[PresentedFile] {

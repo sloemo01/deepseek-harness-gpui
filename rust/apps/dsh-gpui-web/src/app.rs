@@ -48,6 +48,7 @@ mod motion;
 mod pages;
 mod panels;
 mod plugins_page;
+mod presented;
 mod presets_section;
 mod qr;
 mod session_menu;
@@ -684,6 +685,7 @@ impl Render for Hero {
             .children(self.header_popover(window, cx))
             .children(self.feedback_dialog(window, cx))
             .children(self.toast_overlay(cx))
+            .children(self.presented_menu(cx))
             .child(self.account.overlay.clone())
             .when(self.settings.open, |shell| {
                 shell.child(
