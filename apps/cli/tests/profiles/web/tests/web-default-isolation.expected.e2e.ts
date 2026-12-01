@@ -46,6 +46,9 @@ it('boots default Web with the shipped Schedule rows, without experimental modul
     expect(delivered.entries.some(entry => entry.id === '@deepseek-ai/dsh-client-ui-schedule')).toBe(true)
     expect(roster.entries.some(entry => entry.name === '@deepseek-ai/dsh-time-context')).toBe(false)
     expect(delivered.entries.some(entry => entry.id === '@deepseek-ai/dsh-time-context')).toBe(false)
+    expect(roster.entries.some(entry => entry.name === '@deepseek-ai/dsh-plugin-market')).toBe(false)
+    expect(delivered.entries.some(entry => entry.id === 'ui-plugin-market'
+      || entry.id === '@deepseek-ai/dsh-client-ui-plugin-market')).toBe(false)
     expect(experimentalRuntimeReferences(roster)).toEqual([])
 
     const contaminated = await request('mount-experimental')
