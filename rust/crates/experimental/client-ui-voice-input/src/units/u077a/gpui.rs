@@ -62,6 +62,8 @@ pub struct VoiceInputView {
     presentation: VoiceInputPresentation,
     setup_focus: VoiceSetupFocus,
     setup_focused: bool,
+    /// Draws only the setup modal, for pages that do not show the composer.
+    dialog_only: bool,
 }
 
 impl VoiceInputView {
@@ -74,8 +76,18 @@ impl VoiceInputView {
                 details: cx.focus_handle().tab_stop(true),
             },
             setup_focused: false,
+            dialog_only: false,
         }
     }
+
+    /// A view that draws only the setup modal, so a page without the composer
+    /// can still show the activation prompt.
+    pub fn new_dialog_only(presentation: VoiceInputPresentation, cx: &mut Context<Self>) -> Self {
+        let mut view = Self::new(presentation, cx);
+        view.dialog_only = true;
+        view
+    }
+
     pub fn presentation(&self) -> &VoiceInputPresentation {
         &self.presentation
     }
@@ -422,6 +434,7 @@ fn gpui_transparent() -> Hsla {
 fn setup_dialog(
     dialog: &SetupDialogPresentation,
     focus: VoiceSetupFocus,
+    viewport: dsh_ui_prelude::gpui::Size<dsh_ui_prelude::gpui::Pixels>,
     cx: &mut Context<VoiceInputView>,
 ) -> AnyElement {
     let palette = cx.theme().palette;
@@ -502,11 +515,12 @@ fn setup_dialog(
         .child(footer)
         .into_any_element();
     deferred(
-        anchored().child(
+        anchored().position(point(px(0.0), px(0.0))).child(
             div()
                 .id("voice-setup-modal")
                 .occlude()
-                .size_full()
+                .w(viewport.width)
+                .h(viewport.height)
                 .flex()
                 .items_center()
                 .justify_center()
@@ -544,15 +558,23 @@ impl Render for VoiceInputView {
                 } else {
                     self.setup_focused = false;
                 }
-                let mut root = div().flex_none().child(trigger_control(trigger, cx));
+                let mut root = div().flex_none();
+                if !self.dialog_only {
+                    root = root.child(trigger_control(trigger, cx));
+                }
                 if trigger.setup_dialog.open {
                     root = root.child(setup_dialog(
                         &trigger.setup_dialog,
                         self.setup_focus.clone(),
+                        window.viewport_size(),
                         cx,
                     ));
                 }
                 root.into_any_element()
+            }
+            VoiceInputPresentation::Capture(_) if self.dialog_only => {
+                self.setup_focused = false;
+                div().into_any_element()
             }
             VoiceInputPresentation::Capture(row) => {
                 self.setup_focused = false;

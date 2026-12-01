@@ -792,6 +792,7 @@ impl Render for Hero {
             .child(main)
             .children(right)
             .children(self.session_menu(cx))
+            .children(self.voice_setup_over_page())
             .children(self.rename_dialog(cx))
             .children(self.view_menu(cx))
             .children(self.workspace_row_menu(cx))
