@@ -44,6 +44,8 @@ Response:
   --request-id <id>
   --tool-name <name>
   --tool-arguments <json>
+  --script <file>            JSON array of conversation steps (tool/text/behavior); title
+                             requests are answered without consuming a step
   --run-code-calls <count>   Sequential tools.bash sub-calls in run_code_success (default 3)
 
 Other:
@@ -225,6 +227,7 @@ const STRING_OPTIONS: &[&str] = &[
     "tool-name",
     "tool-arguments",
     "run-code-calls",
+    "script",
 ];
 
 const BOOLEAN_OPTIONS: &[&str] = &["repeat-last", "help"];
@@ -359,6 +362,16 @@ pub fn parse_mock_llm_cli_args(argv: &[String]) -> Result<MockLlmCliParseResult,
     let request_id = get("request-id");
     let tool_name = get("tool-name");
     let tool_arguments = get("tool-arguments");
+    let script = match get("script") {
+        None => None,
+        Some(path) => {
+            let text = std::fs::read_to_string(&path)
+                .map_err(|error| format!("dsh-llm-mock-server: cannot read --script {path}: {error}"))?;
+            let steps: Vec<serde_json::Value> = serde_json::from_str(&text)
+                .map_err(|error| format!("dsh-llm-mock-server: --script must be a JSON array: {error}"))?;
+            Some(steps)
+        }
+    };
     let run_code_calls = match get("run-code-calls") {
         None => None,
         Some(value) => Some(bounded_integer_value("--run-code-calls", &value, 1, 64)? as usize),
@@ -431,6 +444,7 @@ pub fn parse_mock_llm_cli_args(argv: &[String]) -> Result<MockLlmCliParseResult,
         tool_name,
         tool_arguments,
         run_code_calls,
+        script,
         ..Default::default()
     };
 

@@ -2950,7 +2950,13 @@ function applySubagentSnapshot(snapshot) {
   for (const provider of snapshot.providers ?? []) {
     if (!provider || typeof provider.name !== 'string') continue;
     const previous = subagentMirror.providers.get(provider.name);
-    providers.set(provider.name, sameJson(previous, provider) ? previous : provider);
+    // The oracle's in-process providers implement `prepareContinuable`; the
+    // native host owns continuation, so a continuable provider is mirrored
+    // with a marker function that only declares the capability.
+    const mirrored = provider.continuable === true
+      ? { ...provider, prepareContinuable: () => Promise.reject(new Error('continuable creation is owned by the native subagent host')) }
+      : provider;
+    providers.set(provider.name, sameJson(previous, provider) ? previous : mirrored);
   }
   subagentMirror.providers = providers;
   subagentMirror.maxActive = typeof snapshot.maxActive === 'number' ? snapshot.maxActive : 0;

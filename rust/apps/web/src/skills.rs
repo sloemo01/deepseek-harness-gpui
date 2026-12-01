@@ -600,4 +600,35 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&root);
     }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn model_catalog_lists_both_recommendation_skills() {
+        let root = std::env::temp_dir().join(format!("dsh-skills-model-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("root");
+        let materialized =
+            crate::skill_assets::materialize_skill_assets(&root).expect("materialize");
+        let catalogs = RecommendationCatalogs {
+            official_plugins: Arc::new(|| "[]".to_owned()),
+            personalized_pages: Arc::new(|| "[]".to_owned()),
+        };
+        let skills = BrowserSkills::new(&materialized.bundled, &materialized.office, catalogs)
+            .expect("browser skills");
+        let snapshot = skills
+            .registry()
+            .snapshot(&registry::SkillViewOptions {
+                cwd: Some(root.to_string_lossy().into_owned()),
+                ..Default::default()
+            })
+            .await
+            .expect("snapshot");
+        let names = snapshot
+            .skills
+            .iter()
+            .filter(|skill| registry::is_model_invocable(&skill.invocation))
+            .map(|skill| skill.name.clone())
+            .collect::<Vec<_>>();
+        assert!(names.contains(&"official-plugins".to_owned()), "names: {names:?}");
+        assert!(names.contains(&"personalized-pages".to_owned()), "names: {names:?}");
+    }
 }
