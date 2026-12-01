@@ -39,6 +39,8 @@ thread_local! {
     static COMPOSER_STAT_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
     static DOCK_SLIDE: Cell<(f32, bool)> = const { Cell::new((0.0, false)) };
     static SESSION_PANEL_FRAME: Cell<[f32; 2]> = const { Cell::new([0.0; 2]) };
+    static SESSION_PANEL_TOGGLE_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static ENVIRONMENT_OVERLAY_OPACITY: Cell<f32> = const { Cell::new(0.0) };
     static SIDEBAR_SLIDE: Cell<(f32, bool, f32)> = const { Cell::new((0.0, true, 1.0)) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static PENDING_APPROVALS: Cell<usize> = const { Cell::new(0) };
@@ -246,6 +248,20 @@ pub(crate) fn set_session_panel_frame(inset: f32, opacity: f32) {
     SESSION_PANEL_FRAME.set([inset, opacity]);
 }
 
+pub(crate) fn set_session_panel_toggle_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    SESSION_PANEL_TOGGLE_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn session_panel_toggle_contains(point: &gpui::Point<gpui::Pixels>) -> bool {
+    SESSION_PANEL_TOGGLE_BOUNDS
+        .get()
+        .is_some_and(|bounds| bounds.contains(point))
+}
+
+pub(crate) fn set_environment_overlay_opacity(opacity: f32) {
+    ENVIRONMENT_OVERLAY_OPACITY.set(opacity);
+}
+
 pub(crate) fn set_sidebar_slide(width: f32, wide: bool, opacity: f32) {
     SIDEBAR_SLIDE.set((width, wide, opacity));
 }
@@ -315,11 +331,13 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"sessionPanelFrame\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{}}}",
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{}}}",
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
         serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
         DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes)),
         serde_json::json!(SESSION_PANEL_FRAME.get()),
+        serde_json::json!(center(SESSION_PANEL_TOGGLE_BOUNDS.get())),
+        serde_json::json!(ENVIRONMENT_OVERLAY_OPACITY.get()),
         RUNNING_STATUS_LABEL.with_borrow(|label| serde_json::json!(label)),
         serde_json::json!(center(VOICE_CONTROL_BOUNDS.get())),
         serde_json::json!(center(VOICE_SETUP_DETAILS_BOUNDS.get())),

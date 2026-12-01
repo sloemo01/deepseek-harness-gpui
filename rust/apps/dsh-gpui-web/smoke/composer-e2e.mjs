@@ -623,6 +623,7 @@ try {
     await docked(1);
     const [reserve] = (await report()).sessionPanelFrame;
     assert.ok(reserve > 0, "fixture must exercise the transcript reserve");
+    const clickPanelToggle = async () => page.mouse.click(...(await report()).sessionPanelToggleCenter);
     const togglePanel = async (target) => {
       await page.evaluate(() => {
         window.sessionPanelSamples = [];
@@ -632,7 +633,7 @@ try {
         };
         record();
       });
-      await page.mouse.click(1338, 24);
+      await clickPanelToggle();
       await waitFor((opacity) => JSON.parse(window.dshGpui.report()).sessionPanelFrame[1] === opacity, target);
       const frames = await page.evaluate(() => {
         cancelAnimationFrame(window.sessionPanelFrameId);
@@ -650,6 +651,30 @@ try {
     await docked(1);
     await page.setViewportSize({ width: 1280, height: 800 });
     await docked(0);
+    const overlay = (opacity) => waitFor(value =>
+      JSON.parse(window.dshGpui.report()).environmentOverlayOpacity === value, opacity);
+    await settle();
+    await clickPanelToggle();
+    await overlay(1);
+    await shot("session-panel-overlay");
+    await page.evaluate(() => {
+      window.environmentOverlaySamples = [];
+      const record = () => {
+        const { environmentOverlayOpacity, sessionPanelFrame } = JSON.parse(window.dshGpui.report());
+        window.environmentOverlaySamples.push([environmentOverlayOpacity, sessionPanelFrame[0]]);
+        window.environmentOverlayFrame = requestAnimationFrame(record);
+      };
+      record();
+    });
+    await page.keyboard.press("Escape");
+    await overlay(0);
+    const samples = await page.evaluate(() => {
+      cancelAnimationFrame(window.environmentOverlayFrame);
+      return window.environmentOverlaySamples;
+    });
+    assert.equal(samples.some(([opacity]) => opacity > 0 && opacity < 1), !reducedMotion);
+    assert.ok(samples.every(([, inset]) => inset === 0), "the overlay must not move the transcript");
+    await shot("session-panel-overlay-hidden");
     console.log("Environment panel docks and toggles at wide widths without reserving space at narrow widths");
   }
   await page.mouse.move(780, 370);

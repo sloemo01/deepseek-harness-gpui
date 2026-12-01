@@ -176,6 +176,7 @@ struct Hero {
     header_menu: Option<header_menus::HeaderMenu>,
     session_panel_pinned: bool,
     session_panel_motion: Option<(f64, f32)>,
+    session_panel_overlay_motion: Option<(f64, f32)>,
     /// Global panels the sidebar selects, and the sidebar's More menus.
     pages: pages::Pages,
     toast: Option<toast::Toast>,
@@ -385,6 +386,7 @@ impl Hero {
             header_menu: None,
             session_panel_pinned: true,
             session_panel_motion: None,
+            session_panel_overlay_motion: None,
             pages: pages::Pages::default(),
             toast: None,
             toast_seq: 0,

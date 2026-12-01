@@ -36,6 +36,15 @@ impl Hero {
                         }
                         return;
                     }
+                    if keystroke.key == "escape"
+                        && hero.header_menu == Some(super::header_menus::HeaderMenu::Panel)
+                        && !hero.settings.open
+                        && !hero.shortcuts.view.read(cx).is_open()
+                    {
+                        hero.close_environment_overlay(cx);
+                        cx.stop_propagation();
+                        return;
+                    }
                     if hero.overlay_open() || hero.shortcuts.view.read(cx).is_open() {
                         return;
                     }

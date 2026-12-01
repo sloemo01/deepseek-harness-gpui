@@ -161,6 +161,7 @@ impl Hero {
         self.pages.nav_menu = false;
         self.pages.account_menu = false;
         self.header_menu = None;
+        self.session_panel_overlay_motion = None;
         self.pages.active = Some(panel);
         ACTIVE_PANEL.set(Some(panel));
         match panel {
