@@ -4219,6 +4219,43 @@ impl BrowserBackend {
         self.catalog.add_live(workspace_header(header));
     }
 
+    /// Absolute path of one file a `deliverables/presented` event declared,
+    /// verified as a regular file under the Session workspace.
+    pub async fn presented_file_path(
+        &self,
+        session_id: &str,
+        seq: i64,
+        index: usize,
+    ) -> Result<PathBuf, RemoteFailure> {
+        let (header, events) = self.read_session(session_id).await?;
+        let not_found = |message: &str| failure("session/not-found", message.to_owned());
+        let event = events
+            .iter()
+            .find(|event| event.seq.get() as i64 == seq)
+            .ok_or_else(|| not_found("event not found"))?;
+        if event.kind != "deliverables/presented" {
+            return Err(not_found("event is not a presented-file declaration"));
+        }
+        let declared = event
+            .data
+            .get("files")
+            .and_then(Value::as_array)
+            .and_then(|files| files.get(index))
+            .and_then(|file| file.get("path"))
+            .and_then(Value::as_str)
+            .filter(|path| !path.trim().is_empty())
+            .ok_or_else(|| not_found("presented file not found"))?
+            .to_owned();
+        let root = header
+            .cwd
+            .ok_or_else(|| not_found("session has no workspace"))?;
+        let (path, _) = crate::workspace_files::WorkspaceFilesHost::locate_file(
+            std::path::Path::new(&root),
+            &declared,
+        )?;
+        Ok(path)
+    }
+
     pub fn remote_connection_state(&self) -> crate::remote_connection::RemoteConnectionState {
         self.remote_connection.clone()
     }
