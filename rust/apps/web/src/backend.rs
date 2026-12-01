@@ -11826,14 +11826,14 @@ mod tests {
             .await
             .expect("pluginInventory/list dispatches");
         assert_eq!(inventory["managementAvailable"], json!(true));
-        assert_eq!(inventory["entries"].as_array().unwrap().len(), 220);
+        assert_eq!(inventory["entries"].as_array().unwrap().len(), 218);
         assert_eq!(inventory["entries"][0]["entryId"], json!("include"));
         assert_eq!(
             inventory["entries"][0]["moduleName"],
             json!("cordis:include")
         );
         assert!(
-            inventory["entries"]
+            !inventory["entries"]
                 .as_array()
                 .unwrap()
                 .iter()
@@ -11853,7 +11853,7 @@ mod tests {
         let plugins = invoke(&dispatcher, "pluginManager", "listPlugins", json!({}))
             .await
             .expect("pluginManager/listPlugins dispatches");
-        assert_eq!(plugins.as_array().unwrap().len(), 220);
+        assert_eq!(plugins.as_array().unwrap().len(), 218);
         assert_eq!(plugins[0]["entryId"], json!("include"));
         assert_eq!(plugins[0]["fiberPhase"], json!("active"));
         let bundles = invoke(&dispatcher, "pluginManager", "listBundles", json!({}))

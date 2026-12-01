@@ -16,9 +16,7 @@ use dsh_cordis::js_bridge::is_js_expr;
 use serde_json::{Map, Value, json};
 
 const EMBEDDED_DATA: &str = include_str!("plugin_inventory_data.json");
-const BASE_BUNDLE: &str = "@deepseek-ai/dsh-base";
-const WEB_BUNDLE: &str = "@deepseek-ai/dsh-web-app";
-const MARKET_BUNDLE: &str = "@deepseek-ai/dsh-experimental-plugin-market-bundle";
+pub(crate) const PROFILE_BUNDLES: &[&str] = &["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"];
 const AGENT_PRESET_MODULE: &str = "@deepseek-ai/dsh-agent-preset";
 const DIRECTORY_PICKER_ROW: &str = "directory-picker";
 const DIRECTORY_PICKER_AUTO: &str = "@deepseek-ai/dsh-host-directory-picker-auto";
@@ -146,11 +144,10 @@ fn selected_bundles(profile_dir: &Path) -> Vec<String> {
         .map(str::to_owned)
         .collect::<Vec<_>>();
     if selected.is_empty() {
-        vec![
-            BASE_BUNDLE.to_owned(),
-            WEB_BUNDLE.to_owned(),
-            MARKET_BUNDLE.to_owned(),
-        ]
+        PROFILE_BUNDLES
+            .iter()
+            .map(|bundle| (*bundle).to_owned())
+            .collect()
     } else {
         selected
     }
@@ -717,20 +714,19 @@ mod tests {
     }
 
     #[test]
-    fn default_web_profile_includes_the_oracle_market_bundle() {
+    fn default_web_profile_excludes_the_optional_market_bundle() {
         let root = test_root();
         let profile = root.join("profile");
         std::fs::create_dir_all(&profile).expect("profile");
         let plugins =
             list_plugins(&profile, DirectoryPickerInventoryKind::Native).expect("plugins");
         let plugins = plugins.as_array().expect("plugin rows");
-        assert_eq!(plugins.len(), 220);
+        assert_eq!(plugins.len(), 218);
         for entry_id in ["include:plugin-market", "include:ui-plugin-market"] {
-            let row = plugins
-                .iter()
-                .find(|row| row["entryId"] == json!(entry_id))
-                .expect("oracle market row");
-            assert_eq!(row["enabled"], json!(true), "{entry_id}");
+            assert!(
+                !plugins.iter().any(|row| row["entryId"] == json!(entry_id)),
+                "{entry_id}"
+            );
         }
         std::fs::remove_dir_all(&root).ok();
     }
