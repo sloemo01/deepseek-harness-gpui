@@ -9,6 +9,7 @@ pub mod agent;
 pub mod assistant_stream;
 pub mod catalog;
 pub mod commands;
+pub mod compaction;
 pub mod composer;
 pub mod composition;
 pub mod control;
