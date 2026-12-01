@@ -1532,7 +1532,9 @@ pub(super) fn render_line(
             (
                 if indent > 0 {
                     0.0
-                } else if first {
+                } else if first || key.ends_with(":step:0") {
+                    // The running turn's first activity row sits 16px under the
+                    // user message's time row.
                     16.0
                 } else {
                     4.0
@@ -1600,7 +1602,9 @@ pub(super) fn render_line(
         } => {
             let elapsed = (now_ms() - started_at).max(0) as u64;
             // The oracle names the running activity; long waits read "Deep diving".
-            let label = if *tense == Tense::Live && elapsed >= 3_000 {
+            let label = if *tense == Tense::Live
+                && (elapsed >= 3_000 || matches!(kind, StepKind::Context | StepKind::Notice))
+            {
                 cx.t_with(
                     "chat",
                     "chat.deepDivingFor",
@@ -1611,12 +1615,12 @@ pub(super) fn render_line(
             };
             let color = p.alias_label_deep_diving;
             (
-                16.0,
+                8.0,
                 div()
                     .flex()
                     .items_center()
                     .gap(px(6.0))
-                    .pt(px(8.0))
+                    .pt(px(11.0))
                     .border_t_1()
                     .border_color(p.alias_border_l2)
                     .text_size(px(13.0))
@@ -2919,7 +2923,9 @@ fn file_actions(
                 .justify_center()
                 .h(px(24.0))
                 .px(px(6.0))
-                .rounded(px(radius::SM))
+                .when(preferred_icon.is_some() && has_menu, |button| {
+                    button.border_r_1().border_color(p.alias_border_l2)
+                })
                 .cursor_pointer()
                 .hover(move |style| style.bg(hover))
                 .on_click(move |_, window, cx| {
