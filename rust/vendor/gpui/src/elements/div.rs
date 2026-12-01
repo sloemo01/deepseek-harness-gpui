@@ -546,6 +546,7 @@ impl Interactivity {
         self.tooltip_builder = Some(TooltipBuilder {
             build: Rc::new(build_tooltip),
             hoverable: false,
+            anchor: None,
         });
     }
 
@@ -565,6 +566,7 @@ impl Interactivity {
         self.tooltip_builder = Some(TooltipBuilder {
             build: Rc::new(build_tooltip),
             hoverable: true,
+            anchor: None,
         });
     }
 
@@ -1179,6 +1181,24 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self.interactivity().hoverable_tooltip(build_tooltip);
         self
     }
+
+    /// Place a hoverable tooltip at the supplied point rather than at the pointer.
+    /// Return true to place the tooltip above the anchor point.
+    fn anchored_hoverable_tooltip(
+        mut self,
+        build_tooltip: impl Fn(&mut Window, &mut App) -> AnyView + 'static,
+        anchor: impl Fn(Bounds<Pixels>, &Window) -> (Point<Pixels>, bool) + 'static,
+    ) -> Self
+    where
+        Self: Sized,
+    {
+        let interaction = self.interactivity();
+        interaction.hoverable_tooltip(build_tooltip);
+        if let Some(builder) = &mut interaction.tooltip_builder {
+            builder.anchor = Some(Rc::new(anchor));
+        }
+        self
+    }
 }
 
 pub(crate) type MouseDownListener =
@@ -1204,7 +1224,10 @@ type CanDropPredicate = Box<dyn Fn(&dyn Any, &mut Window, &mut App) -> bool + 's
 pub(crate) struct TooltipBuilder {
     build: Rc<dyn Fn(&mut Window, &mut App) -> AnyView + 'static>,
     hoverable: bool,
+    anchor: Option<Rc<dyn Fn(Bounds<Pixels>, &Window) -> (Point<Pixels>, bool)>>,
 }
+
+type TooltipAnchor = Rc<dyn Fn(&Window) -> (Point<Pixels>, bool)>;
 
 pub(crate) type KeyDownListener =
     Box<dyn Fn(&KeyDownEvent, DispatchPhase, &mut Window, &mut App) + 'static>;
@@ -2287,6 +2310,10 @@ impl Interactivity {
                     .clone();
 
                 let tooltip_is_hoverable = tooltip_builder.hoverable;
+                let source = hitbox.bounds;
+                let anchor = tooltip_builder.anchor.map(|anchor| {
+                    Rc::new(move |window: &Window| anchor(source, window)) as TooltipAnchor
+                });
                 let build_tooltip = Rc::new(move |window: &mut Window, cx: &mut App| {
                     Some(((tooltip_builder.build)(window, cx), tooltip_is_hoverable))
                 });
@@ -2309,6 +2336,7 @@ impl Interactivity {
                     &active_tooltip,
                     self.tooltip_id,
                     build_tooltip,
+                    anchor,
                     check_is_hovered,
                     check_is_hovered_during_prepaint,
                     window,
@@ -2651,6 +2679,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
     active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
     tooltip_id: Option<TooltipId>,
     build_tooltip: Rc<dyn Fn(&mut Window, &mut App) -> Option<(AnyView, bool)>>,
+    anchor: Option<TooltipAnchor>,
     check_is_hovered: Rc<dyn Fn(&Window) -> bool>,
     check_is_hovered_during_prepaint: Rc<dyn Fn(&Window) -> bool>,
     window: &mut Window,
@@ -2663,6 +2692,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
             handle_tooltip_mouse_move(
                 &active_tooltip,
                 &build_tooltip,
+                &anchor,
                 &check_is_hovered,
                 &check_is_hovered_during_prepaint,
                 phase,
@@ -2705,6 +2735,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
 fn handle_tooltip_mouse_move(
     active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
     build_tooltip: &Rc<dyn Fn(&mut Window, &mut App) -> Option<(AnyView, bool)>>,
+    anchor: &Option<TooltipAnchor>,
     check_is_hovered: &Rc<dyn Fn(&Window) -> bool>,
     check_is_hovered_during_prepaint: &Rc<dyn Fn(&Window) -> bool>,
     phase: DispatchPhase,
@@ -2752,6 +2783,7 @@ fn handle_tooltip_mouse_move(
             let delayed_show_task = window.spawn(cx, {
                 let active_tooltip = active_tooltip.clone();
                 let build_tooltip = build_tooltip.clone();
+                let anchor = anchor.clone();
                 let check_is_hovered_during_prepaint = check_is_hovered_during_prepaint.clone();
                 async move |cx| {
                     cx.background_executor().timer(TOOLTIP_SHOW_DELAY).await;
@@ -2763,6 +2795,7 @@ fn handle_tooltip_mouse_move(
                                     tooltip: AnyTooltip {
                                         view,
                                         mouse_position: window.mouse_position(),
+                                        anchor: anchor.as_ref().map(|anchor| anchor(window)),
                                         check_visible_and_update: Rc::new(
                                             move |tooltip_bounds, window, cx| {
                                                 handle_tooltip_check_visible_and_update(

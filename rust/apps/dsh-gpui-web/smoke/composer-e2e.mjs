@@ -584,6 +584,9 @@ smoke: try {
     assert.ok(result.ok);
     assert.ok(result.value.hunks.some(hunk => hunk.lines.some(line => line.includes("return a + b"))));
     await settle();
+    const preview = (await report()).changesPreviewCenter;
+    assert.ok(preview, "the fetched diff must paint a preview");
+    assert.ok(Math.abs(preview[0] - center[0]) <= 1, "the preview is centered on the card, not on the pointer's offset");
     await shot("edited-file-inline-diff");
     console.log(JSON.stringify({ editedFile: true, colorScheme, ...(await report()) }));
     assert.deepEqual(errors, [], "browser errors");
