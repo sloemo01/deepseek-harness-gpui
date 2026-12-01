@@ -143,6 +143,18 @@ fn session_log_text(cx: &App, key: &str) -> SharedString {
 }
 
 impl Hero {
+    fn session_panel_opacity(&self, now: f64) -> (f32, bool) {
+        let target = if self.session_panel_pinned { 1.0 } else { 0.0 };
+        if let Some((started, from)) = self.session_panel_motion {
+            let progress = ((now - started) / 160.0) as f32;
+            if progress < 1.0 && !super::motion::reduced() {
+                let eased = dsh_client_ui_core::layout::metrics::motion::ease_in_out(progress);
+                return (from + (target - from) * eased, true);
+            }
+        }
+        (target, false)
+    }
+
     pub(super) fn toggle_header_menu(
         &mut self,
         menu: HeaderMenu,
@@ -150,7 +162,10 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         if menu == HeaderMenu::Panel && self.session_panel_layout(window, true).is_some() {
+            let now = js_sys::Date::now();
+            let (from, _) = self.session_panel_opacity(now);
             self.session_panel_pinned = !self.session_panel_pinned;
+            self.session_panel_motion = (!super::motion::reduced()).then_some((now, from));
             self.header_menu = None;
             cx.notify();
             return;
@@ -177,12 +192,32 @@ impl Hero {
         }
     }
 
-    pub(super) fn docked_environment(&self, width: f32, cx: &App) -> impl IntoElement {
+    pub(super) fn session_panel_frame(&mut self, window: &Window) -> Option<(f32, f32, f32)> {
+        let Some((inset, width)) = self.session_panel_layout(window, true) else {
+            self.session_panel_motion = None;
+            return None;
+        };
+        let (opacity, moving) = self.session_panel_opacity(js_sys::Date::now());
+        if moving {
+            window.request_animation_frame();
+        } else {
+            self.session_panel_motion = None;
+        }
+        (self.session_panel_pinned || moving).then_some((inset * opacity, width, opacity))
+    }
+
+    pub(super) fn docked_environment(
+        &self,
+        width: f32,
+        opacity: f32,
+        cx: &App,
+    ) -> impl IntoElement {
         let p = cx.theme().palette;
         div()
             .absolute()
             .top(px(12.0))
-            .right(px(8.0))
+            .right(px(8.0 * opacity))
+            .opacity(opacity)
             .w(px(width))
             .rounded(px(12.0))
             .bg(p.alias_bg_layer_1)

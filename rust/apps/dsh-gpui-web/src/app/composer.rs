@@ -196,6 +196,7 @@ impl Hero {
             }
             self.acknowledge_open_session(window, cx);
             self.panels.reset();
+            self.session_panel_motion = None;
             self.reset_dock();
             self.trigger.reset();
             self.close_trajectory();
@@ -1038,16 +1039,19 @@ impl Hero {
         cx.notify();
     }
 
-    pub(super) fn conversation(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn conversation(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let panel = self.session_panel_frame(window);
+        let (inset, opacity) = panel.map_or((0.0, 0.0), |(inset, _, opacity)| (inset, opacity));
+        crate::diagnostics::set_session_panel_frame(inset, opacity);
         let theme = cx.theme();
         let p = theme.palette;
         let column = column_width(window);
         let width = cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE;
         let content_width = dsh_ui_prelude::metrics::conversation::chat_content_width(column);
-        let panel = self
-            .session_panel_layout(window, self.session_panel_pinned)
-            .filter(|_| self.session_panel_pinned);
-        let inset = panel.map_or(0.0, |(inset, _)| inset);
         crate::diagnostics::set_card_count("dockedEnvironment", usize::from(panel.is_some()));
         crate::diagnostics::set_assistant_bytes(
             self.turn
@@ -1110,8 +1114,8 @@ impl Hero {
                             .min_h_0()
                             .w_full(),
                         )
-                        .when_some(panel, |body, (_, width)| {
-                            body.child(self.docked_environment(width, cx))
+                        .when_some(panel, |body, (_, width, opacity)| {
+                            body.child(self.docked_environment(width, opacity, cx))
                         }),
                 )
             })
