@@ -9,7 +9,12 @@
 
 use std::sync::Arc;
 
+use dsh_attachment_attachment::units::u009a::store::{
+    ATTACHMENTS_SERVICE_KEY, AttachmentStore, AttachmentStoreProvider,
+};
+use dsh_attachment_attachment_local::units::u009b::canonical_store::LocalAttachmentStore;
 use dsh_cordis::{Context, Plugin, WeakServices};
+use dsh_llm_llm::units::u085b::ImageAttachmentRef;
 use dsh_core_agent::Agent;
 use dsh_core_system_prompt::units::u042a::{ContributionText, PromptSection, SystemPrompt};
 use dsh_core_tool_executor_ptc::executor::{PtcExecutor, PLUGIN_NAME};
@@ -62,10 +67,48 @@ fn number(config: &Value, key: &str, default: f64) -> Result<f64> {
     }
 }
 
+/// Program-visible paths for finalized result images.
+///
+/// Mirrors the oracle's `resolveImageAttachmentAccess(attachments, fs.processPathFromHostPath)`:
+/// the mounted `attachments` service locates the normalized copy on the host,
+/// and the local filesystem maps an absolute host path to itself. Without a
+/// mounted store the local content-addressed store under `DSH_HOME` is read,
+/// which is the layout every local attachment backend writes.
+pub(crate) struct ComposedImageAccess {
+    services: WeakServices,
+    fallback: Arc<dyn AttachmentStore>,
+}
+
+impl ComposedImageAccess {
+    pub(crate) fn new(services: WeakServices, fallback: Arc<dyn AttachmentStore>) -> Self {
+        Self { services, fallback }
+    }
+
+    /// Local store rooted below `dsh_home`.
+    pub(crate) fn local(services: WeakServices, dsh_home: &std::path::Path) -> Self {
+        Self::new(services, Arc::new(LocalAttachmentStore::open(dsh_home)))
+    }
+
+    /// Readonly program path for `reference`, or `None` when no store can
+    /// locate it or the path is not absolute.
+    pub(crate) fn readable_path(&self, reference: &ImageAttachmentRef) -> Option<String> {
+        let mounted = self.services.get::<AttachmentStoreProvider>(ATTACHMENTS_SERVICE_KEY);
+        let store: &dyn AttachmentStore = match &mounted {
+            Some(provider) => provider.0.as_ref(),
+            None => self.fallback.as_ref(),
+        };
+        let host_path = store.image_host_path(reference)?;
+        std::path::Path::new(&host_path)
+            .is_absolute()
+            .then_some(host_path)
+    }
+}
+
 /// Reads composition services on each call; held by the executor for its lifetime.
 struct ComposedPtcHost {
     services: WeakServices,
     runtime: Arc<dyn ptc::PtcRuntime>,
+    images: ComposedImageAccess,
 }
 
 #[async_trait]
@@ -97,6 +140,10 @@ impl PtcHost for ComposedPtcHost {
             ),
             session_id: policy.session_id.map(ptc::SessionId::new),
         })
+    }
+
+    fn readable_image_path(&self, reference: &ImageAttachmentRef) -> Option<String> {
+        self.images.readable_path(reference)
     }
 
     async fn approve_escalation(
@@ -178,7 +225,8 @@ impl Plugin for ToolExecutorPtcPlugin {
         let mut runtime_config = self.runtime.clone();
         runtime_config.default_mode = ptc_mode(policy.default_mode());
         let runtime: Arc<dyn ptc::PtcRuntime> = Arc::new(NodePtcRuntime::new(runtime_config, sandbox));
-        let host = Arc::new(ComposedPtcHost { services: ctx.weak_services(), runtime });
+        let images = ComposedImageAccess::local(ctx.weak_services(), &super::env::dsh_home());
+        let host = Arc::new(ComposedPtcHost { services: ctx.weak_services(), runtime, images });
         let executor = PtcExecutor::new(registry.clone(), host, self.config)
             .map_err(|error| anyhow!(error.to_string()))?;
         for section in executor.sections() {
@@ -312,5 +360,72 @@ mod tests {
         assert!(factory.create(json!({"runtime": {"timeoutMs": 5000, "executable": "node"}})).is_ok());
         let error = factory.create(json!({"runtime": {"timeoutMs": -1}})).err().expect("negative rejected");
         assert_eq!(error.to_string(), "ptc-tool-executor: runtime.timeoutMs must be positive and finite");
+    }
+
+    struct Capture {
+        slot: Arc<std::sync::Mutex<Option<WeakServices>>>,
+        store: Option<Arc<dyn AttachmentStore>>,
+    }
+
+    #[async_trait]
+    impl Plugin for Capture {
+        fn name(&self) -> &'static str {
+            "capture"
+        }
+        async fn apply(&self, ctx: &Context) -> Result<()> {
+            if let Some(store) = &self.store {
+                ctx.provide(ATTACHMENTS_SERVICE_KEY, Arc::new(AttachmentStoreProvider(store.clone())))?;
+            }
+            *self.slot.lock().unwrap() = Some(ctx.weak_services());
+            Ok(())
+        }
+    }
+
+    fn image(id: &str) -> ImageAttachmentRef {
+        serde_json::from_value(json!({
+            "attachmentId": id,
+            "mediaType": "image/png",
+            "bytes": 4,
+            "width": 2,
+            "height": 2
+        }))
+        .expect("image reference")
+    }
+
+    async fn services(store: Option<Arc<dyn AttachmentStore>>) -> (dsh_cordis::Runtime, WeakServices) {
+        let slot = Arc::new(std::sync::Mutex::new(None));
+        let mut runtime = dsh_cordis::Runtime::new();
+        runtime.mount(&Capture { slot: slot.clone(), store }).await.unwrap();
+        let weak = slot.lock().unwrap().take().unwrap();
+        (runtime, weak)
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn result_images_resolve_through_the_local_store_without_a_mounted_service() {
+        let home = tempfile::tempdir().unwrap();
+        let (runtime, weak) = services(None).await;
+        let access = ComposedImageAccess::local(weak, home.path());
+        let digest = "a".repeat(64);
+        let path = access
+            .readable_path(&image(&format!("sha256:{digest}")))
+            .expect("local store locates the normalized copy");
+        assert!(path.starts_with(&home.path().join("attachments").join("v1").display().to_string()));
+        assert!(path.contains(&digest));
+        assert_eq!(access.readable_path(&image("not-a-digest")), None);
+        runtime.shutdown().await;
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn a_mounted_attachments_service_takes_precedence_over_the_local_store() {
+        let mounted_home = tempfile::tempdir().unwrap();
+        let fallback_home = tempfile::tempdir().unwrap();
+        let mounted: Arc<dyn AttachmentStore> = Arc::new(LocalAttachmentStore::open(mounted_home.path()));
+        let (runtime, weak) = services(Some(mounted)).await;
+        let access = ComposedImageAccess::local(weak, fallback_home.path());
+        let path = access
+            .readable_path(&image(&format!("sha256:{}", "b".repeat(64))))
+            .expect("mounted store locates the copy");
+        assert!(path.starts_with(&mounted_home.path().display().to_string()));
+        runtime.shutdown().await;
     }
 }
