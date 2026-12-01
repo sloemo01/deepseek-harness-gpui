@@ -240,7 +240,12 @@ impl Plugin for CommandCompactPlugin {
                     record_input: None,
                     handler: Arc::new(CompactHandler(registration.handler)),
                 },
-                None,
+                // A preset group's `/compact` belongs to that preset; the leaf
+                // mount owns the global one, so both can coexist.
+                ctx.get::<dsh_core_scope::units::u041a::ScopeKey>(
+                    dsh_core_tools::units::u022a::TOOL_REGISTRATION_SCOPE_SERVICE,
+                )
+                .map(|scope| commands::ScopeKey::preset(scope.id())),
             )
             .map_err(|error| anyhow!("{error}"))?;
         ctx.effect(move || async move {

@@ -8,7 +8,7 @@
 //! `tool/ptc-dispatch` inside the open `run_code` call; only the outer curated
 //! result enters model history.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -20,17 +20,21 @@ use dsh_core_tools::units::u022b::{
     ToolExecutionInput, ToolExecutionMode, ToolExecutionPipeline, ToolExecutionResult,
     ToolRunContext, ToolSchema, ToolSignal, UserMessage, define_tool, tool_args_error,
 };
-use dsh_llm_llm::units::u085b::MessageSource;
+use dsh_llm_llm::units::u085b::{ImageAttachmentRef, MessageSource};
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{Value, json};
 use dsh_ptc_runtime_ptc_runtime::units::u107b::{
     JavaScriptObjectMap, PtcAbortController, PtcBindingErrorClass, PtcBindingFunction,
     PtcBindingNamespace, PtcBindingOutcome, PtcBindingValue, PtcInspectableData,
-    PtcInspectableValue, PtcOutput, PtcRunFailureKind, PtcRunRequest, PtcRunSandbox, PtcRuntime,
+    PtcImage, PtcInspectableValue, PtcOutput, PtcRunFailureKind, PtcRunRequest, PtcRunSandbox, PtcRuntime,
     PtcTimeoutMs, SandboxExecutionPolicy, SandboxMode,
 };
 use dsh_sandbox_sandbox::units::u110b::{ESCALATION_TARGETS, validate_escalation_args};
 use tokio::sync::{Notify, oneshot};
+
+use crate::calls::PtcCalls;
+use crate::dispatch_log::{PtcDispatchLog, PtcDispatchLogHooks};
+use crate::units::u035b::substitute_binding_images;
 
 /// Program execution limits (`Config` in `config.ts`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +85,15 @@ pub trait PtcHost: Send + Sync {
         agent: Option<&Arc<Agent>>,
     ) -> Result<SandboxExecutionPolicy, HarnessError>;
 
+    /// Path of one finalized result image inside the program filesystem.
+    ///
+    /// `None` when attachment storage is not composed or the file is not
+    /// readable by programs; the image then stays in model context.
+    fn readable_image_path(&self, reference: &ImageAttachmentRef) -> Option<String> {
+        let _ = reference;
+        None
+    }
+
     /// Approve a wider mode for one complete program execution.
     async fn approve_escalation(
         &self,
@@ -98,6 +111,46 @@ pub struct RunCodeEnvironment {
     /// Visible definitions for the calling agent, projected into the program's `tools` namespace.
     pub visible_tools: Arc<dyn Fn(&ToolRunContext) -> Vec<ToolSchema> + Send + Sync>,
     pub config: RunCodeConfig,
+    /// Cancellation and reset coordination shared with the owning executor.
+    pub calls: Arc<PtcCalls>,
+    /// `tools/ptc-dispatch-log` listeners shared with the owning executor.
+    pub dispatch_log: Arc<PtcDispatchLogHooks>,
+    /// Image and failure selections awaiting `project_content`, keyed by call id.
+    pub inspections: Arc<Mutex<HashMap<String, Inspection>>>,
+}
+
+/// Captured program output that includes images, rendered by `project_content`.
+#[derive(Debug, Clone)]
+pub struct Inspection {
+    /// Structured success value the projection must still match.
+    pub value: Option<Value>,
+    /// Failure message the projection must still match.
+    pub failure: Option<String>,
+    pub output: Vec<PtcOutput>,
+}
+
+/// Tools whose single image result is the program value itself.
+// FIXME: Let image-producing tools declare their program result adaptation.
+fn uses_program_image(name: &str) -> bool {
+    name == "read_image" || name == "cua"
+}
+
+fn llm_image_ref(reference: &dsh_ptc_runtime_ptc_runtime::units::u107b::ImageAttachmentRef) -> Option<ImageAttachmentRef> {
+    dsh_prelude::serde_json::from_value(serde_json_value(reference)).ok()
+}
+
+fn ptc_image_ref(reference: &ImageAttachmentRef) -> Option<dsh_ptc_runtime_ptc_runtime::units::u107b::ImageAttachmentRef> {
+    dsh_prelude::serde_json::from_value(serde_json_value(reference)).ok()
+}
+
+fn image_refs(content: &[ContentBlock]) -> Vec<ImageAttachmentRef> {
+    content
+        .iter()
+        .filter_map(|block| match block {
+            ContentBlock::Image { attachment, .. } => Some(attachment.clone()),
+            _ => None,
+        })
+        .collect()
 }
 
 const DESCRIPTION_PARAM: &str = "Clear, concise description of what this program does in active voice, 5-10 words (shown in the UI). Examples: \"Count TODO markers across packages\"; \"Read failing test and its fixture\"; \"Rename config key in every cordis.yml\".";
@@ -156,16 +209,47 @@ fn parameters(runtime: Option<&Arc<dyn PtcRuntime>>) -> Value {
     spec
 }
 
-fn render_output(value: &Value, guidance: &str, tool_name: &str) -> Vec<ContentBlock> {
+/// Render captured text, selected images, and the applied file policy in emission order.
+///
+/// `output` replaces the value's `logs` when images were selected.
+fn render_output(
+    value: &Value,
+    guidance: &str,
+    tool_name: &str,
+    output: Option<&[PtcOutput]>,
+) -> Vec<ContentBlock> {
     let mut content = Vec::new();
-    let logs: String = value
-        .get("logs")
-        .and_then(Value::as_array)
-        .map(|logs| logs.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default();
-    if !logs.is_empty() {
-        content.push(ContentBlock::text_block(logs));
+    let mut pending_text = String::new();
+    let flush = |text: &mut String, content: &mut Vec<ContentBlock>| {
+        if !text.is_empty() {
+            content.push(ContentBlock::text_block(std::mem::take(text)));
+        }
+    };
+    match output {
+        Some(output) => {
+            for block in output {
+                match block {
+                    PtcOutput::Text { text } => pending_text.push_str(text),
+                    PtcOutput::Image { attachment } => {
+                        flush(&mut pending_text, &mut content);
+                        if let Some(attachment) = llm_image_ref(attachment) {
+                            content.push(ContentBlock::Image {
+                                attachment,
+                                offloaded: None,
+                                extra: Default::default(),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        None => pending_text = value
+            .get("logs")
+            .and_then(Value::as_array)
+            .map(|logs| logs.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default(),
     }
+    flush(&mut pending_text, &mut content);
     let mut details = Vec::new();
     if value.get("outputTruncated").and_then(Value::as_bool) == Some(true) {
         details.push("Program completed. Output was truncated; read current state for missing information without repeating completed actions.".to_owned());
@@ -195,7 +279,14 @@ fn render_output(value: &Value, guidance: &str, tool_name: &str) -> Vec<ContentB
 /// Outcome handed back to a waiting binding.
 enum DispatchOutcome {
     Failed(String),
-    Succeeded { value: Value, content: Vec<ContentBlock> },
+    Succeeded {
+        value: Value,
+        content: Vec<ContentBlock>,
+        /// Value carrying every result image as a program image, when readable.
+        program_value: Option<PtcBindingValue>,
+        /// The result lost its image to an output policy.
+        image_removed: bool,
+    },
 }
 
 struct Pending {
@@ -208,6 +299,14 @@ struct Pending {
 
 type Parked = Arc<Mutex<Option<(ToolRunContext, ScheduledToolDispatch)>>>;
 
+/// Identity of a sub-call, kept for its settle event after the reply is sent.
+#[derive(Clone)]
+struct DispatchMeta {
+    name: String,
+    sub_call_id: String,
+    logged_args: Value,
+}
+
 struct Started {
     pending: Pending,
     parked: Parked,
@@ -219,6 +318,10 @@ struct Run {
     tool_name: String,
     exec: ToolRunContext,
     pipeline: Arc<ToolExecutionPipeline>,
+    host: Arc<dyn PtcHost>,
+    dispatch_log: Arc<PtcDispatchLogHooks>,
+    /// Settle-event side work, drained when the run settles.
+    log_work: Mutex<VecDeque<tokio::task::JoinHandle<()>>>,
     config: RunCodeConfig,
     signal: ToolSignal,
     attempts: AtomicUsize,
@@ -359,13 +462,25 @@ impl Run {
     }
 
     /// Ordered stage: post-execute, context deferral, settle event, reply.
-    async fn commit(&self, pending: Pending, exec: ToolRunContext, outcome: ScheduledToolDispatch) {
+    async fn commit(self: &Arc<Self>, pending: Pending, exec: ToolRunContext, outcome: ScheduledToolDispatch) {
+        let parked_had_image = match &outcome {
+            ScheduledToolDispatch::PostResult { result }
+            | ScheduledToolDispatch::FinalResult { result } => !image_refs(&result.content).is_empty(),
+        };
         let result = self.pipeline.complete(exec, outcome).await;
-        let has_images = result
-            .content
-            .iter()
-            .any(|block| matches!(block, ContentBlock::Image { .. }));
-        if !result.is_error && has_images {
+        let images = image_refs(&result.content);
+        let adapts_images = !uses_program_image(&pending.name) && !result.is_error && !images.is_empty();
+        // A value carrying every result image goes to the program; otherwise the content reaches the model directly.
+        let program_value = if adapts_images {
+            let value = result.value.clone().unwrap_or(Value::Null);
+            substitute_binding_images(&value, &images, |reference| {
+                let path = self.host.readable_image_path(reference)?;
+                Some(PtcBindingValue::Image(PtcImage::new(path, ptc_image_ref(reference)?)))
+            })
+        } else {
+            None
+        };
+        if adapts_images && program_value.is_none() {
             self.exec.defer_context(UserMessage::new(
                 format!("ptc-images-{}", pending.sub_call_id),
                 result.content.clone(),
@@ -378,7 +493,7 @@ impl Run {
         if result.concludes_turn == Some(true) {
             self.exec.conclude_turn();
         }
-        self.append("tool/ptc-dispatch", dispatch_event(&self.exec, &pending, &result));
+        // The program gets its value now; the log-content listener never delays it.
         let _ = pending.reply.send(if result.is_error {
             DispatchOutcome::Failed(
                 result
@@ -391,12 +506,80 @@ impl Run {
             DispatchOutcome::Succeeded {
                 value: result.value.clone().unwrap_or(Value::Null),
                 content: result.content.clone(),
+                program_value,
+                image_removed: parked_had_image && images.is_empty(),
             }
         });
+        let meta = DispatchMeta {
+            name: pending.name,
+            sub_call_id: pending.sub_call_id,
+            logged_args: pending.logged_args,
+        };
+        self.log_dispatch(meta, result).await;
+    }
+
+    /// Append `tool/ptc-dispatch`, shaping its content through `tools/ptc-dispatch-log`.
+    ///
+    /// Without listeners the event is appended in the ordered lane. With
+    /// listeners the shaping and append run as tracked side work, bounded by the
+    /// parallel limit so pending results cannot grow without bound.
+    async fn log_dispatch(self: &Arc<Self>, pending: DispatchMeta, result: ToolExecutionResult) {
+        if self.exec.agent.is_none() {
+            return;
+        }
+        if !self.dispatch_log.has_listeners() {
+            self.append("tool/ptc-dispatch", dispatch_event(&self.exec, &pending, &result, &result.content));
+            return;
+        }
+        let run = self.clone();
+        let task = tokio::spawn(async move {
+            let content = run
+                .dispatch_log
+                .shape(&PtcDispatchLog {
+                    exec: run.exec.clone(),
+                    sub_call_id: pending.sub_call_id.clone(),
+                    name: pending.name.clone(),
+                    is_error: result.is_error,
+                    content: result.content.clone(),
+                })
+                .await;
+            run.append("tool/ptc-dispatch", dispatch_event(&run.exec, &pending, &result, &content));
+        });
+        self.log_work.lock().expect("log work poisoned").push_back(task);
+        loop {
+            let oldest = {
+                let mut work = self.log_work.lock().expect("log work poisoned");
+                if work.len() <= self.config.max_parallel_sub_calls {
+                    break;
+                }
+                work.pop_front()
+            };
+            if let Some(oldest) = oldest {
+                let _ = oldest.await;
+            }
+        }
+    }
+
+    /// Wait for every settle-event task so each event lands inside the open call.
+    async fn drain_log_work(&self) {
+        loop {
+            let next = self.log_work.lock().expect("log work poisoned").pop_front();
+            match next {
+                Some(task) => {
+                    let _ = task.await;
+                }
+                None => return,
+            }
+        }
     }
 }
 
-fn dispatch_event(exec: &ToolRunContext, pending: &Pending, result: &ToolExecutionResult) -> Value {
+fn dispatch_event(
+    exec: &ToolRunContext,
+    pending: &DispatchMeta,
+    result: &ToolExecutionResult,
+    content: &[ContentBlock],
+) -> Value {
     let mut event = json!({
         "rootCallId": exec.root_call_id,
         "parentCallId": exec.call_id,
@@ -404,7 +587,7 @@ fn dispatch_event(exec: &ToolRunContext, pending: &Pending, result: &ToolExecuti
         "name": pending.name,
         "arguments": pending.logged_args,
         "isError": result.is_error,
-        "content": result.content.iter().map(|block| serde_json_value(block)).collect::<Vec<_>>(),
+        "content": content.iter().map(|block| serde_json_value(block)).collect::<Vec<_>>(),
     });
     let object = event.as_object_mut().expect("object literal");
     if let Some(info) = result.error.as_ref().and_then(|error| error.info.as_ref()) {
@@ -496,10 +679,41 @@ async fn call_binding(run: Arc<Run>, schema: ToolSchema, raw: Value) -> Result<P
     }
     match outcome {
         DispatchOutcome::Failed(message) => Err(message),
-        DispatchOutcome::Succeeded { value, content } => Ok(match inspectable(&value, &content) {
-            Some(inspectable) => PtcBindingOutcome::Inspectable(inspectable),
-            None => PtcBindingOutcome::from(value),
-        }),
+        DispatchOutcome::Succeeded { value, content, program_value, image_removed } => {
+            if uses_program_image(&name) {
+                let images = image_refs(&content);
+                if let [only] = images.as_slice() {
+                    let path = run.host.readable_image_path(only).ok_or_else(|| {
+                        "Image storage must expose a readable path in the program filesystem".to_owned()
+                    })?;
+                    let reference = ptc_image_ref(only).ok_or_else(|| {
+                        "Image attachment reference is not representable in programs".to_owned()
+                    })?;
+                    return Ok(PtcBindingOutcome::Value(PtcBindingValue::Image(PtcImage::new(path, reference))));
+                }
+                let text = content
+                    .iter()
+                    .filter_map(|block| match block {
+                        ContentBlock::Text { text, .. } => Some(text.as_str()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                if image_removed {
+                    return Err(format!("Image output was removed by a tool output policy.\n{text}"));
+                }
+                if name == "read_image" || images.len() > 1 {
+                    return Err("Image-producing tools must return exactly one image".into());
+                }
+            }
+            if let Some(program_value) = program_value {
+                return Ok(PtcBindingOutcome::Value(program_value));
+            }
+            Ok(match inspectable(&value, &content) {
+                Some(inspectable) => PtcBindingOutcome::Inspectable(inspectable),
+                None => PtcBindingOutcome::from(value),
+            })
+        }
     }
 }
 
@@ -557,6 +771,9 @@ pub fn create_run_code_transport(
     description.push_str(" Each program starts in the Session's current directory. Running programs keep their initial directory.");
     description.push_str(escalation_guidance(schema_runtime.as_ref()));
     let render_name = name.clone();
+    let projection_inspections = environment.inspections.clone();
+    let projection_name = name.clone();
+    let projection_guidance = guidance_runtime.clone();
     let mut definition = define_tool(DefineToolOptions {
         name: name.clone(),
         description,
@@ -579,7 +796,7 @@ pub fn create_run_code_transport(
             },
         }),
         render: Arc::new(move |_args, value| {
-            Ok(render_output(value, escalation_guidance(guidance_runtime.as_ref()), &render_name))
+            Ok(render_output(value, escalation_guidance(guidance_runtime.as_ref()), &render_name, None))
         }),
         presentation_meta: None,
         defer_loading: None,
@@ -590,7 +807,34 @@ pub fn create_run_code_transport(
             let name = name.clone();
             Box::pin(async move { execute_program(environment, name, args, exec).await })
         }),
-        project_content: None,
+        project_content: Some(Arc::new(move |exec, result| {
+            let selected = projection_inspections
+                .lock()
+                .expect("inspections poisoned")
+                .remove(&exec.call_id);
+            let Some(selected) = selected else {
+                return Ok(None);
+            };
+            if result.is_error {
+                let matches = selected.failure.as_deref()
+                    == result.error.as_ref().map(|error| error.message.as_str());
+                if !matches {
+                    return Ok(None);
+                }
+                let mut content = result.content.clone();
+                content.extend(render_output(&json!({"logs": []}), "", &projection_name, Some(&selected.output)));
+                return Ok(Some(content));
+            }
+            if selected.value.is_none() || selected.value != result.value {
+                return Ok(None);
+            }
+            Ok(Some(render_output(
+                selected.value.as_ref().expect("value checked"),
+                escalation_guidance(projection_guidance.as_ref()),
+                &projection_name,
+                Some(&selected.output),
+            )))
+        })),
         finalize_content: None,
         present_call: Some(Arc::new(|args| {
             let title = args.get("description")?.as_str()?.to_owned();
@@ -607,11 +851,49 @@ pub fn create_run_code_transport(
     Ok(definition)
 }
 
+/// Admit one program through the executor's call coordination.
+///
+/// A call with an Agent under a confined or state-retaining runtime registers
+/// with [`PtcCalls`], so a `sandbox/mode` change or host reset aborts it and
+/// later calls wait for its cleanup.
 async fn execute_program(
     environment: Arc<RunCodeEnvironment>,
     tool_name: String,
     args: Value,
     exec: ToolRunContext,
+) -> Result<Value, HarnessError> {
+    let runtime = environment.host.runtime()?;
+    let signal = exec.signal();
+    let Some(agent) = exec.agent.clone() else {
+        return run_program(environment, tool_name, args, exec, signal).await;
+    };
+    if runtime.sandbox_mode().is_none() && !runtime.retains_state() {
+        return run_program(environment, tool_name, args, exec, signal).await;
+    }
+    let calls = environment.calls.clone();
+    let host = environment.host.clone();
+    let standing_agent = exec.agent.clone();
+    calls
+        .run(
+            &agent,
+            signal,
+            move || {
+                if runtime.sandbox_mode().is_none() {
+                    return Ok(None);
+                }
+                Ok(Some(host.sandbox_policy(standing_agent.as_ref())?.mode))
+            },
+            move |call_signal| run_program(environment, tool_name, args, exec, call_signal),
+        )
+        .await
+}
+
+async fn run_program(
+    environment: Arc<RunCodeEnvironment>,
+    tool_name: String,
+    args: Value,
+    exec: ToolRunContext,
+    call_signal: ToolSignal,
 ) -> Result<Value, HarnessError> {
     let string = |key: &str| args.get(key).and_then(Value::as_str).map(str::to_owned);
     let code = string("code").unwrap_or_default();
@@ -646,6 +928,7 @@ async fn execute_program(
     } else {
         None
     };
+    let standing_mode = policy.as_ref().map(|policy| policy.mode);
     if let (Some(requested), Some(reason), Some(confined)) = (&sandbox_permissions, &justification, &policy) {
         let approved = environment
             .host
@@ -660,7 +943,7 @@ async fn execute_program(
         .as_ref()
         .and_then(|agent| agent.header().cwd.clone())
         .or_else(|| policy.as_ref().map(|policy| policy.workspace_root.clone()));
-    if exec.signal().aborted() {
+    if call_signal.aborted() {
         return Err(HarnessError::abort("tool call aborted", TOOL_ABORTED));
     }
 
@@ -668,6 +951,9 @@ async fn execute_program(
         tool_name: tool_name.clone(),
         exec: exec.clone(),
         pipeline: environment.pipeline.clone(),
+        host: environment.host.clone(),
+        dispatch_log: environment.dispatch_log.clone(),
+        log_work: Mutex::new(VecDeque::new()),
         config: environment.config,
         signal: ToolSignal::new(),
         attempts: AtomicUsize::new(0),
@@ -679,7 +965,7 @@ async fn execute_program(
         in_flight: AtomicUsize::new(0),
     });
     // Follow the outer signal in; the run-scoped signal also fires when the run settles.
-    let outer = exec.signal();
+    let outer = call_signal.clone();
     let follow = {
         let run = run.clone();
         tokio::spawn(async move {
@@ -715,7 +1001,12 @@ async fn execute_program(
     let request = PtcRunRequest {
         program: code,
         discard_completion: Some(true),
-        state_owner: None,
+        state_owner: match (&exec.agent, &policy, &standing_mode) {
+            (Some(agent), policy, standing) if runtime.retains_state() && policy.as_ref().map(|p| p.mode) == *standing => {
+                Some(environment.calls.state_owner(&agent.session().id().to_string()))
+            }
+            _ => None,
+        },
         bindings: vec![PtcBindingNamespace {
             global: "tools".into(),
             functions,
@@ -745,6 +1036,7 @@ async fn execute_program(
     run.closing.store(true, Ordering::SeqCst);
     run.wake.notify_one();
     let _ = driver.await;
+    run.drain_log_work().await;
     for entry in run.queue.lock().expect("queue poisoned").drain(..) {
         drop(entry);
     }
@@ -766,16 +1058,28 @@ async fn execute_program(
         })
         .collect();
     let truncated = result.output_truncated == Some(true);
+    let has_images = result.output.iter().any(|block| matches!(block, PtcOutput::Image { .. }));
+    let inspections = environment.inspections.clone();
+    let inspect = |inspection: Inspection| {
+        inspections.lock().expect("inspections poisoned").insert(exec.call_id.clone(), inspection);
+    };
     if let Some(error) = &result.error {
         let limit = run.limit_error.lock().expect("limit poisoned").clone();
         if error.kind == PtcRunFailureKind::Abort && exec.signal().aborted() && limit.is_none() {
-            let message = format!("tool call aborted{}", if truncated { "\nOutput was truncated." } else { "" });
+            let detail = if runtime.retains_state() { format!(": {}", error.message) } else { String::new() };
+            let message = format!("tool call aborted{detail}{}", if truncated { "\nOutput was truncated." } else { "" });
             return Err(HarnessError::abort(message, TOOL_ABORTED));
         }
         let guidance = escalation_guidance(Some(&runtime));
-        return Err(code_run_failed(failure_text(
-            error.kind, &error.message, limit.as_deref(), &logs, result.sandbox.as_ref(), guidance, truncated,
-        )));
+        // Captured text accompanies images in the projected content instead.
+        let captured = if has_images { "" } else { logs.as_str() };
+        let message = failure_text(
+            error.kind, &error.message, limit.as_deref(), captured, result.sandbox.as_ref(), guidance, truncated,
+        );
+        if has_images {
+            inspect(Inspection { value: None, failure: Some(message.clone()), output: result.output.clone() });
+        }
+        return Err(code_run_failed(message));
     }
     let mut value = json!({"logs": result.output.iter().filter_map(|block| match block {
         PtcOutput::Text { text } => Some(text.clone()),
@@ -787,6 +1091,9 @@ async fn execute_program(
     }
     if let Some(sandbox) = &result.sandbox {
         object.insert("sandbox".into(), serde_json_value(sandbox));
+    }
+    if has_images {
+        inspect(Inspection { value: Some(value.clone()), failure: None, output: result.output.clone() });
     }
     Ok(value)
 }
