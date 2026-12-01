@@ -878,6 +878,32 @@ try {
     await settle();
     pagesSample = await report();
   }
+  if (args["fresh-command"] === "true") {
+    await page.mouse.click(NEW_SESSION.x, NEW_SESSION.y);
+    await settle();
+    await page.mouse.click(COMPOSER.x, COMPOSER.y);
+    const commandRequests = [];
+    const track = request => {
+      const path = new URL(request.url()).pathname;
+      if (path === "/api/commands/execute" || path === "/api/session/prompt") {
+        commandRequests.push(path);
+      }
+    };
+    page.on("request", track);
+    try {
+      await page.keyboard.type("/compact");
+      const created = page.waitForResponse(r => new URL(r.url()).pathname === "/api/session/create");
+      const executed = page.waitForResponse(r => new URL(r.url()).pathname === "/api/commands/execute");
+      await page.keyboard.press("Enter");
+      const [session, command] = await Promise.all([created, executed]);
+      const { agentId, line } = command.request().postDataJSON().payload.args;
+      assert.equal(agentId, (await session.json()).result.value.sessionId);
+      assert.equal(line, "/compact");
+      assert.deepEqual(commandRequests, ["/api/commands/execute"]);
+    } finally {
+      page.off("request", track);
+    }
+  }
   assert.deepEqual(errors, []);
   if (args.screenshot) await page.screenshot({ path: args.screenshot });
   console.log(JSON.stringify({
