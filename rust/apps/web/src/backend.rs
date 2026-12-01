@@ -6979,10 +6979,14 @@ fn finish_dispatcher(
         "pairingRequests",
         vec![],
         {
+            let backend = backend.clone();
             Arc::new(move |_args, _invocation| {
-                Box::pin(
-                    async move { crate::remote_connection::remote_connection_pairing_requests() },
-                )
+                let backend = backend.clone();
+                Box::pin(async move {
+                    crate::remote_connection::remote_connection_pairing_requests(
+                        &backend.remote_connection,
+                    )
+                })
             })
         },
     );
@@ -6992,8 +6996,24 @@ fn finish_dispatcher(
         "decidePairing",
         vec!["id", "decision"],
         {
-            Arc::new(move |_args, _invocation| {
-                Box::pin(async move { crate::remote_connection::remote_connection_decide_pairing() })
+            let backend = backend.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    if invocation.peer.principal.kind
+                        != dsh_api_gateway::units::u001::types::PrincipalKind::Owner
+                    {
+                        return Err(failure(
+                            "remote-connection/owner-required",
+                            "Only an authenticated owner can authorize browser access.",
+                        ));
+                    }
+                    crate::remote_connection::remote_connection_decide_pairing(
+                        &backend.remote_connection,
+                        args.first().unwrap_or(&Value::Null),
+                        args.get(1).unwrap_or(&Value::Null),
+                    )
+                })
             })
         },
     );

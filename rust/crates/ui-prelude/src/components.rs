@@ -161,7 +161,10 @@ pub fn set_hairline_scale(scale: f32) {
 /// narrower than the text. The vendored GPUI text cache keys truncation on the
 /// measured width, so flex-basis-zero columns re-shape at their final width.
 pub fn truncated(text: impl IntoElement) -> Div {
+    // Block layout hands the text leaf the box's definite width, so the
+    // ellipsis is measured at the final width instead of a flex probe width.
     div()
+        .block()
         .min_w_0()
         .overflow_hidden()
         .whitespace_nowrap()

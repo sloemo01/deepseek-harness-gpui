@@ -319,6 +319,18 @@ struct TextLayoutInner {
     truncate_width: Option<Pixels>,
     size: Option<Size<Pixels>>,
     bounds: Option<Bounds<Pixels>>,
+    /// Shaped truncations by measured width. Layout probes the same text at
+    /// several widths and the last probe is not always the final one, so
+    /// prepaint selects the variant that matches the final bounds.
+    variants: Vec<TruncationVariant>,
+}
+
+#[derive(Clone)]
+struct TruncationVariant {
+    width: Pixels,
+    len: usize,
+    lines: SmallVec<[WrappedLine; 1]>,
+    size: Size<Pixels>,
 }
 
 impl TextLayout {
@@ -335,7 +347,7 @@ impl TextLayout {
             .line_height
             .to_pixels(font_size.into(), window.rem_size());
 
-        let mut runs = if let Some(runs) = runs {
+        let runs = if let Some(runs) = runs {
             runs
         } else {
             vec![text_style.to_run(text.len())]
@@ -380,12 +392,15 @@ impl TextLayout {
                 }
 
                 let mut line_wrapper = cx.text_system().line_wrapper(text_style.font(), font_size);
+                // `truncate_line` rewrites the runs it is given; each probe starts
+                // from the unmodified runs so a narrow probe cannot shorten them.
+                let mut probe_runs = runs.clone();
                 let text = if let Some(truncate_width) = truncate_width {
                     line_wrapper.truncate_line(
                         text.clone(),
                         truncate_width,
                         &truncation_suffix,
-                        &mut runs,
+                        &mut probe_runs,
                     )
                 } else {
                     text.clone()
@@ -397,7 +412,7 @@ impl TextLayout {
                     .shape_text(
                         text,
                         font_size,
-                        &runs,
+                        &probe_runs,
                         wrap_width,            // Wrap if we know the width.
                         text_style.line_clamp, // Limit the number of lines if line_clamp is set.
                     )
@@ -411,6 +426,7 @@ impl TextLayout {
                         truncate_width,
                         size: Some(Size::default()),
                         bounds: None,
+                        variants: Vec::new(),
                     });
                     return Size::default();
                 };
@@ -422,6 +438,24 @@ impl TextLayout {
                     size.width = size.width.max(line_size.width).ceil();
                 }
 
+                let mut variants = element_state
+                    .0
+                    .borrow_mut()
+                    .as_mut()
+                    .map(|state| std::mem::take(&mut state.variants))
+                    .unwrap_or_default();
+                if let Some(width) = truncate_width {
+                    variants.retain(|variant| variant.width != width);
+                    variants.push(TruncationVariant {
+                        width,
+                        len,
+                        lines: lines.clone(),
+                        size,
+                    });
+                    if variants.len() > 6 {
+                        variants.remove(0);
+                    }
+                }
                 element_state.0.borrow_mut().replace(TextLayoutInner {
                     lines,
                     len,
@@ -430,6 +464,7 @@ impl TextLayout {
                     truncate_width,
                     size: Some(size),
                     bounds: None,
+                    variants,
                 });
 
                 size
@@ -444,6 +479,28 @@ impl TextLayout {
             .with_context(|| format!("measurement has not been performed on {text}"))
             .unwrap();
         element_state.bounds = Some(bounds);
+        // Taffy sizes a measured leaf from its last probe, which can be the
+        // zero-width min-content probe; the widest probe is the width the
+        // parent offered, and the parent's overflow clip handles the rest.
+        let chosen = element_state
+            .variants
+            .iter()
+            .max_by(|a, b| f32::from(a.width).total_cmp(&f32::from(b.width)))
+            .cloned();
+        if let Some(variant) = chosen
+            && element_state.truncate_width != Some(variant.width)
+        {
+            element_state.truncate_width = Some(variant.width);
+            element_state.len = variant.len;
+            element_state.lines = variant.lines;
+            element_state.size = Some(variant.size);
+        }
+        // Paint bounds follow the chosen variant, not the probe-sized leaf box.
+        if let Some(size) = element_state.size {
+            let mut painted = bounds;
+            painted.size.width = painted.size.width.max(size.width);
+            element_state.bounds = Some(painted);
+        }
     }
 
     fn paint(&self, text: &str, window: &mut Window, cx: &mut App) {
