@@ -25,6 +25,7 @@ use syntect::util::LinesWithEndings;
 
 /// Fences larger than this render as plain monospace text.
 const MAX_HIGHLIGHT_BYTES: usize = 64 * 1024;
+const TOKENIZE_MAX_LINE_LENGTH: usize = 1000;
 /// Highlighted fences kept for repaint; streaming replies re-tokenize.
 const CACHE_ENTRIES: usize = 48;
 
@@ -41,9 +42,10 @@ pub(super) enum Token {
     StringExpression,
     Punctuation,
     Link,
+    JsBinding,
 }
 
-const TOKENS: [Token; 10] = [
+const TOKENS: [Token; 11] = [
     Token::Foreground,
     Token::Constant,
     Token::String,
@@ -54,6 +56,7 @@ const TOKENS: [Token; 10] = [
     Token::StringExpression,
     Token::Punctuation,
     Token::Link,
+    Token::JsBinding,
 ];
 
 /// `createCssVariablesTheme` token rules in order; `None` keeps the color.
@@ -120,6 +123,26 @@ const RULES: &[(&str, Option<Token>, Option<SynFontStyle>)] = &[
         None,
     ),
     (
+        "source.js meta.interpolation.js punctuation.section.interpolation",
+        Some(Token::Keyword),
+        None,
+    ),
+    (
+        "source.python meta.interpolation.python punctuation.section.interpolation",
+        Some(Token::Constant),
+        None,
+    ),
+    (
+        "meta.function.declaration.js meta.binding.name.js variable.parameter.function.js",
+        Some(Token::Foreground),
+        None,
+    ),
+    (
+        "meta.binding.name.js variable.other.readwrite.js",
+        Some(Token::JsBinding),
+        None,
+    ),
+    (
         "markup.underline.link, punctuation.definition.metadata.markdown",
         Some(Token::Link),
         None,
@@ -163,7 +186,7 @@ impl Token {
     fn color(self, appearance: Appearance) -> Option<Hsla> {
         let dark = appearance.is_dark();
         let hex = match self {
-            Token::Foreground => return None,
+            Token::Foreground | Token::JsBinding => return None,
             Token::Constant => {
                 if dark {
                     0x4dabf7
@@ -329,17 +352,30 @@ fn tokenize(code: &str, lang: &str) -> Option<Vec<Span>> {
     let mut spans: Vec<Span> = Vec::new();
     let mut offset = 0;
     for line in LinesWithEndings::from(code) {
+        if line.trim_end_matches(['\r', '\n']).encode_utf16().count() >= TOKENIZE_MAX_LINE_LENGTH {
+            offset += line.len();
+            continue;
+        }
         let ops = parse.parse_line(line, &grammar.syntaxes).ok()?;
+        let mut follows_const = false;
         for (style, text) in HighlightIterator::new(&mut state, &ops, line, &highlighter) {
             let range = offset..offset + text.len();
             offset = range.end;
+            let token = Token::decode(style.foreground);
             let span = Span {
                 range,
-                token: Token::decode(style.foreground),
+                token: if follows_const && token == Token::JsBinding {
+                    Token::Constant
+                } else {
+                    token
+                },
                 bold: style.font_style.contains(SynFontStyle::BOLD),
                 italic: style.font_style.contains(SynFontStyle::ITALIC),
                 underline: style.font_style.contains(SynFontStyle::UNDERLINE),
             };
+            if !text.trim().is_empty() {
+                follows_const = token == Token::Keyword && text.trim() == "const";
+            }
             match spans.last_mut() {
                 Some(last)
                     if last.range.end == span.range.start
@@ -363,6 +399,9 @@ thread_local! {
 /// Token spans of `code` in `lang`, or `None` for an unknown language or an
 /// oversized fence. Results are memoized per fence text.
 pub(super) fn spans(code: &str, lang: &str) -> Option<Rc<Vec<Span>>> {
+    if code.len() > MAX_HIGHLIGHT_BYTES || lang.len() > MAX_HIGHLIGHT_BYTES {
+        return None;
+    }
     let hit = CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         let ix = cache
