@@ -314,15 +314,20 @@ pub(crate) fn text(
 fn tag(text: String, tone: Option<dsh_ui_prelude::gpui::Rgba>, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
     let color: Hsla = tone.unwrap_or(p.alias_label_secondary).into();
+    let fill = tone.map_or(p.alias_bg_module_platform.into(), |tone| {
+        Hsla::from(tone).opacity(0.1)
+    });
     div()
+        .flex()
         .flex_none()
+        .items_center()
         .h(px(style::cards::STATUS_TAG_HEIGHT))
         .px(px(style::cards::STATUS_TAG_PAD_X))
         .rounded_full()
-        .border(dsh_ui_prelude::components::hairline())
-        .border_color(color.opacity(0.35))
+        .bg(fill)
         .text_size(px(style::cards::STATUS_TAG_FONT))
-        .line_height(px(style::cards::STATUS_TAG_HEIGHT - 1.0))
+        .line_height(px(style::cards::STATUS_TAG_FONT))
+        .font_weight(FontWeight::MEDIUM)
         .text_color(color)
         .child(text)
         .into_any_element()
@@ -594,7 +599,7 @@ fn switch(
 ) -> AnyElement {
     let p = cx.theme().palette;
     let track = if checked {
-        p.alias_state_business_primary
+        p.alias_brand_primary
     } else {
         p.alias_border_l3
     };
@@ -608,13 +613,16 @@ fn switch(
         .rounded_full()
         .bg(track)
         .when(checked, |el| el.justify_end())
-        .child(
-            div()
-                .size(px(16.0))
-                .rounded_full()
-                .bg(p.alias_label_primary_foreground),
-        );
-    clickable(body, id.into(), enabled, gesture, dispatch, cx).into_any_element()
+        .child(div().size(px(16.0)).rounded_full().bg(if checked {
+            p.alias_label_primary_foreground
+        } else {
+            p.alias_switch_thumb
+        }));
+    if enabled {
+        clickable(body, id.into(), true, gesture, dispatch, cx).into_any_element()
+    } else {
+        body.opacity(0.5).into_any_element()
+    }
 }
 
 fn item_artwork_kind(id: &str) -> PluginArtworkKind {
@@ -818,8 +826,7 @@ fn card_head(
                         style::cards::DESCRIPTION_LINE,
                         p.alias_label_tertiary,
                     )
-                    .line_clamp(1)
-                    .overflow_hidden()
+                    .truncate()
                     .into_any_element()
                 }))
                 .children(if description_elements.is_empty() {
