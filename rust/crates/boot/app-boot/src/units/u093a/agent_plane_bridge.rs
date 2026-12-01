@@ -26,6 +26,48 @@ fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::V
     })
 }
 
+/// Pending-queue facts for `agents/inbox`: both lanes after a change, plus the
+/// message whose insertion raises the oracle's `agent/inbox/inserted`.
+pub(super) fn inbox_facts(
+    agent: &dsh_core_agent::Agent,
+    inserted: Option<&dsh_core_agent::UserMessage>,
+) -> dsh_prelude::serde_json::Value {
+    let state = agent.inbox_state();
+    let lane = |messages: &[dsh_core_agent::UserMessage]| {
+        messages
+            .iter()
+            .map(|message| message.as_value().clone())
+            .collect::<Vec<_>>()
+    };
+    dsh_prelude::serde_json::json!({
+        "agentId": agent.id().to_string(),
+        "nextStep": lane(&state.next_step),
+        "nextTurn": lane(&state.next_turn),
+        "inserted": inserted.map(|message| message.as_value().clone()),
+    })
+}
+
+/// Mirror one live agent's inbox changes into the worker so bridged plugins
+/// read `agent.inbox` and receive `agent/inbox/inserted` outside pre-steps.
+fn observe_agent_inbox(node_bridge: &Arc<NodeJsBridge>, agent: &Arc<dsh_core_agent::Agent>) {
+    let bridge = node_bridge.clone();
+    let weak = Arc::downgrade(agent);
+    agent.observe_inbox(move |notification| {
+        let Some(agent) = weak.upgrade() else {
+            return;
+        };
+        let inserted = match &notification {
+            dsh_core_agent::InboxNotification::Inserted(message) => Some(message.clone()),
+            _ => None,
+        };
+        let facts = inbox_facts(&agent, inserted.as_ref());
+        let bridge = bridge.clone();
+        tokio::spawn(async move {
+            bridge.push_event("agents/inbox", facts).await;
+        });
+    });
+}
+
 fn agent_roster_facts(registry: &LiveAgentRegistry) -> Vec<dsh_prelude::serde_json::Value> {
     registry.list().iter().map(agent_facts).collect()
 }
@@ -434,9 +476,15 @@ pub fn install_agent_plane_bridge(
             .push_event("subagents/snapshot", initial_subagents)
             .await;
     });
+    for agent in agents.list() {
+        observe_agent_inbox(node_bridge, &agent);
+    }
     let bridge = node_bridge.clone();
     let registry = agents.clone();
-    agents.observe_lifecycle(move |_agent, _edge| {
+    agents.observe_lifecycle(move |agent, edge| {
+        if edge == dsh_core_agent::AgentLifecycleEdge::Created {
+            observe_agent_inbox(&bridge, agent);
+        }
         let bridge = bridge.clone();
         let registry = registry.clone();
         tokio::spawn(async move {
