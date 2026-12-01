@@ -1870,7 +1870,7 @@ impl PluginManagerSurface {
                 let bundles = rpc("pluginManager/listBundles", json!({}));
                 let plugins = rpc("pluginManager/listPlugins", json!({}));
                 cx.spawn(async move |this, cx| {
-                    let (bundles, plugins) = (bundles.await, plugins.await);
+                    let (bundles, plugins) = futures::join!(bundles, plugins);
                     let answer = match (bundles, plugins) {
                         (Ok(bundles), Ok(plugins)) => {
                             match (wire::bundles(bundles), wire::plugins(plugins)) {

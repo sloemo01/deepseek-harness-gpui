@@ -441,8 +441,16 @@ try {
       assert.ok(result.ok, JSON.stringify(result.error));
     };
     const inventory = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/pluginInventory/list");
+    const bundles = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/pluginManager/listBundles");
+    const plugins = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/pluginManager/listPlugins");
     await page.mouse.click(PLUGINS_ROW.x, PLUGINS_ROW.y);
-    await rpcOk(await inventory);
+    const responses = await Promise.all([inventory, bundles, plugins]);
+    await Promise.all(responses.map(rpcOk));
+    const bundleTiming = responses[1].request().timing();
+    const pluginTiming = responses[2].request().timing();
+    assert.ok(pluginTiming.startTime < bundleTiming.startTime + bundleTiming.responseEnd,
+      "Plugins should request both package lists in parallel");
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).pluginPackages > 0);
     await settle();
     await shot(`plugins-${colorScheme}`);
     const catalog = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/schedule/catalog");
