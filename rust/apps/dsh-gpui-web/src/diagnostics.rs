@@ -400,7 +400,7 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"changesCardCenter\":{},\"branchButton\":{},\"headerMenuTriggers\":{},\"headerMenuFrame\":{},\"footerCopyCenter\":{},\"changesPreviewCenter\":{},\"workspaceListFrame\":{}",
+        ",\"changesCardCenter\":{},\"branchButton\":{},\"headerMenuTriggers\":{},\"headerMenuFrame\":{},\"footerCopyCenter\":{},\"changesPreviewCenter\":{},\"changesPreviewHeight\":{},\"workspaceListFrame\":{}",
         serde_json::json!(center(CHANGES_CARD_BOUNDS.get())),
         serde_json::json!(
             BRANCH_BUTTON_BOUNDS
@@ -411,6 +411,7 @@ pub(crate) fn report() -> String {
         serde_json::json!(HEADER_MENU_FRAME.get()),
         serde_json::json!(center(FOOTER_COPY_BOUNDS.get())),
         serde_json::json!(center(CHANGES_PREVIEW_BOUNDS.get())),
+        serde_json::json!(CHANGES_PREVIEW_BOUNDS.get().map(|bounds| f32::from(bounds.size.height))),
         serde_json::json!(WORKSPACE_LIST_FRAME.get()),
     )
     .expect("writing to a String cannot fail");

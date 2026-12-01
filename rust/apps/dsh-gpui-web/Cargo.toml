@@ -47,6 +47,7 @@ dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
 dsh-client-ui-commands = { path = "../../crates/client/ui-commands" }
 dsh-client-ui-reference = { path = "../../crates/client/ui-reference" }
 dsh-client-ui-directory-picker-browse = { path = "../../crates/client/ui-directory-picker-browse" }
+dsh-client-ui-deliverables = { path = "../../crates/client/ui-deliverables" }
 dsh-session-query-session-log-export = { path = "../../crates/session-query/session-log-export" }
 dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory", default-features = false, features = ["gpui-wasm"] }
 dsh-client-ui-settings-account = { path = "../../crates/client/ui-settings-account" }

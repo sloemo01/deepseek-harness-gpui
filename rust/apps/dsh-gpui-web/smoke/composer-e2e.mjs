@@ -115,6 +115,7 @@ smoke: try {
   const approval = args.approval === "true";
   const floating = args.floating === "true";
   const editedFile = args["edited-file"] === "true";
+  const tallEditedFile = args["tall-edited-file"] === "true";
   const todos = args.todos === "true" ? [
     { content: "Read the code", status: "in_progress" },
     { content: "Check the tests", status: "pending" },
@@ -141,7 +142,8 @@ smoke: try {
     ] : []),
     ...(todos ? ["--tool-name", "todo_write", "--tool-arguments", JSON.stringify({ todos })] : []),
     ...(editedFile ? ["--tool-name", "write", "--tool-arguments", JSON.stringify({
-      file_path: "math.py", content: "def add(a, b):\n    return a + b\n",
+      file_path: "math.py", content: "def add(a, b):\n    return a + b\n"
+        + (tallEditedFile ? Array.from({ length: 35 }, (_, index) => `# preview line ${index + 3}\n`).join("") : ""),
     })] : []),
     ...(floating ? ["--tool-name", "present", "--tool-arguments", JSON.stringify({
       files: [{ path: "gpui-floating.txt" }],
@@ -578,10 +580,16 @@ smoke: try {
     assert.ok(result.ok);
     assert.ok(result.value.hunks.some(hunk => hunk.lines.some(line => line.includes("return a + b"))));
     await settle();
+    await shot("edited-file-inline-diff");
+    if (tallEditedFile) {
+      const { changesPreviewHeight } = await report();
+      assert.ok(changesPreviewHeight >= 418 && changesPreviewHeight <= 420,
+        `expected a 420 px preview including its border, got ${changesPreviewHeight} px inside`);
+      console.log(`Edited-file preview caps at 420 px (${changesPreviewHeight} px inside)`);
+    }
     const preview = (await report()).changesPreviewCenter;
     assert.ok(preview, "the fetched diff must paint a preview");
     assert.ok(Math.abs(preview[0] - center[0]) <= 1, "the preview is centered on the card, not on the pointer's offset");
-    await shot("edited-file-inline-diff");
     if (args["reopen-edited-file"] === "true") {
       await page.keyboard.press(`${primary}+Alt+n`);
       await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes === 0);
