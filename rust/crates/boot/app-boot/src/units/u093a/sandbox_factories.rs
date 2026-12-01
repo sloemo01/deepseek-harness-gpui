@@ -1285,8 +1285,8 @@ impl ApprovalAgent for LiveApprovalAgent {
     }
 }
 
-struct ComposedEscalationApprover {
-    service: Arc<UserApprovalService>,
+pub(super) struct ComposedEscalationApprover {
+    pub(super) service: Arc<UserApprovalService>,
 }
 
 fn approval_display_reason(
@@ -1351,7 +1351,7 @@ impl EscalationApprover<Arc<Agent>, String> for ComposedEscalationApprover {
     }
 }
 
-fn escalation_failure_to_harness(
+pub(super) fn escalation_failure_to_harness(
     failure: dsh_sandbox_sandbox::units::u110b::EscalationFailure,
 ) -> HarnessError {
     match failure {

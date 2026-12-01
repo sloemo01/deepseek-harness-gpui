@@ -1,0 +1,207 @@
+//! `PtcExecutor` (`packages/core/tool-executor-ptc/src/index.ts`): the only
+//! directly callable tool is the reserved `run_code` transport; every other
+//! visible tool is reachable from inside a program.
+
+use std::sync::{Arc, OnceLock};
+
+use dsh_core_agent::Agent;
+use dsh_core_scope::units::u041a::ScopeKey;
+use dsh_core_tools::units::u022a::{ToolExecutorRegistration, ToolRegistry};
+use dsh_core_tools::units::u022b::{
+    BoxFuture, HarnessError, RUN_CODE_NAME, ToolBatchError, ToolBatchInput, ToolBatchResult,
+    ToolDefinition, ToolExecutionPipeline, ToolExecutionSource, ToolExecutor, ToolModelInput,
+    ToolPromptSection, ToolPromptSectionText, ToolRunContext, ToolSchema, execute_tool_batch,
+    project_tool_schema, tool_not_found_error,
+};
+use dsh_ptc_runtime_ptc_runtime::units::u107b::PtcProgramFormat as RuntimeFormat;
+
+use crate::run_code::{PtcHost, RunCodeConfig, RunCodeEnvironment, create_run_code_transport};
+use crate::units::u035b::{PtcProgramFormat, ToolSdkSchema, render_tools_sdk};
+
+/// Cordis plugin name.
+pub const PLUGIN_NAME: &str = "ptc-tool-executor";
+
+/// Order of the `tools:ptc-only` section (`PTC_ONLY_ORDER` in the system-prompt crate).
+pub const PTC_ONLY_SECTION_ORDER: f64 = 800.0;
+/// Order of the `tools:sdk` section (`TOOLS_SDK_ORDER` in the system-prompt crate).
+pub const TOOLS_SDK_SECTION_ORDER: f64 = 5000.0;
+
+const PTC_ONLY_INSTRUCTION: &str = "`run_code` is the only tool you can call directly — a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.";
+
+/// Resolves `run_code` to the transport and rejects direct calls to anything else.
+struct PtcSource {
+    base: Arc<dyn ToolExecutionSource>,
+    transport: Arc<OnceLock<Arc<ToolDefinition>>>,
+}
+
+impl ToolExecutionSource for PtcSource {
+    fn get(
+        &self,
+        name: &str,
+        agent: Option<&Agent>,
+        tool_set: Option<&dsh_core_tools::units::u022b::ResolvedToolSet>,
+    ) -> Option<Arc<ToolDefinition>> {
+        if name == RUN_CODE_NAME {
+            return self.transport.get().cloned();
+        }
+        self.base.get(name, agent, tool_set)
+    }
+
+    fn reject(&self, name: &str, nested: bool) -> Option<HarnessError> {
+        (!nested && name != RUN_CODE_NAME).then(|| {
+            tool_not_found_error(
+                name,
+                Some(&format!(
+                    "only `{RUN_CODE_NAME}` is callable directly — call `{name}` from inside a `{RUN_CODE_NAME}` program instead"
+                )),
+            )
+        })
+    }
+}
+
+/// Runs programs whose nested tool calls use the shared guarded invocation pipeline.
+pub struct PtcExecutor {
+    pipeline: Arc<ToolExecutionPipeline>,
+    transport: Arc<ToolDefinition>,
+    sections: Vec<ToolPromptSection>,
+    max_parallel: usize,
+}
+
+impl PtcExecutor {
+    /// Compose the executor over `registry`'s visible definitions.
+    ///
+    /// # Errors
+    /// Fails when `config` has a zero limit or the transport definition is invalid.
+    pub fn new(
+        registry: Arc<ToolRegistry>,
+        host: Arc<dyn PtcHost>,
+        config: RunCodeConfig,
+    ) -> Result<Self, HarnessError> {
+        config.validate()?;
+        let slot: Arc<OnceLock<Arc<ToolDefinition>>> = Arc::new(OnceLock::new());
+        let source_slot = slot.clone();
+        let pipeline = Arc::new(registry.execution_pipeline_wrapping(move |base| {
+            Arc::new(PtcSource { base, transport: source_slot })
+        }));
+        let visible = registry.clone();
+        let transport = Arc::new(create_run_code_transport(
+            RUN_CODE_NAME,
+            RunCodeEnvironment {
+                host: host.clone(),
+                pipeline: pipeline.clone(),
+                visible_tools: Arc::new(move |exec: &ToolRunContext| visible_schemas(&visible, exec)),
+                config,
+            },
+        )?);
+        let _ = slot.set(transport.clone());
+        let sdk_host = host;
+        let sections = vec![
+            ToolPromptSection {
+                name: "tools:ptc-only".into(),
+                order: PTC_ONLY_SECTION_ORDER,
+                interpolate: Some(false),
+                text: ToolPromptSectionText::Static(PTC_ONLY_INSTRUCTION.into()),
+            },
+            ToolPromptSection {
+                name: "tools:sdk".into(),
+                order: TOOLS_SDK_SECTION_ORDER,
+                interpolate: Some(false),
+                text: ToolPromptSectionText::Dynamic(Arc::new(move |tools| {
+                    render_sdk(sdk_host.as_ref(), tools)
+                })),
+            },
+        ];
+        Ok(Self {
+            pipeline,
+            transport,
+            sections,
+            max_parallel: config.max_parallel_sub_calls,
+        })
+    }
+
+    /// The reserved transport definition the model sees.
+    pub fn transport(&self) -> &Arc<ToolDefinition> {
+        &self.transport
+    }
+}
+
+/// Definitions a program may call: the call's admitted set, else the agent's visible scope.
+fn visible_schemas(registry: &ToolRegistry, exec: &ToolRunContext) -> Vec<ToolSchema> {
+    let scope = exec.agent.as_ref().map(|agent| agent.scope_key());
+    let mut definitions = exec
+        .tool_set
+        .as_ref()
+        .map(|set| set.definitions_for(scope.as_ref()))
+        .unwrap_or_default();
+    if definitions.is_empty() {
+        definitions = registry.definitions(scope);
+    }
+    definitions
+        .iter()
+        .filter(|definition| definition.name != RUN_CODE_NAME)
+        .map(|definition| project_tool_schema(definition, true))
+        .collect()
+}
+
+fn render_sdk(host: &dyn PtcHost, tools: &[Arc<ToolDefinition>]) -> String {
+    let format = match host.runtime().map(|runtime| runtime.program_format()) {
+        Ok(RuntimeFormat::Repl | RuntimeFormat::ScopedRepl) => PtcProgramFormat::Repl,
+        Ok(RuntimeFormat::Script) => PtcProgramFormat::Script,
+        Ok(RuntimeFormat::FunctionBody) | Err(_) => PtcProgramFormat::FunctionBody,
+    };
+    let schemas: Vec<ToolSdkSchema> = tools
+        .iter()
+        .filter(|definition| definition.name != RUN_CODE_NAME)
+        .map(|definition| {
+            let schema = project_tool_schema(definition, false);
+            ToolSdkSchema {
+                name: schema.name,
+                description: schema.description,
+                parameters: serde_json_object(schema.parameters),
+                output: definition.output.schema.clone(),
+            }
+        })
+        .collect();
+    render_tools_sdk(&schemas, format)
+}
+
+fn serde_json_object(map: dsh_prelude::serde_json::Map<String, dsh_prelude::serde_json::Value>) -> dsh_prelude::serde_json::Value {
+    dsh_prelude::serde_json::Value::Object(map)
+}
+
+impl ToolExecutor for PtcExecutor {
+    fn sections(&self) -> &[ToolPromptSection] {
+        &self.sections
+    }
+
+    fn describe(&self, _tools: &[Arc<ToolDefinition>]) -> ToolModelInput {
+        ToolModelInput {
+            schemas: vec![project_tool_schema(&self.transport, false)],
+            known_names: Some(vec![RUN_CODE_NAME.to_owned()]),
+        }
+    }
+
+    fn execute<'a>(
+        &'a self,
+        input: ToolBatchInput,
+    ) -> BoxFuture<'a, Result<ToolBatchResult, ToolBatchError>> {
+        Box::pin(async move {
+            let max_parallel = self.max_parallel;
+            execute_tool_batch(input, self.pipeline.clone(), move || max_parallel).await
+        })
+    }
+}
+
+/// Select PTC execution in the mounting scope; `None` is the deployment default.
+///
+/// # Errors
+/// Fails when the scope already has a live executor or the executor cannot be built.
+pub fn apply(
+    registry: &Arc<ToolRegistry>,
+    scope: Option<ScopeKey>,
+    host: Arc<dyn PtcHost>,
+    config: RunCodeConfig,
+) -> Result<ToolExecutorRegistration, HarnessError> {
+    let executor = PtcExecutor::new(registry.clone(), host, config)?;
+    registry.set_executor(scope, Arc::new(executor))
+}
