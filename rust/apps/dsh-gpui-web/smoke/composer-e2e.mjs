@@ -179,11 +179,13 @@ try {
   const url = new URL("/gpui/", entry);
   browser = await chromium.launch({
     executablePath: args.chromium,
-    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+    ...(voiceDetail && !args.chromium ? { channel: "chromium" } : {}),
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
+      ...(voiceDetail ? ["--use-fake-device-for-media-stream"] : [])],
   });
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    permissions: ["clipboard-read", "clipboard-write"],
+    viewport: { width: 1280, height: voiceDetail ? 960 : 800 },
+    permissions: ["clipboard-read", "clipboard-write", ...(voiceDetail ? ["microphone"] : [])],
     colorScheme,
     reducedMotion: reducedMotion ? "reduce" : "no-preference",
     ...(args.video ? { recordVideo: { dir: args.video, size: { width: 1280, height: 800 } } } : {}),
@@ -273,7 +275,8 @@ try {
   const waitFor = (condition, value, timeout = 20_000) => page.waitForFunction(condition, value, { timeout });
   const initialized = defaultWorkspace ? page.waitForResponse(response =>
     new URL(response.url()).pathname === "/api/workspace/initializeDefault") : null;
-  assert.ok((await page.goto(url.href))?.ok(), "GPUI page did not load");
+  const document = await page.goto(url.href);
+  assert.ok(document?.ok(), "GPUI page did not load");
   await waitFor(() => {
     if (!window.dshGpui) return false;
     const { backendReady, presetsLoaded, workspacesLoaded, frames } = JSON.parse(window.dshGpui.report());
@@ -288,9 +291,18 @@ try {
   };
   await shot("hero");
   if (voiceDetail) {
+    assert.match(document.headers()["permissions-policy"], /(?:^|, )microphone=\(self\)(?:,|$)/);
+    const audioTracks = await page.evaluate(async () => {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const tracks = stream.getAudioTracks();
+      for (const track of tracks) track.stop();
+      return tracks.length;
+    });
+    assert.equal(audioTracks, 1, "the app document can open the browser's fixture microphone");
     await waitFor(() => JSON.parse(window.dshGpui.report()).voiceControlCenter !== null);
     const [x, y] = (await report()).voiceControlCenter;
     await page.mouse.click(x, y);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSetupDetailsCenter !== null);
     const preview = page.waitForResponse(response =>
       new URL(response.url()).pathname === "/api/plugin-manager/detail-file", { timeout: 60_000 });
     const raster = page.waitForEvent("console", {
@@ -298,17 +310,29 @@ try {
       timeout: 60_000,
     });
     await shot("voice-setup");
-    await page.keyboard.press("Enter");
+    await page.mouse.click(...(await report()).voiceSetupDetailsCenter);
     const [response] = await Promise.all([preview, raster]);
     assert.ok(response.ok());
     assert.match(response.headers()["content-type"], /^image\/svg\+xml/);
     const bytes = (await response.body()).length;
     assert.ok(bytes > 0);
     await waitFor(() => JSON.parse(window.dshGpui.pages()).activePanel === "plugins");
+    await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSettingsCenters.every(Boolean));
     await settle();
     await shot("voice-detail");
-    assert.deepEqual(errors.filter(message =>
-      message !== "Permissions policy violation: microphone is not allowed in this document."), []);
+    const [mic, provider, language] = (await report()).voiceSettingsCenters;
+    assert.ok(mic[1] < provider[1] && provider[1] < language[1], "microphone, provider, language order");
+    await page.mouse.click(...language);
+    await page.keyboard.press("ArrowDown");
+    await settle();
+    await shot("voice-language-open");
+    const configure = page.waitForResponse(response => new URL(response.url()).pathname === "/api/speech/configure");
+    await page.keyboard.press("Enter");
+    const configured = await configure;
+    assert.ok(configured.ok());
+    assert.ok((await configured.request().postDataJSON()).payload.args.patch.language);
+    assert.ok((await configured.json()).result.ok, "the host accepted the selected recognition language");
+    assert.deepEqual(errors, []);
     const { linearMemoryBytes, gpuPathTargetBytes } = await report();
     console.log(JSON.stringify({ voiceDetail, colorScheme, bytes, linearMemoryBytes, gpuPathTargetBytes }));
   } else if (defaultWorkspace) {

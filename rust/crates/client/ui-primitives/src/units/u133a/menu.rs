@@ -9,13 +9,13 @@
 //! with the completed cross-lane services without changing `MenuEntry` or the
 //! public keyboard semantics.
 
-use std::{collections::HashSet, rc::Rc};
+use std::{cell::Cell, collections::HashSet, rc::Rc};
 
 use dsh_ui_prelude::{
     ActiveTheme, div,
     gpui::{
         AnyElement, App, ClickEvent, Component, ElementId, IntoElement, MouseButton, RenderOnce,
-        Window, prelude::*,
+        Window, canvas, deferred, prelude::*,
     },
     metrics::radius,
     px,
@@ -840,6 +840,36 @@ impl RenderOnce for Menu {
             );
         }
         let close = self.on_close.clone();
+        let (anchor, body) = if self.portal {
+            let anchor_bounds = Rc::new(Cell::new(None));
+            let measured = anchor_bounds.clone();
+            let anchor = div().relative().flex_1().min_w_0().child(anchor).child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, (), _, _| measured.set(Some(bounds)),
+                )
+                .absolute()
+                .inset_0(),
+            );
+            let body = body
+                .id("portal-menu-body")
+                .on_mouse_down_out(move |event, window, cx| {
+                    if !anchor_bounds
+                        .get()
+                        .is_some_and(|bounds| bounds.contains(&event.position))
+                    {
+                        if let Some(close) = &close {
+                            close(window, cx);
+                        }
+                    }
+                });
+            (
+                anchor.into_any_element(),
+                deferred(body).with_priority(3).into_any_element(),
+            )
+        } else {
+            (anchor, body.into_any_element())
+        };
         let mut popup = div()
             .id("menu-popup")
             .absolute()
@@ -859,7 +889,7 @@ impl RenderOnce for Menu {
             )
             .child(body);
         if self.contextual {
-            if let Some(close) = close {
+            if let Some(close) = self.on_close.clone() {
                 popup = popup.on_mouse_down(MouseButton::Right, move |_, window, cx| {
                     close(window, cx);
                 });

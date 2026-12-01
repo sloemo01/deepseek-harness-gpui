@@ -6,17 +6,18 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use dsh_client_ui_primitives::units::u133a::menu::{Menu, MenuEntry, MenuItem};
+use dsh_experimental_client_ui_voice_input::units::u077a::preparation::VoicePreparationController;
 use dsh_experimental_client_ui_voice_input::units::u077a::{
     EnumeratedMicrophone, MICROPHONE_PREFERENCE_KEY, MicrophoneChoice, MicrophoneDevice,
     PreparationCommand, SpeechCatalog, SpeechReadinessMirror, VoiceLocale, can_cancel_preparation,
     input_level_active_bars, microphone_display_name, preparation_card_presentation,
     reconcile_microphones, translate, visible_microphone_choices, voice_preferences_presentation,
 };
-use dsh_experimental_client_ui_voice_input::units::u077a::preparation::VoicePreparationController;
 use dsh_ui_prelude::ActiveTheme;
 use gpui::{
-    Context, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
 use js_sys::Array;
 use serde_json::json;
@@ -28,8 +29,11 @@ use crate::transport::{self, Mux};
 
 pub(super) const BUNDLE: &str = "@deepseek-ai/dsh-experimental-voice-input-bundle";
 const LOCALE: VoiceLocale = VoiceLocale::En;
-const METER_BARS: usize = 12;
+const METER_BARS: usize = 8;
 const TICK: Duration = Duration::from_millis(80);
+
+type SelectVoiceOption =
+    Rc<dyn Fn(&mut VoiceSettingsCard, &str, &Window, &mut Context<VoiceSettingsCard>)>;
 
 /// The stored microphone preference, or the system input.
 pub(super) fn stored_microphone() -> MicrophoneDevice {
@@ -75,6 +79,7 @@ pub(super) struct VoiceSettingsCard {
     last_paint: f64,
     ticking: bool,
     saving: bool,
+    dropdown: Option<(SharedString, String)>,
     _mux: Option<Mux>,
 }
 
@@ -120,6 +125,7 @@ impl VoiceSettingsCard {
             last_paint: 0.0,
             ticking: false,
             saving: false,
+            dropdown: None,
             _mux: mux,
         };
         card.refresh_devices(window, cx);
@@ -170,16 +176,21 @@ impl VoiceSettingsCard {
         cx.notify();
     }
 
-    fn command(&mut self, command: PreparationCommand, provider: String, window: &Window, cx: &mut Context<Self>) {
+    fn command(
+        &mut self,
+        command: PreparationCommand,
+        provider: String,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let (method, args) = match command {
             PreparationCommand::Prepare { download_source } => (
                 "speech/prepare",
                 json!({"providerId": provider, "options": {"downloadSource": download_source}}),
             ),
-            PreparationCommand::Cancel => (
-                "speech/cancelPreparation",
-                json!({"providerId": provider}),
-            ),
+            PreparationCommand::Cancel => {
+                ("speech/cancelPreparation", json!({"providerId": provider}))
+            }
         };
         cx.spawn_in(window, async move |this, cx| {
             let result = transport::call(method, args).await;
@@ -248,7 +259,8 @@ impl Drop for VoiceSettingsCard {
 }
 
 async fn enumerate_inputs() -> Vec<EnumeratedMicrophone> {
-    let Some(devices) = web_sys::window().and_then(|window| window.navigator().media_devices().ok())
+    let Some(devices) =
+        web_sys::window().and_then(|window| window.navigator().media_devices().ok())
     else {
         return Vec::new();
     };
@@ -268,6 +280,181 @@ async fn enumerate_inputs() -> Vec<EnumeratedMicrophone> {
             label: info.label(),
         })
         .collect()
+}
+
+impl VoiceSettingsCard {
+    fn dropdown(
+        &self,
+        id: SharedString,
+        label: String,
+        selected: &str,
+        options: Vec<MenuItem>,
+        disabled: bool,
+        meter: Option<AnyElement>,
+        select: SelectVoiceOption,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let palette = cx.theme().palette;
+        let highlight = self
+            .dropdown
+            .as_ref()
+            .filter(|(open, _)| *open == id)
+            .map(|(_, value)| value.as_str());
+        let value = options
+            .iter()
+            .find(|option| option.id == selected)
+            .map(|option| option.label.clone())
+            .unwrap_or_default();
+        let choices = options
+            .iter()
+            .filter(|option| !option.disabled)
+            .map(|option| option.id.clone())
+            .collect::<Vec<_>>();
+        let selected = selected.to_owned();
+        let disabled = disabled || choices.is_empty();
+        let diagnostic = match id.as_ref() {
+            "voice-mic" => Some(0),
+            "voice-provider" => Some(1),
+            "voice-language" => Some(2),
+            _ => None,
+        };
+        let anchor = div()
+            .id(id.clone())
+            .relative()
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .w_full()
+            .min_w_0()
+            .px(px(10.0))
+            .py(px(6.0))
+            .rounded(px(6.0))
+            .border(px(0.5))
+            .border_color(palette.alias_border_l1)
+            .child(div().flex_1().min_w_0().truncate().child(value))
+            .children(meter)
+            .child(dsh_ui_prelude::icons::icon("chevron-down-outline").size(12.0));
+        let anchor = if let Some(index) = diagnostic {
+            anchor.child(
+                gpui::canvas(
+                    |_, _, _| (),
+                    move |bounds, (), _, _| {
+                        crate::diagnostics::voice_settings_bounds(index, bounds);
+                    },
+                )
+                .absolute()
+                .inset_0(),
+            )
+        } else {
+            anchor
+        };
+        let anchor = if disabled {
+            anchor.opacity(0.4)
+        } else {
+            let click_id = id.clone();
+            let click_selected = selected.clone();
+            let key_id = id.clone();
+            let key_select = select.clone();
+            anchor
+                .focusable()
+                .tab_index(0)
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.dropdown = if this
+                        .dropdown
+                        .as_ref()
+                        .is_some_and(|(open, _)| *open == click_id)
+                    {
+                        None
+                    } else {
+                        Some((click_id.clone(), click_selected.clone()))
+                    };
+                    cx.notify();
+                }))
+                .on_key_down(
+                    cx.listener(move |this, event: &gpui::KeyDownEvent, window, cx| {
+                        let open = this.dropdown.as_ref().filter(|(open, _)| *open == key_id);
+                        let value = open.map_or(selected.as_str(), |(_, value)| value.as_str());
+                        match event.keystroke.key.as_str() {
+                            "up" | "down" => {
+                                let index = choices.iter().position(|choice| choice == value);
+                                let next = match (index, event.keystroke.key.as_str()) {
+                                    (Some(index), "up") => {
+                                        (index + choices.len() - 1) % choices.len()
+                                    }
+                                    (Some(index), _) => (index + 1) % choices.len(),
+                                    (None, "up") => choices.len() - 1,
+                                    (None, _) => 0,
+                                };
+                                this.dropdown = Some((key_id.clone(), choices[next].clone()));
+                            }
+                            "enter" | "space" if !event.is_held => {
+                                if open.is_some() {
+                                    let (_, value) = this.dropdown.take().unwrap();
+                                    if choices.contains(&value) {
+                                        key_select(this, &value, window, cx);
+                                    }
+                                } else {
+                                    this.dropdown = Some((key_id.clone(), selected.clone()));
+                                }
+                            }
+                            "escape" if open.is_some() => this.dropdown = None,
+                            "tab" if open.is_some() => {
+                                this.dropdown = None;
+                                cx.notify();
+                                return;
+                            }
+                            _ => return,
+                        }
+                        window.prevent_default();
+                        cx.stop_propagation();
+                        cx.notify();
+                    }),
+                )
+        };
+        let owner = cx.entity();
+        let close_owner = owner.clone();
+        let menu = Menu::new(
+            highlight.is_some() && !disabled,
+            anchor.into_any_element(),
+            move |_, cx| {
+                close_owner.update(cx, |this, cx| {
+                    this.dropdown = None;
+                    cx.notify();
+                });
+            },
+        )
+        .compact(true)
+        .portal(true)
+        .items(options.into_iter().map(MenuEntry::from).collect::<Vec<_>>())
+        .selected_id(highlight)
+        .on_select(move |value, window, cx| {
+            owner.update(cx, |this, cx| {
+                this.dropdown = None;
+                select(this, value, window, cx);
+                cx.notify();
+            });
+        });
+        let field = div()
+            .w_full()
+            .max_w(px(280.0))
+            .min_w_0()
+            .id(SharedString::from(format!("{id}-field")))
+            .child(menu);
+        let label = div().w(px(100.0)).flex_none().child(label);
+        let row = div()
+            .flex()
+            .text_size(px(13.0))
+            .gap(px(12.0))
+            .child(label)
+            .child(field);
+        if window.viewport_size().width <= px(480.0) {
+            row.flex_col().gap(px(6.0)).into_any_element()
+        } else {
+            row.items_center().into_any_element()
+        }
+    }
 }
 
 impl Render for VoiceSettingsCard {
@@ -309,7 +496,99 @@ impl Render for VoiceSettingsCard {
 
         let state = self.readiness.state().clone();
         if let Some(catalog) = &state.catalog {
-            if let Some(provider) = catalog.selected_provider() {
+            let visible = visible_microphone_choices(&self.choices, &self.selected.id);
+            let options = visible
+                .iter()
+                .enumerate()
+                .map(|(index, choice)| {
+                    let mut item = MenuItem::new(
+                        choice.id.clone(),
+                        microphone_display_name(choice, index, &self.selected, LOCALE),
+                    );
+                    item.disabled = choice.unavailable;
+                    item
+                })
+                .collect();
+            let active = input_level_active_bars(*self.level.borrow(), METER_BARS);
+            let meter = self.preview_error.is_none().then(|| {
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap(px(3.0))
+                    .children((0..METER_BARS).map(|bar| {
+                        div()
+                            .w(px(3.0))
+                            .h(px(12.0))
+                            .rounded(px(1.0))
+                            .bg(if bar < active {
+                                palette.alias_state_success_primary
+                            } else {
+                                palette.alias_border_l1
+                            })
+                    }))
+                    .into_any_element()
+            });
+            card = card.child(self.dropdown(
+                "voice-mic".into(),
+                translate(LOCALE, "inputDevice", &[]),
+                &self.selected.id,
+                options,
+                false,
+                meter,
+                Rc::new(|this, id, window, cx| {
+                    if let Some(choice) = this.choices.iter().find(|choice| choice.id == id) {
+                        this.select(id.to_owned(), choice.label.clone(), window, cx);
+                    }
+                }),
+                window,
+                cx,
+            ));
+            if let Some(error) = &self.preview_error {
+                card = card.child(label_style(error.clone()));
+            }
+            if let Some(preferences) = voice_preferences_presentation(&state, self.saving, LOCALE) {
+                card = card
+                    .child(
+                        self.dropdown(
+                            "voice-provider".into(),
+                            preferences.provider_label,
+                            &preferences.selected_provider,
+                            preferences
+                                .provider_options
+                                .into_iter()
+                                .map(|(id, text)| MenuItem::new(id, text))
+                                .collect(),
+                            preferences.disabled,
+                            None,
+                            Rc::new(|this, value, window, cx| {
+                                this.configure(json!({"providerId": value}), window, cx);
+                            }),
+                            window,
+                            cx,
+                        ),
+                    )
+                    .child(
+                        self.dropdown(
+                            "voice-language".into(),
+                            preferences.language_label,
+                            &preferences.selected_language,
+                            preferences
+                                .language_options
+                                .into_iter()
+                                .map(|(id, text)| MenuItem::new(id, text))
+                                .collect(),
+                            preferences.disabled,
+                            None,
+                            Rc::new(|this, value, window, cx| {
+                                this.configure(json!({"language": value}), window, cx);
+                            }),
+                            window,
+                            cx,
+                        ),
+                    )
+                    .child(label_style(preferences.location_copy));
+            }
+            for provider in &catalog.providers {
                 let interaction = self.prep.interaction(provider.id.0.as_str());
                 let view = preparation_card_presentation(
                     provider,
@@ -322,32 +601,60 @@ impl Render for VoiceSettingsCard {
                     LOCALE,
                 );
                 let provider_id = provider.id.to_string();
-                let mut prep = div().flex().flex_col().gap(px(8.0));
+                let mut prep = div()
+                    .id(SharedString::from(format!("voice-prep-{provider_id}")))
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.0))
+                    .p(px(14.0))
+                    .rounded(px(10.0))
+                    .border(px(0.5))
+                    .border_color(palette.alias_border_l1)
+                    .text_size(px(13.0))
+                    .child(provider.name.clone());
                 let toggle_id = provider_id.clone();
                 let mut summary = div()
-                    .id("voice-prep-summary")
+                    .id(SharedString::from(format!(
+                        "voice-prep-summary-{provider_id}"
+                    )))
                     .flex()
                     .justify_between()
                     .child(div().child(view.disclosure.title.clone()))
                     .child(label_style(view.disclosure.collapsed_metric.clone()));
                 if view.disclosure.expandable {
-                    summary = summary.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| {
-                        this.prep.toggle_expanded(&toggle_id);
-                        cx.notify();
-                    }));
+                    summary =
+                        summary
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.prep.toggle_expanded(&toggle_id);
+                                cx.notify();
+                            }));
                 }
                 prep = prep.child(summary);
                 if let Some(progress) = &view.collapsed_progress {
-                    let fraction = (progress.value as f32 / progress.max.max(1) as f32).clamp(0.0, 1.0);
+                    let fraction =
+                        (progress.value as f32 / progress.max.max(1) as f32).clamp(0.0, 1.0);
                     prep = prep.child(
-                        div().h(px(progress.height_px)).w_full().rounded(px(3.0)).bg(palette.alias_interactive_bg_hover).child(
-                            div().h_full().w(gpui::relative(fraction)).rounded(px(3.0)).bg(palette.alias_label_primary),
-                        ),
+                        div()
+                            .h(px(progress.height_px))
+                            .w_full()
+                            .rounded(px(3.0))
+                            .bg(palette.alias_interactive_bg_hover)
+                            .child(
+                                div()
+                                    .h_full()
+                                    .w(gpui::relative(fraction))
+                                    .rounded(px(3.0))
+                                    .bg(palette.alias_label_primary),
+                            ),
                     );
                 }
                 if view.disclosure.open {
                     for step in &view.disclosure.steps {
-                        let mut row = div().flex().flex_col().child(div().child(step.label.clone()));
+                        let mut row = div()
+                            .flex()
+                            .flex_col()
+                            .child(div().child(step.label.clone()));
                         if let Some(detail) = &step.active_detail {
                             row = row.child(label_style(detail.metric.clone()));
                         }
@@ -365,36 +672,39 @@ impl Render for VoiceSettingsCard {
                     prep = prep.child(label_style(estimate.note.clone()));
                 }
                 if let Some(source) = &view.source_choice {
-                    let mut options = div().flex().gap(px(6.0)).flex_wrap();
-                    for (value, text) in &source.options {
-                        let chosen = *value == source.selected;
-                        let (provider_id, value) = (provider_id.clone(), value.clone());
-                        let mut option = button(
-                            format!("voice-source-{value}").into(),
-                            text.clone(),
-                            source.disabled,
-                        );
-                        if chosen {
-                            option = option.bg(palette.alias_interactive_bg_hover);
-                        }
-                        if !source.disabled {
-                            option = option.on_click(cx.listener(move |this, _, _, cx| {
-                                this.prep.choose_source(&provider_id, value.clone());
-                                cx.notify();
-                            }));
-                        }
-                        options = options.child(option);
-                    }
+                    let id = provider_id.clone();
                     prep = prep
-                        .child(label_style(source.label.clone()))
-                        .child(options)
+                        .child(
+                            self.dropdown(
+                                format!("voice-source-{provider_id}").into(),
+                                source.label.clone(),
+                                &source.selected,
+                                source
+                                    .options
+                                    .iter()
+                                    .cloned()
+                                    .map(|(id, text)| MenuItem::new(id, text))
+                                    .collect(),
+                                source.disabled,
+                                None,
+                                Rc::new(move |this, value, _, _| {
+                                    this.prep.choose_source(&id, value.to_owned());
+                                }),
+                                window,
+                                cx,
+                            ),
+                        )
                         .child(label_style(source.help.clone()));
                 }
                 let mut actions = div().flex().gap(px(8.0));
                 if let Some(prepare) = &view.prepare {
                     let sources = provider.download_sources.clone().unwrap_or_default();
                     let id = provider_id.clone();
-                    let mut action = button("voice-prepare".into(), prepare.label.clone(), prepare.disabled);
+                    let mut action = button(
+                        "voice-prepare".into(),
+                        prepare.label.clone(),
+                        prepare.disabled,
+                    );
                     if !prepare.disabled {
                         action = action.on_click(cx.listener(move |this, _, window, cx| {
                             let command = this.prep.begin_prepare(&id, &sources);
@@ -407,7 +717,11 @@ impl Render for VoiceSettingsCard {
                 if let Some(cancel) = &view.cancel {
                     let id = provider_id.clone();
                     let allowed = can_cancel_preparation(&provider.preparation);
-                    let mut action = button("voice-cancel".into(), cancel.label.clone(), cancel.disabled || !allowed);
+                    let mut action = button(
+                        "voice-cancel".into(),
+                        cancel.label.clone(),
+                        cancel.disabled || !allowed,
+                    );
                     if !cancel.disabled && allowed {
                         action = action.on_click(cx.listener(move |this, _, window, cx| {
                             let command = this.prep.begin_cancel(&id);
@@ -423,65 +737,9 @@ impl Render for VoiceSettingsCard {
                 }
                 card = card.child(prep);
             }
-            if let Some(preferences) = voice_preferences_presentation(&state, self.saving, LOCALE) {
-                let mut languages = div().flex().gap(px(6.0)).flex_wrap();
-                for (value, text) in &preferences.language_options {
-                    let mut option = button(
-                        format!("voice-lang-{value}").into(),
-                        text.clone(),
-                        preferences.disabled,
-                    );
-                    if *value == preferences.selected_language {
-                        option = option.bg(palette.alias_interactive_bg_hover);
-                    }
-                    if !preferences.disabled {
-                        let value = value.clone();
-                        option = option.on_click(cx.listener(move |this, _, window, cx| {
-                            this.configure(json!({"language": value}), window, cx);
-                        }));
-                    }
-                    languages = languages.child(option);
-                }
-                card = card
-                    .child(label_style(preferences.language_label.clone()))
-                    .child(languages)
-                    .child(label_style(preferences.location_copy.clone()));
-            }
-        }
-
-        let mut devices = div().flex().gap(px(6.0)).flex_wrap();
-        let visible = visible_microphone_choices(&self.choices, &self.selected.id);
-        for (index, choice) in visible.iter().enumerate() {
-            let name = microphone_display_name(choice, index, &self.selected, LOCALE);
-            let (id, label) = (choice.id.clone(), choice.label.clone());
-            let mut option = button(format!("voice-mic-{index}").into(), name, false);
-            if choice.id == self.selected.id {
-                option = option.bg(palette.alias_interactive_bg_hover);
-            }
-            devices = devices.child(option.on_click(cx.listener(move |this, _, window, cx| {
-                this.select(id.clone(), label.clone(), window, cx);
-            })));
-        }
-        let active = input_level_active_bars(*self.level.borrow(), METER_BARS);
-        let mut meter = div().flex().items_end().gap(px(2.0)).h(px(16.0));
-        for bar in 0..METER_BARS {
-            meter = meter.child(
-                div()
-                    .w(px(4.0))
-                    .h(px(4.0 + bar as f32))
-                    .rounded(px(1.0))
-                    .bg(palette.alias_label_primary)
-                    .opacity(if bar < active { 1.0 } else { 0.2 }),
-            );
-        }
-        card = card
-            .child(label_style(translate(LOCALE, "inputDevice", &[])))
-            .child(devices)
-            .child(meter);
-        if let Some(error) = &self.preview_error {
-            card = card.child(label_style(error.clone()));
+        } else {
+            card = card.child(label_style(translate(LOCALE, "loading", &[])));
         }
         card.into_any_element()
     }
 }
-
