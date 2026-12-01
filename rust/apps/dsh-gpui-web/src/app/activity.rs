@@ -151,6 +151,8 @@ pub(super) fn row_title(step: &Step) -> Option<(&'static str, &'static str)> {
             Some("get_goal") => conversation("tool.title.getGoal"),
             Some("update_goal") => conversation("tool.title.updateGoal"),
             Some("workflow") => conversation("tool.title.workflow"),
+            Some("skill" | "use_skill") => Some(("skill", "row.title")),
+            Some("job_list" | "job_output" | "job_kill") => Some(("job", "list.aria")),
             Some("subagent" | "subagent_fork") => Some(("settings.subagent", "subagentTitle")),
             Some(_) => None,
             None => conversation("tool.title.generic"),
@@ -195,7 +197,7 @@ impl Notice {
                 ("chat", "message.compaction")
             }
             Self::Retry { .. } => ("chat", "message.retry.active"),
-            Self::JobStarted(_) | Self::JobSettled { .. } => ("conversation", "detail.field.job"),
+            Self::JobStarted(_) | Self::JobSettled { .. } => ("job", "list.aria"),
         }
     }
 
