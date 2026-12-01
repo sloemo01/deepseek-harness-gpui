@@ -103,7 +103,8 @@ async function stop(child) {
 }
 
 try {
-  const question = args.question === "true";
+  const planReview = args["plan-review"] === "true";
+  const question = args.question === "true" || planReview;
   const approval = args.approval === "true";
   const floating = args.floating === "true";
   const todos = args.todos === "true" ? [
@@ -119,7 +120,13 @@ try {
     ...(question ? [
       "--tool-name", "ask_user_question",
       "--tool-arguments", JSON.stringify({ questions: [{
-        id: "color", question: "Which color do you prefer?", options: [{ label: "Blue" }, { label: "Green" }],
+        ...(planReview ? {
+          id: "plan-review", question: "Approve this plan and leave plan mode?",
+          options: [{ label: "Approve" }, { label: "Keep planning" }],
+        } : {
+          id: "color", question: "Which color do you prefer?",
+          options: [{ label: "Blue" }, { label: "Green" }],
+        }),
       }] }),
     ] : []),
     ...(todos ? ["--tool-name", "todo_write", "--tool-arguments", JSON.stringify({ todos })] : []),
@@ -162,6 +169,23 @@ try {
     ...(args.video ? { recordVideo: { dir: args.video, size: { width: 1280, height: 800 } } } : {}),
   });
   const page = await context.newPage();
+  if (planReview) {
+    // Exercise the review presentation independently of the host's plan-mode command.
+    await page.routeWebSocket("**/api/remote.mux", client => {
+      const server = client.connectToServer();
+      server.onMessage(message => {
+        const frame = JSON.parse(message.toString());
+        const question = frame.value?.event === "user-questions/request" && frame.value.request.questions?.[0];
+        if (!question || question.id !== "plan-review") {
+          client.send(message);
+          return;
+        }
+        question.detail = "# Improve the workspace\n\nRead the documentation and add a test.";
+        question.intent = { kind: "plan-review", approve: "Approve", callId: "fixture-plan" };
+        client.send(JSON.stringify(frame));
+      });
+    });
+  }
   const primary = await page.evaluate(() => navigator.platform.includes("Mac") ? "Meta" : "Control");
   if (args.shortcuts === "true") {
     await page.addInitScript(({ mac }) => {
@@ -290,9 +314,20 @@ try {
   }
   if (question) {
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 1);
-    await shot("question");
+    if (planReview) {
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.planPreview === 1);
+      await shot("plan-review-open");
+      await page.mouse.click(RIGHT_COLLAPSE.x, RIGHT_COLLAPSE.y);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.planPreview === 0);
+      await settle();
+      assert.equal((await report()).cards.planPreview, 0, "review must not reopen a closed preview");
+      await shot("plan-review-closed");
+    } else {
+      await shot("question");
+    }
     const answer = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/$events/result");
-    await page.mouse.click(978, 760);
+    if (planReview) await page.mouse.click(1060, 760);
+    else await page.mouse.click(978, 760);
     assert.ok((await answer).ok(), "question response was rejected");
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 0);
   }

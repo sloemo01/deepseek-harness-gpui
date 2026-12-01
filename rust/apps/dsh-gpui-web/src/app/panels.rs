@@ -2,8 +2,9 @@
 //! launcher, the session-scoped Workspace files tree, and one tab per opened
 //! text file.
 
+use dsh_client_ui_core::interaction::markdown_plain_text;
 use dsh_client_ui_core::layout::shell::{RIGHTBAR_DEFAULT_RATIO, compute_columns};
-use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
+use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, FileTypeKind};
 use dsh_ui_prelude::{
     ActiveTheme, Localize, components::truncated, icon, metrics::radius, panel::PanelState,
 };
@@ -78,6 +79,7 @@ enum Tab {
     /// A plan under review, shown in full.
     Plan {
         text: SharedString,
+        title: SharedString,
     },
     /// One changed file's turn diff, from `workspaceChanges/diff`.
     Diff {
@@ -353,7 +355,13 @@ impl Hero {
             self.panels.tabs = vec![Tab::Start];
             self.panels.active = 0;
         }
-        let tab = Tab::Plan { text };
+        let title = markdown_plain_text(&text, "first-line");
+        let title = if title.is_empty() {
+            cx.t("plan", "preview.title")
+        } else {
+            title.into()
+        };
+        let tab = Tab::Plan { text, title };
         if let Some(ix) = self
             .panels
             .tabs
@@ -765,6 +773,12 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        crate::diagnostics::set_card_count(
+            "planPreview",
+            usize::from(
+                self.panels.open && matches!(self.panels.active_tab(), Some(Tab::Plan { .. })),
+            ),
+        );
         if !self.panels.open {
             return None;
         }
@@ -781,12 +795,14 @@ impl Hero {
         let body = match self.panels.active_tab().cloned() {
             Some(Tab::Files) => self.files_body(cx).into_any_element(),
             Some(Tab::File { path, .. }) => self.file_body(&path, cx).into_any_element(),
-            Some(Tab::Plan { text }) => div()
+            Some(Tab::Plan { text, .. }) => div()
                 .id("plan-full")
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
-                .p(px(16.0))
+                .pt(px(20.0))
+                .pb(px(40.0))
+                .px(px(24.0))
                 .text_size(px(14.0))
                 .line_height(px(24.0))
                 .child(super::md::render(
@@ -860,12 +876,12 @@ impl Hero {
                     guide_artwork("guide-files", 16.0).into_any_element(),
                     cx.t("sidebarFiles", "type.label"),
                 ),
-                Tab::Plan { .. } => (
-                    icon("compass-outline")
+                Tab::Plan { title, .. } => (
+                    FileTypeIcon::kind(FileTypeKind::Other)
                         .size(16.0)
-                        .color(p.alias_label_tertiary)
+                        .render(cx)
                         .into_any_element(),
-                    cx.t("plan", "preview.title"),
+                    title.clone(),
                 ),
                 Tab::Diff { name, .. } => (
                     FileTypeIcon::path(name.to_string())
