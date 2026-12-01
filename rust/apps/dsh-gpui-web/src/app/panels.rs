@@ -10,8 +10,8 @@ use dsh_ui_prelude::{
     ActiveTheme, Localize, components::truncated, icon, metrics::radius, panel::PanelState,
 };
 use gpui::{
-    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
-    div, prelude::*, px,
+    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled,
+    TextRun, Window, div, prelude::*, px,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -1226,6 +1226,24 @@ impl Hero {
                 ),
             };
             let closeable = count > 1 || *tab != Tab::Start || pane.tabs.len() > 1;
+            let text_style = window.text_style();
+            let title_size = px(13.0);
+            let title_width = window
+                .text_system()
+                .shape_line(
+                    label.clone(),
+                    title_size,
+                    &[TextRun {
+                        len: label.len(),
+                        font: text_style.font(),
+                        color: text_style.color,
+                        background_color: None,
+                        underline: None,
+                        strikethrough: None,
+                    }],
+                    None,
+                )
+                .width;
             // The oracle shows a lone Start tab as a plain label with no chip.
             let lone_start = pane.tabs.len() == 1 && *tab == Tab::Start;
             let ghost_label = label.clone();
@@ -1235,17 +1253,19 @@ impl Hero {
                 div()
                     .id(SharedString::from(format!("right-tab-{ix}")))
                     .flex()
-                    .flex_none()
+                    .flex_initial()
                     .items_center()
-                    .gap(px(6.0))
-                    .w(px(100.0))
+                    .gap(px(5.0))
+                    .w((title_width + px(if closeable { 55.0 } else { 41.0 }))
+                        .clamp(px(80.0), px(170.0)))
+                    .min_w(px(80.0))
                     .h(px(28.0))
                     .pl(px(10.0))
-                    .pr(px(4.0))
+                    .pr(px(if closeable { 24.0 } else { 10.0 }))
                     .rounded(px(radius::SM))
                     .relative()
                     .cursor_pointer()
-                    .text_size(px(13.0))
+                    .text_size(title_size)
                     .line_height(px(13.0))
                     .when(active && !lone_start, |tab| {
                         tab.bg(p.alias_interactive_bg_hover_solid)
@@ -1285,6 +1305,9 @@ impl Hero {
                         tab.child(
                             div()
                                 .id(SharedString::from(format!("right-tab-close-{ix}")))
+                                .absolute()
+                                .top(px(4.0))
+                                .right(px(4.0))
                                 .flex()
                                 .flex_none()
                                 .items_center()

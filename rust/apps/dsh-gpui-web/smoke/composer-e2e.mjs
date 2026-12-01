@@ -435,8 +435,11 @@ try {
     const actionIndex = Number(planAction === "approve");
     await waitFor(index => {
       const view = JSON.parse(window.dshGpui.report());
-      return view.cards.planPreview === 1 && !view.dockSliding && view.planReviewCenters[index];
+      return view.cards.planPreview === 1 && !view.dockSliding && view.planReviewCenters[index]
+        && view.dockTabWidths[0][0];
     }, actionIndex);
+    const planTabWidth = (await report()).dockTabWidths[0][0];
+    assert.ok(planTabWidth > 100 && planTabWidth <= 170, `unexpected plan tab width: ${planTabWidth}`);
     await shot(`native-plan-${planAction}-review`);
     const isMethod = (url, method) => new URL(url).pathname === `/api/${method}`;
     if (planAction === "cancel") {
