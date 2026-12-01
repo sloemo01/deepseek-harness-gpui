@@ -123,12 +123,14 @@ function normalizer(baseURL) {
         .split(profile).join("<profile>")
         .split(repoRoot).join("<repo>")
         .replace(uuid, (id) => `<id:${alias(id, "")}>`)
-        .replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "<time>");
+        .replace(/\d{4}-\d\d-\d\dT[\d:.]+(Z|\+00:00)/g, "<time>")
+        .replace(/http:\/\/127\.0\.0\.1:\d+\/?/g, "<url>")
+        .replace(/<profile>\/legacy-plugin-payload\/[0-9a-f]+\/?/g, "<repo>/");
     }
     if (Array.isArray(value)) return value.map((item) => walk(item, field));
     if (value && typeof value === "object") {
-      return Object.fromEntries(Object.entries(value).map(([name, item]) => {
-        if (/^(createdAt|at|ts|timestamp|time|startedAt|endedAt|durationMs|elapsedMs|latencyMs)$/.test(name) && typeof item === "number") return [name, "<time>"];
+      return Object.fromEntries(Object.entries(value).sort(([left], [right]) => (left < right ? -1 : 1)).map(([name, item]) => {
+        if (/^(createdAt|childCreatedAt|at|ts|timestamp|time|time0|time1|startedAt|endedAt|durationMs|elapsedMs|latencyMs)$/.test(name) && typeof item === "number") return [name, "<time>"];
         return [name, walk(item, name)];
       }));
     }
@@ -158,7 +160,7 @@ try {
   };
   const host = hostKind === "ts"
     ? launch("pnpm", ["dsh", "web", "--port", "0", "--no-open"], { cwd: repoRoot, env })
-    : launch(args.web ?? join(repoRoot, "rust/target/debug/dsh-web"), ["--port", "0", "--dist", args.dist ?? join(repoRoot, "rust/apps/web/dist")], { cwd: join(repoRoot, "rust"), env });
+    : launch(args.web ?? join(repoRoot, "rust/target/debug/dsh-web"), ["--port", "0", "--dist", args.dist ?? join(repoRoot, "apps/web/dist")], { cwd: repoRoot, env });
   const entry = await waitForOutput(host, (line) => /(https?:\/\/\S+\?\S+)/.exec(line)?.[1], 180_000);
   const origin = new URL(entry);
   const jar = [];
@@ -210,6 +212,14 @@ try {
   await write("child.jsonl", child);
   const kinds = (rows) => rows.filter(isEvent).map((row) => row.type);
   await writeFile(join(out, "child-kinds.txt"), `${kinds(child).join("\n")}\n`);
+  // The structure every Host's child log must have, independent of a TS diff.
+  const childKinds = kinds(child);
+  assert.deepEqual(childKinds.slice(0, 3), ["subagent/descriptor", "sandbox/mode", "approval/policy"]);
+  assert.equal(childKinds.filter((kind) => kind === "user/message").length, 5, "agent instructions and skill catalog messages");
+  const header = child.find((row) => row.type === "request/header");
+  assert.ok(Array.isArray(header?.data?.header?.tools) && header.data.header.tools.length > 0, "request/header lists tools");
+  assert.ok(JSON.stringify(child.find((row) => row.type === "system/message")).includes("subagent:delegation") === false, "the system message holds no runtime context");
+  assert.ok(headerOf(child)?.agentPreset, "the child header records the composed preset");
   console.log(JSON.stringify({ ok: true, host: hostKind, out, parentEvents: parent.length, childEvents: child.length }));
 } finally {
   for (const child of processes.reverse()) await stop(child);
