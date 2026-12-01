@@ -867,7 +867,7 @@ impl Hero {
                             .pl(px(20.0))
                             .pr(px(16.0))
                             .child(workspace_chip)
-                            .child(self.preset.clone())
+                            .child(div().flex_none().child(self.preset.clone()))
                             .when(self.workspace_open, |row| {
                                 row.child(gpui::deferred(self.workspace_menu(cx)).with_priority(1))
                             }),

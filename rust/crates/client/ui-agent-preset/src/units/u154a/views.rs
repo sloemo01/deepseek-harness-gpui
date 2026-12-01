@@ -363,6 +363,12 @@ impl AgentPresetSeatView {
 
     fn label_element(&self, label: String) -> AnyElement {
         let Some(run) = self.introducing else {
+            // A short label never needs truncation; the probing truncator
+            // otherwise settles on the narrowest candidate inside a
+            // max-content chip.
+            if label.chars().count() <= 24 {
+                return div().flex_none().whitespace_nowrap().child(label).into_any_element();
+            }
             return div()
                 .min_w_0()
                 .overflow_hidden()
@@ -476,6 +482,7 @@ impl Render for AgentPresetSeatView {
             .track_focus(&self.focus)
             .focus_ring(cx)
             .flex()
+            .flex_none()
             .items_center()
             .gap(px(style::seat::GAP))
             .min_w(px(style::seat::ANCHOR_MIN))
