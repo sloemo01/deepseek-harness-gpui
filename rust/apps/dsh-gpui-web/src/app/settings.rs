@@ -1140,7 +1140,7 @@ impl Hero {
                     div()
                         .flex()
                         .flex_col()
-                        .gap(px(12.0))
+                        .gap(px(8.0))
                         .py(px(16.0))
                         .border_b(dsh_ui_prelude::components::hairline())
                         .border_color(p.alias_border_l2)
@@ -1165,10 +1165,10 @@ impl Hero {
                                         .flex_1()
                                         .items_center()
                                         .justify_center()
-                                        .gap(px(6.0))
+                                        .gap(px(4.0))
                                         .h(px(84.0))
                                         .rounded(px(16.0))
-                                        .border(px(if active { 1.0 } else { 0.5 }))
+                                        .border(px(1.0))
                                         .border_color(if active {
                                             p.alias_border_l4
                                         } else {
@@ -1350,9 +1350,8 @@ impl Hero {
             div()
                 .flex()
                 .items_center()
-                .gap(px(24.0))
-                .min_h(px(64.0))
-                .py(px(11.0))
+                .gap(px(8.0))
+                .py(px(16.0))
                 .border_b(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l2)
                 .child(
@@ -1362,7 +1361,8 @@ impl Hero {
                         .flex_1()
                         .min_w_0()
                         .gap(px(4.0))
-                        .child(div().text_size(px(14.0)).line_height(px(20.0)).child(title))
+                        .pr(px(48.0))
+                        .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
                         .when_some(description, |column, description| {
                             column.child(
                                 div()

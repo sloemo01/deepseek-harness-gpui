@@ -771,13 +771,14 @@ fn card_head(
     let p = cx.theme().palette;
     let open_title = clickable(
         div()
-            .flex_none()
+            .min_w_0()
             .max_w_full()
             .text_size(px(style::cards::TITLE_FONT))
             .line_height(px(style::cards::TITLE_LINE))
             .font_weight(FontWeight::MEDIUM)
             .text_color(p.alias_label_primary)
             .whitespace_nowrap()
+            .text_ellipsis()
             .overflow_hidden()
             .child(title.to_owned()),
         ElementId::Name(SharedString::from(format!("{id_prefix}-open"))),
@@ -790,6 +791,7 @@ fn card_head(
         .flex()
         .items_center()
         .gap(px(style::cards::CARD_HEAD_GAP))
+        .min_h(px(66.0))
         .p(px(style::cards::HEAD_INSET))
         .child(artwork_el)
         .child(
@@ -2165,6 +2167,7 @@ fn page_header(
                         .items_center()
                         .gap(px(4.0))
                         .mt(px(4.0))
+                        .h(px(style::page::INTRO_LINE))
                         .child(text(
                             tr0(locale, "intro"),
                             style::page::INTRO_FONT,

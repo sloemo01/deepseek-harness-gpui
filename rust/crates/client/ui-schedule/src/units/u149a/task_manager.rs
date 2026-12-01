@@ -413,7 +413,11 @@ pub fn render_task_manager_list_with_search(
                                     .opacity(0.3),
                                 )
                                 .cursor_pointer()
-                                .child(icon("chevron-down-outline").size(12.))
+                                .child(
+                                    icon("chevron-down-outline")
+                                        .size(12.)
+                                        .color(p.alias_label_primary_foreground),
+                                )
                                 .on_click({
                                     let click = dispatch.clone();
                                     move |_: &ClickEvent, window, cx| {
