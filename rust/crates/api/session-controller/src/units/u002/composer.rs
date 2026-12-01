@@ -1493,12 +1493,14 @@ impl TurnSession for LiveAgentTurnSession {
         &self,
         route: &ModelRoute,
         context_window: Option<u64>,
+        system_prompt_in_history: bool,
     ) -> Result<(), Failure> {
         let context = RequestContext {
             provider: route.provider.clone(),
             model: route.model.clone(),
             context_window,
-            system_prompt_update: None,
+            system_prompt_update: system_prompt_in_history
+                .then_some(dsh_core_session::units::u023b::SystemPromptUpdate::InHistory),
         };
         let session = self.agent.session();
         if session.request_context().map_err(session_failure)?.as_ref() == Some(&context) {

@@ -346,7 +346,11 @@ impl Driver<'_> {
                 self.progress.request_surface_generation = generation;
             }
             session
-                .record_request_context(&effective, model.context_window())
+                .record_request_context(
+                    &effective,
+                    model.context_window(),
+                    model.system_prompt_in_history(),
+                )
                 .await
                 .map_err(|failure| session_error("record request context", failure))?;
             let model_messages = session

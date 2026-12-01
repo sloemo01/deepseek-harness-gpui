@@ -7641,7 +7641,11 @@ async function handleInvokePreStep(params) {
     // The native loop owns the downstream fallback because runtime-context is
     // projected there. This fallback is therefore the innermost waterfall
     // callback exactly as the oracle's agent loop constructs it.
-    let fallbackMessages = [...(params.fallbackMessages ?? [])];
+    // Listeners compare claimed messages by identity (`messages.includes(message)`);
+    // keep the fallback entries that are claimed messages as the same objects.
+    const claimedMessages = payload.messages;
+    let fallbackMessages = (params.fallbackMessages ?? []).map((message) =>
+      claimedMessages.find((claimed) => claimed?.id !== undefined && claimed.id === message?.id) ?? message);
     let promptSections = [];
     if (serviceRegistry.systemPrompt !== undefined) {
       const assembly = await invocationContext.run(invocation, () => serviceRegistry.systemPrompt.assemble({
