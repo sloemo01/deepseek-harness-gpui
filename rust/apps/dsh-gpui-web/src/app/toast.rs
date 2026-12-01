@@ -43,9 +43,29 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.show_text_toast(text, false, window, cx);
+    }
+
+    /// A one-line toast with the success check ahead of the text.
+    pub(super) fn show_success_toast(
+        &mut self,
+        text: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_text_toast(text, true, window, cx);
+    }
+
+    fn show_text_toast(
+        &mut self,
+        text: SharedString,
+        success: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.present_toast(
             Toast {
-                success: false,
+                success,
                 parts: vec![Part::Text(text)],
                 hold_ms: HOLD_MS,
                 seq: 0,

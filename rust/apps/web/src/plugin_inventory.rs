@@ -125,6 +125,17 @@ pub fn bundle_enabled(profile_dir: &Path, bundle: &str) -> bool {
     selected_bundles(profile_dir).iter().any(|name| name == bundle)
 }
 
+/// Fingerprint of everything a running web host cannot pick up without a
+/// restart: the selected bundles other than `live_bundles` (whose features
+/// the host gates per call) and the profile patch rows.
+pub fn restart_fingerprint(profile_dir: &Path, live_bundles: &[&str]) -> Result<String, String> {
+    let mut bundles = selected_bundles(profile_dir);
+    bundles.retain(|name| !live_bundles.contains(&name.as_str()));
+    bundles.sort();
+    let patch = profile_patch(profile_dir)?;
+    Ok(serde_json::json!({ "bundles": bundles, "patch": patch }).to_string())
+}
+
 fn selected_bundles(profile_dir: &Path) -> Vec<String> {
     let selected = profile_manifest(profile_dir)
         .pointer("/dsh/profile/bundles")

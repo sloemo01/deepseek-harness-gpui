@@ -303,6 +303,46 @@ fn inventory_rows(
     serde_json::from_value(rows).map_err(|error| format!("plugin inventory shape: {error}"))
 }
 
+/// Bundles whose server features read the profile on every call, so enabling
+/// or disabling them takes effect without a restart.
+const LIVE_BUNDLES: &[&str] = &[crate::speech::VOICE_INPUT_BUNDLE];
+
+/// Live profile reconcile for the web host. The host composes its services at
+/// startup; only the [`LIVE_BUNDLES`] re-read the profile per call. A change
+/// that touches anything else is reported as restart-required.
+struct StartupLiveProfile {
+    profile_dir: PathBuf,
+    baseline: String,
+}
+
+impl StartupLiveProfile {
+    fn new(profile_dir: &Path) -> Result<Self, String> {
+        Ok(Self {
+            profile_dir: profile_dir.to_owned(),
+            baseline: crate::plugin_inventory::restart_fingerprint(profile_dir, LIVE_BUNDLES)?,
+        })
+    }
+}
+
+#[async_trait::async_trait]
+impl dsh_boot_plugin_manager::units::u094b::manager::PluginHmrFacade for StartupLiveProfile {
+    async fn reconcile_profile(
+        &self,
+        _required: &[String],
+    ) -> Result<
+        (
+            Vec<String>,
+            Option<dsh_boot_plugin_manager::units::u094c::types::RestartReason>,
+        ),
+        String,
+    > {
+        let current = crate::plugin_inventory::restart_fingerprint(&self.profile_dir, LIVE_BUNDLES)?;
+        let restart = (current != self.baseline)
+            .then_some(dsh_boot_plugin_manager::units::u094c::types::RestartReason::HostModule);
+        Ok((Vec::new(), restart))
+    }
+}
+
 /// Compose the persistent plugin manager over the host state root.
 pub fn compose_plugin_management(state_root: &Path) -> Result<PluginManagement, String> {
     let profile_dir = state_root.join("profile");
@@ -313,7 +353,9 @@ pub fn compose_plugin_management(state_root: &Path) -> Result<PluginManagement, 
     config.official_catalog = catalog.entries();
     config.optional_bundles = catalog.optional_bundles();
     config.protected_plugins = catalog.protected_plugins();
-    let manager = Arc::new(PluginManager::new(config));
+    config.hmr = true;
+    let live = StartupLiveProfile::new(&profile_dir)?;
+    let manager = Arc::new(PluginManager::new(config).with_hmr(Arc::new(live)));
     // The dynamic picker entry ids are picker-independent in the inventory
     // projection; Native is only the canonical initial module spelling. Every
     // mutation invocation refreshes with the backend's actual picker kind.
@@ -564,6 +606,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn voice_bundle_toggles_apply_without_a_restart() {
+        let root = test_root();
+        let management = compose_plugin_management(&root).expect("compose");
+        let picker = DirectoryPickerInventoryKind::Native;
+        for enabled in [true, false] {
+            let result = management
+                .invoke(
+                    picker,
+                    "setBundleEnabled",
+                    json!({"name": crate::speech::VOICE_INPUT_BUNDLE, "enabled": enabled}),
+                )
+                .await
+                .expect("bundle change returns a ChangeResult");
+            assert_eq!(result["application"], json!("applied"), "{result}");
+            assert_eq!(
+                crate::plugin_inventory::bundle_enabled(
+                    &root.join("profile"),
+                    crate::speech::VOICE_INPUT_BUNDLE
+                ),
+                enabled
+            );
+        }
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[tokio::test]
     async fn set_plugin_enabled_round_trips_through_the_shared_inventory() {
         let root = test_root();
         let picker = DirectoryPickerInventoryKind::Native;
@@ -581,7 +649,7 @@ mod tests {
             .expect("disable returns a ChangeResult");
         assert_eq!(result["changed"], json!(true), "disable commits: {result}");
         assert_eq!(result["application"], json!("restart-required"));
-        assert_eq!(result["restartReason"], json!("no-hmr"));
+        assert_eq!(result["restartReason"], json!("host-module"));
         assert_eq!(result["stage"], json!("enable"));
         assert_eq!(result["target"], json!(entry_id));
         assert_eq!(result["enabled"], json!(false));

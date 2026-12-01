@@ -439,6 +439,14 @@ fn object_availability(value: Option<&Value>) -> bool {
     value.is_some_and(|value| value.as_object().is_some())
 }
 
+/// Live Host changes the shell reacts to.
+pub enum SurfaceEvent {
+    /// The voice-input bundle was enabled or disabled without a restart.
+    VoiceBundleApplied(bool),
+}
+
+impl gpui::EventEmitter<SurfaceEvent> for PluginManagerSurface {}
+
 pub struct PluginManagerSurface {
     voice_card: Option<Entity<super::voice_settings::VoiceSettingsCard>>,
     manager: Manager,
@@ -1921,9 +1929,20 @@ impl PluginManagerSurface {
                     "pluginManager/setBundleEnabled",
                     json!({ "name": package, "enabled": enabled }),
                 );
-                Self::settle(cx, call, wire::change, move |answer| {
-                    Event::Changed(ticket, answer)
-                });
+                cx.spawn(async move |this, cx| {
+                    let answer = Self::answer(call.await, wire::change);
+                    let applied = answer.as_ref().is_ok_and(|result| {
+                        result.application
+                            == dsh_client_ui_plugin_manager::units::u153b::protocol::Application::Applied
+                    });
+                    let _ = this.update(cx, |surface, cx| {
+                        if applied && package == super::voice_settings::BUNDLE {
+                            cx.emit(SurfaceEvent::VoiceBundleApplied(enabled));
+                        }
+                        surface.receive(Event::Changed(ticket, answer), cx)
+                    });
+                })
+                .detach();
             }
             Effect::SetRowEnabled {
                 ticket,

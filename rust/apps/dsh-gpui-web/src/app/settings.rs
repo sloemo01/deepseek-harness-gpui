@@ -698,7 +698,7 @@ impl Hero {
                     .cursor_pointer()
                     .text_size(px(14.0))
                     .line_height(px(22.0))
-                    .when(active, |row| row.bg(p.alias_interactive_bg_hover_solid))
+                    .when(active, |row| row.bg(p.alias_interactive_bg_active))
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                     .on_click(cx.listener(move |hero, _, window, cx| {
                         // The oracle's Plugins entry is a link to the Plugins page.
