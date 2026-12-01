@@ -253,6 +253,10 @@ impl Hero {
                         hero.sessions
                             .items
                             .extend(list.items.into_iter().take(MAX_SESSIONS));
+                        if super::fixture::requested() {
+                            let cwd = hero.workspaces.first().map(|workspace| workspace.path.clone());
+                            hero.sessions.items.push(super::fixture::session_summary(cwd));
+                        }
                     }
                     Err(error) => log::warn!("{error}"),
                 }
