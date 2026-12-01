@@ -771,13 +771,13 @@ fn card_head(
     let p = cx.theme().palette;
     let open_title = clickable(
         div()
+            .flex_none()
             .max_w_full()
             .text_size(px(style::cards::TITLE_FONT))
             .line_height(px(style::cards::TITLE_LINE))
             .font_weight(FontWeight::MEDIUM)
             .text_color(p.alias_label_primary)
             .whitespace_nowrap()
-            .text_ellipsis()
             .overflow_hidden()
             .child(title.to_owned()),
         ElementId::Name(SharedString::from(format!("{id_prefix}-open"))),
