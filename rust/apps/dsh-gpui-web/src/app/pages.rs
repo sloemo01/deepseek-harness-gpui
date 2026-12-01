@@ -287,21 +287,21 @@ impl Hero {
     }
 
     /// The wide sidebar's panel launchers and the More launcher.
-    pub(super) fn panel_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn panel_list(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .flex_col()
-            .gap(px(PANEL_ROW_GAP))
+            .gap(px(if wide { PANEL_ROW_GAP } else { sb::RAIL_GAP }))
             .children(
                 Panel::ALL
                     .into_iter()
                     .filter(|panel| self.pages.pinned(*panel))
-                    .map(|panel| self.panel_row(panel, cx).into_any_element()),
+                    .map(|panel| self.panel_row(panel, wide, cx).into_any_element()),
             )
-            .child(self.more_launcher(cx))
+            .child(self.more_launcher(wide, cx))
     }
 
-    fn panel_row(&self, panel: Panel, cx: &mut Context<Self>) -> impl IntoElement {
+    fn panel_row(&self, panel: Panel, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let active = self.pages.active == Some(panel);
         let group: SharedString = format!("panel-{}", panel.id()).into();
@@ -312,18 +312,25 @@ impl Hero {
             .flex()
             .items_center()
             .gap(px(sb::LABEL_GAP))
-            .h(px(PANEL_ROW_HEIGHT))
-            .pl(px(10.0))
-            .pr(px(if panel.fixed() { 10.0 } else { 38.0 }))
+            .when(wide, |row| {
+                row.h(px(PANEL_ROW_HEIGHT))
+                    .pl(px(10.0))
+                    .pr(px(if panel.fixed() { 10.0 } else { 38.0 }))
+            })
+            .when(!wide, |row| row.size(px(sb::RAIL_BUTTON)).justify_center())
             .rounded(px(radius::MD))
             .cursor_pointer()
             .line_height(px(22.0))
             .when(active, |row| row.bg(p.alias_interactive_bg_hover))
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .on_click(cx.listener(move |hero, _, window, cx| hero.open_panel(panel, window, cx)))
-            .child(icon(panel.glyph()).size(16.0).color(p.alias_label_primary))
-            .child(truncated(panel.label(cx)))
-            .when(!panel.fixed(), |row| {
+            .child(
+                icon(panel.glyph())
+                    .size(if wide { 16.0 } else { 18.0 })
+                    .color(p.alias_label_primary),
+            )
+            .when(wide, |row| row.child(truncated(panel.label(cx))))
+            .when(wide && !panel.fixed(), |row| {
                 row.child(
                     div()
                         .id(SharedString::from(format!("unpin-{}", panel.id())))

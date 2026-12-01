@@ -281,7 +281,11 @@ impl Hero {
     }
 
     pub(super) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.sessions.search.is_some() {
+        if !self.sessions.open {
+            self.toggle_sidebar(window, cx);
+        }
+        if let Some(search) = &self.sessions.search {
+            window.focus(&search.input.read(cx).focus_handle(cx));
             return;
         }
         let input = cx.new(|cx| ComposerInput::new(Draft::new(""), "", cx));

@@ -217,7 +217,7 @@ impl Hero {
                 div()
                     .mt(px(NAV_MARGIN_TOP))
                     .px(px(sb::PAINT_INSET))
-                    .child(self.panel_list(cx)),
+                    .child(self.panel_list(true, cx)),
             )
             .child(self.workspace_section(cx))
             .child(self.sidebar_footer(cx))
@@ -285,7 +285,39 @@ impl Hero {
                             .color(p.alias_label_primary),
                     ),
             )
-            .child(div().flex_1())
+            .child(
+                div()
+                    .id("rail-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .relative()
+                            .left(px(offset))
+                            .flex()
+                            .flex_col()
+                            .gap(px(sb::RAIL_GAP))
+                            .child(self.panel_list(false, cx))
+                            .child(
+                                icon_button("add-workspace", "project-add-outline", 18.0, cx)
+                                    .size(px(sb::RAIL_BUTTON))
+                                    .rounded(px(radius::MD))
+                                    .on_click(cx.listener(|hero, _, window, cx| {
+                                        hero.open_add_workspace(window, cx)
+                                    })),
+                            )
+                            .child(
+                                icon_button("search-sessions", "search-outline", 18.0, cx)
+                                    .size(px(sb::RAIL_BUTTON))
+                                    .rounded(px(radius::MD))
+                                    .on_click(cx.listener(|hero, _, window, cx| {
+                                        hero.open_search(window, cx)
+                                    })),
+                            ),
+                    ),
+            )
             .child(self.account_launcher(false, cx))
     }
 
