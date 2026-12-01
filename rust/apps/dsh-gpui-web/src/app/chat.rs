@@ -150,7 +150,7 @@ pub(super) enum ChatLine {
     Actions {
         key: String,
         /// Reply rows whose text Copy joins when clicked.
-        reply_keys: Vec<String>,
+        copy_text: SharedString,
         total_tokens: u64,
         time: Option<i64>,
         seq: Option<i64>,
@@ -361,7 +361,6 @@ pub(super) fn derive_lines(
                 matches!(activity.outcome(turn), Some(activity::TurnOutcome::Error { .. }))
             });
         let mut interleaved = false;
-        let mut reply_keys = Vec::new();
         if let Some(duration_ms) = stats
             .and_then(|stats| stats.duration_ms)
             .or(failed_turn.then_some(0))
@@ -444,7 +443,6 @@ pub(super) fn derive_lines(
                     } else if let Some(reply) = reply {
                         flush(&mut members, &mut lines);
                         if let TranscriptRowContent::Raw(text) = &reply.content {
-                            reply_keys.push(reply.key.clone());
                             lines.push(ChatLine::Assistant {
                                 key: reply.key.clone(),
                                 text: shared(&reply.key, text),
@@ -482,7 +480,6 @@ pub(super) fn derive_lines(
             .unwrap_or_default();
         for reply in shown_replies.iter().filter(|_| !interleaved) {
             if let TranscriptRowContent::Raw(text) = &reply.content {
-                reply_keys.push(reply.key.clone());
                 lines.push(ChatLine::Assistant {
                     key: reply.key.clone(),
                     text: shared(&reply.key, text),
@@ -543,9 +540,21 @@ pub(super) fn derive_lines(
                 views,
             });
         }
-        if let Some(end) = group.end
-            && stats.is_some_and(|stats| stats.duration_ms.is_some())
+        if let Some(finished) = group.finished.or(group.end.filter(|_| {
+            stats.is_some_and(|stats| stats.duration_ms.is_some())
+        }))
+            && let Some((closing, text)) = group.replies.iter().rev().find_map(|reply| {
+                let text = reply.content.raw_text().filter(|text| !text.trim().is_empty())?;
+                (!reply.streaming && reply.seq.is_some()).then_some((*reply, text))
+            })
         {
+            let closing_seq = closing.seq.unwrap_or_default();
+            let branch_unavailable = group.replies.iter().any(|reply| reply.seq > closing.seq)
+                || steps.iter().any(|step| {
+                    (step.seq, step.rank) > (closing_seq, 1)
+                        && (step.notice.is_none()
+                            || matches!(step.notice, Some(activity::Notice::Retry { .. })))
+                });
             let usage = group
                 .turn
                 .and_then(|turn| activity.usage(turn))
@@ -553,14 +562,14 @@ pub(super) fn derive_lines(
             let total = usage.map_or(0, |usage| usage.total);
             crate::diagnostics::set_turn_usage_tokens(total);
             lines.push(ChatLine::Actions {
-                key: format!("{}:actions", end.key),
-                reply_keys,
+                key: format!("{}:actions", closing.key),
+                copy_text: shared(&closing.key, text),
                 total_tokens: total,
-                time: end.time,
-                seq: group.finished.and_then(|finished| finished.seq),
-                feedback: feedback.get(&end.key).copied(),
+                time: finished.time,
+                seq: group.finished.and_then(|end| end.seq).filter(|_| !branch_unavailable),
+                feedback: feedback.get(&closing.key).copied(),
                 usage: usage.cloned(),
-                usage_open: expanded.contains(&format!("{}:usage", end.key)),
+                usage_open: expanded.contains(&format!("{}:usage", closing.key)),
                 hover_only: footer_hover_only,
             });
         }
@@ -1910,7 +1919,7 @@ pub(super) fn render_line(
         ),
         ChatLine::Actions {
             key,
-            reply_keys,
+            copy_text,
             total_tokens,
             time,
             seq,
@@ -1922,8 +1931,7 @@ pub(super) fn render_line(
             let usage_key = format!("{}:usage", key.trim_end_matches(":actions"));
             let usage_hero = hero.clone();
             let panel_hero = hero.clone();
-            let reply_keys = reply_keys.clone();
-            let copy_hero = hero.clone();
+            let copy_text = copy_text.clone();
             let like_key = key.trim_end_matches(":actions").to_owned();
             let dislike_key = like_key.clone();
             let like_hero = hero.clone();
@@ -1964,14 +1972,16 @@ pub(super) fn render_line(
                         tertiary,
                         hover,
                     )
+                    .relative()
+                    .child(
+                        gpui::canvas(|_, _, _| (), |bounds, (), _, _| {
+                            crate::diagnostics::set_footer_copy_bounds(bounds);
+                        })
+                        .absolute()
+                        .inset_0(),
+                    )
                     .on_click(move |_, _, cx| {
-                        let Some(text) = copy_hero
-                            .read_with(cx, |hero, _| hero.reply_text(&reply_keys))
-                            .ok()
-                        else {
-                            return;
-                        };
-                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_text.to_string()));
                     }),
                 )
                 .child(

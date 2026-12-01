@@ -45,6 +45,7 @@ thread_local! {
     static SESSION_PANEL_TOGGLE_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static HEADER_MENU_TRIGGER_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
     static HEADER_MENU_FRAME: Cell<(&'static str, f32)> = const { Cell::new(("closed", 0.0)) };
+    static FOOTER_COPY_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static ENVIRONMENT_OVERLAY_OPACITY: Cell<f32> = const { Cell::new(0.0) };
     static SIDEBAR_SLIDE: Cell<(f32, bool, f32)> = const { Cell::new((0.0, true, 1.0)) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
@@ -287,6 +288,10 @@ pub(crate) fn set_header_menu_frame(phase: &'static str, opacity: f32) {
     HEADER_MENU_FRAME.set((phase, opacity));
 }
 
+pub(crate) fn set_footer_copy_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    FOOTER_COPY_BOUNDS.set(Some(bounds));
+}
+
 pub(crate) fn session_panel_toggle_contains(point: &gpui::Point<gpui::Pixels>) -> bool {
     SESSION_PANEL_TOGGLE_BOUNDS
         .get()
@@ -366,7 +371,7 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"changesCardCenter\":{},\"branchButton\":{},\"headerMenuTriggers\":{},\"headerMenuFrame\":{}",
+        ",\"changesCardCenter\":{},\"branchButton\":{},\"headerMenuTriggers\":{},\"headerMenuFrame\":{},\"footerCopyCenter\":{}",
         serde_json::json!(center(CHANGES_CARD_BOUNDS.get())),
         serde_json::json!(
             BRANCH_BUTTON_BOUNDS
@@ -375,6 +380,7 @@ pub(crate) fn report() -> String {
         ),
         serde_json::json!(HEADER_MENU_TRIGGER_BOUNDS.get().map(center)),
         serde_json::json!(HEADER_MENU_FRAME.get()),
+        serde_json::json!(center(FOOTER_COPY_BOUNDS.get())),
     )
     .expect("writing to a String cannot fail");
     write!(

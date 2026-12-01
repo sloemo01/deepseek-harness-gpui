@@ -914,20 +914,6 @@ impl Hero {
         .detach();
     }
 
-    /// Joined reply text for the turn action row's Copy.
-    pub(super) fn reply_text(&self, keys: &[String]) -> String {
-        self.turn
-            .lines
-            .borrow()
-            .iter()
-            .filter_map(|line| match line {
-                ChatLine::Assistant { key, text, .. } if keys.contains(key) => Some(text.as_ref()),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-            .join("\n\n")
-    }
-
     pub(super) fn session_title(&self, cx: &App) -> SharedString {
         self.turn
             .session

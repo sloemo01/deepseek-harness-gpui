@@ -1401,7 +1401,11 @@ smoke: try {
       await page.mouse.wheel(0, 100000);
       await settle();
     }
-    const [seq, center] = (await report()).branchButton;
+    const { branchButton: [seq, center], footerCopyCenter } = await report();
+    assert.ok(footerCopyCenter);
+    await page.mouse.click(...footerCopyCenter);
+    await waitFor(async expected => (await navigator.clipboard.readText()) === expected, successText);
+    console.log("Footer copy writes the closing reply");
     assert.equal(seq, end.seq);
     const fork = page.waitForRequest(r => new URL(r.url()).pathname === "/api/session/fork");
     await page.mouse.click(...center);
