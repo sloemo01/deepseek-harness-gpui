@@ -104,14 +104,16 @@ async function stop(child) {
 
 try {
   const question = args.question === "true";
+  const approval = args.approval === "true";
   const todos = args.todos === "true" ? [
     { content: "Read the code", status: "in_progress" },
     { content: "Check the tests", status: "pending" },
     { content: "Write the report", status: "completed" },
   ] : null;
-  assert.ok(!(question && todos), "--question and --todos use separate model fixtures");
+  assert.ok([question, approval, Boolean(todos)].filter(Boolean).length <= 1,
+    "--question, --approval, and --todos use separate model fixtures");
   const mock = launch(args.mock ?? "target/debug/dsh-gpui-web-llm-mock", [
-    "--port", "0", "--sequence", question || todos ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
+    "--port", "0", "--sequence", question || approval || todos ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
     ...(question ? [
       "--tool-name", "ask_user_question",
       "--tool-arguments", JSON.stringify({ questions: [{
@@ -119,6 +121,12 @@ try {
       }] }),
     ] : []),
     ...(todos ? ["--tool-name", "todo_write", "--tool-arguments", JSON.stringify({ todos })] : []),
+    ...(approval ? ["--tool-name", "bash", "--tool-arguments", JSON.stringify({
+      command: "printf 'approval fixture\\n'",
+      description: "Print fixture text",
+      sandbox_permissions: "danger-full-access",
+      justification: "Test the approval card.",
+    })] : []),
     "--api-key", key, "--chunk-size", "96", "--chunk-delay-ms", "35",
     "--success-text", successText,
   ]);
@@ -266,6 +274,14 @@ try {
     else assert.ok(workspaceIds.includes(workspaceId), `unexpected workspace ${workspaceId}`);
   }
   assert.equal((await prompt).postDataJSON().payload.args.request.content[0].text, expectedPrompt);
+  if (approval) {
+    await waitFor(() => JSON.parse(window.dshGpui.report()).pendingApprovals === 1);
+    await shot("approval");
+    const answer = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/$events/result");
+    await page.keyboard.press("Escape");
+    assert.ok((await answer).ok());
+    await waitFor(() => JSON.parse(window.dshGpui.report()).pendingApprovals === 0);
+  }
   if (question) {
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 1);
     await shot("question");

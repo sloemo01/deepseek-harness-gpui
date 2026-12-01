@@ -227,21 +227,14 @@ impl Hero {
         let reject = button(
             "approval-reject",
             cx.t("approval", "reject"),
-            ButtonVariant::Outline,
+            ButtonVariant::DangerOutline,
             answered,
             cx,
         )
         .when(!answered, |button| {
-            button
-                .hover(move |style| {
-                    style
-                        .bg(p.alias_interactive_bg_hover_danger)
-                        .text_color(p.alias_state_error_primary)
-                        .border_color(gpui::transparent_black())
-                })
-                .on_click(cx.listener(move |hero, _, window, cx| {
-                    hero.answer_approval(reject_id.clone(), ApprovalDecision::Rejected, window, cx)
-                }))
+            button.on_click(cx.listener(move |hero, _, window, cx| {
+                hero.answer_approval(reject_id.clone(), ApprovalDecision::Rejected, window, cx)
+            }))
         });
         let allow = button(
             "approval-allow",
