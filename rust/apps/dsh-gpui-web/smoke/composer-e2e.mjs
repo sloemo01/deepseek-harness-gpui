@@ -318,15 +318,38 @@ smoke: try {
     const { result: change } = await (await applied).json();
     assert.ok(change.ok, JSON.stringify(change.error));
     await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSetupDetailsCenter !== null);
+    await shot("voice-setup");
+    const detailTarget = (await report()).voiceSetupDetailsCenter;
+    const openedAt = Date.now();
+    const detailRequests = [];
+    const markDetail = request => {
+      const path = new URL(request.url()).pathname;
+      if (path === "/api/pluginManager/readBundleDetail" || path === "/api/plugin-manager/detail-file") {
+        detailRequests.push([path, Date.now() - openedAt]);
+      }
+    };
+    page.on("request", markDetail);
+    let assetResponse;
     const preview = page.waitForResponse(response =>
-      new URL(response.url()).pathname === "/api/plugin-manager/detail-file", { timeout: 60_000 });
+      new URL(response.url()).pathname === "/api/plugin-manager/detail-file", { timeout: 18_000 })
+      .then(response => {
+        assetResponse = [response.status(), Date.now() - openedAt];
+        return response;
+      });
     const raster = page.waitForEvent("console", {
       predicate: message => /plugin preview raster: [1-9]\d* bytes/.test(message.text()),
-      timeout: 60_000,
-    });
-    await shot("voice-setup");
-    await page.mouse.click(...(await report()).voiceSetupDetailsCenter);
-    const [response] = await Promise.all([preview, raster]);
+      timeout: 18_000,
+    }).then(message => ({
+      rasterMs: Date.now() - openedAt,
+      rasterBytes: Number(message.text().match(/plugin preview raster: (\d+) bytes/)[1]),
+    }));
+    const [response, rasterTiming] = await Promise.all([preview, raster, page.mouse.click(...detailTarget)])
+      .catch(async error => {
+        console.error(JSON.stringify({ detailRequests, assetResponse, pages: await page.evaluate(() => JSON.parse(window.dshGpui.pages())) }));
+        await shot("voice-preview-timeout");
+        throw error;
+      })
+      .finally(() => page.off("request", markDetail));
     assert.ok(response.ok());
     assert.match(response.headers()["content-type"], /^image\/svg\+xml/);
     const bytes = (await response.body()).length;
@@ -357,7 +380,10 @@ smoke: try {
     assert.ok((await configured.json()).result.ok, "the host accepted the selected recognition language");
     assert.deepEqual(errors, []);
     const { linearMemoryBytes, gpuPathTargetBytes } = await report();
-    console.log(JSON.stringify({ voiceDetail, colorScheme, bytes, linearMemoryBytes, gpuPathTargetBytes }));
+    const { startTime, responseEnd, requestStart } = response.request().timing();
+    console.log(JSON.stringify({ voiceDetail, colorScheme, bytes,
+      requestDelayMs: Math.round(startTime - openedAt), routeMs: Math.round(responseEnd - requestStart),
+      ...rasterTiming, linearMemoryBytes, gpuPathTargetBytes }));
   } else if (defaultWorkspace) {
     const response = await initialized;
     const { result } = await response.json();
