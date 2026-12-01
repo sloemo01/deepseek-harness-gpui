@@ -539,20 +539,14 @@ pub(super) fn derive_lines(
                 views,
             });
         }
-        if let (Some(end), Some(stats)) = (group.end, stats)
-            && stats.duration_ms.is_some()
+        if let Some(end) = group.end
+            && stats.is_some_and(|stats| stats.duration_ms.is_some())
         {
-            let usage = group.turn.and_then(|turn| activity.usage(turn));
-            let total = usage.map_or_else(
-                || {
-                    if stats.total_tokens > 0 {
-                        stats.total_tokens
-                    } else {
-                        stats.input_tokens + stats.output_tokens
-                    }
-                },
-                |usage| usage.total,
-            );
+            let usage = group
+                .turn
+                .and_then(|turn| activity.usage(turn))
+                .filter(|_| !prefs.compact_usage);
+            let total = usage.map_or(0, |usage| usage.total);
             crate::diagnostics::set_turn_usage_tokens(total);
             lines.push(ChatLine::Actions {
                 key: format!("{}:actions", end.key),
@@ -2000,7 +1994,7 @@ pub(super) fn render_line(
                         });
                     }),
                 )
-                .child(
+                .children(turn_usage.as_ref().map(|_| {
                     div()
                         .relative()
                         .ml(px(8.0))
@@ -2056,8 +2050,8 @@ pub(super) fn render_line(
                                         ),
                                 )
                             },
-                        ),
-                )
+                        )
+                }))
                 .when_some(clock(*time), |row, time| {
                     row.child(
                         div()
