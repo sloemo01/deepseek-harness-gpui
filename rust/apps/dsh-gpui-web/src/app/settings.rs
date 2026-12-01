@@ -475,6 +475,7 @@ impl Hero {
 
     fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings.open = false;
+        self.settings.remote.stop_pairing_poll();
         self.settings.menu = None;
         crate::diagnostics::set_settings_open(false);
         self.settings.opener.focus(window);
@@ -707,12 +708,16 @@ impl Hero {
                             hero.open_panel(super::pages::Panel::Plugins, window, cx);
                             return;
                         }
+                        let changed = hero.settings.section != section;
+                        if changed {
+                            hero.settings.remote.stop_pairing_poll();
+                        }
                         hero.settings.section = section;
                         hero.settings.menu = None;
                         if section == Section::Models {
                             hero.load_providers(window, cx);
                         }
-                        if section == Section::RemoteConnection {
+                        if changed && section == Section::RemoteConnection {
                             hero.load_remote(window, cx);
                         }
                         cx.notify();
@@ -724,6 +729,12 @@ impl Hero {
                     )
                     .child(section.label(cx))
             }))
+    }
+
+    pub(super) fn refresh_selected_remote_settings(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.settings.section == Section::RemoteConnection {
+            self.load_remote(window, cx);
+        }
     }
 
     /// Oracle Models rows: DeepSeek API plus user-declared providers, each

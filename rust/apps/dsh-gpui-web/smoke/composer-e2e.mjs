@@ -450,6 +450,60 @@ try {
     await page.keyboard.press("Escape");
     await waitFor(() => !JSON.parse(window.dshGpui.report()).settingsOpen);
   }
+  let pairingSample;
+  if (args.pairing === "true") {
+    const pending = () => page.waitForResponse(r => new URL(r.url()).pathname === "/api/remoteConnection/pairingRequests");
+    await page.mouse.click(SETTINGS.x, SETTINGS.y);
+    await settle();
+    await page.mouse.click(SETTINGS_ITEM.x, SETTINGS_ITEM.y);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).settingsOpen);
+    await settle();
+    const initial = pending();
+    await page.mouse.click(310, 283);
+    const initialValue = (await (await initial).json()).result.value;
+    assert.deepEqual(initialValue.requests, []);
+
+    const applicant = await browser.newContext();
+    const applicantRequest = async (operation, data) => {
+      const response = await applicant.request.post(new URL(`/pairing/${operation}`, url).href, {
+        data,
+        headers: { origin: url.origin },
+      });
+      try {
+        assert.ok(response.ok(), `Pairing ${operation}: HTTP ${response.status()}`);
+        return await response.json();
+      } finally {
+        await response.dispose();
+      }
+    };
+    try {
+      const credentials = { id: randomUUID(), secret: randomUUID().replaceAll("-", "") + "keyless1234" };
+      const updated = pending();
+      await applicantRequest("request", credentials);
+      const updatedValue = (await (await updated).json()).result.value;
+      assert.deepEqual(updatedValue.requests.map(row => row.id), [credentials.id]);
+      await settle();
+      if (args["debug-shots"]) {
+        await page.screenshot({
+          path: join(args["debug-shots"], "pairing-owner-pending.png"),
+          clip: { x: 461, y: 303, width: 570, height: 245 },
+        });
+      }
+      pairingSample = await report();
+      const decided = page.waitForResponse(r => new URL(r.url()).pathname === "/api/remoteConnection/decidePairing");
+      const reconciled = pending();
+      await page.mouse.click(970, 488);
+      const decision = await decided;
+      assert.deepEqual(decision.request().postDataJSON().payload.args, { id: credentials.id, decision: "deny" });
+      assert.equal((await decision.json()).result.value, "denied");
+      assert.deepEqual((await (await reconciled).json()).result.value.requests, []);
+      assert.equal((await applicantRequest("status", credentials)).status, "denied");
+    } finally {
+      await applicant.close();
+    }
+    await page.keyboard.press("Escape");
+    await waitFor(() => !JSON.parse(window.dshGpui.report()).settingsOpen);
+  }
   let pagesSample;
   if (args.pages === "true") {
     // Plugins lists the installed inventory and Automation tasks reads the
@@ -555,6 +609,7 @@ try {
     filesSample,
     previewSample,
     settingsSample,
+    pairingSample,
     pagesSample,
     repeatedTurns: samples.map((sample, index) => ({
       turn: index + 1,

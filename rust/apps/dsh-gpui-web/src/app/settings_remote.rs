@@ -2,10 +2,12 @@
 //! link with Copy link, and the pending pairing requests
 //! (`remoteConnection/status`, `loginUrl`, `pairingRequests`).
 
+use std::time::Duration;
+
 use dsh_ui_prelude::{ActiveTheme, Localize};
 use gpui::{
-    ClipboardItem, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
-    div, prelude::*, px,
+    ClipboardItem, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Task,
+    Window, div, prelude::*, px,
 };
 use serde_json::{Value, json};
 
@@ -13,8 +15,8 @@ use super::{
     Hero,
     cards::{ButtonVariant, button_frame},
 };
-use dsh_ui_prelude::metrics::radius;
 use crate::transport;
+use dsh_ui_prelude::metrics::radius;
 
 /// One pending pairing request row.
 struct Pairing {
@@ -33,15 +35,24 @@ pub(super) struct Remote {
     copied: bool,
     pairing: Option<Vec<Pairing>>,
     pairing_failed: bool,
+    pairing_poll: Option<Task<()>>,
     /// A `decidePairing` call is in flight; both buttons disable.
     deciding: bool,
     failed: bool,
 }
 
+impl Remote {
+    pub(super) fn stop_pairing_poll(&mut self) {
+        self.pairing_poll = None;
+        self.pairing = None;
+        self.pairing_failed = false;
+    }
+}
+
 impl Hero {
     pub(super) fn load_remote(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.start_pairing_poll(window, cx);
         self.settings.remote.failed = false;
-        self.settings.remote.pairing_failed = false;
         cx.spawn_in(window, async move |owner, cx| {
             let status =
                 transport::unary::<Value>("remoteConnection/status", json!({"id": null})).await;
@@ -77,49 +88,72 @@ impl Hero {
                     cx.notify();
                 });
             }
-            let pairing =
-                transport::unary::<Value>("remoteConnection/pairingRequests", json!({})).await;
-            let _ = owner.update_in(cx, |hero, _, cx| {
-                let remote = &mut hero.settings.remote;
-                match pairing {
-                    Ok(value) => {
-                        remote.pairing = Some(
-                            value
-                                .get("requests")
-                                .and_then(Value::as_array)
-                                .map(|rows| {
-                                    rows.iter()
-                                        .map(|row| Pairing {
-                                            id: row
-                                                .get("id")
-                                                .and_then(Value::as_str)
-                                                .unwrap_or_default()
-                                                .to_owned(),
-                                            code: row
-                                                .get("code")
-                                                .and_then(Value::as_str)
-                                                .unwrap_or_default()
-                                                .to_owned(),
-                                            source_ip: row
-                                                .get("sourceIp")
-                                                .and_then(Value::as_str)
-                                                .unwrap_or_default()
-                                                .to_owned(),
-                                        })
-                                        .collect()
-                                })
-                                .unwrap_or_default(),
-                        );
-                    }
-                    Err(error) => {
-                        log::warn!("{error}");
-                        remote.pairing_failed = true;
-                    }
-                }
-                cx.notify();
-            });
         })
         .detach();
+    }
+
+    fn start_pairing_poll(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.settings.remote.pairing_failed = false;
+        self.settings.remote.pairing_poll = Some(cx.spawn_in(window, async move |owner, cx| {
+            loop {
+                let pairing =
+                    transport::unary::<Value>("remoteConnection/pairingRequests", json!({})).await;
+                let delay = pairing
+                    .as_ref()
+                    .ok()
+                    .and_then(|value| value.get("pollIntervalMs"))
+                    .and_then(Value::as_u64)
+                    .filter(|ms| *ms > 0);
+                if owner
+                    .update_in(cx, |hero, _, cx| {
+                        let remote = &mut hero.settings.remote;
+                        match pairing {
+                            Ok(value) => {
+                                remote.pairing = Some(
+                                    value
+                                        .get("requests")
+                                        .and_then(Value::as_array)
+                                        .map(|rows| {
+                                            rows.iter()
+                                                .map(|row| Pairing {
+                                                    id: row
+                                                        .get("id")
+                                                        .and_then(Value::as_str)
+                                                        .unwrap_or_default()
+                                                        .to_owned(),
+                                                    code: row
+                                                        .get("code")
+                                                        .and_then(Value::as_str)
+                                                        .unwrap_or_default()
+                                                        .to_owned(),
+                                                    source_ip: row
+                                                        .get("sourceIp")
+                                                        .and_then(Value::as_str)
+                                                        .unwrap_or_default()
+                                                        .to_owned(),
+                                                })
+                                                .collect()
+                                        })
+                                        .unwrap_or_default(),
+                                );
+                            }
+                            Err(error) => {
+                                log::warn!("{error}");
+                                remote.pairing_failed = true;
+                            }
+                        }
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+                let Some(delay) = delay else { break };
+                cx.background_executor()
+                    .timer(Duration::from_millis(delay))
+                    .await;
+            }
+        }));
     }
 
     /// `remoteConnection/decidePairing`: commit the owner's decision, announce
@@ -153,13 +187,18 @@ impl Hero {
             let _ = owner.update_in(cx, |hero, window, cx| {
                 hero.settings.remote.deciding = false;
                 let text = cx.t("remoteConnection", &format!("pairing.{notice}"));
-                if notice == "approved" {
+                if notice != "failed" {
+                    if let Some(rows) = &mut hero.settings.remote.pairing {
+                        rows.retain(|row| row.id != id);
+                    }
+                    if hero.settings.remote.pairing_poll.is_some() {
+                        hero.start_pairing_poll(window, cx);
+                    }
+                }
+                if matches!(notice.as_str(), "approved" | "denied") {
                     hero.show_success_toast(text, window, cx);
                 } else {
                     hero.show_toast(text, window, cx);
-                }
-                if notice != "failed" {
-                    hero.load_remote(window, cx);
                 }
                 cx.notify();
             });
@@ -261,11 +300,11 @@ impl Hero {
                 )
                 .children(remote.pairing.iter().flatten().enumerate().map(
                     |(index, request)| {
-                        let code = if request.code.len() > 4 {
-                            format!("{} {}", &request.code[..4], &request.code[4..])
-                        } else {
-                            request.code.clone()
-                        };
+                        let mut code: Vec<_> =
+                            request.code.chars().map(|digit| digit.to_string()).collect();
+                        if code.len() > 4 {
+                            code.insert(4, "\u{00a0}".into());
+                        }
                         let deciding = remote.deciding;
                         let action = |slot: &'static str,
                                       variant: ButtonVariant,
@@ -320,12 +359,15 @@ impl Hero {
                                             )
                                             .child(
                                                 div()
+                                                    .flex()
+                                                    .gap(px(2.0))
+                                                    .pr(px(2.0))
                                                     .font_family(
                                                         cx.theme().typography.code_family.clone(),
                                                     )
                                                     .text_size(px(16.0))
                                                     .line_height(px(24.0))
-                                                    .child(code),
+                                                    .children(code),
                                             ),
                                     )
                                     .child(

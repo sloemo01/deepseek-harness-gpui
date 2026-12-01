@@ -52,6 +52,7 @@ impl Hero {
         crate::diagnostics::set_settings_open(true);
         self.settings.focus.focus(window);
         self.load_settings(window, cx);
+        self.refresh_selected_remote_settings(window, cx);
         cx.notify();
     }
 
