@@ -149,6 +149,7 @@ pub(super) struct PendingQuestion {
     drafts: Vec<QuestionDraftAnswer>,
     index: usize,
     minimized: bool,
+    review_opened: bool,
     busy: Option<Busy>,
     feedback: Option<Feedback>,
     /// Free-text answer field for the shown question.
@@ -207,9 +208,10 @@ impl Hero {
                 cx,
             );
         });
-        self.questions
-            .pending
-            .retain(|row| row.event_id != event_id);
+        let review_opened = self
+            .question_mut(&event_id)
+            .is_some_and(|row| row.review_opened);
+        self.questions.cancel(&event_id);
         if self.questions.pending.len() >= MAX_PENDING_INTERACTIONS {
             self.questions.pending.remove(0);
         }
@@ -221,6 +223,7 @@ impl Hero {
             questions,
             index: 0,
             minimized: false,
+            review_opened,
             busy: None,
             feedback: None,
             input,
@@ -234,6 +237,31 @@ impl Hero {
             .pending
             .iter_mut()
             .find(|row| row.event_id == event_id)
+    }
+
+    pub(super) fn open_pending_plan_review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pages.active.is_some() || self.approval_pending() {
+            return;
+        }
+        let Some(session) = self.turn.session.as_deref() else {
+            return;
+        };
+        let Some(row) = self
+            .questions
+            .pending
+            .iter_mut()
+            .rev()
+            .find(|row| row.agent_id == session)
+        else {
+            return;
+        };
+        if let Some(review) = &row.review
+            && !row.review_opened
+        {
+            row.review_opened = true;
+            let plan = review.plan.clone().into();
+            self.open_plan_tab(plan, window, cx);
+        }
     }
 
     fn question_input(
@@ -932,7 +960,23 @@ impl Hero {
                         "plan-review-dot",
                         cx,
                     ))
-                    .child(cx.t(NS, "plan.header")),
+                    .child(cx.t(NS, "plan.header"))
+                    .child(
+                        div()
+                            .id("plan-view-full")
+                            .ml_auto()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .text_color(p.alias_label_secondary)
+                            .hover(move |link| link.text_color(p.alias_label_primary))
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |hero, _, window, cx| {
+                                hero.open_plan_tab(full_plan.clone(), window, cx);
+                            }))
+                            .child(cx.t("plan", "preview.full"))
+                            .child(icon("chevron-right-outline").size(14.0)),
+                    ),
             )
             .child(
                 div()
@@ -958,24 +1002,7 @@ impl Hero {
                                 .line_clamp(2)
                                 .child(description),
                         )
-                    })
-                    .child(
-                        div()
-                            .id("plan-view-full")
-                            .flex()
-                            .items_center()
-                            .gap(px(2.0))
-                            .mt(px(8.0))
-                            .text_size(px(12.0))
-                            .line_height(px(18.0))
-                            .text_color(p.alias_label_secondary)
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |hero, _, window, cx| {
-                                hero.open_plan_tab(full_plan.clone(), window, cx);
-                            }))
-                            .child(cx.t("plan", "preview.full"))
-                            .child(icon("chevron-right-outline").size(14.0)),
-                    ),
+                    }),
             )
             .child(
                 div()

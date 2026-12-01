@@ -779,6 +779,7 @@ impl Render for Hero {
                 .into_any_element();
         }
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
+        self.open_pending_plan_review(window, cx);
         let body = if let Some(page) = self.panel_body(cx) {
             page
         } else if self.turn.has_rows() {
