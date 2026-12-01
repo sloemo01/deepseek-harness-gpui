@@ -658,6 +658,40 @@ try {
     await page.keyboard.press(`${primary}+Alt+w`);
     await waitFor(() => !JSON.parse(window.dshGpui.report()).settingsOpen);
   }
+  if (args["sidebar-motion"] === "true") {
+    const start = Date.now();
+    await page.clock.install({ time: start });
+    await page.clock.pauseAt(start + 1000);
+    const sampleAt = async ms => {
+      await page.clock.runFor(ms);
+      return report();
+    };
+    const toggle = () => page.keyboard.press(`${primary}+Alt+b`);
+    const expandedWidth = (await report()).sidebarWidth;
+    await toggle();
+    const closingWide = await sampleAt(80);
+    const openingRail = await sampleAt(150);
+    const collapsed = await sampleAt(120);
+    const fades = (frame, wide) => frame.sidebarWide === wide
+      && frame.sidebarOpacity > 0 && frame.sidebarOpacity < 1;
+    const slides = frame => frame.sidebarWidth > collapsed.sidebarWidth
+      && frame.sidebarWidth < expandedWidth;
+    assert.equal(collapsed.sidebarWide, false);
+    assert.equal(collapsed.sidebarOpacity, 1);
+    assert.equal(slides(closingWide), !reducedMotion);
+    assert.equal(fades(closingWide, true), !reducedMotion, "wide content fades out while still mounted");
+    assert.equal(fades(openingRail, false), !reducedMotion, "rail fades in as the sidebar finishes collapsing");
+    await shot(`sidebar-rail-${colorScheme}`);
+    await toggle();
+    const expanding = await sampleAt(80);
+    const expanded = await sampleAt(270);
+    assert.equal(expanded.sidebarWide, true);
+    assert.equal(expanded.sidebarWidth, expandedWidth);
+    assert.equal(slides(expanding), !reducedMotion);
+    assert.equal(fades(expanding, true), !reducedMotion, "wide content fades back in");
+    await page.clock.resume();
+    await shot(`sidebar-wide-${colorScheme}`);
+  }
   let pairingSample;
   if (args.pairing === "true") {
     const pending = () => page.waitForResponse(r => new URL(r.url()).pathname === "/api/remoteConnection/pairingRequests");

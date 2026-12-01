@@ -185,7 +185,7 @@ struct Hero {
     model_providers: std::collections::HashSet<String>,
     model_catalog: Rc<std::cell::RefCell<Vec<chat::ModelOption>>>,
     model_menu: bool,
-    sidebar_generation: u64,
+    sidebar_slide: Option<shell::SidebarSlide>,
     text_fixture: bool,
     host_error: Option<SharedString>,
     link: connection::Link,
@@ -387,7 +387,7 @@ impl Hero {
             model_providers: std::collections::HashSet::new(),
             model_catalog: Rc::default(),
             model_menu: false,
-            sidebar_generation: 0,
+            sidebar_slide: None,
             text_fixture: web_sys::window()
                 .and_then(|window| window.location().search().ok())
                 .is_some_and(|search| search == "?gpui-text-test"),
@@ -780,6 +780,7 @@ impl Render for Hero {
         }
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
         self.open_pending_plan_review(window, cx);
+        let left = self.left_sidebar(window, cx);
         let right = self.right_sidebar(window, cx);
         let body = if let Some(page) = self.panel_body(cx) {
             page
@@ -793,7 +794,7 @@ impl Render for Hero {
             .relative()
             .flex()
             .size_full()
-            .child(self.left_sidebar(cx))
+            .child(left)
             .child(main)
             .children(right)
             .children(self.session_menu(cx))
