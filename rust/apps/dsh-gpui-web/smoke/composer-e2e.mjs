@@ -302,6 +302,14 @@ smoke: try {
       return tracks.length;
     });
     assert.equal(audioTracks, 1, "the app document can open the browser's fixture microphone");
+    if (args["voice-missing-device"] === "true") {
+      await page.evaluate(() => {
+        navigator.mediaDevices.enumerateDevices = async () => [];
+        navigator.mediaDevices.getUserMedia = async () => {
+          throw new DOMException("Fixture microphone unavailable", "NotFoundError");
+        };
+      });
+    }
     await page.mouse.click(...(await report()).pluginsLauncherCenter);
     await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSwitchCenter !== null);
     const applied = page.waitForResponse(response =>
@@ -325,7 +333,15 @@ smoke: try {
     assert.ok(bytes > 0);
     await waitFor(() => JSON.parse(window.dshGpui.pages()).activePanel === "plugins");
     await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSettingsCenters.every(Boolean));
+    if (args["voice-missing-device"] === "true") {
+      await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSettingsValues[0].includes(" — "));
+    }
     await settle();
+    const [microphoneLabel, providerLabel] = (await report()).voiceSettingsValues;
+    assert.equal(providerLabel, "SenseVoiceSmall (INT8)");
+    if (args["voice-missing-device"] === "true") {
+      assert.equal(microphoneLabel, "System default — Unavailable");
+    }
     await shot("voice-detail");
     const [mic, provider, language] = (await report()).voiceSettingsCenters;
     assert.ok(mic[1] < provider[1] && provider[1] < language[1], "microphone, provider, language order");

@@ -24,6 +24,7 @@ thread_local! {
     static VOICE_CONTROL_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static VOICE_SETUP_DETAILS_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static VOICE_SETTINGS_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 3]> = const { Cell::new([None; 3]) };
+    static VOICE_SETTINGS_VALUES: RefCell<[String; 3]> = const { RefCell::new([String::new(), String::new(), String::new()]) };
     static PLUGINS_LAUNCHER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static VOICE_SWITCH_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static SESSION_SEARCH_HIT: RefCell<Option<(String, gpui::Bounds<gpui::Pixels>)>> = const { RefCell::new(None) };
@@ -76,10 +77,11 @@ pub(crate) fn set_voice_setup_details_bounds(bounds: gpui::Bounds<gpui::Pixels>)
     VOICE_SETUP_DETAILS_BOUNDS.set(Some(bounds));
 }
 
-pub(crate) fn voice_settings_bounds(index: usize, bounds: gpui::Bounds<gpui::Pixels>) {
+pub(crate) fn voice_settings_bounds(index: usize, bounds: gpui::Bounds<gpui::Pixels>, value: &str) {
     let mut fields = VOICE_SETTINGS_BOUNDS.get();
     fields[index] = Some(bounds);
     VOICE_SETTINGS_BOUNDS.set(fields);
+    VOICE_SETTINGS_VALUES.with_borrow_mut(|values| values[index].replace_range(.., value));
 }
 
 pub(crate) fn plugins_launcher_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
@@ -439,7 +441,7 @@ pub(crate) fn report() -> String {
     .expect("writing to a String cannot fail");
     write!(
         json,
-        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{},\"firstSearchHit\":{},\"goalToggle\":{}}}",
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"voiceSettingsValues\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{},\"firstSearchHit\":{},\"goalToggle\":{}}}",
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
         serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
         DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes)),
@@ -451,6 +453,7 @@ pub(crate) fn report() -> String {
         serde_json::json!(center(VOICE_CONTROL_BOUNDS.get())),
         serde_json::json!(center(VOICE_SETUP_DETAILS_BOUNDS.get())),
         serde_json::json!(VOICE_SETTINGS_BOUNDS.get().map(center)),
+        VOICE_SETTINGS_VALUES.with_borrow(|values| serde_json::json!(values)),
         serde_json::json!(center(PLUGINS_LAUNCHER_BOUNDS.get())),
         serde_json::json!(center(VOICE_SWITCH_BOUNDS.get())),
         SESSION_SEARCH_HIT.with_borrow(|hit| serde_json::json!(hit.as_ref().map(|(id, bounds)| (id, center(Some(*bounds)))))),
