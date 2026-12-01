@@ -163,21 +163,24 @@ pub(super) fn row_title(step: &Step) -> Option<(&'static str, &'static str)> {
 /// Lifecycle row from a log event; copy and glyph resolve at render time.
 #[derive(Clone, PartialEq, Debug)]
 pub(super) enum Notice {
-    /// `turn/end` with an error reason.
-    TurnError,
-    /// `turn/end` at the output-token cap.
-    MaxTokens,
     CompactionRunning,
     Compacted {
         items: Option<u64>,
         tokens: u64,
     },
     CompactionFailed(String),
+    /// `llm/retry`: the scheduled delay counts down from the first sight of the event.
     Retry {
+        id: String,
         retry: u64,
+        /// `None` for unlimited retry modes (`∞`).
         max: Option<u64>,
-        delay_ms: u64,
-        cause: String,
+        delay_ms: f64,
+        message: String,
+        code: String,
+        deadline_ms: i64,
+        started: bool,
+        cancelled: bool,
     },
     JobStarted(String),
     JobSettled {
@@ -191,8 +194,6 @@ impl Notice {
     /// Locale `(namespace, key)` of the row title.
     pub(super) fn title(&self) -> (&'static str, &'static str) {
         match self {
-            Self::TurnError => ("chat", "message.turnError"),
-            Self::MaxTokens => ("chat", "message.maxTokens"),
             Self::CompactionRunning | Self::Compacted { .. } | Self::CompactionFailed(_) => {
                 ("chat", "message.compaction")
             }
@@ -205,7 +206,7 @@ impl Notice {
     /// marker uses, and the command-status glyph for the other lifecycle rows.
     pub(super) fn glyph(&self) -> &'static str {
         match self {
-            Self::TurnError | Self::MaxTokens | Self::CompactionFailed(_) => "warning-outline",
+            Self::CompactionFailed(_) => "warning-outline",
             Self::JobSettled { failed: true, .. } => "warning-outline",
             _ => "api-outline",
         }
@@ -215,9 +216,7 @@ impl Notice {
     pub(super) fn is_error(&self) -> bool {
         matches!(
             self,
-            Self::TurnError
-                | Self::CompactionFailed(_)
-                | Self::JobSettled { failed: true, .. }
+            Self::CompactionFailed(_) | Self::JobSettled { failed: true, .. }
         )
     }
 }
@@ -333,6 +332,16 @@ pub(super) struct ChangedFile {
     pub(super) display: SharedString,
     pub(super) added: u64,
     pub(super) deleted: u64,
+}
+
+/// Terminal state of a turn that did not complete normally.
+#[derive(Clone, PartialEq, Debug)]
+pub(super) enum TurnOutcome {
+    Error {
+        code: Option<String>,
+        message: String,
+    },
+    MaxTokens,
 }
 
 /// File a successful `present` call declared for the turn.
@@ -496,6 +505,7 @@ pub(super) struct Activity {
     turn_by_start_seq: HashMap<i64, u64>,
     /// Non-human message that began each turn.
     triggers: HashMap<u64, Trigger>,
+    outcomes: HashMap<u64, TurnOutcome>,
     /// Turns that carry a human message.
     humans: std::collections::HashSet<u64>,
     usage: HashMap<u64, TurnUsage>,
@@ -632,6 +642,7 @@ impl Activity {
                         self.started_at.remove(&oldest);
                         self.turn_by_start_seq.retain(|_, turn| *turn != oldest);
                         self.triggers.remove(&oldest);
+                        self.outcomes.remove(&oldest);
                         self.humans.remove(&oldest);
                         self.usage.remove(&oldest);
                         self.presented.remove(&oldest);
@@ -639,14 +650,39 @@ impl Activity {
                 }
             }
             "turn/end" => {
+                let turn = data.get("turn").and_then(Value::as_u64).or(self.current);
                 let reason = data.pointer("/reason/kind").and_then(Value::as_str);
-                let notice = match reason {
-                    Some("max-tokens" | "length") => Some(Notice::MaxTokens),
-                    Some("error") => Some(Notice::TurnError),
-                    _ => None,
-                };
-                if let Some(notice) = notice {
-                    self.push_notice(event, notice);
+                if let Some(turn) = turn {
+                    let outcome = match reason {
+                        Some("max-tokens" | "length") => Some(TurnOutcome::MaxTokens),
+                        Some("error") => Some(TurnOutcome::Error {
+                            code: data
+                                .pointer("/reason/error/code")
+                                .and_then(Value::as_str)
+                                .map(str::to_owned),
+                            message: data
+                                .pointer("/reason/error/message")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                                .to_owned(),
+                        }),
+                        _ => None,
+                    };
+                    if let Some(outcome) = outcome {
+                        self.outcomes.insert(turn, outcome);
+                    }
+                    // A retry still counting down was abandoned with the turn.
+                    if let Some(steps) = self.turns.get_mut(&turn) {
+                        for step in steps {
+                            if let Some(Notice::Retry {
+                                started, cancelled, ..
+                            }) = &mut step.notice
+                                && !*started
+                            {
+                                *cancelled = true;
+                            }
+                        }
+                    }
                 }
                 self.current = None;
             }
@@ -672,19 +708,51 @@ impl Activity {
                 }
             }
             "llm/retry" => {
+                let delay_ms = data.get("delayMs").and_then(Value::as_f64).unwrap_or(0.0);
+                let now = event.get("time").and_then(Value::as_i64).unwrap_or(0);
+                let _ = now;
                 self.push_notice(
                     event,
                     Notice::Retry {
+                        id: data
+                            .get("retryId")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned(),
                         retry: data.get("retry").and_then(Value::as_u64).unwrap_or(0),
-                        max: data.get("maxRetries").and_then(Value::as_u64),
-                        delay_ms: data.get("delayMs").and_then(Value::as_u64).unwrap_or(0),
-                        cause: data
+                        max: (data.get("mode").and_then(Value::as_str) == Some("normal"))
+                            .then(|| data.get("maxRetries").and_then(Value::as_u64))
+                            .flatten(),
+                        delay_ms,
+                        message: data
                             .pointer("/failure/message")
                             .and_then(Value::as_str)
                             .unwrap_or_default()
                             .to_owned(),
+                        code: data
+                            .pointer("/failure/code")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned(),
+                        deadline_ms: js_sys::Date::now() as i64 + delay_ms as i64,
+                        started: false,
+                        cancelled: false,
                     },
                 );
+            }
+            "llm/retry-started" => {
+                let id = data.get("retryId").and_then(Value::as_str).unwrap_or_default();
+                for steps in self.turns.values_mut().rev() {
+                    if let Some(Notice::Retry { started, .. }) = steps
+                        .iter_mut()
+                        .rev()
+                        .filter_map(|step| step.notice.as_mut())
+                        .find(|notice| matches!(notice, Notice::Retry { id: found, .. } if found == id))
+                    {
+                        *started = true;
+                        break;
+                    }
+                }
             }
             "job/registered" => {
                 let label = data.get("label").and_then(Value::as_str).unwrap_or("job");
@@ -1074,6 +1142,10 @@ impl Activity {
         self.turn_by_start_seq
             .iter()
             .find_map(|(seq, started)| (*started == turn).then_some(*seq))
+    }
+
+    pub(super) fn outcome(&self, turn: u64) -> Option<&TurnOutcome> {
+        self.outcomes.get(&turn)
     }
 
     /// Trigger of a turn no human message started.

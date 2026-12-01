@@ -83,6 +83,24 @@ pub(super) enum ChatLine {
         key: String,
         duration_ms: u64,
         expanded: bool,
+        /// The turn ended in an error: "Failed", always open, no chevron.
+        failed: bool,
+    },
+    /// Latest `llm/retry` of the turn (`ModelRetryItem`).
+    Retry {
+        key: String,
+        notice: activity::Notice,
+        expanded: bool,
+    },
+    /// Persistent failure row of a turn that ended in an error.
+    TurnError {
+        key: String,
+        code: Option<String>,
+        message: SharedString,
+    },
+    /// Output-token cap reached.
+    MaxTokens {
+        key: String,
     },
     /// One process step (Think, Bash, Read, …) from the turn activity.
     Step {
@@ -272,6 +290,7 @@ pub(super) fn derive_lines(
                 .filter(|(_, step)| prefs.shows(step))
                 .filter(|(_, step)| {
                     !group.turn.is_some_and(|turn| activity.is_trigger_step(turn, step))
+                        && !matches!(step.notice, Some(activity::Notice::Retry { .. }))
                 })
                 .map(|(ordinal, step)| {
                     let key = format!("{turn_key}:step:{ordinal}");
@@ -283,6 +302,23 @@ pub(super) fn derive_lines(
                     }
                 })
                 .collect::<Vec<_>>()
+        };
+        let retry_line = |turn_key: &str| -> Option<ChatLine> {
+            let turn = group.turn?;
+            let notice = activity
+                .steps(turn)
+                .iter()
+                .rev()
+                .find_map(|step| match &step.notice {
+                    Some(notice @ activity::Notice::Retry { .. }) => Some(notice.clone()),
+                    _ => None,
+                })?;
+            let key = format!("{turn_key}:retry");
+            Some(ChatLine::Retry {
+                expanded: expanded.contains(&key),
+                key,
+                notice,
+            })
         };
         let turn_key = match (group.user, group.turn) {
             (Some(user), _) => user.key.clone(),
@@ -324,17 +360,25 @@ pub(super) fn derive_lines(
             });
         }
         let stats = group.end.and_then(|row| row.stats.as_ref());
+        let failed_turn = group.end.is_none()
+            && group.turn.is_some_and(|turn| {
+                matches!(activity.outcome(turn), Some(activity::TurnOutcome::Error { .. }))
+            });
         let mut interleaved = false;
         let mut reply_keys = Vec::new();
-        if let Some(duration_ms) = stats.and_then(|stats| stats.duration_ms) {
+        if let Some(duration_ms) = stats
+            .and_then(|stats| stats.duration_ms)
+            .or(failed_turn.then_some(0))
+        {
             // "On next message" keeps the newest finished turn open; a click
             // then toggles against that default.
             let auto_open = prefs.collapse_on_next_input && ix == last;
-            let open = expanded.contains(&turn_key) != auto_open;
+            let open = failed_turn || expanded.contains(&turn_key) != auto_open;
             lines.push(ChatLine::Disclosure {
                 key: format!("{turn_key}:process"),
                 duration_ms,
                 expanded: open,
+                failed: failed_turn,
             });
             if open {
                 interleaved = true;
@@ -343,6 +387,7 @@ pub(super) fn derive_lines(
                     .filter(|step| prefs.shows(step))
                     .filter(|step| {
                         !group.turn.is_some_and(|turn| activity.is_trigger_step(turn, step))
+                            && !matches!(step.notice, Some(activity::Notice::Retry { .. }))
                     })
                     .collect();
                 let mut events: Vec<(i64, u8, Option<&TranscriptRow>, Option<&Step>)> = shown
@@ -413,9 +458,11 @@ pub(super) fn derive_lines(
                     }
                 }
                 flush(&mut members, &mut lines);
+                lines.extend(retry_line(&turn_key));
             }
         } else if running && ix == last && (group.user.is_some() || group.turn.is_some()) {
             lines.extend(step_lines(&turn_key));
+            lines.extend(retry_line(&turn_key));
             if group.replies.is_empty()
                 && let Some(turn) = group.turn
                 && let Some(started_at) = activity.started_at(turn)
@@ -453,10 +500,23 @@ pub(super) fn derive_lines(
                 });
             }
         }
-        lines.extend(group.errors.into_iter().map(|(key, text)| ChatLine::Error {
-            key: key.to_owned(),
-            text,
-        }));
+        let outcome = group.turn.and_then(|turn| activity.outcome(turn));
+        match outcome {
+            Some(activity::TurnOutcome::Error { code, message }) => {
+                lines.push(ChatLine::TurnError {
+                    key: format!("{turn_key}:error"),
+                    code: code.clone(),
+                    message: message.clone().into(),
+                });
+            }
+            Some(activity::TurnOutcome::MaxTokens) => lines.push(ChatLine::MaxTokens {
+                key: format!("{turn_key}:max-tokens"),
+            }),
+            None => lines.extend(group.errors.into_iter().map(|(key, text)| ChatLine::Error {
+                key: key.to_owned(),
+                text,
+            })),
+        }
         if let Some(turn) = group.turn
             && group.end.is_some()
             && !activity.changes(turn).is_empty()
@@ -1094,10 +1154,249 @@ pub(super) fn render_line(
                 .into_any_element();
             (4.0, body)
         }
+        ChatLine::Disclosure { failed: true, .. } => {
+            let body = div()
+                .flex()
+                .items_center()
+                .pb(px(8.0))
+                .border_b_1()
+                .border_color(p.alias_border_l2)
+                .text_size(px(14.0))
+                .line_height(px(24.0))
+                .text_color(tertiary)
+                .child(cx.t("chat", "message.turnProcess.failed"))
+                .into_any_element();
+            (if first { 16.0 } else { 24.0 }, body)
+        }
+        ChatLine::Retry {
+            key,
+            notice,
+            expanded,
+        } => {
+            let activity::Notice::Retry {
+                retry,
+                max,
+                delay_ms,
+                message,
+                code,
+                deadline_ms,
+                started,
+                cancelled,
+                ..
+            } = notice
+            else {
+                return div().into_any_element();
+            };
+            let active = !*started && !*cancelled;
+            let scheduled = ((delay_ms / 1000.0).ceil() as i64).max(1);
+            let seconds = if active {
+                (((*deadline_ms - now_ms()) as f64 / 1000.0).ceil() as i64).max(1)
+            } else {
+                scheduled
+            };
+            let label = cx.t(
+                "chat",
+                if active {
+                    "message.retry.active"
+                } else if *cancelled {
+                    "message.retry.cancelled"
+                } else {
+                    "message.retry.started"
+                },
+            );
+            let status = cx.t_with(
+                "chat",
+                "message.retry.status",
+                &[
+                    ("label", label.as_ref()),
+                    ("retry", &retry.to_string()),
+                    (
+                        "maximum",
+                        &max.map_or_else(|| "∞".to_owned(), |max| max.to_string()),
+                    ),
+                    ("seconds", &seconds.to_string()),
+                ],
+            );
+            let toggle = key.clone();
+            let secondary = p.alias_label_secondary;
+            let body = div()
+                .flex()
+                .flex_col()
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .text_color(tertiary)
+                .child(
+                    div()
+                        .id(SharedString::from(key.clone()))
+                        .flex()
+                        .items_center()
+                        .gap(px(7.0))
+                        .py(px(2.0))
+                        .w_auto()
+                        .cursor_pointer()
+                        .hover(move |style| style.text_color(secondary))
+                        .on_click(move |_, _, cx| {
+                            let toggle = toggle.clone();
+                            let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
+                        })
+                        .child(div().min_w_0().child(status))
+                        .child(
+                            icon(if *expanded {
+                                "chevron-down-outline"
+                            } else {
+                                "chevron-right-outline"
+                            })
+                            .size(10.0)
+                            .color(tertiary),
+                        ),
+                )
+                .when(*expanded, |column| {
+                    column.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.0))
+                            .mt(px(3.0))
+                            .pl(px(14.0))
+                            .line_height(px(18.0))
+                            .child(
+                                div()
+                                    .flex()
+                                    .child(
+                                        div()
+                                            .text_color(secondary)
+                                            .child(cx.t("chat", "message.retry.delay")),
+                                    )
+                                    .child(cx.t_with(
+                                        "chat",
+                                        "duration.milliseconds",
+                                        &[("milliseconds", &delay_ms.round().to_string())],
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .child(
+                                        div()
+                                            .text_color(secondary)
+                                            .child(cx.t("chat", "message.retry.failure")),
+                                    )
+                                    .child(failure_text(Some(code.as_str()), message, cx)),
+                            ),
+                    )
+                })
+                .into_any_element();
+            (if first { 16.0 } else { 4.0 }, body)
+        }
+        ChatLine::TurnError { code, message, .. } => {
+            let stopped = matches!(code.as_deref(), Some("ACCOUNT_SIGNED_OUT" | "INTERRUPTED"));
+            let body = div()
+                .flex()
+                .items_start()
+                .gap(px(8.0))
+                .py(px(2.0))
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .child(
+                    div()
+                        .flex_none()
+                        .mt(px(5.0))
+                        .size(px(10.0))
+                        .p(px(1.0))
+                        .child(
+                            div()
+                                .size_full()
+                                .rounded_full()
+                                .bg(p.alias_state_error_primary),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .gap(px(6.0))
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(p.alias_state_error_primary)
+                                        .child(cx.t(
+                                            "chat",
+                                            if stopped {
+                                                "message.taskStopped"
+                                            } else {
+                                                "message.turnError"
+                                            },
+                                        )),
+                                )
+                                .child(
+                                    div()
+                                        .text_color(p.alias_label_secondary)
+                                        .child(failure_text(code.as_deref(), message, cx)),
+                                ),
+                        ),
+                )
+                .children(
+                    code.clone()
+                        .filter(|code| code != "INTERRUPTED")
+                        .map(|code| {
+                            div()
+                                .flex_none()
+                                .font_family(cx.theme().typography.code_family.clone())
+                                .text_size(px(12.0))
+                                .text_color(tertiary)
+                                .child(code)
+                        }),
+                )
+                .into_any_element();
+            (if first { 16.0 } else { 8.0 }, body)
+        }
+        ChatLine::MaxTokens { .. } => {
+            let body = div()
+                .flex()
+                .items_start()
+                .gap(px(8.0))
+                .py(px(2.0))
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .child(
+                    div()
+                        .flex_none()
+                        .mt(px(5.0))
+                        .size(px(10.0))
+                        .p(px(1.0))
+                        .child(div().size_full().rounded_full().bg(p.alias_state_warn_primary)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(6.0))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(p.alias_state_warn_primary)
+                                .child(cx.t("chat", "message.maxTokens")),
+                        )
+                        .child(
+                            div()
+                                .text_color(p.alias_label_secondary)
+                                .child(cx.t("chat", "message.maxTokens.hint")),
+                        ),
+                )
+                .into_any_element();
+            (if first { 16.0 } else { 8.0 }, body)
+        }
         ChatLine::Disclosure {
             key,
             duration_ms,
             expanded,
+            ..
         } => {
             let toggle = key.trim_end_matches(":process").to_owned();
             let body = div()
@@ -1340,7 +1639,7 @@ pub(super) fn render_line(
                     .text_size(px(13.0))
                     .line_height(px(20.0))
                     .text_color(color)
-                    .child(icon("sparkle").size(14.0).color(color))
+                    .child(whale_tail(color))
                     .child(label)
                     .with_animation(
                         SharedString::from(key.clone()),
@@ -2409,8 +2708,6 @@ fn strip_trailing_parenthetical(text: &str) -> &str {
 fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
     use activity::Notice;
     match notice {
-        Notice::TurnError => cx.t("chat", "message.turnError"),
-        Notice::MaxTokens => cx.t("chat", "message.maxTokens.hint"),
         Notice::CompactionRunning => cx.t("chat", "message.compaction.running"),
         Notice::Compacted {
             items: Some(items),
@@ -2428,31 +2725,7 @@ fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
             cx.t("chat", "message.compaction.readFailed")
         }
         Notice::CompactionFailed(text) => text.clone().into(),
-        Notice::Retry {
-            retry,
-            max,
-            delay_ms,
-            cause,
-        } => {
-            let status = cx.t_with(
-                "chat",
-                "message.retry.status",
-                &[
-                    ("label", &cx.t("chat", "message.retry.scheduled")),
-                    ("retry", &retry.to_string()),
-                    (
-                        "maximum",
-                        &max.map_or_else(|| "∞".to_owned(), |max| max.to_string()),
-                    ),
-                    ("seconds", &delay_ms.div_ceil(1000).to_string()),
-                ],
-            );
-            if cause.is_empty() {
-                status
-            } else {
-                format!("{status} · {cause}").into()
-            }
-        }
+        Notice::Retry { message, .. } => message.clone().into(),
         Notice::JobStarted(label) => label.clone().into(),
         Notice::JobSettled { status, label, .. } => {
             let status = match status.as_str() {
@@ -2690,4 +2963,32 @@ fn file_actions(
             )
         })
         .into_any_element()
+}
+
+/// `failureMessage`: sign-in and quota codes read as their own copy.
+fn failure_text(code: Option<&str>, message: &str, cx: &App) -> SharedString {
+    match code {
+        Some("ACCOUNT_SIGNED_OUT") => cx.t("chat", "message.failure.accountSignedOut"),
+        Some("INTERRUPTED") => cx.t("chat", "message.failure.interrupted"),
+        Some("ACCOUNT_SIGN_IN_REQUIRED") => cx.t("chat", "message.failure.accountSignInRequired"),
+        Some("QUOTA" | "ACCOUNT_QUOTA") => cx.t("chat", "message.failure.quota"),
+        Some("AUTH") => cx.t("chat", "message.failure.auth"),
+        _ => message.to_owned().into(),
+    }
+}
+
+/// The running status glyph: the static whale tail of `RunningWhaleTail`.
+fn whale_tail(color: gpui::Rgba) -> gpui::Img {
+    let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\"><path d=\"M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742\" stroke=\"#{:02x}{:02x}{:02x}\" stroke-width=\"1\"/></svg>",
+        channel(color.r),
+        channel(color.g),
+        channel(color.b)
+    );
+    let image = std::sync::Arc::new(gpui::Image::from_bytes(
+        gpui::ImageFormat::Svg,
+        svg.into_bytes(),
+    ));
+    gpui::img(image).size(px(14.0))
 }

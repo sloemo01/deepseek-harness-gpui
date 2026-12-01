@@ -1477,6 +1477,7 @@ impl LlmAdapter for DeepSeekAdapter {
         };
         if !response.status().is_success() {
             let status = response.status();
+            let headers = response.headers().clone();
             let text = tokio::select! {
                 text = response.text() => text.unwrap_or_default(),
                 _ = wait_cancellation(options.signal.clone()) => {
@@ -1488,22 +1489,15 @@ impl LlmAdapter for DeepSeekAdapter {
                     );
                 }
             };
-            let code = match status.as_u16() {
-                401 | 403 => "AUTH",
-                429 => "RATE_LIMIT",
-                400 => "INVALID_REQUEST",
-                500..=599 => "SERVER",
-                _ => "TRANSPORT",
-            };
-            return Err(map_request_error(
-                LlmError::new(
-                    format!("DeepSeek request failed with HTTP {status}: {text}"),
-                    code,
-                )
-                .status(f64::from(status.as_u16())),
-                &on_request_error,
-            )
-            .await);
+            // The shared classifier keeps quota, context-window and
+            // Retry-After handling identical to the TypeScript adapter.
+            let raw = serde_json::from_str::<Value>(&text).unwrap_or(Value::Null);
+            let failure = crate::units::u087b::transport::provider_error(
+                &raw,
+                Some(status.as_u16()),
+                Some(&headers),
+            );
+            return Err(map_request_error(failure, &on_request_error).await);
         }
         let cancellation = options.signal.clone();
         let mut byte_stream = response.bytes_stream();
