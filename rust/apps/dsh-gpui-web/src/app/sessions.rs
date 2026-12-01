@@ -54,8 +54,10 @@ pub(super) struct Sessions {
     pub(super) open: bool,
     loading: bool,
     pub(super) failed: bool,
-    /// Workspace groups the user folded in the tree.
-    collapsed: std::collections::HashSet<SharedString>,
+    /// Per-workspace group expansion, persisted like the oracle's
+    /// `groupExpansion`; a group without an entry is collapsed unless it
+    /// contains other workspaces.
+    expansion: std::collections::HashMap<SharedString, bool>,
     pub(super) items: Vec<SessionSummary>,
     pub(super) list: Entity<NavigationList>,
     /// Host workspace-feed sets; archived sessions stay out of the tree.
@@ -139,11 +141,8 @@ impl Sessions {
                 workspace,
                 expanded,
             } => {
-                if *expanded {
-                    hero.sessions.collapsed.remove(workspace);
-                } else {
-                    hero.sessions.collapsed.insert(workspace.clone());
-                }
+                hero.sessions.expansion.insert(workspace.clone(), *expanded);
+                save_expansion(&hero.sessions.expansion);
                 hero.publish_sessions(window, cx);
             }
             NavigationEvent::SessionMenu { session, position } => {
@@ -179,7 +178,7 @@ impl Sessions {
             open: true,
             loading: false,
             failed: false,
-            collapsed: std::collections::HashSet::new(),
+            expansion: load_expansion(),
             items: Vec::new(),
             list,
             archived: Default::default(),
@@ -269,6 +268,28 @@ impl Hero {
     /// Publish the oracle tree: each workspace group, then its sessions with a
     /// compact relative time. Sessions outside every workspace follow last.
     pub(super) fn publish_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The oracle expands the current session's workspace once, unless the
+        // user already chose a state for it.
+        let current_cwd = self.turn.session.as_deref().and_then(|id| {
+            self.sessions
+                .items
+                .iter()
+                .find(|row| row.session_id.as_ref() == id)
+                .and_then(|row| row.cwd.clone())
+        });
+        let current = self
+            .workspaces
+            .iter()
+            .find(|workspace| current_cwd.as_deref() == Some(workspace.path.as_str()))
+            .map(|workspace| workspace.workspace_id.clone())
+            .or_else(|| self.selected_workspace.clone());
+        if let Some(id) = current {
+            let id: SharedString = id.into();
+            if !self.sessions.expansion.contains_key(&id) {
+                self.sessions.expansion.insert(id, true);
+                save_expansion(&self.sessions.expansion);
+            }
+        }
         let fallback = cx.t(ns::WORKSPACE, "actions.newSession");
         let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
         let session_row = |row: &SessionSummary, depth: usize, cx: &App| {
@@ -415,7 +436,11 @@ impl Hero {
                     .collect();
                 pinned_first(&mut members);
                 let id: SharedString = workspace.workspace_id.clone().into();
-                let expanded = !self.sessions.collapsed.contains(&id);
+                let expanded = self.sessions.expansion.get(&id).copied().unwrap_or_else(|| {
+                    parent
+                        .values()
+                        .any(|parent| *parent == Some(workspace.workspace_id.as_str()))
+                });
                 rows.push(NavigationRow::WorkspaceGroup {
                     id: id.clone(),
                     title: workspace.display_title(&localized_default).into(),
@@ -483,5 +508,31 @@ impl Hero {
             .list
             .update(cx, |list, cx| list.replace_rows(rows, window, cx));
         cx.notify();
+    }
+}
+
+const EXPANSION_KEY: &str = "dsh-gpui.workspace.groupExpansion";
+
+fn load_expansion() -> std::collections::HashMap<SharedString, bool> {
+    web_sys::window()
+        .and_then(|window| window.local_storage().ok().flatten())
+        .and_then(|storage| storage.get_item(EXPANSION_KEY).ok().flatten())
+        .and_then(|text| serde_json::from_str::<std::collections::HashMap<String, bool>>(&text).ok())
+        .map(|map| map.into_iter().map(|(key, value)| (key.into(), value)).collect())
+        .unwrap_or_default()
+}
+
+fn save_expansion(expansion: &std::collections::HashMap<SharedString, bool>) {
+    let map: std::collections::HashMap<&str, bool> = expansion
+        .iter()
+        .map(|(key, value)| (key.as_ref(), *value))
+        .collect();
+    let stored = web_sys::window()
+        .and_then(|window| window.local_storage().ok().flatten())
+        .zip(serde_json::to_string(&map).ok());
+    if let Some((storage, text)) = stored
+        && let Err(error) = storage.set_item(EXPANSION_KEY, &text)
+    {
+        log::warn!("workspace expansion was not saved: {error:?}");
     }
 }
