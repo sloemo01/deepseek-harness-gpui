@@ -29,6 +29,7 @@ thread_local! {
     static PRESENTED_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static FLOAT_MENU_ROW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static DOCK_DIVIDER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static DOCK_SLIDE: Cell<(f32, bool)> = const { Cell::new((0.0, false)) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static PENDING_APPROVALS: Cell<usize> = const { Cell::new(0) };
     static TRIGGER_ROWS: Cell<usize> = const { Cell::new(0) };
@@ -160,9 +161,14 @@ pub(crate) fn dock_divider_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
     DOCK_DIVIDER_BOUNDS.set(Some(bounds));
 }
 
+pub(crate) fn set_dock_slide(width: f32, sliding: bool) {
+    DOCK_SLIDE.set((width, sliding));
+}
+
 /// JSON report of linear memory and renderer counters, in bytes.
 pub(crate) fn report() -> String {
     let stats = gpui::web::last_renderer_stats();
+    let (dock_width, dock_sliding) = DOCK_SLIDE.get();
     let mut json = String::with_capacity(512);
     let center = |bounds: Option<gpui::Bounds<gpui::Pixels>>| {
         bounds.map(|bounds| {
@@ -175,7 +181,7 @@ pub(crate) fn report() -> String {
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"turnUsageTokens\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"presentedCardCenter\":{},\"floatMenuRowCenter\":{},\"dockDividerCenter\":{},\"cards\":{{{}}}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"turnUsageTokens\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"presentedCardCenter\":{},\"floatMenuRowCenter\":{},\"dockDividerCenter\":{},\"dockVisibleWidth\":{dock_width},\"dockSliding\":{dock_sliding},\"cards\":{{{}}}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,

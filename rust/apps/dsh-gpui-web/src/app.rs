@@ -780,6 +780,7 @@ impl Render for Hero {
         }
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
         self.open_pending_plan_review(window, cx);
+        let right = self.right_sidebar(window, cx);
         let body = if let Some(page) = self.panel_body(cx) {
             page
         } else if self.turn.has_rows() {
@@ -787,8 +788,6 @@ impl Render for Hero {
         } else {
             self.home(window, cx).into_any_element()
         };
-        self.sync_right_width(window);
-        let right = self.right_sidebar(window, cx);
         let main = div().relative().flex_1().min_w_0().h_full().child(body);
         div()
             .relative()

@@ -3,6 +3,7 @@
 //! text file.
 
 use dsh_client_ui_core::interaction::markdown_plain_text;
+use dsh_client_ui_core::layout::metrics::motion;
 use dsh_client_ui_core::layout::shell::{RIGHTBAR_DEFAULT_RATIO, compute_columns};
 use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, FileTypeKind};
 use dsh_ui_prelude::{
@@ -142,6 +143,7 @@ impl Pane {
 #[derive(Default)]
 pub(super) struct Panels {
     open: bool,
+    slide: Option<(f64, f32)>,
     fullscreen: bool,
     panes: [Pane; 2],
     selected: usize,
@@ -190,6 +192,15 @@ impl Panels {
             pending: self.pending,
             ..Self::default()
         };
+    }
+
+    fn visible_fraction(&self, now: f64) -> f32 {
+        let target = if self.open { 1.0 } else { 0.0 };
+        let Some((start, from)) = self.slide else {
+            return target;
+        };
+        let progress = ((now - start) / motion::SLOW.as_millis() as f64) as f32;
+        from + (target - from) * motion::ease_in_out(progress)
     }
 
     fn shows_file(&self, path: &str) -> bool {
@@ -319,16 +330,37 @@ impl Hero {
 
     pub(super) fn toggle_right(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.panels.open {
-            self.panels.reset();
+            self.slide_right(false);
         } else {
-            self.panels.open = true;
-            self.panels.tabs = vec![Tab::Start];
-            self.panels.active = 0;
+            self.open_right();
         }
         self.panels.publish();
         self.sync_right_width(window);
         self.sync_composer(window, cx);
         cx.notify();
+    }
+
+    fn slide_right(&mut self, open: bool) {
+        let now = js_sys::Date::now();
+        let from = self.panels.visible_fraction(now);
+        self.panels.open = open;
+        if super::motion::reduced() {
+            self.panels.slide = None;
+            if !open {
+                self.panels.reset();
+            }
+        } else {
+            self.panels.slide = Some((now, from));
+        }
+    }
+
+    fn open_right(&mut self) {
+        if !self.panels.open {
+            if self.panels.slide.is_none() {
+                self.panels.panes[0] = Pane::start();
+            }
+            self.slide_right(true);
+        }
     }
 
     /// Publish the docked column width before the composer measures its row.
@@ -361,11 +393,7 @@ impl Hero {
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
-        if !self.panels.open {
-            self.panels.open = true;
-            self.panels.tabs = vec![Tab::Start];
-            self.panels.active = 0;
-        }
+        self.open_right();
         self.panels.open(Tab::Diff { seq, index, name }, true);
         self.panels.prune_previews();
         self.sync_right_width(window);
@@ -437,11 +465,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.panels.open {
-            self.panels.open = true;
-            self.panels.tabs = vec![Tab::Start];
-            self.panels.active = 0;
-        }
+        self.open_right();
         let title = markdown_plain_text(&text, "first-line");
         let title = if title.is_empty() {
             cx.t("plan", "preview.title")
@@ -861,13 +885,34 @@ impl Hero {
 
     /// The docked column; `None` while closed or without a session.
     pub(super) fn right_sidebar(
-        &self,
+        &mut self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        let now = js_sys::Date::now();
+        let sliding = self.panels.slide.is_some();
+        if let Some((start, _)) = self.panels.slide {
+            if now - start >= motion::SLOW.as_millis() as f64 || super::motion::reduced() {
+                self.panels.slide = None;
+                if !self.panels.open {
+                    self.panels.reset();
+                    self.panels.publish();
+                }
+            } else {
+                window.request_animation_frame();
+            }
+        }
+        let visible = self.panels.open || self.panels.slide.is_some();
+        let width = self.dock_width(window);
+        let visible_width = (width * self.panels.visible_fraction(now)).max(0.0);
+        super::set_right_width(visible_width);
+        if sliding {
+            self.sync_composer(window, cx);
+        }
+        crate::diagnostics::set_dock_slide(visible_width, self.panels.slide.is_some());
         let count = if self.panels.split {
             2
-        } else if self.panels.open {
+        } else if visible {
             1
         } else {
             0
@@ -880,10 +925,9 @@ impl Hero {
                 .filter(|pane| matches!(pane.active_tab(), Some(Tab::Plan { .. })))
                 .count(),
         );
-        if !self.panels.open {
+        if !visible {
             return None;
         }
-        let width = self.dock_width(window);
         if width <= 0.0 {
             return None;
         }
@@ -898,6 +942,7 @@ impl Hero {
                 .flex_none()
                 .h_full()
                 .w(px(width))
+                .mr(px(visible_width - width))
                 .bg(p.alias_bg_base)
                 .text_color(p.alias_label_primary)
                 .font_family(cx.theme().typography.text_family.clone())
@@ -964,6 +1009,9 @@ impl Hero {
                                 }),
                             ),
                     )
+                })
+                .when(!self.panels.open, |dock| {
+                    dock.child(div().absolute().inset_0().occlude())
                 })
                 .into_any_element(),
         )
