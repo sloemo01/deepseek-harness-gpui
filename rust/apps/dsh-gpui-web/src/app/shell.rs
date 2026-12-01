@@ -376,6 +376,12 @@ impl Hero {
     }
 
     fn sidebar_footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        self.account_launcher(true, cx)
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .pr(px(8.0))
+            .child(self.account_launcher(true, cx))
+            .children(self.connection_pill(cx))
     }
 }
