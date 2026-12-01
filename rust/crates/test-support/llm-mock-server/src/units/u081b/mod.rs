@@ -173,6 +173,10 @@ pub struct MockLlmServerOptions {
     pub tool_arguments: Option<String>,
     /// Number of sequential `tools.bash` sub-calls in the `run_code_success` program; defaults to 3.
     pub run_code_calls: Option<usize>,
+    /// Ordered conversation steps. Each is `{"tool": name, "arguments": {...}}`,
+    /// `{"text": "..."}`, or `{"behavior": name}`. Conversation requests consume
+    /// the steps in order (repeating the last); title requests never consume one.
+    pub script: Option<Vec<serde_json::Value>>,
     /// Optional observer for JSONL CLI telemetry. Rust closures cannot throw,
     /// so the TypeScript observer-failure containment has no counterpart.
     pub on_event: Option<Arc<dyn Fn(&MockLlmServerEvent) + Send + Sync>>,
@@ -199,6 +203,7 @@ impl Default for MockLlmServerOptions {
             tool_name: None,
             tool_arguments: None,
             run_code_calls: None,
+            script: None,
             on_event: None,
         }
     }
@@ -231,6 +236,7 @@ const DEFAULT_SUCCESS_TEXT: &str = "mock response recovered";
 const DEFAULT_PARTIAL_TEXT: &str = "discarded partial response";
 const DEFAULT_REASONING_TEXT: &str = "mock reasoning";
 
+#[derive(Clone)]
 struct Resolved {
     host: String,
     port: u16,
@@ -251,6 +257,8 @@ struct Resolved {
     tool_name: String,
     tool_arguments: String,
     run_code_calls: usize,
+    script: Vec<serde_json::Value>,
+    call_id: String,
     on_event: Option<Arc<dyn Fn(&MockLlmServerEvent) + Send + Sync>>,
 }
 
@@ -382,11 +390,27 @@ fn resolve_options(options: MockLlmServerOptions) -> Result<Resolved, String> {
         tool_name,
         tool_arguments,
         run_code_calls,
+        script: options.script.unwrap_or_default(),
+        call_id: "mock-call-1".to_owned(),
         on_event: options.on_event,
     })
 }
 
 /// JSON arguments of the `run_code` call emitted by `run_code_success`.
+/// Whether a request body is a session-title generation request.
+fn request_is_title(body: &serde_json::Value) -> bool {
+    let text = match body.get("system") {
+        Some(serde_json::Value::String(text)) => text.clone(),
+        Some(serde_json::Value::Array(blocks)) => blocks
+            .iter()
+            .filter_map(|block| block.get("text").and_then(|text| text.as_str()))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    };
+    text.contains("Create a concise title")
+}
+
 fn run_code_arguments(calls: usize) -> String {
     let code = format!(
         "for (let index = 1; index <= {calls}; index++) {{\n  const result = await tools.bash({{ description: `Mock sub-call ${{index}}`, command: `printf mock-sub-call-${{index}}` }})\n  inspect(result)\n}}"
@@ -435,6 +459,7 @@ struct ServerState {
     resolved: Resolved,
     requests: Mutex<Vec<MockLlmRequestRecord>>,
     cursor: Mutex<usize>,
+    script_cursor: Mutex<usize>,
     random: Mutex<SeededRandom>,
 }
 
@@ -787,7 +812,7 @@ fn run_behavior(resolved: &Resolved, behavior: &str) -> BehaviorResult {
                 &mut frames,
                 json!({
                     "type": "content_block_start", "index": 0,
-                    "content_block": { "type": "tool_use", "id": "mock-call-1", "name": tool_name, "input": {} },
+                    "content_block": { "type": "tool_use", "id": resolved.call_id, "name": tool_name, "input": {} },
                 }),
             );
             for partial in [
@@ -946,7 +971,70 @@ async fn handle_any(
         }
     };
 
-    let (script_behavior, behavior) = state.select_behavior();
+    // Title requests are recognised by their system prompt and never consume a
+    // sequence or script step, so conversation order stays deterministic.
+    let is_title_request = parsed_body
+        .as_ref()
+        .map(request_is_title)
+        .unwrap_or(false);
+    let mut resolved = state.resolved.clone();
+    let (script_behavior, behavior) = if is_title_request {
+        resolved.success_text = "Mock session title".to_owned();
+        ("title".to_owned(), "success".to_owned())
+    } else if !state.resolved.script.is_empty() {
+        // A step with `match` answers any request whose body contains that text
+        // (a subagent's own conversation); the rest are consumed in order.
+        let matched = state
+            .resolved
+            .script
+            .iter()
+            .enumerate()
+            .find(|(_, step)| {
+                step.get("match")
+                    .and_then(|needle| needle.as_str())
+                    .is_some_and(|needle| body.contains(needle))
+            })
+            .map(|(index, _)| index);
+        let ordered: Vec<usize> = state
+            .resolved
+            .script
+            .iter()
+            .enumerate()
+            .filter(|(_, step)| step.get("match").is_none())
+            .map(|(index, _)| index)
+            .collect();
+        let index = match matched {
+            Some(index) => index,
+            None if ordered.is_empty() => 0,
+            None => {
+                let mut cursor = state.script_cursor.lock().expect("script cursor poisoned");
+                let position = (*cursor).min(ordered.len() - 1);
+                *cursor += 1;
+                ordered[position]
+            }
+        };
+        let step = state.resolved.script[index].clone();
+        resolved.call_id = format!("mock-call-{}", index + 1);
+        if let Some(tool) = step.get("tool").and_then(|tool| tool.as_str()) {
+            resolved.tool_name = tool.to_owned();
+            resolved.tool_arguments = step
+                .get("arguments")
+                .map_or_else(|| "{}".to_owned(), |arguments| arguments.to_string());
+            (format!("script:{tool}"), "tool_call_success".to_owned())
+        } else if let Some(text) = step.get("text").and_then(|text| text.as_str()) {
+            resolved.success_text = text.to_owned();
+            ("script:text".to_owned(), "success".to_owned())
+        } else {
+            let behavior = step
+                .get("behavior")
+                .and_then(|behavior| behavior.as_str())
+                .unwrap_or("success")
+                .to_owned();
+            (format!("script:{behavior}"), behavior)
+        }
+    } else {
+        state.select_behavior()
+    };
     let attempt = {
         let mut requests = state.requests.lock().expect("requests poisoned");
         let attempt = requests.len() + 1;
@@ -972,7 +1060,7 @@ async fn handle_any(
         path,
     });
 
-    let outcome = run_behavior(&state.resolved, &behavior);
+    let outcome = run_behavior(&resolved, &behavior);
 
     if let Some((status, payload, extra_headers)) = outcome.status {
         state.add_chunks(attempt, outcome.frames.len());
@@ -1059,6 +1147,7 @@ pub async fn start_mock_llm_server(options: MockLlmServerOptions) -> Result<Mock
     let state = Arc::new(ServerState {
         random: Mutex::new(SeededRandom { state: random_seed }),
         cursor: Mutex::new(0),
+        script_cursor: Mutex::new(0),
         requests: Mutex::new(Vec::new()),
         resolved,
     });

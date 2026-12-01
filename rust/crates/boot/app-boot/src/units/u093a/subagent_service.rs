@@ -198,7 +198,7 @@ impl NativeSubagentService {
                 json!({
                     "name": provider.name,
                     "inheritsParentContext": provider.inherits_parent_context,
-                    "supportsFollowup": true,
+                    "continuable": true,
                     "capabilities": {
                         "agentOptions": provider.capabilities.agent_options,
                         "agentPreset": provider.capabilities.agent_preset,
