@@ -551,32 +551,46 @@ impl Render for AgentPresetSeatView {
                         div()
                             .id(SharedString::from(format!("preset-{}", option.id)))
                             .flex()
-                            .flex_col()
-                            .gap(px(2.0))
+                            .items_center()
+                            .gap(px(8.0))
                             .w_full()
                             .px(px(8.0))
                             .py(px(6.0))
                             .rounded(px(radius::SM))
                             .cursor_pointer()
-                            .when(selected, |el| el.bg(p.alias_interactive_bg_active))
                             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
                             .child(
                                 div()
-                                    .text_size(px(13.0))
-                                    .line_height(px(20.0))
-                                    .text_color(p.alias_label_primary)
-                                    .child(text.name),
+                                    .flex()
+                                    .flex_col()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .gap(px(2.0))
+                                    .child(
+                                        div()
+                                            .text_size(px(13.0))
+                                            .line_height(px(20.0))
+                                            .text_color(p.alias_label_primary)
+                                            .child(text.name),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(style::seat::ITEM_DESC_FONT))
+                                            .line_height(px(style::seat::ITEM_DESC_LINE))
+                                            .text_color(p.alias_label_caption)
+                                            .whitespace_normal()
+                                            .child(text.description.unwrap_or_else(|| {
+                                                self.copy.t("noDescription").to_string()
+                                            })),
+                                    ),
                             )
-                            .child(
-                                div()
-                                    .text_size(px(style::seat::ITEM_DESC_FONT))
-                                    .line_height(px(style::seat::ITEM_DESC_LINE))
-                                    .text_color(p.alias_label_caption)
-                                    .whitespace_normal()
-                                    .child(text.description.unwrap_or_else(|| {
-                                        self.copy.t("noDescription").to_string()
-                                    })),
-                            )
+                            .when(selected, |row| {
+                                row.child(
+                                    icon("check-outline")
+                                        .size(14.0)
+                                        .color(p.alias_label_primary),
+                                )
+                            })
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.open = false;
                                 (this.actions.select)(&id, window, cx);

@@ -30,6 +30,21 @@ impl SvgRenderer {
         static FONT_DB: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
             let mut db = usvg::fontdb::Database::new();
             db.load_system_fonts();
+            // The browser build has no system fonts: bundle one serif face so
+            // text-drawn SVG icons render instead of painting empty.
+            #[cfg(target_arch = "wasm32")]
+            {
+                db.load_font_data(include_bytes!("../resources/fonts/DejaVuSerif.ttf").to_vec());
+                for set in [
+                    usvg::fontdb::Database::set_serif_family,
+                    usvg::fontdb::Database::set_sans_serif_family,
+                    usvg::fontdb::Database::set_cursive_family,
+                    usvg::fontdb::Database::set_fantasy_family,
+                    usvg::fontdb::Database::set_monospace_family,
+                ] {
+                    set(&mut db, "DejaVu Serif");
+                }
+            }
             Arc::new(db)
         });
         let default_font_resolver = usvg::FontResolver::default_font_selector();
