@@ -479,6 +479,13 @@ impl Hero {
         if self.turn.activity.all_presented().next().is_some() {
             self.load_present_host(window, cx);
         }
+        // A turn already running when the session opens, or started elsewhere,
+        // still locks the composer and ticks the live row.
+        if self.turn.activity.is_running() && !self.turn.wait_for_end {
+            self.turn.wait_for_end = true;
+            self.start_ticker(window, cx);
+            self.turn.sync_lines();
+        }
         if ended || opened || dock_event {
             self.refresh_projections(window, cx);
             self.load_changes(window, cx);
