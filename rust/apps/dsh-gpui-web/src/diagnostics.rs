@@ -26,6 +26,7 @@ thread_local! {
     static VOICE_SETTINGS_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 3]> = const { Cell::new([None; 3]) };
     static PLUGINS_LAUNCHER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static VOICE_SWITCH_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static SESSION_SEARCH_HIT: RefCell<Option<(String, gpui::Bounds<gpui::Pixels>)>> = const { RefCell::new(None) };
     static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ListState>> = const { RefCell::new(None) };
     static SETTINGS_EDITABLE: Cell<bool> = const { Cell::new(false) };
     static SETTINGS_OPEN: Cell<bool> = const { Cell::new(false) };
@@ -84,6 +85,10 @@ pub(crate) fn plugins_launcher_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
 
 pub(crate) fn voice_switch_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
     VOICE_SWITCH_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn search_hit_bounds(hit: Option<(String, gpui::Bounds<gpui::Pixels>)>) {
+    SESSION_SEARCH_HIT.replace(hit);
 }
 
 pub(crate) fn mark_presets_loaded() {
@@ -411,7 +416,7 @@ pub(crate) fn report() -> String {
     .expect("writing to a String cannot fail");
     write!(
         json,
-        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{}}}",
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{},\"firstSearchHit\":{}}}",
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
         serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
         DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes)),
@@ -425,6 +430,7 @@ pub(crate) fn report() -> String {
         serde_json::json!(VOICE_SETTINGS_BOUNDS.get().map(center)),
         serde_json::json!(center(PLUGINS_LAUNCHER_BOUNDS.get())),
         serde_json::json!(center(VOICE_SWITCH_BOUNDS.get())),
+        SESSION_SEARCH_HIT.with_borrow(|hit| serde_json::json!(hit.as_ref().map(|(id, bounds)| (id, center(Some(*bounds)))))),
     )
     .expect("writing to a String cannot fail");
     json
