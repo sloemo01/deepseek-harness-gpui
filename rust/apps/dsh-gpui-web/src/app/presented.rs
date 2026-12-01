@@ -84,6 +84,12 @@ pub(super) struct App {
 #[derive(Clone, Debug)]
 pub(super) struct AppIcon(Arc<gpui::Image>);
 
+impl AppIcon {
+    pub(super) fn into_image(self) -> Arc<gpui::Image> {
+        self.0
+    }
+}
+
 impl PartialEq for AppIcon {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
@@ -479,7 +485,10 @@ impl Hero {
             rows.push(
                 row(
                     SharedString::from("present-default"),
-                    Lead::Glyph("right-up-outline"),
+                    preferred
+                        .as_ref()
+                        .and_then(|app| app.icon.clone())
+                        .map_or(Lead::Glyph("right-up-outline"), |icon| Lead::App(icon.into_image())),
                     preferred.as_ref().map_or_else(
                         || cx.t("open-in-app", "menu.defaultApp"),
                         |app| {
@@ -536,7 +545,7 @@ impl Hero {
                 rows.push(
                     row(
                         SharedString::from(format!("present-app-{ix}")),
-                        app.icon.clone().map_or(Lead::Glyph("right-up-outline"), |icon| Lead::App(icon.0)),
+                        app.icon.clone().map_or(Lead::Glyph("right-up-outline"), |icon| Lead::App(icon.into_image())),
                         label,
                         true,
                         Box::new(move |hero, window, cx| {

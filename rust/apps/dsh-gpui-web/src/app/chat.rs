@@ -1159,7 +1159,7 @@ pub(super) fn render_line(
                     ))
                 })
                 .into_any_element();
-            (4.0, body)
+            (16.0, body)
         }
         ChatLine::Disclosure { failed: true, .. } => {
             let body = div()
@@ -2880,6 +2880,11 @@ fn file_actions(
         .find(|app| app.default)
         .or_else(|| list.first())
         .map(|app| app.id.clone());
+    let preferred_icon = list
+        .iter()
+        .find(|app| app.default)
+        .or_else(|| list.first())
+        .and_then(|app| app.icon.clone());
     let reveal_default = preferred.is_none() && !loading;
     let has_menu = loading || matches!(apps, Some(Apps::Failed)) || list.len() + 1 > 1;
     let main_label = match &preferred {
@@ -2906,6 +2911,13 @@ fn file_actions(
         .relative()
         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .when(busy, |split| split.opacity(0.5))
+        .when(preferred_icon.is_some(), |split| {
+            split
+                .border_1()
+                .border_color(p.alias_border_l2)
+                .rounded(px(radius::SM))
+                .overflow_hidden()
+        })
         .child(
             div()
                 .id(SharedString::from(format!("present-main-{ix}")))
@@ -2924,15 +2936,20 @@ fn file_actions(
                         hero.present_action(url, reveal_default, application, window, cx)
                     });
                 })
-                .child(
-                    icon(if reveal_default {
+                .child(match preferred_icon.clone() {
+                    Some(image) => gpui::img(image.into_image())
+                        .size(px(13.0))
+                        .flex_none()
+                        .into_any_element(),
+                    None => icon(if reveal_default {
                         "folder-open-outline"
                     } else {
                         "right-up-outline"
                     })
                     .size(13.0)
-                    .color(p.alias_label_secondary),
-                ),
+                    .color(p.alias_label_secondary)
+                    .into_any_element(),
+                }),
         )
         .when(has_menu, |split| {
             split.child(
