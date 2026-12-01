@@ -17,6 +17,7 @@ Integration branch: `gpui-rust-rewrite`.
 - Pairing toast has the success icon.
 - Settings nav uses the active fill; the picker chevron is 12px.
 - The custom plugin index is enabled by default in the Rust web profile, and its test passes.
+- The shipped TypeScript Web profile leaves custom plugin indexes off: its built-process smoke checks that the Host roster omits the market service and the delivered client graph omits Discover. The bundle's profile-context guard applies only once the bundle is enabled. This default differs from Rust.
 - The host parses embedded plugin bundle YAML once per process. The three Plugins page calls take about 100 ms together.
 - Chat fences were compared side by side in Chrome in light and dark themes using the same JavaScript and Python samples. GPUI skips tokenizing lines of 1,000 or more UTF-16 units, as TypeScript does, and retains at most 48 fences of up to 65,536 source bytes each. The sample used 43,450,368 bytes of WASM linear memory and zero GPU path-target bytes. Syntect and Shiki use different grammars, so the comparison does not cover every language.
 - `rust/vendor/GPUI-WASM-PLAN.md` lists the local GPUI changes.
@@ -32,7 +33,6 @@ Integration branch: `gpui-rust-rewrite`.
 - **Phase 7:** GPUI dispatches the effective web bindings for the shortcuts reference, Settings, new/search/rename/fork/archive session, mark read/unread, add workspace, and both sidebar toggles. Chrome exercised an overridden Settings binding. Menus, dialogs, the left sidebar and the hero fish honor reduced motion; toasts retain the final fade. Pane split/fullscreen, page close/refresh, optional panel commands, and the full animation comparison are still open.
 - **Title-plane diffs:** the Rust host logs a bare UUID for the title request's user message and selects the model's first supported reasoning effort, matching the TypeScript request. The full title-plane comparison remains open.
 - **SenseVoice speech-to-text via sherpa-onnx:** the Rust host uses the GitHub `asr-models` release by default. Set `modelArchiveUrl` under the SenseVoice entry's `config` in the web backend profile's `cordis.patch.yml` to use a mirror of the pinned archive; this takes precedence over `DSH_SENSEVOICE_MODEL_ARCHIVE_URL`. The runtime selects the macOS universal2 or Linux x86-64 release. On Apple Silicon, preparation reported all 1,047,870,769 model archive bytes and transcribed the release's 7.15-second English fixture. Linux inference remains unverified.
-- **Custom plugin index default (TS side):** not verified. `packages/experimental/plugin-market-bundle/cordis.patch.yml` disables plugin-market when `!ctx.get('profileContext')`.
 
 ## Not done
 - **Voice input:** real microphone recording remains unverified.
