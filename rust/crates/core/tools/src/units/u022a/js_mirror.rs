@@ -239,6 +239,7 @@ impl JsToolMirror for ToolRegistryMirror {
                                 "id": session_id,
                                 "workingDirectory": projected_cwd,
                                 "requestContext": session.request_context().ok().flatten(),
+                                "turnBoundary": agent.turn_boundary(),
                                 "header": {
                                     "id": session_id,
                                     "cwd": header.cwd,
