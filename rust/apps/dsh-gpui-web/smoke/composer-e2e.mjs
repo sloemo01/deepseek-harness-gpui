@@ -1096,6 +1096,31 @@ smoke: try {
     await page.keyboard.press(`${primary}+Alt+w`);
     await waitFor(() => !JSON.parse(window.dshGpui.report()).settingsOpen);
   }
+  if (args["workspace-motion"] === "true") {
+    await page.keyboard.press(`${primary}+Alt+k`);
+    await page.evaluate(() => {
+      window.workspaceSamples = new Promise((resolve, reject) => {
+        const samples = [];
+        const deadline = performance.now() + 5000;
+        function sample() {
+          const [id, opacity] = JSON.parse(window.dshGpui.report()).workspaceListFrame;
+          if (id === "workspace-search-motion") {
+            samples.push(opacity);
+            if (opacity === 1) return resolve(samples);
+          }
+          if (performance.now() >= deadline) reject(new Error(JSON.stringify({ id, opacity, samples })));
+          else requestAnimationFrame(sample);
+        }
+        requestAnimationFrame(sample);
+      });
+    });
+    await page.keyboard.type("Mock session title");
+    const samples = await page.evaluate(() => window.workspaceSamples);
+    assert.equal(samples.some(opacity => opacity > 0 && opacity < 1), !reducedMotion);
+    await shot("workspace-search-settled");
+    await page.keyboard.press("Escape");
+    console.log(`Workspace search list enters (${reducedMotion ? "reduced motion" : "animated"})`);
+  }
   if (args["sidebar-motion"] === "true") {
     const start = Date.now();
     await page.clock.install({ time: start });

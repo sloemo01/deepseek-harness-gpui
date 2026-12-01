@@ -8,8 +8,8 @@ use dsh_ui_prelude::{
     metrics::{motion, radius, sidebar as sb},
 };
 use gpui::{
-    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
-    prelude::*, px,
+    Animation, AnimationExt, AnyElement, Context, FontWeight, IntoElement, ParentElement,
+    SharedString, Styled, Window, div, prelude::*, px,
 };
 
 use super::Hero;
@@ -363,6 +363,23 @@ impl Hero {
             .update(cx, |list, cx| list.set_plain_rows(menu_open, cx));
         let p = cx.theme().palette;
         let flat = self.sessions.view.group_by == super::sidebar_view::GroupBy::Flat;
+        let fade = |id, content: AnyElement| {
+            let container = div().flex().flex_col().flex_1().min_h_0().child(content);
+            if super::motion::reduced() {
+                crate::diagnostics::set_workspace_list_frame(id, 1.0);
+                return container.into_any_element();
+            }
+            container
+                .with_animation(
+                    id,
+                    Animation::new(motion::STANDARD).with_easing(motion::ease_in_out),
+                    move |element, opacity| {
+                        crate::diagnostics::set_workspace_list_frame(id, opacity);
+                        element.opacity(opacity)
+                    },
+                )
+                .into_any_element()
+        };
         // Oracle WorkspaceBrowser: grouped views are empty only without
         // workspace groups; the flat view only without session rows.
         let empty = !self.sessions.failed
@@ -420,7 +437,7 @@ impl Hero {
                 .min_h_0()
                 .mt(px(WORKSPACES_MARGIN_TOP))
                 .child(header)
-                .child(results);
+                .child(fade("workspace-search-motion", results));
         }
         div()
             .flex()
@@ -429,38 +446,45 @@ impl Hero {
             .min_h_0()
             .mt(px(WORKSPACES_MARGIN_TOP))
             .child(header)
-            .child(if empty {
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap(px(8.0))
-                    .mt(px(80.0))
-                    .px(px(12.0))
-                    .text_size(px(13.0))
-                    .line_height(px(20.0))
-                    .text_color(p.alias_label_tertiary)
-                    .child(
-                        div().mb(px(4.0)).child(
-                            icon("queue-outline")
-                                .size(24.0)
-                                .color(p.alias_label_caption),
-                        ),
-                    )
-                    .child(cx.t(ns::WORKSPACE, "empty.none"))
-                    .into_any_element()
-            } else {
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h_0()
-                    .when(self.sessions.failed, |column| {
-                        column.child(cx.t(ns::COMMON, "load.failed"))
-                    })
-                    .child(self.sessions.list.clone())
-                    .into_any_element()
-            })
+            .child(fade(
+                if flat {
+                    "workspace-flat-motion"
+                } else {
+                    "workspace-tree-motion"
+                },
+                if empty {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap(px(8.0))
+                        .mt(px(80.0))
+                        .px(px(12.0))
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(
+                            div().mb(px(4.0)).child(
+                                icon("queue-outline")
+                                    .size(24.0)
+                                    .color(p.alias_label_caption),
+                            ),
+                        )
+                        .child(cx.t(ns::WORKSPACE, "empty.none"))
+                        .into_any_element()
+                } else {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h_0()
+                        .when(self.sessions.failed, |column| {
+                            column.child(cx.t(ns::COMMON, "load.failed"))
+                        })
+                        .child(self.sessions.list.clone())
+                        .into_any_element()
+                },
+            ))
     }
 
     fn sidebar_footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
