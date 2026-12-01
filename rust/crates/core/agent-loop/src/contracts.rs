@@ -151,8 +151,34 @@ pub struct ToolDefinition {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RequestHeader {
     pub config: ModelRoute,
+    /// Which resolved controls the adapter supplied because the proposed route
+    /// left them unset; absent when it supplied none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adapter_defaults: Option<AdapterDefaults>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<ToolDefinition>,
+}
+
+/// Request controls resolved from adapter defaults rather than the proposal.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AdapterDefaults {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reasoning_effort: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub max_tokens: bool,
+}
+
+impl AdapterDefaults {
+    /// Defaults the adapter filled in between `proposed` and `effective`.
+    pub fn between(proposed: &ModelRoute, effective: &ModelRoute) -> Option<Self> {
+        let defaults = Self {
+            reasoning_effort: proposed.reasoning_effort.is_none()
+                && effective.reasoning_effort.is_some(),
+            max_tokens: proposed.max_tokens.is_none() && effective.max_tokens.is_some(),
+        };
+        (defaults.reasoning_effort || defaults.max_tokens).then_some(defaults)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -118,8 +118,13 @@ impl std::fmt::Debug for SessionState {
     }
 }
 
+/// Pulls events another writer appended to the durable log since the facade
+/// last looked, starting at the facade's current length.
+pub type EventSync = Arc<dyn Fn(usize) -> Vec<SessionEvent> + Send + Sync>;
+
 #[derive(Default)]
 struct SessionState {
+    sync: Option<EventSync>,
     sink: Option<EventSink>,
     sink_error: Option<String>,
     id: String,
@@ -163,6 +168,13 @@ impl Session {
     /// Install the durable write-through sink used by subsequent appends.
     pub fn set_event_sink(&self, sink: EventSink) {
         self.lock().sink = Some(sink);
+    }
+
+    /// Install the reader for events other writers append to the durable log
+    /// (for example request-delivery acknowledgements); `append` folds them in
+    /// before assigning its own sequence.
+    pub fn set_event_sync(&self, sync: EventSync) {
+        self.lock().sync = Some(sync);
     }
 
     /// Take the first durable-write failure recorded since the last call.
@@ -225,6 +237,13 @@ impl Session {
         source_event_seqs: Vec<SessionSeq>,
     ) -> SessionEvent {
         let mut state = self.lock();
+        if let Some(sync) = state.sync.clone() {
+            for external in sync(state.events.len()) {
+                if external.seq as usize == state.events.len() {
+                    Self::push_event(&mut state, external);
+                }
+            }
+        }
         let seq = state.events.len() as SessionSeq;
         let event = SessionEvent {
             seq,

@@ -33,7 +33,7 @@ pub use region::{
     select_compactable_range,
 };
 pub use session::{
-    CommandId, CompactionId, EpochHeader, EventSink, HeuristicTokenMeter, RequestConfig, Session,
+    CommandId, CompactionId, EpochHeader, EventSink, EventSync, HeuristicTokenMeter, RequestConfig, Session,
     SessionEvent, SessionSeq, SurfaceOp, TokenMeasurement, TokenMeter, TokenNode,
     compact_checkpoint_source, create_user_message, is_compact_checkpoint_source,
     is_surface_eligible_type, tool_pairing_balanced_after, tool_pairing_balanced_before,
