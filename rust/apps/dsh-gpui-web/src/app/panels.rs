@@ -327,6 +327,7 @@ pub(super) struct Panels {
     split: bool,
     split_fraction: Option<f32>,
     split_drag: Option<(f32, f32)>,
+    tab_drop_hint: Option<(usize, f64)>,
     tree: Vec<TreeRow>,
     tree_loaded: bool,
     listing_truncated: bool,
@@ -1088,6 +1089,22 @@ impl Hero {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let now = js_sys::Date::now();
+        if !cx.has_active_drag() {
+            self.panels.tab_drop_hint = None;
+        }
+        let hint = self.panels.tab_drop_hint.filter(|_| self.panels.open);
+        let hint_opacity = hint.map_or(0.0, |(_, start)| {
+            let progress = if super::motion::reduced() {
+                1.0
+            } else {
+                ((now - start) as f32 / 140.0).clamp(0.0, 1.0)
+            };
+            if progress < 1.0 {
+                window.request_animation_frame();
+            }
+            1.0 - (1.0 - progress).powi(3)
+        });
+        crate::diagnostics::set_card_count("dockDropHint", hint.map_or(0, |(pane, _)| pane + 1));
         let sliding = self.panels.slide.is_some();
         if let Some((start, _)) = self.panels.slide {
             if now - start >= motion::SLOW.as_millis() as f64 || super::motion::reduced() {
@@ -1176,7 +1193,14 @@ impl Hero {
                     } else {
                         width * (1.0 - fraction)
                     };
-                    self.dock_pane(ix, count, pane_width, window, cx)
+                    self.dock_pane(
+                        ix,
+                        count,
+                        pane_width,
+                        hint.filter(|(pane, _)| *pane == ix).map(|_| hint_opacity),
+                        window,
+                        cx,
+                    )
                 }))
                 .when(count == 2, |dock| {
                     dock.child(
@@ -1219,6 +1243,7 @@ impl Hero {
         ix: usize,
         count: usize,
         width: f32,
+        hint_opacity: Option<f32>,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -1251,7 +1276,24 @@ impl Hero {
         };
         div()
             .id(("dock-pane", ix))
+            .relative()
+            .on_drag_move::<DraggedTab>(cx.listener(
+                move |hero, drag: &gpui::DragMoveEvent<DraggedTab>, _, cx| {
+                    let point = drag.event.position;
+                    let inside = drag.bounds.contains(&point)
+                        && point.y >= drag.bounds.top() + px(HEADER_ROW);
+                    let previous = hero.panels.tab_drop_hint;
+                    if inside && previous.is_none_or(|(pane, _)| pane != ix) {
+                        hero.panels.tab_drop_hint = Some((ix, js_sys::Date::now()));
+                        cx.notify();
+                    } else if !inside && previous.is_some_and(|(pane, _)| pane == ix) {
+                        hero.panels.tab_drop_hint = None;
+                        cx.notify();
+                    }
+                },
+            ))
             .on_drop(cx.listener(move |hero, drag: &DraggedTab, window, cx| {
+                hero.panels.tab_drop_hint = None;
                 let end = hero.panels.panes[ix].tabs.len();
                 hero.move_dock_tab(*drag, ix, end, window, cx);
             }))
@@ -1270,6 +1312,38 @@ impl Hero {
             .border_color(p.alias_border_l3)
             .child(self.tab_strip(ix, count, window, cx))
             .child(body)
+            .children(hint_opacity.map(|opacity| {
+                let accent = p.alias_brand_primary_new_colorprimary_new_color;
+                div()
+                    .absolute()
+                    .inset_0()
+                    .top(px(HEADER_ROW))
+                    .p(px(8.0))
+                    .opacity(opacity)
+                    .bg(gpui::Hsla::from(p.alias_bg_base).alpha(0.72))
+                    .child(
+                        div()
+                            .size_full()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(8.0))
+                            .rounded(px(radius::LG))
+                            .border_1()
+                            .border_dashed()
+                            .border_color(accent)
+                            .bg(gpui::Hsla::from(accent).alpha(0.08))
+                            .text_size(px(12.0))
+                            .text_color(p.alias_label_secondary)
+                            .child(
+                                icon("compare-split-outline")
+                                    .size(16.0)
+                                    .color(p.alias_label_secondary),
+                            )
+                            .child(cx.t("sidebarRight", "dock.drop.center")),
+                    )
+            }))
             .into_any_element()
     }
 

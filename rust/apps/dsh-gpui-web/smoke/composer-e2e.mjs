@@ -920,7 +920,14 @@ smoke: try {
       await page.keyboard.press(`${primary}+Backslash`);
       await waitFor(() => JSON.parse(window.dshGpui.report()).dockTabCenters[1][0]);
       const { dockTabCenters: [[reorderedFile], [start]], dockDividerCenter } = await report();
-      await dragTab(reorderedFile, start);
+      await page.mouse.move(...reorderedFile);
+      await page.mouse.down();
+      await page.mouse.move(start[0], dockDividerCenter[1], { steps: 12 });
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.dockDropHint === 2);
+      await settle();
+      await shot(`dock-drop-hint-${colorScheme}`);
+      await page.mouse.up();
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.dockDropHint === 0);
       await waitFor(() => JSON.parse(window.dshGpui.report()).cards.dockTabsRight === 2);
       assert.equal((await report()).cards.dockTabsLeft, 1);
       const retained = await report();
