@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use dsh_boot_app_boot::units::u093a::{compose_entries, load_optional_patches, parse_patch_list};
 use dsh_boot_plugin_manager::units::u094b::manager::{OfficialCatalogFacade, RustOfficialCatalog};
@@ -161,10 +161,24 @@ fn profile_patch(profile_dir: &Path) -> Result<Vec<Value>, String> {
         .map(Option::unwrap_or_default)
 }
 
+/// Parsed embedded patch layers per bundle. The embedded composition data is
+/// immutable for the process lifetime, so each bundle's YAML is parsed once
+/// instead of on every Remote call (the plugin page issues several per open).
+fn embedded_bundle_layers(bundle: &str) -> Result<Vec<Vec<Value>>, String> {
+    static LAYERS: OnceLock<Mutex<HashMap<String, Result<Vec<Vec<Value>>, String>>>> =
+        OnceLock::new();
+    let cache = LAYERS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut cache = cache.lock().expect("poisoned");
+    cache
+        .entry(bundle.to_owned())
+        .or_insert_with(|| parse_embedded_bundle(bundle))
+        .clone()
+}
+
 fn composed_rows(profile_dir: &Path) -> Result<Vec<Value>, String> {
     let mut layers = Vec::new();
     for bundle in selected_bundles(profile_dir) {
-        layers.extend(parse_embedded_bundle(&bundle)?);
+        layers.extend(embedded_bundle_layers(&bundle)?);
     }
     layers.push(profile_patch(profile_dir)?);
     Ok(compose_entries(&layers))
