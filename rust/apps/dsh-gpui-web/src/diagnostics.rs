@@ -29,6 +29,7 @@ thread_local! {
     static PRESENTED_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static FLOAT_MENU_ROW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static DOCK_DIVIDER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static DOCK_TAB_CENTERS: RefCell<[Vec<Option<[f32; 2]>>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) };
     static PAIRING_DENY_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static PLAN_REVIEW_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
     static COMPOSER_STAT_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
@@ -178,6 +179,21 @@ pub(crate) fn dock_divider_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
     DOCK_DIVIDER_BOUNDS.set(Some(bounds));
 }
 
+pub(crate) fn clear_dock_tab_bounds() {
+    DOCK_TAB_CENTERS.with_borrow_mut(|panes| panes.iter_mut().for_each(Vec::clear));
+}
+
+pub(crate) fn dock_tab_bounds(pane: usize, tab: usize, bounds: gpui::Bounds<gpui::Pixels>) {
+    let point = bounds.center();
+    DOCK_TAB_CENTERS.with_borrow_mut(|panes| {
+        let tabs = &mut panes[pane];
+        if tabs.len() <= tab {
+            tabs.resize(tab + 1, None);
+        }
+        tabs[tab] = Some([f32::from(point.x), f32::from(point.y)]);
+    });
+}
+
 pub(crate) fn pairing_deny_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
     PAIRING_DENY_BOUNDS.set(Some(bounds));
 }
@@ -269,9 +285,10 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"planReviewCenters\":{},\"composerStatCenters\":{}}}",
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{}}}",
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
-        serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center))
+        serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
+        DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes))
     )
     .expect("writing to a String cannot fail");
     json

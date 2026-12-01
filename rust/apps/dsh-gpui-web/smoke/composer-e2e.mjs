@@ -744,6 +744,40 @@ try {
     await settle();
     previewSample = await report();
     await shot(`preview-${colorScheme}`);
+    if (args["dock-drag"] === "true") {
+      const dragTab = async (from, to) => {
+        await page.mouse.move(...from);
+        await page.mouse.down();
+        await page.mouse.move(...to, { steps: 12 });
+        await page.mouse.up();
+      };
+      const [[files, file]] = previewSample.dockTabCenters;
+      await dragTab(file, [files[0] - (file[0] - files[0]) / 4, files[1]]);
+      assert.equal((await report()).previewBytes, Buffer.byteLength(fixtureText));
+      await page.keyboard.press(`${primary}+Backslash`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).dockTabCenters[1][0]);
+      const { dockTabCenters: [[reorderedFile], [start]], dockDividerCenter } = await report();
+      await dragTab(reorderedFile, start);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.dockTabsRight === 2);
+      assert.equal((await report()).cards.dockTabsLeft, 1);
+      const retained = await report();
+      assert.equal(retained.previewBytes, Buffer.byteLength(fixtureText));
+      await shot(`dock-moved-${colorScheme}`);
+      await page.keyboard.press(`${primary}+Shift+b`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).dockVisibleWidth === 0);
+      assert.equal((await report()).cards.dockPanes, 0);
+      await page.keyboard.press(`${primary}+Shift+b`);
+      await waitFor(() => {
+        const { cards, dockSliding } = JSON.parse(window.dshGpui.report());
+        return cards.dockPanes === 2 && !dockSliding;
+      });
+      const reopened = await report();
+      assert.equal(reopened.cards.dockTabsLeft, 1);
+      assert.equal(reopened.cards.dockTabsRight, 2);
+      assert.deepEqual(reopened.dockDividerCenter, dockDividerCenter);
+      assert.equal(reopened.previewBytes, Buffer.byteLength(fixtureText));
+      await shot(`dock-reopened-${colorScheme}`);
+    }
     if (args.split === "true") {
       await page.mouse.click(880, 24);
       await page.keyboard.press(`${primary}+Backslash`);
@@ -781,12 +815,16 @@ try {
       await page.keyboard.press(`${primary}+Alt+w`);
       await waitFor(() => JSON.parse(window.dshGpui.report()).previewBytes === 0);
     }
+    const beforeCollapse = await report();
     await sampleSlide();
     await page.mouse.click(RIGHT_COLLAPSE.x, RIGHT_COLLAPSE.y);
     await waitFor(() => {
-      const {fileRows, previewBytes, dockVisibleWidth} = JSON.parse(window.dshGpui.report());
-      return fileRows === 0 && previewBytes === 0 && dockVisibleWidth === 0;
+      const {cards, dockVisibleWidth, dockSliding} = JSON.parse(window.dshGpui.report());
+      return cards.dockPanes === 0 && dockVisibleWidth === 0 && !dockSliding;
     });
+    const collapsed = await report();
+    assert.equal(collapsed.fileRows, beforeCollapse.fileRows);
+    assert.equal(collapsed.previewBytes, beforeCollapse.previewBytes);
     await assertSlide(openWidth);
   }
   let settingsSample;
