@@ -447,6 +447,29 @@ mod boot_tests {
         Agent::compose(session, AgentOptions::default()).expect("live agent")
     }
 
+    /// True when this host can enforce `workspace-write` (bubblewrap or
+    /// Landlock). Tests that execute a confined command skip with a reason
+    /// otherwise, because the sandbox fails closed instead of running unconfined.
+    fn workspace_write_sandbox_usable(root: &Path) -> bool {
+        use dsh_sandbox_sandbox::units::u110b::SandboxMode;
+        use dsh_sandbox_sandbox_local::units::u110b::{LocalSandboxPolicy, LocalSandboxProvider};
+        let policy = LocalSandboxPolicy {
+            mode: SandboxMode::WorkspaceWrite,
+            workspace_root: root.to_path_buf(),
+            additional_writable_roots: Vec::new(),
+            session_id: None,
+        };
+        let usable = LocalSandboxProvider::for_host(None)
+            .confine_detailed(&["true".into()], &policy, None)
+            .is_ok();
+        if !usable {
+            eprintln!(
+                "SKIP: no workspace-write sandbox backend (bubblewrap or Landlock) on this host"
+            );
+        }
+        usable
+    }
+
     fn shell_quote(path: &Path) -> String {
         format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"))
     }
@@ -473,6 +496,9 @@ mod boot_tests {
     #[tokio::test]
     async fn composed_bash_background_job_produces_and_collects_output() {
         let temp = tempfile::tempdir().unwrap();
+        if !workspace_write_sandbox_usable(temp.path()) {
+            return;
+        }
         let booted = boot_shell_chain_sandbox_jobs_inner(
             temp.path(),
             "workspace-write",
@@ -640,6 +666,9 @@ mod boot_tests {
     #[tokio::test]
     async fn composed_bash_allows_workspace_write_inside_workspace() {
         let temp = tempfile::tempdir().unwrap();
+        if !workspace_write_sandbox_usable(temp.path()) {
+            return;
+        }
         let booted = boot_shell_chain(temp.path(), "workspace-write").await;
         assert!(booted.active.iter().any(|id| id == "tool-bash"));
         let tools = booted

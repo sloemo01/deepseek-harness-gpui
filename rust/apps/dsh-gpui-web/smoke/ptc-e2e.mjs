@@ -102,7 +102,7 @@ async function durableEvents(root) {
 
 try {
   const mock = launch(args.mock ?? "target/debug/dsh-gpui-web-llm-mock", [
-    "--port", "0", "--sequence", "success,run_code_success,success", "--repeat-last", "--run-code-calls", String(calls),
+    "--port", "0", "--sequence", "run_code_success,success", "--repeat-last", "--run-code-calls", String(calls),
     "--api-key", key, "--chunk-size", "64", "--chunk-delay-ms", "5", "--success-text", successText,
   ]);
   const baseURL = await waitForOutput(mock, (line) => {

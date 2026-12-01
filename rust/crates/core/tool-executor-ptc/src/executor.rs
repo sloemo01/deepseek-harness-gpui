@@ -15,6 +15,8 @@ use dsh_core_tools::units::u022b::{
 };
 use dsh_ptc_runtime_ptc_runtime::units::u107b::PtcProgramFormat as RuntimeFormat;
 
+use crate::calls::{PtcCalls, code_reset_failed};
+use crate::dispatch_log::PtcDispatchLogHooks;
 use crate::run_code::{PtcHost, RunCodeConfig, RunCodeEnvironment, create_run_code_transport};
 use crate::units::u035b::{PtcProgramFormat, ToolSdkSchema, render_tools_sdk};
 
@@ -65,6 +67,9 @@ pub struct PtcExecutor {
     transport: Arc<ToolDefinition>,
     sections: Vec<ToolPromptSection>,
     max_parallel: usize,
+    host: Arc<dyn PtcHost>,
+    calls: Arc<PtcCalls>,
+    dispatch_log: Arc<PtcDispatchLogHooks>,
 }
 
 impl PtcExecutor {
@@ -84,6 +89,8 @@ impl PtcExecutor {
             Arc::new(PtcSource { base, transport: source_slot })
         }));
         let visible = registry.clone();
+        let calls = PtcCalls::new();
+        let dispatch_log = Arc::new(PtcDispatchLogHooks::new(registry.scope_graph()));
         let transport = Arc::new(create_run_code_transport(
             RUN_CODE_NAME,
             RunCodeEnvironment {
@@ -91,10 +98,13 @@ impl PtcExecutor {
                 pipeline: pipeline.clone(),
                 visible_tools: Arc::new(move |exec: &ToolRunContext| visible_schemas(&visible, exec)),
                 config,
+                calls: calls.clone(),
+                dispatch_log: dispatch_log.clone(),
+                inspections: Default::default(),
             },
         )?);
         let _ = slot.set(transport.clone());
-        let sdk_host = host;
+        let sdk_host = host.clone();
         let sections = vec![
             ToolPromptSection {
                 name: "tools:ptc-only".into(),
@@ -116,7 +126,55 @@ impl PtcExecutor {
             transport,
             sections,
             max_parallel: config.max_parallel_sub_calls,
+            host,
+            calls,
+            dispatch_log,
         })
+    }
+
+    /// `tools/ptc-dispatch-log` listeners; they shape only the durable `tool/ptc-dispatch` copy.
+    pub fn dispatch_log(&self) -> &Arc<PtcDispatchLogHooks> {
+        &self.dispatch_log
+    }
+
+    /// Call coordination, including the `sandbox/mode` abort.
+    pub fn calls(&self) -> &Arc<PtcCalls> {
+        &self.calls
+    }
+
+    /// Abort every program of `agent`'s Session, clear its retained environment, and
+    /// queue a model-visible state-loss notice.
+    ///
+    /// # Errors
+    /// Fails with `CODE_RESET_FAILED` when the runtime does not retain state or when
+    /// cleanup or notice admission fails; programs stay blocked until a retry succeeds.
+    pub async fn reset(&self, agent: &Arc<Agent>) -> Result<(), HarnessError> {
+        let runtime = self.host.runtime()?;
+        if !runtime.retains_state() {
+            return Err(code_reset_failed("The PTC runtime does not retain an environment"));
+        }
+        let session_id = agent.session().id().to_string();
+        let owner = self.calls.state_owner(&session_id);
+        let notify_agent = agent.clone();
+        self.calls
+            .reset(
+                &session_id,
+                async move { runtime.release(&owner).await.map_err(|error| error.to_string()) },
+                move || {
+                    notify_agent
+                        .inject_user_message(
+                            "Program environment reset; retained variables cleared. Completed tool effects remain.",
+                            "ptc-mode",
+                        )
+                        .map_err(|error| error.to_string())
+                },
+            )
+            .await
+            .map_err(|message| {
+                code_reset_failed(format!(
+                    "Program environment reset failed: {message}. State may not be cleared; retry the host reset before running more code."
+                ))
+            })
     }
 
     /// The reserved transport definition the model sees.
