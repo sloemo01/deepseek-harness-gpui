@@ -1225,6 +1225,8 @@ pub struct DeepSeekAdapter {
     pub routes: Vec<LlmConfigurableProvider>,
     pub user_agent: String,
     pub client: reqwest::Client,
+    /// Request-body extension contributor, applied to every request.
+    pub prepare_extensions: Option<crate::units::u087b::types::PrepareExtensions>,
 }
 
 impl DeepSeekAdapter {
@@ -1251,6 +1253,7 @@ impl DeepSeekAdapter {
             user_agent: "deepseek-harness/0 (+https://github.com/deepseek-ai/deepseek-harness)"
                 .into(),
             client: reqwest::Client::new(),
+            prepare_extensions: None,
         }
     }
 }
@@ -1426,6 +1429,25 @@ impl LlmAdapter for DeepSeekAdapter {
             }
         }
         let body = serialize_request_body(&options)?;
+        let prepared_extensions = match &self.prepare_extensions {
+            Some(prepare) => Some(
+                crate::units::u087b::request_extensions::prepare_request_extensions(
+                    body.clone(),
+                    crate::units::u087b::request_extensions::ExtensionCallOptions {
+                        provider: options.provider.clone(),
+                        model: options.model.clone(),
+                        purpose: options.purpose.clone(),
+                        session_id: options.session_id.clone(),
+                        signal: None,
+                    },
+                    prepare.clone(),
+                    |_, _| {},
+                    Arc::new(|_| {}),
+                )
+                .await?,
+            ),
+            None => None,
+        };
         let root = messages_api_root(&self.base_url);
         let url = format!("{root}/messages");
         let mut request = self
@@ -1455,7 +1477,16 @@ impl LlmAdapter for DeepSeekAdapter {
             return Err(map_request_error(credential_withdrawal_error(), &on_request_error).await);
         }
         let response = tokio::select! {
-            response = request.json(&body).send() => response,
+            response = async {
+                match &prepared_extensions {
+                    Some(prepared) => request
+                        .header(reqwest::header::CONTENT_TYPE, "application/json")
+                        .body(prepared.payload.clone())
+                        .send()
+                        .await,
+                    None => request.json(&body).send().await,
+                }
+            } => response,
             _ = wait_cancellation(options.signal.clone()) => {
                 return Err(caller_abort_error());
             }
@@ -1499,8 +1530,26 @@ impl LlmAdapter for DeepSeekAdapter {
             );
             return Err(map_request_error(failure, &on_request_error).await);
         }
+        if let Some(prepared) = &prepared_extensions {
+            // The endpoint accepted the request: commit the contribution.
+            prepared.accept().await;
+        }
         let cancellation = options.signal.clone();
         let mut byte_stream = response.bytes_stream();
+        // The durable replay envelope names the requested model, as the oracle's
+        // `replayState(model, blocks)` does.
+        let replay_model = options.model.clone();
+        let retag = move |mut chunk: StreamChunk| {
+            if let StreamChunk::Finish {
+                replay_state: Some(envelope),
+                ..
+            } = &mut chunk
+            {
+                envelope.response =
+                    json!({"kind": "deepseek-messages", "version": 1, "model": replay_model});
+            }
+            chunk
+        };
         let inner_stream = stream! {
             let mut decoder = DeepSeekSseDecoder::default();
             let mut finished = false;
@@ -1535,7 +1584,7 @@ impl LlmAdapter for DeepSeekAdapter {
                             Ok(text) => match decoder.push_text(text) {
                                 Ok(events) => for chunk in events {
                                     if matches!(chunk, StreamChunk::Finish { .. }) { finished = true; }
-                                    yield chunk;
+                                    yield retag(chunk);
                                     if finished { break; }
                                 },
                                 Err(error) => {
@@ -1567,7 +1616,7 @@ impl LlmAdapter for DeepSeekAdapter {
                         let mut emitted_finish = false;
                         for chunk in events {
                             if matches!(chunk, StreamChunk::Finish { .. }) { emitted_finish = true; }
-                            yield chunk;
+                            yield retag(chunk);
                         }
                         if !emitted_finish {
                             yield StreamChunk::Finish { reason: FinishReason::Error { failure: LlmFailure::new("DeepSeek stream closed before finish", "STREAM_CLOSED") }, replay_state: None };

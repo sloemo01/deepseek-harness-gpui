@@ -1,5 +1,5 @@
 use crate::{
-    BatchToolOutcome, Cancellation, ContentBlock, Failure, FinishReason, HeaderReason,
+    AdapterDefaults, BatchToolOutcome, Cancellation, ContentBlock, Failure, FinishReason, HeaderReason,
     ModelRequest, ModelRoute, PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction,
     RequestErrorHookInput, RequestHeader, RequestHookInput, StepPosition, StepTools, StreamChunk,
     TOOL_ABORTED_BEFORE_DISPATCH, ToolError, ToolOutcome, ToolRequest, ToolResult, TurnEndReason,
@@ -314,6 +314,7 @@ impl Driver<'_> {
             }
             let header = RequestHeader {
                 config: effective.clone(),
+                adapter_defaults: AdapterDefaults::between(&proposed, &effective),
                 tools: tools.definitions().to_vec(),
             };
             let generation = session
@@ -345,7 +346,11 @@ impl Driver<'_> {
                 self.progress.request_surface_generation = generation;
             }
             session
-                .record_request_context(&effective, model.context_window())
+                .record_request_context(
+                    &effective,
+                    model.context_window(),
+                    model.system_prompt_in_history(),
+                )
                 .await
                 .map_err(|failure| session_error("record request context", failure))?;
             let model_messages = session

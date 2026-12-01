@@ -217,8 +217,8 @@ impl Plugin for AgentDefaultModelPlugin {
 
 struct PiAiFactory([String; 1]);
 struct DeepSeekAuthFactory;
-struct DeepSeekApiKeyFactory([String; 2]);
-struct DeepSeekAccountFactory([String; 2]);
+struct DeepSeekApiKeyFactory([String; 2], Arc<dsh_llm_llm_deepseek::units::u087b::types::RequestExtensionsHub>);
+struct DeepSeekAccountFactory([String; 2], Arc<dsh_llm_llm_deepseek::units::u087b::types::RequestExtensionsHub>);
 
 impl NativeFactory for PiAiFactory {
     fn supports_live_config(&self) -> bool {
@@ -326,7 +326,8 @@ impl NativeFactory for DeepSeekApiKeyFactory {
                 config.api_key_env,
                 Some(process_launch_environment_snapshot()),
             )
-            .map_err(dsh_prelude::anyhow::Error::msg)?,
+            .map_err(dsh_prelude::anyhow::Error::msg)?
+            .with_extensions(self.1.clone()),
         ))
     }
 }
@@ -364,7 +365,8 @@ impl NativeFactory for DeepSeekAccountFactory {
                 Some(process_launch_environment_snapshot()),
                 None,
             )
-            .map_err(dsh_prelude::anyhow::Error::msg)?,
+            .map_err(dsh_prelude::anyhow::Error::msg)?
+            .with_extensions(self.1.clone()),
         ))
     }
 }
@@ -1742,16 +1744,23 @@ pub fn register_core_factories(registry: &mut Registry) {
         "@deepseek-ai/dsh-deepseek-auth",
         Arc::new(DeepSeekAuthFactory),
     );
+    // One hub per registry: the session-log contributor and every DeepSeek
+    // route plugin meet through it regardless of activation order.
+    let request_extensions = dsh_llm_llm_deepseek::units::u087b::types::RequestExtensionsHub::new();
+    super::session_log_factory::register_session_log_factory(registry, request_extensions.clone());
     registry.register_default(
         "@deepseek-ai/dsh-llm-deepseek-api-key",
-        Arc::new(DeepSeekApiKeyFactory(["llm".into(), "deepseekAuth".into()])),
+        Arc::new(DeepSeekApiKeyFactory(
+            ["llm".into(), "deepseekAuth".into()],
+            request_extensions.clone(),
+        )),
     );
     registry.register_default(
         "@deepseek-ai/dsh-llm-deepseek-account",
-        Arc::new(DeepSeekAccountFactory([
-            "llm".into(),
-            "deepseekAuth".into(),
-        ])),
+        Arc::new(DeepSeekAccountFactory(
+            ["llm".into(), "deepseekAuth".into()],
+            request_extensions,
+        )),
     );
     registry.register_default("@deepseek-ai/dsh-user-approval", Arc::new(ApprovalFactory));
     registry.register_default(

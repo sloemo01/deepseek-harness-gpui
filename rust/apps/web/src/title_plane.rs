@@ -172,6 +172,9 @@ struct FirstPromptTitleProvider {
     registry: LiveAgentRegistry,
     api_keys: Arc<BackendModelApiKeyResolver>,
     config: FirstPromptConfig,
+    /// The composition's model adapter, set once the turn composition exists;
+    /// titles then run over the same provider route as the conversation.
+    model: Arc<std::sync::OnceLock<Arc<dyn dsh_core_agent_loop::ModelAdapter>>>,
 }
 
 impl FirstPromptTitleProvider {
@@ -207,6 +210,80 @@ impl FirstPromptTitleProvider {
             "maxTokens": self.config.max_output_tokens,
         });
         let _ = agent.append_event("session/title-llm-request", data);
+    }
+
+    /// One text-only auxiliary call through the composition's model adapter.
+    async fn run_adapter(
+        &self,
+        model: Arc<dyn dsh_core_agent_loop::ModelAdapter>,
+        route: &(String, String),
+        system: &str,
+        input: &str,
+        session_id: &str,
+    ) -> Result<String, String> {
+        use dsh_core_agent_loop::{
+            FinishReason as LoopFinish, ModelMessage, ModelRequest, ModelRoute, RequestHeader,
+            StepPosition, StreamChunk,
+        };
+        let route = ModelRoute {
+            provider: route.0.clone(),
+            model: route.1.clone(),
+            reasoning_effort: None,
+            max_tokens: Some(u64::from(self.config.max_output_tokens)),
+        };
+        let (_cancel_source, cancellation) = dsh_core_agent::CancelSource::new();
+        let prepared = model
+            .prepare(&route, &cancellation)
+            .await
+            .map_err(|failure| format!("session-title-llm: {}", failure.message))?;
+        let message = |role, text: &str| {
+            ModelMessage::from(dsh_core::events::Message {
+                role,
+                content: json!([{ "type": "text", "text": text }]),
+                id: None,
+                source: Some(json!({ "kind": "dsh-session-title-llm" })),
+                name: None,
+            })
+        };
+        let request = ModelRequest {
+            session_id: SessionId::from(session_id.to_owned()),
+            position: StepPosition { turn: 0, step: 0 },
+            header: RequestHeader {
+                config: route,
+                adapter_defaults: None,
+                tools: Vec::new(),
+            },
+            messages: vec![
+                message(dsh_core::events::MessageRole::System, system),
+                message(dsh_core::events::MessageRole::User, input),
+            ],
+        };
+        let mut stream = prepared
+            .stream(request, cancellation)
+            .map_err(|failure| format!("session-title-llm: {}", failure.message))?;
+        use futures::StreamExt;
+        let mut text = String::new();
+        let mut finish = None;
+        while let Some(chunk) = stream.next().await {
+            match chunk.map_err(|failure| format!("session-title-llm: {}", failure.message))? {
+                StreamChunk::TextDelta { text: delta, .. } => text.push_str(&delta),
+                StreamChunk::ToolCallDelta { .. } => {
+                    return Err("session-title-llm: title output must contain text only".to_owned());
+                }
+                StreamChunk::Finish { reason, .. } => {
+                    finish = Some(reason);
+                    break;
+                }
+                _ => {}
+            }
+        }
+        match finish {
+            Some(LoopFinish::Stop) | None => Ok(text),
+            Some(LoopFinish::MaxTokens) => {
+                Err("session-title-llm: title output reached maxOutputTokens".to_owned())
+            }
+            Some(_) => Err("session-title-llm: title output must contain text only".to_owned()),
+        }
     }
 
     async fn generate_title(
@@ -252,6 +329,29 @@ impl FirstPromptTitleProvider {
         );
         request.signal.throw_if_aborted().map_err(|error| error.0)?;
 
+        if let Some(model) = self.model.get().cloned() {
+            let output = tokio::time::timeout(
+                Duration::from_millis(self.config.timeout_ms),
+                self.run_adapter(model, &route, &system, &input, &request.session.id()),
+            )
+            .await
+            .map_err(|_| "session-title-llm: SESSION_TITLE_TIMEOUT".to_owned())??;
+            request.signal.throw_if_aborted().map_err(|error| error.0)?;
+            let title = normalize_session_title(&title_from_output(&output), usize::MAX);
+            if title.is_empty() {
+                return Err("session-title-llm: title model produced no text".to_owned());
+            }
+            return Ok(SessionTitleProviderResult {
+                title,
+                message_seqs: seqs,
+                model: Some(
+                    dsh_session_session_title::units::u037c::SessionTitleModelIdentity {
+                        provider: route.0,
+                        model: route.1,
+                    },
+                ),
+            });
+        }
         let resolved_key = self
             .api_keys
             .resolve_api_key(COMPLETIONS_API_KEY_ENV)
@@ -514,6 +614,7 @@ fn attach_title_driver(service: Arc<SessionTitleService>, agent: &Arc<Agent>) {
 /// service aborts in-flight generation on dispose.
 pub struct TitlePlane {
     service: Arc<SessionTitleService>,
+    model: Arc<std::sync::OnceLock<Arc<dyn dsh_core_agent_loop::ModelAdapter>>>,
     _registration: dsh_session_session_title::units::u037c::SessionTitleRegistrationDisposer,
 }
 
@@ -521,6 +622,12 @@ impl TitlePlane {
     /// The composed service, for the command plane's rename facade.
     pub fn service(&self) -> Arc<SessionTitleService> {
         self.service.clone()
+    }
+
+    /// Route title generation through the composition's model adapter, as the
+    /// conversation does; only the first call takes effect.
+    pub fn set_model(&self, model: Arc<dyn dsh_core_agent_loop::ModelAdapter>) {
+        let _ = self.model.set(model);
     }
 }
 
@@ -563,11 +670,13 @@ pub fn install_title_plane(
         model: None,
     })
     .map_err(|error| error.0)?;
+    let model_slot = Arc::new(std::sync::OnceLock::new());
     let registration = service
         .register(Arc::new(FirstPromptTitleProvider {
             registry: registry.clone(),
             api_keys,
             config: provider_config,
+            model: model_slot.clone(),
         }))
         .map_err(|error| error.0)?;
 
@@ -586,6 +695,7 @@ pub fn install_title_plane(
 
     Ok(TitlePlane {
         service,
+        model: model_slot,
         _registration: registration,
     })
 }

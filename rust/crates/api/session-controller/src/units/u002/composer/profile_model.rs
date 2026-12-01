@@ -101,6 +101,10 @@ impl PreparedModel for PreparedProfileModel {
             .map(|context| context.context_window as u64)
     }
 
+    fn system_prompt_in_history(&self) -> bool {
+        self.call.system_prompt_update.is_some()
+    }
+
     fn retry_policy(&self) -> Option<Value> {
         // Oracle boundary shape: the retry waterfall validates the untrusted
         // config shape (`backoff` nested, strict keys, defaults applied), while

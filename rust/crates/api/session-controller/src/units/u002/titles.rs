@@ -396,6 +396,7 @@ async fn generate_with_model(
                 position: StepPosition { turn: 0, step: 0 },
                 header: RequestHeader {
                     config: route.clone(),
+                    adapter_defaults: None,
                     tools: Vec::new(),
                 },
                 messages: vec![
