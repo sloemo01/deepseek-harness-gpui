@@ -34,6 +34,7 @@ thread_local! {
     static FLOAT_MENU_ROW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static DOCK_DIVIDER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static DOCK_TAB_CENTERS: RefCell<[Vec<Option<[f32; 2]>>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) };
+    static DOCK_TAB_WIDTHS: RefCell<[Vec<Option<f32>>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) };
     static PAIRING_DENY_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static PLAN_REVIEW_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
     static COMPOSER_STAT_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
@@ -209,9 +210,17 @@ pub(crate) fn dock_divider_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
 
 pub(crate) fn clear_dock_tab_bounds() {
     DOCK_TAB_CENTERS.with_borrow_mut(|panes| panes.iter_mut().for_each(Vec::clear));
+    DOCK_TAB_WIDTHS.with_borrow_mut(|panes| panes.iter_mut().for_each(Vec::clear));
 }
 
 pub(crate) fn dock_tab_bounds(pane: usize, tab: usize, bounds: gpui::Bounds<gpui::Pixels>) {
+    DOCK_TAB_WIDTHS.with_borrow_mut(|panes| {
+        let tabs = &mut panes[pane];
+        if tabs.len() <= tab {
+            tabs.resize(tab + 1, None);
+        }
+        tabs[tab] = Some(f32::from(bounds.size.width));
+    });
     let point = bounds.center();
     DOCK_TAB_CENTERS.with_borrow_mut(|panes| {
         let tabs = &mut panes[pane];
@@ -331,10 +340,11 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{}}}",
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{}}}",
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
         serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
         DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes)),
+        DOCK_TAB_WIDTHS.with_borrow(|panes| serde_json::json!(panes)),
         serde_json::json!(SESSION_PANEL_FRAME.get()),
         serde_json::json!(center(SESSION_PANEL_TOGGLE_BOUNDS.get())),
         serde_json::json!(ENVIRONMENT_OVERLAY_OPACITY.get()),
