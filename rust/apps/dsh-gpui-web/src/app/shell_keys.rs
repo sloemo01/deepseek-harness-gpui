@@ -5,7 +5,6 @@
 //! Keys are intercepted before the composer's own bindings. Any open menu,
 //! dialog or trigger menu keeps its own Escape and Enter handling.
 
-use gpui::Focusable as _;
 use gpui::{App, Context, KeystrokeEvent, Subscription, Window};
 
 use super::Hero;
@@ -31,20 +30,13 @@ impl Hero {
             move |event: &KeystrokeEvent, window: &mut Window, cx: &mut App| {
                 let keystroke = &event.keystroke;
                 let _ = owner.update(cx, |hero, cx| {
-                    if hero.overlay_open()
-                        || hero
-                            .shortcuts
-                            .view
-                            .read(cx)
-                            .focus_handle(cx)
-                            .contains_focused(window, cx)
-                    {
-                        return;
-                    }
                     if keystroke.modifiers.modified() {
                         if hero.dispatch_shortcut(keystroke, window, cx) {
                             cx.stop_propagation();
                         }
+                        return;
+                    }
+                    if hero.overlay_open() || hero.shortcuts.view.read(cx).is_open() {
                         return;
                     }
                     match keystroke.key.as_str() {
@@ -72,7 +64,7 @@ impl Hero {
     }
 
     /// Whether a menu, popover or dialog owns Escape and Enter.
-    fn overlay_open(&self) -> bool {
+    pub(super) fn overlay_open(&self) -> bool {
         self.trigger.open()
             || self.settings.open
             || self.model_menu

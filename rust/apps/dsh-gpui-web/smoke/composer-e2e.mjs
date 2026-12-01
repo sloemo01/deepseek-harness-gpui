@@ -527,7 +527,15 @@ try {
     await waitFor(() => JSON.parse(window.dshGpui.report()).settingsOpen);
     await settle();
     await shot("settings-shortcut");
-    await page.keyboard.press("Escape");
+    await page.keyboard.press(`${primary}+/`);
+    await settle();
+    const settingsWithShortcuts = await page.screenshot();
+    await shot("shortcuts-over-settings");
+    await page.keyboard.press(`${primary}+Alt+w`);
+    await settle();
+    assert.equal((await report()).settingsOpen, true, "close page must dismiss only the top modal");
+    assert.ok(!(await page.screenshot()).equals(settingsWithShortcuts), "shortcut reference did not close");
+    await page.keyboard.press(`${primary}+Alt+w`);
     await waitFor(() => !JSON.parse(window.dshGpui.report()).settingsOpen);
   }
   let pairingSample;
