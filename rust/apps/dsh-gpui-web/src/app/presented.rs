@@ -309,6 +309,37 @@ impl Hero {
         self.sync_presented(cx);
     }
 
+    /// Download the file's original bytes through the browser, like the
+    /// oracle's `file-actions.file` Download item.
+    fn download_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.turn.presented.menu = None;
+        self.sync_presented(cx);
+        let Some(session) = self.turn.session.clone() else {
+            return;
+        };
+        cx.spawn_in(window, async move |this, cx| {
+            #[derive(serde::Deserialize)]
+            struct Bytes {
+                data: Vec<u8>,
+            }
+            let result = transport::unary::<Bytes>(
+                "workspaceFiles/readBytes",
+                serde_json::json!({"workspaceFileScopeId": session, "path": path, "options": {}}),
+            )
+            .await;
+            let name = path.rsplit(['/', '\\']).next().unwrap_or("download").to_owned();
+            let outcome = result.and_then(|bytes| browser_download(&name, &bytes.data));
+            let _ = this.update_in(cx, |hero, window, cx| match outcome {
+                Ok(()) => hero.show_toast(cx.t("fileActions", "menu.downloadStarted"), window, cx),
+                Err(error) => {
+                    log::warn!("{error}");
+                    hero.show_toast(cx.t("fileActions", "menu.saveFailed"), window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
     /// The open file menu, drawn at the pointer or under the chevron.
     pub(super) fn presented_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let menu = self.turn.presented.menu.clone()?;
@@ -415,6 +446,7 @@ impl Hero {
                 )
                 .into_any_element(),
             );
+            let downloaded = path.clone();
             let copied = path.clone();
             rows.push(
                 row(
@@ -426,6 +458,19 @@ impl Hero {
                         cx.write_to_clipboard(gpui::ClipboardItem::new_string(copied.clone()));
                         hero.turn.presented.menu = None;
                         hero.sync_presented(cx);
+                    }),
+                    cx,
+                )
+                .into_any_element(),
+            );
+            rows.push(
+                row(
+                    SharedString::from("present-download"),
+                    "download-outline",
+                    cx.t("fileActions", "menu.download"),
+                    true,
+                    Box::new(move |hero, window, cx| {
+                        hero.download_file(downloaded.clone(), window, cx)
                     }),
                     cx,
                 )
@@ -541,4 +586,28 @@ impl Hero {
                 .into_any_element(),
         )
     }
+}
+
+/// Hands `data` to the browser as a file download named `name`.
+fn browser_download(name: &str, data: &[u8]) -> Result<(), String> {
+    use wasm_bindgen::JsCast;
+    let js_error = |error: wasm_bindgen::JsValue| format!("{error:?}");
+    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data));
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type("application/octet-stream");
+    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
+        .map_err(js_error)?;
+    let url = web_sys::Url::create_object_url_with_blob(&blob).map_err(js_error)?;
+    let document = web_sys::window()
+        .and_then(|window| window.document())
+        .ok_or("browser document is unavailable")?;
+    let anchor = document
+        .create_element("a")
+        .map_err(js_error)?
+        .dyn_into::<web_sys::HtmlAnchorElement>()
+        .map_err(|_| "anchor element is unavailable".to_owned())?;
+    anchor.set_href(&url);
+    anchor.set_download(name);
+    anchor.click();
+    web_sys::Url::revoke_object_url(&url).map_err(js_error)
 }

@@ -195,6 +195,27 @@ Known gaps: the Rust host serves no `pluginRegistryProbe/fastest`, so the instal
 
 `failure-e2e.mjs` runs one mock-model scenario per Host: a 429 with `retry-after` then success, a mid-stream disconnect, repeated 5xx, 401, quota, context overflow and max tokens. It asserts the `retryRows`, `turnErrorRows` and `maxTokensRows` counters. A last scenario kills the Host and restarts it on the same port, asserting that the `connectionPill` counter appears and clears. The page reconnects with the backoff in `src/app/connection.rs` (500 ms doubling to 10 s, 50-100% jitter). The sidebar pill reads Reconnecting, then Connected for two seconds. The restarted Host issues a new launch token, so the script logs in again before expecting recovery. Run `cargo build -p dsh-gpui-web --features composer-e2e --bin dsh-gpui-web-llm-mock` first; `--only <name>`, `--color-scheme dark` and `--debug-shots <dir>` narrow the run.
 
+### Custom providers (NVIDIA NIM)
+
+`dsh-web` reads the profile patch layer `$DSH_HOME/profiles/web/cordis.patch.yml` like the TypeScript Host, so a custom OpenAI-compatible provider needs no code. Without this entry, `session/selectModel` answers `session/model-unavailable` for a NIM model because the catalog lists only the DeepSeek providers. The entry below adds the provider, and `NVIDIA_NIM_API_KEY` must be set for the Host process:
+
+```yaml
+- id: llm-pi-ai
+  config:
+    providers:
+      nvidia:
+        displayName: NVIDIA NIM
+        apiKeyEnv: NVIDIA_NIM_API_KEY
+        api: openai-completions
+        baseURL: https://integrate.api.nvidia.com/v1
+        models:
+          - id: nvidia/nemotron-3.5-bolt-e4b
+            name: Nemotron 3.5 Bolt E4B
+            input: [text]
+```
+
+Calling `session/selectModel` once with `provider: nvidia` saves it as the default for new sessions.
+
 ### Known gaps
 
 - Models: the Edit and Add provider and credential dialogs are not ported. The native editor in `apps/dsh-gpui/src/models_settings.rs` depends on settings-schema operations and host traits that the web client does not have.
