@@ -5,13 +5,11 @@ use std::time::Duration;
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, Localize, icons::icon};
 use gpui::{
-    Context, InteractiveElement, AnimationExt as _, IntoElement, ParentElement, Styled, Window, div, prelude::*, px,
+    AnimationExt as _, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window,
+    div, prelude::*, px,
 };
 
-
-use dsh_client_ui_primitives::units::u131b::controls::{
-    ongoing_spinner,
-};
+use dsh_client_ui_primitives::units::u131b::controls::ongoing_spinner;
 
 use super::Hero;
 
@@ -30,6 +28,7 @@ pub(super) enum Link {
     Disconnected,
     Connecting,
     Recovered,
+    Fading,
 }
 
 /// Delay before reconnect attempt `attempt` (0-based): 50-100% of the capped
@@ -45,7 +44,7 @@ impl Hero {
         self._mux = None;
         self.link_gen += 1;
         let generation = self.link_gen;
-        if self.link == Link::Connected {
+        if matches!(self.link, Link::Connected | Link::Fading) {
             self.link_shown_at = js_sys::Date::now();
         }
         self.link = Link::Connecting;
@@ -105,40 +104,67 @@ impl Hero {
             cx.background_executor()
                 .timer(Duration::from_millis(RECOVERED_MS))
                 .await;
-            let _ = this.update(cx, |this, cx| {
-                if this.link_gen == generation && this.link == Link::Recovered {
+            let fade = this.update(cx, |this, cx| {
+                if this.link_gen != generation || this.link != Link::Recovered {
+                    return false;
+                }
+                let fade = !super::motion::reduced();
+                this.link = if fade { Link::Fading } else { Link::Connected };
+                cx.notify();
+                fade
+            });
+            if fade.unwrap_or(false) {
+                cx.background_executor().timer(FADE).await;
+                let _ = this.update(cx, |this, cx| {
+                    if this.link_gen != generation || this.link != Link::Fading {
+                        return;
+                    }
                     this.link = Link::Connected;
                     cx.notify();
-                }
-            });
+                });
+            }
         })
         .detach();
     }
 
     /// The `ConnectionIndicator` pill; empty while connected.
     pub(super) fn connection_pill(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        crate::diagnostics::set_card_count("connectionPill", usize::from(self.link != Link::Connected));
+        crate::diagnostics::set_card_count(
+            "connectionPill",
+            usize::from(self.link != Link::Connected),
+        );
         let p = cx.theme().palette;
         let (fill, ink, glyph, label, key) = match self.link {
             Link::Connected => return None,
             Link::Disconnected => (
                 p.alias_state_warn_tertiary,
                 p.alias_state_warn_label,
-                icon("refresh-outline").size(14.0).color(p.alias_state_warn_label).into_any_element(),
+                icon("refresh-outline")
+                    .size(14.0)
+                    .color(p.alias_state_warn_label)
+                    .into_any_element(),
                 cx.t("settings", "connection.error"),
                 "connection-reconnect",
             ),
             Link::Connecting => (
                 p.alias_state_warn_tertiary,
                 p.alias_state_warn_label,
-                ongoing_spinner(14.0, p.alias_state_warn_label.into(), "connection-dot"),
+                ongoing_spinner(
+                    14.0,
+                    p.alias_state_warn_label.into(),
+                    super::motion::reduced(),
+                    "connection-dot",
+                ),
                 cx.t("settings", "connection.connecting"),
                 "connection-restart",
             ),
-            Link::Recovered => (
+            Link::Recovered | Link::Fading => (
                 p.alias_state_success_tertiary,
                 p.alias_state_success_primary,
-                icon("check-outline").size(14.0).color(p.alias_state_success_primary).into_any_element(),
+                icon("check-outline")
+                    .size(14.0)
+                    .color(p.alias_state_success_primary)
+                    .into_any_element(),
                 cx.t("settings", "connection.connected"),
                 "connection-recovered",
             ),
@@ -161,27 +187,56 @@ impl Hero {
             .text_size(px(12.0))
             .line_height(px(18.0))
             .font_weight(gpui::FontWeight::MEDIUM)
-            .child(div().flex().size(px(14.0)).items_center().justify_center().child(glyph))
+            .child(
+                div()
+                    .flex()
+                    .size(px(14.0))
+                    .items_center()
+                    .justify_center()
+                    .child(glyph),
+            )
             .child(
                 div()
                     .flex()
                     .child(label)
-                    .when(self.link == Link::Connecting, |text| text.child(dots(ink.into()))),
+                    .when(self.link == Link::Connecting, |text| {
+                        text.child(dots(ink.into()))
+                    }),
             );
-        Some(if self.link == Link::Recovered {
-            pill.into_any_element()
+        let pill = if matches!(self.link, Link::Recovered | Link::Fading) {
+            pill
         } else {
             pill.cursor_pointer()
                 .on_click(cx.listener(|hero, _, window, cx| hero.reconnect(window, cx)))
-                .into_any_element()
+        };
+        Some(if super::motion::reduced() {
+            pill.into_any_element()
+        } else if self.link == Link::Fading {
+            pill.with_animation(
+                "connection-fade-out",
+                gpui::Animation::new(FADE),
+                |pill, t| pill.opacity((1.0 - t).powi(3)),
+            )
+            .into_any_element()
+        } else {
+            pill.with_animation(
+                "connection-fade-in",
+                gpui::Animation::new(FADE),
+                |pill, t| pill.opacity(1.0 - (1.0 - t).powi(3)),
+            )
+            .into_any_element()
         })
     }
 }
 
 /// The trailing "..." in a 1em box: the second and third dots appear at one
 /// third and two thirds of a 1.5 s step cycle.
-fn dots(ink: gpui::Hsla) -> impl IntoElement {
-    div().flex().w(px(12.0)).with_animation(
+fn dots(ink: gpui::Hsla) -> gpui::AnyElement {
+    let dots = div().flex().w(px(12.0));
+    if super::motion::reduced() {
+        return dots.child("...").into_any_element();
+    }
+    dots.with_animation(
         "connection-dots",
         gpui::Animation::new(Duration::from_millis(1500)).repeat(),
         move |box_, delta| {
@@ -197,4 +252,7 @@ fn dots(ink: gpui::Hsla) -> impl IntoElement {
             )]))
         },
     )
+    .into_any_element()
 }
+
+const FADE: Duration = Duration::from_millis(150);
