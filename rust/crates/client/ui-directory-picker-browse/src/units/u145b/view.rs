@@ -623,8 +623,9 @@ impl Render for DirectoryDialog {
             .flex_1()
             .min_h_0()
             .overflow_x_scroll()
-            .px(px(24.))
-            .pt(px(8.))
+            .pl(px(24.))
+            .pr(px(16.))
+            .pt(px(16.))
             .children(
                 self.browser
                     .left
