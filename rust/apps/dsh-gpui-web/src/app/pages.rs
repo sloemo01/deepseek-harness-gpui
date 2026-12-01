@@ -153,6 +153,11 @@ impl Pages {
 impl Hero {
     /// Select a global panel in the main column, as the oracle `selectPanel`.
     pub(super) fn open_panel(&mut self, panel: Panel, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pages.active == Some(Panel::Plugins) && panel != Panel::Plugins {
+            if let Some(page) = &self.pages.plugins {
+                page.update(cx, |page, _| page.clear_document());
+            }
+        }
         self.pages.nav_menu = false;
         self.pages.account_menu = false;
         self.header_menu = None;
@@ -206,7 +211,12 @@ impl Hero {
 
     /// Return the main column to the conversation.
     pub(super) fn close_panel(&mut self, cx: &mut Context<Self>) {
-        if self.pages.active.take().is_some() {
+        if let Some(panel) = self.pages.active.take() {
+            if panel == Panel::Plugins {
+                if let Some(page) = &self.pages.plugins {
+                    page.update(cx, |page, _| page.clear_document());
+                }
+            }
             ACTIVE_PANEL.set(None);
             cx.notify();
         }

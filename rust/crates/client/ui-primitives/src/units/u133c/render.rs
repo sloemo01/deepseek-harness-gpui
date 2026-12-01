@@ -71,6 +71,7 @@ pub struct MarkdownDelegate {
     pub file_mentions: Option<Rc<dyn Fn(&str) -> Option<FileMention>>>,
     /// Local-path image vocabulary for authored destinations.
     pub path_images: Option<Rc<dyn Fn(&str) -> Option<String>>>,
+    pub render_image: Option<Rc<dyn Fn(&str, &str, &App) -> Option<AnyElement>>>,
     /// Owner fence renderer seated by language; absent uses the built-in fence.
     pub render_code: Option<Rc<dyn Fn(&FenceRequest, &App) -> AnyElement>>,
 }
@@ -408,6 +409,13 @@ fn render_image_inline(
     style: &HighlightStyle,
     context: &mut MarkdownRenderContext,
 ) {
+    if context.delegate.render_image.is_some() {
+        state.out.images.push(InlineImage {
+            destination: url.to_string(),
+            alt: alt.to_string(),
+        });
+        return;
+    }
     // Resolve exactly as the block renderer does; only the fallback is inline.
     let load = image_load_key(url);
     let file = if context.streaming {
@@ -529,6 +537,11 @@ fn markdown_image(
     context: &MarkdownRenderContext,
     cx: &App,
 ) -> AnyElement {
+    if let Some(element) = context.delegate.render_image.as_ref()
+        .and_then(|render| render(destination, alt, cx))
+    {
+        return element;
+    }
     let p = cx.theme().palette;
     let load = image_load_key(destination);
     let file = if context.streaming {

@@ -22,6 +22,14 @@ use serde_json::{Value, json};
 use crate::plugin_inventory::DirectoryPickerInventoryKind;
 
 const EMBEDDED_DATA: &str = include_str!("plugin_inventory_data.json");
+const VOICE_DETAIL_FILES: &[(&str, &str)] = &[
+    ("locale/en.json", include_str!("../../../../packages/experimental/voice-input-bundle/locale/en.json")),
+    ("locale/zh.json", include_str!("../../../../packages/experimental/voice-input-bundle/locale/zh.json")),
+    ("docs/DETAIL.md", include_str!("../../../../packages/experimental/voice-input-bundle/docs/DETAIL.md")),
+    ("docs/DETAIL.zh.md", include_str!("../../../../packages/experimental/voice-input-bundle/docs/DETAIL.zh.md")),
+    ("docs/preview.svg", include_str!("../../../../packages/experimental/voice-input-bundle/docs/preview.svg")),
+    ("docs/preview.zh.svg", include_str!("../../../../packages/experimental/voice-input-bundle/docs/preview.zh.svg")),
+];
 
 /// Bundles selected by the oracle `web` profile, in profile order.
 const PROFILE_BUNDLES: &[&str] = &[
@@ -254,6 +262,11 @@ fn seed_bundle_package(installation: &Path, bundle: &str) -> Result<(), String> 
     for (file, content) in patches {
         let relative = file.strip_prefix("./").unwrap_or(&file);
         write_text_if_changed(&package_dir.join(relative), &content)?;
+    }
+    if bundle == crate::speech::VOICE_INPUT_BUNDLE {
+        for (path, content) in VOICE_DETAIL_FILES {
+            write_text_if_changed(&package_dir.join(path), content)?;
+        }
     }
     Ok(())
 }
@@ -497,6 +510,10 @@ mod tests {
         )
         .expect("web preset patch");
         assert!(web_patch.contains("agent-preset"));
+        let voice = root.join("installation/node_modules").join(crate::speech::VOICE_INPUT_BUNDLE);
+        for (path, content) in VOICE_DETAIL_FILES {
+            assert_eq!(std::fs::read_to_string(voice.join(path)).unwrap(), *content);
+        }
         seed_profile(&profile, &anchor).expect("second seed");
         assert!(
             std::fs::read_to_string(profile.join("cordis.patch.yml"))

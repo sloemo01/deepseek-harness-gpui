@@ -49,6 +49,7 @@ mod motion;
 mod pages;
 mod panels;
 mod plugins_page;
+mod plugin_document;
 mod presented;
 mod presets_section;
 mod qr;
