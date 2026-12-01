@@ -1033,6 +1033,10 @@ impl Hero {
             .child(
                 div()
                     .w_full()
+                    .pr(px(SCROLL_GUTTER))
+                    .child(
+                div()
+                    .w_full()
                     .max_w(px(width))
                     .mx_auto()
                     .pb(px(0.0))
@@ -1046,6 +1050,11 @@ impl Hero {
                     .when_some(self.turn.error.clone(), |composer, error| {
                         composer.child(div().text_color(p.alias_state_error_primary).child(error))
                     }),
+                    ),
             )
     }
 }
+
+/// The oracle scroll body reserves its 2 px margin and 5 px stable scrollbar
+/// gutter beside the transcript and the composer seat.
+pub(super) const SCROLL_GUTTER: f32 = 7.0;

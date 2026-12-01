@@ -169,8 +169,12 @@ impl Hero {
             .line_height(px(18.0))
             .font_weight(gpui::FontWeight::MEDIUM)
             .child(div().flex().size(px(14.0)).items_center().justify_center().child(glyph))
-            .child(label)
-            .when(self.link == Link::Connecting, |pill| pill.child(dots()));
+            .child(
+                div()
+                    .flex()
+                    .child(label)
+                    .when(self.link == Link::Connecting, |text| text.child(dots(ink.into()))),
+            );
         Some(if self.link == Link::Recovered {
             pill.into_any_element()
         } else {
@@ -181,19 +185,23 @@ impl Hero {
     }
 }
 
-/// The trailing "..." whose second and third dots appear in turn.
-fn dots() -> impl IntoElement {
-    let dot = |id: &'static str, from: f32| {
-        div().child(".").with_animation(
-            id,
-            gpui::Animation::new(Duration::from_millis(1500)).repeat(),
-            move |dot, delta| dot.opacity(if delta < from { 0.0 } else { 1.0 }),
-        )
-    };
-    div()
-        .flex()
-        .w(px(12.0))
-        .child(".")
-        .child(dot("connection-dot-2", 0.3333))
-        .child(dot("connection-dot-3", 0.6667))
+/// The trailing "..." in a 1em box: the second and third dots appear at one
+/// third and two thirds of a 1.5 s step cycle.
+fn dots(ink: gpui::Hsla) -> impl IntoElement {
+    div().flex().w(px(12.0)).with_animation(
+        "connection-dots",
+        gpui::Animation::new(Duration::from_millis(1500)).repeat(),
+        move |box_, delta| {
+            let shown = 1 + usize::from(delta >= 0.3333) + usize::from(delta >= 0.6667);
+            let mut hidden = ink;
+            hidden.a = 0.0;
+            box_.child(gpui::StyledText::new("...").with_highlights([(
+                shown..3,
+                gpui::HighlightStyle {
+                    color: Some(hidden),
+                    ..Default::default()
+                },
+            )]))
+        },
+    )
 }

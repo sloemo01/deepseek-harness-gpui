@@ -718,7 +718,7 @@ pub(super) fn render_line(
                         .flex()
                         .items_center()
                         .gap(px(8.0))
-                        .mt(px(6.0))
+                        .mt(px(7.0))
                         .when(*earlier, |row| {
                             row.invisible().group_hover(reveal_group, |mut style| {
                                 style.visibility = Some(gpui::Visibility::Visible);
@@ -749,7 +749,7 @@ pub(super) fn render_line(
                         ),
                 )
                 .into_any_element();
-            (if first { 16.0 } else { 15.0 }, body)
+            (if first { 16.0 } else { 7.0 }, body)
         }
         ChatLine::Trigger {
             key,
@@ -1165,7 +1165,7 @@ pub(super) fn render_line(
             let body = div()
                 .flex()
                 .items_center()
-                .pb(px(12.0))
+                .pb(px(11.0))
                 .border_b_1()
                 .border_color(p.alias_border_l2)
                 .text_size(px(14.0))
@@ -1246,22 +1246,18 @@ pub(super) fn render_line(
                             let toggle = toggle.clone();
                             let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                         })
-                        .child({
-                            let text = div().min_w_0().child(status);
-                            if active {
-                                text.with_animation(
+                        .child(if active {
+                            div()
+                                .min_w_0()
+                                .child(shimmer_text(
+                                    status.clone(),
+                                    tertiary.into(),
+                                    p.alias_label_shimmer.into(),
                                     SharedString::from(format!("{key}-shimmer")),
-                                    gpui::Animation::new(std::time::Duration::from_millis(1600))
-                                        .repeat()
-                                        .with_easing(gpui::ease_in_out),
-                                    |text, delta| {
-                                        text.opacity(0.55 + 0.45 * (1.0 - (delta * 2.0 - 1.0).abs()))
-                                    },
-                                )
+                                ))
                                 .into_any_element()
-                            } else {
-                                text.into_any_element()
-                            }
+                        } else {
+                            div().min_w_0().child(status).into_any_element()
                         })
                         .child(
                             icon(if *expanded {
@@ -1359,7 +1355,7 @@ pub(super) fn render_line(
                         }),
                 )
                 .into_any_element();
-            (if first { 16.0 } else { 5.0 }, body)
+            (if first { 16.0 } else { 4.0 }, body)
         }
         ChatLine::MaxTokens { .. } => {
             let body = div()
@@ -2061,7 +2057,8 @@ pub(super) fn render_line(
         .w_full()
         .flex()
         .justify_center()
-        .px(px(side))
+        .pl(px(side))
+        .pr(px(side + super::composer::SCROLL_GUTTER))
         .pt(px(top))
         .pb(px(if last { 32.0 } else { 0.0 }))
         .child(div().w(px(content_width)).max_w_full().child(body))
@@ -3024,4 +3021,61 @@ fn inline_title_message(
             },
         ),
     ])
+}
+
+/// Text with the oracle's `TextShimmer` sweep: a 105-degree mask (transparent,
+/// opaque from 40% to 60%, transparent) crosses the text for the first two
+/// thirds of every 1.5 s cycle, tinting each glyph by the mask's alpha there.
+fn shimmer_text(
+    text: SharedString,
+    base: gpui::Hsla,
+    tint: gpui::Hsla,
+    id: SharedString,
+) -> gpui::AnyElement {
+    let count = text.chars().count().max(1) as f32;
+    div()
+        .with_animation(
+            id,
+            gpui::Animation::new(std::time::Duration::from_millis(1500)).repeat(),
+            move |row, delta| {
+                let shift = if delta < 2.0 / 3.0 {
+                    -1.0 + 2.0 * (delta * 1.5)
+                } else {
+                    f32::INFINITY
+                };
+                let alpha = |position: f32| {
+                    let mask = position - shift;
+                    if !mask.is_finite() || mask <= 0.0 || mask >= 1.0 {
+                        0.0
+                    } else if mask < 0.4 {
+                        mask / 0.4
+                    } else if mask <= 0.6 {
+                        1.0
+                    } else {
+                        (1.0 - mask) / 0.4
+                    }
+                };
+                let runs: Vec<_> = text
+                    .char_indices()
+                    .enumerate()
+                    .map(|(ix, (start, ch))| {
+                        let mix = alpha((ix as f32 + 0.5) / count);
+                        (
+                            start..start + ch.len_utf8(),
+                            gpui::HighlightStyle {
+                                color: Some(gpui::Hsla {
+                                    h: base.h + (tint.h - base.h) * mix,
+                                    s: base.s + (tint.s - base.s) * mix,
+                                    l: base.l + (tint.l - base.l) * mix,
+                                    a: base.a + (tint.a - base.a) * mix,
+                                }),
+                                ..Default::default()
+                            },
+                        )
+                    })
+                    .collect();
+                row.child(gpui::StyledText::new(text.clone()).with_highlights(runs))
+            },
+        )
+        .into_any_element()
 }
