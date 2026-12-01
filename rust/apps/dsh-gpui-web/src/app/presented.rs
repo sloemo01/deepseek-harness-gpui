@@ -107,13 +107,9 @@ fn decode_icon(url: &str) -> Option<AppIcon> {
     if !head.ends_with(";base64") {
         return None;
     }
-    // The browser's SVG renderer has no system fonts, so a text-drawn icon
-    // would paint empty; such handlers use the fallback arrow instead.
+
     let binary = web_sys::window()?.atob(data).ok()?;
     let bytes: Vec<u8> = binary.chars().map(|byte| byte as u8).collect();
-    if format == gpui::ImageFormat::Svg && bytes.windows(5).any(|window| window == b"<text") {
-        return None;
-    }
     Some(AppIcon(Arc::new(gpui::Image::from_bytes(format, bytes))))
 }
 
@@ -451,6 +447,7 @@ impl Hero {
         let mut rows: Vec<AnyElement> = Vec::new();
         if menu.context {
             let preview_path = path.clone();
+            let float_path = path.clone();
             rows.push(
                 row(
                     SharedString::from("present-sidebar"),
@@ -460,6 +457,21 @@ impl Hero {
                     Box::new(move |hero, window, cx| {
                         hero.turn.presented.menu = None;
                         hero.open_workspace_path(preview_path.clone(), window, cx);
+                    }),
+                    cx,
+                )
+                .into_any_element(),
+            );
+            rows.push(
+                row(
+                    SharedString::from("present-float"),
+                    Lead::Glyph("right-up-outline"),
+                    cx.t("open-in-app", "menu.openInFloat"),
+                    true,
+                    Box::new(move |hero, window, cx| {
+                        hero.turn.presented.menu = None;
+                        hero.sync_presented(cx);
+                        hero.open_floating_panel(float_path.clone(), window, cx);
                     }),
                     cx,
                 )
@@ -657,9 +669,9 @@ impl Hero {
                                 div()
                                     .flex()
                                     .flex_col()
-                                    .min_w(px(180.0))
+                                    .min_w(px(204.0))
                                     .p(px(4.0))
-                                    .rounded(px(radius::LG))
+                                    .rounded(px(radius::MD))
                                     .bg(super::more_menu::flattened_menu_fill(&p))
                                     .shadow(cx.theme().elevation_soft(p.alias_border_l3))
                                     .on_mouse_down(MouseButton::Left, |_, _, cx| {

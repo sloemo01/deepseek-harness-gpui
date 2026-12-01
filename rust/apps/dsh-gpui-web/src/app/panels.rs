@@ -117,6 +117,8 @@ pub(super) struct Panels {
     tree_loaded: bool,
     listing_truncated: bool,
     preview: Option<Preview>,
+    /// File shown in the floating panel (`Open in floating panel`).
+    float: Option<String>,
     diff: Option<DiffView>,
     wrap: bool,
     pending: bool,
@@ -491,6 +493,89 @@ impl Hero {
             self.panels.active = self.panels.tabs.len() - 1;
         }
         self.preview_file(path, window, cx);
+    }
+
+    /// The file menu's "Open in floating panel": previews `path` in a window
+    /// over the chat instead of a sidebar tab.
+    pub(super) fn open_floating_panel(
+        &mut self,
+        path: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.panels.float = Some(path.clone());
+        self.preview_file(path, window, cx);
+        cx.notify();
+    }
+
+    /// The floating preview window, when one is open.
+    pub(super) fn floating_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let path = self.panels.float.clone()?;
+        let p = cx.theme().palette;
+        let name: SharedString = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned().into();
+        let dock_path = path.clone();
+        let hero = cx.weak_entity();
+        let dock_hero = hero.clone();
+        Some(
+            div()
+                .absolute()
+                .left(px(160.0))
+                .top(px(120.0))
+                .w(px(380.0))
+                .h(px(300.0))
+                .flex()
+                .flex_col()
+                .rounded(px(24.0))
+                .bg(p.alias_bg_layer_2)
+                .border_1()
+                .border_color(p.alias_border_l2)
+                .shadow_lg()
+                .occlude()
+                .overflow_hidden()
+                .text_color(p.alias_label_primary)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .h(px(40.0))
+                        .px(px(20.0))
+                        .text_size(px(13.0))
+                        .child(
+                            dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(path.clone())
+                                .size(16.0)
+                                .render(cx),
+                        )
+                        .child(div().flex_1().min_w_0().truncate().child(name))
+                        .child(
+                            div()
+                                .id("float-dock")
+                                .cursor_pointer()
+                                .on_click(move |_, window, cx| {
+                                    let path = dock_path.clone();
+                                    let _ = dock_hero.update(cx, |hero, cx| {
+                                        hero.panels.float = None;
+                                        hero.open_workspace_path(path, window, cx);
+                                    });
+                                })
+                                .child(icon("panel-left-outline").size(16.0).color(p.alias_label_secondary)),
+                        )
+                        .child(
+                            div()
+                                .id("float-close")
+                                .cursor_pointer()
+                                .on_click(move |_, _, cx| {
+                                    let _ = hero.update(cx, |hero, cx| {
+                                        hero.panels.float = None;
+                                        cx.notify();
+                                    });
+                                })
+                                .child(icon("close-outline").size(16.0).color(p.alias_label_secondary)),
+                        ),
+                )
+                .child(self.file_body(&path, cx))
+                .into_any_element(),
+        )
     }
 
     fn preview_file(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
