@@ -1080,6 +1080,7 @@ impl Hero {
         );
         let lines = self.turn.lines.clone();
         let font_size = self.turn.prefs.font_size;
+        let session = self.turn.session.clone();
         let hero = cx.weak_entity();
         let title = self.session_title(cx);
         let preset = self.preset_label(cx);
@@ -1123,6 +1124,7 @@ impl Hero {
                                     content_width,
                                     column - inset,
                                     font_size,
+                                    session.as_deref(),
                                     hero.clone(),
                                     cx,
                                 )

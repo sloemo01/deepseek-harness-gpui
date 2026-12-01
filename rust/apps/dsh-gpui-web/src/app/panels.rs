@@ -110,6 +110,149 @@ struct DiffView {
     note: Option<&'static str>,
 }
 
+async fn fetch_diff(session_id: String, seq: i64, index: usize) -> Result<DiffView, String> {
+    let reply = transport::unary::<DiffReply>(
+        "workspaceChanges/diff",
+        json!({"sessionId": session_id, "seq": seq, "index": index}),
+    )
+    .await
+    .map_err(|error| error.to_string())?;
+    let note = match reply.kind.as_str() {
+        "binary" => Some("changes.binary"),
+        "oversized" => Some("changes.oversized"),
+        _ => None,
+    };
+    let mut lines = Vec::new();
+    for (ix, hunk) in reply.hunks.into_iter().enumerate() {
+        if ix > 0 {
+            lines.push(SharedString::default());
+        }
+        lines.extend(hunk.lines.into_iter().take(2000).map(SharedString::from));
+    }
+    Ok(DiffView {
+        seq,
+        index,
+        lines,
+        note,
+    })
+}
+
+pub(super) struct DiffHover {
+    path: SharedString,
+    width: f32,
+    result: Option<Result<DiffView, String>>,
+    _load: gpui::Task<()>,
+}
+
+impl DiffHover {
+    pub(super) fn new(
+        session_id: String,
+        seq: i64,
+        index: usize,
+        path: SharedString,
+        width: f32,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self {
+            path,
+            width,
+            result: None,
+            _load: cx.spawn(async move |view, cx| {
+                let result = fetch_diff(session_id, seq, index).await;
+                let _ = view.update(cx, |view, cx| {
+                    view.result = Some(result);
+                    cx.notify();
+                });
+            }),
+        }
+    }
+}
+
+fn diff_lines(diff: Option<&DiffView>, cx: &App) -> gpui::Stateful<gpui::Div> {
+    let p = cx.theme().palette;
+    let code = cx.theme().typography.code_family.clone();
+    div()
+        .id("diff-preview")
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .pt(px(8.0))
+        .font_family(code)
+        .text_size(px(11.0))
+        .line_height(px(19.0))
+        .text_color(p.alias_label_primary)
+        .when_some(diff, |body, diff| {
+            body.children(diff.note.map(|key| {
+                div()
+                    .px(px(16.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(cx.t("deliverables", key))
+            }))
+            .children(diff.lines.iter().map(|line| {
+                let (bg, color) = match line.chars().next() {
+                    Some('+') => (
+                        Some(p.alias_file_diff_added_bg),
+                        p.alias_file_diff_added_marker,
+                    ),
+                    Some('-') => (
+                        Some(p.alias_file_diff_deleted_bg),
+                        p.alias_file_diff_deleted_marker,
+                    ),
+                    _ => (None, p.alias_label_primary),
+                };
+                div()
+                    .px(px(16.0))
+                    .min_h(px(19.0))
+                    .text_color(color)
+                    .when_some(bg, |row, bg| row.bg(bg))
+                    .child(line.clone())
+            }))
+        })
+        .when(diff.is_none(), |body| {
+            body.child(
+                PanelState::Loading {
+                    message: Some(cx.t("sidebarFiles", "loading")),
+                    rows: 1,
+                }
+                .render(None, cx),
+            )
+        })
+}
+
+impl gpui::Render for DiffHover {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        div()
+            .flex()
+            .flex_col()
+            .w(px(self.width))
+            .max_h(px(320.0))
+            .overflow_hidden()
+            .rounded(px(radius::LG))
+            .border(dsh_ui_prelude::components::hairline())
+            .border_color(p.alias_border_l2)
+            .bg(p.alias_bg_layer_1)
+            .shadow_md()
+            .child(
+                truncated(self.path.clone())
+                    .px(px(12.0))
+                    .py(px(6.0))
+                    .text_size(px(12.0))
+                    .font_family(cx.theme().typography.code_family.clone())
+                    .text_color(p.alias_label_tertiary),
+            )
+            .child(match &self.result {
+                Some(Err(_)) => div()
+                    .id("diff-preview-error")
+                    .p(px(12.0))
+                    .child(cx.t("common", "load.failed")),
+                result => diff_lines(result.as_ref().and_then(|result| result.as_ref().ok()), cx),
+            })
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Pane {
     tabs: Vec<Tab>,
@@ -444,11 +587,7 @@ impl Hero {
         let generation = self.panels.generation;
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
-            let result = transport::unary::<DiffReply>(
-                "workspaceChanges/diff",
-                json!({"sessionId": session_id, "seq": seq, "index": index}),
-            )
-            .await;
+            let result = fetch_diff(session_id, seq, index).await;
             let _ = owner.update(cx, |hero, cx| {
                 if hero.panels.generation != generation
                     || !hero.panels.panes.iter().any(|pane| matches!(
@@ -458,26 +597,9 @@ impl Hero {
                     return;
                 }
                 match result {
-                    Ok(reply) => {
-                        let note = match reply.kind.as_str() {
-                            "binary" => Some("changes.binary"),
-                            "oversized" => Some("changes.oversized"),
-                            _ => None,
-                        };
-                        let mut lines = Vec::new();
-                        for (ix, hunk) in reply.hunks.into_iter().enumerate() {
-                            if ix > 0 {
-                                lines.push(SharedString::default());
-                            }
-                            lines.extend(hunk.lines.into_iter().take(2000).map(SharedString::from));
-                        }
+                    Ok(diff) => {
                         hero.panels.diffs.retain(|diff| diff.seq != seq || diff.index != index);
-                        hero.panels.diffs.push(DiffView {
-                            seq,
-                            index,
-                            lines,
-                            note,
-                        });
+                        hero.panels.diffs.push(diff);
                     }
                     Err(error) => {
                         log::warn!("{error}");
@@ -1661,8 +1783,6 @@ impl Hero {
         name: &str,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.theme().palette;
-        let code = cx.theme().typography.code_family.clone();
         let diff = self
             .panels
             .diffs
@@ -1674,56 +1794,7 @@ impl Hero {
             .flex_1()
             .min_h_0()
             .child(self.tool_header(name, Vec::new(), cx))
-            .child(
-                div()
-                    .id("diff-preview")
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .pt(px(8.0))
-                    .font_family(code)
-                    .text_size(px(11.0))
-                    .line_height(px(19.0))
-                    .text_color(p.alias_label_primary)
-                    .when_some(diff, |body, diff| {
-                        body.children(diff.note.map(|key| {
-                            div()
-                                .px(px(16.0))
-                                .text_color(p.alias_label_tertiary)
-                                .child(cx.t("deliverables", key))
-                        }))
-                        .children(diff.lines.iter().map(|line| {
-                            let (bg, color) = match line.chars().next() {
-                                Some('+') => (
-                                    Some(p.alias_file_diff_added_bg),
-                                    p.alias_file_diff_added_marker,
-                                ),
-                                Some('-') => (
-                                    Some(p.alias_file_diff_deleted_bg),
-                                    p.alias_file_diff_deleted_marker,
-                                ),
-                                _ => (None, p.alias_label_primary),
-                            };
-                            div()
-                                .px(px(16.0))
-                                .min_h(px(19.0))
-                                .text_color(color)
-                                .when_some(bg, |row, bg| row.bg(bg))
-                                .child(line.clone())
-                        }))
-                    })
-                    .when(diff.is_none(), |body| {
-                        body.child(
-                            PanelState::Loading {
-                                message: Some(cx.t("sidebarFiles", "loading")),
-                                rows: 1,
-                            }
-                            .render(None, cx),
-                        )
-                    }),
-            )
+            .child(diff_lines(diff, cx))
     }
 
     fn file_body(&self, path: &str, cx: &mut Context<Self>) -> impl IntoElement {
