@@ -498,6 +498,7 @@ try {
   }
   let filesSample;
   let previewSample;
+  let splitSample;
   if (args.panels === "true") {
     // Open the docked right sidebar on its Start tab, then choose Workspace files.
     if (args["debug-shots"]) {
@@ -545,6 +546,27 @@ try {
     await settle();
     previewSample = await report();
     await shot(`preview-${colorScheme}`);
+    if (args.split === "true") {
+      await page.mouse.click(880, 24);
+      await page.keyboard.press(`${primary}+Backslash`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.dockPanes === 2);
+      await settle();
+      splitSample = await report();
+      assert.equal(splitSample.previewBytes, Buffer.byteLength(fixtureText));
+      await shot(`split-${colorScheme}`);
+      const [x, y] = splitSample.dockDividerCenter;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 40, y, { steps: 4 });
+      await page.mouse.up();
+      await waitFor(previous => JSON.parse(window.dshGpui.report()).dockDividerCenter[0] < previous - 30, x);
+      await shot(`split-resized-${colorScheme}`);
+      await page.keyboard.press(`${primary}+Backslash`);
+      assert.equal((await report()).cards.dockPanes, 2);
+      await page.keyboard.press(`${primary}+Alt+w`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.dockPanes === 1);
+      assert.equal((await report()).previewBytes, Buffer.byteLength(fixtureText));
+    }
     if (args.shortcuts === "true") {
       await page.mouse.click(880, 24);
       const docked = await page.screenshot();
@@ -768,6 +790,7 @@ try {
     trajectorySample,
     filesSample,
     previewSample,
+    splitSample,
     settingsSample,
     pairingSample,
     pagesSample,

@@ -110,26 +110,73 @@ struct DiffView {
 }
 
 #[derive(Default)]
+pub(super) struct Pane {
+    tabs: Vec<Tab>,
+    active: usize,
+}
+
+impl Pane {
+    fn start() -> Self {
+        Self {
+            tabs: vec![Tab::Start],
+            active: 0,
+        }
+    }
+
+    fn active_tab(&self) -> Option<&Tab> {
+        self.tabs.get(self.active)
+    }
+
+    fn open(&mut self, tab: Tab, replace_start: bool) {
+        if let Some(ix) = self.tabs.iter().position(|existing| *existing == tab) {
+            self.active = ix;
+        } else if replace_start && self.active_tab() == Some(&Tab::Start) {
+            self.tabs[self.active] = tab;
+        } else {
+            self.tabs.push(tab);
+            self.active = self.tabs.len() - 1;
+        }
+    }
+}
+
+#[derive(Default)]
 pub(super) struct Panels {
     open: bool,
     fullscreen: bool,
-    tabs: Vec<Tab>,
-    active: usize,
+    panes: [Pane; 2],
+    selected: usize,
+    split: bool,
+    split_fraction: Option<f32>,
+    split_drag: Option<(f32, f32)>,
     tree: Vec<TreeRow>,
     tree_loaded: bool,
     listing_truncated: bool,
-    preview: Option<Preview>,
+    previews: Vec<Preview>,
     /// File shown in the floating panel (`Open in floating panel`).
     float: Option<String>,
     /// Top-left of the floating panel; `None` uses the default seat.
     float_pos: Option<gpui::Point<gpui::Pixels>>,
     /// Pointer offset inside the panel while its title bar is dragged.
     float_drag: Option<gpui::Point<gpui::Pixels>>,
-    diff: Option<DiffView>,
+    diffs: Vec<DiffView>,
     wrap: bool,
     pending: bool,
     failed: bool,
     generation: u64,
+}
+
+impl std::ops::Deref for Panels {
+    type Target = Pane;
+
+    fn deref(&self) -> &Pane {
+        &self.panes[self.selected]
+    }
+}
+
+impl std::ops::DerefMut for Panels {
+    fn deref_mut(&mut self) -> &mut Pane {
+        &mut self.panes[self.selected]
+    }
 }
 
 impl Panels {
@@ -145,16 +192,28 @@ impl Panels {
         };
     }
 
-    fn active_tab(&self) -> Option<&Tab> {
-        self.tabs.get(self.active)
+    fn shows_file(&self, path: &str) -> bool {
+        self.float.as_deref() == Some(path)
+            || self.panes.iter().any(|pane| {
+                matches!(pane.active_tab(), Some(Tab::File { path: open, .. }) if open == path)
+            })
+    }
+
+    fn prune_previews(&mut self) {
+        let mut previews = std::mem::take(&mut self.previews);
+        previews.retain(|preview| self.shows_file(&preview.path));
+        self.previews = previews;
+        let panes = &self.panes;
+        self.diffs.retain(|diff| panes.iter().any(|pane| {
+            matches!(pane.active_tab(), Some(Tab::Diff { seq, index, .. }) if *seq == diff.seq && *index == diff.index)
+        }));
+        self.publish();
     }
 
     fn publish(&self) {
         crate::diagnostics::set_panel_data(
             self.tree.len(),
-            self.preview
-                .as_ref()
-                .map_or(0, |preview| preview.text.len()),
+            self.previews.iter().map(|preview| preview.text.len()).sum(),
         );
     }
 }
@@ -196,14 +255,20 @@ impl Hero {
         }
         if !self.panels.open
             || self.pages.active.is_some()
-            || !self.panel_focus.contains_focused(window, cx)
+            || !self
+                .panel_focus
+                .iter()
+                .any(|focus| focus.contains_focused(window, cx))
         {
             return false;
         }
         match (command, self.panels.active_tab()) {
+            ("pane.split", _) => return self.split_right(window, cx),
             ("pane.fullscreen.toggle", _) => self.toggle_right_fullscreen(window, cx),
-            ("page.close", Some(tab)) if *tab != Tab::Start || self.panels.tabs.len() > 1 => {
-                self.close_tab(self.panels.active, cx);
+            ("page.close", Some(tab))
+                if *tab != Tab::Start || self.panels.tabs.len() > 1 || self.panels.split =>
+            {
+                self.close_tab(self.panels.active, window, cx);
             }
             ("page.refresh", Some(Tab::Files)) => self.list_files(String::new(), window, cx),
             ("page.refresh", Some(Tab::File { path, .. })) => {
@@ -218,6 +283,37 @@ impl Hero {
         self.panels.fullscreen = !self.panels.fullscreen;
         self.sync_right_width(window);
         self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    fn dock_width(&self, window: &Window) -> f32 {
+        let viewport = f32::from(window.viewport_size().width);
+        if self.panels.fullscreen {
+            viewport - self.sidebar_width()
+        } else {
+            right_width(viewport, self.sidebar_width())
+        }
+    }
+
+    fn can_split_right(&self, window: &Window) -> bool {
+        // Each half needs a 100 px chip. The trailing half also needs the
+        // fullscreen and collapse buttons, strip padding, gaps and border.
+        !self.panels.split && self.dock_width(window) / 2.0 >= 100.0 + 56.0 + 16.0 + 12.0 + 1.0
+    }
+
+    fn split_right(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.can_split_right(window) {
+            return false;
+        }
+        self.panels.split = true;
+        self.panels.panes[1] = Pane::start();
+        self.focus_dock_pane(1, window, cx);
+        true
+    }
+
+    fn focus_dock_pane(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.panels.selected = ix;
+        self.panel_focus[ix].focus(window);
         cx.notify();
     }
 
@@ -237,28 +333,16 @@ impl Hero {
 
     /// Publish the docked column width before the composer measures its row.
     pub(super) fn sync_right_width(&self, window: &Window) {
-        let viewport = f32::from(window.viewport_size().width);
         super::set_right_width(if self.panels.open {
-            if self.panels.fullscreen {
-                viewport - self.sidebar_width()
-            } else {
-                right_width(viewport, self.sidebar_width())
-            }
+            self.dock_width(window)
         } else {
             0.0
         });
     }
 
     fn open_files_tab(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let existing = self.panels.tabs.iter().position(|tab| *tab == Tab::Files);
-        match (existing, self.panels.active_tab()) {
-            (Some(ix), _) => self.panels.active = ix,
-            (None, Some(Tab::Start)) => self.panels.tabs[self.panels.active] = Tab::Files,
-            (None, _) => {
-                self.panels.tabs.push(Tab::Files);
-                self.panels.active = self.panels.tabs.len() - 1;
-            }
-        }
+        self.panels.open(Tab::Files, true);
+        self.panels.prune_previews();
         if !self.panels.tree_loaded {
             self.list_files(String::new(), window, cx);
         }
@@ -282,23 +366,21 @@ impl Hero {
             self.panels.tabs = vec![Tab::Start];
             self.panels.active = 0;
         }
-        let tab = Tab::Diff { seq, index, name };
-        if let Some(ix) = self
-            .panels
-            .tabs
-            .iter()
-            .position(|existing| *existing == tab)
-        {
-            self.panels.active = ix;
-        } else if let Some(Tab::Start) = self.panels.active_tab() {
-            self.panels.tabs[self.panels.active] = tab;
-        } else {
-            self.panels.tabs.push(tab);
-            self.panels.active = self.panels.tabs.len() - 1;
-        }
-        self.panels.diff = None;
+        self.panels.open(Tab::Diff { seq, index, name }, true);
+        self.panels.prune_previews();
         self.sync_right_width(window);
         self.sync_composer(window, cx);
+        self.load_diff(session_id, seq, index, window, cx);
+    }
+
+    fn load_diff(
+        &mut self,
+        session_id: String,
+        seq: i64,
+        index: usize,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let generation = self.panels.generation;
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
@@ -308,7 +390,11 @@ impl Hero {
             )
             .await;
             let _ = owner.update(cx, |hero, cx| {
-                if hero.panels.generation != generation {
+                if hero.panels.generation != generation
+                    || !hero.panels.panes.iter().any(|pane| matches!(
+                        pane.active_tab(), Some(Tab::Diff { seq: s, index: i, .. }) if *s == seq && *i == index
+                    ))
+                {
                     return;
                 }
                 match result {
@@ -325,7 +411,8 @@ impl Hero {
                             }
                             lines.extend(hunk.lines.into_iter().take(2000).map(SharedString::from));
                         }
-                        hero.panels.diff = Some(DiffView {
+                        hero.panels.diffs.retain(|diff| diff.seq != seq || diff.index != index);
+                        hero.panels.diffs.push(DiffView {
                             seq,
                             index,
                             lines,
@@ -361,57 +448,59 @@ impl Hero {
         } else {
             title.into()
         };
-        let tab = Tab::Plan { text, title };
-        if let Some(ix) = self
-            .panels
-            .tabs
-            .iter()
-            .position(|existing| *existing == tab)
-        {
-            self.panels.active = ix;
-        } else if let Some(Tab::Start) = self.panels.active_tab() {
-            self.panels.tabs[self.panels.active] = tab;
-        } else {
-            self.panels.tabs.push(tab);
-            self.panels.active = self.panels.tabs.len() - 1;
-        }
+        self.panels.open(Tab::Plan { text, title }, true);
+        self.panels.prune_previews();
         self.sync_right_width(window);
         self.sync_composer(window, cx);
         cx.notify();
     }
 
-    fn close_tab(&mut self, ix: usize, cx: &mut Context<Self>) {
+    fn close_tab(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         if ix >= self.panels.tabs.len() {
             return;
         }
-        if let Tab::File { path, .. } = &self.panels.tabs[ix]
-            && self
-                .panels
-                .preview
-                .as_ref()
-                .is_some_and(|preview| &preview.path == path)
-        {
-            self.panels.preview = None;
-        }
         self.panels.tabs.remove(ix);
+        let mut active = self
+            .panels
+            .active
+            .saturating_sub(usize::from(ix < self.panels.active));
         if self.panels.tabs.is_empty() {
-            self.panels.tabs.push(Tab::Start);
+            if self.panels.split {
+                let remaining = 1 - self.panels.selected;
+                self.panels.panes[0] = std::mem::take(&mut self.panels.panes[remaining]);
+                self.panels.split = false;
+                self.panels.split_fraction = None;
+                self.panels.split_drag = None;
+                self.focus_dock_pane(0, window, cx);
+                active = self.panels.active;
+            } else {
+                self.panels.tabs.push(Tab::Start);
+            }
         }
-        self.panels.active = self.panels.active.min(self.panels.tabs.len() - 1);
-        self.panels.publish();
-        cx.notify();
+        self.activate_tab(active.min(self.panels.tabs.len() - 1), window, cx);
     }
 
     fn activate_tab(&mut self, ix: usize, window: &Window, cx: &mut Context<Self>) {
         self.panels.active = ix;
+        self.panels.prune_previews();
         if let Some(Tab::File { path, .. }) = self.panels.tabs.get(ix).cloned()
             && self
                 .panels
-                .preview
-                .as_ref()
-                .is_none_or(|preview| preview.path != path)
+                .previews
+                .iter()
+                .all(|preview| preview.path != path)
         {
             self.preview_file(path, window, cx);
+        }
+        if let Some(Tab::Diff { seq, index, .. }) = self.panels.active_tab()
+            && !self
+                .panels
+                .diffs
+                .iter()
+                .any(|diff| diff.seq == *seq && diff.index == *index)
+            && let Some(session) = self.turn.session.clone()
+        {
+            self.load_diff(session, *seq, *index, window, cx);
         }
         cx.notify();
     }
@@ -538,21 +627,14 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let tab = Tab::File {
-            path: path.clone(),
-            name,
-        };
-        if let Some(ix) = self
-            .panels
-            .tabs
-            .iter()
-            .position(|existing| *existing == tab)
-        {
-            self.panels.active = ix;
-        } else {
-            self.panels.tabs.push(tab);
-            self.panels.active = self.panels.tabs.len() - 1;
-        }
+        self.panels.open(
+            Tab::File {
+                path: path.clone(),
+                name,
+            },
+            false,
+        );
+        self.panels.prune_previews();
         self.preview_file(path, window, cx);
     }
 
@@ -566,24 +648,20 @@ impl Hero {
     ) {
         let path = self.workspace_relative(path);
         self.panels.float = Some(path.clone());
+        self.panels.prune_previews();
         self.floating_focus.focus(window);
         self.preview_file(path, window, cx);
         cx.notify();
     }
 
     fn close_floating_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(path) = self.panels.float.take() else {
+        let Some(_) = self.panels.float.take() else {
             return;
         };
         self.panels.float_drag = None;
-        if self.panels.preview.as_ref().is_some_and(|preview| preview.path == path)
-            && !self.panels.tabs.iter().any(|tab| matches!(tab, Tab::File { path: open, .. } if open == &path))
-        {
-            self.panels.preview = None;
-        }
-        self.panels.publish();
+        self.panels.prune_previews();
         if self.panels.open {
-            self.panel_focus.focus(window);
+            self.panel_focus[self.panels.selected].focus(window);
         }
         cx.notify();
     }
@@ -592,7 +670,12 @@ impl Hero {
     pub(super) fn floating_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let path = self.panels.float.clone()?;
         let p = cx.theme().palette;
-        let name: SharedString = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned().into();
+        let name: SharedString = path
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or(&path)
+            .to_owned()
+            .into();
         let dock_path = path.clone();
         let origin = self
             .panels
@@ -606,75 +689,85 @@ impl Hero {
         let dock_hero = hero.clone();
         let floating_focus = self.floating_focus.clone();
         let panel = div()
-                .id("floating-panel")
-                .track_focus(&self.floating_focus)
-                .on_mouse_down(gpui::MouseButton::Left, move |_, window, _| floating_focus.focus(window))
-                .absolute()
-                .left(origin.x)
-                .top(origin.y)
-                .w(px(380.0))
-                .h(px(300.0))
-                .flex()
-                .flex_col()
-                .rounded(px(24.0))
-                .bg(p.alias_bg_layer_2)
-                .border_1()
-                .border_color(p.alias_border_l2)
-                .shadow_lg()
-                .occlude()
-                .overflow_hidden()
-                .text_color(p.alias_label_primary)
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .h(px(40.0))
-                        .px(px(20.0))
-                        .text_size(px(13.0))
-                        .cursor_grab()
-                        .on_mouse_down(gpui::MouseButton::Left, move |event, _, cx| {
-                            let position = event.position;
-                            let _ = down_hero.update(cx, |hero, _| {
-                                let at = hero
-                                    .panels
-                                    .float_pos
-                                    .unwrap_or_else(|| gpui::point(px(160.0), px(120.0)));
-                                hero.panels.float_drag = Some(position - at);
-                            });
-                        })
-                        .child(
-                            dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(path.clone())
-                                .size(16.0)
-                                .render(cx),
-                        )
-                        .child(div().flex_1().min_w_0().truncate().child(name))
-                        .child(
-                            div()
-                                .id("float-dock")
-                                .cursor_pointer()
-                                .on_click(move |_, window, cx| {
-                                    let path = dock_path.clone();
-                                    let _ = dock_hero.update(cx, |hero, cx| {
-                                        hero.panels.float = None;
-                                        hero.open_workspace_path(path, window, cx);
-                                    });
-                                })
-                                .child(icon("panel-left-outline").size(16.0).color(p.alias_label_secondary)),
-                        )
-                        .child(
-                            div()
-                                .id("float-close")
-                                .cursor_pointer()
-                                .on_click(move |_, window, cx| {
-                                    let _ = hero.update(cx, |hero, cx| {
-                                        hero.close_floating_panel(window, cx);
-                                    });
-                                })
-                                .child(icon("close-outline").size(16.0).color(p.alias_label_secondary)),
-                        ),
-                )
-                .child(self.file_body(&path, cx));
+            .id("floating-panel")
+            .track_focus(&self.floating_focus)
+            .on_mouse_down(gpui::MouseButton::Left, move |_, window, _| {
+                floating_focus.focus(window)
+            })
+            .absolute()
+            .left(origin.x)
+            .top(origin.y)
+            .w(px(380.0))
+            .h(px(300.0))
+            .flex()
+            .flex_col()
+            .rounded(px(24.0))
+            .bg(p.alias_bg_layer_2)
+            .border_1()
+            .border_color(p.alias_border_l2)
+            .shadow_lg()
+            .occlude()
+            .overflow_hidden()
+            .text_color(p.alias_label_primary)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .h(px(40.0))
+                    .px(px(20.0))
+                    .text_size(px(13.0))
+                    .cursor_grab()
+                    .on_mouse_down(gpui::MouseButton::Left, move |event, _, cx| {
+                        let position = event.position;
+                        let _ = down_hero.update(cx, |hero, _| {
+                            let at = hero
+                                .panels
+                                .float_pos
+                                .unwrap_or_else(|| gpui::point(px(160.0), px(120.0)));
+                            hero.panels.float_drag = Some(position - at);
+                        });
+                    })
+                    .child(
+                        dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(path.clone())
+                            .size(16.0)
+                            .render(cx),
+                    )
+                    .child(div().flex_1().min_w_0().truncate().child(name))
+                    .child(
+                        div()
+                            .id("float-dock")
+                            .cursor_pointer()
+                            .on_click(move |_, window, cx| {
+                                let path = dock_path.clone();
+                                let _ = dock_hero.update(cx, |hero, cx| {
+                                    hero.panels.float = None;
+                                    hero.open_workspace_path(path, window, cx);
+                                });
+                            })
+                            .child(
+                                icon("panel-left-outline")
+                                    .size(16.0)
+                                    .color(p.alias_label_secondary),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id("float-close")
+                            .cursor_pointer()
+                            .on_click(move |_, window, cx| {
+                                let _ = hero.update(cx, |hero, cx| {
+                                    hero.close_floating_panel(window, cx);
+                                });
+                            })
+                            .child(
+                                icon("close-outline")
+                                    .size(16.0)
+                                    .color(p.alias_label_secondary),
+                            ),
+                    ),
+            )
+            .child(self.file_body(&path, cx));
         if !dragging {
             return Some(panel.into_any_element());
         }
@@ -724,9 +817,7 @@ impl Hero {
                 if !hero.finish_file_request(generation, window, cx) {
                     return;
                 }
-                if hero.panels.float.as_ref() != Some(&path)
-                    && !hero.panels.tabs.iter().any(|tab| matches!(tab, Tab::File { path: open, .. } if open == &path))
-                {
+                if !hero.panels.shows_file(&path) {
                     return;
                 }
                 match result {
@@ -734,7 +825,8 @@ impl Hero {
                         let truncated = !page.eof || page.text.len() > MAX_PREVIEW_BYTES;
                         page.text
                             .truncate(page.text.floor_char_boundary(MAX_PREVIEW_BYTES));
-                        hero.panels.preview = Some(Preview {
+                        hero.panels.previews.retain(|preview| preview.path != path);
+                        hero.panels.previews.push(Preview {
                             path,
                             text: page.text.into(),
                             truncated,
@@ -773,26 +865,121 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        let count = if self.panels.split {
+            2
+        } else if self.panels.open {
+            1
+        } else {
+            0
+        };
+        crate::diagnostics::set_card_count("dockPanes", count);
         crate::diagnostics::set_card_count(
             "planPreview",
-            usize::from(
-                self.panels.open && matches!(self.panels.active_tab(), Some(Tab::Plan { .. })),
-            ),
+            self.panels.panes[..count]
+                .iter()
+                .filter(|pane| matches!(pane.active_tab(), Some(Tab::Plan { .. })))
+                .count(),
         );
         if !self.panels.open {
             return None;
         }
-        let viewport = f32::from(window.viewport_size().width);
-        let width = if self.panels.fullscreen {
-            viewport - self.sidebar_width()
-        } else {
-            right_width(viewport, self.sidebar_width())
-        };
+        let width = self.dock_width(window);
         if width <= 0.0 {
             return None;
         }
         let p = cx.theme().palette;
-        let body = match self.panels.active_tab().cloned() {
+        let fraction = self.panels.split_fraction.unwrap_or(0.5);
+        let left_width = width * fraction;
+        Some(
+            div()
+                .id("right-sidebar")
+                .relative()
+                .flex()
+                .flex_none()
+                .h_full()
+                .w(px(width))
+                .bg(p.alias_bg_base)
+                .text_color(p.alias_label_primary)
+                .font_family(cx.theme().typography.text_family.clone())
+                .when(count == 2, |dock| {
+                    dock.on_mouse_move(cx.listener(
+                        move |hero, event: &gpui::MouseMoveEvent, _, cx| {
+                            if let Some((start, fraction)) = hero.panels.split_drag {
+                                hero.panels.split_fraction = Some(
+                                    (fraction + (f32::from(event.position.x) - start) / width)
+                                        .clamp(0.2, 0.8),
+                                );
+                                cx.notify();
+                            }
+                        },
+                    ))
+                    .on_mouse_up(
+                        gpui::MouseButton::Left,
+                        cx.listener(|hero, _, _, _| {
+                            hero.panels.split_drag = None;
+                        }),
+                    )
+                    .on_mouse_up_out(
+                        gpui::MouseButton::Left,
+                        cx.listener(|hero, _, _, _| {
+                            hero.panels.split_drag = None;
+                        }),
+                    )
+                })
+                .children((0..count).map(|ix| {
+                    let pane_width = if count == 1 {
+                        width
+                    } else if ix == 0 {
+                        width * fraction
+                    } else {
+                        width * (1.0 - fraction)
+                    };
+                    self.dock_pane(ix, count, pane_width, window, cx)
+                }))
+                .when(count == 2, |dock| {
+                    dock.child(
+                        div()
+                            .id("dock-divider")
+                            .absolute()
+                            .left(px(left_width - 4.0))
+                            .top_0()
+                            .bottom_0()
+                            .w(px(8.0))
+                            .cursor_col_resize()
+                            .occlude()
+                            .child(
+                                gpui::canvas(
+                                    |bounds, _, _| bounds,
+                                    |_, bounds, _, _| {
+                                        crate::diagnostics::dock_divider_bounds(bounds)
+                                    },
+                                )
+                                .size_full(),
+                            )
+                            .on_mouse_down(
+                                gpui::MouseButton::Left,
+                                cx.listener(move |hero, event: &gpui::MouseDownEvent, _, _| {
+                                    hero.panels.split_drag =
+                                        Some((f32::from(event.position.x), fraction));
+                                }),
+                            ),
+                    )
+                })
+                .into_any_element(),
+        )
+    }
+
+    fn dock_pane(
+        &self,
+        ix: usize,
+        count: usize,
+        width: f32,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let pane = &self.panels.panes[ix];
+        let p = cx.theme().palette;
+        let body = match pane.active_tab().cloned() {
             Some(Tab::Files) => self.files_body(cx).into_any_element(),
             Some(Tab::File { path, .. }) => self.file_body(&path, cx).into_any_element(),
             Some(Tab::Plan { text, .. }) => div()
@@ -817,27 +1004,34 @@ impl Hero {
             }
             _ => self.start_body(cx).into_any_element(),
         };
-        Some(
-            div()
-                .id("right-sidebar")
-                .track_focus(&self.panel_focus)
-                .flex()
-                .flex_col()
-                .flex_none()
-                .h_full()
-                .w(px(width))
-                .bg(p.alias_bg_base)
-                .border_l_1()
-                .border_color(p.alias_border_l3)
-                .text_color(p.alias_label_primary)
-                .font_family(cx.theme().typography.text_family.clone())
-                .child(self.tab_strip(cx))
-                .child(body)
-                .into_any_element(),
-        )
+        div()
+            .id(("dock-pane", ix))
+            .track_focus(&self.panel_focus[ix])
+            .capture_any_mouse_down(cx.listener(move |hero, _, window, cx| {
+                hero.focus_dock_pane(ix, window, cx);
+            }))
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(width))
+            .min_w_0()
+            .h_full()
+            .overflow_hidden()
+            .border_l_1()
+            .border_color(p.alias_border_l3)
+            .child(self.tab_strip(ix, count, window, cx))
+            .child(body)
+            .into_any_element()
     }
 
-    fn tab_strip(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn tab_strip(
+        &self,
+        pane_ix: usize,
+        count: usize,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let pane = &self.panels.panes[pane_ix];
         let p = cx.theme().palette;
         let secondary = p.alias_label_secondary;
         let hover = p.alias_interactive_bg_hover;
@@ -853,7 +1047,13 @@ impl Hero {
                 .hover(move |style| style.bg(hover))
                 .child(icon(glyph).size(15.0).color(secondary))
         };
-        let mut strip = div()
+        let mut tabs = div()
+            .id("dock-tabs")
+            .flex()
+            .min_w_0()
+            .overflow_x_scroll()
+            .gap(px(4.0));
+        let strip = div()
             .flex()
             .flex_none()
             .items_center()
@@ -862,8 +1062,8 @@ impl Hero {
             .pt(px(10.0))
             .pl(px(10.0))
             .pr(px(6.0));
-        for (ix, tab) in self.panels.tabs.iter().enumerate() {
-            let active = ix == self.panels.active;
+        for (ix, tab) in pane.tabs.iter().enumerate() {
+            let active = ix == pane.active;
             let (glyph, label): (AnyElement, SharedString) = match tab {
                 Tab::Start => (
                     icon("compass-outline")
@@ -898,10 +1098,10 @@ impl Hero {
                     name.clone(),
                 ),
             };
-            let closeable = *tab != Tab::Start || self.panels.tabs.len() > 1;
+            let closeable = count > 1 || *tab != Tab::Start || pane.tabs.len() > 1;
             // The oracle shows a lone Start tab as a plain label with no chip.
-            let lone_start = self.panels.tabs.len() == 1 && *tab == Tab::Start;
-            strip = strip.child(
+            let lone_start = pane.tabs.len() == 1 && *tab == Tab::Start;
+            tabs = tabs.child(
                 div()
                     .id(SharedString::from(format!("right-tab-{ix}")))
                     .flex()
@@ -916,7 +1116,9 @@ impl Hero {
                     .cursor_pointer()
                     .text_size(px(13.0))
                     .line_height(px(13.0))
-                    .when(active && !lone_start, |tab| tab.bg(p.alias_interactive_bg_hover_solid))
+                    .when(active && !lone_start, |tab| {
+                        tab.bg(p.alias_interactive_bg_hover_solid)
+                    })
                     .hover(move |style| style.bg(hover))
                     .on_click(cx.listener(move |hero, _, window, cx| {
                         hero.activate_tab(ix, window, cx);
@@ -934,9 +1136,9 @@ impl Hero {
                                 .size(px(20.0))
                                 .rounded(px(radius::SM))
                                 .hover(move |style| style.bg(hover))
-                                .on_click(cx.listener(move |hero, _, _, cx| {
+                                .on_click(cx.listener(move |hero, _, window, cx| {
                                     cx.stop_propagation();
-                                    hero.close_tab(ix, cx);
+                                    hero.close_tab(ix, window, cx);
                                 }))
                                 .child(
                                     icon("close-outline")
@@ -947,37 +1149,51 @@ impl Hero {
                     }),
             );
         }
-        let lone_start = self.panels.tabs == [Tab::Start];
+        let lone_start = pane.tabs == [Tab::Start];
         strip
+            .child(tabs)
             .when(!lone_start, |strip| {
                 strip.child(tool("right-new-tab", "plus-outline").on_click(cx.listener(
                     |hero, _, _, cx| {
                         hero.panels.tabs.push(Tab::Start);
                         hero.panels.active = hero.panels.tabs.len() - 1;
+                        hero.panels.prune_previews();
                         cx.notify();
                     },
                 )))
             })
             .child(div().flex_1())
-            .child(tool("right-split", "compare-split-outline").opacity(0.4))
-            .child(
-                tool(
-                    "right-fullscreen",
-                    if self.panels.fullscreen {
-                        "sidebar-right-exit-fullscreen"
-                    } else {
-                        "sidebar-right-fullscreen"
-                    },
+            .when(self.can_split_right(window), |strip| {
+                strip.child(
+                    tool("right-split", "compare-split-outline").on_click(cx.listener(
+                        |hero, _, window, cx| {
+                            hero.split_right(window, cx);
+                        },
+                    )),
                 )
-                .on_click(cx.listener(|hero, _, window, cx| {
-                    hero.toggle_right_fullscreen(window, cx);
-                })),
-            )
-            .child(
-                tool("right-collapse", "panel-left-outline")
-                    .bg(hover)
-                    .on_click(cx.listener(|hero, _, window, cx| hero.toggle_right(window, cx))),
-            )
+            })
+            .when(pane_ix + 1 == count, |strip| {
+                strip.child(
+                    tool(
+                        "right-fullscreen",
+                        if self.panels.fullscreen {
+                            "sidebar-right-exit-fullscreen"
+                        } else {
+                            "sidebar-right-fullscreen"
+                        },
+                    )
+                    .on_click(cx.listener(|hero, _, window, cx| {
+                        hero.toggle_right_fullscreen(window, cx);
+                    })),
+                )
+            })
+            .when(pane_ix + 1 == count, |strip| {
+                strip.child(
+                    tool("right-collapse", "panel-left-outline")
+                        .bg(hover)
+                        .on_click(cx.listener(|hero, _, window, cx| hero.toggle_right(window, cx))),
+                )
+            })
     }
 
     fn start_body(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1110,8 +1326,13 @@ impl Hero {
             .items_center()
             .text_size(px(12.0))
             .line_height(px(18.0))
-            .child(div().text_color(p.alias_label_tertiary).child(directory))
-            .child(div().text_color(p.alias_label_primary).child(name))
+            .overflow_hidden()
+            .child(
+                truncated(directory)
+                    .min_w_0()
+                    .text_color(p.alias_label_tertiary),
+            )
+            .child(truncated(name).min_w_0().text_color(p.alias_label_primary))
     }
 
     fn tool_header(
@@ -1265,9 +1486,9 @@ impl Hero {
         let code = cx.theme().typography.code_family.clone();
         let diff = self
             .panels
-            .diff
-            .as_ref()
-            .filter(|diff| diff.seq == seq && diff.index == index);
+            .diffs
+            .iter()
+            .find(|diff| diff.seq == seq && diff.index == index);
         div()
             .flex()
             .flex_col()
@@ -1330,14 +1551,16 @@ impl Hero {
         let p = cx.theme().palette;
         let code = cx.theme().typography.code_family.clone();
         let office = matches!(
-            path.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase()).as_deref(),
+            path.rsplit_once('.')
+                .map(|(_, ext)| ext.to_ascii_lowercase())
+                .as_deref(),
             Some("docx" | "xlsx" | "pptx" | "doc" | "xls" | "ppt")
         );
         let preview = self
             .panels
-            .preview
-            .as_ref()
-            .filter(|preview| preview.path == path && !office);
+            .previews
+            .iter()
+            .find(|preview| preview.path == path && !office);
         div()
             .flex()
             .flex_col()
@@ -1401,21 +1624,20 @@ impl Hero {
                                 .size(36.0)
                                 .render(cx),
                             )
-                            .child(
-                                div()
-                                    .text_center()
-                                    .child(cx.t("sidebarOffice", "invalid")),
-                            )
+                            .child(div().text_center().child(cx.t("sidebarOffice", "invalid")))
                     })
-                    .when(preview.is_none() && !office && self.panels.pending, |body| {
-                        body.child(
-                            PanelState::Loading {
-                                message: Some(cx.t("sidebarFiles", "loading")),
-                                rows: 1,
-                            }
-                            .render(None, cx),
-                        )
-                    }),
+                    .when(
+                        preview.is_none() && !office && self.panels.pending,
+                        |body| {
+                            body.child(
+                                PanelState::Loading {
+                                    message: Some(cx.t("sidebarFiles", "loading")),
+                                    rows: 1,
+                                }
+                                .render(None, cx),
+                            )
+                        },
+                    ),
             )
     }
 }
