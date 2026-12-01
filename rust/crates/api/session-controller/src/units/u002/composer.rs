@@ -2489,6 +2489,7 @@ pub struct TurnCompositionServices {
     js_bridge: Option<Arc<dyn JsBridge>>,
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
     workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
+    compaction: Option<super::compaction::CompactionSettings>,
 }
 
 struct WorkspaceTurnStopping {
@@ -2537,7 +2538,14 @@ impl TurnCompositionServices {
             js_bridge: None,
             preset_registry: None,
             workspace_changes: None,
+            compaction: None,
         }
+    }
+
+    /// Enable native compaction (pressure pre-step and context-overflow recovery).
+    pub fn with_compaction(mut self, settings: super::compaction::CompactionSettings) -> Self {
+        self.compaction = Some(settings);
+        self
     }
 
     pub fn with_workspace_changes(mut self, changes: Arc<WorkspaceChangesRegistry>) -> Self {
@@ -2612,6 +2620,7 @@ pub struct AgentTurnComposer {
     session: Arc<LiveAgentTurnSession>,
     hooks: Arc<AgentHookDispatcher>,
     _retry_registration: HookRegistration,
+    _compaction_registrations: Vec<HookRegistration>,
     _js_pre_step_registration: Option<HookRegistration>,
     _workspace_stopping_registration: Option<HookRegistration>,
     _default_executor: Option<Arc<ToolExecutorRegistration>>,
@@ -2644,6 +2653,30 @@ impl AgentTurnComposer {
                 executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
             }),
         );
+        // Compaction registers before the JS pre-step bridge so its durable
+        // surface replacement lands before later pre-step listeners read the log.
+        let mut compaction_registrations = Vec::new();
+        if let Some(settings) = &services.compaction {
+            match super::compaction::NativeCompaction::new(
+                agent.clone(),
+                services.model.clone(),
+                &settings.config,
+                settings.prune.clone(),
+            ) {
+                Ok(compaction) if compaction.auto() => {
+                    compaction_registrations.push(hooks.register_pre_step(
+                        Some(agent.scope_key()),
+                        Arc::new(super::compaction::CompactionPreStepListener(compaction.clone())),
+                    ));
+                    compaction_registrations.push(hooks.register_request_error(
+                        Some(agent.scope_key()),
+                        Arc::new(super::compaction::CompactionRequestErrorListener(compaction)),
+                    ));
+                }
+                Ok(_) => {}
+                Err(error) => eprintln!("[compaction] invalid configuration: {error}"),
+            }
+        }
         let js_pre_step_registration = services.js_bridge.as_ref().map(|bridge| {
             hooks.register_pre_step(
                 Some(agent.scope_key()),
@@ -2680,6 +2713,7 @@ impl AgentTurnComposer {
             session,
             hooks,
             _retry_registration: retry_registration,
+            _compaction_registrations: compaction_registrations,
             _js_pre_step_registration: js_pre_step_registration,
             _workspace_stopping_registration: workspace_stopping_registration,
             _default_executor: services.default_executor,
