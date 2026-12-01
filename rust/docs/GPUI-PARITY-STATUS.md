@@ -28,12 +28,12 @@ Integration branch: `gpui-rust-rewrite`.
 - **Phase 6, Plugins page first paint:** about 15 s. Host calls are now about 100 ms, so the cost is in transport or in the GPUI client. Still unfound.
 - **Phase 7:** animations and keyboard shortcuts.
 - **Title-plane diffs:** the Rust host logs a bare UUID for the title request's user message and selects the model's first supported reasoning effort, matching the TypeScript request. The full title-plane comparison remains open.
-- **SenseVoice speech-to-text via sherpa-onnx:** the Rust host uses the GitHub `asr-models` release for the model and accepts a mirror via `DSH_SENSEVOICE_MODEL_ARCHIVE_URL`. The native runtime is pinned to Linux x86-64. End-to-end download and inference on that platform remain unverified.
+- **SenseVoice speech-to-text via sherpa-onnx:** the Rust host uses the GitHub `asr-models` release by default. Set `modelArchiveUrl` under the SenseVoice entry's `config` in the web backend profile's `cordis.patch.yml` to use a mirror of the pinned archive; this takes precedence over `DSH_SENSEVOICE_MODEL_ARCHIVE_URL`. The runtime selects the macOS universal2 or Linux x86-64 release. On Apple Silicon, preparation reported all 1,047,870,769 model archive bytes and transcribed the release's 7.15-second English fixture. Linux inference remains unverified.
 - **Custom plugin index default (TS side):** not verified. `packages/experimental/plugin-market-bundle/cordis.patch.yml` disables plugin-market when `!ctx.get('profileContext')`.
 
 ## Not done
 - **Voice input "Speak your thoughts" preview:** `docs/preview.svg`, referenced from DETAIL.md, must render in GPUI plugin detail like TS.
-- **Never tested:** real voice recording, the "Go to setup" target, and the model download.
+- **Voice input:** “Go to setup” opens the installed voice bundle's details in GPUI and TypeScript. Browser comparison and real microphone recording remain unverified.
 - **Syntax highlighting** in chat code blocks.
 - **Phase 8:** full side-by-side parity pass and comparison video.
 

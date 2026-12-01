@@ -184,6 +184,21 @@ fn composed_rows(profile_dir: &Path) -> Result<Vec<Value>, String> {
     Ok(compose_entries(&layers))
 }
 
+pub(crate) fn sensevoice_model_archive_url(profile_dir: &Path) -> Result<Option<String>, String> {
+    composed_rows(profile_dir)?
+        .iter()
+        .find(|row| {
+            row.get("name").and_then(Value::as_str)
+                == Some("@deepseek-ai/dsh-experimental-speech-to-text-sensevoice")
+        })
+        .and_then(|row| row.pointer("/config/modelArchiveUrl"))
+        .map(|value| {
+            value.as_str().map(str::to_owned)
+                .ok_or_else(|| "SenseVoice modelArchiveUrl must be a string".to_owned())
+        })
+        .transpose()
+}
+
 fn env_present(name: &str) -> bool {
     std::env::var_os(name).is_some_and(|value| !value.is_empty())
 }
@@ -652,6 +667,25 @@ mod tests {
         .expect("manifest");
         std::fs::write(profile.join("cordis.patch.yml"), "[]\n").expect("patch");
         profile
+    }
+
+    #[test]
+    fn sensevoice_resolves_model_archive_url_from_profile_patch() {
+        let root = test_root();
+        let profile = seed_profile(&root);
+        assert_eq!(sensevoice_model_archive_url(&profile).unwrap(), None);
+        std::fs::write(profile.join("cordis.patch.yml"), r#"
+- insert:
+  - id: speech-to-text-sensevoice
+    name: '@deepseek-ai/dsh-experimental-speech-to-text-sensevoice'
+    config:
+      modelArchiveUrl: https://mirror.example/sensevoice.tar.bz2
+"#).unwrap();
+        assert_eq!(
+            sensevoice_model_archive_url(&profile).unwrap().as_deref(),
+            Some("https://mirror.example/sensevoice.tar.bz2")
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

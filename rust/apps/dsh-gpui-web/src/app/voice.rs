@@ -324,7 +324,7 @@ impl Hero {
             VoiceInputEvent::DismissSetup => self.voice.runtime.controller_mut().dismiss_setup(),
             VoiceInputEvent::OpenSetupDetails => {
                 self.voice.runtime.controller_mut().dismiss_setup();
-                self.open_panel(super::pages::Panel::Plugins, window, cx);
+                self.open_voice_setup_details(window, cx);
             }
         }
         self.voice_refresh(window, cx);

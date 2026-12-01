@@ -27,7 +27,7 @@ use dsh_client_ui_plugin_manager::units::{
     u153b::{
         effects::{Action, Analytics, Effect, Event},
         manager::Manager,
-        navigation::Navigation,
+        navigation::{Navigation, View},
         presentation::{notice_text, translate},
         protocol::{RequestId, TransportError},
         state::{Notice, NoticeKind, RegistryChoice},
@@ -554,6 +554,17 @@ impl PluginManagerSurface {
     /// Open the Plugins main list, as the oracle `pluginNavigation.openList`.
     pub(super) fn show_list(&mut self, cx: &mut Context<Self>) {
         self.navigation.set_view(Default::default());
+        cx.notify();
+    }
+
+    pub(super) fn show_voice_bundle(&mut self, cx: &mut Context<Self>) {
+        self.navigation = Navigation {
+            view: View::Package {
+                name: super::voice_settings::BUNDLE.into(),
+                origin: Default::default(),
+            },
+            ..Navigation::default()
+        };
         cx.notify();
     }
 

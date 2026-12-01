@@ -29,9 +29,12 @@ fn assets_root() -> Option<PathBuf> {
 }
 
 fn files_under(root: &Path) -> EngineFiles {
+    let library = |name: &str| {
+        root.join("lib").join(format!("lib{name}{}", std::env::consts::DLL_SUFFIX))
+    };
     EngineFiles {
-        onnxruntime: root.join("lib/libonnxruntime.so"),
-        sherpa_c_api: root.join("lib/libsherpa-onnx-c-api.so"),
+        onnxruntime: library("onnxruntime"),
+        sherpa_c_api: library("sherpa-onnx-c-api"),
         model: root.join("model/model.int8.onnx"),
         tokens: root.join("model/tokens.txt"),
         vad: root.join("silero_vad.onnx"),
@@ -51,6 +54,36 @@ fn transcribes_model_test_wav() {
     eprintln!("en.wav ({seconds:.2}s): {text}");
     assert!(!text.is_empty(), "SenseVoice returned no text for en.wav");
     assert!(text.to_lowercase().contains("the"), "unexpected transcript: {text}");
+}
+
+#[tokio::test]
+#[ignore = "downloads the pinned release archives (over 1 GB)"]
+async fn prepares_from_default_release() {
+    let data_root = std::env::temp_dir().join(format!("sensevoice-release-{}", std::process::id()));
+    let config = SenseVoiceConfig::new(data_root.display().to_string());
+    let reported = std::sync::atomic::AtomicU64::new(0);
+    let files = assets::ensure_files(&config, &|progress| {
+        if progress.resource == "SenseVoice model" {
+            use std::sync::atomic::Ordering::Relaxed;
+            let previous = reported.load(Relaxed);
+            if progress.completed_bytes - previous >= 64 * 1024 * 1024
+                || progress.total_bytes == Some(progress.completed_bytes)
+            {
+                reported.store(progress.completed_bytes, Relaxed);
+                eprintln!("SenseVoice model: {} / {:?} bytes", progress.completed_bytes, progress.total_bytes);
+            }
+        }
+    }).await.expect("default assets are fetched and verified");
+    assert!(reported.into_inner() > 0, "the model download reports byte progress");
+    if let Some(wav_path) = std::env::var_os("DSH_SENSEVOICE_TEST_WAV") {
+        let engine = SenseVoiceEngine::load(&files, settings()).expect("engine loads");
+        let wav = std::fs::read(wav_path).expect("test WAV is readable");
+        let (samples, seconds) = pcm16_samples_from_canonical_wave(&wav, 4 * 1024 * 1024).expect("canonical 16 kHz WAV");
+        let text = engine.transcribe(&samples, "en").expect("transcription succeeds");
+        eprintln!("en.wav ({seconds:.2}s): {text}");
+        assert!(text.to_lowercase().contains("the"), "unexpected transcript: {text}");
+    }
+    std::fs::remove_dir_all(data_root).expect("remove test assets");
 }
 
 #[tokio::test]
