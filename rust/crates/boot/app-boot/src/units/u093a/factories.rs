@@ -218,7 +218,7 @@ impl Plugin for AgentDefaultModelPlugin {
 /// Requires `llm` and `authorization`: the plugin registers sign-in flows once
 /// at apply time and the loader has no reactive optional injection, so waiting
 /// for `authorization` keeps flow registration independent of row order.
-struct PiAiFactory([String; 2]);
+struct PiAiFactory([String; 1]);
 struct DeepSeekAuthFactory;
 struct DeepSeekApiKeyFactory([String; 2], Arc<dsh_llm_llm_deepseek::units::u087b::types::RequestExtensionsHub>);
 struct DeepSeekAccountFactory([String; 2], Arc<dsh_llm_llm_deepseek::units::u087b::types::RequestExtensionsHub>);
@@ -1741,7 +1741,7 @@ pub fn register_core_factories(registry: &mut Registry) {
     );
     registry.register_default(
         "@deepseek-ai/dsh-llm-pi-ai",
-        Arc::new(PiAiFactory(["llm".into(), "authorization".into()])),
+        Arc::new(PiAiFactory(["llm".into()])),
     );
     registry.register_default(
         "@deepseek-ai/dsh-deepseek-auth",
@@ -2246,6 +2246,70 @@ mod core_chain_tests {
             configurable
                 .iter()
                 .any(|provider| provider.provider == "nvidia")
+        );
+        boot.runtime.shutdown().await;
+    }
+
+    async fn pi_ai_boot(order_authorization_first: bool, with_authorization: bool) -> dsh_vendor_loader::units::u101b::Booted {
+        let mut registry = Registry::default();
+        register_core_factories(&mut registry);
+        let root = tempfile::tempdir().unwrap();
+        let credentials_path = root.path().join(".credentials.yaml");
+        let mut rows = vec![
+            serde_json::json!({"id":"credentials","name":"@deepseek-ai/dsh-credentials-local","config":{"path":credentials_path.to_string_lossy()}}),
+            serde_json::json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+            serde_json::json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai"}),
+        ];
+        if with_authorization {
+            let row = serde_json::json!({"id":"authorization","name":"@deepseek-ai/dsh-authorization"});
+            if order_authorization_first {
+                rows.insert(1, row);
+            } else {
+                rows.push(row);
+            }
+        }
+        let boot = activate(
+            rows,
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["llm".into(), "llm-pi-ai".into()],
+        )
+        .await
+        .expect("pi-ai chain boots");
+        std::mem::forget(root);
+        boot
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn llm_pi_ai_activates_without_authorization() {
+        let boot = pi_ai_boot(true, false).await;
+        assert!(boot.active.contains(&"llm-pi-ai".to_owned()));
+        assert!(
+            boot.runtime
+                .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+                    "authorization"
+                )
+                .is_none()
+        );
+        boot.runtime.shutdown().await;
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn llm_pi_ai_binds_sign_in_flows_when_authorization_mounts_later() {
+        let boot = pi_ai_boot(false, true).await;
+        let authorization = boot
+            .runtime
+            .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+                "authorization",
+            )
+            .expect("authorization mounted");
+        assert!(
+            authorization
+                .list()
+                .iter()
+                .any(|flow| flow.key.as_str() == "llm-pi-ai/anthropic"),
+            "late authorization did not receive pi-ai flows"
         );
         boot.runtime.shutdown().await;
     }

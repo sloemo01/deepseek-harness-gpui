@@ -540,3 +540,37 @@ async fn reset_aborts_programs_releases_state_and_requires_a_retaining_runtime()
     assert_eq!(error.code.as_deref(), Some("CODE_RESET_FAILED"));
     assert_eq!(error.message, "The PTC runtime does not retain an environment");
 }
+
+#[tokio::test]
+async fn disposing_the_agent_releases_the_retained_environment_once() {
+    let released = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let runtime = ScriptRuntime { retains: true, released: released.clone(), ..Default::default() };
+    let fixture = fixture(runtime, true, RunCodeConfig::default());
+    for _ in 0..2 {
+        let result = call(&fixture, "run_code", script(json!([{"tool": "echo", "args": {"n": 1}}]))).await;
+        assert!(!result.is_error, "{result:?}");
+    }
+    assert_eq!(released.load(std::sync::atomic::Ordering::SeqCst), 0, "state stays retained between programs");
+    fixture.agent.dispose();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while released.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("release runs after disposal");
+    fixture.agent.dispose();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    assert_eq!(released.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_non_retaining_runtime_registers_no_disposal_release() {
+    let released = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let runtime = ScriptRuntime { released: released.clone(), ..Default::default() };
+    let fixture = fixture(runtime, true, RunCodeConfig::default());
+    call(&fixture, "run_code", script(json!([{"tool": "echo", "args": {"n": 1}}]))).await;
+    fixture.agent.dispose();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    assert_eq!(released.load(std::sync::atomic::Ordering::SeqCst), 0);
+}

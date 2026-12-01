@@ -490,31 +490,38 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                 },
             )
             .map_err(|error| anyhow::anyhow!(error.to_string()))?;
-        let authorization = ctx
-            .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
-                "authorization",
-            );
-        let registrations = if let Some(authorization) = authorization {
-            let executor = std::sync::Arc::new(
-                crate::units::u084b::login_executor::NativePiLoginExecutor::new(),
-            );
-            let registrations = crate::units::u084b::login::register_pi_ai_flows(
-                authorization.as_ref(),
-                executor,
-                &provider_ids,
-                &lookup,
-                |message| tracing::warn!("{message}"),
-            )
-            .map_err(|error| anyhow::anyhow!(error.to_string()))?;
-            Some(registrations)
-        } else {
-            // The oracle makes this injection optional: a composition without
-            // the authorization seam has no sign-in surface, while model routing
-            // and environment credentials continue to work.
-            None
-        };
+        // The oracle makes this injection optional: a composition without the
+        // authorization seam has no sign-in surface, while model routing and
+        // environment credentials continue to work. Flows bind whenever the
+        // seam appears, whatever the mount order.
+        let registrations = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let bound = registrations.clone();
+        let flow_provider_ids = provider_ids.clone();
+        ctx.on_service::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+            "authorization",
+            move |authorization| {
+                let executor = Arc::new(
+                    crate::units::u084b::login_executor::NativePiLoginExecutor::new(),
+                );
+                let lookup = |route: &str| {
+                    crate::units::u084a::model::catalog_provider(route)
+                        .map(crate::units::u084c::provider::pi_provider_descriptor_from_catalog)
+                };
+                match crate::units::u084b::login::register_pi_ai_flows(
+                    authorization.as_ref(),
+                    executor,
+                    &flow_provider_ids,
+                    &lookup,
+                    |message| tracing::warn!("{message}"),
+                ) {
+                    Ok(handle) => bound.lock().expect("pi-ai flows poisoned").push(handle),
+                    Err(error) => tracing::error!("llm-pi-ai: sign-in flows: {error}"),
+                }
+            },
+        )
+        .map_err(|error| anyhow::anyhow!(error.to_string()))?;
         ctx.effect(move || async move {
-            drop(registrations);
+            registrations.lock().expect("pi-ai flows poisoned").clear();
             drop(lifecycle);
         })
         .map_err(|error| anyhow::anyhow!(error.to_string()))?;

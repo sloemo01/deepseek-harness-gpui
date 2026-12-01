@@ -27,7 +27,7 @@ use dsh_ptc_runtime_ptc_runtime::units::u107b::{
     JavaScriptObjectMap, PtcAbortController, PtcBindingErrorClass, PtcBindingFunction,
     PtcBindingNamespace, PtcBindingOutcome, PtcBindingValue, PtcInspectableData,
     PtcImage, PtcInspectableValue, PtcOutput, PtcRunFailureKind, PtcRunRequest, PtcRunSandbox, PtcRuntime,
-    PtcTimeoutMs, SandboxExecutionPolicy, SandboxMode,
+    PtcStateOwner, PtcTimeoutMs, SandboxExecutionPolicy, SandboxMode,
 };
 use dsh_sandbox_sandbox::units::u110b::{ESCALATION_TARGETS, validate_escalation_args};
 use tokio::sync::{Notify, oneshot};
@@ -127,6 +127,33 @@ pub struct Inspection {
     /// Failure message the projection must still match.
     pub failure: Option<String>,
     pub output: Vec<PtcOutput>,
+}
+
+/// Release the Session's retained environment when `agent` is disposed, once per
+/// Session, like the oracle's `agent.ctx.effect(() => () => runtime.release(agent))`.
+fn release_on_disposal(
+    agent: &Arc<Agent>,
+    runtime: &Arc<dyn PtcRuntime>,
+    calls: &Arc<PtcCalls>,
+    session_id: &str,
+    owner: &PtcStateOwner,
+) {
+    if !calls.claim_disposal_release(session_id) {
+        return;
+    }
+    let runtime = runtime.clone();
+    let release_calls = calls.clone();
+    let release_session = session_id.to_owned();
+    let owner = owner.clone();
+    let registered = agent.effect(move || async move {
+        if let Err(error) = runtime.release(&owner).await {
+            tracing::warn!("tool-executor-ptc: releasing the retained environment of {release_session} failed: {error}");
+        }
+        release_calls.forget_owner(&release_session);
+    });
+    if !registered {
+        calls.forget_owner(session_id);
+    }
 }
 
 /// Tools whose single image result is the program value itself.
@@ -1003,7 +1030,10 @@ async fn run_program(
         discard_completion: Some(true),
         state_owner: match (&exec.agent, &policy, &standing_mode) {
             (Some(agent), policy, standing) if runtime.retains_state() && policy.as_ref().map(|p| p.mode) == *standing => {
-                Some(environment.calls.state_owner(&agent.session().id().to_string()))
+                let session_id = agent.session().id().to_string();
+                let owner = environment.calls.state_owner(&session_id);
+                release_on_disposal(agent, &runtime, &environment.calls, &session_id, &owner);
+                Some(owner)
             }
             _ => None,
         },
