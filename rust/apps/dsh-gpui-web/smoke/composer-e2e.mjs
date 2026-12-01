@@ -135,6 +135,19 @@ try {
     ...(args.video ? { recordVideo: { dir: args.video, size: { width: 1280, height: 800 } } } : {}),
   });
   const page = await context.newPage();
+  const primary = await page.evaluate(() => navigator.platform.includes("Mac") ? "Meta" : "Control");
+  if (args.shortcuts === "true") {
+    await page.addInitScript(({ mac }) => {
+      Object.defineProperty(navigator, "platform", { value: mac ? "MacIntel" : "Win32" });
+      localStorage.setItem("dsh.keybindings.v1", JSON.stringify({
+        schemaVersion: 2,
+        profiles: { [mac ? "web:macos" : "web:windows"]: {
+          "settings.open": { code: "KeyJ", modifiers: ["primary", "alt"] },
+          "page.refresh": { code: "KeyR", modifiers: ["primary", "alt"] },
+        } },
+      }));
+    }, { mac: primary === "Meta" });
+  }
   const login = await context.request.get(entry);
   assert.ok(login.ok(), `Host login returned HTTP ${login.status()}`);
   await login.dispose();
@@ -400,6 +413,22 @@ try {
     await settle();
     previewSample = await report();
     await shot(`preview-${colorScheme}`);
+    if (args.shortcuts === "true") {
+      await page.mouse.click(880, 24);
+      const docked = await page.screenshot();
+      await page.keyboard.press(`${primary}+Alt+Enter`);
+      await settle();
+      const fullscreen = await page.screenshot();
+      assert.ok(!fullscreen.equals(docked), "fullscreen shortcut did not repaint the focused pane");
+      await shot("panel-fullscreen-shortcut");
+      await page.keyboard.press(`${primary}+Alt+Enter`);
+      await settle();
+      const refresh = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/read");
+      await page.keyboard.press(`${primary}+Alt+r`);
+      assert.equal((await refresh).request().postDataJSON().payload.args.path, "docs/gpui-fixture.txt");
+      await page.keyboard.press(`${primary}+Alt+w`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).previewBytes === 0);
+    }
     await page.mouse.click(RIGHT_COLLAPSE.x, RIGHT_COLLAPSE.y);
     await waitFor(() => {
       const {fileRows, previewBytes} = JSON.parse(window.dshGpui.report());
@@ -434,17 +463,6 @@ try {
     await waitFor(() => window.dshGpui && JSON.parse(window.dshGpui.report()).themePreference === "dark");
   }
   if (args.shortcuts === "true") {
-    const primary = await page.evaluate(() => navigator.platform.includes("Mac") ? "Meta" : "Control");
-    const keyProfile = primary === "Meta" ? "web:macos" : "web:windows";
-    await page.addInitScript(({ keyProfile }) => {
-      Object.defineProperty(navigator, "platform", { value: keyProfile === "web:macos" ? "MacIntel" : "Win32" });
-      localStorage.setItem("dsh.keybindings.v1", JSON.stringify({
-        schemaVersion: 2,
-        profiles: { [keyProfile]: { "settings.open": { code: "KeyJ", modifiers: ["primary", "alt"] } } },
-      }));
-    }, { keyProfile });
-    await page.reload();
-    await waitFor(() => window.dshGpui && JSON.parse(window.dshGpui.report()).backendReady);
     await page.keyboard.press(`${primary}+Alt+j`);
     await waitFor(() => JSON.parse(window.dshGpui.report()).settingsOpen);
     await settle();
