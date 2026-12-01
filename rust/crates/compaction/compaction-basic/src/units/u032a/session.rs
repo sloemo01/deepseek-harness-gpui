@@ -472,6 +472,7 @@ pub fn create_user_message(content: Vec<ContentBlock>, source: Value) -> Message
     Message {
         role: "user".into(),
         content,
+        id: Some(uuid::Uuid::new_v4().to_string()),
         source: Some(source),
         ..Message::default()
     }
