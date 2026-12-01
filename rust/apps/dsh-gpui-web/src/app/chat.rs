@@ -1431,6 +1431,10 @@ pub(super) fn render_line(
             };
             let (glyph, summary) = match &step.notice {
                 Some(notice) => (notice.glyph(), notice_summary(notice, cx)),
+                None if step.kind == StepKind::Questions && step.awaiting_result => (
+                    step.kind.glyph(),
+                    cx.t("conversation", "ask.waiting"),
+                ),
                 None => (step.kind.glyph(), step.summary.clone()),
             };
             let indent = *depth;

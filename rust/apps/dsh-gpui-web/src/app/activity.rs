@@ -150,6 +150,7 @@ pub(super) fn row_title(step: &Step) -> Option<(&'static str, &'static str)> {
             Some("create_goal") => conversation("tool.title.createGoal"),
             Some("get_goal") => conversation("tool.title.getGoal"),
             Some("update_goal") => conversation("tool.title.updateGoal"),
+            Some("ask_user_question" | "request_user_input") => conversation("ask.rowTitle"),
             Some("workflow") => conversation("tool.title.workflow"),
             Some("skill" | "use_skill") => Some(("skill", "row.title")),
             Some("job_list" | "job_output" | "job_kill") => Some(("job", "list.aria")),
@@ -265,6 +266,7 @@ pub(super) struct Step {
     pub(super) tool: Option<SharedString>,
     pub(super) summary: SharedString,
     pub(super) error: bool,
+    pub(super) awaiting_result: bool,
     call_id: Option<String>,
     /// Bash command line, shown on the approval card.
     command: Option<SharedString>,
@@ -810,6 +812,7 @@ impl Activity {
                         tool: None,
                         summary: source.to_owned().into(),
                         error: false,
+                        awaiting_result: false,
                         call_id: None,
                         command: None,
                         produced: None,
@@ -906,6 +909,7 @@ impl Activity {
                     tool: Some(name.to_owned().into()),
                     summary: tool_summary(step_kind, &raw),
                     error: failed,
+                    awaiting_result: false,
                     call_id: Some(call_id.to_owned()),
                     command: None,
                     produced: None,
@@ -946,6 +950,7 @@ impl Activity {
                                 tool: None,
                                 summary: clip(text),
                                 error: false,
+                                awaiting_result: false,
                                 call_id: None,
                                 command: None,
                                 produced: None,
@@ -1004,6 +1009,7 @@ impl Activity {
                                 detail: None,
                                 diff,
                                 error: false,
+                                awaiting_result: true,
                                 call_id: block.get("id").and_then(Value::as_str).map(Into::into),
                                 command: arg("command").map(clip),
                                 produced: matches!(kind, StepKind::Write | StepKind::Edit)
@@ -1050,6 +1056,7 @@ impl Activity {
                             step.detail = Some(preview(text.trim()));
                         }
                         step.error = failed;
+                        step.awaiting_result = false;
                         return;
                     }
                 }
@@ -1066,6 +1073,7 @@ impl Activity {
                 tool: None,
                 summary: SharedString::default(),
                 error: notice.is_error(),
+                awaiting_result: false,
                 call_id: None,
                 command: None,
                 produced: None,
