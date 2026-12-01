@@ -18,6 +18,7 @@ Integration branch: `gpui-rust-rewrite`.
 - Settings nav uses the active fill; the picker chevron is 12px.
 - The custom plugin index is enabled by default in the Rust web profile, and its test passes.
 - The host parses embedded plugin bundle YAML once per process. The three Plugins page calls take about 100 ms together.
+- Chat fences were compared side by side in Chrome in light and dark themes using the same JavaScript and Python samples. GPUI skips tokenizing lines of 1,000 or more UTF-16 units, as TypeScript does, and retains at most 48 fences of up to 65,536 source bytes each. The sample used 43,450,368 bytes of WASM linear memory and zero GPU path-target bytes. Syntect and Shiki use different grammars, so the comparison does not cover every language.
 - `rust/vendor/GPUI-WASM-PLAN.md` lists the local GPUI changes.
 
 ## Partially done
@@ -35,7 +36,6 @@ Integration branch: `gpui-rust-rewrite`.
 
 ## Not done
 - **Voice input:** real microphone recording remains unverified.
-- **Syntax highlighting** in chat code blocks.
 - **Phase 8:** full side-by-side parity pass and comparison video.
 
 ## Build and checks (run from `rust/`, with `CARGO_INCREMENTAL=0`)
