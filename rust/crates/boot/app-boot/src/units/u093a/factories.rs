@@ -215,7 +215,10 @@ impl Plugin for AgentDefaultModelPlugin {
     }
 }
 
-struct PiAiFactory([String; 1]);
+/// Requires `llm` and `authorization`: the plugin registers sign-in flows once
+/// at apply time and the loader has no reactive optional injection, so waiting
+/// for `authorization` keeps flow registration independent of row order.
+struct PiAiFactory([String; 2]);
 struct DeepSeekAuthFactory;
 struct DeepSeekApiKeyFactory([String; 2]);
 struct DeepSeekAccountFactory([String; 2]);
@@ -1736,7 +1739,7 @@ pub fn register_core_factories(registry: &mut Registry) {
     );
     registry.register_default(
         "@deepseek-ai/dsh-llm-pi-ai",
-        Arc::new(PiAiFactory(["llm".into()])),
+        Arc::new(PiAiFactory(["llm".into(), "authorization".into()])),
     );
     registry.register_default(
         "@deepseek-ai/dsh-deepseek-auth",
@@ -2121,8 +2124,10 @@ mod core_chain_tests {
     #[dsh_prelude::tokio::test]
     async fn llm_provider_factories_activate_and_expose_production_catalogs() {
         // The NIM route's declared models list only once its credential
-        // reference resolves; no other test in this binary reads this variable.
+        // reference resolves; no other test in this binary reads these variables.
         unsafe { std::env::set_var("NVIDIA_NIM_API_KEY", "nvapi-test-fixture-key") };
+        // The official route lists models only once its credential resolves.
+        unsafe { std::env::set_var("DEEPSEEK_API_KEY", "sk-test-fixture-key") };
         let mut registry = Registry::default();
         register_core_factories(&mut registry);
         let root = tempfile::tempdir().unwrap();
