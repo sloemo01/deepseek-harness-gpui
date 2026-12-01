@@ -901,6 +901,25 @@ try {
       if (args["debug-shots"]) {
         await applicantPage.screenshot({ path: join(args["debug-shots"], "pairing-applicant-denied.png") });
       }
+      const token = applicantPage.locator("#token");
+      const submit = applicantPage.getByRole("button", { name: "Continue", exact: true });
+      await token.fill("0".repeat(43));
+      const [rejected] = await Promise.all([
+        applicantPage.waitForResponse(response => new URL(response.url()).searchParams.has("token")),
+        submit.click(),
+      ]);
+      assert.equal(rejected.status(), 401);
+      await applicantPage.getByRole("alert").filter({ hasText: "invalid or expired" }).waitFor();
+      assert.equal(await token.getAttribute("aria-invalid"), "true");
+      await token.fill(entry);
+      assert.equal(await token.getAttribute("aria-invalid"), null);
+      await Promise.all([
+        applicantPage.waitForResponse(response =>
+          response.request().isNavigationRequest() && new URL(response.url()).pathname === "/" &&
+          response.status() === 200),
+        submit.click(),
+      ]);
+      assert.equal(new URL(applicantPage.url()).search, "");
     } finally {
       await applicant.close();
     }

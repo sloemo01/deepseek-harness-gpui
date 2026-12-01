@@ -407,6 +407,7 @@ mod tests {
         );
         let body = to_bytes(document.into_body(), 4096).await.unwrap();
         assert!(String::from_utf8_lossy(&body).contains("<dsh-device-pairing"));
+        assert!(String::from_utf8_lossy(&body).contains("id=\"token-form\""));
         let script = router.call(get("/pairing/client.js")).await.unwrap();
         assert_eq!(script.status(), StatusCode::OK);
         assert_eq!(

@@ -53,7 +53,7 @@ pub(super) async fn script(
             request_ttl_ms: pairing.request_ttl_ms(),
             poll_interval_ms: pairing.poll_interval_ms(),
             ..PairingRecovery::default()
-        }),
+        }) + include_str!("pairing_token.js"),
         Method::HEAD => String::new(),
         _ => {
             return (
