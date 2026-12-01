@@ -15,6 +15,7 @@ dsh-prelude = { path = "../../prelude" }
 dsh-ptc-runtime-ptc-runtime = { path = "../../ptc-runtime/ptc-runtime" }
 dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
 tokio = { workspace = true }
+tracing = { workspace = true }
 
 [dev-dependencies]
 dsh-core = { path = ".." }
