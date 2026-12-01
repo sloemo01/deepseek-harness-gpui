@@ -34,6 +34,7 @@ thread_local! {
     static PLAN_REVIEW_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
     static COMPOSER_STAT_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
     static DOCK_SLIDE: Cell<(f32, bool)> = const { Cell::new((0.0, false)) };
+    static SESSION_PANEL_FRAME: Cell<[f32; 2]> = const { Cell::new([0.0; 2]) };
     static SIDEBAR_SLIDE: Cell<(f32, bool, f32)> = const { Cell::new((0.0, true, 1.0)) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static PENDING_APPROVALS: Cell<usize> = const { Cell::new(0) };
@@ -216,6 +217,10 @@ pub(crate) fn set_dock_slide(width: f32, sliding: bool) {
     DOCK_SLIDE.set((width, sliding));
 }
 
+pub(crate) fn set_session_panel_frame(inset: f32, opacity: f32) {
+    SESSION_PANEL_FRAME.set([inset, opacity]);
+}
+
 pub(crate) fn set_sidebar_slide(width: f32, wide: bool, opacity: f32) {
     SIDEBAR_SLIDE.set((width, wide, opacity));
 }
@@ -285,10 +290,11 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{}}}",
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"sessionPanelFrame\":{}}}",
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
         serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
-        DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes))
+        DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes)),
+        serde_json::json!(SESSION_PANEL_FRAME.get())
     )
     .expect("writing to a String cannot fail");
     json

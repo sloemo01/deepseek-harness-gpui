@@ -560,11 +560,32 @@ try {
     const docked = (count) => waitFor((expected) =>
       JSON.parse(window.dshGpui.report()).cards.dockedEnvironment === expected, count);
     await docked(1);
+    const [reserve] = (await report()).sessionPanelFrame;
+    assert.ok(reserve > 0, "fixture must exercise the transcript reserve");
+    const togglePanel = async (target) => {
+      await page.evaluate(() => {
+        window.sessionPanelSamples = [];
+        const record = () => {
+          window.sessionPanelSamples.push(JSON.parse(window.dshGpui.report()).sessionPanelFrame);
+          window.sessionPanelFrameId = requestAnimationFrame(record);
+        };
+        record();
+      });
+      await page.mouse.click(1338, 24);
+      await waitFor((opacity) => JSON.parse(window.dshGpui.report()).sessionPanelFrame[1] === opacity, target);
+      const frames = await page.evaluate(() => {
+        cancelAnimationFrame(window.sessionPanelFrameId);
+        return window.sessionPanelSamples;
+      });
+      const moving = frames.filter(([, opacity]) => opacity > 0 && opacity < 1);
+      assert.equal(moving.length > 0, !reducedMotion);
+      assert.ok(moving.every(([inset, opacity]) => Math.abs(inset - reserve * opacity) < 0.001));
+    };
     await shot("session-panel-docked");
-    await page.mouse.click(1338, 24);
+    await togglePanel(0);
     await docked(0);
     await shot("session-panel-hidden");
-    await page.mouse.click(1338, 24);
+    await togglePanel(1);
     await docked(1);
     await page.setViewportSize({ width: 1280, height: 800 });
     await docked(0);
