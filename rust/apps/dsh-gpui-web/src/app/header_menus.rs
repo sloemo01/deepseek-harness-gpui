@@ -143,9 +143,110 @@ fn session_log_text(cx: &App, key: &str) -> SharedString {
 }
 
 impl Hero {
-    pub(super) fn toggle_header_menu(&mut self, menu: HeaderMenu, cx: &mut Context<Self>) {
+    pub(super) fn toggle_header_menu(
+        &mut self,
+        menu: HeaderMenu,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if menu == HeaderMenu::Panel && self.session_panel_layout(window, true).is_some() {
+            self.session_panel_pinned = !self.session_panel_pinned;
+            self.header_menu = None;
+            cx.notify();
+            return;
+        }
         self.header_menu = (self.header_menu != Some(menu)).then_some(menu);
         cx.notify();
+    }
+
+    pub(super) fn session_panel_layout(&self, window: &Window, pinned: bool) -> Option<(f32, f32)> {
+        if self.turn.session.is_none() || self.trajectory.is_some() {
+            return None;
+        }
+        let column = super::column_width(window);
+        let viewport = column - super::composer::SCROLL_GUTTER;
+        let content = dsh_ui_prelude::metrics::conversation::chat_content_width(column);
+        let gutter = (viewport - content) / 2.0;
+        const RESERVE: f32 = 40.0 + 8.0 + 300.0;
+        let can_reserve = viewport - content - 32.0 >= RESERVE;
+        if gutter >= RESERVE || pinned && can_reserve {
+            let inset = 2.0 * (RESERVE - gutter).max(0.0);
+            Some((inset, (gutter - 48.0).clamp(300.0, 360.0)))
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn docked_environment(&self, width: f32, cx: &App) -> impl IntoElement {
+        let p = cx.theme().palette;
+        div()
+            .absolute()
+            .top(px(12.0))
+            .right(px(8.0))
+            .w(px(width))
+            .rounded(px(12.0))
+            .bg(p.alias_bg_layer_1)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .p(px(8.0))
+            .child(self.environment_section(cx))
+    }
+
+    fn environment_section(&self, cx: &App) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let cwd = self
+            .turn
+            .session
+            .as_deref()
+            .and_then(|id| self.sessions.cwd_of(id))
+            .unwrap_or_default();
+        let path = std::path::Path::new(&cwd);
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(&cwd);
+        let parent = path
+            .parent()
+            .and_then(|path| path.to_str())
+            .unwrap_or_default();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(6.0))
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .line_height(px(18.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(cx.t("sessionPanel", "section.environment")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .min_w_0()
+                    .gap(px(8.0))
+                    .h(px(24.0))
+                    .text_size(px(13.0))
+                    .child(
+                        icon("folder-close")
+                            .size(14.0)
+                            .color(p.alias_label_secondary),
+                    )
+                    .child(
+                        div()
+                            .text_color(p.alias_label_primary)
+                            .child(name.to_owned()),
+                    )
+                    .when(!parent.is_empty(), |row| {
+                        row.child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_color(p.alias_label_tertiary)
+                                .child(format!("· {parent}")),
+                        )
+                    }),
+            )
     }
 
     /// Copy the oracle Session Markdown of the stored log.
@@ -274,57 +375,18 @@ impl Hero {
                 gpui::point(px(width - 12.0), px(43.0)),
                 gpui::Corner::TopRight,
             ),
-            HeaderMenu::Panel => {
-                let cwd = self
-                    .turn
-                    .session
-                    .as_deref()
-                    .and_then(|id| self.sessions.cwd_of(id))
-                    .unwrap_or_default();
-                let (parent, name) = match cwd.rfind('/') {
-                    Some(at) if at > 0 => (cwd[..at].to_owned(), cwd[at + 1..].to_owned()),
-                    _ => (String::new(), cwd.clone()),
-                };
-                (
-                    surface()
-                        .border_1()
-                        .border_color(p.alias_border_l2)
-                        .w(px(282.0))
-                        .px(px(14.0))
-                        .py(px(10.0))
-                        .gap(px(6.0))
-                        .child(
-                            div()
-                                .text_size(px(12.0))
-                                .line_height(px(18.0))
-                                .text_color(p.alias_label_tertiary)
-                                .child(cx.t("sessionPanel", "section.environment")),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(8.0))
-                                .h(px(24.0))
-                                .text_size(px(13.0))
-                                .child(
-                                    icon("folder-close")
-                                        .size(14.0)
-                                        .color(p.alias_label_secondary),
-                                )
-                                .child(div().text_color(p.alias_label_primary).child(name))
-                                .when(!parent.is_empty(), |row| {
-                                    row.child(
-                                        div()
-                                            .text_color(p.alias_label_tertiary)
-                                            .child(format!("· {parent}")),
-                                    )
-                                }),
-                        ),
-                    gpui::point(px(width - 14.0), px(88.0)),
-                    gpui::Corner::TopRight,
-                )
-            }
+            HeaderMenu::Panel if self.session_panel_layout(window, true).is_some() => return None,
+            HeaderMenu::Panel => (
+                surface()
+                    .border_1()
+                    .border_color(p.alias_border_l2)
+                    .w(px(280.0))
+                    .px(px(8.0))
+                    .py(px(6.0))
+                    .child(self.environment_section(cx)),
+                gpui::point(px(width - 8.0), px(88.0)),
+                gpui::Corner::TopRight,
+            ),
             HeaderMenu::Views => (
                 surface()
                     .w(px(200.0))

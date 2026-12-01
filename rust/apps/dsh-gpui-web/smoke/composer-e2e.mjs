@@ -530,6 +530,22 @@ try {
   }
   const paintedTranscript = await page.screenshot({ clip: transcriptClip });
   assert.ok(!paintedTranscript.equals(blankTranscript), "the transcript did not paint");
+  if (args["session-panel"] === "true") {
+    assert.equal((await report()).cards.dockedEnvironment, 0, "the narrower conversation must not reserve panel space");
+    await page.setViewportSize({ width: 1440, height: 800 });
+    const docked = (count) => waitFor((expected) =>
+      JSON.parse(window.dshGpui.report()).cards.dockedEnvironment === expected, count);
+    await docked(1);
+    await shot("session-panel-docked");
+    await page.mouse.click(1338, 24);
+    await docked(0);
+    await shot("session-panel-hidden");
+    await page.mouse.click(1338, 24);
+    await docked(1);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await docked(0);
+    console.log("Environment panel docks and toggles at wide widths without reserving space at narrow widths");
+  }
   await page.mouse.move(780, 370);
   await page.mouse.wheel(0, 640);
   if (!floating) await waitFor(() => JSON.parse(window.dshGpui.report()).transcriptScrollY < 0);

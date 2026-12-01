@@ -1016,9 +1016,13 @@ impl Hero {
         let theme = cx.theme();
         let p = theme.palette;
         let column = column_width(window);
-        let column_px = column;
         let width = cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE;
         let content_width = dsh_ui_prelude::metrics::conversation::chat_content_width(column);
+        let panel = self
+            .session_panel_layout(window, self.session_panel_pinned)
+            .filter(|_| self.session_panel_pinned);
+        let inset = panel.map_or(0.0, |(inset, _)| inset);
+        crate::diagnostics::set_card_count("dockedEnvironment", usize::from(panel.is_some()));
         crate::diagnostics::set_assistant_bytes(
             self.turn
                 .lines
@@ -1049,51 +1053,61 @@ impl Hero {
                 cx,
             ))
             .children(self.trajectory_view(cx))
-            .when(self.trajectory.is_none(), |column| {
-                column.child(
-                    list(self.turn.list.clone(), move |ix, _, cx| {
-                        let lines = lines.borrow();
-                        let Some(line) = lines.get(ix) else {
-                            return div().into_any_element();
-                        };
-                        chat::render_line(
-                            line,
-                            ix == 0,
-                            ix + 1 == lines.len(),
-                            ix > 0 && matches!(lines[ix - 1], ChatLine::Step { .. }),
-                            content_width,
-                            column_px,
-                            font_size,
-                            hero.clone(),
-                            cx,
+            .when(self.trajectory.is_none(), |conversation| {
+                conversation.child(
+                    div()
+                        .relative()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h_0()
+                        .pr(px(inset))
+                        .child(
+                            list(self.turn.list.clone(), move |ix, _, cx| {
+                                let lines = lines.borrow();
+                                let Some(line) = lines.get(ix) else {
+                                    return div().into_any_element();
+                                };
+                                chat::render_line(
+                                    line,
+                                    ix == 0,
+                                    ix + 1 == lines.len(),
+                                    ix > 0 && matches!(lines[ix - 1], ChatLine::Step { .. }),
+                                    content_width,
+                                    column - inset,
+                                    font_size,
+                                    hero.clone(),
+                                    cx,
+                                )
+                            })
+                            .flex_1()
+                            .min_h_0()
+                            .w_full(),
                         )
-                    })
-                    .flex_1()
-                    .min_h_0()
-                    .w_full(),
+                        .when_some(panel, |body, (_, width)| {
+                            body.child(self.docked_environment(width, cx))
+                        }),
                 )
             })
             .child(
-                div()
-                    .w_full()
-                    .pr(px(SCROLL_GUTTER))
-                    .child(
-                div()
-                    .w_full()
-                    .max_w(px(width))
-                    .mx_auto()
-                    .pb(px(0.0))
-                    .map(|seat| match self.takeover(window, cx) {
-                        // The oracle takeover occupies the composer seat.
-                        Some(card) => seat.child(card),
-                        None => seat
-                            .children(self.composer_dock(window, cx))
-                            .child(self.composer.clone()),
-                    })
-                    .when_some(self.turn.error.clone(), |composer, error| {
-                        composer.child(div().text_color(p.alias_state_error_primary).child(error))
-                    }),
-                    ),
+                div().w_full().pr(px(SCROLL_GUTTER + inset)).child(
+                    div()
+                        .w_full()
+                        .max_w(px(width))
+                        .mx_auto()
+                        .pb(px(0.0))
+                        .map(|seat| match self.takeover(window, cx) {
+                            // The oracle takeover occupies the composer seat.
+                            Some(card) => seat.child(card),
+                            None => seat
+                                .children(self.composer_dock(window, cx))
+                                .child(self.composer.clone()),
+                        })
+                        .when_some(self.turn.error.clone(), |composer, error| {
+                            composer
+                                .child(div().text_color(p.alias_state_error_primary).child(error))
+                        }),
+                ),
             )
     }
 }
