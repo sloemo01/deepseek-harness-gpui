@@ -14,7 +14,7 @@ use dsh_client_ui_core::conversation::browser::{
 };
 use dsh_ui_prelude::{
     ActiveTheme, Locale, Localize, components::truncated, icons::icon,
-    metrics::conversation as conv,
+    metrics::{conversation as conv, radius},
 };
 use gpui::{
     AnimationExt, AnyElement, App, ClickEvent, FontWeight, Hsla, IntoElement, ParentElement,
@@ -628,6 +628,217 @@ pub(super) fn render_line(
                 .into_any_element();
             (if first { 16.0 } else { 24.0 }, body)
         }
+        ChatLine::Trigger {
+            key,
+            trigger,
+            expanded,
+        } => {
+            let title = cx.t("chat", trigger.title);
+            let body = if trigger.compact {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .py(px(2.0))
+                    .text_size(px(13.0))
+                    .line_height(px(20.0))
+                    .text_color(tertiary)
+                    .child(icon(trigger.glyph).size(14.0).color(tertiary))
+                    .child(title)
+                    .into_any_element()
+            } else {
+                let toggle = key.clone();
+                let hover_fill = p.alias_turn_trigger_bg_hover;
+                div()
+                    .flex()
+                    .flex_col()
+                    .min_w_0()
+                    .rounded(px(radius::XL))
+                    .border(dsh_ui_prelude::components::hairline())
+                    .border_color(p.alias_border_l1)
+                    .bg(p.alias_turn_trigger_bg)
+                    .hover(move |style| style.bg(hover_fill))
+                    .child(
+                        div()
+                            .id(SharedString::from(key.clone()))
+                            .flex()
+                            .items_center()
+                            .gap(px(10.0))
+                            .px(px(16.0))
+                            .py(px(12.0))
+                            .cursor_pointer()
+                            .text_color(tertiary)
+                            .on_click(move |_, _, cx| {
+                                let toggle = toggle.clone();
+                                let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
+                            })
+                            .child(icon(trigger.glyph).size(14.0).color(tertiary))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_size(px(14.0))
+                                    .line_height(px(22.0))
+                                    .child(title),
+                            )
+                            .children(clock(trigger.time).map(|time| {
+                                div().flex_none().text_size(px(12.0)).child(time)
+                            }))
+                            .child(
+                                icon(if *expanded {
+                                    "chevron-up-outline"
+                                } else {
+                                    "chevron-down-outline"
+                                })
+                                .size(12.0)
+                                .color(tertiary),
+                            ),
+                    )
+                    .when(*expanded, |card| {
+                        card.child(
+                            div()
+                                .pl(px(40.0))
+                                .pr(px(16.0))
+                                .pb(px(12.0))
+                                .text_size(px(12.0))
+                                .line_height(px(18.0))
+                                .child(
+                                    div()
+                                        .my(px(8.0))
+                                        .text_color(p.alias_label_secondary)
+                                        .child(cx.t("chat", "message.trigger.explanation")),
+                                )
+                                .child(
+                                    div()
+                                        .max_h(px(240.0))
+                                        .overflow_hidden()
+                                        .whitespace_normal()
+                                        .child(trigger.text.clone()),
+                                ),
+                        )
+                    })
+                    .into_any_element()
+            };
+            (16.0, body)
+        }
+        ChatLine::Inherited { .. } => {
+            let label = cx.t("chat", "message.inheritedHistory");
+            let body = div()
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .pt(px(2.0))
+                .pb(px(20.0))
+                .child(div().flex_1().min_w(px(16.0)).h(px(0.5)).bg(p.alias_border_l2))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .min_w_0()
+                        .text_color(tertiary)
+                        .child(icon("branch-outline").size(14.0).color(tertiary))
+                        .child(
+                            truncated(label)
+                                .text_size(px(13.0))
+                                .line_height(px(24.0)),
+                        ),
+                )
+                .child(div().flex_1().min_w(px(16.0)).h(px(0.5)).bg(p.alias_border_l2))
+                .into_any_element();
+            (16.0, body)
+        }
+        ChatLine::Presented { key, files } => {
+            let single = files.len() == 1;
+            let card = |file: &PresentedFile, ix: usize| {
+                let name = file
+                    .path
+                    .rsplit(['/', '\\'])
+                    .next()
+                    .unwrap_or_default()
+                    .to_owned();
+                let extension = name
+                    .rsplit_once('.')
+                    .map(|(_, extension)| extension.to_uppercase())
+                    .unwrap_or_default();
+                let status = file
+                    .description
+                    .clone()
+                    .filter(|text| !text.trim().is_empty())
+                    .unwrap_or_else(|| {
+                        if extension.is_empty() {
+                            cx.t("deliverables", "presented.file")
+                        } else {
+                            extension.into()
+                        }
+                    });
+                div()
+                    .id(SharedString::from(format!("{key}:{ix}")))
+                    .flex()
+                    .items_center()
+                    .gap(px(10.0))
+                    .min_w_0()
+                    .h(px(60.0))
+                    .px(px(10.0))
+                    .py(px(8.0))
+                    .overflow_hidden()
+                    .rounded(px(radius::LG))
+                    .border(dsh_ui_prelude::components::hairline())
+                    .border_color(p.alias_border_l1)
+                    .bg(p.alias_card_fill)
+                    .hover(move |style| style.bg(p.alias_card_fill_hover))
+                    .when(single, |card| card.w_full())
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(px(40.0))
+                            .rounded(px(10.0))
+                            .border(dsh_ui_prelude::components::hairline())
+                            .border_color(p.alias_border_l1)
+                            .bg(p.alias_card_tile_fill)
+                            .child(icon("guide-files").size(20.0).color(p.alias_link)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(2.0))
+                            .child(
+                                truncated(name)
+                                    .text_size(px(13.0))
+                                    .line_height(px(20.0))
+                                    .font_weight(FontWeight::MEDIUM),
+                            )
+                            .child(
+                                truncated(status)
+                                    .text_size(px(10.0))
+                                    .line_height(px(16.0))
+                                    .text_color(tertiary),
+                            ),
+                    )
+            };
+            let body = div()
+                .flex()
+                .flex_wrap()
+                .gap(px(10.0))
+                .children(files.iter().enumerate().map(|(ix, file)| {
+                    div()
+                        .w(if single {
+                            gpui::relative(1.0)
+                        } else {
+                            gpui::relative(0.48)
+                        })
+                        .min_w_0()
+                        .child(card(file, ix))
+                }))
+                .into_any_element();
+            (4.0, body)
+        }
         ChatLine::Disclosure {
             key,
             duration_ms,
@@ -1106,7 +1317,12 @@ pub(super) fn render_line(
             time,
             seq,
             feedback,
+            usage: turn_usage,
+            usage_open,
         } => {
+            let usage_key = format!("{}:usage", key.trim_end_matches(":actions"));
+            let usage_hero = hero.clone();
+            let panel_hero = hero.clone();
             let reply_keys = reply_keys.clone();
             let copy_hero = hero.clone();
             let like_key = key.trim_end_matches(":actions").to_owned();
@@ -1196,15 +1412,59 @@ pub(super) fn render_line(
                 )
                 .child(
                     div()
-                        .flex()
-                        .items_center()
-                        .gap(px(4.0))
+                        .relative()
                         .ml(px(16.0))
-                        .text_size(px(12.0))
-                        .line_height(px(24.0))
-                        .text_color(tertiary)
-                        .child(icon("database-outline").size(15.0).color(tertiary))
-                        .child(usage),
+                        .child(
+                            div()
+                                .id(SharedString::from(usage_key.clone()))
+                                .flex()
+                                .items_center()
+                                .gap(px(4.0))
+                                .h(px(ACTION_BUTTON))
+                                .px(px(8.0))
+                                .rounded(px(radius::SM))
+                                .text_size(px(12.0))
+                                .line_height(px(24.0))
+                                .text_color(tertiary)
+                                .when(turn_usage.is_some(), |pill| {
+                                    let toggle_key = usage_key.clone();
+                                    pill.cursor_pointer()
+                                        .hover(move |style| style.bg(hover))
+                                        .when(*usage_open, |pill| pill.bg(hover))
+                                        .on_click(move |_, _, cx| {
+                                            let toggle_key = toggle_key.clone();
+                                            let _ = usage_hero.update(cx, |hero, cx| {
+                                                hero.toggle_turn(toggle_key, cx)
+                                            });
+                                        })
+                                })
+                                .child(icon("database-outline").size(15.0).color(tertiary))
+                                .child(usage),
+                        )
+                        .when_some(
+                            turn_usage.as_ref().filter(|_| *usage_open),
+                            |anchor, usage| {
+                                anchor.child(
+                                    div()
+                                        .absolute()
+                                        .bottom(px(ACTION_BUTTON + 8.0))
+                                        .left_0()
+                                        .child(
+                                            gpui::deferred(
+                                                gpui::anchored()
+                                                    .snap_to_window_with_margin(px(12.0))
+                                                    .child(usage_panel(
+                                                        usage,
+                                                        usage_key.clone(),
+                                                        panel_hero.clone(),
+                                                        cx,
+                                                    )),
+                                            )
+                                            .with_priority(2),
+                                        ),
+                                )
+                            },
+                        ),
                 )
                 .when_some(clock(*time), |row, time| {
                     row.child(
@@ -1907,4 +2167,110 @@ fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
         Notice::JobStarted(label) => label.clone().into(),
         Notice::JobSettled { status, label, .. } => format!("{status} · {label}").into(),
     }
+}
+
+/// Exact count with the locale grouping separator, as `formatExactTokens`.
+fn exact_count(value: u64, cx: &App) -> String {
+    let digits = value.to_string();
+    let separator = cx.t("chat", "number.groupSeparator");
+    let mut out = String::new();
+    for (ix, digit) in digits.chars().enumerate() {
+        if ix > 0 && (digits.len() - ix) % 3 == 0 {
+            out.push_str(&separator);
+        }
+        out.push(digit);
+    }
+    cx.t_with("chat", "message.turnUsage.count", &[("count", &out)])
+        .to_string()
+}
+
+/// Turn-usage details dialog (`TurnUsagePanel` over `stat-dialog.module.css`).
+fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    let label = |text: SharedString| div().text_color(p.alias_label_tertiary).child(text);
+    let mut rows: Vec<(SharedString, String)> = Vec::new();
+    if let Some(routes) = usage.routes() {
+        rows.push((cx.t("chat", "message.turnUsage.model"), routes));
+    }
+    if let Some(read) = usage.cache_read
+        && let Some(percent) = format_cache_hit_percent(read, usage.total - usage.output, 1)
+    {
+        rows.push((cx.t("chat", "message.turnUsage.cacheHit"), format!("{percent}%")));
+    }
+    rows.push((
+        cx.t("chat", "message.turnUsage.input"),
+        exact_count(usage.uncached_input, cx),
+    ));
+    if let Some(read) = usage.cache_read {
+        rows.push((
+            cx.t("chat", "message.turnUsage.cacheRead"),
+            exact_count(read, cx),
+        ));
+    }
+    if let Some(write) = usage.cache_write {
+        rows.push((
+            cx.t("chat", "message.turnUsage.cacheWrite"),
+            exact_count(write, cx),
+        ));
+    }
+    let mut output = exact_count(usage.output, cx);
+    if let Some(reasoning) = usage.reasoning {
+        output.push_str("  ");
+        output.push_str(&cx.t_with(
+            "chat",
+            "message.turnUsage.reasoning",
+            &[("tokens", &exact_count(reasoning, cx))],
+        ));
+    }
+    rows.push((cx.t("chat", "message.turnUsage.output"), output));
+    div()
+        .flex()
+        .flex_col()
+        .min_w(px(300.0))
+        .max_w(px(440.0))
+        .p(px(16.0))
+        .rounded(px(radius::LG))
+        .bg(super::more_menu::flattened_menu_fill(&p))
+        .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+        .text_size(px(12.0))
+        .line_height(px(18.0))
+        .text_color(p.alias_label_secondary)
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_mouse_down_out(move |_, _, cx| {
+            let key = key.clone();
+            let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
+        })
+        .child(
+            div()
+                .flex()
+                .justify_between()
+                .gap(px(16.0))
+                .mb(px(8.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.alias_label_primary)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .child(icon("database-outline").size(14.0).color(p.alias_label_primary))
+                        .child(cx.t("chat", "message.turnUsage.title")),
+                )
+                .child(exact_count(usage.total, cx)),
+        )
+        .child(div().h(px(0.5)).mb(px(10.0)).bg(p.alias_border_l2))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.0))
+                .children(rows.into_iter().map(|(name, value)| {
+                    div()
+                        .flex()
+                        .gap(px(16.0))
+                        .child(div().w(px(76.0)).flex_none().child(label(name)))
+                        .child(div().flex_1().min_w_0().text_color(p.alias_label_tertiary).child(value))
+                })),
+        )
+        .into_any_element()
 }
