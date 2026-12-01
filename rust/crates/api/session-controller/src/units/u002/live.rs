@@ -733,11 +733,24 @@ impl LiveAgentHost {
     }
 
     /// Attach production turn-execution services to every facade this host creates.
-    pub fn with_turn_composition(mut self, services: TurnCompositionServices) -> Self {
-        self.title_backend = Some(crate::units::u002::titles::SessionTitleBackend::install(
-            &self.registry,
-            services.model.clone(),
-        ));
+    pub fn with_turn_composition(self, services: TurnCompositionServices) -> Self {
+        self.with_turn_composition_titles(services, false)
+    }
+
+    /// Like [`Self::with_turn_composition`]; `external_titles` omits the
+    /// built-in title backend when the host supplies its own title service,
+    /// so one title request is written per session instead of two.
+    pub fn with_turn_composition_titles(
+        mut self,
+        services: TurnCompositionServices,
+        external_titles: bool,
+    ) -> Self {
+        if !external_titles {
+            self.title_backend = Some(crate::units::u002::titles::SessionTitleBackend::install(
+                &self.registry,
+                services.model.clone(),
+            ));
+        }
         self.turn_composition = Some(services);
         self
     }

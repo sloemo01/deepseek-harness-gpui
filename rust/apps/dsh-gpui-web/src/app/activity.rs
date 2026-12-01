@@ -1219,30 +1219,34 @@ impl Activity {
     }
 }
 
-/// Done-tense activities of one process group: ranked by distinct tool-call
-/// count (ties by first appearance); thinking and context are named only when
-/// no tool ran.
+/// Done-tense activities of one process group, as the oracle's
+/// `processActivity`: tool categories ranked by distinct call count (ties by
+/// first appearance). A group whose members are all Context reports one
+/// Context category; Context, Thinking and Notice members beside other members
+/// add no category, and a group with no tool and a non-Context member reads as
+/// plain analysis.
 pub(super) fn group_kinds(steps: &[&Step]) -> Vec<StepKind> {
     let mut counts: Vec<(StepKind, usize)> = Vec::new();
-    let tools = steps.iter().any(|step| {
-        !matches!(
+    for step in steps {
+        if matches!(
             step.kind,
             StepKind::Thinking | StepKind::Context | StepKind::Notice
-        )
-    });
-    for step in steps {
-        if tools
-            && matches!(
-                step.kind,
-                StepKind::Thinking | StepKind::Context | StepKind::Notice
-            )
-        {
+        ) {
             continue;
         }
         match counts.iter_mut().find(|(kind, _)| *kind == step.kind) {
             Some((_, count)) => *count += 1,
             None => counts.push((step.kind, 1)),
         }
+    }
+    if counts.is_empty() {
+        let all_context =
+            !steps.is_empty() && steps.iter().all(|step| step.kind == StepKind::Context);
+        return vec![if all_context {
+            StepKind::Context
+        } else {
+            StepKind::Thinking
+        }];
     }
     // Stable sort keeps first appearance among equal counts.
     counts.sort_by(|a, b| b.1.cmp(&a.1));
