@@ -2,25 +2,13 @@
 //! design export; GPUI receives each SVG as an independent document, so ids are
 //! instance-scoped before rasterization rather than document-global.
 
-use std::sync::{
-    Arc,
-    atomic::{AtomicU64, Ordering},
-};
+use std::sync::Arc;
 
 use dsh_ui_prelude::gpui::{self, Image, ImageFormat, Img, prelude::*, px};
 
 pub use crate::units::u129a::generated_code_artwork::{
     CODE_FILE_ARTWORK, CODE_FILE_ICON_ID_TOKEN, artwork_for,
 };
-
-static ARTWORK_INSTANCE: AtomicU64 = AtomicU64::new(0);
-
-fn instance_id() -> String {
-    format!(
-        "dsh_plugin_art_{:x}",
-        ARTWORK_INSTANCE.fetch_add(1, Ordering::Relaxed)
-    )
-}
 
 /// Render SVG bytes as an independent GPUI image at exact square geometry.
 pub fn svg_image(svg: String, size: f32) -> Img {
@@ -117,7 +105,9 @@ pub fn plugin_artwork_svg(kind: PluginArtworkKind, size: f32, uid: &str) -> Stri
 
 /// Instantiate and rasterize one plugin artwork. Default size is the oracle's 36px.
 pub fn plugin_artwork_image(kind: PluginArtworkKind, size: Option<f32>) -> Img {
-    let uid = instance_id();
+    // Each SVG is an independent document, so a fixed per-kind id is unique
+    // within it; bytes stay identical across renders so GPUI's image cache hits.
+    let uid = format!("dsh_plugin_art_{kind:?}");
     svg_image(
         plugin_artwork_svg(kind, size.unwrap_or(36.0), &uid),
         size.unwrap_or(36.0),
