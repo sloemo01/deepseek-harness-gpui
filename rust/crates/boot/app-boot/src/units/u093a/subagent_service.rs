@@ -17,7 +17,12 @@ use dsh_core_session::{SESSION_FORMAT_VERSION, SessionHeader};
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{Value, json};
 use dsh_session_session_persistence::SessionPersistenceRuntime;
+use dsh_api_session_controller::units::u002::presets::{BoundPresetScope, bind_child_preset_scope};
+use dsh_core_scope::units::u041a::ScopeKey;
+use dsh_core_session::units::u023a::SessionEventInput;
 use dsh_subagent_subagent::units::u021a::{
+    ContinuableSubagentDescriptorInput, DelegatedPolicyOverrides, SubagentDescriptorData,
+    descriptor_append_payload, fresh_child_policy_events, snapshot_subagent_descriptor,
     CatalogReadError, ListDescendantsError, SiblingNameReservations, SubagentCatalogEntry,
     SubagentCatalogState, agent_address, catalog_names, establish_catalog_child_data,
     join_agent_path, list_descendants_with, resolve_agent_path_with,
@@ -72,6 +77,8 @@ struct ChildRecord {
     settled: AtomicBool,
     completion_reported: AtomicBool,
     _composer: Arc<AgentTurnComposer>,
+    /// Keeps the child's agent-preset binding alive until the record drops.
+    _preset_scope: Option<BoundPresetScope>,
 }
 
 /// Native activation-owned subagent service. Tree membership is keyed by the
@@ -88,6 +95,9 @@ pub struct NativeSubagentService {
     names: SiblingNameReservations<String>,
     start_lock: dsh_prelude::tokio::sync::Mutex<()>,
     observers: Mutex<Vec<Box<dyn Fn() + Send + Sync>>>,
+    /// Whether the approval capability is composed; a delegated child then
+    /// runs under the pinned `never` approval policy.
+    approval_pinned: AtomicBool,
 }
 
 /// Serializable tree-membership facts for one live child, mirrored across the
@@ -121,7 +131,39 @@ impl NativeSubagentService {
             names: SiblingNameReservations::default(),
             start_lock: dsh_prelude::tokio::sync::Mutex::new(()),
             observers: Mutex::new(Vec::new()),
+            approval_pinned: AtomicBool::new(false),
         })
+    }
+
+    /// Record whether the approval capability is composed, so delegated
+    /// children are seeded with the `never` approval policy.
+    pub fn set_approval_pinned(&self, composed: bool) {
+        self.approval_pinned.store(composed, Ordering::SeqCst);
+    }
+
+    /// Capture the delegation policy the parent's log carries: its explicit
+    /// sandbox mode, an Auto or Full access permission preset, and the
+    /// approval pin. Deployment defaults are never captured.
+    fn delegated_policies(&self, parent_events: &[dsh_core::events::EventEnvelope]) -> DelegatedPolicyOverrides {
+        let last = |kind: &str, field: &str| {
+            parent_events
+                .iter()
+                .rev()
+                .find(|event| event.kind == kind)
+                .and_then(|event| event.data.get(field).and_then(Value::as_str))
+                .map(str::to_owned)
+        };
+        DelegatedPolicyOverrides {
+            permission_preset: last("permission/preset", "preset")
+                .filter(|preset| preset == "auto" || preset == "danger-full-access"),
+            sandbox_mode: last("sandbox/mode", "mode").filter(|mode| {
+                matches!(mode.as_str(), "read-only" | "workspace-write" | "danger-full-access")
+            }),
+            approval_policy: self
+                .approval_pinned
+                .load(Ordering::SeqCst)
+                .then(|| "never".to_owned()),
+        }
     }
 
     /// Subscribe to tree-membership mutations (child admission, settlement,
@@ -637,6 +679,28 @@ impl NativeSubagentService {
             })
             .or(parent_cwd);
         let parent_events = parent.events();
+        let requested_preset = request
+            .get("agentPreset")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let scope_key = ScopeKey::new();
+        let bound = match self.turn_composition.preset_registry() {
+            Some(presets) => Some(
+                bind_child_preset_scope(
+                    presets,
+                    requested_preset.as_deref(),
+                    parent.scope_key().id(),
+                    scope_key,
+                    Some(&self.turn_composition.tool_registry.scope_graph()),
+                )
+                .await?,
+            ),
+            None => None,
+        };
+        let (composed_preset, preset_scope) = match bound {
+            Some((id, owner)) => (id, Some(owner)),
+            None => (None, None),
+        };
         let (seed, inherited) = if provider.inherits_parent_context {
             if let Some(boundary) = parent_events
                 .iter()
@@ -664,10 +728,7 @@ impl NativeSubagentService {
             parent_session: Some(parent.id()),
             origin: Some(SessionOrigin::Subagent),
             delegation_depth: Some(depth as u64),
-            agent_preset: request
-                .get("agentPreset")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
+            agent_preset: requested_preset.clone().or(composed_preset),
         };
         let session = self
             .persistence
@@ -720,9 +781,42 @@ impl NativeSubagentService {
                 .or(parent_options.max_tokens),
         };
         options.validate()?;
+        let descriptor = snapshot_subagent_descriptor(ContinuableSubagentDescriptorInput {
+            mode: "continuable".to_owned(),
+            provider: provider_name.clone(),
+            label: label.clone(),
+            agent_provider: options.provider.clone(),
+            agent_model: options.model.clone(),
+            agent_reasoning_effort: options.reasoning_effort.clone(),
+            persona: None,
+            tool_filter: None,
+        })
+        .map(SubagentDescriptorData::Continuable)?;
+        // Same order as the TypeScript creation window: explicit preset
+        // selection, descriptor, then delegated policy, before registration.
+        let mut creation_events = Vec::new();
+        if let Some(preset) = &requested_preset {
+            creation_events.push(("agent-preset/selected", json!({ "agentPreset": preset })));
+        }
+        creation_events.push(("subagent/descriptor", descriptor_append_payload(&descriptor)));
+        creation_events.extend(fresh_child_policy_events(
+            &self.delegated_policies(&parent_events),
+        ));
+        for (kind, data) in creation_events {
+            session
+                .append(SessionEventInput {
+                    kind: kind.to_owned(),
+                    data,
+                    surface_op: None,
+                    source_event_seqs: None,
+                    ignorable: None,
+                    time: None,
+                })
+                .map_err(|error| error.to_string())?;
+        }
         let child = self
             .agents
-            .activate(session, options)
+            .activate_with_scope(session, options, scope_key)
             .map_err(|error| error.to_string())?;
         let composer = AgentTurnComposer::install(child.clone(), self.turn_composition.clone());
         let record = Arc::new(ChildRecord {
@@ -735,6 +829,7 @@ impl NativeSubagentService {
             settled: AtomicBool::new(false),
             completion_reported: AtomicBool::new(false),
             _composer: composer,
+            _preset_scope: preset_scope,
         });
         self.children
             .lock()
@@ -1063,6 +1158,89 @@ mod tests {
             .register_provider(SubagentProviderDescriptor::spawn("spawn"))
             .unwrap();
         (service, parent)
+    }
+
+    fn append(agent: &Agent, kind: &str, data: Value) {
+        agent
+            .session()
+            .append(SessionEventInput {
+                kind: kind.into(),
+                data,
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn child_log_opens_with_descriptor_and_delegated_policy_like_the_typescript_host() {
+        let root = tempfile::tempdir().unwrap();
+        let (service, parent) = service_with_parent(root.path()).await;
+        service.set_approval_pinned(true);
+        append(&parent, "sandbox/mode", json!({ "mode": "workspace-write" }));
+        append(&parent, "permission/preset", json!({ "preset": "auto" }));
+        append(&parent, "approval/policy", json!({ "policy": "ask" }));
+        let receipt = service
+            .start_activation(parent.clone(), json!({ "prompt": "a", "label": "Probe" }))
+            .await
+            .unwrap();
+        let child = service
+            .agents
+            .get(&SessionId::from(receipt["id"].as_str().unwrap().to_owned()))
+            .unwrap();
+        let events = child.events();
+        let opening: Vec<(&str, &Value)> = events
+            .iter()
+            .take(4)
+            .map(|event| (event.kind.as_str(), &event.data))
+            .collect();
+        assert_eq!(opening[0].0, "subagent/descriptor");
+        assert_eq!(opening[0].1["mode"], "continuable");
+        assert_eq!(opening[0].1["provider"], "spawn");
+        assert_eq!(opening[0].1["label"], "Probe");
+        assert_eq!(opening[0].1["agentModel"], "test");
+        assert_eq!(
+            opening[1],
+            ("sandbox/mode", &json!({ "mode": "workspace-write", "source": "delegation" }))
+        );
+        assert_eq!(
+            opening[2],
+            ("approval/policy", &json!({ "policy": "never", "source": "delegation" }))
+        );
+        assert_eq!(opening[3], ("permission/preset", &json!({ "preset": "auto" })));
+    }
+
+    #[tokio::test]
+    async fn child_policy_capture_ignores_unpinned_approval_and_non_auto_presets() {
+        let root = tempfile::tempdir().unwrap();
+        let (service, parent) = service_with_parent(root.path()).await;
+        append(&parent, "permission/preset", json!({ "preset": "workspace-write" }));
+        let captured = service.delegated_policies(&parent.events());
+        assert_eq!(captured, DelegatedPolicyOverrides::default());
+    }
+
+    #[tokio::test]
+    async fn explicit_preset_is_recorded_on_the_child_header_and_log() {
+        let root = tempfile::tempdir().unwrap();
+        let (service, parent) = service_with_parent(root.path()).await;
+        let receipt = service
+            .start_activation(
+                parent.clone(),
+                json!({ "prompt": "a", "label": "Probe", "agentPreset": "reviewer" }),
+            )
+            .await
+            .unwrap();
+        let child = service
+            .agents
+            .get(&SessionId::from(receipt["id"].as_str().unwrap().to_owned()))
+            .unwrap();
+        assert_eq!(child.header().agent_preset.as_deref(), Some("reviewer"));
+        let events = child.events();
+        assert_eq!(events[0].kind, "agent-preset/selected");
+        assert_eq!(events[0].data, json!({ "agentPreset": "reviewer" }));
+        assert_eq!(events[1].kind, "subagent/descriptor");
     }
 
     #[tokio::test]

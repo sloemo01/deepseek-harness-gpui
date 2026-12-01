@@ -2666,6 +2666,13 @@ impl TurnCompositionServices {
         self
     }
 
+    /// The agent-preset registry composed into this turn runtime, if any.
+    pub fn preset_registry(
+        &self,
+    ) -> Option<&Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>> {
+        self.preset_registry.as_ref()
+    }
+
     pub fn with_system_prompt(mut self, system_prompt: Arc<SystemPrompt>) -> Self {
         self.system_prompt = system_prompt;
         self
