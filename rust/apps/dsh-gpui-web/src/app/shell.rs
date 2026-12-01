@@ -104,7 +104,7 @@ impl Hero {
         let theme = cx.theme();
         let p = theme.palette;
         let code = theme.typography.code_family.clone();
-        let version: SharedString = env!("CARGO_PKG_VERSION").into();
+        let version: SharedString = env!("DSH_BUILD_LABEL").into();
         div()
             .flex()
             .flex_col()
