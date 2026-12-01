@@ -151,14 +151,21 @@ fn header_payload(
     let mut config = Map::new();
     config.insert("provider".into(), header.config.provider.clone().into());
     config.insert("model".into(), header.config.model.clone().into());
-    if let Some(effort) = &header.config.reasoning_effort {
-        config.insert("reasoningEffort".into(), effort.clone().into());
-    }
+    // Key order follows the resolved call config (`maxTokens` before `reasoningEffort`).
     if let Some(max_tokens) = header.config.max_tokens {
         config.insert("maxTokens".into(), max_tokens.into());
     }
+    if let Some(effort) = &header.config.reasoning_effort {
+        config.insert("reasoningEffort".into(), effort.clone().into());
+    }
     let mut header_value = Map::new();
     header_value.insert("config".into(), Value::Object(config));
+    if let Some(defaults) = header.adapter_defaults {
+        header_value.insert(
+            "adapterDefaults".into(),
+            dsh_prelude::serde_json::to_value(defaults).unwrap_or(Value::Null),
+        );
+    }
     if !header.tools.is_empty() {
         header_value.insert(
             "tools".into(),
@@ -1563,6 +1570,13 @@ impl TurnSession for LiveAgentTurnSession {
             return Ok(Some(RequestHeader {
                 config: parse_route(&config)
                     .map_err(|error| failure("INVALID_SESSION_HISTORY", error))?,
+                adapter_defaults: header
+                    .get("adapterDefaults")
+                    .cloned()
+                    .and_then(|value| dsh_prelude::serde_json::from_value(value).ok())
+                    .filter(|defaults: &dsh_core_agent_loop::AdapterDefaults| {
+                        defaults.reasoning_effort || defaults.max_tokens
+                    }),
                 tools,
             }));
         }

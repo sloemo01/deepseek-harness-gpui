@@ -122,12 +122,19 @@ pub struct DeepSeekApiKeyPlugin {
     api_key_env: RwLock<String>,
     environment: Option<LaunchEnvironmentSnapshot>,
     client_version: String,
+    extensions: Option<Arc<deepseek::types::RequestExtensionsHub>>,
 }
 
 impl DeepSeekApiKeyPlugin {
     /// Read one configuration generation. `config` is the plain plugin
     /// configuration (oracle field names); `api_key_env` defaults to
     /// `DEEPSEEK_API_KEY` when `None`.
+    /// Share the request-extension hub every DeepSeek route adapter reads per request.
+    pub fn with_extensions(mut self, hub: Arc<deepseek::types::RequestExtensionsHub>) -> Self {
+        self.extensions = Some(hub);
+        self
+    }
+
     pub fn new(
         config: deepseek::config::DeepSeekOptions,
         models_timeout_ms: Option<f64>,
@@ -147,6 +154,7 @@ impl DeepSeekApiKeyPlugin {
             environment,
             client_version: dsh_llm_llm::units::u085a::attribution::AttributionIdentity::default()
                 .version,
+            extensions: None,
         };
         // Fail loud at load, exactly as the oracle resolves one generation in `apply`.
         plugin.resolved()?;
@@ -630,6 +638,7 @@ impl DeepSeekApiKeyPlugin {
                 resolve_auth,
                 missing_credential: missing,
                 discover_models: discover,
+                prepare_extensions: self.extensions.as_ref().map(|hub| hub.prepare_fn()),
             },
         )
         .map_err(|error| anyhow::anyhow!(error.failure.message))?;
@@ -680,6 +689,7 @@ impl dsh_cordis::Plugin for DeepSeekApiKeyPlugin {
             ),
             environment: self.environment.clone(),
             client_version: self.client_version.clone(),
+            extensions: self.extensions.clone(),
         });
         let handles = this.apply(ctx)?;
         ctx.effect(move || async move {

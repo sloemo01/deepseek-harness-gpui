@@ -68,6 +68,8 @@ pub struct DeepSeekProviderDependencies {
             + Send
             + Sync,
     >,
+    /// Request-body extension contributor shared by every route; `None` adds no fields.
+    pub prepare_extensions: Option<super::types::PrepareExtensions>,
 }
 
 fn canonical_error(error: &LlmError) -> canonical_runtime::LlmError {
@@ -335,6 +337,7 @@ pub fn register_deepseek_provider(
     let mut template = DeepSeekAdapter::new(Arc::new(|| None));
     template.provider = provider.into();
     template.display_name = dependencies.provider_name.clone();
+    template.prepare_extensions = dependencies.prepare_extensions.clone();
     let adapter = Arc::new(DeepSeekRouteAdapter {
         provider: provider.into(),
         dependencies: dependencies.clone(),

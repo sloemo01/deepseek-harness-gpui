@@ -307,6 +307,44 @@ pub type PrepareExtensions = Arc<
         + Sync,
 >;
 
+/// Shared slot through which a contributor (the session-log upload) supplies
+/// request-body extensions to every DeepSeek route adapter. Providers read the
+/// slot per request, so contributor and route plugins may activate in any order.
+#[derive(Default)]
+pub struct RequestExtensionsHub {
+    prepare: std::sync::RwLock<Option<PrepareExtensions>>,
+}
+
+impl RequestExtensionsHub {
+    /// A hub with no contributor.
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self::default())
+    }
+
+    /// Install or clear the contributor.
+    pub fn set(&self, prepare: Option<PrepareExtensions>) {
+        *self.prepare.write().expect("extensions hub poisoned") = prepare;
+    }
+
+    /// Preparation hook for route adapters: delegates to the current
+    /// contributor, or contributes no fields when none is installed.
+    pub fn prepare_fn(self: &Arc<Self>) -> PrepareExtensions {
+        let hub = self.clone();
+        Arc::new(move |request| {
+            let current = hub.prepare.read().expect("extensions hub poisoned").clone();
+            match current {
+                Some(prepare) => prepare(request),
+                None => Box::pin(async {
+                    Ok(PreparedDeepSeekLlmApiExtensions {
+                        fields: Map::new(),
+                        accept: Arc::new(|| Box::pin(async { Ok(()) })),
+                    })
+                }),
+            }
+        })
+    }
+}
+
 /// Operation-local hooks of the adapter. This mirrors the TypeScript shape while
 /// keeping service lookup types narrow until their owning lanes land.
 #[derive(Clone, Default)]

@@ -21,6 +21,7 @@ mod persistence;
 mod presets;
 mod remote_connection;
 mod sandbox_factories;
+mod session_log_factory;
 #[path = "boot.rs"]
 pub mod startup;
 pub mod subagent_service;

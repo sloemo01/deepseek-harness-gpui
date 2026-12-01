@@ -2402,6 +2402,7 @@ dependencies = [
  "dsh-sandbox-sandbox-local",
  "dsh-sandbox-sandbox-policy",
  "dsh-session-session-checkpoint-policy",
+ "dsh-session-session-log-deepseek",
  "dsh-session-session-persistence",
  "dsh-session-session-persistence-jsonl",
  "dsh-session-session-persistence-sqlite",

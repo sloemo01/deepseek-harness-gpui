@@ -217,6 +217,10 @@ impl DurableSessionBridge {
         {
             session.set_request_header(header);
         }
+        let reader = agent.clone();
+        session.set_event_sync(Arc::new(move |from| {
+            reader.events().iter().skip(from).map(to_facade_event).collect()
+        }));
         let writer = agent.clone();
         session.set_event_sink(Arc::new(move |event: &FacadeEvent| {
             let committed = match &event.surface_op {
@@ -443,6 +447,7 @@ impl LlmStreamProvider for AdapterStreamProvider {
                 position: StepPosition { turn: 0, step: 0 },
                 header: RequestHeader {
                     config: route,
+                    adapter_defaults: None,
                     tools,
                 },
                 messages,

@@ -166,9 +166,16 @@ pub struct DeepSeekAccountPlugin {
     environment: Option<LaunchEnvironmentSnapshot>,
     client_version: String,
     tasks: Option<Arc<dyn AccountTaskFacade>>,
+    extensions: Option<Arc<deepseek::types::RequestExtensionsHub>>,
 }
 
 impl DeepSeekAccountPlugin {
+    /// Share the request-extension hub every DeepSeek route adapter reads per request.
+    pub fn with_extensions(mut self, hub: Arc<deepseek::types::RequestExtensionsHub>) -> Self {
+        self.extensions = Some(hub);
+        self
+    }
+
     pub fn new(
         config: deepseek::config::DeepSeekOptions,
         overrides: HashMap<String, ModelOverride>,
@@ -188,6 +195,7 @@ impl DeepSeekAccountPlugin {
             client_version: dsh_llm_llm::units::u085a::attribution::AttributionIdentity::default()
                 .version,
             tasks,
+            extensions: None,
         };
         // Fail loud at load, exactly as the oracle resolves one generation in `apply`.
         plugin.resolved()?;
@@ -690,6 +698,7 @@ impl DeepSeekAccountPlugin {
                 resolve_auth,
                 missing_credential: missing,
                 discover_models: discover,
+                prepare_extensions: self.extensions.as_ref().map(|hub| hub.prepare_fn()),
             },
         )
         .map_err(|error| anyhow::anyhow!(error.failure.message))?;
@@ -730,6 +739,7 @@ impl dsh_cordis::Plugin for DeepSeekAccountPlugin {
             environment: self.environment.clone(),
             client_version: self.client_version.clone(),
             tasks: self.tasks.clone(),
+            extensions: self.extensions.clone(),
         });
         let handles = this.apply(ctx)?;
         ctx.effect(move || async move {
