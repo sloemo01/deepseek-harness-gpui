@@ -13,15 +13,30 @@ body{margin:0;min-height:100dvh}
 .card{display:flex;flex-direction:column;gap:12px;box-sizing:border-box;min-width:0;width:100%;max-width:360px}
 .method{box-sizing:border-box;min-width:0;padding:24px;border:.5px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:12px;background:light-dark(#fff,#232324)}
 h1{margin:0;font-size:20px;line-height:1.3;font-weight:500}
+h2{margin:0;font-size:16px;line-height:1.4;font-weight:500}
 p{margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .description{color:color-mix(in srgb,currentColor 72%,transparent)}
+#token-form{display:grid;gap:10px}
+#token,#token-submit{box-sizing:border-box;font:inherit;font-size:14px;border-radius:8px;padding:8px 12px}
+#token{width:100%;border:1px solid color-mix(in srgb,currentColor 20%,transparent);background:transparent;color:inherit}
+#token-submit{justify-self:start;border:0;background:light-dark(#222,#eee);color:light-dark(#fff,#222);cursor:pointer}
+#token-submit:disabled{opacity:.6}
+#token-error{color:light-dark(#a4262c,#ff9298)}
+#token-error:empty{display:none}
 </style>
 <script defer src="/pairing/client.js"></script>
 </head>
 <body>
 <main class="page"><div class="card">
   <h1>Connect to this Host</h1>
-  <p class="description">Request to pair or reopen the URL printed by dsh web.</p>
+  <p class="description">Use one of the methods below to sign in.</p>
+  <form id="token-form" class="method" action="./" method="get" aria-labelledby="token-title">
+    <h2 id="token-title"><label for="token">Enter a login token or link</label></h2>
+    <p id="token-hint" class="description">On a signed-in device, copy the link from Settings → Remote connection and paste it here.</p>
+    <input id="token" type="password" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="token-hint token-error">
+    <p id="token-error" role="alert"></p>
+    <button id="token-submit" type="submit" disabled>Continue</button>
+  </form>
   <dsh-device-pairing class="method"><noscript><p>JavaScript is required to request device pairing.</p></noscript></dsh-device-pairing>
 </div></main>
 </body>
