@@ -19,6 +19,7 @@ thread_local! {
     static DRAFT_BYTES: Cell<usize> = const { Cell::new(0) };
     static ASSISTANT_BYTES: Cell<usize> = const { Cell::new(0) };
     static COMPLETED_TURNS: Cell<u32> = const { Cell::new(0) };
+    static TURN_USAGE_TOKENS: Cell<u64> = const { Cell::new(0) };
     static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ListState>> = const { RefCell::new(None) };
     static SETTINGS_EDITABLE: Cell<bool> = const { Cell::new(false) };
     static SETTINGS_OPEN: Cell<bool> = const { Cell::new(false) };
@@ -65,6 +66,10 @@ pub(crate) fn set_assistant_bytes(bytes: usize) {
 
 pub(crate) fn mark_turn_completed() {
     COMPLETED_TURNS.set(COMPLETED_TURNS.get().saturating_add(1));
+}
+
+pub(crate) fn set_turn_usage_tokens(tokens: u64) {
+    TURN_USAGE_TOKENS.set(tokens);
 }
 
 pub(crate) fn set_settings_editable(editable: bool) {
@@ -149,7 +154,7 @@ pub(crate) fn report() -> String {
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"cards\":{{{}}}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"turnUsageTokens\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"cards\":{{{}}}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -168,6 +173,7 @@ pub(crate) fn report() -> String {
         DRAFT_BYTES.get(),
         ASSISTANT_BYTES.get(),
         COMPLETED_TURNS.get(),
+        TURN_USAGE_TOKENS.get(),
         SESSION_ROWS.get(),
         PENDING_APPROVALS.get(),
         TRIGGER_ROWS.get(),
