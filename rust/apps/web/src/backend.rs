@@ -3565,6 +3565,13 @@ impl BrowserBackend {
         if let Some(changes) = &workspace_changes {
             turn_composition = turn_composition.with_workspace_changes(Arc::clone(changes));
         }
+        if let Some(compaction) = profile.as_ref().and_then(|(profile, _)| {
+            profile.get::<dsh_api_session_controller::units::u002::compaction::CompactionSettings>(
+                "compaction",
+            )
+        }) {
+            turn_composition = turn_composition.with_compaction(compaction);
+        }
         let profile_commands = profile
             .as_ref()
             .and_then(|(profile, _)| profile.get("commands"));
