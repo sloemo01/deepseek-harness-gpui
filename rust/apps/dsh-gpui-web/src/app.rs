@@ -174,6 +174,7 @@ struct Hero {
     /// Open Trajectory tab state; `None` shows the Chat tab.
     trajectory: Option<trajectory::Trajectory>,
     header_menu: Option<header_menus::HeaderMenu>,
+    header_menu_exit: Option<(header_menus::HeaderMenu, f64, f64)>,
     session_panel_pinned: bool,
     session_panel_motion: Option<(f64, f32)>,
     session_panel_overlay_motion: Option<(f64, f32)>,
@@ -384,6 +385,7 @@ impl Hero {
             workspace_search,
             trajectory: None,
             header_menu: None,
+            header_menu_exit: None,
             session_panel_pinned: true,
             session_panel_motion: None,
             session_panel_overlay_motion: None,

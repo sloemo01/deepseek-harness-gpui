@@ -2591,6 +2591,13 @@ pub(super) fn header(
     let tertiary = p.alias_label_tertiary;
     let secondary = p.alias_label_secondary;
     let hover = p.alias_interactive_bg_hover;
+    let menu_trigger_bounds = |index| {
+        gpui::canvas(|_, _, _| (), move |bounds, (), _, _| {
+            crate::diagnostics::set_header_menu_trigger_bounds(index, bounds);
+        })
+        .absolute()
+        .inset_0()
+    };
     let header_button = |id: &'static str, glyph: &'static str| {
         div()
             .id(id)
@@ -2693,6 +2700,8 @@ pub(super) fn header(
                 )
                 .child(
                     header_button("conversation-more", "ellipsis-outline")
+                        .relative()
+                        .child(menu_trigger_bounds(0))
                         .on_click(open_menu(HeaderMenu::More)),
                 )
                 // The oracle unmounts this expand control while the right
@@ -2728,6 +2737,7 @@ pub(super) fn header(
                 .child(
                     div()
                         .id("more-views")
+                        .relative()
                         .flex()
                         .items_center()
                         .justify_center()
@@ -2737,6 +2747,7 @@ pub(super) fn header(
                         .cursor_pointer()
                         .hover(move |style| style.bg(hover))
                         .on_click(open_menu(HeaderMenu::Views))
+                        .child(menu_trigger_bounds(1))
                         .child(icon("ellipsis-outline").size(14.0).color(tertiary)),
                 ),
         )

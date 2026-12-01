@@ -43,6 +43,8 @@ thread_local! {
     static DOCK_SLIDE: Cell<(f32, bool)> = const { Cell::new((0.0, false)) };
     static SESSION_PANEL_FRAME: Cell<[f32; 2]> = const { Cell::new([0.0; 2]) };
     static SESSION_PANEL_TOGGLE_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static HEADER_MENU_TRIGGER_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
+    static HEADER_MENU_FRAME: Cell<(&'static str, f32)> = const { Cell::new(("closed", 0.0)) };
     static ENVIRONMENT_OVERLAY_OPACITY: Cell<f32> = const { Cell::new(0.0) };
     static SIDEBAR_SLIDE: Cell<(f32, bool, f32)> = const { Cell::new((0.0, true, 1.0)) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
@@ -271,6 +273,20 @@ pub(crate) fn set_session_panel_toggle_bounds(bounds: gpui::Bounds<gpui::Pixels>
     SESSION_PANEL_TOGGLE_BOUNDS.set(Some(bounds));
 }
 
+pub(crate) fn set_header_menu_trigger_bounds(index: usize, bounds: gpui::Bounds<gpui::Pixels>) {
+    let mut triggers = HEADER_MENU_TRIGGER_BOUNDS.get();
+    triggers[index] = Some(bounds);
+    HEADER_MENU_TRIGGER_BOUNDS.set(triggers);
+}
+
+pub(crate) fn header_menu_trigger_contains(point: &gpui::Point<gpui::Pixels>) -> bool {
+    HEADER_MENU_TRIGGER_BOUNDS.get().into_iter().flatten().any(|bounds| bounds.contains(point))
+}
+
+pub(crate) fn set_header_menu_frame(phase: &'static str, opacity: f32) {
+    HEADER_MENU_FRAME.set((phase, opacity));
+}
+
 pub(crate) fn session_panel_toggle_contains(point: &gpui::Point<gpui::Pixels>) -> bool {
     SESSION_PANEL_TOGGLE_BOUNDS
         .get()
@@ -350,13 +366,15 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"changesCardCenter\":{},\"branchButton\":{}",
+        ",\"changesCardCenter\":{},\"branchButton\":{},\"headerMenuTriggers\":{},\"headerMenuFrame\":{}",
         serde_json::json!(center(CHANGES_CARD_BOUNDS.get())),
         serde_json::json!(
             BRANCH_BUTTON_BOUNDS
                 .get()
                 .map(|(seq, bounds)| (seq, center(Some(bounds))))
         ),
+        serde_json::json!(HEADER_MENU_TRIGGER_BOUNDS.get().map(center)),
+        serde_json::json!(HEADER_MENU_FRAME.get()),
     )
     .expect("writing to a String cannot fail");
     write!(

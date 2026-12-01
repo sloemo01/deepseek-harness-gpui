@@ -172,7 +172,7 @@ impl Hero {
             f32::from(u8::from(previous)),
             self.session_panel_overlay_motion,
         );
-        self.header_menu = open.then_some(HeaderMenu::Panel);
+        self.set_header_menu(open.then_some(HeaderMenu::Panel));
         self.session_panel_overlay_motion = (!super::motion::reduced()).then_some((now, from));
     }
 
@@ -187,7 +187,7 @@ impl Hero {
             let (from, _) = self.session_panel_opacity(now);
             self.session_panel_pinned = !self.session_panel_pinned;
             self.session_panel_motion = (!super::motion::reduced()).then_some((now, from));
-            self.header_menu = None;
+            self.set_header_menu(None);
             self.session_panel_overlay_motion = None;
             cx.notify();
             return;
@@ -198,8 +198,16 @@ impl Hero {
             return;
         }
         self.session_panel_overlay_motion = None;
-        self.header_menu = (self.header_menu != Some(menu)).then_some(menu);
+        self.set_header_menu((self.header_menu != Some(menu)).then_some(menu));
         cx.notify();
+    }
+
+    pub(super) fn set_header_menu(&mut self, next: Option<HeaderMenu>) {
+        self.header_menu_exit = self.header_menu
+            .filter(|menu| *menu != HeaderMenu::Panel && Some(*menu) != next)
+            .filter(|_| !super::motion::reduced())
+            .map(|menu| (menu, js_sys::Date::now(), if next.is_some() { 10.0 } else { 80.0 }));
+        self.header_menu = next;
     }
 
     pub(super) fn session_panel_layout(&self, window: &Window, pinned: bool) -> Option<(f32, f32)> {
@@ -419,7 +427,7 @@ impl Hero {
     }
 
     fn run_header_item(&mut self, item: &'static str, window: &mut Window, cx: &mut Context<Self>) {
-        self.header_menu = None;
+        self.set_header_menu(None);
         match item {
             "copy" => self.copy_markdown(window, cx),
             "download" => self.download_session_log(window, cx),
@@ -433,11 +441,37 @@ impl Hero {
 
     /// The open header popover anchored under its button.
     pub(super) fn header_popover(
-        &self,
+        &mut self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let menu = self.header_menu?;
+        let exiting = self.header_menu_exit.and_then(|(menu, start, duration)| {
+            let t = ((js_sys::Date::now() - start) / duration).clamp(0.0, 1.0) as f32;
+            (t < 1.0 && !super::motion::reduced()).then_some((menu, 1.0 - t.powi(3)))
+        });
+        if let Some((menu, opacity)) = exiting {
+            window.request_animation_frame();
+            crate::diagnostics::set_header_menu_frame("exit", opacity);
+            return self.header_popover_surface(menu, Some(opacity), window, cx);
+        }
+        self.header_menu_exit = None;
+        let menu = self.header_menu.filter(|menu| *menu != HeaderMenu::Panel);
+        let phase = match menu {
+            Some(HeaderMenu::More) => "open",
+            Some(HeaderMenu::Views) => "views",
+            _ => "closed",
+        };
+        crate::diagnostics::set_header_menu_frame(phase, f32::from(u8::from(menu.is_some())));
+        self.header_popover_surface(menu?, None, window, cx)
+    }
+
+    fn header_popover_surface(
+        &self,
+        menu: HeaderMenu,
+        exiting: Option<f32>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let p = cx.theme().palette;
         let owner = cx.weak_entity();
         let item = |id: &'static str, glyph: &'static str, label: SharedString| {
@@ -453,9 +487,11 @@ impl Hero {
                 .cursor_pointer()
                 .text_size(px(13.0))
                 .text_color(p.alias_label_primary)
-                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                .on_click(move |_, window, cx| {
-                    let _ = owner.update(cx, |hero, cx| hero.run_header_item(id, window, cx));
+                .when(exiting.is_none(), |row| {
+                    row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(move |_, window, cx| {
+                            let _ = owner.update(cx, |hero, cx| hero.run_header_item(id, window, cx));
+                        })
                 })
                 .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
                 .child(label)
@@ -468,7 +504,9 @@ impl Hero {
                 .rounded(px(12.0))
                 .bg(super::more_menu::flattened_menu_fill(&p))
                 .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .when(exiting.is_none(), |surface| {
+                    surface.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                })
         };
         let separator = || {
             div()
@@ -526,18 +564,34 @@ impl Hero {
                     .id("header-menu-scrim")
                     .absolute()
                     .inset_0()
-                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                        let _ = dismiss.update(cx, |hero, cx| {
-                            hero.header_menu = None;
-                            cx.notify();
-                        });
+                    .when(exiting.is_none(), |scrim| {
+                        scrim.on_mouse_down(MouseButton::Left, move |event, _, cx| {
+                            if crate::diagnostics::header_menu_trigger_contains(&event.position)
+                                || crate::diagnostics::session_panel_toggle_contains(&event.position)
+                            {
+                                return;
+                            }
+                            let _ = dismiss.update(cx, |hero, cx| {
+                                hero.set_header_menu(None);
+                                cx.notify();
+                            });
+                        })
                     })
                     .child(
                         gpui::anchored()
                             .anchor(corner)
                             .position(position)
                             .snap_to_window_with_margin(px(8.0))
-                            .child(super::motion::menu_enter("header-menu-motion", body)),
+                            .child(if let Some(opacity) = exiting {
+                                body.opacity(opacity).into_any_element()
+                            } else {
+                                let id = match menu {
+                                    HeaderMenu::More => "header-more-motion",
+                                    HeaderMenu::Views => "header-views-motion",
+                                    HeaderMenu::Panel => unreachable!(),
+                                };
+                                super::motion::menu_enter(id, body)
+                            }),
                     ),
             )
             .with_priority(2)
