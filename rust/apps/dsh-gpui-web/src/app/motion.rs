@@ -24,11 +24,25 @@ fn ease_in_out(t: f32) -> f32 {
     dsh_client_ui_core::layout::metrics::motion::ease_in_out(t)
 }
 
+pub(super) fn reduced() -> bool {
+    web_sys::window()
+        .and_then(|window| {
+            window
+                .match_media("(prefers-reduced-motion: reduce)")
+                .ok()
+                .flatten()
+        })
+        .is_some_and(|query| query.matches())
+}
+
 /// Fade a menu surface in.
 pub(super) fn menu_enter<E: IntoElement + Styled + 'static>(
     id: impl Into<ElementId>,
     element: E,
 ) -> AnyElement {
+    if reduced() {
+        return element.into_any_element();
+    }
     element
         .with_animation(
             id,
@@ -43,6 +57,9 @@ pub(super) fn modal_enter<E: IntoElement + Styled + 'static>(
     id: impl Into<ElementId>,
     element: E,
 ) -> AnyElement {
+    if reduced() {
+        return element.into_any_element();
+    }
     element
         .with_animation(
             id,
@@ -59,6 +76,7 @@ pub(super) fn toast_motion<E: IntoElement + Styled + 'static>(
     element: E,
     hold_ms: u64,
 ) -> AnyElement {
+    let reduced = reduced();
     let total = hold_ms.max(TOAST_FADE_MS) as f32;
     let enter = TOAST_ENTER.as_millis() as f32;
     let fade_from = total - TOAST_FADE_MS as f32;
@@ -68,7 +86,11 @@ pub(super) fn toast_motion<E: IntoElement + Styled + 'static>(
             Animation::new(Duration::from_millis(hold_ms.max(TOAST_FADE_MS))),
             move |el, t| {
                 let now = t * total;
-                let entered = ease_out((now / enter).min(1.0));
+                let entered = if reduced {
+                    1.0
+                } else {
+                    ease_out((now / enter).min(1.0))
+                };
                 let fade = if now <= fade_from {
                     1.0
                 } else {

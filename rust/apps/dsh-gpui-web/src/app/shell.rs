@@ -1,7 +1,5 @@
 //! Left sidebar shell from the oracle `Sidebar` and `WorkspaceBrowser` views.
 
-use std::time::Duration;
-
 use dsh_ui_prelude::{
     ActiveTheme, FishLogo, Localize,
     components::{icon_button, truncated},
@@ -65,13 +63,13 @@ impl Hero {
         } else {
             (SIDEBAR_WIDTH, RAIL_WIDTH)
         };
-        let animate = self.sidebar_generation > 0;
+        let animate = self.sidebar_generation > 0 && !super::motion::reduced();
         let content = if wide {
             self.wide_sidebar(cx).into_any_element()
         } else {
             self.rail(cx).into_any_element()
         };
-        div()
+        let column = div()
             .id(SharedString::from(format!(
                 "sidebar-{}",
                 self.sidebar_generation
@@ -87,17 +85,18 @@ impl Hero {
             .border_r(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l1)
             .font_family(cx.theme().typography.text_family.clone())
-            .child(content)
-            .with_animation(
-                "sidebar-width",
-                Animation::new(if animate {
-                    motion::STANDARD
-                } else {
-                    Duration::from_millis(1)
-                })
-                .with_easing(ease_in_out),
-                move |column, delta| column.w(px(from + (to - from) * delta)),
-            )
+            .child(content);
+        if animate {
+            column
+                .with_animation(
+                    "sidebar-width",
+                    Animation::new(motion::STANDARD).with_easing(ease_in_out),
+                    move |column, delta| column.w(px(from + (to - from) * delta)),
+                )
+                .into_any_element()
+        } else {
+            column.into_any_element()
+        }
     }
 
     fn wide_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
