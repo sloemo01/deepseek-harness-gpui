@@ -671,25 +671,34 @@ try {
     const initialValue = (await (await initial).json()).result.value;
     assert.deepEqual(initialValue.requests, []);
 
-    const applicant = await browser.newContext();
-    const applicantRequest = async (operation, data) => {
-      const response = await applicant.request.post(new URL(`/pairing/${operation}`, url).href, {
-        data,
-        headers: { origin: url.origin },
-      });
-      try {
-        assert.ok(response.ok(), `Pairing ${operation}: HTTP ${response.status()}`);
-        return await response.json();
-      } finally {
-        await response.dispose();
-      }
-    };
+    const applicant = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      colorScheme,
+    });
     try {
-      const credentials = { id: randomUUID(), secret: randomUUID().replaceAll("-", "") + "keyless1234" };
+      const applicantPage = await applicant.newPage();
+      applicantPage.on("pageerror", (error) => errors.push(String(error)));
+      const root = await applicantPage.goto(new URL("/", url).href);
+      assert.equal(root.status(), 401);
+      const requestButton = applicantPage.getByRole("button", { name: "Request to pair", exact: true });
+      if (args["debug-shots"]) {
+        await requestButton.waitFor();
+        await applicantPage.screenshot({ path: join(args["debug-shots"], "pairing-applicant-initial.png") });
+      }
+      const requested = applicantPage.waitForResponse(r => new URL(r.url()).pathname === "/pairing/request");
       const updated = pending();
-      await applicantRequest("request", credentials);
+      await requestButton.click();
+      const request = await requested;
+      assert.ok(request.ok(), `Pairing request: HTTP ${request.status()}`);
+      const ticket = await request.json();
+      const applicantCode = applicantPage.locator("#auth-pair-code");
+      await applicantCode.waitFor({ state: "visible" });
+      assert.equal((await applicantCode.textContent()).replace(" ", ""), ticket.code);
+      if (args["debug-shots"]) {
+        await applicantPage.screenshot({ path: join(args["debug-shots"], "pairing-applicant-pending.png") });
+      }
       const updatedValue = (await (await updated).json()).result.value;
-      assert.deepEqual(updatedValue.requests.map(row => row.id), [credentials.id]);
+      assert.deepEqual(updatedValue.requests.map(row => row.id), [ticket.id]);
       await waitFor(() => JSON.parse(window.dshGpui.report()).pairingDenyCenter !== null);
       await settle();
       if (args["debug-shots"]) {
@@ -703,10 +712,13 @@ try {
       const reconciled = pending();
       await page.mouse.click(...pairingSample.pairingDenyCenter);
       const decision = await decided;
-      assert.deepEqual(decision.request().postDataJSON().payload.args, { id: credentials.id, decision: "deny" });
+      assert.deepEqual(decision.request().postDataJSON().payload.args, { id: ticket.id, decision: "deny" });
       assert.equal((await decision.json()).result.value, "denied");
       assert.deepEqual((await (await reconciled).json()).result.value.requests, []);
-      assert.equal((await applicantRequest("status", credentials)).status, "denied");
+      await applicantPage.getByText("The request was denied. You can request again.").waitFor();
+      if (args["debug-shots"]) {
+        await applicantPage.screenshot({ path: join(args["debug-shots"], "pairing-applicant-denied.png") });
+      }
     } finally {
       await applicant.close();
     }

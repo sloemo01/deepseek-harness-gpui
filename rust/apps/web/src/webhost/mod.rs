@@ -9,6 +9,7 @@ pub mod admission;
 pub mod assets;
 mod bundle_detail_api;
 pub mod pairing_api;
+mod pairing_page;
 pub mod present_api;
 pub mod remote_events;
 pub mod remote_mux;
@@ -335,7 +336,14 @@ pub fn router(state: Arc<WebHostState>) -> Router {
     if state.admission().is_some() {
         router = router
             .route("/connect", get(admission::handle_connect))
-            .route("/pairing/{operation}", axum::routing::any(pairing_api::handle));
+            .route(
+                "/pairing/client.js",
+                axum::routing::any(pairing_page::script),
+            )
+            .route(
+                "/pairing/{operation}",
+                axum::routing::any(pairing_api::handle),
+            );
     }
     if state.admission().is_some() && state.file_uploads().is_some() {
         router = router.route(FILE_UPLOAD_PATH, axum::routing::any(upload_api::handle));

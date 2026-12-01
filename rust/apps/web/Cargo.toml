@@ -20,6 +20,7 @@ dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-client-connection = { path = "../../crates/client/connection" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
 dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+dsh-client-remote-connection = { path = "../../crates/client/remote-connection", default-features = false }
 dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
 dsh-client-web = { path = "../../crates/client/web" }
 dsh-host = { path = "../../crates/host" }
