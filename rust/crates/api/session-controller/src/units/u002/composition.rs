@@ -279,7 +279,7 @@ impl NativeSessionComposition {
                 services.fs,
             )
         }
-        .with_turn_composition(services.turn_composition);
+        .with_turn_composition_titles(services.turn_composition, services.titles.is_some());
         let host = match bind(&host.live_registry()) {
             Some(facade) => {
                 services.presets = Some(facade.clone());
