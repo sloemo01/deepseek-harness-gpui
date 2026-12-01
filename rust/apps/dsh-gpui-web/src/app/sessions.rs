@@ -363,22 +363,10 @@ impl Hero {
                 nav
             }));
         } else {
-            let latest = |path: &str| {
-                self.sessions
-                    .items
-                    .iter()
-                    .filter(|row| row.cwd.as_deref() == Some(path))
-                    .map(|row| row.updated_at)
-                    .max()
-                    .unwrap_or(0)
-            };
             let mut order: Vec<&super::Workspace> = self.workspaces.iter().collect();
-            if view.order_by == OrderBy::Updated {
-                order.sort_by_key(|workspace| std::cmp::Reverse(latest(&workspace.path)));
-            } else {
-                // Oracle: newest workspace first (ISO-8601 strings sort chronologically).
-                order.sort_by(|a, b| b.created_at.cmp(&a.created_at));
-            }
+            // Oracle: the Workspace feed lists newest-created first in every
+            // order mode; `Updated` only reorders Sessions inside a group.
+            order.sort_by(|a, b| b.created_at.cmp(&a.created_at));
             // Tree mode nests a workspace under the deepest other workspace
             // whose path contains it; other modes keep every group at the root.
             let parent: std::collections::HashMap<&str, Option<&str>> = order

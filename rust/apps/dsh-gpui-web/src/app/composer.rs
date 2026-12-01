@@ -1018,6 +1018,7 @@ impl Hero {
                             line,
                             ix == 0,
                             ix + 1 == lines.len(),
+                            ix > 0 && matches!(lines[ix - 1], ChatLine::Step { .. }),
                             content_width,
                             column_px,
                             font_size,

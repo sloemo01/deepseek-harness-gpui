@@ -363,7 +363,7 @@ impl Render for NavigationList {
         // following the pointer.
         let hover_cards = self.row_actions.is_some();
         let plain_rows = self.plain_rows;
-        let rows = self.rows.iter().map(|row| {
+        let rows = self.rows.iter().enumerate().map(|(position, row)| {
             let blank_row = matches!(row, NavigationRow::Session { row, .. } if row.blank);
             let id = row.id();
             let focus = self.handles[&id].clone();
@@ -383,6 +383,12 @@ impl Render for NavigationList {
                 _ => None,
             };
             let element = row_element(row, self.mode, actions, cx).track_focus(&focus);
+            // Oracle: a top-level workspace section starts 4px below the row
+            // above it; the 2px list gap supplies the rest.
+            let section_start = self.mode == NavigationMode::Tree
+                && position > 0
+                && matches!(row, NavigationRow::WorkspaceGroup { depth: 0, .. });
+            let element = element.when(section_start, |element| element.mt(px(2.0)));
             let element = match self.mode {
                 NavigationMode::Tree => element.focus_ring_inset(cx),
                 NavigationMode::WorkspacePicker => {
