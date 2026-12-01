@@ -192,7 +192,7 @@ try {
     await page.mouse.click(CHIP.x, CHIP.y);
     await settle();
     await shot("workspace-menu");
-    await page.mouse.click(CHIP.x, CHIP.y + 57);
+    await page.mouse.click(CHIP.x, CHIP.y + 108);
     await settle();
   }
   await page.mouse.click(COMPOSER.x, COMPOSER.y);
