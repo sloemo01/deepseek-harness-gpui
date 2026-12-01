@@ -12,7 +12,7 @@
 //! crates; this module is only the host composition the oracle expresses as
 //! Cordis plugin wiring.
 
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -379,6 +379,48 @@ impl SessionTitleProvider for FirstPromptTitleProvider {
 // Live driver
 // ---------------------------------------------------------------------------
 
+/// Title work waiting for the model request to be admitted. The oracle's
+/// deferred fallback and provider revision run after the synchronous burst of
+/// events that ends the request admission, so the fallback title lands after
+/// `request/context` and before the provider's `session/title-llm-request`.
+#[derive(Default)]
+struct DeferredTitleWork {
+    fallback: Option<Arc<dyn TitleSession>>,
+    automatic: Option<(Arc<dyn TitleSession>, u64, u64, Option<dsh_session_session_title::units::u037c::SessionTitleModelIdentity>)>,
+}
+
+/// Longest wait for a request admission before deferred title work runs anyway.
+const TITLE_DEFER_LIMIT: Duration = Duration::from_millis(750);
+
+/// Run deferred fallback then provider work, in that order, on one task.
+fn flush_deferred_title_work(service: &Arc<SessionTitleService>, deferred: &Arc<Mutex<DeferredTitleWork>>) {
+    let work = std::mem::take(&mut *deferred.lock().expect("title deferral poisoned"));
+    if work.fallback.is_none() && work.automatic.is_none() {
+        return;
+    }
+    let service = service.clone();
+    tokio::spawn(async move {
+        if let Some(session) = work.fallback
+            && let Err(error) = service.ensure_fallback(&session).await
+        {
+            tracing::warn!("session-title: fallback title update failed: {}", error.0);
+        }
+        if let Some((session, revision, through_seq, route)) = work.automatic
+            && let Err(error) = service
+                .run_automatic(session, revision, through_seq, route)
+                .await
+            && !error.0.contains("aborted")
+            && !error.0.contains("state changed without cancellation")
+            && !error.0.contains("disposed")
+        {
+            tracing::warn!(
+                "session-title: automatic title generation failed: {}",
+                error.0
+            );
+        }
+    });
+}
+
 /// Drive the oracle's `session/event` title hooks for one live agent. The
 /// closure observes the committed session log: eligible human messages
 /// schedule generation and defer the deterministic fallback; each matching
@@ -386,6 +428,7 @@ impl SessionTitleProvider for FirstPromptTitleProvider {
 /// the commit path.
 fn attach_title_driver(service: Arc<SessionTitleService>, agent: &Arc<Agent>) {
     let weak: Weak<Agent> = Arc::downgrade(agent);
+    let deferred = Arc::new(Mutex::new(DeferredTitleWork::default()));
     agent
         .session()
         .observe(Arc::new(move |event: &EventEnvelope| {
@@ -405,15 +448,15 @@ fn attach_title_driver(service: Arc<SessionTitleService>, agent: &Arc<Agent>) {
                             event.seq.get()
                         );
                     }
+                    deferred
+                        .lock()
+                        .expect("title deferral poisoned")
+                        .fallback = Some(session);
                     let service = service.clone();
-                    let fallback_session = session.clone();
+                    let deferred = deferred.clone();
                     tokio::spawn(async move {
-                        if let Err(error) = service.ensure_fallback(&fallback_session).await {
-                            tracing::warn!(
-                                "session-title: fallback title update failed: {}",
-                                error.0
-                            );
-                        }
+                        tokio::time::sleep(TITLE_DEFER_LIMIT).await;
+                        flush_deferred_title_work(&service, &deferred);
                     });
                 }
                 "request/header" => {
@@ -445,27 +488,18 @@ fn attach_title_driver(service: Arc<SessionTitleService>, agent: &Arc<Agent>) {
                                     .to_owned(),
                             }
                         });
+                    deferred
+                        .lock()
+                        .expect("title deferral poisoned")
+                        .automatic = Some((session, revision, through_seq, route));
                     let service = service.clone();
+                    let deferred = deferred.clone();
                     tokio::spawn(async move {
-                        match service
-                            .run_automatic(session, revision, through_seq, route)
-                            .await
-                        {
-                            Ok(_) => {}
-                            Err(error) => {
-                                if !error.0.contains("aborted")
-                                    && !error.0.contains("state changed without cancellation")
-                                    && !error.0.contains("disposed")
-                                {
-                                    tracing::warn!(
-                                        "session-title: automatic title generation failed: {}",
-                                        error.0
-                                    );
-                                }
-                            }
-                        }
+                        tokio::time::sleep(TITLE_DEFER_LIMIT).await;
+                        flush_deferred_title_work(&service, &deferred);
                     });
                 }
+                "request/context" => flush_deferred_title_work(&service, &deferred),
                 _ => {}
             }
         }));
