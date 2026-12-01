@@ -381,7 +381,7 @@ impl Hero {
         };
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let result = transport::unary::<Value>("$events/result", args).await;
+            let result = transport::call("$events/result", args).await;
             let _ = this.update(cx, |hero, cx| {
                 match result {
                     Ok(_) => hero.questions.cancel(&event_id),

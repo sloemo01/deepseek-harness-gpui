@@ -22,6 +22,7 @@ use dsh_api_gateway::units::u001::protocol::REMOTE_EVENT_RESULT_ENDPOINT;
 use dsh_api_gateway::units::u001::types::{
     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
 };
+#[cfg(test)]
 use dsh_api_remotes::units::u010b::events::{
     AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
 };
@@ -972,65 +973,6 @@ pub async fn install_desktop_remote(
     }
 
     Ok(gateway)
-}
-
-struct ToolEventLifetime(CancelToken);
-
-impl Drop for ToolEventLifetime {
-    fn drop(&mut self) {
-        self.0.cancel("tool is no longer waiting for the Client");
-    }
-}
-
-pub(crate) fn install_desktop_tool_events(
-    tools: &ToolRegistry,
-    agents: LiveAgentRegistry,
-    plane: Arc<dsh_cordis::EventPlane>,
-) {
-    const QUESTION_EVENT: &str = "user-questions/request";
-    let waterfall = plane
-        .shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>(
-            QUESTION_EVENT,
-        );
-    tools.install_mirrored_event_handler(Arc::new(move |agent, signal, event, request| {
-        let waterfall = waterfall.clone();
-        let agents = agents.clone();
-        Box::pin(async move {
-            if event != QUESTION_EVENT {
-                return Ok(Value::Null);
-            }
-            if agent.is_subagent()
-                || agent.is_disposed()
-                || !agents
-                    .get(&agent.id())
-                    .is_some_and(|live| Arc::ptr_eq(&live, &agent))
-            {
-                return Err("user questions require the exact live root agent".into());
-            }
-            let Value::Object(fields) = request else {
-                return Err("invalid user question request".into());
-            };
-            let lifetime = ToolEventLifetime(CancelToken::new());
-            let subject = AgentHandle::new(agent.id().to_string(), lifetime.0.clone());
-            let call = WaterfallCall {
-                carrier_agent: Some(subject.clone()),
-                request: ForwardedWaterfallRequest {
-                    fields,
-                    agent: Some(subject),
-                    signal: None,
-                },
-            };
-            let dispatch = waterfall.dispatch(call, |_| Box::pin(async { Ok(None) }));
-            tokio::select! {
-                _ = signal.wait() => Err("question was cancelled".into()),
-                result = dispatch => Ok(match result {
-                    Ok(Some(value)) => json!({ "value": value }),
-                    Ok(None) => Value::Null,
-                    Err(error) => json!({ "error": error.to_rejection() }),
-                }),
-            }
-        })
-    }));
 }
 
 #[cfg(test)]

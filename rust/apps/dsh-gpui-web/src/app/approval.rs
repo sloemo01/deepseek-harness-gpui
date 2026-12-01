@@ -155,7 +155,7 @@ impl Hero {
         cx.notify();
         let args = remote_event_result_args(&client_id, &event_id, json!(decision.wire_value()));
         cx.spawn_in(window, async move |this, cx| {
-            let result = transport::unary::<Value>("$events/result", args).await;
+            let result = transport::call("$events/result", args).await;
             let _ = this.update(cx, |this, cx| {
                 match result {
                     Ok(_) => this
