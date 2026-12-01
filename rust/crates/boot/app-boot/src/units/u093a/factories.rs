@@ -1565,6 +1565,12 @@ impl Plugin for SubagentPlugin {
             Some(facade) => composition.with_js_bridge(facade.bridge().clone()),
             None => composition,
         };
+        let composition = match ctx.get::<dsh_preset_agent_preset_registry::units::u103b::Registry>(
+            "agentPresets",
+        ) {
+            Some(presets) => composition.with_preset_registry(presets),
+            None => composition,
+        };
         let service = NativeSubagentService::new(
             (*agents).clone(),
             persistence.as_ref().clone(),
@@ -1572,6 +1578,7 @@ impl Plugin for SubagentPlugin {
             self.config.max_depth,
             self.config.max_active_subagents,
         );
+        service.set_approval_pinned(ctx.has("approval"));
         let tree_work: Arc<dyn dsh_bundle_headless::units::u103a::runner::HeadlessTreeWork> =
             service.clone();
         ctx.provide("subagents", Arc::new(HeadlessTreeWorkService(tree_work)))?;

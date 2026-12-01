@@ -66,6 +66,62 @@ fn remote_message(
     format!("{}: {}", error.code.as_str(), error.message)
 }
 
+fn bind_tool_parent(
+    presets: &Arc<AgentPresetRegistry>,
+    scope_key: ScopeKey,
+    tools: Option<&ScopeGraph>,
+) -> Result<Option<DynamicScopeParentBinding>, String> {
+    tools
+        .map(|graph| {
+            let presets = Arc::downgrade(presets);
+            graph.bind_dynamic_scope_parent(
+                scope_key,
+                Arc::new(move || {
+                    presets
+                        .upgrade()?
+                        .generation_key_for_scope(scope_key.id())
+                        .map(ScopeKey::from_routing_id)
+                }),
+            )
+        })
+        .transpose()
+        .map_err(|error| error.to_string())
+}
+
+/// Bind a not-yet-published child execution scope to its agent preset the way
+/// the TypeScript subagent manager composes a child: an explicit `requested`
+/// preset is mounted independently, otherwise the child joins the parent's
+/// exact retained revision. Returns the composed preset id (absent when the
+/// parent is uncomposed) and the owner to retain for the child's lifetime.
+pub async fn bind_child_preset_scope(
+    presets: &Arc<AgentPresetRegistry>,
+    requested: Option<&str>,
+    parent_scope_key: u64,
+    scope_key: ScopeKey,
+    tools: Option<&ScopeGraph>,
+) -> Result<(Option<String>, BoundPresetScope), String> {
+    let owner = presets.external_scope(scope_key.id());
+    let id = match requested {
+        Some(requested) => Some(
+            presets
+                .bind_external(Some(requested), scope_key.id())
+                .await
+                .map_err(|error| error.to_string())?,
+        ),
+        None => presets
+            .compose_from_external(scope_key.id(), parent_scope_key)
+            .map_err(|error| error.to_string())?,
+    };
+    let tool_parent = bind_tool_parent(presets, scope_key, tools)?;
+    Ok((
+        id,
+        BoundPresetScope {
+            _owner: owner,
+            _tool_parent: tool_parent,
+        },
+    ))
+}
+
 /// Live production facade used by `ApiSessionAgentController`.
 ///
 /// Scope owners are keyed by Session id and removed on the core Agent's
@@ -76,7 +132,8 @@ pub struct LiveAgentPresetRegistryFacade {
     scopes: Mutex<HashMap<String, BoundPresetScope>>,
 }
 
-pub(crate) struct BoundPresetScope {
+/// Lifetime owner of one execution scope's preset binding and tool-scope parent.
+pub struct BoundPresetScope {
     _owner: ExternalPresetScope,
     _tool_parent: Option<DynamicScopeParentBinding>,
 }
@@ -137,21 +194,7 @@ impl LiveAgentPresetRegistryFacade {
             .bind_external(requested, scope_key.id())
             .await
             .map_err(|error| error.to_string())?;
-        let tool_parent = tools
-            .map(|graph| {
-                let presets = Arc::downgrade(&self.presets);
-                graph.bind_dynamic_scope_parent(
-                    scope_key,
-                    Arc::new(move || {
-                        presets
-                            .upgrade()?
-                            .generation_key_for_scope(scope_key.id())
-                            .map(ScopeKey::from_routing_id)
-                    }),
-                )
-            })
-            .transpose()
-            .map_err(|error| error.to_string())?;
+        let tool_parent = bind_tool_parent(&self.presets, scope_key, tools)?;
         Ok((
             id,
             BoundPresetScope {
