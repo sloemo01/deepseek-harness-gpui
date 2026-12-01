@@ -12,6 +12,8 @@ thiserror = { workspace = true }
 semver = "1"
 regex = "1"
 url = "2"
+dsh-attachment-attachment = { path = "../../attachment/attachment" }
+dsh-attachment-attachment-local = { path = "../../attachment/attachment-local" }
 dsh-api-gateway = { path = "../../api/gateway" }
 dsh-api-remote-access = { path = "../../api/remote-access" }
 dsh-api-remotes = { path = "../../api/remotes" }

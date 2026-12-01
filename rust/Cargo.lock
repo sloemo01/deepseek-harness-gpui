@@ -2351,6 +2351,8 @@ dependencies = [
  "dsh-api-remote-access",
  "dsh-api-remotes",
  "dsh-api-session-controller",
+ "dsh-attachment-attachment",
+ "dsh-attachment-attachment-local",
  "dsh-bundle-acp-app",
  "dsh-bundle-base",
  "dsh-bundle-headless",
