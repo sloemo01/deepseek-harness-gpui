@@ -18,6 +18,8 @@ mod host_factories;
 pub mod inventory;
 pub mod jobs_factories;
 mod persistence;
+mod goal_factory;
+mod goal_tools;
 mod plan_factory;
 mod presets;
 mod remote_connection;
@@ -110,6 +112,7 @@ pub fn register_builtin_factories(registry: &mut Registry) {
     jobs_factories::register_jobs_factories(registry);
     compaction_factories::register_compaction_factories(registry);
     plan_factory::register(registry);
+    goal_factory::register(registry);
     register_host_factories(registry);
     dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);

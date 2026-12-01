@@ -108,6 +108,7 @@ try {
   const planAction = args["native-plan"] === "true" ? "approve" : args["native-plan"];
   assert.ok(planAction === undefined || ["approve", "request-changes", "cancel"].includes(planAction));
   const nativePlan = planAction !== undefined;
+  const nativeGoal = args["native-goal"] === "true";
   const question = args.question === "true" || planReview;
   const approval = args.approval === "true";
   const floating = args.floating === "true";
@@ -116,7 +117,7 @@ try {
     { content: "Check the tests", status: "pending" },
     { content: "Write the report", status: "completed" },
   ] : null;
-  assert.ok([question, nativePlan, approval, floating, Boolean(todos)].filter(Boolean).length <= 1,
+  assert.ok([question, nativePlan, nativeGoal, approval, floating, Boolean(todos)].filter(Boolean).length <= 1,
     "--question, --approval, --floating, and --todos use separate model fixtures");
   assert.ok(!floating || args.shortcuts === "true", "--floating requires --shortcuts");
   const mock = launch(args.mock ?? "target/debug/dsh-gpui-web-llm-mock", [
@@ -272,7 +273,75 @@ try {
     if (args["debug-shots"]) await page.screenshot({ path: join(args["debug-shots"], `${name}.png`) });
   };
   await shot("hero");
-  if (nativePlan) {
+  if (nativeGoal) {
+    await page.mouse.click(COMPOSER.x, COMPOSER.y);
+    await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
+    await page.keyboard.type("/goal Improve the workspace");
+    const executed = page.waitForResponse(r => new URL(r.url()).pathname === "/api/commands/execute");
+    await page.keyboard.press("Enter");
+    const command = await executed;
+    const { agentId, line } = command.request().postDataJSON().payload.args;
+    assert.equal(line, "/goal Improve the workspace");
+    assert.equal((await command.json()).result.value.result.kind, "success");
+    const goalRpc = async (verb, fields = {}) => {
+      const method = `goals/${verb}`;
+      const response = await context.request.post(new URL(`/api/${method}`, url).href, {
+        data: { type: "client-request", rpcId: randomUUID(), method,
+          payload: { args: { agentId, ...fields } } },
+      });
+      const { result } = await response.json();
+      assert.ok(result.ok, JSON.stringify(result.error));
+      return result.value;
+    };
+    const target = view => ({ id: view.id, revision: view.revision });
+    const created = await goalRpc("get");
+    assert.equal(created.objective, "Improve the workspace");
+    assert.equal(created.phase, "active");
+    assert.equal(created.activation, "armed");
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.goalBar === 1);
+    await shot("native-goal-active");
+    await expectGoalEvent(event => event.type === "user/message" &&
+      event.data.source?.kind === "goal" && event.data.source.goalId === created.id &&
+      event.data.source.round === 1, "first automatic goal round");
+    const edited = await goalRpc("edit", { ref: target(created), request: { objective: "Add a regression test" } });
+    assert.equal(edited.objective, "Add a regression test");
+    const paused = await goalRpc("pause", { ref: target(edited) });
+    assert.equal(paused.phase, "paused");
+    assert.equal(paused.activation, "disarmed");
+    const resumed = await goalRpc("resume", { ref: target(paused) });
+    assert.equal(resumed.phase, "active");
+    assert.equal(resumed.activation, "armed");
+    const completed = await goalRpc("complete", { ref: target(resumed) });
+    assert.equal(completed.phase, "complete");
+    assert.equal(completed.activation, "disarmed");
+    await goalRpc("clear", { ref: target(completed) });
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.goalBar === 0);
+    const limited = await goalRpc("create", { request: { objective: "Try one round", maxGoalRounds: 1 } });
+    await expectGoalEvent(event => event.type === "goal/change" &&
+      event.data.operation === "block" && event.data.goal.id === limited.ref.id, "goal round limit");
+    const blocked = await goalRpc("get");
+    assert.equal(blocked.phase, "blocked");
+    assert.equal(blocked.activation, "disarmed");
+    assert.equal(blocked.blockedReason.code, "round-limit");
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.goalBar === 1);
+    await shot("native-goal-blocked");
+    const exported = await exportLog(agentId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    assert.deepEqual(exported.result.value.events.filter(event => event.type === "goal/change")
+      .map(event => event.data.operation), ["create", "edit", "pause", "resume", "complete", "clear", "create", "block"]);
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ nativeGoal: true, ...await report() }));
+
+    async function expectGoalEvent(predicate, label) {
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const { result } = await exportLog(agentId);
+        assert.ok(result.ok, JSON.stringify(result.error));
+        if (result.value.events.some(predicate)) return;
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      assert.fail(`missing ${label}: ${host.errors()}`);
+    }
+  } else if (nativePlan) {
     await page.mouse.click(COMPOSER.x, COMPOSER.y);
     await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
     await page.keyboard.type("/plan Improve the workspace");

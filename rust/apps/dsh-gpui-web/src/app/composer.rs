@@ -58,6 +58,7 @@ pub(super) struct Turn {
     feedback: HashMap<String, bool>,
     pub(super) projections: Rc<RefCell<ProjectionValues>>,
     projections_pending: bool,
+    projections_dirty: bool,
     pub(super) activity: Activity,
     ticking: bool,
     /// Shared row texts reused across re-derivations.
@@ -96,6 +97,7 @@ impl Turn {
             feedback: HashMap::new(),
             projections: Rc::default(),
             projections_pending: false,
+            projections_dirty: false,
             activity: Activity::default(),
             ticking: false,
             texts: HashMap::new(),
@@ -725,6 +727,7 @@ impl Hero {
             return;
         };
         if self.turn.projections_pending {
+            self.turn.projections_dirty = true;
             return;
         }
         self.turn.projections_pending = true;
@@ -754,6 +757,9 @@ impl Hero {
                         cx.notify();
                     }
                     Err(error) => log::warn!("{error}"),
+                }
+                if std::mem::take(&mut this.turn.projections_dirty) {
+                    this.refresh_projections(window, cx);
                 }
             });
         })

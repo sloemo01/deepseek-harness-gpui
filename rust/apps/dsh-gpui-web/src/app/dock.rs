@@ -556,7 +556,7 @@ impl Hero {
                 activation: String,
             }
             let result =
-                transport::unary::<Option<View>>("goals/get", json!({ "agentId": session })).await;
+                transport::unary_optional::<View>("goals/get", json!({ "agentId": session })).await;
             let _ = owner.update(cx, |hero, cx| {
                 hero.dock.activation_pending = false;
                 match result {

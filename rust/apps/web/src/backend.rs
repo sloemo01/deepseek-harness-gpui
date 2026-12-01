@@ -3576,6 +3576,14 @@ impl BrowserBackend {
         if let Some(changes) = &workspace_changes {
             turn_composition = turn_composition.with_workspace_changes(Arc::clone(changes));
         }
+        if let Some(rounds) = profile.as_ref().and_then(|(profile, _)| {
+            profile.get::<dsh_goal_goal::units::u039b::rounds::GoalRounds>(
+                dsh_goal_goal::units::u039b::rounds::SERVICE,
+            )
+        }) {
+            rounds.bind_host_persistence(runtime.clone()).map_err(|error| error.to_string())?;
+            turn_composition = turn_composition.with_goal_rounds(rounds);
+        }
         if let Some(compaction) = profile.as_ref().and_then(|(profile, _)| {
             profile.get::<dsh_api_session_controller::units::u002::compaction::CompactionSettings>(
                 "compaction",
@@ -6496,8 +6504,76 @@ pub async fn compose_dispatcher_for_profile_host(
             }),
         );
     }
+    use dsh_goal_goal::units::u039b::runtime::{GoalRuntime, SERVICE as GOAL_SERVICE};
+    if let Some(goals) = profile.and_then(|profile| profile.get::<GoalRuntime>(GOAL_SERVICE)) {
+        register_goals(&mut dispatcher, &backend, goals);
+    }
     let dispatcher = finish_dispatcher(dispatcher, backend.clone());
     Ok((dispatcher, backend))
+}
+
+fn register_goals(
+    dispatcher: &mut TypertGatewayDispatcher,
+    backend: &Arc<BrowserBackend>,
+    runtime: Arc<dsh_goal_goal::units::u039b::runtime::GoalRuntime>,
+) {
+    use dsh_goal_goal::units::u039b::{GoalRef, runtime::now};
+    for (method, parameters) in [
+        ("get", vec!["agentId"]),
+        ("create", vec!["agentId", "request"]),
+        ("edit", vec!["agentId", "ref", "request"]),
+        ("pause", vec!["agentId", "ref"]),
+        ("resume", vec!["agentId", "ref"]),
+        ("complete", vec!["agentId", "ref"]),
+        ("clear", vec!["agentId", "ref"]),
+    ] {
+        let backend = backend.clone();
+        let runtime = runtime.clone();
+        register_unary(dispatcher, "goals", method, parameters, Arc::new(move |args, _| {
+            let backend = backend.clone();
+            let runtime = runtime.clone();
+            Box::pin(async move {
+                let id = args.first().and_then(Value::as_str)
+                    .ok_or_else(|| bad_request("expected agent id"))?;
+                backend.agent_host.resolve_agent(id).await
+                    .map_err(|error| failure_with_details(&error.code, error.message, error.details))?;
+                let agent = backend.agent_host.live_registry().get(&CoreSessionId::from(id))
+                    .ok_or_else(|| bad_request("goal agent is not live"))?;
+                let argument = |index: usize| args.get(index).cloned().unwrap_or(Value::Null);
+                let parse_error = |error: serde_json::Error| bad_request(error.to_string());
+                let result = match method {
+                    "get" => runtime.with_agent(agent, |service, facade| service.get(facade).map(|view| json!(view))),
+                    "create" => {
+                        let request = serde_json::from_value(argument(1)).map_err(parse_error)?;
+                        runtime.with_agent(agent, |service, facade| {
+                            service.create(facade, &request, now(), uuid::Uuid::new_v4().to_string())
+                                .map(|view| json!({ "ref": view.snapshot.goal_ref() }))
+                        })
+                    }
+                    _ => {
+                        let reference: GoalRef = serde_json::from_value(argument(1)).map_err(parse_error)?;
+                        let request = if method == "edit" {
+                            Some(serde_json::from_value(argument(2)).map_err(parse_error)?)
+                        } else {
+                            None
+                        };
+                        runtime.with_agent(agent, |service, facade| {
+                            let now = now();
+                            match method {
+                                "edit" => service.edit(facade, &reference, &request.expect("edit request"), now).map(|view| json!(view)),
+                                "pause" => service.pause(facade, &reference, now).map(|view| json!(view)),
+                                "resume" => service.resume(facade, &reference, now).map(|view| json!(view)),
+                                "complete" => service.complete(facade, &reference, now).map(|view| json!(view)),
+                                "clear" => service.clear(facade, &reference, now).map(|reference| json!(reference)),
+                                _ => unreachable!("registered goal method"),
+                            }
+                        })
+                    }
+                };
+                result.map_err(|error| failure(error.code, error.message))
+            })
+        }));
+    }
 }
 
 pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
