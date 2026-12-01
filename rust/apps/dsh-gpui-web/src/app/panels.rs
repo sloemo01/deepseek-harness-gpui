@@ -119,6 +119,10 @@ pub(super) struct Panels {
     preview: Option<Preview>,
     /// File shown in the floating panel (`Open in floating panel`).
     float: Option<String>,
+    /// Top-left of the floating panel; `None` uses the default seat.
+    float_pos: Option<gpui::Point<gpui::Pixels>>,
+    /// Pointer offset inside the panel while its title bar is dragged.
+    float_drag: Option<gpui::Point<gpui::Pixels>>,
     diff: Option<DiffView>,
     wrap: bool,
     pending: bool,
@@ -463,6 +467,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let path = self.workspace_relative(path);
         if !self.panels.open {
             self.toggle_right(window, cx);
         }
@@ -503,6 +508,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let path = self.workspace_relative(path);
         self.panels.float = Some(path.clone());
         self.preview_file(path, window, cx);
         cx.notify();
@@ -514,13 +520,20 @@ impl Hero {
         let p = cx.theme().palette;
         let name: SharedString = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned().into();
         let dock_path = path.clone();
+        let origin = self
+            .panels
+            .float_pos
+            .unwrap_or_else(|| gpui::point(px(160.0), px(120.0)));
+        let dragging = self.panels.float_drag.is_some();
         let hero = cx.weak_entity();
+        let down_hero = hero.clone();
+        let move_hero = hero.clone();
+        let up_hero = hero.clone();
         let dock_hero = hero.clone();
-        Some(
-            div()
+        let panel = div()
                 .absolute()
-                .left(px(160.0))
-                .top(px(120.0))
+                .left(origin.x)
+                .top(origin.y)
                 .w(px(380.0))
                 .h(px(300.0))
                 .flex()
@@ -541,6 +554,17 @@ impl Hero {
                         .h(px(40.0))
                         .px(px(20.0))
                         .text_size(px(13.0))
+                        .cursor_grab()
+                        .on_mouse_down(gpui::MouseButton::Left, move |event, _, cx| {
+                            let position = event.position;
+                            let _ = down_hero.update(cx, |hero, _| {
+                                let at = hero
+                                    .panels
+                                    .float_pos
+                                    .unwrap_or_else(|| gpui::point(px(160.0), px(120.0)));
+                                hero.panels.float_drag = Some(position - at);
+                            });
+                        })
                         .child(
                             dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(path.clone())
                                 .size(16.0)
@@ -573,7 +597,27 @@ impl Hero {
                                 .child(icon("close-outline").size(16.0).color(p.alias_label_secondary)),
                         ),
                 )
-                .child(self.file_body(&path, cx))
+                .child(self.file_body(&path, cx));
+        if !dragging {
+            return Some(panel.into_any_element());
+        }
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .on_mouse_move(move |event, _, cx| {
+                    let position = event.position;
+                    let _ = move_hero.update(cx, |hero, cx| {
+                        if let Some(grab) = hero.panels.float_drag {
+                            hero.panels.float_pos = Some(position - grab);
+                            cx.notify();
+                        }
+                    });
+                })
+                .on_mouse_up(gpui::MouseButton::Left, move |_, _, cx| {
+                    let _ = up_hero.update(cx, |hero, _| hero.panels.float_drag = None);
+                })
+                .child(panel)
                 .into_any_element(),
         )
     }
@@ -624,6 +668,16 @@ impl Hero {
             });
         })
         .detach();
+    }
+
+    /// `path` relative to the workspace root when it lies under it.
+    fn workspace_relative(&self, path: String) -> String {
+        self.workspace_root()
+            .and_then(|root| {
+                path.strip_prefix(&format!("{}/", root.trim_end_matches('/')))
+                    .map(str::to_owned)
+            })
+            .unwrap_or(path)
     }
 
     fn workspace_root(&self) -> Option<String> {
@@ -1187,11 +1241,15 @@ impl Hero {
     fn file_body(&self, path: &str, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let code = cx.theme().typography.code_family.clone();
+        let office = matches!(
+            path.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase()).as_deref(),
+            Some("docx" | "xlsx" | "pptx" | "doc" | "xls" | "ppt")
+        );
         let preview = self
             .panels
             .preview
             .as_ref()
-            .filter(|preview| preview.path == path);
+            .filter(|preview| preview.path == path && !office);
         div()
             .flex()
             .flex_col()
@@ -1237,7 +1295,31 @@ impl Hero {
                                 )
                             })
                     })
-                    .when(preview.is_none() && self.panels.pending, |body| {
+                    .when(office, |body| {
+                        body.flex()
+                            .flex_col()
+                            .items_center()
+                            .gap(px(12.0))
+                            .pt(px(20.0))
+                            .px(px(16.0))
+                            .font_family(cx.theme().typography.text_family.clone())
+                            .text_size(px(13.0))
+                            .line_height(px(20.0))
+                            .text_color(p.alias_label_secondary)
+                            .child(
+                                dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(
+                                    path.to_owned(),
+                                )
+                                .size(36.0)
+                                .render(cx),
+                            )
+                            .child(
+                                div()
+                                    .text_center()
+                                    .child(cx.t("sidebarOffice", "invalid")),
+                            )
+                    })
+                    .when(preview.is_none() && !office && self.panels.pending, |body| {
                         body.child(
                             PanelState::Loading {
                                 message: Some(cx.t("sidebarFiles", "loading")),
