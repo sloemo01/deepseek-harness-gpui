@@ -438,6 +438,20 @@ impl JsAgentPlaneServiceHandler {
                 }
                 Ok(Some(Value::Null))
             }
+            "appendEvent" => {
+                let agent_id = param_str(&params, "agentId")
+                    .ok_or_else(|| "session append requires a live agent".to_owned())?;
+                let kind = param_str(&params, "kind")
+                    .ok_or_else(|| "session append requires an event kind".to_owned())?;
+                let agent = self
+                    .agents
+                    .get(&dsh_core::ids::SessionId::from(agent_id.to_owned()))
+                    .ok_or_else(|| "session append requires the exact live agent".to_owned())?;
+                agent
+                    .append_event(kind, params.get("data").cloned().unwrap_or(Value::Null))
+                    .map_err(|error| error.to_string())?;
+                Ok(Some(Value::Null))
+            }
             "whenIdle" => {
                 let agent_id = param_str(&params, "agentId")
                     .ok_or_else(|| "agent idle observation requires a live agent".to_owned())?;
@@ -536,6 +550,7 @@ impl dsh_core_tools::units::u022b::ToolResultObserver for ToolResultBridge {
         let args = dsh_prelude::serde_json::json!({
             "callId": exec.call_id.clone(),
             "name": exec.name.clone(),
+            "agentId": exec.agent.as_ref().map(|agent| agent.id().to_string()),
             "result": result,
         });
         let bridge = self.bridge.clone();

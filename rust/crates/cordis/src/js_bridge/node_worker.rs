@@ -6683,7 +6683,17 @@ function deliverToolResult(args) {
   if (!args || typeof args.callId !== 'string') return;
   const exec = toolExecByCallId.get(args.callId) ?? { callId: args.callId, name: args.name };
   toolExecByCallId.delete(args.callId);
-  void workerEvents.parallel({}, 'tools/result', exec, args.result ?? {})
+  // Listeners append durable events (for example `deliverables/presented`)
+  // after the tool settled, outside any pre-step.
+  const agentId = typeof args.agentId === 'string' ? args.agentId : undefined;
+  const context = {
+    agentId,
+    appendSessionEvent(kind, data) {
+      void hostServiceCall('agents/appendEvent', { agentId, kind, data })
+        .catch((error) => console.error('tools/result session append', error));
+    },
+  };
+  void invocationContext.run(context, () => workerEvents.parallel({}, 'tools/result', exec, args.result ?? {}))
     .catch((error) => console.error('tools/result', error));
 }
 
