@@ -192,6 +192,15 @@ try {
     }
   });
   const report = () => page.evaluate(() => JSON.parse(window.dshGpui.report()));
+  const exportLog = (sessionId) => page.evaluate(async (id) => {
+    const response = await fetch("/api/session/exportLog", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type: "client-request", rpcId: "export", method: "session/exportLog",
+        payload: { args: { sessionId: id } } }),
+    });
+    return response.json();
+  }, sessionId);
   const settle = () => page.evaluate(() => new Promise((resolve) => {
     window.dshGpui.repaint();
     requestAnimationFrame(() => requestAnimationFrame(resolve));
@@ -267,6 +276,18 @@ try {
     const { assistantBytes, completedTurns, draftBytes } = JSON.parse(window.dshGpui.report());
     return assistantBytes === expected && completedTurns === 1 && draftBytes === 0;
   }, Buffer.byteLength(successText));
+  if (question) {
+    const { sessionId } = (await prompt).postDataJSON().payload.args.request;
+    const exported = await exportLog(sessionId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    const responseUsage = exported.result.value.events
+      .filter((event) => event.type === "assistant/message" && event.data.turn === 1)
+      .map((event) => event.data.usage?.totalTokens);
+    assert.equal(responseUsage.length, 2, "the fixture must produce a tool call and a final answer");
+    assert.ok(responseUsage.every((total) => Number.isSafeInteger(total) && total > 0));
+    assert.equal((await report()).turnUsageTokens, responseUsage.reduce((a, b) => a + b, 0),
+      "the footer includes the usage logged for both fixture responses");
+  }
   const paintedTranscript = await page.screenshot({ clip: transcriptClip });
   assert.ok(!paintedTranscript.equals(blankTranscript), "the transcript did not paint");
   await page.mouse.move(780, 370);
@@ -357,15 +378,7 @@ try {
     assert.ok((await pinned.json()).result.ok);
     // The header Download and Copy actions read the stored log for the ZIP and Markdown.
     const sessionId = (await prompt).postDataJSON().payload.args.request.sessionId;
-    const exported = await page.evaluate(async (id) => {
-      const response = await fetch("/api/session/exportLog", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ type: "client-request", rpcId: "export", method: "session/exportLog",
-          payload: { args: { sessionId: id } } }),
-      });
-      return response.json();
-    }, sessionId);
+    const exported = await exportLog(sessionId);
     assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
     assert.equal(exported.result.value.header.id, sessionId);
     assert.ok(exported.result.value.events.length > 0);

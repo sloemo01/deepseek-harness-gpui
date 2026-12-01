@@ -558,11 +558,18 @@ pub(super) fn derive_lines(
         if let (Some(end), Some(stats)) = (group.end, stats)
             && stats.duration_ms.is_some()
         {
-            let total = if stats.total_tokens > 0 {
-                stats.total_tokens
-            } else {
-                stats.input_tokens + stats.output_tokens
-            };
+            let usage = group.turn.and_then(|turn| activity.usage(turn));
+            let total = usage.map_or_else(
+                || {
+                    if stats.total_tokens > 0 {
+                        stats.total_tokens
+                    } else {
+                        stats.input_tokens + stats.output_tokens
+                    }
+                },
+                |usage| usage.total,
+            );
+            crate::diagnostics::set_turn_usage_tokens(total);
             lines.push(ChatLine::Actions {
                 key: format!("{}:actions", end.key),
                 reply_keys,
@@ -570,10 +577,7 @@ pub(super) fn derive_lines(
                 time: end.time,
                 seq: end.seq,
                 feedback: feedback.get(&end.key).copied(),
-                usage: group
-                    .turn
-                    .and_then(|turn| activity.usage(turn))
-                    .cloned(),
+                usage: usage.cloned(),
                 usage_open: expanded.contains(&format!("{}:usage", end.key)),
                 hover_only: matches!(
                     group.turn.and_then(|turn| activity.outcome(turn)),
