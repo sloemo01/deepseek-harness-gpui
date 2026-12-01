@@ -5,6 +5,10 @@
 use dsh_client_ui_core::interaction::markdown_plain_text;
 use dsh_client_ui_core::layout::metrics::motion;
 use dsh_client_ui_core::layout::shell::{RIGHTBAR_DEFAULT_RATIO, compute_columns};
+use dsh_client_ui_deliverables::units::u167a::{
+    diff::{DiffRow, DiffRowKind, hunk_header, hunk_rows, rendered_hunks},
+    wire::{ChangesDiff, changes_diff_from_json},
+};
 use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, FileTypeKind};
 use dsh_ui_prelude::{
     ActiveTheme, Localize, components::truncated, icon, metrics::radius, panel::PanelState,
@@ -22,6 +26,7 @@ use crate::transport;
 const MAX_ENTRIES: usize = 128;
 const MAX_PREVIEW_BYTES: usize = 16 * 1024;
 const PREVIEW_LINES: usize = 120;
+pub(super) const DIFF_PREVIEW_MAX_HEIGHT: f32 = 420.0;
 /// Oracle tab host and tool header rows.
 const HEADER_ROW: f32 = 38.0;
 /// Oracle file tree indentation per depth.
@@ -90,49 +95,39 @@ enum Tab {
     },
 }
 
-#[derive(Deserialize)]
-struct DiffHunk {
-    lines: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct DiffReply {
-    kind: String,
-    #[serde(default)]
-    hunks: Vec<DiffHunk>,
-}
-
 struct DiffView {
     seq: i64,
     index: usize,
-    /// Diff lines with their leading `+`, `-` or space marker, hunks separated by an empty line.
-    lines: Vec<SharedString>,
+    hunks: Vec<(String, Vec<DiffRow>)>,
     note: Option<&'static str>,
 }
 
 async fn fetch_diff(session_id: String, seq: i64, index: usize) -> Result<DiffView, String> {
-    let reply = transport::unary::<DiffReply>(
+    let reply = transport::unary::<serde_json::Value>(
         "workspaceChanges/diff",
         json!({"sessionId": session_id, "seq": seq, "index": index}),
     )
     .await
     .map_err(|error| error.to_string())?;
-    let note = match reply.kind.as_str() {
-        "binary" => Some("changes.binary"),
-        "oversized" => Some("changes.oversized"),
-        _ => None,
-    };
-    let mut lines = Vec::new();
-    for (ix, hunk) in reply.hunks.into_iter().enumerate() {
-        if ix > 0 {
-            lines.push(SharedString::default());
+    let reply = changes_diff_from_json(&reply).ok_or("invalid workspace diff")?;
+    let (hunks, note) = match reply {
+        ChangesDiff::Binary { .. } => (Vec::new(), Some("changes.binary")),
+        ChangesDiff::Oversized { .. } => (Vec::new(), Some("changes.oversized")),
+        ChangesDiff::Text { hunks, .. } => {
+            let (hunks, _) = rendered_hunks(&hunks);
+            (
+                hunks
+                    .iter()
+                    .map(|hunk| (hunk_header(hunk), hunk_rows(hunk)))
+                    .collect(),
+                None,
+            )
         }
-        lines.extend(hunk.lines.into_iter().take(2000).map(SharedString::from));
-    }
+    };
     Ok(DiffView {
         seq,
         index,
-        lines,
+        hunks,
         note,
     })
 }
@@ -168,14 +163,20 @@ impl DiffHover {
     }
 }
 
-fn diff_lines(diff: Option<&DiffView>, cx: &App) -> gpui::Stateful<gpui::Div> {
+fn diff_lines(diff: Option<&DiffView>, hover: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
     let p = cx.theme().palette;
     let code = cx.theme().typography.code_family.clone();
     div()
         .id("diff-preview")
         .flex()
         .flex_col()
-        .flex_1()
+        .map(|body| {
+            if hover {
+                body.flex_initial()
+            } else {
+                body.flex_1()
+            }
+        })
         .min_h_0()
         .overflow_y_scroll()
         .pt(px(8.0))
@@ -190,24 +191,48 @@ fn diff_lines(diff: Option<&DiffView>, cx: &App) -> gpui::Stateful<gpui::Div> {
                     .text_color(p.alias_label_tertiary)
                     .child(cx.t("deliverables", key))
             }))
-            .children(diff.lines.iter().map(|line| {
-                let (bg, color) = match line.chars().next() {
-                    Some('+') => (
-                        Some(p.alias_file_diff_added_bg),
-                        p.alias_file_diff_added_marker,
-                    ),
-                    Some('-') => (
-                        Some(p.alias_file_diff_deleted_bg),
-                        p.alias_file_diff_deleted_marker,
-                    ),
-                    _ => (None, p.alias_label_primary),
-                };
+            .children(diff.hunks.iter().map(|(header, lines)| {
                 div()
-                    .px(px(16.0))
-                    .min_h(px(19.0))
-                    .text_color(color)
-                    .when_some(bg, |row, bg| row.bg(bg))
-                    .child(line.clone())
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .px(px(16.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(header.clone()),
+                    )
+                    .children(lines.iter().map(|line| {
+                        let (sign, bg, color) = match line.kind {
+                            DiffRowKind::Add => (
+                                "+",
+                                Some(p.alias_file_diff_added_bg),
+                                p.alias_file_diff_added_marker,
+                            ),
+                            DiffRowKind::Del => (
+                                "-",
+                                Some(p.alias_file_diff_deleted_bg),
+                                p.alias_file_diff_deleted_marker,
+                            ),
+                            DiffRowKind::Context => (" ", None, p.alias_label_tertiary),
+                        };
+                        let number = |value: Option<i64>| {
+                            div()
+                                .w(px(34.0))
+                                .flex_none()
+                                .pr(px(8.0))
+                                .text_right()
+                                .text_color(color)
+                                .child(value.map(|n| n.to_string()).unwrap_or_default())
+                        };
+                        div()
+                            .flex()
+                            .min_h(px(19.0))
+                            .when_some(bg, |row, bg| row.bg(bg))
+                            .child(number(line.old))
+                            .child(number(line.new))
+                            .child(div().w(px(14.0)).flex_none().text_color(color).child(sign))
+                            .child(div().min_w_0().whitespace_nowrap().child(line.text.clone()))
+                    }))
             }))
         })
         .when(diff.is_none(), |body| {
@@ -229,7 +254,7 @@ impl gpui::Render for DiffHover {
             .flex()
             .flex_col()
             .w(px(self.width))
-            .max_h(px(320.0))
+            .max_h(px(DIFF_PREVIEW_MAX_HEIGHT))
             .overflow_hidden()
             .rounded(px(radius::LG))
             .border(dsh_ui_prelude::components::hairline())
@@ -237,26 +262,38 @@ impl gpui::Render for DiffHover {
             .bg(p.alias_bg_layer_1)
             .shadow_md()
             .child(
-                gpui::canvas(|_, _, _| (), |bounds, (), _, _| {
-                    crate::diagnostics::set_changes_preview_bounds(bounds);
-                })
+                gpui::canvas(
+                    |_, _, _| (),
+                    |bounds, (), _, _| {
+                        crate::diagnostics::set_changes_preview_bounds(bounds);
+                    },
+                )
                 .absolute()
                 .inset_0(),
             )
             .child(
-                truncated(self.path.clone())
+                div()
+                    .id("diff-preview-path")
+                    .flex_none()
+                    .overflow_x_scroll()
+                    .whitespace_nowrap()
                     .px(px(12.0))
                     .py(px(6.0))
                     .text_size(px(12.0))
                     .font_family(cx.theme().typography.code_family.clone())
-                    .text_color(p.alias_label_tertiary),
+                    .text_color(p.alias_label_tertiary)
+                    .child(self.path.clone()),
             )
             .child(match &self.result {
                 Some(Err(_)) => div()
                     .id("diff-preview-error")
                     .p(px(12.0))
                     .child(cx.t("common", "load.failed")),
-                result => diff_lines(result.as_ref().and_then(|result| result.as_ref().ok()), cx),
+                result => diff_lines(
+                    result.as_ref().and_then(|result| result.as_ref().ok()),
+                    true,
+                    cx,
+                ),
             })
     }
 }
@@ -1876,7 +1913,7 @@ impl Hero {
             .flex_1()
             .min_h_0()
             .child(self.tool_header(name, Vec::new(), cx))
-            .child(diff_lines(diff, cx))
+            .child(diff_lines(diff, false, cx))
     }
 
     fn file_body(&self, path: &str, cx: &mut Context<Self>) -> impl IntoElement {

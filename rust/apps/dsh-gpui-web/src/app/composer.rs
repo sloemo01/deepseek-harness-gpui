@@ -674,6 +674,7 @@ impl Hero {
             #[derive(Deserialize)]
             struct File {
                 display: String,
+                path: String,
                 #[serde(default)]
                 added: u64,
                 #[serde(default)]
@@ -681,6 +682,7 @@ impl Hero {
             }
             #[derive(Deserialize)]
             struct Summary {
+                cwd: String,
                 files: Vec<File>,
             }
             for (turn, seq) in missing {
@@ -696,6 +698,11 @@ impl Hero {
                         .take(64)
                         .map(|file| super::activity::ChangedFile {
                             display: file.display.into(),
+                            path: dsh_client_ui_deliverables::units::u167a::wire::resolve_workspace_path(
+                                Some(&summary.cwd),
+                                &file.path,
+                            )
+                            .into(),
                             added: file.added,
                             deleted: file.deleted,
                         })

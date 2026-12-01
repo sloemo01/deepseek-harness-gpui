@@ -1730,7 +1730,14 @@ pub(super) fn render_line(
                 let seq = *seq;
                 move |_: &mut Window, cx: &mut App| {
                     cx.new(|cx| {
-                        super::panels::DiffHover::new(session.clone(), seq, index, path.clone(), (row - 48.0).max(0.0), cx)
+                        super::panels::DiffHover::new(
+                            session.clone(),
+                            seq,
+                            index,
+                            path.clone(),
+                            (row - 48.0).max(0.0),
+                            cx,
+                        )
                     })
                     .into()
                 }
@@ -1740,7 +1747,7 @@ pub(super) fn render_line(
                 let left = source.left() + px(24.0);
                 let above = source.top() - gap - px(8.0);
                 let below = window.viewport_size().height - source.bottom() - gap - px(8.0);
-                if above >= below.min(px(320.0)) {
+                if above >= below.min(px(super::panels::DIFF_PREVIEW_MAX_HEIGHT)) {
                     (gpui::point(left, source.top() - gap), true)
                 } else {
                     (gpui::point(left, source.bottom() + gap), false)
@@ -1749,13 +1756,22 @@ pub(super) fn render_line(
             let header = div()
                 .id("changes-header")
                 .group("changes-header")
-                .when(single && session.is_some(), |header| {
-                    header.anchored_hoverable_tooltip(hover_diff(0, first.clone().into()), diff_anchor)
-                })
+                .when_some(
+                    files.first().filter(|_| single && session.is_some()),
+                    |header, file| {
+                        header.anchored_hoverable_tooltip(
+                            hover_diff(0, file.path.clone()),
+                            diff_anchor,
+                        )
+                    },
+                )
                 .child(
-                    gpui::canvas(|bounds, _, _| bounds, |_, bounds, _, _| {
-                        crate::diagnostics::changes_card_bounds(bounds);
-                    })
+                    gpui::canvas(
+                        |bounds, _, _| bounds,
+                        |_, bounds, _, _| {
+                            crate::diagnostics::changes_card_bounds(bounds);
+                        },
+                    )
                     .absolute()
                     .inset_0(),
                 )
@@ -1841,7 +1857,7 @@ pub(super) fn render_line(
                     div()
                         .id(SharedString::from(format!("changes-row-{ix}")))
                         .when(session.is_some(), |row| {
-                            row.anchored_hoverable_tooltip(hover_diff(ix, file.display.clone()), diff_anchor)
+                            row.anchored_hoverable_tooltip(hover_diff(ix, file.path.clone()), diff_anchor)
                         })
                         .cursor_pointer()
                         .hover(move |style| style.bg(hover))

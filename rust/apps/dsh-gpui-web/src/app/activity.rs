@@ -315,6 +315,7 @@ fn patch_counts(patch: &str) -> (usize, usize) {
 #[derive(Clone, PartialEq, Debug)]
 pub(super) struct ChangedFile {
     pub(super) display: SharedString,
+    pub(super) path: SharedString,
     pub(super) added: u64,
     pub(super) deleted: u64,
 }
