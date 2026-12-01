@@ -42,8 +42,9 @@ impl Mentions {
 
 /// Six-per-em spaces standing in for the chip's 5px inline padding.
 const CHIP_PAD: &str = "\u{2006}\u{2006}";
-/// Leading `</>` glyph of a code-file chip (oracle `LinkIconMedium` code).
-const CODE_GLYPH: &str = "</>\u{2006}";
+/// Space reserved for the oracle's inline `LinkIconMedium` (1.1em box with a
+/// 0.25em lead and 0.125em trail); `GlyphOverlay` paints the SVG over it.
+const ICON_SLOT: &str = "\u{2003}\u{2005}\u{2006}";
 
 const BLOCK_GAP: f32 = 16.0;
 const LIST_INDENT: f32 = 18.0;
@@ -56,6 +57,8 @@ struct Inline<'m> {
     code: Vec<Range<usize>>,
     /// Clickable file chips and the path each opens.
     files: Vec<(Range<usize>, String)>,
+    /// Byte offsets of reserved icon slots and the path each icon classifies.
+    glyphs: Vec<(usize, String)>,
     mentions: &'m Mentions,
     in_link: bool,
 }
@@ -149,7 +152,7 @@ fn push_chip(
                 ..chip
             };
             if is_code_path(&path) {
-                push(out, CODE_GLYPH, link);
+                push_slot(out, &path, link);
             }
             push(out, value, link);
             out.files.push((body..out.text.len(), path));
@@ -210,8 +213,8 @@ fn collect_inline(nodes: &[MarkdownNode], style: HighlightStyle, out: &mut Inlin
                 let was_link = out.in_link;
                 out.in_link |= matches!(tag, Tag::Link { .. });
                 let start = out.text.len();
-                if file.as_deref().is_some_and(is_code_path) {
-                    push(out, CODE_GLYPH, nested);
+                if let Some(path) = file.as_deref() {
+                    push_slot(out, path, nested);
                 }
                 collect_inline(&node.children, nested, out, cx);
                 if let Some(path) = file {
@@ -241,6 +244,12 @@ fn local_file(dest: &str) -> Option<String> {
     (!path.is_empty()).then(|| path.to_owned())
 }
 
+/// Reserves icon space before a file link and records where to paint it.
+fn push_slot(out: &mut Inline<'_>, path: &str, style: HighlightStyle) {
+    out.glyphs.push((out.text.len(), path.to_owned()));
+    push(out, ICON_SLOT, style);
+}
+
 fn push(out: &mut Inline<'_>, text: &str, style: HighlightStyle) {
     let start = out.text.len();
     out.text.push_str(text);
@@ -255,6 +264,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         highlights: Vec::new(),
         code: Vec::new(),
         files: Vec::new(),
+        glyphs: Vec::new(),
         mentions: ctx.mentions,
         in_link: false,
     };
@@ -291,7 +301,9 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         }
         StyledText::new(text).with_runs(runs)
     };
-    match (&ctx.mentions.open, inline.files.is_empty()) {
+    let glyphs = std::mem::take(&mut inline.glyphs);
+    let layout = styled.layout().clone();
+    let text_element = match (&ctx.mentions.open, inline.files.is_empty()) {
         (Some(open), false) => {
             let open = open.clone();
             let (ranges, paths): (Vec<_>, Vec<_>) = inline.files.into_iter().unzip();
@@ -309,6 +321,58 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                 .into_any_element()
         }
         _ => styled.into_any_element(),
+    };
+    if glyphs.is_empty() {
+        return text_element;
+    }
+    let color: Hsla = cx.theme().palette.alias_link.into();
+    div()
+        .relative()
+        .child(text_element)
+        .child(
+            gpui::canvas(
+                |_, _, _| (),
+                move |_, (), window, cx| {
+                    let line = layout.line_height();
+                    let size = window.text_style().font_size.to_pixels(window.rem_size()) * 1.1;
+                    for (index, path) in &glyphs {
+                        let Some(origin) = layout.position_for_index(*index) else {
+                            continue;
+                        };
+                        let kind = dsh_client_ui_primitives::units::u130a::classify_link_path(path);
+                        let bounds = gpui::Bounds {
+                            origin: gpui::point(origin.x + size * (0.25 / 1.1), origin.y + (line - size) / 2.0),
+                            size: gpui::size(size, size),
+                        };
+                        let _ = window.paint_svg(
+                            bounds,
+                            dsh_ui_prelude::icons::icon_asset_path(
+                                link_glyph(kind),
+                                dsh_ui_prelude::icons::IconWeight::Medium,
+                            ),
+                            gpui::TransformationMatrix::default(),
+                            color,
+                            cx,
+                        );
+                    }
+                },
+            )
+            .absolute()
+            .size_full(),
+        )
+        .into_any_element()
+}
+
+/// Asset glyph of one link-icon category.
+fn link_glyph(kind: dsh_client_ui_primitives::units::u130a::LinkIconKind) -> &'static str {
+    use dsh_client_ui_primitives::units::u130a::LinkIconKind;
+    match kind {
+        LinkIconKind::Url => "globe-outline",
+        LinkIconKind::Folder => "folder-close",
+        LinkIconKind::Code => "link-code",
+        LinkIconKind::Image => "link-image",
+        LinkIconKind::Document => "link-document",
+        LinkIconKind::Other => "link-other",
     }
 }
 
