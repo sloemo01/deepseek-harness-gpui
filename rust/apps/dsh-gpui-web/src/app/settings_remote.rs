@@ -153,7 +153,11 @@ impl Hero {
             let _ = owner.update_in(cx, |hero, window, cx| {
                 hero.settings.remote.deciding = false;
                 let text = cx.t("remoteConnection", &format!("pairing.{notice}"));
-                hero.show_toast(text, window, cx);
+                if notice == "approved" {
+                    hero.show_success_toast(text, window, cx);
+                } else {
+                    hero.show_toast(text, window, cx);
+                }
                 if notice != "failed" {
                     hero.load_remote(window, cx);
                 }

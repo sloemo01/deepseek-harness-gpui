@@ -163,8 +163,14 @@ impl Hero {
                 if self.pages.plugins.is_none() {
                     let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
                     let width = f32::from(window.viewport_size().width);
-                    self.pages.plugins =
-                        Some(cx.new(|cx| PluginManagerSurface::new(locale, width, window, cx)));
+                    let surface = cx.new(|cx| PluginManagerSurface::new(locale, width, window, cx));
+                    cx.subscribe_in(&surface, window, |hero, _, event, window, cx| match event {
+                        super::plugins_page::SurfaceEvent::VoiceBundleApplied(enabled) => {
+                            hero.voice_bundle_changed(*enabled, window, cx)
+                        }
+                    })
+                    .detach();
+                    self.pages.plugins = Some(surface);
                 } else if let Some(page) = &self.pages.plugins {
                     page.update(cx, |page, cx| page.show_list(cx));
                 }

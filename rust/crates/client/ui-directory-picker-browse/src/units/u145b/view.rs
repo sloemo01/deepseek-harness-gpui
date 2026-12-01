@@ -522,8 +522,11 @@ impl DirectoryDialog {
                                 .child(
                                     div()
                                         .flex_none()
-                                        .text_color(p.alias_label_tertiary)
-                                        .child(icon("chevron-right-outline").size(14.)),
+                                        .child(
+                                            icon("chevron-right-outline")
+                                                .size(12.)
+                                                .color(p.alias_label_caption),
+                                        ),
                                 ),
                             SharedString::from(entry.path.clone()),
                             self.busy || self.create.is_some(),

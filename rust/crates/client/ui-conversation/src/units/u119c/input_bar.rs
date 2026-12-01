@@ -1067,7 +1067,9 @@ impl Render for InputBar {
         } else {
             None
         };
-        let activity = if input_present {
+        // The hero offers dictation before a session exists, as the oracle does.
+        let activity_present = facts.live_input && (facts.session_present || facts.hero_seats);
+        let activity = if activity_present {
             self.render_slot(
                 InputBarSlot::Activity,
                 decision.locked,
@@ -1141,7 +1143,7 @@ impl Render for InputBar {
             standard_controls = standard_controls.hidden();
         }
         trailing = trailing.child(standard_controls);
-        if input_present && let Some(activity) = activity {
+        if activity_present && let Some(activity) = activity {
             let seat = if facts.activity_expanded {
                 div().flex().flex_1().min_w_0()
             } else {
