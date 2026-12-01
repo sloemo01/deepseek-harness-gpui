@@ -13,7 +13,7 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, token, inde
   if (token.startsWith("--")) pairs.push([token.slice(2), all[index + 1]]);
   return pairs;
 }, []));
-const successText = args.floating === "true" ? "All done" : ("GPUI streamed answer from the keyless model.\n\n"
+const successText = args.floating === "true" || args["edited-file"] === "true" ? "All done" : ("GPUI streamed answer from the keyless model.\n\n"
   + "The scrollable transcript keeps the assistant response available. ".repeat(110)).trimEnd();
 const turns = Number(args.turns ?? 10);
 // Click targets in the 1280x800 oracle layout: 280px sidebar, centred hero seat.
@@ -103,7 +103,7 @@ async function stop(child) {
   });
 }
 
-try {
+smoke: try {
   const planReview = args["plan-review"] === "true";
   const planAction = args["native-plan"] === "true" ? "approve" : args["native-plan"];
   assert.ok(planAction === undefined || ["approve", "request-changes", "cancel"].includes(planAction));
@@ -114,16 +114,17 @@ try {
   const question = args.question === "true" || planReview;
   const approval = args.approval === "true";
   const floating = args.floating === "true";
+  const editedFile = args["edited-file"] === "true";
   const todos = args.todos === "true" ? [
     { content: "Read the code", status: "in_progress" },
     { content: "Check the tests", status: "pending" },
     { content: "Write the report", status: "completed" },
   ] : null;
-  assert.ok([question, nativePlan, nativeGoal, approval, floating, Boolean(todos)].filter(Boolean).length <= 1,
-    "--question, --approval, --floating, and --todos use separate model fixtures");
+  assert.ok([question, nativePlan, nativeGoal, approval, floating, editedFile, Boolean(todos)].filter(Boolean).length <= 1,
+    "choose one model fixture");
   assert.ok(!floating || args.shortcuts === "true", "--floating requires --shortcuts");
   const mock = launch(args.mock ?? "target/debug/dsh-gpui-web-llm-mock", [
-    "--port", "0", "--sequence", question || nativePlan || approval || floating || todos ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
+    "--port", "0", "--sequence", question || nativePlan || approval || floating || editedFile || todos ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
     ...(nativePlan ? ["--tool-name", "exit_plan_mode", "--tool-arguments",
       JSON.stringify({ plan: "# Improve the workspace\n\nRead the documentation and add a test." })] : []),
     ...(question ? [
@@ -139,6 +140,9 @@ try {
       }] }),
     ] : []),
     ...(todos ? ["--tool-name", "todo_write", "--tool-arguments", JSON.stringify({ todos })] : []),
+    ...(editedFile ? ["--tool-name", "write", "--tool-arguments", JSON.stringify({
+      file_path: "math.py", content: "def add(a, b):\n    return a + b\n",
+    })] : []),
     ...(floating ? ["--tool-name", "present", "--tool-arguments", JSON.stringify({
       files: [{ path: "gpui-floating.txt" }],
     })] : []),
@@ -545,7 +549,7 @@ try {
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 0);
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 0);
   }
-  await waitFor(() => {
+  if (!editedFile) await waitFor(() => {
     const { assistantBytes, completedTurns } = JSON.parse(window.dshGpui.report());
     return assistantBytes > 0 && completedTurns === 0;
   });
@@ -554,6 +558,37 @@ try {
     const { assistantBytes, completedTurns, draftBytes } = JSON.parse(window.dshGpui.report());
     return assistantBytes === expected && completedTurns === 1 && draftBytes === 0;
   }, Buffer.byteLength(successText));
+  if (editedFile) {
+    const diffPath = "/api/workspaceChanges/diff";
+    const requests = [];
+    page.on("request", request => {
+      if (new URL(request.url()).pathname === diffPath) requests.push(request);
+    });
+    const { sessionId } = (await prompt).postDataJSON().payload.args.request;
+    const exported = await exportLog(sessionId);
+    assert.ok(exported.result.ok);
+    const events = exported.result.value.events;
+    assert.ok(events.some(event => event.type === "workspace/changes"),
+      `missing workspace changes event: ${JSON.stringify(events.filter(event => event.type.startsWith("tool/")))}`);
+    await settle();
+    await shot("edited-file-card");
+    const card = await waitFor(() => JSON.parse(window.dshGpui.report()).changesCardCenter);
+    const center = await card.jsonValue();
+    await card.dispose();
+    const diff = page.waitForResponse(response => new URL(response.url()).pathname === diffPath);
+    await page.mouse.move(...center);
+    await page.waitForTimeout(250);
+    assert.equal(requests.length, 0, "passing over the card must not fetch a diff");
+    const response = await diff;
+    const { result } = await response.json();
+    assert.ok(result.ok);
+    assert.ok(result.value.hunks.some(hunk => hunk.lines.some(line => line.includes("return a + b"))));
+    await settle();
+    await shot("edited-file-inline-diff");
+    console.log(JSON.stringify({ editedFile: true, colorScheme, ...(await report()) }));
+    assert.deepEqual(errors, [], "browser errors");
+    break smoke;
+  }
   if (floating) {
     const { sessionId } = (await prompt).postDataJSON().payload.args.request;
     const exported = await exportLog(sessionId);

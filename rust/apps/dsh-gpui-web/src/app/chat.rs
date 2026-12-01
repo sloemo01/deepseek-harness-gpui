@@ -651,6 +651,7 @@ pub(super) fn render_line(
     content_width: f32,
     column: f32,
     font_size: f32,
+    session: Option<&str>,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
@@ -1714,9 +1715,30 @@ pub(super) fn render_line(
                     let _ = &id;
                 }
             };
+            let hover_diff = |index, path: SharedString| {
+                let session = session.unwrap_or_default().to_owned();
+                let seq = *seq;
+                move |_: &mut Window, cx: &mut App| {
+                    cx.new(|cx| {
+                        super::panels::DiffHover::new(session.clone(), seq, index, path.clone(), row, cx)
+                    })
+                    .into()
+                }
+            };
             let header = div()
                 .id("changes-header")
                 .group("changes-header")
+                .when(single && session.is_some(), |header| {
+                    header.hoverable_tooltip(hover_diff(0, first.clone().into()))
+                })
+                .child(
+                    gpui::canvas(|bounds, _, _| bounds, |_, bounds, _, _| {
+                        crate::diagnostics::changes_card_bounds(bounds);
+                    })
+                    .absolute()
+                    .inset_0(),
+                )
+                .relative()
                 .cursor_pointer()
                 .bg(p.alias_card_fill)
                 .hover(move |style| style.bg(p.alias_card_fill_hover))
@@ -1797,6 +1819,9 @@ pub(super) fn render_line(
                 .children(files.iter().enumerate().take(shown).map(|(ix, file)| {
                     div()
                         .id(SharedString::from(format!("changes-row-{ix}")))
+                        .when(session.is_some(), |row| {
+                            row.hoverable_tooltip(hover_diff(ix, file.display.clone()))
+                        })
                         .cursor_pointer()
                         .hover(move |style| style.bg(hover))
                         .on_click(open_diff(String::new(), ix, file.display.clone()))

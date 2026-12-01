@@ -31,6 +31,7 @@ thread_local! {
     static FILE_ROWS: Cell<usize> = const { Cell::new(0) };
     static PREVIEW_BYTES: Cell<usize> = const { Cell::new(0) };
     static PRESENTED_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static CHANGES_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static FLOAT_MENU_ROW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static DOCK_DIVIDER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static DOCK_TAB_CENTERS: RefCell<[Vec<Option<[f32; 2]>>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) };
@@ -213,6 +214,10 @@ pub(crate) fn clear_dock_tab_bounds() {
     DOCK_TAB_WIDTHS.with_borrow_mut(|panes| panes.iter_mut().for_each(Vec::clear));
 }
 
+pub(crate) fn changes_card_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    CHANGES_CARD_BOUNDS.set(Some(bounds));
+}
+
 pub(crate) fn dock_tab_bounds(pane: usize, tab: usize, bounds: gpui::Bounds<gpui::Pixels>) {
     DOCK_TAB_WIDTHS.with_borrow_mut(|panes| {
         let tabs = &mut panes[pane];
@@ -338,6 +343,12 @@ pub(crate) fn report() -> String {
     )
     .expect("writing to a String cannot fail");
     json.pop();
+    write!(
+        json,
+        ",\"changesCardCenter\":{}",
+        serde_json::json!(center(CHANGES_CARD_BOUNDS.get()))
+    )
+    .expect("writing to a String cannot fail");
     write!(
         json,
         ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{}}}",
