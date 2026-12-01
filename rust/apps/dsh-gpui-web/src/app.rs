@@ -53,7 +53,6 @@ mod session_menu;
 mod sessions;
 mod settings;
 mod settings_host;
-mod settings_plugins;
 mod settings_remote;
 mod shell;
 mod shell_keys;
