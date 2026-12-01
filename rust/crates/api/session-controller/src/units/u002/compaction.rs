@@ -49,13 +49,90 @@ use dsh_prelude::tokio;
 
 use super::composer::{PreStepListener, PreStepNext, RequestErrorListener, RequestErrorNext};
 
-/// Compaction configuration supplied to the turn composition.
-#[derive(Clone, Default)]
+/// Compaction configuration published by the `compaction-basic` plugin as the
+/// `compaction` service and consumed by the turn composition.
+#[derive(Default)]
 pub struct CompactionSettings {
     /// Basic compaction policy.
     pub config: BasicCompactionConfig,
-    /// Tool-result pruning policy used before summarization.
-    pub prune: ToolResultPruneConfig,
+    /// Tool-result pruning policy; `None` while no pruner plugin is mounted.
+    pub prune: Mutex<Option<ToolResultPruneConfig>>,
+}
+
+impl CompactionSettings {
+    /// Settings with a validated configuration and no pruner.
+    pub fn new(config: BasicCompactionConfig) -> Self {
+        Self {
+            config,
+            prune: Mutex::new(None),
+        }
+    }
+
+    /// Record the pruner policy once the pruner plugin mounts.
+    pub fn set_prune(&self, prune: ToolResultPruneConfig) {
+        *self.prune.lock().expect("compaction prune poisoned") = Some(prune);
+    }
+
+    fn prune(&self) -> Option<ToolResultPruneConfig> {
+        *self.prune.lock().expect("compaction prune poisoned")
+    }
+}
+
+/// Resolves the compaction engine for one Agent at each hook call: the host
+/// profile's service first, otherwise the service mounted by the Agent's preset.
+pub struct CompactionHost {
+    agent: Arc<Agent>,
+    model: Arc<dyn ModelAdapter>,
+    fixed: Option<Arc<CompactionSettings>>,
+    presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+    cache: Mutex<Option<(Arc<CompactionSettings>, Option<ToolResultPruneConfig>, Arc<NativeCompaction>)>>,
+}
+
+impl CompactionHost {
+    /// Bind the resolver for one Agent.
+    pub fn new(
+        agent: Arc<Agent>,
+        model: Arc<dyn ModelAdapter>,
+        fixed: Option<Arc<CompactionSettings>>,
+        presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            agent,
+            model,
+            fixed,
+            presets,
+            cache: Mutex::new(None),
+        })
+    }
+
+    /// The engine for the currently mounted settings, or `None` when compaction is not mounted.
+    pub fn current(&self) -> Option<Arc<NativeCompaction>> {
+        let settings = self.fixed.clone().or_else(|| {
+            let presets = self.presets.as_ref()?;
+            let service = presets
+                .service_for_scope(self.agent.scope_key().id(), "compaction")
+                .ok()??;
+            service.downcast::<CompactionSettings>().ok()
+        })?;
+        let prune = settings.prune();
+        let mut cache = self.cache.lock().expect("compaction cache poisoned");
+        if let Some((cached, cached_prune, engine)) = cache.as_ref()
+            && Arc::ptr_eq(cached, &settings)
+            && *cached_prune == prune
+        {
+            return Some(engine.clone());
+        }
+        match NativeCompaction::new(self.agent.clone(), self.model.clone(), &settings.config, prune) {
+            Ok(engine) => {
+                *cache = Some((settings, prune, engine.clone()));
+                Some(engine)
+            }
+            Err(error) => {
+                warn(format!("invalid compaction configuration: {error}"));
+                None
+            }
+        }
+    }
 }
 
 /// Failure code the provider adapter reports for a canonical context overflow.
@@ -455,7 +532,7 @@ impl NativeCompaction {
         agent: Arc<Agent>,
         model: Arc<dyn ModelAdapter>,
         config: &BasicCompactionConfig,
-        prune: ToolResultPruneConfig,
+        prune: Option<ToolResultPruneConfig>,
     ) -> Result<Arc<Self>, String> {
         let signal = SignalSlot::default();
         let meter = Arc::new(AgentTokenMeter::default());
@@ -471,10 +548,12 @@ impl NativeCompaction {
         let mut engine =
             BasicCompactionEngine::new(config, meter.clone(), llm, model_info, None::<SummaryRoute>)
                 .map_err(|error| error.to_string())?;
-        engine.set_tool_result_pruner(Arc::new(NativePruner {
-            pruner: ToolResultPruner::new(prune)?,
-            meter,
-        }));
+        if let Some(prune) = prune {
+            engine.set_tool_result_pruner(Arc::new(NativePruner {
+                pruner: ToolResultPruner::new(prune)?,
+                meter,
+            }));
+        }
         Ok(Arc::new(Self {
             agent,
             engine,
@@ -520,7 +599,7 @@ impl NativeCompaction {
 }
 
 /// `agent/pre-step`: compact when replayed pressure crosses the threshold, then continue.
-pub struct CompactionPreStepListener(pub Arc<NativeCompaction>);
+pub struct CompactionPreStepListener(pub Arc<CompactionHost>);
 
 #[async_trait]
 impl PreStepListener for CompactionPreStepListener {
@@ -530,9 +609,11 @@ impl PreStepListener for CompactionPreStepListener {
         next: PreStepNext,
     ) -> Result<PreStepDecision, Failure> {
         if input.signal.cause().is_none()
-            && let Err(message) = self.0.run(CompactionTrigger::Pressure, &input.signal).await
+            && let Some(compaction) = self.0.current()
+            && compaction.auto()
+            && let Err(message) = compaction.run(CompactionTrigger::Pressure, &input.signal).await
         {
-            let mut warned = self.0.warned_targets.lock().expect("warned poisoned");
+            let mut warned = compaction.warned_targets.lock().expect("warned poisoned");
             if !message.contains("no context capacity") || warned.insert(message.clone()) {
                 warn(format!("step compaction failed: {message}; continuing the turn"));
             }
@@ -542,7 +623,7 @@ impl PreStepListener for CompactionPreStepListener {
 }
 
 /// `agent/request-error`: recover one provider-confirmed context overflow by compacting and retrying.
-pub struct CompactionRequestErrorListener(pub Arc<NativeCompaction>);
+pub struct CompactionRequestErrorListener(pub Arc<CompactionHost>);
 
 #[async_trait]
 impl RequestErrorListener for CompactionRequestErrorListener {
@@ -551,7 +632,10 @@ impl RequestErrorListener for CompactionRequestErrorListener {
         input: RequestErrorHookInput,
         next: RequestErrorNext,
     ) -> Result<Option<RequestErrorAction>, Failure> {
-        let this = &self.0;
+        let Some(this) = self.0.current().filter(|compaction| compaction.auto()) else {
+            return next.run().await;
+        };
+        let this = &this;
         if input.failure.code != CONTEXT_WINDOW_EXCEEDED_CODE || input.signal.cause().is_some() {
             return next.run().await;
         }
@@ -589,7 +673,7 @@ impl RequestErrorListener for CompactionRequestErrorListener {
         let outcome = this.run(CompactionTrigger::ContextOverflow, &input.signal).await;
         let progressed = FacadeGeneration::of(&this.agent) > generation_before;
         let cancelled = input.signal.cause().is_some();
-        let retry = |this: &NativeCompaction| {
+        let retry = |this: &Arc<NativeCompaction>| {
             let mut state = this.overflow.lock().expect("overflow poisoned");
             state.retries = retries + 1;
             state.marked_len = this.agent.events().len();

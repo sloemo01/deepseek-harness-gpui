@@ -2361,6 +2361,8 @@ dependencies = [
  "dsh-client-connection-trust",
  "dsh-client-modules",
  "dsh-client-remote-connection",
+ "dsh-compaction-compaction-basic",
+ "dsh-compaction-compaction-tool-result-pruner",
  "dsh-cordis",
  "dsh-core",
  "dsh-core-agent",
