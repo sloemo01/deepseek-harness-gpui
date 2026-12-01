@@ -26,6 +26,8 @@ thread_local! {
     static THEME_PREFERENCE: Cell<dsh_ui_prelude::ThemePreference> = const { Cell::new(dsh_ui_prelude::ThemePreference::System) };
     static FILE_ROWS: Cell<usize> = const { Cell::new(0) };
     static PREVIEW_BYTES: Cell<usize> = const { Cell::new(0) };
+    static PRESENTED_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static FLOAT_MENU_ROW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static PENDING_APPROVALS: Cell<usize> = const { Cell::new(0) };
     static TRIGGER_ROWS: Cell<usize> = const { Cell::new(0) };
@@ -145,16 +147,30 @@ pub(crate) fn init_logging() {
     }
 }
 
+pub(crate) fn presented_card_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    PRESENTED_CARD_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn float_menu_row_bounds(bounds: Option<gpui::Bounds<gpui::Pixels>>) {
+    FLOAT_MENU_ROW_BOUNDS.set(bounds);
+}
+
 /// JSON report of linear memory and renderer counters, in bytes.
 pub(crate) fn report() -> String {
     let stats = gpui::web::last_renderer_stats();
     let mut json = String::with_capacity(512);
+    let center = |bounds: Option<gpui::Bounds<gpui::Pixels>>| {
+        bounds.map(|bounds| {
+            let point = bounds.center();
+            [f32::from(point.x), f32::from(point.y)]
+        })
+    };
     write!(
         json,
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"turnUsageTokens\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"cards\":{{{}}}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"turnUsageTokens\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"presentedCardCenter\":{},\"floatMenuRowCenter\":{},\"cards\":{{{}}}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -186,6 +202,8 @@ pub(crate) fn report() -> String {
         TRANSCRIPT_SCROLL.with_borrow(|scroll| {
             scroll.as_ref().map_or(0, |scroll| f32::from(scroll.scroll_px_offset_for_scrollbar().y) as i32)
         }),
+        serde_json::json!(center(PRESENTED_CARD_BOUNDS.get())),
+        serde_json::json!(center(FLOAT_MENU_ROW_BOUNDS.get())),
         CARDS.with_borrow(|cards| {
             cards
                 .iter()
