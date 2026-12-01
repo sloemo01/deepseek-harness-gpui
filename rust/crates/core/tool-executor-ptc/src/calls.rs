@@ -64,6 +64,8 @@ struct State {
     calls: HashMap<String, Vec<Arc<Call>>>,
     resets: HashMap<String, Arc<Reset>>,
     owners: HashMap<String, PtcStateOwner>,
+    /// Sessions whose retained environment is already released on agent disposal.
+    disposal_release: std::collections::HashSet<String>,
 }
 
 /// Serializes recovery with complete calls, including their nested-tool cleanup.
@@ -95,6 +97,19 @@ impl PtcCalls {
             .entry(session_id.to_owned())
             .or_insert_with(PtcStateOwner::anonymous)
             .clone()
+    }
+
+    /// Whether the caller must register release of `session_id`'s retained
+    /// environment on agent disposal; true once per Session until [`Self::forget_owner`].
+    pub fn claim_disposal_release(&self, session_id: &str) -> bool {
+        self.state().disposal_release.insert(session_id.to_owned())
+    }
+
+    /// Drop the retained-environment identity of `session_id` after its release.
+    pub fn forget_owner(&self, session_id: &str) {
+        let mut state = self.state();
+        state.owners.remove(session_id);
+        state.disposal_release.remove(session_id);
     }
 
     /// Abort every call of `session_id` that started under a mode other than `mode`.

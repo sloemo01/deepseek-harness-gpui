@@ -353,7 +353,13 @@ struct AgentInner {
     inbox_observers: Mutex<Vec<Box<dyn Fn(InboxNotification) + Send + Sync>>>,
     idle_watch: watch::Sender<bool>,
     disposed: Mutex<bool>,
+    dispose_effects: Mutex<Vec<DisposeEffect>>,
 }
+
+/// Cleanup that runs once when the agent is disposed.
+type DisposeEffect = Box<
+    dyn FnOnce() -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> + Send,
+>;
 
 struct PhaseState {
     phase: Phase,
@@ -440,6 +446,7 @@ impl Agent {
                 inbox_observers: Mutex::new(Vec::new()),
                 idle_watch,
                 disposed: Mutex::new(false),
+                dispose_effects: Mutex::new(Vec::new()),
             }),
         }))
     }
@@ -1194,6 +1201,44 @@ impl Agent {
         }
     }
 
+    /// Register cleanup for agent disposal, the counterpart of the oracle's
+    /// `agent.ctx.effect`. The cleanup runs on the current Tokio runtime after
+    /// `dispose` aborts active work; it runs at once when the agent is already
+    /// disposed. Returns `false` and drops the cleanup when no runtime is
+    /// available to run it.
+    pub fn effect<F, Fut>(&self, cleanup: F) -> bool
+    where
+        F: FnOnce() -> Fut + Send + 'static,
+        Fut: std::future::Future<Output = ()> + Send + 'static,
+    {
+        let effect: DisposeEffect = Box::new(move || Box::pin(cleanup()));
+        if !self.is_disposed() {
+            let mut effects = self
+                .inner
+                .dispose_effects
+                .lock()
+                .expect("agent dispose effects poisoned");
+            // Re-check under the lock: `dispose` drains while holding it.
+            if !*self.inner.disposed.lock().expect("agent disposal lock poisoned") {
+                effects.push(effect);
+                return true;
+            }
+            drop(effects);
+            return Self::spawn_effect(effect);
+        }
+        Self::spawn_effect(effect)
+    }
+
+    fn spawn_effect(effect: DisposeEffect) -> bool {
+        match dsh_prelude::tokio::runtime::Handle::try_current() {
+            Ok(handle) => {
+                handle.spawn(effect());
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
     /// Dispose the agent's scope: abort active work with the `disposed`
     /// cause, mark the scope inactive, and leave the durable log untouched.
     /// Idempotent; registry removal is the registry's own concern.
@@ -1211,6 +1256,17 @@ impl Agent {
         }
         let _ = self.cancel(CancelCause::Disposed, false);
         self.inner.idle_watch.send_replace(true);
+        let effects = std::mem::take(
+            &mut *self
+                .inner
+                .dispose_effects
+                .lock()
+                .expect("agent dispose effects poisoned"),
+        );
+        // Newest first, like Cordis effect unwinding.
+        for effect in effects.into_iter().rev() {
+            Self::spawn_effect(effect);
+        }
     }
 }
 
@@ -1751,6 +1807,37 @@ mod tests {
         let err = agent.assert_active().unwrap_err();
         assert_eq!(err, AgentError::InactiveContext);
         assert_eq!(err.to_string(), "inactive context");
+    }
+
+    #[tokio::test]
+    async fn disposal_runs_registered_effects_newest_first_and_late_effects_run_at_once() {
+        let agent = compose("s-effects");
+        let order = Arc::new(Mutex::new(Vec::new()));
+        for label in ["first", "second"] {
+            let order = order.clone();
+            assert!(agent.effect(move || async move { order.lock().unwrap().push(label) }));
+        }
+        assert!(order.lock().unwrap().is_empty(), "effects wait for disposal");
+        agent.dispose();
+        agent.dispose();
+        let late = order.clone();
+        assert!(agent.effect(move || async move { late.lock().unwrap().push("late") }));
+        for _ in 0..200 {
+            if order.lock().unwrap().len() == 3 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        let seen = order.lock().unwrap().clone();
+        assert_eq!(seen.len(), 3);
+        assert!(seen.contains(&"first") && seen.contains(&"second") && seen.contains(&"late"));
+    }
+
+    #[test]
+    fn effects_without_a_runtime_report_failure() {
+        let agent = compose("s-effects-none");
+        agent.dispose();
+        assert!(!agent.effect(|| async {}));
     }
 
     #[test]
