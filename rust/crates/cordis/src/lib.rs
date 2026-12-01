@@ -89,12 +89,38 @@ impl Cancellation {
 }
 
 type Services = Mutex<HashMap<Cow<'static, str>, Arc<dyn Any + Send + Sync>>>;
+
+type ServiceObserver = Arc<dyn Fn(Arc<dyn Any + Send + Sync>) + Send + Sync>;
+
+/// Observers notified when a service key is provided after they subscribed.
+#[derive(Default)]
+struct Observers {
+    next_id: AtomicU64,
+    entries: Mutex<Vec<(u64, String, ServiceObserver)>>,
+}
+
+impl Observers {
+    fn notify(&self, key: &str, value: &Arc<dyn Any + Send + Sync>) {
+        let matching: Vec<ServiceObserver> = self
+            .entries
+            .lock()
+            .expect("observers poisoned")
+            .iter()
+            .filter(|(_, observed, _)| observed == key)
+            .map(|(_, _, observer)| observer.clone())
+            .collect();
+        for observer in matching {
+            observer(value.clone());
+        }
+    }
+}
 type OwnedEffects = Arc<Mutex<Option<EffectBag>>>;
 
 /// A plugin's shared service view and its privately owned effects.
 #[derive(Clone)]
 pub struct Context {
     services: Arc<Services>,
+    observers: Arc<Observers>,
     effects: OwnedEffects,
     cancellation: Cancellation,
     scope: u64,
@@ -135,6 +161,7 @@ impl Context {
     pub fn child_runtime(&self) -> Runtime {
         Runtime {
             services: self.services.clone(),
+            observers: self.observers.clone(),
             activations: Vec::new(),
             next_scope: self.next_scope.clone(),
         }
@@ -213,6 +240,8 @@ impl Context {
         key: Cow<'static, str>,
         value: Arc<dyn Any + Send + Sync>,
     ) -> Result<(), ContextError> {
+        let observed_key = key.clone();
+        let observed_value = value.clone();
         self.install(|effects| {
             let mut services = self.services.lock().expect("services poisoned");
             if services.contains_key(key.as_ref()) {
@@ -228,7 +257,50 @@ impl Context {
                 drop(removed);
             });
             Ok(())
-        })
+        })?;
+        self.observers.notify(observed_key.as_ref(), &observed_value);
+        Ok(())
+    }
+
+    /// Observe a service by key: `observer` runs now if the service is already
+    /// provided and again each time it is provided later in this runtime realm.
+    /// The subscription ends with this activation. The observer runs on the
+    /// providing activation's thread and must not touch the provider's context;
+    /// ownership of anything it registers stays with the observer's owner.
+    pub fn on_service<T: Any + Send + Sync>(
+        &self,
+        key: &'static str,
+        observer: impl Fn(Arc<T>) + Send + Sync + 'static,
+    ) -> Result<(), ContextError> {
+        let observer: ServiceObserver = Arc::new(move |value| {
+            if let Ok(typed) = value.downcast::<T>() {
+                observer(typed);
+            }
+        });
+        let id = self.observers.next_id.fetch_add(1, Ordering::Relaxed);
+        self.observers
+            .entries
+            .lock()
+            .expect("observers poisoned")
+            .push((id, key.to_owned(), observer.clone()));
+        let observers = self.observers.clone();
+        self.effect(move || async move {
+            observers
+                .entries
+                .lock()
+                .expect("observers poisoned")
+                .retain(|(entry, _, _)| *entry != id);
+        })?;
+        let current = self
+            .services
+            .lock()
+            .expect("services poisoned")
+            .get(key)
+            .cloned();
+        if let Some(current) = current {
+            observer(current);
+        }
+        Ok(())
     }
 
     /// Register a cleanup immediately, before any fallible or async work follows.
@@ -275,22 +347,8 @@ impl Context {
         key: Cow<'static, str>,
         value: Arc<T>,
     ) -> Result<(), ContextError> {
-        self.install(|effects| {
-            let mut services = self.services.lock().expect("services poisoned");
-            if services.contains_key(key.as_ref()) {
-                return Err(ContextError::ServiceOccupied(key));
-            }
-            services.insert(key.clone(), value);
-            let services = self.services.clone();
-            effects.push(move || async move {
-                let removed = services
-                    .lock()
-                    .expect("services poisoned")
-                    .remove(key.as_ref());
-                drop(removed);
-            });
-            Ok(())
-        })
+        let value: Arc<dyn Any + Send + Sync> = value;
+        self.provide_erased(key, value)
     }
 }
 
@@ -324,6 +382,7 @@ impl Activation {
 /// disposers can still read the provider services.
 pub struct Runtime {
     services: Arc<Services>,
+    observers: Arc<Observers>,
     activations: Vec<Activation>,
     next_scope: Arc<AtomicU64>,
 }
@@ -332,6 +391,7 @@ impl Default for Runtime {
     fn default() -> Self {
         Self {
             services: Arc::new(Mutex::new(HashMap::new())),
+            observers: Arc::new(Observers::default()),
             activations: Vec::new(),
             // Zero is reserved for the host/root fiber in the TypeScript runtime.
             next_scope: Arc::new(AtomicU64::new(1)),
@@ -396,6 +456,7 @@ impl Runtime {
         let scope = self.next_scope.fetch_add(1, Ordering::Relaxed);
         let ctx = Context {
             services: self.services.clone(),
+            observers: self.observers.clone(),
             effects: effects.clone(),
             cancellation: Cancellation(cancellation),
             scope,
@@ -543,5 +604,41 @@ mod tests {
             .unwrap();
         runtime.shutdown().await;
         assert_eq!(*log.lock().unwrap(), ["last", "first", "last", "first"]);
+    }
+
+    struct Observer {
+        seen: Arc<Mutex<Vec<u32>>>,
+    }
+
+    #[async_trait]
+    impl Plugin for Observer {
+        fn name(&self) -> &'static str {
+            "observer"
+        }
+        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+            let seen = self.seen.clone();
+            ctx.on_service::<u32>("data", move |value| seen.lock().unwrap().push(*value))?;
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn on_service_sees_early_and_late_providers_and_stops_at_disposal() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let mut early = Runtime::new();
+        early.mount(&Provider).await.unwrap();
+        early.mount(&Observer { seen: seen.clone() }).await.unwrap();
+        assert_eq!(*seen.lock().unwrap(), [7]);
+        early.shutdown().await;
+
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let mut late = Runtime::new();
+        late.mount(&Observer { seen: seen.clone() }).await.unwrap();
+        assert!(seen.lock().unwrap().is_empty());
+        late.mount(&Provider).await.unwrap();
+        assert_eq!(*seen.lock().unwrap(), [7]);
+        let observers = late.observers.clone();
+        late.shutdown().await;
+        assert!(observers.entries.lock().unwrap().is_empty());
     }
 }
