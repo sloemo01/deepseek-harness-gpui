@@ -10,7 +10,7 @@ use gpui::{
 
 
 use dsh_client_ui_primitives::units::u131b::controls::{
-    StateDotAppearance, StateDotState, state_dot,
+    ongoing_spinner,
 };
 
 use super::Hero;
@@ -131,14 +131,7 @@ impl Hero {
             Link::Connecting => (
                 p.alias_state_warn_tertiary,
                 p.alias_state_warn_label,
-                state_dot(
-                    StateDotState::Ongoing,
-                    Some(14.0),
-                    StateDotAppearance::Dot,
-                    false,
-                    "connection-dot",
-                    cx,
-                ),
+                ongoing_spinner(14.0, p.alias_state_warn_label.into(), "connection-dot"),
                 cx.t("settings", "connection.connecting"),
                 "connection-restart",
             ),
