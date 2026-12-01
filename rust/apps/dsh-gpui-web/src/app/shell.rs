@@ -8,8 +8,8 @@ use dsh_ui_prelude::{
     metrics::{motion, radius, sidebar as sb},
 };
 use gpui::{
-    Animation, AnimationExt, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled,
-    Window, div, ease_in_out, prelude::*, px,
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    prelude::*, px,
 };
 
 use super::Hero;
@@ -22,10 +22,39 @@ pub(super) const RAIL_WIDTH: f32 = sb::RAIL_BUTTON + 2.0 * sb::RAIL_PADDING_X;
 const NAV_MARGIN_TOP: f32 = 18.0;
 /// Oracle gap between the last navigation row and the Workspaces header.
 const WORKSPACES_MARGIN_TOP: f32 = 10.0;
+const RAIL_SETTLE_MS: f32 = 150.0;
+const RAIL_ENTER_OFFSET: f32 = 49.0;
+
+pub(super) struct SidebarSlide {
+    started: f64,
+    from: f32,
+}
+
+impl SidebarSlide {
+    fn elapsed(&self, now: f64) -> f32 {
+        (now - self.started).max(0.0) as f32
+    }
+
+    fn width(&self, now: f64, target: f32) -> f32 {
+        let progress = self.elapsed(now) / motion::SLOW.as_millis() as f32;
+        self.from + (target - self.from) * motion::ease_in_out(progress)
+    }
+}
 
 impl Hero {
     /// Current sidebar width that the main column must leave free.
     pub(super) fn sidebar_width(&self) -> f32 {
+        self.sidebar_width_at(js_sys::Date::now())
+    }
+
+    fn sidebar_width_at(&self, now: f64) -> f32 {
+        let target = self.sidebar_target_width();
+        self.sidebar_slide
+            .as_ref()
+            .map_or(target, |slide| slide.width(now, target))
+    }
+
+    fn sidebar_target_width(&self) -> f32 {
         if self.sessions.open {
             SIDEBAR_WIDTH
         } else {
@@ -34,8 +63,11 @@ impl Hero {
     }
 
     pub(super) fn toggle_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let now = js_sys::Date::now();
+        let from = self.sidebar_width_at(now);
         self.sessions.open = !self.sessions.open;
-        self.sidebar_generation += 1;
+        self.sidebar_slide =
+            (!super::motion::reduced()).then_some(SidebarSlide { started: now, from });
         if self.sessions.open {
             self.refresh_sessions(window, cx);
         }
@@ -56,48 +88,69 @@ impl Hero {
         cx.notify();
     }
 
-    pub(super) fn left_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = cx.theme().palette;
-        let wide = self.sessions.open;
-        let (from, to) = if wide {
-            (RAIL_WIDTH, SIDEBAR_WIDTH)
+    pub(super) fn left_sidebar(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let now = js_sys::Date::now();
+        let was_sliding = self.sidebar_slide.is_some();
+        if let Some(slide) = &self.sidebar_slide {
+            if super::motion::reduced() || slide.elapsed(now) >= motion::SLOW.as_millis() as f32 {
+                self.sidebar_slide = None;
+            } else {
+                window.request_animation_frame();
+            }
+        }
+        let width = self.sidebar_width_at(now);
+        super::set_sidebar_width(width);
+        if was_sliding {
+            self.sync_composer(window, cx);
+        }
+        let elapsed = self.sidebar_slide.as_ref().map(|slide| slide.elapsed(now));
+        let (wide, opacity) = if self.sessions.open {
+            let opacity = elapsed.map_or(1.0, |ms| {
+                motion::ease_in_out(ms / motion::STANDARD.as_millis() as f32)
+            });
+            (true, opacity)
+        } else if let Some(ms) = elapsed {
+            if ms < RAIL_SETTLE_MS {
+                (true, 1.0 - motion::ease_in_out(ms / RAIL_SETTLE_MS))
+            } else {
+                (
+                    false,
+                    motion::ease_in_out((ms - RAIL_SETTLE_MS) / RAIL_SETTLE_MS),
+                )
+            }
         } else {
-            (SIDEBAR_WIDTH, RAIL_WIDTH)
+            (false, 1.0)
         };
-        let animate = self.sidebar_generation > 0 && !super::motion::reduced();
+        crate::diagnostics::set_sidebar_slide(width, wide, opacity);
+        let p = cx.theme().palette;
         let content = if wide {
             self.wide_sidebar(cx).into_any_element()
         } else {
-            self.rail(cx).into_any_element()
+            self.rail(RAIL_ENTER_OFFSET * (1.0 - opacity), cx)
+                .into_any_element()
         };
-        let column = div()
-            .id(SharedString::from(format!(
-                "sidebar-{}",
-                self.sidebar_generation
-            )))
+        div()
+            .id("left-sidebar")
             .relative()
             .flex()
             .flex_col()
             .flex_none()
             .h_full()
-            .w(px(to))
+            .w(px(width))
             .overflow_hidden()
             .bg(p.specific_sidebar_fill)
             .border_r(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l1)
             .font_family(cx.theme().typography.text_family.clone())
-            .child(content);
-        if animate {
-            column
-                .with_animation(
-                    "sidebar-width",
-                    Animation::new(motion::STANDARD).with_easing(ease_in_out),
-                    move |column, delta| column.w(px(from + (to - from) * delta)),
-                )
-                .into_any_element()
-        } else {
-            column.into_any_element()
-        }
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(if wide { SIDEBAR_WIDTH } else { RAIL_WIDTH }))
+                    .h_full()
+                    .opacity(opacity)
+                    .child(content),
+            )
+            .into_any_element()
     }
 
     fn wide_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -170,7 +223,7 @@ impl Hero {
             .child(self.sidebar_footer(cx))
     }
 
-    fn rail(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn rail(&self, offset: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         div()
             .flex()
@@ -186,6 +239,7 @@ impl Hero {
                     .id("sidebar-toggle")
                     .group("rail-toggle")
                     .relative()
+                    .left(px(offset))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -210,6 +264,8 @@ impl Hero {
             .child(
                 div()
                     .id("new-session-rail")
+                    .relative()
+                    .left(px(offset))
                     .flex()
                     .items_center()
                     .justify_center()
