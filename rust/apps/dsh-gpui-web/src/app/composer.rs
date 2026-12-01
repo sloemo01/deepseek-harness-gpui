@@ -537,13 +537,49 @@ impl Hero {
         cx.notify();
     }
 
-    fn send_prompt(&mut self, window: &Window, cx: &mut Context<Self>) {
+    fn send_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
         let Some(text) = self.turn.queued.take() else {
             return;
         };
+        if self.needs_command_catalog(&session_id, &text) {
+            let generation = self.turn.submission_generation;
+            self.turn.sending = true;
+            cx.spawn_in(window, async move |owner, cx| {
+                let command = Self::resolve_uncached_command(&session_id, &text).await;
+                let _ = owner.update_in(cx, |hero, window, cx| {
+                    if hero.turn.submission_generation != generation || !hero.turn.sending {
+                        return;
+                    }
+                    hero.turn.sending = false;
+                    match command {
+                        Ok(Some(line)) => {
+                            hero.execute_command(session_id, line, window, cx);
+                            hero.sync_composer(window, cx);
+                        }
+                        Ok(None) => hero.send_prompt_text(session_id, text, window, cx),
+                        Err(error) => hero.turn_failed(error, window, cx),
+                    }
+                });
+            })
+            .detach();
+        } else if let Some(line) = self.command_line(&text) {
+            self.execute_command(session_id, line, window, cx);
+            self.sync_composer(window, cx);
+        } else {
+            self.send_prompt_text(session_id, text, window, cx);
+        }
+    }
+
+    fn send_prompt_text(
+        &mut self,
+        session_id: String,
+        text: String,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let generation = self.turn.submission_generation;
         self.turn.sending = true;
         self.turn.wait_for_end = true;
