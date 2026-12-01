@@ -666,14 +666,17 @@ pub fn markdown_block(
     let content_size = cx.theme().typography.content_font_size;
     match &node.kind {
         MdKind::Paragraph => {
-            let (text, images) =
-                markdown_inline_element(&node.children, &context.delegate.clone(), context, cx);
+            let mut inline = inline_markdown(&node.children, &p, context);
+            let images = std::mem::take(&mut inline.images);
             let font = base_font(content_size);
             let mut block = div()
-                .my(px(16.0))
                 .text_size(px(font.size))
-                .line_height(px(font.line_height))
-                .child(text);
+                .line_height(px(font.line_height));
+            if !inline.text.trim().is_empty() || images.is_empty() {
+                block = block
+                    .my(px(16.0))
+                    .child(styled_inline(inline, context.delegate.clone(), cx));
+            }
             for image in images {
                 block = block.child(markdown_image(&image.destination, &image.alt, context, cx));
             }

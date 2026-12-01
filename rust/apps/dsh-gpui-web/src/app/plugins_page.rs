@@ -1601,7 +1601,12 @@ impl PluginManagerSurface {
         self.document = None;
     }
 
-    fn render_bundle_document(&mut self, slots: &mut SlotContent, cx: &mut Context<Self>) {
+    fn render_bundle_document(
+        &mut self,
+        slots: &mut SlotContent,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let key = match &self.navigation.view {
             View::Package { name, .. } => self.manager.snapshot().packages.iter()
                 .find(|pkg| pkg.name == *name && pkg.availability != Availability::Missing)
@@ -1624,7 +1629,10 @@ impl PluginManagerSurface {
             }
         }
         if let (Some(key), Some(document)) = (key, &self.document) {
-            slots.bundle_documents.insert(key.name, vec![document.render(self.locale, cx)]);
+            slots.bundle_documents.insert(
+                key.name,
+                vec![document.render(self.locale, window.viewport_size().height.into(), cx)],
+            );
         }
     }
 
@@ -2279,7 +2287,7 @@ impl Render for PluginManagerSurface {
         self.ensure_inputs(cx);
         self.ensure_settings_inputs(cx);
         let mut slots = self.render_config_slots(window, cx);
-        self.render_bundle_document(&mut slots, cx);
+        self.render_bundle_document(&mut slots, window, cx);
         let input = PageInput {
             snapshot: self.manager.snapshot(),
             navigation: &self.navigation,
