@@ -135,6 +135,17 @@ fn ordered_dependencies(profile_dir: &Path) -> Result<Vec<(String, String)>, Str
         .unwrap_or_default())
 }
 
+fn installation_dependency_names(anchor: &Path) -> Result<Vec<String>, String> {
+    let installation: Value =
+        serde_json::from_str(&fs::read_to_string(anchor).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    Ok(installation
+        .get("dependencies")
+        .and_then(Value::as_object)
+        .map(|deps| deps.keys().cloned().collect())
+        .unwrap_or_default())
+}
+
 fn leaf_rows(rows: &[Value]) -> Vec<Value> {
     let mut out = Vec::new();
     fn visit(row: &Value, out: &mut Vec<Value>) {
@@ -662,15 +673,7 @@ impl PluginManager {
         let selected = manifest.bundles();
         let recorded = ordered_dependencies(&self.config.profile_dir)?;
         let recorded_specs: BTreeMap<String, String> = recorded.iter().cloned().collect();
-        let installation: Value = serde_json::from_str(
-            &fs::read_to_string(&self.config.install_anchor).map_err(|e| e.to_string())?,
-        )
-        .map_err(|e| e.to_string())?;
-        let installation_dependencies: Vec<String> = installation
-            .get("dependencies")
-            .and_then(Value::as_object)
-            .map(|deps| deps.keys().cloned().collect())
-            .unwrap_or_default();
+        let installation_dependencies = installation_dependency_names(&self.config.install_anchor)?;
         let installation_names: BTreeSet<&str> = installation_dependencies
             .iter()
             .map(String::as_str)
@@ -2075,17 +2078,64 @@ impl PluginManager {
     }
 
     fn local_detail_dir(&self, name: &str) -> Result<Option<PathBuf>, String> {
-        let bundle = self.list_bundles()?.into_iter().find(|bundle| bundle.name == name)
-            .ok_or_else(|| format!("No such bundle: {name}"))?;
-        if bundle.availability == BundleAvailability::Missing {
+        let unknown = || format!("No such bundle: {name}");
+        let profile = &self.config.profile_dir;
+        let anchor = &self.config.install_anchor;
+        let selected = read_profile_manifest("dsh", profile)?
+            .bundles()
+            .iter()
+            .any(|entry| entry == name);
+        let installed = ordered_dependencies(profile)?
+            .iter()
+            .any(|(entry, _)| entry == name);
+        let shipped = installation_dependency_names(anchor)?
+            .iter()
+            .any(|entry| entry == name);
+        let offered = self
+            .config
+            .official_catalog
+            .iter()
+            .any(|entry| entry.package_name == name);
+        if !(selected || installed || shipped || offered) {
+            return Err(unknown());
+        }
+        if offered && !installed && !shipped {
             return Ok(None);
         }
-        resolve_bundle_dir(
-            "dsh",
-            name,
-            &self.config.install_anchor,
-            &self.config.profile_dir,
-        ).map(Some)
+        let Some((dir, manifest)) = resolve_bundle_dir("dsh", name, anchor, profile)
+            .ok()
+            .and_then(|dir| {
+                read_profile_manifest("dsh", &dir)
+                    .ok()
+                    .map(|manifest| (dir, manifest))
+            })
+        else {
+            return if selected || offered {
+                Ok(None)
+            } else {
+                Err(unknown())
+            };
+        };
+        if !selected && !offered {
+            if manifest
+                .bundle()
+                .and_then(|bundle| bundle.get("patch"))
+                .is_none()
+            {
+                return Err(unknown());
+            }
+            if !installed && !self.config.optional_bundles.contains(name) {
+                let compatibility = evaluate_plugin_compatibility(
+                    &serde_json::to_value(&manifest).unwrap_or(Value::Null),
+                    &read_profile_version_exemptions(profile),
+                    &self.config.runtime_version,
+                );
+                if !compatibility.is_ok_and(|issue| issue.is_none_or(|issue| issue.exempted)) {
+                    return Err(unknown());
+                }
+            }
+        }
+        Ok(Some(dir))
     }
 
     pub fn read_bundle_detail(&self, name: &str, language: &str) -> Result<BundleDetail, String> {
@@ -2886,6 +2936,13 @@ mod tests {
 
     #[test]
     fn bundle_detail_uses_locale_document_and_relative_image() {
+        struct NoInventory;
+        impl PluginInventoryFacade for NoInventory {
+            fn plugin_inventory(&self) -> Vec<PluginInfo> {
+                panic!("a detail read must not project live plugin rows");
+            }
+        }
+
         let (root, config) = fixture();
         let name = "documented";
         write_bundle(&root, name);
@@ -2896,7 +2953,7 @@ mod tests {
         fs::write(package.join("locale/en.json"), r#"{"meta":{"detail":"docs/DETAIL.md"}}"#).unwrap();
         fs::write(package.join("docs/DETAIL.md"), "![Preview](preview.svg)").unwrap();
         fs::write(package.join("docs/preview.svg"), "<svg/>").unwrap();
-        let manager = PluginManager::new(config);
+        let manager = PluginManager::new(config).with_inventory_facade(Arc::new(NoInventory));
         assert_eq!(manager.read_bundle_detail(name, "en-US").unwrap(), BundleDetail::Found {
             origin: BundleDetailOrigin::Locale,
             path: "docs/DETAIL.md".into(),
@@ -2906,6 +2963,29 @@ mod tests {
         assert_eq!(image.media_type, "image/svg+xml");
         assert_eq!(image.body, b"<svg/>");
         assert!(manager.read_bundle_detail_image(name, "docs/DETAIL.md", "../../preview.svg").unwrap().is_none());
+    }
+
+    #[test]
+    fn bundle_detail_only_reads_packages_listed_as_locally_available() {
+        let (root, mut config) = fixture();
+        let anchor = &config.install_anchor;
+        fs::write(anchor, r#"{"dependencies":{"shipped":"1","plain":"1"}}"#).unwrap();
+        write_bundle(&root, "shipped");
+        write_bundle(&root, "unlisted");
+        write_bundle(&root, "offered");
+        config.official_catalog.push(OfficialCatalogEntry {
+            package_name: "offered".into(),
+            meta: None,
+            platforms: None,
+        });
+        let plain = root.path().join("node_modules/plain");
+        fs::create_dir(&plain).unwrap();
+        fs::write(plain.join("package.json"), r#"{"name":"plain"}"#).unwrap();
+        let manager = PluginManager::new(config);
+        assert!(manager.local_detail_dir("shipped").unwrap().is_some());
+        assert!(manager.local_detail_dir("offered").unwrap().is_none());
+        assert!(manager.local_detail_dir("plain").is_err());
+        assert!(manager.local_detail_dir("unlisted").is_err());
     }
 
     #[test]
