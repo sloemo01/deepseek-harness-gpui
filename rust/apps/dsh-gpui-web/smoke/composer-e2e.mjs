@@ -104,14 +104,21 @@ async function stop(child) {
 
 try {
   const question = args.question === "true";
+  const todos = args.todos === "true" ? [
+    { content: "Read the code", status: "in_progress" },
+    { content: "Check the tests", status: "pending" },
+    { content: "Write the report", status: "completed" },
+  ] : null;
+  assert.ok(!(question && todos), "--question and --todos use separate model fixtures");
   const mock = launch(args.mock ?? "target/debug/dsh-gpui-web-llm-mock", [
-    "--port", "0", "--sequence", question ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
+    "--port", "0", "--sequence", question || todos ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
     ...(question ? [
       "--tool-name", "ask_user_question",
       "--tool-arguments", JSON.stringify({ questions: [{
         id: "color", question: "Which color do you prefer?", options: [{ label: "Blue" }, { label: "Green" }],
       }] }),
     ] : []),
+    ...(todos ? ["--tool-name", "todo_write", "--tool-arguments", JSON.stringify({ todos })] : []),
     "--api-key", key, "--chunk-size", "96", "--chunk-delay-ms", "35",
     "--success-text", successText,
   ]);
@@ -276,6 +283,15 @@ try {
     const { assistantBytes, completedTurns, draftBytes } = JSON.parse(window.dshGpui.report());
     return assistantBytes === expected && completedTurns === 1 && draftBytes === 0;
   }, Buffer.byteLength(successText));
+  if (todos) {
+    await waitFor((count) => JSON.parse(window.dshGpui.report()).cards.todoRows === count, todos.length);
+    const { sessionId } = (await prompt).postDataJSON().payload.args.request;
+    const exported = await exportLog(sessionId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    const write = exported.result.value.events.find((event) => event.type === "todo/write");
+    assert.deepEqual(write?.data.todos, todos);
+    await shot("todos");
+  }
   if (question) {
     const { sessionId } = (await prompt).postDataJSON().payload.args.request;
     const exported = await exportLog(sessionId);
