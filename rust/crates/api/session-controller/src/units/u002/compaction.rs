@@ -19,7 +19,8 @@ use std::sync::{Arc, Mutex};
 
 use dsh_compaction_compaction_basic::units::u032a::{
     BasicCompactionConfig, BasicCompactionEngine, CancellationToken as CompactToken,
-    CompactionTrigger, EpochHeader as CompactHeader,
+    CompactionError, CompactionTransactionResult, CompactionTrigger, EpochHeader as CompactHeader,
+    ManualCompactionError, ManualCompactionErrorCode,
     FinishReason as CompactFinish, GenerateOptions, HarnessError, LlmStreamProvider,
     Message as CompactMessage, ModelContextInfo, ModelInfoProvider, Session as FacadeSession,
     SessionEvent as FacadeEvent, StreamChunk as CompactChunk, SummaryRoute, SurfaceOp,
@@ -57,6 +58,8 @@ pub struct CompactionSettings {
     pub config: BasicCompactionConfig,
     /// Tool-result pruning policy; `None` while no pruner plugin is mounted.
     pub prune: Mutex<Option<ToolResultPruneConfig>>,
+    /// Per-agent resolvers that have bound these settings, for manual `/compact`.
+    hosts: Mutex<Vec<std::sync::Weak<CompactionHost>>>,
 }
 
 impl CompactionSettings {
@@ -65,7 +68,31 @@ impl CompactionSettings {
         Self {
             config,
             prune: Mutex::new(None),
+            hosts: Mutex::new(Vec::new()),
         }
+    }
+
+    fn register_host(&self, host: &Arc<CompactionHost>) {
+        let mut hosts = self.hosts.lock().expect("compaction hosts poisoned");
+        hosts.retain(|existing| existing.strong_count() > 0);
+        if !hosts.iter().any(|existing| std::ptr::eq(existing.as_ptr(), Arc::as_ptr(host))) {
+            hosts.push(Arc::downgrade(host));
+        }
+    }
+
+    /// The engine bound to the Agent with session id `agent_id`, once the agent has resolved these settings.
+    pub fn engine_for_agent(&self, agent_id: &str) -> Option<Arc<NativeCompaction>> {
+        let hosts: Vec<_> = self
+            .hosts
+            .lock()
+            .expect("compaction hosts poisoned")
+            .iter()
+            .filter_map(std::sync::Weak::upgrade)
+            .collect();
+        hosts
+            .into_iter()
+            .find(|host| host.agent.id().as_str() == agent_id)
+            .and_then(|host| host.current())
     }
 
     /// Record the pruner policy once the pruner plugin mounts.
@@ -106,7 +133,7 @@ impl CompactionHost {
     }
 
     /// The engine for the currently mounted settings, or `None` when compaction is not mounted.
-    pub fn current(&self) -> Option<Arc<NativeCompaction>> {
+    pub fn current(self: &Arc<Self>) -> Option<Arc<NativeCompaction>> {
         let settings = self.fixed.clone().or_else(|| {
             let presets = self.presets.as_ref()?;
             let service = presets
@@ -114,6 +141,7 @@ impl CompactionHost {
                 .ok()??;
             service.downcast::<CompactionSettings>().ok()
         })?;
+        settings.register_host(self);
         let prune = settings.prune();
         let mut cache = self.cache.lock().expect("compaction cache poisoned");
         if let Some((cached, cached_prune, engine)) = cache.as_ref()
@@ -595,6 +623,67 @@ impl NativeCompaction {
             return Err(format!("durable session write failed: {error}"));
         }
         result.map(|result| result.is_some()).map_err(|error| error.to_string())
+    }
+}
+
+/// Why a manual compaction did not complete.
+#[derive(Debug)]
+pub enum ManualFailure {
+    /// An expected, human-presentable failure.
+    Expected(ManualCompactionError),
+    /// Any other failure; the command surfaces it as an unexpected error.
+    Unexpected(String),
+}
+
+impl NativeCompaction {
+    /// Force one useful idle-session compaction (the `/compact` command).
+    /// `cancel` is the command request's signal.
+    pub async fn compact_now(
+        self: &Arc<Self>,
+        command_id: String,
+        cancel: tokio_util::sync::CancellationToken,
+    ) -> Result<Option<CompactionTransactionResult>, ManualFailure> {
+        let this = self.clone();
+        let outcome = self
+            .agent
+            .run_maintenance(move |agent_signal| async move {
+                this.signal.set(agent_signal.clone());
+                let session = DurableSessionBridge::open(&this.agent);
+                let (token, watcher) = Self::token(&agent_signal);
+                let external = {
+                    let token = token.clone();
+                    tokio::spawn(async move {
+                        cancel.cancelled().await;
+                        token.cancel();
+                    })
+                };
+                let result = this
+                    .engine
+                    .compact_now(
+                        &session,
+                        token,
+                        Some(command_id),
+                        None::<fn() -> std::future::Ready<Result<(), HarnessError>>>,
+                    )
+                    .await;
+                watcher.abort();
+                external.abort();
+                (result, session.take_sink_error())
+            })
+            .await;
+        match outcome {
+            Err(error) => Err(ManualFailure::Expected(ManualCompactionError::new(
+                ManualCompactionErrorCode::Busy,
+                format!("manual compaction requires an idle agent with no waking queued work: {error}"),
+            ))),
+            Ok((_, Some(error))) => Err(ManualFailure::Expected(ManualCompactionError::new(
+                ManualCompactionErrorCode::Persistence,
+                format!("durable session write failed: {error}"),
+            ))),
+            Ok((Ok(result), None)) => Ok(result),
+            Ok((Err(CompactionError::Manual(error)), None)) => Err(ManualFailure::Expected(error)),
+            Ok((Err(error), None)) => Err(ManualFailure::Unexpected(error.to_string())),
+        }
     }
 }
 
