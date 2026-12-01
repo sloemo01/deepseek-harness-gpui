@@ -6419,9 +6419,15 @@ async function handleActivate(params) {
           childFiber.state = FIBER_STATE.LOADING;
           const resolvedConfig = await validateConfig(config);
           childFiber.effectiveConfig = resolvedConfig;
-          const applyResult = callback.length >= 2
-            ? callback(childProxy, resolvedConfig)
-            : callback(childProxy);
+          let applyResult;
+          if (!isClassConstructor(callback)) {
+            applyResult = callback.length >= 2
+              ? callback(childProxy, resolvedConfig)
+              : callback(childProxy);
+          } else {
+            const instance = new callback(childProxy, resolvedConfig);
+            applyResult = instance?.[Symbol.for('cordis.init')]?.();
+          }
           if (applyResult && typeof applyResult.then === 'function') await applyResult;
           if (typeof applyResult === 'function') childDisposerRegister(applyResult);
           if (childPendingEffects.length > 0) await Promise.all(childPendingEffects);
