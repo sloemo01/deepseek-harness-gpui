@@ -1738,8 +1738,10 @@ pub(super) fn render_line(
             };
             let header = div()
                 .id("changes-header")
+                .group("changes-header")
                 .cursor_pointer()
-                .hover(move |style| style.bg(hover))
+                .bg(p.alias_card_fill)
+                .hover(move |style| style.bg(p.alias_card_fill_hover))
                 .on_click(open_diff(
                     String::new(),
                     0,
@@ -1759,7 +1761,7 @@ pub(super) fn render_line(
                         .justify_center()
                         .size(px(40.0))
                         .rounded(px(10.0))
-                        .bg(p.alias_bg_base)
+                        .bg(p.alias_card_tile_fill)
                         .border(dsh_ui_prelude::components::hairline())
                         .border_color(p.alias_border_l1)
                         .child(
@@ -1787,7 +1789,27 @@ pub(super) fn render_line(
                                 .line_height(px(20.0))
                                 .text_color(p.alias_label_primary),
                         )
-                        .child(counts(added, deleted, 10.0).line_height(px(16.0))),
+                        .child(
+                            div()
+                                .relative()
+                                .h(px(16.0))
+                                .line_height(px(16.0))
+                                .text_size(px(10.0))
+                                .child(
+                                    counts(added, deleted, 10.0)
+                                        .font_family(cx.theme().typography.code_family.clone())
+                                        .group_hover("changes-header", |style| style.invisible()),
+                                )
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .inset_0()
+                                        .invisible()
+                                        .group_hover("changes-header", |style| style.visible())
+                                        .text_color(tertiary)
+                                        .child(cx.t("deliverables", "presented.preview")),
+                                ),
+                        ),
                 );
             let rows = div()
                 .flex()
