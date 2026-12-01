@@ -12,6 +12,7 @@ use dsh_api_gateway::units::u001::error::RemoteFailure;
 use serde_json::{Value, json};
 
 use crate::backend::failure_with_details;
+use crate::pairing::{Decision, PairingLimits, PairingRequests};
 
 /// Oracle `pollIntervalMs` Config default for status reads.
 const STATUS_POLL_INTERVAL_MS: u64 = 1000;
@@ -31,12 +32,27 @@ pub struct RemoteConnectionDeployment {
 /// Process-shared deployment cell. One cell is created per host composition
 /// and shared with the launcher, which publishes exactly once when readiness
 /// resolves the ephemeral port.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone)]
 pub struct RemoteConnectionState {
     deployment: Arc<Mutex<Option<RemoteConnectionDeployment>>>,
+    pairing: Arc<PairingRequests>,
+}
+
+impl Default for RemoteConnectionState {
+    fn default() -> Self {
+        Self {
+            deployment: Arc::default(),
+            pairing: PairingRequests::new(PairingLimits::default()),
+        }
+    }
 }
 
 impl RemoteConnectionState {
+    /// The pairing pool the anonymous HTTP routes and Remote methods share.
+    pub fn pairing(&self) -> Arc<PairingRequests> {
+        self.pairing.clone()
+    }
+
     pub fn publish(&self, deployment: RemoteConnectionDeployment) {
         *self
             .deployment
@@ -128,20 +144,43 @@ pub fn remote_connection_login_url(state: &RemoteConnectionState) -> Result<Valu
     Ok(json!(deployment.entry_url))
 }
 
-/// `remoteConnection/pairingRequests`: pending owner-approval pairing rows.
-/// Pairing collection is not composed in this host, so the pending list is
-/// empty; the refresh interval is the oracle's validated default.
-pub fn remote_connection_pairing_requests() -> Result<Value, RemoteFailure> {
+/// `remoteConnection/pairingRequests`: pending owner-approval pairing rows
+/// and the refresh interval.
+pub fn remote_connection_pairing_requests(
+    state: &RemoteConnectionState,
+) -> Result<Value, RemoteFailure> {
     Ok(json!({
-        "requests": [],
-        "pollIntervalMs": PAIRING_POLL_INTERVAL_MS,
+        "requests": state.pairing.list(),
+        "pollIntervalMs": state.pairing.poll_interval_ms(),
     }))
 }
 
-/// `remoteConnection/decidePairing`: no pairing request is retained by this
-/// host, so every decision reports the oracle's `unavailable` outcome.
-pub fn remote_connection_decide_pairing() -> Result<Value, RemoteFailure> {
-    Ok(json!("unavailable"))
+/// `remoteConnection/decidePairing(id, 'allow' | 'deny')`: the committed
+/// decision, or `unavailable` for an expired, cancelled, or unknown request.
+pub fn remote_connection_decide_pairing(
+    state: &RemoteConnectionState,
+    id: &Value,
+    decision: &Value,
+) -> Result<Value, RemoteFailure> {
+    let (Some(id), Some(decision)) = (id.as_str(), decision.as_str()) else {
+        return Err(failure_with_details(
+            "remote-connection/invalid-decision",
+            "A pairing decision names a request id and allow or deny.",
+            json!({}),
+        ));
+    };
+    let decision = match decision {
+        "allow" => Decision::Allow,
+        "deny" => Decision::Deny,
+        _ => {
+            return Err(failure_with_details(
+                "remote-connection/invalid-decision",
+                "A pairing decision names a request id and allow or deny.",
+                json!({}),
+            ));
+        }
+    };
+    Ok(json!(state.pairing.decide(id, decision)))
 }
 
 #[cfg(test)]
@@ -181,16 +220,38 @@ mod tests {
 
     #[test]
     fn pairing_requests_empty_with_oracle_interval() {
-        let value = remote_connection_pairing_requests().expect("pairing");
+        let value = remote_connection_pairing_requests(&state()).unwrap();
         assert_eq!(value, json!({"requests": [], "pollIntervalMs": 2000}));
     }
 
     #[test]
-    fn decide_pairing_is_unavailable_without_collection() {
-        assert_eq!(
-            remote_connection_decide_pairing().unwrap(),
-            json!("unavailable")
-        );
+    fn collected_request_is_listed_and_decided() {
+        let state = state();
+        let id = "0b5a9a52-2c50-4b6e-9d3c-5a54d8c1e001";
+        state
+            .pairing()
+            .create(
+                "http://127.0.0.1:3080",
+                Some("10.0.0.2".into()),
+                id,
+                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ",
+            )
+            .expect("ticket");
+        let listed = remote_connection_pairing_requests(&state).unwrap();
+        assert_eq!(listed["requests"][0]["id"], id);
+        assert_eq!(listed["requests"][0]["sourceIp"], "10.0.0.2");
+        let approved =
+            remote_connection_decide_pairing(&state, &json!(id), &json!("allow")).unwrap();
+        assert_eq!(approved, json!("approved"));
+        let relisted = remote_connection_pairing_requests(&state).unwrap();
+        assert_eq!(relisted["requests"], json!([]));
+    }
+
+    #[test]
+    fn deciding_an_unknown_request_is_unavailable() {
+        let value =
+            remote_connection_decide_pairing(&state(), &json!("missing"), &json!("deny")).unwrap();
+        assert_eq!(value, json!("unavailable"));
     }
 
     #[test]

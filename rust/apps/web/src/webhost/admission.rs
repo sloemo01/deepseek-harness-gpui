@@ -130,6 +130,18 @@ impl AdmissionController {
         })
     }
 
+    /// Whether the listener serves HTTPS.
+    pub fn secure(&self) -> bool {
+        self.secure
+    }
+
+    /// Owner browser cookie for an approved pairing; `None` when the runtime
+    /// is busy or the request names no host.
+    pub fn issue_browser_cookie(&self, request: &ConnectionIndexRequest) -> Option<String> {
+        let runtime = self.runtime.try_lock().ok()?;
+        runtime.auth().issue_browser_cookie(request, self.secure)
+    }
+
     pub fn browser_peer(&self) -> AdmittedPeer {
         self.browser.clone()
     }

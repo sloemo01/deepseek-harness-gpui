@@ -7,6 +7,7 @@
 
 pub mod admission;
 pub mod assets;
+pub mod pairing_api;
 pub mod remote_events;
 pub mod remote_mux;
 pub mod security;
@@ -173,6 +174,7 @@ pub struct WebHostState {
     gateway: Option<Arc<TypertGatewayRuntime>>,
     file_uploads: Option<Arc<dyn FileUploadIntake>>,
     assets: Option<Arc<AssetService>>,
+    pairing: std::sync::OnceLock<Arc<crate::pairing::PairingRequests>>,
     _static_seat: tokio::sync::Mutex<Option<RegistrationGuard>>,
     _boot_config_seat: Option<RegistrationGuard>,
     _strict_index_seat: Option<RegistrationGuard>,
@@ -255,6 +257,7 @@ impl WebHostState {
             gateway,
             file_uploads,
             assets: assets.clone(),
+            pairing: std::sync::OnceLock::new(),
             _static_seat: tokio::sync::Mutex::new(static_seat),
             _boot_config_seat: boot_config_seat,
             _strict_index_seat: strict_index_seat,
@@ -290,6 +293,15 @@ impl WebHostState {
         self.file_uploads.as_ref()
     }
 
+    /// Install the pairing pool the anonymous `/pairing/*` routes serve.
+    pub fn install_pairing(&self, pairing: Arc<crate::pairing::PairingRequests>) {
+        let _ = self.pairing.set(pairing);
+    }
+
+    pub(crate) fn pairing(&self) -> Option<&Arc<crate::pairing::PairingRequests>> {
+        self.pairing.get()
+    }
+
     pub(crate) fn assets(&self) -> Option<&Arc<AssetService>> {
         self.assets.as_ref()
     }
@@ -308,7 +320,9 @@ pub fn init_tracing() {
 pub fn router(state: Arc<WebHostState>) -> Router {
     let mut router = Router::new().route("/health", get(health));
     if state.admission().is_some() {
-        router = router.route("/connect", get(admission::handle_connect));
+        router = router
+            .route("/connect", get(admission::handle_connect))
+            .route("/pairing/{operation}", axum::routing::any(pairing_api::handle));
     }
     if state.admission().is_some() && state.file_uploads().is_some() {
         router = router.route(FILE_UPLOAD_PATH, axum::routing::any(upload_api::handle));
@@ -409,7 +423,7 @@ pub async fn serve_until(
             .with_graceful_shutdown(shutdown)
             .await
     } else {
-        axum::serve(listener, app)
+        axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
             .with_graceful_shutdown(shutdown)
             .await
     };
