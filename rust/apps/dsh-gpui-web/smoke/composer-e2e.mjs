@@ -443,6 +443,7 @@ try {
   if (approval) {
     await waitFor(() => JSON.parse(window.dshGpui.report()).pendingApprovals === 1);
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 1);
+    await waitFor(() => /^Deep diving for [1-9]\d*s ···$/.test(JSON.parse(window.dshGpui.report()).runningStatusLabel));
     await shot("approval");
     const answer = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/$events/result");
     await page.keyboard.press("Escape");
@@ -453,6 +454,7 @@ try {
   if (question) {
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 1);
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 1);
+    await waitFor(() => /^Deep diving for [1-9]\d*s ···$/.test(JSON.parse(window.dshGpui.report()).runningStatusLabel));
     if (planReview) {
       await waitFor(() => JSON.parse(window.dshGpui.report()).cards.planPreview === 1);
       await shot("plan-review-open");

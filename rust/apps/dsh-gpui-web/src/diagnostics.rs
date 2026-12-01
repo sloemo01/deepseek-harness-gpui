@@ -20,6 +20,7 @@ thread_local! {
     static ASSISTANT_BYTES: Cell<usize> = const { Cell::new(0) };
     static COMPLETED_TURNS: Cell<u32> = const { Cell::new(0) };
     static TURN_USAGE_TOKENS: Cell<u64> = const { Cell::new(0) };
+    static RUNNING_STATUS_LABEL: RefCell<String> = const { RefCell::new(String::new()) };
     static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ListState>> = const { RefCell::new(None) };
     static SETTINGS_EDITABLE: Cell<bool> = const { Cell::new(false) };
     static SETTINGS_OPEN: Cell<bool> = const { Cell::new(false) };
@@ -76,6 +77,13 @@ pub(crate) fn set_assistant_bytes(bytes: usize) {
 
 pub(crate) fn mark_turn_completed() {
     COMPLETED_TURNS.set(COMPLETED_TURNS.get().saturating_add(1));
+}
+
+pub(crate) fn set_running_status_label(label: &str) {
+    RUNNING_STATUS_LABEL.with_borrow_mut(|stored| {
+        stored.clear();
+        stored.push_str(label);
+    });
 }
 
 pub(crate) fn set_turn_usage_tokens(tokens: u64) {
@@ -290,11 +298,12 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"sessionPanelFrame\":{}}}",
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"sessionPanelFrame\":{},\"runningStatusLabel\":{}}}",
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
         serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
         DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes)),
-        serde_json::json!(SESSION_PANEL_FRAME.get())
+        serde_json::json!(SESSION_PANEL_FRAME.get()),
+        RUNNING_STATUS_LABEL.with_borrow(|label| serde_json::json!(label)),
     )
     .expect("writing to a String cannot fail");
     json
