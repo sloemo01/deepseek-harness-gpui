@@ -87,6 +87,7 @@ dsh-session-session-turn-outline = { path = "../../session/session-turn-outline"
 dsh-subagent-subagent = { path = "../../subagent/subagent" }
 dsh-spill-spill = { path = "../../spill/spill" }
 dsh-spill-spill-local = { path = "../../spill/spill-local" }
+dsh-spill-spill-policy = { path = "../../spill/spill-policy" }
 dsh-telemetry-otel = { path = "../../telemetry/otel" }
 dsh-host-product-telemetry-otel = { path = "../../host/product-telemetry-otel" }
 dsh-host-directory-picker = { path = "../../host/directory-picker" }
