@@ -103,8 +103,15 @@ async function stop(child) {
 }
 
 try {
+  const question = args.question === "true";
   const mock = launch(args.mock ?? "target/debug/dsh-gpui-web-llm-mock", [
-    "--port", "0", "--sequence", "slow_success", "--repeat-last",
+    "--port", "0", "--sequence", question ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
+    ...(question ? [
+      "--tool-name", "ask_user_question",
+      "--tool-arguments", JSON.stringify({ questions: [{
+        id: "color", question: "Which color do you prefer?", options: [{ label: "Blue" }, { label: "Green" }],
+      }] }),
+    ] : []),
     "--api-key", key, "--chunk-size", "96", "--chunk-delay-ms", "35",
     "--success-text", successText,
   ]);
@@ -243,6 +250,14 @@ try {
     else assert.ok(workspaceIds.includes(workspaceId), `unexpected workspace ${workspaceId}`);
   }
   assert.equal((await prompt).postDataJSON().payload.args.request.content[0].text, expectedPrompt);
+  if (question) {
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 1);
+    await shot("question");
+    const answer = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/$events/result");
+    await page.mouse.click(978, 760);
+    assert.ok((await answer).ok(), "question response was rejected");
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 0);
+  }
   await waitFor(() => {
     const { assistantBytes, completedTurns } = JSON.parse(window.dshGpui.report());
     return assistantBytes > 0 && completedTurns === 0;

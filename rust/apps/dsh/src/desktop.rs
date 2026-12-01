@@ -463,7 +463,11 @@ async fn compose_plugin_manager_surface(
         .ok_or_else(|| {
             anyhow::anyhow!("booted desktop profile does not provide the event plane")
         })?;
-    crate::desktop_remote::install_desktop_tool_events(&tools, (*agents).clone(), plane);
+    dsh_boot_app_boot::units::u093a::agent_plane_bridge::install_tool_event_bridge(
+        &tools,
+        (*agents).clone(),
+        plane,
+    );
     Ok(())
 }
 

@@ -23,7 +23,7 @@ Integration branch: `gpui-rust-rewrite`.
 - `rust/vendor/GPUI-WASM-PLAN.md` lists the local GPUI changes.
 
 ## Partially done
-- **Phase 3, chat cards** (approval, question, plan, goal, todo, edited file): not all compared side by side.
+- **Phase 3, chat cards:** The Web Host now forwards mirrored question-tool requests through the same event bridge as Desktop. A keyless Chrome smoke opened the question card, sent Skip and completed the turn. A same-question TypeScript/GPUI comparison still showed different activity labels; GPUI measured 19,922,944 bytes of WASM linear memory and zero GPU path-target bytes with the question open. The matching to-do request did not show a GPUI to-do bar. Approval, plan, goal and edited-file parity remain open.
 - **Phase 4:** remaining activity rows and the turn footer. The Usage pill uses tabular figures and scales with the conversation font size. For the same keyless 11-token turn in Chrome, the hovered pill's rendered width was 109 px in GPUI and 110 px in TypeScript (104 px in GPUI before the change). The GPUI turn used 19,202,048 bytes of WASM linear memory and zero GPU path-target bytes.
 - **Phase 5, settings:**
   - In dark mode the settings navigation uses the same active fill as TypeScript: RGB 67, 69, 74, measured in Chrome on both clients. The open GPUI settings dialog used 24,510,464 bytes of WASM linear memory and zero GPU path-target bytes.
