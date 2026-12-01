@@ -691,6 +691,32 @@ try {
     assert.equal(fades(expanding, true), !reducedMotion, "wide content fades back in");
     await page.clock.resume();
     await shot(`sidebar-wide-${colorScheme}`);
+    await toggle();
+    await waitFor(() => JSON.parse(window.dshGpui.report()).sidebarOpacity === 1
+      && !JSON.parse(window.dshGpui.report()).sidebarWide);
+    const rail = (y) => page.mouse.click(28, y);
+    await rail(132);
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).activePanel === "plugins");
+    await rail(180);
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).activePanel === "schedules");
+    await rail(228);
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).navMenuRows > 0);
+    await shot(`sidebar-rail-menu-${colorScheme}`);
+    await page.mouse.click(360, 212);
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).navMenuRows === 0);
+    await page.route("**/api/directoryPicker/pick", async route => {
+      const { rpcId } = route.request().postDataJSON();
+      await route.fulfill({ json: { rpcId, result: { ok: true, value: null } } });
+    }, { times: 1 });
+    const pick = page.waitForResponse(r => new URL(r.url()).pathname === "/api/directoryPicker/pick");
+    await rail(276);
+    await pick;
+    await rail(324);
+    await waitFor(width => JSON.parse(window.dshGpui.report()).sidebarWidth === width, expandedWidth);
+    const search = page.waitForResponse(r => new URL(r.url()).pathname === "/api/session/search");
+    await page.keyboard.type("Browser");
+    assert.ok((await (await search).json()).result.ok);
+    await page.keyboard.press("Escape");
   }
   let pairingSample;
   if (args.pairing === "true") {
