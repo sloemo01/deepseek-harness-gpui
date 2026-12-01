@@ -199,11 +199,15 @@ impl Plugin for ToolExecutorPtcPlugin {
                 .section(ctx, scope, prompt)
                 .map_err(|error| anyhow!(error.to_string()))?;
         }
+        let calls = executor.calls().clone();
+        // Plugins reshape the durable copy of nested calls through this service.
+        ctx.provide("ptcDispatchLog", executor.dispatch_log().clone())?;
         let registration = registry
             .set_executor(scope, Arc::new(executor))
             .map_err(|error| anyhow!(error.to_string()))?;
         ctx.effect(move || async move {
             drop(registration);
+            calls.dispose().await;
         })?;
         Ok(())
     }

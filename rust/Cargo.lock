@@ -3921,6 +3921,7 @@ dependencies = [
  "dsh-ptc-runtime-ptc-runtime",
  "dsh-sandbox-sandbox",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
