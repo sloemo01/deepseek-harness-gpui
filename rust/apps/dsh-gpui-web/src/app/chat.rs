@@ -1393,7 +1393,7 @@ pub(super) fn render_line(
                 .id(SharedString::from(key.clone()))
                 .flex()
                 .items_center()
-                .pb(px(7.0))
+                .pb(px(8.0))
                 .border_b_1()
                 .border_color(p.alias_border_l2)
                 .cursor_pointer()
@@ -1418,7 +1418,7 @@ pub(super) fn render_line(
                     ),
                 )
                 .into_any_element();
-            (16.0, body)
+            (15.0, body)
         }
         ChatLine::Step {
             key,
@@ -1562,14 +1562,14 @@ pub(super) fn render_line(
             });
             let toggle = key.clone();
             (
-                12.0,
+                16.0,
                 div()
                     .id(SharedString::from(key.clone()))
                     .group("process-group")
                     .flex()
                     .items_center()
                     .gap(px(6.0))
-                    .when(*expanded, |row| row.pb(px(8.0)))
+                    .when(*expanded, |row| row.pb(px(5.0)))
                     .text_size(px(14.0))
                     .line_height(px(24.0))
                     .text_color(tertiary)

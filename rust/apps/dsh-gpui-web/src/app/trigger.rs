@@ -773,6 +773,50 @@ impl Hero {
         }
     }
 
+    /// The file menu's "Add to chat": appends the file's mention to the draft.
+    pub(super) fn add_file_to_chat(
+        &mut self,
+        path: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let relative = self
+            .turn
+            .session
+            .as_deref()
+            .and_then(|id| self.sessions.items.iter().find(|row| row.session_id.as_ref() == id))
+            .and_then(|row| row.cwd.clone())
+            .and_then(|cwd| path.strip_prefix(&format!("{}/", cwd.trim_end_matches('/'))).map(str::to_owned))
+            .unwrap_or_else(|| path.to_owned());
+        let t = Translator::new(locale(cx));
+        let rows = file_candidate(
+            &FileCandidateInput {
+                path: &relative,
+                kind: CandidateKind::File,
+            },
+            false,
+            false,
+            &t,
+        );
+        let Some(value) = rows.first().map(|row| row.value.clone()) else {
+            return;
+        };
+        if let Ok(ReferenceOutcome::Insert(insert)) =
+            pick_candidate(Some(value.as_str()), ReferencePickAction::Pick, None, |_| {})
+        {
+            let mut draft = self.turn.draft.clone();
+            if !draft.is_empty() && !draft.ends_with(char::is_whitespace) {
+                draft.push(' ');
+            }
+            draft.push_str(&insert.reference);
+            draft.push(' ');
+            self.turn.draft = draft;
+            self.turn.draft_revision += 1;
+            self.track_trigger(window, cx);
+            self.sync_composer(window, cx);
+        }
+    }
+
     fn replace_draft(
         &mut self,
         span: std::ops::Range<usize>,
