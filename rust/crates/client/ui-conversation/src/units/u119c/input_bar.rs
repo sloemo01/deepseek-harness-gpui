@@ -1188,6 +1188,7 @@ impl Render for InputBar {
                 svg()
                     .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
                     .size(px(16.0))
+                    .text_color(cx.theme().palette.alias_label_on_color)
                     .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
                         1.5, 1.5,
                     )))

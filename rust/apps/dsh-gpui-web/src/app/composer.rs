@@ -133,6 +133,19 @@ impl Turn {
             self.session.as_deref(),
             &self.presented,
         );
+        let count_of = |matches: fn(&chat::ChatLine) -> bool| next.iter().filter(|l| matches(l)).count();
+        crate::diagnostics::set_card_count(
+            "retryRows",
+            count_of(|l| matches!(l, chat::ChatLine::Retry { .. })),
+        );
+        crate::diagnostics::set_card_count(
+            "turnErrorRows",
+            count_of(|l| matches!(l, chat::ChatLine::TurnError { .. })),
+        );
+        crate::diagnostics::set_card_count(
+            "maxTokensRows",
+            count_of(|l| matches!(l, chat::ChatLine::MaxTokens { .. })),
+        );
         let anchor = self.list.logical_scroll_top();
         let mut lines = self.lines.borrow_mut();
         let previous_len = lines.len();
@@ -213,6 +226,10 @@ impl Hero {
         }
         props.facts.submission_pending = self.turn.busy();
         props.facts.running = self.turn.wait_for_end;
+        let continuable = self.turn.session.is_some() && self.turn.activity.continuable();
+        props.facts.retryable_failure = continuable;
+        props.facts.retry_available = continuable;
+        props.facts.history_open = self.turn.session.is_some();
         props.facts.cancel_denied = !self.turn.wait_for_end;
         props.facts.busy_enter = match self.settings.general.busy_enter {
             dsh_client_ui_settings_general::units::u158b::general_controls::BusyEnterBehavior::Steer => {
@@ -322,6 +339,21 @@ impl Hero {
         if self.turn.busy() || draft.trim().is_empty() {
             return;
         }
+        self.submit_text(draft, steer, window, cx);
+    }
+
+    /// Continue the failed turn: an empty queued prompt, like the oracle's `retry`.
+    pub(super) fn retry_continuation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.turn.busy() || !self.turn.activity.continuable() {
+            return;
+        }
+        self.turn.error = None;
+        self.turn.submission_generation += 1;
+        self.turn.queued = Some(String::new());
+        self.send_prompt(window, cx);
+    }
+
+    fn submit_text(&mut self, draft: &str, steer: bool, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(session) = self.turn.session.clone()
             && let Some(line) = self.command_line(draft)
         {
@@ -520,7 +552,7 @@ impl Hero {
             "requestId": uuid::Uuid::new_v4().to_string(),
             "sessionId": session_id,
             "mode": if std::mem::take(&mut self.turn.steer) { "steer" } else { "queue" },
-            "content": [{ "type": "text", "text": text }],
+            "content": if text.is_empty() { json!([]) } else { json!([{ "type": "text", "text": text }]) },
         });
         cx.spawn_in(window, async move |this, cx| {
             let result =

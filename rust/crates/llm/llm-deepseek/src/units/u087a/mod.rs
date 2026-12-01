@@ -1551,8 +1551,10 @@ impl LlmAdapter for DeepSeekAdapter {
                             }
                         }
                     }
-                    Err(error) => {
-                        yield StreamChunk::Finish { reason: FinishReason::Error { failure: LlmFailure::new(format!("DeepSeek stream transport failed: {error}"), "STREAM_CLOSED") }, replay_state: None };
+                    Err(_) => {
+                        // A failed body read is a transport failure like the oracle's
+                        // thrown stream error; only a clean end without a finish is STREAM_CLOSED.
+                        yield StreamChunk::Finish { reason: FinishReason::Error { failure: LlmFailure::new("DeepSeek Messages transport failed", "TRANSPORT") }, replay_state: None };
                         finished = true;
                         break;
                     }
