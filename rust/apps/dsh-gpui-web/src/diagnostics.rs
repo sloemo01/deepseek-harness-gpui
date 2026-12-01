@@ -32,6 +32,8 @@ thread_local! {
     static SETTINGS_OPEN: Cell<bool> = const { Cell::new(false) };
     static THEME_PREFERENCE: Cell<dsh_ui_prelude::ThemePreference> = const { Cell::new(dsh_ui_prelude::ThemePreference::System) };
     static FILE_ROWS: Cell<usize> = const { Cell::new(0) };
+    static FILE_GUIDE_CENTER: Cell<Option<[f32; 2]>> = const { Cell::new(None) };
+    static FILE_ROW_CENTERS: RefCell<std::collections::BTreeMap<String, [f32; 2]>> = const { RefCell::new(std::collections::BTreeMap::new()) };
     static PREVIEW_BYTES: Cell<usize> = const { Cell::new(0) };
     static PRESENTED_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static CHANGES_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
@@ -151,6 +153,21 @@ pub(crate) fn set_theme_preference(preference: dsh_ui_prelude::ThemePreference) 
 pub(crate) fn set_panel_data(rows: usize, preview_bytes: usize) {
     FILE_ROWS.set(rows);
     PREVIEW_BYTES.set(preview_bytes);
+}
+
+pub(crate) fn clear_file_targets() {
+    FILE_GUIDE_CENTER.set(None);
+    FILE_ROW_CENTERS.with_borrow_mut(|rows| rows.clear());
+}
+
+pub(crate) fn set_file_target(path: Option<&str>, bounds: gpui::Bounds<gpui::Pixels>) {
+    let point = bounds.center();
+    let center = [f32::from(point.x), f32::from(point.y)];
+    if let Some(path) = path {
+        FILE_ROW_CENTERS.with_borrow_mut(|rows| rows.insert(path.to_owned(), center));
+    } else {
+        FILE_GUIDE_CENTER.set(Some(center));
+    }
 }
 
 pub(crate) fn set_session_rows(rows: usize) {
@@ -438,6 +455,14 @@ pub(crate) fn report() -> String {
         serde_json::json!(center(VOICE_SWITCH_BOUNDS.get())),
         SESSION_SEARCH_HIT.with_borrow(|hit| serde_json::json!(hit.as_ref().map(|(id, bounds)| (id, center(Some(*bounds)))))),
         GOAL_TOGGLE.with_borrow(|toggle| serde_json::json!(toggle.as_ref().map(|(label, resume, bounds)| (label, resume, center(Some(*bounds)))))),
+    )
+    .expect("writing to a String cannot fail");
+    json.pop();
+    write!(
+        json,
+        ",\"fileGuideCenter\":{},\"fileRowCenters\":{}}}",
+        serde_json::json!(FILE_GUIDE_CENTER.get()),
+        FILE_ROW_CENTERS.with_borrow(|rows| serde_json::json!(rows)),
     )
     .expect("writing to a String cannot fail");
     json

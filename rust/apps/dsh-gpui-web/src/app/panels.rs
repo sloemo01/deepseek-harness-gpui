@@ -1133,6 +1133,7 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        crate::diagnostics::clear_file_targets();
         let now = js_sys::Date::now();
         if !cx.has_active_drag() {
             self.panels.tab_drop_hint = None;
@@ -1699,6 +1700,14 @@ impl Hero {
             )
             .child(
                 card("guide-files")
+                    .relative()
+                    .child(
+                        gpui::canvas(|_, _, _| (), |bounds, (), _, _| {
+                            crate::diagnostics::set_file_target(None, bounds);
+                        })
+                        .absolute()
+                        .inset_0(),
+                    )
                     .on_click(cx.listener(|hero, _, window, cx| hero.open_files_tab(window, cx)))
                     .child(seat(guide_artwork("guide-files", 26.0).into_any_element()))
                     .child(text(
@@ -1863,6 +1872,17 @@ impl Hero {
                         };
                         div()
                             .id(SharedString::from(format!("file-row-{}", row.path)))
+                            .relative()
+                            .child(
+                                gpui::canvas(|_, _, _| (), {
+                                    let path = path.clone();
+                                    move |bounds, (), _, _| {
+                                        crate::diagnostics::set_file_target(Some(&path), bounds);
+                                    }
+                                })
+                                .absolute()
+                                .inset_0(),
+                            )
                             .flex()
                             .items_center()
                             .gap(px(6.0))
