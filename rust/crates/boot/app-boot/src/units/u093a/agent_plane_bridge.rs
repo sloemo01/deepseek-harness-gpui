@@ -254,6 +254,19 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
                 let joined = self.subagents.join_tree_work(&root).await?;
                 json!(joined)
             }
+            "listDescendants" => {
+                let root_id = param_str(&params, "rootId")
+                    .ok_or_else(|| "subagent listing requires a root session".to_owned())?;
+                self.subagents.list_descendants(root_id).await?
+            }
+            "resolveName" => {
+                let caller_id = param_str(&params, "callerId")
+                    .ok_or_else(|| "subagent name resolution requires a live caller".to_owned())?;
+                let name = param_str(&params, "name")
+                    .ok_or_else(|| "subagent name resolution requires a name".to_owned())?;
+                let caller = self.subagents.exact_live_by_id(caller_id)?;
+                json!(self.subagents.resolve_name(caller, name).await?)
+            }
             "activationResult" => {
                 let child_id = param_str(&params, "childId")
                     .ok_or_else(|| "subagent result requires a child id".to_owned())?;
