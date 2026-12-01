@@ -22,7 +22,7 @@ use dsh_experimental_client_ui_voice_input::units::u077a::types::{
 };
 use dsh_experimental_speech_to_text_sensevoice::assets::{self, DownloadProgress};
 use dsh_experimental_speech_to_text_sensevoice::engine::{EngineSettings, SenseVoiceEngine};
-use dsh_experimental_speech_to_text_sensevoice::units::u077b::SenseVoiceConfig;
+use dsh_experimental_speech_to_text_sensevoice::units::u077b::{SenseVoiceConfig, SenseVoicePrecision};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
@@ -280,7 +280,10 @@ fn build_catalog(config: &SenseVoiceConfig, selection: &SpeechSelection, prepara
     SpeechCatalog {
         providers: vec![SpeechProviderView {
             id: SpeechProviderId::from(PROVIDER_ID),
-            name: "SenseVoice".into(),
+            name: format!("SenseVoiceSmall ({})", match config.precision {
+                SenseVoicePrecision::Int8 => "INT8",
+                SenseVoicePrecision::Fp32 => "FP32",
+            }),
             location: SpeechProviderLocation::HostLocal,
             languages: LANGUAGES.map(str::to_owned).to_vec(),
             setup_estimate: Some(SpeechSetupEstimate {

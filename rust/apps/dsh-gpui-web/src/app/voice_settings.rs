@@ -154,7 +154,15 @@ impl VoiceSettingsCard {
         cx.spawn_in(window, async move |this, cx| {
             let result = shared.start(&id, Rc::new(|| {})).await;
             let _ = this.update(cx, |this, cx| {
-                this.preview_error = result.err().map(|error| format!("{:?}", error.kind));
+                if this
+                    .preview
+                    .as_ref()
+                    .is_some_and(|active| Rc::ptr_eq(active, &shared))
+                {
+                    this.preview_error = result
+                        .err()
+                        .map(|error| translate(LOCALE, error.kind.key(), &[]));
+                }
                 cx.notify();
             });
         })
@@ -166,6 +174,7 @@ impl VoiceSettingsCard {
             shared.release_preview();
         }
         *self.level.borrow_mut() = 0.0;
+        self.preview_error = None;
     }
 
     fn select(&mut self, id: String, label: String, window: &Window, cx: &mut Context<Self>) {
@@ -319,6 +328,7 @@ impl VoiceSettingsCard {
             "voice-language" => Some(2),
             _ => None,
         };
+        let diagnostic_value = value.clone();
         let anchor = div()
             .id(id.clone())
             .relative()
@@ -340,7 +350,7 @@ impl VoiceSettingsCard {
                 gpui::canvas(
                     |_, _, _| (),
                     move |bounds, (), _, _| {
-                        crate::diagnostics::voice_settings_bounds(index, bounds);
+                        crate::diagnostics::voice_settings_bounds(index, bounds, &diagnostic_value);
                     },
                 )
                 .absolute()
@@ -497,6 +507,9 @@ impl Render for VoiceSettingsCard {
         let state = self.readiness.state().clone();
         if let Some(catalog) = &state.catalog {
             let visible = visible_microphone_choices(&self.choices, &self.selected.id);
+            let missing = visible
+                .iter()
+                .any(|choice| choice.id == self.selected.id && choice.unavailable);
             let options = visible
                 .iter()
                 .enumerate()
@@ -510,7 +523,7 @@ impl Render for VoiceSettingsCard {
                 })
                 .collect();
             let active = input_level_active_bars(*self.level.borrow(), METER_BARS);
-            let meter = self.preview_error.is_none().then(|| {
+            let meter = (!missing && self.preview_error.is_none()).then(|| {
                 div()
                     .flex()
                     .flex_none()
@@ -543,7 +556,7 @@ impl Render for VoiceSettingsCard {
                 window,
                 cx,
             ));
-            if let Some(error) = &self.preview_error {
+            if let Some(error) = self.preview_error.as_ref().filter(|_| !missing) {
                 card = card.child(label_style(error.clone()));
             }
             if let Some(preferences) = voice_preferences_presentation(&state, self.saving, LOCALE) {
