@@ -221,3 +221,15 @@ Calling `session/selectModel` once with `provider: nvidia` saves it as the defau
 - Models: the Edit and Add provider and credential dialogs are not ported. The native editor in `apps/dsh-gpui/src/models_settings.rs` depends on settings-schema operations and host traits that the web client does not have.
 - Remote connection: only the access address and the one-time login QR code are shown. Pairing requests, cancelling a ticket and ticket expiry are not ported.
 - Shortcuts: the dialog lists three editable commands (`shortcuts.open`, `settings.open`, `session.fork`) because `dsh-client-shortcuts` does not build for wasm.
+
+## PTC smoke test
+
+`smoke/ptc-e2e.mjs` runs the `ptc` preset against the keyless mock model. The mock's `run_code_success` behavior (`--run-code-calls <n>`) emits a `run_code` call whose program makes `n` sequential `tools.bash` sub-calls. The test asserts the durable `tool/ptc-dispatch-start` and `tool/ptc-dispatch` events (`<callId>:ptc:<n>` sub-call ids, settle events in submission order) and writes light or dark screenshots of the nested transcript rows with `--shots <dir>`.
+
+```bash
+cargo build -p dsh-gpui-web --features composer-e2e --bin dsh-gpui-web-llm-mock
+node apps/dsh-gpui-web/smoke/ptc-e2e.mjs --calls 3 --color-scheme dark --shots /tmp/ptc-shots
+node apps/dsh-gpui-web/smoke/ptc-e2e.mjs --sandbox unavailable
+```
+
+The default run sets `DSH_PERMISSION_MODE=danger-full-access`. `--sandbox unavailable` keeps the `workspace-write` default and expects `code run failed (sandbox-unavailable)` on hosts without bubblewrap or Landlock, the same failure the TypeScript executor reports.

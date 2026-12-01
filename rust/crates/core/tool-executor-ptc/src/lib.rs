@@ -4,4 +4,6 @@
 //! directories. Integration passes are expected to replace this compatibility
 //! layout with idiomatic crate modules after the behavior is available.
 
+pub mod executor;
+pub mod run_code;
 pub mod units;

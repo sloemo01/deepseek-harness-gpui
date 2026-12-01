@@ -10,3 +10,6 @@ dsh-prelude = { path = "../../prelude" }
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["preserve_order"] }
 tokio = { workspace = true }
+dsh-ptc-runtime-ptc-runtime = { path = "../ptc-runtime" }
+dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
+dsh-sandbox-sandbox-local = { path = "../../sandbox/sandbox-local" }

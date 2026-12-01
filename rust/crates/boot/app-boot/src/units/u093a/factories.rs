@@ -1818,6 +1818,7 @@ pub fn register_core_factories(registry: &mut Registry) {
         Arc::new(authentication_token::AuthenticationTokenFactory::new()),
     );
     super::sandbox_factories::register_sandbox_factories(registry);
+    super::ptc_factories::register_ptc_factories(registry);
 }
 
 #[cfg(test)]
