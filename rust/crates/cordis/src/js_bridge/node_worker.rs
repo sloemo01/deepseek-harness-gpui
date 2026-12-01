@@ -7548,14 +7548,22 @@ function sameJson(left, right) {
 }
 
 function projectRuntimeContextMessage(session, sections) {
+  // `undefined`: no snapshot ever existed; `null`: none is retained, because a
+  // replacement surface event (compaction) cited the retained message.
   let retained;
   for (const event of session.events ?? []) {
-    if (event?.type !== 'user/message') continue;
-    const source = event.data?.source;
-    if (source?.kind === 'runtime-context') retained = source.sections ?? [];
+    if (event?.type === 'user/message' && event.data?.source?.kind === 'runtime-context') {
+      retained = { seq: event.seq, sections: event.data.source.sections ?? [] };
+    } else if (retained
+      && (event?.surfaceOp?.op === 'replace' || event?.surfaceOp?.replace !== undefined)
+      && Array.isArray(event.sourceEventSeqs)
+      && event.sourceEventSeqs.includes(retained.seq)) {
+      retained = null;
+    }
   }
+  const previous = retained?.sections;
   if (retained === undefined && sections.length === 0) return undefined;
-  if (retained !== undefined && sameJson(retained, sections)) return undefined;
+  if (previous !== undefined && sameJson(previous, sections)) return undefined;
   const intro = retained === undefined
     ? 'The following information describes your current session:'
     : 'The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.';
