@@ -440,6 +440,7 @@ fn object_availability(value: Option<&Value>) -> bool {
 }
 
 pub struct PluginManagerSurface {
+    voice_card: Option<Entity<super::voice_settings::VoiceSettingsCard>>,
     manager: Manager,
     navigation: Navigation,
     ledger: ConfigLedger,
@@ -499,6 +500,7 @@ impl PluginManagerSurface {
             let _ = entity.update(cx, |surface, cx| surface.gesture(gesture, cx));
         });
         let mut this = Self {
+            voice_card: None,
             manager,
             navigation: Navigation::default(),
             ledger: ConfigLedger::default(),
@@ -1440,7 +1442,7 @@ impl PluginManagerSurface {
     /// Render the four official plugin configuration cards through the same
     /// slot content boundary the native page consumes. The page remains
     /// feature-isolated: it receives elements, never the cards' controllers.
-    fn render_config_slots(&self, window: &mut Window, cx: &mut Context<Self>) -> SlotContent {
+    fn render_config_slots(&mut self, window: &mut Window, cx: &mut Context<Self>) -> SlotContent {
         let mut slots = SlotContent::default();
         let input = self.settings_input_seat();
         let locale = self.locale;
@@ -1540,6 +1542,15 @@ impl PluginManagerSurface {
                 }
                 _ => {}
             }
+        }
+        if self.voice_card.is_none() {
+            self.voice_card = Some(cx.new(|cx| super::voice_settings::VoiceSettingsCard::new(window, cx)));
+        }
+        if let Some(card) = &self.voice_card {
+            slots.bundle_configs.insert(
+                super::voice_settings::BUNDLE.to_owned(),
+                vec![card.clone().into_any_element()],
+            );
         }
         slots
     }
