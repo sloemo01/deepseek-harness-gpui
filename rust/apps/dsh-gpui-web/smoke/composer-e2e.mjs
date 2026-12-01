@@ -412,8 +412,14 @@ smoke: try {
       const toggle = JSON.parse(window.dshGpui.report()).goalToggle;
       return toggle?.[0] === "Paused Goal" && toggle[1];
     });
+    await expectGoalEvent(event => event.type === "turn/end" && event.data.reason?.kind === "aborted",
+      "aborted goal turn");
+    await waitFor(() => {
+      const { cards } = JSON.parse(window.dshGpui.report());
+      return cards.stoppedTurnRows === 1 && cards.stoppedReplyBadges === 1;
+    });
     await shot("native-goal-paused");
-    console.log("Goal pause click renders Paused Goal with Resume enabled");
+    console.log("Goal pause click renders Paused Goal with Resume enabled and labels the interrupted turn Stopped");
     const resumed = await goalRpc("resume", { ref: target(paused) });
     assert.equal(resumed.phase, "active");
     assert.equal(resumed.activation, "armed");

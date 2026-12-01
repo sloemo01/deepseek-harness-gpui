@@ -85,6 +85,7 @@ pub(super) enum ChatLine {
         expanded: bool,
         /// The turn ended in an error: "Failed", always open, no chevron.
         failed: bool,
+        stopped: bool,
     },
     /// Latest `llm/retry` of the turn (`ModelRetryItem`).
     Retry {
@@ -144,6 +145,7 @@ pub(super) enum ChatLine {
     Assistant {
         key: String,
         text: SharedString,
+        stopped: bool,
         /// Produced paths whose inline-code mentions render as file chips.
         files: Vec<SharedString>,
     },
@@ -356,6 +358,9 @@ pub(super) fn derive_lines(
             });
         }
         let stats = group.end.and_then(|row| row.stats.as_ref());
+        let stopped = group.turn.is_some_and(|turn| {
+            matches!(activity.outcome(turn), Some(activity::TurnOutcome::Stopped))
+        });
         let failed_turn = group.end.is_none()
             && group.turn.is_some_and(|turn| {
                 matches!(activity.outcome(turn), Some(activity::TurnOutcome::Error { .. }))
@@ -363,17 +368,18 @@ pub(super) fn derive_lines(
         let mut interleaved = false;
         if let Some(duration_ms) = stats
             .and_then(|stats| stats.duration_ms)
-            .or(failed_turn.then_some(0))
+            .or((failed_turn || stopped).then_some(0))
         {
             // "On next message" keeps the newest finished turn open; a click
             // then toggles against that default.
             let auto_open = prefs.collapse_on_next_input && ix == last;
-            let open = failed_turn || expanded.contains(&turn_key) != auto_open;
+            let open = failed_turn || stopped || expanded.contains(&turn_key) != auto_open;
             lines.push(ChatLine::Disclosure {
                 key: format!("{turn_key}:process"),
                 duration_ms,
                 expanded: open,
                 failed: failed_turn,
+                stopped,
             });
             if open {
                 interleaved = true;
@@ -446,6 +452,11 @@ pub(super) fn derive_lines(
                             lines.push(ChatLine::Assistant {
                                 key: reply.key.clone(),
                                 text: shared(&reply.key, text),
+                                stopped: stopped
+                                    && group
+                                        .replies
+                                        .last()
+                                        .is_some_and(|last| last.key == reply.key),
                                 files: files.clone(),
                             });
                         }
@@ -483,6 +494,11 @@ pub(super) fn derive_lines(
                 lines.push(ChatLine::Assistant {
                     key: reply.key.clone(),
                     text: shared(&reply.key, text),
+                    stopped: stopped
+                        && group
+                            .replies
+                            .last()
+                            .is_some_and(|last| last.key == reply.key),
                     files: files.clone(),
                 });
             }
@@ -499,6 +515,7 @@ pub(super) fn derive_lines(
             Some(activity::TurnOutcome::MaxTokens) => lines.push(ChatLine::MaxTokens {
                 key: format!("{turn_key}:max-tokens"),
             }),
+            Some(activity::TurnOutcome::Stopped) => {}
             None => lines.extend(group.errors.into_iter().map(|(key, text)| ChatLine::Error {
                 key: key.to_owned(),
                 text,
@@ -1383,6 +1400,7 @@ pub(super) fn render_line(
             key,
             duration_ms,
             expanded,
+            stopped,
             ..
         } => {
             let toggle = key.trim_end_matches(":process").to_owned();
@@ -1393,27 +1411,30 @@ pub(super) fn render_line(
                 .pb(px(8.0))
                 .border_b_1()
                 .border_color(p.alias_border_l2)
-                .cursor_pointer()
                 .text_size(px(14.0))
                 .line_height(px(24.0))
                 .text_color(tertiary)
-                .on_click(move |_, _, cx| {
-                    let toggle = toggle.clone();
-                    let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
-                })
-                .child(cx.t("chat", "message.turnProcess.took"))
-                .child(duration_label(*duration_ms))
-                .child(
-                    div().ml(px(4.0)).child(
-                        icon(if *expanded {
-                            "chevron-up-outline"
-                        } else {
-                            "chevron-down-outline"
+                .when(!stopped, |row| {
+                    row.cursor_pointer()
+                        .on_click(move |_, _, cx| {
+                            let toggle = toggle.clone();
+                            let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                         })
-                        .size(14.0)
-                        .color(tertiary),
-                    ),
-                )
+                        .child(cx.t("chat", "message.turnProcess.took"))
+                        .child(duration_label(*duration_ms))
+                        .child(
+                            div().ml(px(4.0)).child(
+                                icon(if *expanded {
+                                    "chevron-up-outline"
+                                } else {
+                                    "chevron-down-outline"
+                                })
+                                .size(14.0)
+                                .color(tertiary),
+                            ),
+                        )
+                })
+                .when(*stopped, |row| row.child(cx.t("chat", "message.stopped")))
                 .into_any_element();
             (15.0, body)
         }
@@ -1638,7 +1659,12 @@ pub(super) fn render_line(
                     .into_any_element(),
             )
         }
-        ChatLine::Assistant { key, text, files } => {
+        ChatLine::Assistant {
+            key,
+            text,
+            files,
+            stopped,
+        } => {
             let mentions = super::md::Mentions {
                 paths: files.clone(),
                 open: Some(std::rc::Rc::new(move |path, window, cx| {
@@ -1654,6 +1680,20 @@ pub(super) fn render_line(
                     .text_color(p.alias_label_primary)
                     .whitespace_normal()
                     .child(super::md::render(text, key, &mentions, cx))
+                    .when(*stopped, |reply| {
+                        reply.child(
+                            div().flex().child(
+                                div()
+                                    .px(px(6.0))
+                                    .rounded(px(radius::SM))
+                                    .bg(p.alias_interactive_bg_hover)
+                                    .text_size(px(11.0))
+                                    .line_height(px(18.0))
+                                    .text_color(p.alias_label_tertiary)
+                                    .child(cx.t("chat", "message.stopped")),
+                            ),
+                        )
+                    })
                     .into_any_element(),
             )
         }
