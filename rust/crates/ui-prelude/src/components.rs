@@ -157,16 +157,15 @@ pub fn set_hairline_scale(scale: f32) {
     HAIRLINE_BITS.store(width.to_bits(), std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Single-line text that clips instead of wrapping. GPUI measures
-/// flex-basis-zero columns at a near-zero definite width before the final
-/// pass and caches the shaped text without the truncation width in the key,
-/// so `text_ellipsis` would freeze the initial all-ellipsis measurement;
-/// overflow clipping still applies at the correct final width.
+/// Single-line text that ends in an ellipsis when the final layout width is
+/// narrower than the text. The vendored GPUI text cache keys truncation on the
+/// measured width, so flex-basis-zero columns re-shape at their final width.
 pub fn truncated(text: impl IntoElement) -> Div {
     div()
         .min_w_0()
         .overflow_hidden()
         .whitespace_nowrap()
+        .text_ellipsis()
         .child(text)
 }
 

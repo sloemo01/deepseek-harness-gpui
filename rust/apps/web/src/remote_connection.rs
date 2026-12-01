@@ -138,6 +138,12 @@ pub fn remote_connection_pairing_requests() -> Result<Value, RemoteFailure> {
     }))
 }
 
+/// `remoteConnection/decidePairing`: no pairing request is retained by this
+/// host, so every decision reports the oracle's `unavailable` outcome.
+pub fn remote_connection_decide_pairing() -> Result<Value, RemoteFailure> {
+    Ok(json!("unavailable"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,6 +183,14 @@ mod tests {
     fn pairing_requests_empty_with_oracle_interval() {
         let value = remote_connection_pairing_requests().expect("pairing");
         assert_eq!(value, json!({"requests": [], "pollIntervalMs": 2000}));
+    }
+
+    #[test]
+    fn decide_pairing_is_unavailable_without_collection() {
+        assert_eq!(
+            remote_connection_decide_pairing().unwrap(),
+            json!("unavailable")
+        );
     }
 
     #[test]

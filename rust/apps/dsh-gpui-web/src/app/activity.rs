@@ -126,33 +126,97 @@ impl StepKind {
     }
 }
 
-/// Row title for one step: Think, Context injection, or the tool card title.
-/// Titles of tools whose oracle rows are not in the generic title table.
-fn tool_label(name: &str) -> Option<SharedString> {
-    let label = match name {
-        "skill" | "use_skill" => "Skill",
-        "workflow" => "Workflow",
-        "subagent" | "subagent_fork" => "Subagent",
-        "job_list" | "job_output" | "job_kill" => "Jobs",
-        _ => return None,
-    };
-    Some(label.into())
+/// Locale `(namespace, key)` of a step's row title: Think, Context
+/// injection, or the tool card title; `None` names the tool itself.
+pub(super) fn row_title(step: &Step) -> Option<(&'static str, &'static str)> {
+    let conversation = |key| Some(("conversation", key));
+    match step.kind {
+        StepKind::Context => Some(("chat", "message.contextInjection")),
+        StepKind::Thinking => Some(("chat", "message.think")),
+        StepKind::Notice => step.notice.as_ref().map(Notice::title),
+        _ => match step.tool.as_ref().map(|tool| tool.as_ref()) {
+            Some("bash") => conversation("tool.title.bash"),
+            Some("pwsh") => conversation("tool.title.pwsh"),
+            Some("read") => conversation("tool.title.read"),
+            Some("read_image") => conversation("tool.title.readImage"),
+            Some("web_fetch") => conversation("tool.title.webFetch"),
+            Some("grep") => conversation("tool.title.grep"),
+            Some("glob") => conversation("tool.title.glob"),
+            Some("web_search") => conversation("tool.title.webSearch"),
+            Some("write") => conversation("tool.title.write"),
+            Some("edit") => conversation("tool.title.edit"),
+            Some("apply_patch") => conversation("tool.title.applyPatch"),
+            Some("run_code") => conversation("tool.title.code"),
+            Some("create_goal") => conversation("tool.title.createGoal"),
+            Some("get_goal") => conversation("tool.title.getGoal"),
+            Some("update_goal") => conversation("tool.title.updateGoal"),
+            Some("workflow") => conversation("tool.title.workflow"),
+            Some("subagent" | "subagent_fork") => Some(("settings.subagent", "subagentTitle")),
+            Some(_) => None,
+            None => conversation("tool.title.generic"),
+        },
+    }
 }
 
-pub(super) fn row_title(step: &Step) -> (&'static str, &'static str) {
-    match step.kind {
-        StepKind::Context => ("chat", "message.contextInjection"),
-        StepKind::Thinking => ("chat", "message.think"),
-        _ => match step.tool.as_ref().map(|tool| tool.as_ref()) {
-            Some("bash" | "pwsh") => ("conversation", "tool.title.bash"),
-            Some("read" | "read_image" | "web_fetch") => ("conversation", "tool.title.read"),
-            Some("grep" | "glob" | "web_search") => ("conversation", "tool.title.search"),
-            Some("write") => ("conversation", "tool.title.write"),
-            Some("edit") => ("conversation", "tool.title.edit"),
-            Some("apply_patch") => ("conversation", "tool.title.applyPatch"),
-            Some("run_code") => ("conversation", "tool.title.code"),
-            _ => ("conversation", "tool.title.generic"),
-        },
+/// Lifecycle row from a log event; copy and glyph resolve at render time.
+#[derive(Clone, PartialEq, Debug)]
+pub(super) enum Notice {
+    /// `turn/end` with an error reason.
+    TurnError,
+    /// `turn/end` at the output-token cap.
+    MaxTokens,
+    CompactionRunning,
+    Compacted {
+        items: Option<u64>,
+        tokens: u64,
+    },
+    CompactionFailed(String),
+    Retry {
+        retry: u64,
+        max: Option<u64>,
+        delay_ms: u64,
+        cause: String,
+    },
+    JobStarted(String),
+    JobSettled {
+        status: String,
+        label: String,
+        failed: bool,
+    },
+}
+
+impl Notice {
+    /// Locale `(namespace, key)` of the row title.
+    pub(super) fn title(&self) -> (&'static str, &'static str) {
+        match self {
+            Self::TurnError => ("chat", "message.turnError"),
+            Self::MaxTokens => ("chat", "message.maxTokens"),
+            Self::CompactionRunning | Self::Compacted { .. } | Self::CompactionFailed(_) => {
+                ("chat", "message.compaction")
+            }
+            Self::Retry { .. } => ("chat", "message.retry.active"),
+            Self::JobStarted(_) | Self::JobSettled { .. } => ("conversation", "detail.field.job"),
+        }
+    }
+
+    /// Native glyph: warning for failures, the context glyph the compaction
+    /// marker uses, and the command-status glyph for the other lifecycle rows.
+    pub(super) fn glyph(&self) -> &'static str {
+        match self {
+            Self::TurnError | Self::MaxTokens | Self::CompactionFailed(_) => "warning-outline",
+            Self::JobSettled { failed: true, .. } => "warning-outline",
+            _ => "api-outline",
+        }
+    }
+
+    /// Whether the summary reads as an error.
+    pub(super) fn is_error(&self) -> bool {
+        matches!(
+            self,
+            Self::TurnError
+                | Self::CompactionFailed(_)
+                | Self::JobSettled { failed: true, .. }
+        )
     }
 }
 
@@ -209,8 +273,11 @@ pub(super) struct Step {
     /// that order this step against interim replies.
     pub(super) seq: i64,
     pub(super) rank: u8,
-    /// Row title overriding the tool-derived one (lifecycle notices, skills).
-    pub(super) label: Option<SharedString>,
+    /// Lifecycle notice payload; its title, summary and glyph come from the
+    /// locale dictionaries at render time.
+    pub(super) notice: Option<Notice>,
+    /// Call id of the tool call that dispatched this one (PTC sub-calls).
+    pub(super) parent: Option<String>,
     /// Expansion body: the full reasoning text, or a failed call's error.
     pub(super) detail: Option<SharedString>,
     /// Edit rows: bytes written and `+added -deleted` line counts.
@@ -266,6 +333,150 @@ pub(super) struct ChangedFile {
     pub(super) deleted: u64,
 }
 
+/// File a successful `present` call declared for the turn.
+#[derive(Clone, PartialEq, Debug)]
+pub(super) struct PresentedFile {
+    pub(super) path: SharedString,
+    pub(super) description: Option<SharedString>,
+}
+
+/// Source family glyph and title of a turn trigger (`turn-trigger.ts`).
+#[derive(Clone, PartialEq, Debug)]
+pub(super) struct Trigger {
+    pub(super) title: &'static str,
+    pub(super) glyph: &'static str,
+    /// Retry continuation receipt: one compact line, no body.
+    pub(super) compact: bool,
+    pub(super) text: SharedString,
+    pub(super) time: Option<i64>,
+}
+
+impl Trigger {
+    /// Trigger for a waking message source, or `None` for user input and
+    /// sources the oracle shows as plain context.
+    fn from_message(kind: &str, data: &Value, time: Option<i64>) -> Option<Self> {
+        let text = match data.get("content") {
+            Some(Value::String(text)) => text.clone(),
+            Some(Value::Array(blocks)) => blocks
+                .iter()
+                .filter_map(|block| block.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            _ => String::new(),
+        };
+        let source = data.get("source");
+        let (title, glyph, compact) = match kind {
+            "retry" if text.is_empty() => ("message.continuation.requested", "play-outline", true),
+            "retry" => ("message.trigger.request", "context-injection-outline", false),
+            "goal" => ("message.trigger.goal", "goal-outline", false),
+            "agent-message" => ("message.trigger.agent", "paper-plane-outline", false),
+            "team-message" => ("message.trigger.team", "agent-preset-outline", false),
+            "subagent-settled" => (
+                match source
+                    .and_then(|source| source.get("stopReason"))
+                    .and_then(Value::as_str)
+                {
+                    None | Some("") => "message.trigger.subagent",
+                    Some("completed") => "message.trigger.subagent.completed",
+                    Some("aborted") => "message.trigger.subagent.aborted",
+                    Some("error") => "message.trigger.subagent.error",
+                    Some("max-tokens") => "message.trigger.subagent.maxTokens",
+                    Some("refusal") => "message.trigger.subagent.refusal",
+                    Some(_) => "message.trigger.subagent.unknown",
+                },
+                "users-outline",
+                false,
+            ),
+            "webhook"
+                if source
+                    .and_then(|source| source.get("provider"))
+                    .and_then(Value::as_str)
+                    == Some("github") =>
+            {
+                ("message.trigger.github", "branch-outline", false)
+            }
+            "webhook" => ("message.trigger.webhook", "globe-outline", false),
+            "schedule" => ("message.trigger.schedule", "clock-outline", false),
+            "tool-jobs" => ("message.trigger.job", "queue-outline", false),
+            "cordis-host-runner" => ("message.trigger.plugin", "cordis-plugin-outline", false),
+            "user" | "user-question-reply" => return None,
+            _ => ("message.trigger.request", "context-injection-outline", false),
+        };
+        Some(Self {
+            title,
+            glyph,
+            compact,
+            text: text.into(),
+            time,
+        })
+    }
+}
+
+/// Exact token accounting summed over a turn's model attempts
+/// (`deriveTurnTokenUsage`): optional buckets survive only when every
+/// attempt reported them.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub(super) struct TurnUsage {
+    attempts: u64,
+    pub(super) uncached_input: u64,
+    pub(super) output: u64,
+    pub(super) total: u64,
+    pub(super) cache_read: Option<u64>,
+    pub(super) cache_write: Option<u64>,
+    pub(super) reasoning: Option<u64>,
+    pub(super) routes: Vec<String>,
+    /// Some attempt had no provider/model attribution.
+    unrouted: bool,
+}
+
+impl TurnUsage {
+    fn add(&mut self, usage: Option<&Value>, source: Option<&Value>) {
+        let Some(usage) = usage.filter(|usage| usage.is_object()) else {
+            return;
+        };
+        let count = |key: &str| usage.get(key).and_then(Value::as_u64);
+        let (Some(input), Some(output)) = (count("inputTokens"), count("outputTokens")) else {
+            return;
+        };
+        let (read, write, reasoning) = (
+            count("cacheReadTokens"),
+            count("cacheWriteTokens"),
+            count("reasoningTokens"),
+        );
+        let first = self.attempts == 0;
+        let merge = |slot: &mut Option<u64>, value: Option<u64>| {
+            *slot = match (first, *slot, value) {
+                (true, _, value) => value,
+                (false, Some(sum), Some(value)) => Some(sum + value),
+                _ => None,
+            };
+        };
+        merge(&mut self.cache_read, read);
+        merge(&mut self.cache_write, write);
+        merge(&mut self.reasoning, reasoning);
+        self.total += count("totalTokens")
+            .unwrap_or(input + output + read.unwrap_or(0) + write.unwrap_or(0));
+        self.uncached_input += input;
+        self.output += output;
+        self.attempts += 1;
+        let route = source.and_then(|source| {
+            let provider = source.get("provider").and_then(Value::as_str)?;
+            let model = source.get("model").and_then(Value::as_str)?;
+            (!provider.is_empty() && !model.is_empty()).then(|| format!("{provider}/{model}"))
+        });
+        match route {
+            Some(route) if !self.routes.contains(&route) => self.routes.push(route),
+            Some(_) => {}
+            None => self.unrouted = true,
+        }
+    }
+
+    /// Routes, present only when every attempt carried attribution.
+    pub(super) fn routes(&self) -> Option<String> {
+        (!self.unrouted && !self.routes.is_empty()).then(|| self.routes.join(", "))
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Activity {
     /// `workspace/changes` sequence per turn, and its fetched file list.
@@ -275,6 +486,12 @@ pub(super) struct Activity {
     /// Workspace root that path summaries display relative to.
     cwd: Option<String>,
     turn_by_start_seq: HashMap<i64, u64>,
+    /// Non-human message that began each turn.
+    triggers: HashMap<u64, Trigger>,
+    usage: HashMap<u64, TurnUsage>,
+    presented: HashMap<u64, Vec<PresentedFile>>,
+    /// Sequence of the latest inherited `session/end-seed` marker.
+    inherited_seq: Option<i64>,
     started_at: HashMap<u64, i64>,
     current: Option<u64>,
 }
@@ -353,6 +570,12 @@ fn result_text(message: &Value) -> String {
         .unwrap_or_default()
 }
 
+impl Step {
+    pub(super) fn call_id(&self) -> Option<&str> {
+        self.call_id.as_deref()
+    }
+}
+
 impl Activity {
     pub(super) fn clear(&mut self) {
         let cwd = self.cwd.take();
@@ -398,66 +621,63 @@ impl Activity {
                         self.turns.remove(&oldest);
                         self.started_at.remove(&oldest);
                         self.turn_by_start_seq.retain(|_, turn| *turn != oldest);
+                        self.triggers.remove(&oldest);
+                        self.usage.remove(&oldest);
+                        self.presented.remove(&oldest);
                     }
                 }
             }
             "turn/end" => {
                 let reason = data.pointer("/reason/kind").and_then(Value::as_str);
                 let notice = match reason {
-                    Some("max-tokens" | "length") => {
-                        Some(("Max tokens", "The reply hit the output limit", true))
-                    }
-                    Some("error") => Some(("Turn error", "The turn ended with an error", true)),
+                    Some("max-tokens" | "length") => Some(Notice::MaxTokens),
+                    Some("error") => Some(Notice::TurnError),
                     _ => None,
                 };
-                if let Some((label, summary, error)) = notice {
-                    self.push_notice(event, label, summary, error);
+                if let Some(notice) = notice {
+                    self.push_notice(event, notice);
                 }
                 self.current = None;
             }
-            "compaction/start" => {
-                self.push_notice(event, "Compaction", "Compacting context…", false)
-            }
+            "compaction/start" => self.push_notice(event, Notice::CompactionRunning),
             "compaction/summary" => {
                 let tokens = data
                     .get("shadowedTokenCount")
                     .and_then(Value::as_u64)
                     .unwrap_or(0);
-                self.push_notice(
-                    event,
-                    "Compaction",
-                    &format!("Compacted {tokens} tokens"),
-                    false,
-                );
+                let items = data
+                    .get("shadowedSeqs")
+                    .and_then(Value::as_array)
+                    .map(|seqs| seqs.len() as u64);
+                self.push_notice(event, Notice::Compacted { items, tokens });
             }
             "compaction/end" => {
                 if let Some(error) = data.get("error").filter(|error| !error.is_null()) {
                     let text = error
                         .get("message")
                         .and_then(Value::as_str)
-                        .unwrap_or("Compaction failed");
-                    self.push_notice(event, "Compaction", text, true);
+                        .unwrap_or_default();
+                    self.push_notice(event, Notice::CompactionFailed(text.to_owned()));
                 }
             }
             "llm/retry" => {
-                let retry = data.get("retry").and_then(Value::as_u64).unwrap_or(0);
-                let max = data.get("maxRetries").and_then(Value::as_u64);
-                let delay = data.get("delayMs").and_then(Value::as_u64).unwrap_or(0);
-                let cause = data
-                    .pointer("/failure/message")
-                    .and_then(Value::as_str)
-                    .unwrap_or("request failed");
-                let attempt = max.map_or_else(|| retry.to_string(), |max| format!("{retry}/{max}"));
                 self.push_notice(
                     event,
-                    "Retrying request",
-                    &format!("attempt {attempt} in {delay} ms · {cause}"),
-                    false,
+                    Notice::Retry {
+                        retry: data.get("retry").and_then(Value::as_u64).unwrap_or(0),
+                        max: data.get("maxRetries").and_then(Value::as_u64),
+                        delay_ms: data.get("delayMs").and_then(Value::as_u64).unwrap_or(0),
+                        cause: data
+                            .pointer("/failure/message")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned(),
+                    },
                 );
             }
             "job/registered" => {
                 let label = data.get("label").and_then(Value::as_str).unwrap_or("job");
-                self.push_notice(event, "Job", &format!("started · {label}"), false);
+                self.push_notice(event, Notice::JobStarted(label.to_owned()));
             }
             "job/settled" => {
                 let label = data.get("label").and_then(Value::as_str).unwrap_or("job");
@@ -467,9 +687,11 @@ impl Activity {
                     .unwrap_or("completed");
                 self.push_notice(
                     event,
-                    "Job",
-                    &format!("{status} · {label}"),
-                    status == "failed",
+                    Notice::JobSettled {
+                        status: status.to_owned(),
+                        label: label.to_owned(),
+                        failed: status == "failed",
+                    },
                 );
             }
             "workspace/changes" => {
@@ -483,7 +705,13 @@ impl Activity {
             }
             "user/message" => {
                 let source = data.pointer("/source/kind").and_then(Value::as_str);
-                if let Some(source) =
+                let time = event.get("time").and_then(Value::as_i64);
+                if let (Some(kind), Some(turn)) = (source, self.current)
+                    && let Some(trigger) = Trigger::from_message(kind, data, time)
+                    && !self.triggers.contains_key(&turn)
+                {
+                    self.triggers.insert(turn, trigger);
+                } else if let Some(source) =
                     source.filter(|source| !matches!(*source, "user" | "user-question-reply"))
                     && let Some(steps) = self.steps_mut()
                 {
@@ -497,13 +725,114 @@ impl Activity {
                         produced: None,
                         seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                         rank: 0,
-                        label: None,
+                        notice: None,
+                        parent: None,
                         detail: None,
                         diff: None,
                     });
                 }
             }
+            "session/end-seed" => {
+                if data.get("inherited").and_then(Value::as_bool) == Some(true) {
+                    self.inherited_seq = event.get("seq").and_then(Value::as_i64);
+                }
+            }
+            "deliverables/presented" => {
+                let Some(turn) = data.get("turn").and_then(Value::as_u64) else {
+                    return;
+                };
+                let files = self.presented.entry(turn).or_default();
+                for file in data
+                    .get("files")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                {
+                    let Some(path) = file
+                        .get("path")
+                        .and_then(Value::as_str)
+                        .filter(|path| !path.trim().is_empty())
+                    else {
+                        continue;
+                    };
+                    files.push(PresentedFile {
+                        path: path.to_owned().into(),
+                        description: file
+                            .get("description")
+                            .and_then(Value::as_str)
+                            .map(|text| text.to_owned().into()),
+                    });
+                }
+            }
+            "tool/ptc-dispatch-start" | "tool/ptc-dispatch" => {
+                let (Some(parent), Some(call_id), Some(name)) = (
+                    data.get("parentCallId").and_then(Value::as_str),
+                    data.get("subCallId").and_then(Value::as_str),
+                    data.get("name").and_then(Value::as_str),
+                ) else {
+                    return;
+                };
+                let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
+                let settled = kind == "tool/ptc-dispatch";
+                let failed = settled
+                    && data
+                        .get("isError")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
+                let text = data
+                    .get("content")
+                    .and_then(Value::as_array)
+                    .map(|blocks| {
+                        blocks
+                            .iter()
+                            .filter_map(|block| block.get("text").and_then(Value::as_str))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    })
+                    .unwrap_or_default();
+                let existing = self.turns.values_mut().rev().find_map(|steps| {
+                    steps
+                        .iter_mut()
+                        .find(|step| step.call_id.as_deref() == Some(call_id))
+                });
+                if let Some(step) = existing {
+                    step.error = failed;
+                    if !text.trim().is_empty() {
+                        step.detail = Some(preview(text.trim()));
+                    }
+                    return;
+                }
+                let step_kind = StepKind::of_tool(name);
+                let raw = data
+                    .get("arguments")
+                    .map(Value::to_string)
+                    .unwrap_or_default();
+                let step = Step {
+                    kind: step_kind,
+                    tool: Some(name.to_owned().into()),
+                    summary: tool_summary(step_kind, &raw),
+                    error: failed,
+                    call_id: Some(call_id.to_owned()),
+                    command: None,
+                    produced: None,
+                    seq,
+                    rank: 2,
+                    notice: None,
+                    parent: Some(parent.to_owned()),
+                    detail: (!text.trim().is_empty()).then(|| preview(text.trim())),
+                    diff: None,
+                };
+                if let Some(steps) = self.steps_mut() {
+                    steps.push(step);
+                }
+            }
             "assistant/message" => {
+                if let Some(turn) = data.get("turn").and_then(Value::as_u64) {
+                    self.usage.entry(turn).or_default().add(
+                        data.get("usage"),
+                        data.pointer("/message/source"),
+                    );
+                }
                 let Some(blocks) = data.pointer("/message/content").and_then(Value::as_array)
                 else {
                     return;
@@ -528,7 +857,8 @@ impl Activity {
                                 produced: None,
                                 seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                                 rank: 0,
-                                label: None,
+                                notice: None,
+                        parent: None,
                                 detail: Some(text.trim().to_owned().into()),
                                 diff: None,
                             }
@@ -588,7 +918,8 @@ impl Activity {
                                     .map(|path| SharedString::from(path.to_owned())),
                                 seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                                 rank: 2,
-                                label: tool_label(name),
+                                notice: None,
+                                parent: None,
                             }
                         }
                         _ => continue,
@@ -633,14 +964,14 @@ impl Activity {
         }
     }
 
-    fn push_notice(&mut self, event: &Value, label: &str, summary: &str, error: bool) {
+    fn push_notice(&mut self, event: &Value, notice: Notice) {
         let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
         if let Some(steps) = self.steps_mut() {
             steps.push(Step {
                 kind: StepKind::Notice,
                 tool: None,
-                summary: clip(summary),
-                error,
+                summary: SharedString::default(),
+                error: notice.is_error(),
                 call_id: None,
                 command: None,
                 produced: None,
@@ -648,7 +979,8 @@ impl Activity {
                 diff: None,
                 seq,
                 rank: 1,
-                label: Some(label.to_owned().into()),
+                notice: Some(notice),
+                parent: None,
             });
         }
     }
@@ -704,6 +1036,29 @@ impl Activity {
             }
         }
         paths
+    }
+
+    /// Sequence of the `turn/start` event of `turn`.
+    pub(super) fn start_seq(&self, turn: u64) -> Option<i64> {
+        self.turn_by_start_seq
+            .iter()
+            .find_map(|(seq, started)| (*started == turn).then_some(*seq))
+    }
+
+    pub(super) fn trigger(&self, turn: u64) -> Option<&Trigger> {
+        self.triggers.get(&turn)
+    }
+
+    pub(super) fn usage(&self, turn: u64) -> Option<&TurnUsage> {
+        self.usage.get(&turn).filter(|usage| usage.attempts > 0)
+    }
+
+    pub(super) fn presented(&self, turn: u64) -> &[PresentedFile] {
+        self.presented.get(&turn).map_or(&[], Vec::as_slice)
+    }
+
+    pub(super) fn inherited_seq(&self) -> Option<i64> {
+        self.inherited_seq
     }
 
     pub(super) fn steps(&self, turn: u64) -> &[Step] {
