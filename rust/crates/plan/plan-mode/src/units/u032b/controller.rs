@@ -642,12 +642,8 @@ impl PlanModeController {
             .into());
         }
 
-        let review_items = answer
-            .answers
-            .iter()
-            .filter(|entry| entry.id == REVIEW_ID)
-            .collect::<Vec<_>>();
-        let item = (review_items.len() == 1).then_some(review_items[0]);
+        let mut review_items = answer.answers.iter().filter(|entry| entry.id == REVIEW_ID);
+        let item = review_items.next().filter(|_| review_items.next().is_none());
         let approved = item.is_some_and(|item| {
             item.selected.len() == 1
                 && item
