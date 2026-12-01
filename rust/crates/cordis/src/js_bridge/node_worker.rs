@@ -2785,10 +2785,12 @@ function mirrorAgent(id) {
   };
   Object.defineProperty(agent, 'inbox', { get() {
     const invocation = invocationContext.getStore();
-    if (!invocation || invocation.agentId !== id || invocation.inbox === undefined) {
+    if (!invocation || invocation.agentId !== id) {
       throw new Error('agent inbox is only available during its mirrored pre-step');
     }
-    return invocation.inbox;
+    // Pre-steps edit the next-step queue; tool calls of the same agent read
+    // the pending queues the native host pushes on every inbox change.
+    return invocation.inbox ?? inboxMirrorOf(id);
   } });
   agent.ctx = {
     fiber: { uid: id, assertActive: assertBridgeFiberActive },
@@ -2925,6 +2927,7 @@ function applyAgentSnapshot(roster) {
     disposeMirroredAgent(agent);
     agentMirror.delete(id);
     agentFactsById.delete(id);
+    inboxMirror.delete(id);
   }
 }
 
@@ -2961,8 +2964,38 @@ function applySubagentSnapshot(snapshot) {
   }
 }
 
+const inboxMirror = new Map();
+
+function inboxMirrorOf(id) {
+  let view = inboxMirror.get(id);
+  if (view === undefined) {
+    view = { nextStep: [], nextTurn: [] };
+    inboxMirror.set(id, view);
+  }
+  return view;
+}
+
+// `agents/inbox`: the native pending queues of one live agent after a change;
+// `inserted` carries the message whose insertion raised the oracle's
+// `agent/inbox/inserted` event.
+function applyAgentInbox(args) {
+  if (!args || typeof args.agentId !== 'string') return;
+  const view = inboxMirrorOf(args.agentId);
+  view.nextStep = Array.isArray(args.nextStep) ? args.nextStep : [];
+  view.nextTurn = Array.isArray(args.nextTurn) ? args.nextTurn : [];
+  const agent = agentMirror.get(args.agentId);
+  if (agent !== undefined && args.inserted !== undefined && args.inserted !== null) {
+    void workerEvents.parallel(agentEventReceiver(agent), 'agent/inbox/inserted', { agent, message: args.inserted })
+      .catch((error) => console.error('agent/inbox/inserted', error));
+  }
+}
+
 function applyPushEvent(event) {
   if (!event || typeof event.name !== 'string') return;
+  if (event.name === 'agents/inbox') {
+    applyAgentInbox(event.args);
+    return;
+  }
   if (event.name === 'agents/snapshot') applyAgentSnapshot(event.args);
   else if (event.name === 'subagents/snapshot') applySubagentSnapshot(event.args);
   else if (event.name === 'webUpgradeSocket') deliverUpgradeSocketEvent(event.args);
@@ -8407,6 +8440,24 @@ try {
   ]);
   if (folded.openTurnStartSeq !== null || folded.lastTurn !== 1 || folded.lastStepBoundary.kind !== 'end') {
     throw new Error('mirrored events must fold to the oracle turn boundary');
+  }
+  const inserted = [];
+  const stopInserted = registerEventListener('agent/inbox/inserted', ({ agent, message }) => {
+    inserted.push([agent.id, message.id]);
+  });
+  toolCallbacks.set('inbox-test', {
+    execute(_args, exec) {
+      return exec.agent.inbox.nextStep.map((message) => message.id);
+    },
+  });
+  applyPushEvent({ name: 'agents/inbox', args: {
+    agentId: live.id, nextStep: [{ id: 'm1' }], nextTurn: [], inserted: { id: 'm1' },
+  } });
+  const inboxRead = await handleInvoke({ ...invocation, callbackId: 'inbox-test' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  stopInserted();
+  if (!sameJson(inboxRead.value, ['m1']) || !sameJson(inserted, [[live.id, 'm1']])) {
+    throw new Error('tool calls must read the pushed inbox and receive agent/inbox/inserted');
   }
   console.log('worker-memory-assertions-passed');
   process.exit(0);
