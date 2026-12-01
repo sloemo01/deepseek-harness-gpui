@@ -107,8 +107,13 @@ fn decode_icon(url: &str) -> Option<AppIcon> {
     if !head.ends_with(";base64") {
         return None;
     }
+    // The browser's SVG renderer has no system fonts, so a text-drawn icon
+    // would paint empty; such handlers use the fallback arrow instead.
     let binary = web_sys::window()?.atob(data).ok()?;
-    let bytes = binary.chars().map(|byte| byte as u8).collect();
+    let bytes: Vec<u8> = binary.chars().map(|byte| byte as u8).collect();
+    if format == gpui::ImageFormat::Svg && bytes.windows(5).any(|window| window == b"<text") {
+        return None;
+    }
     Some(AppIcon(Arc::new(gpui::Image::from_bytes(format, bytes))))
 }
 
@@ -415,7 +420,7 @@ impl Hero {
                 .id(id)
                 .flex()
                 .items_center()
-                .gap(px(8.0))
+                .gap(px(6.0))
                 .h(px(34.0))
                 .px(px(8.0))
                 .rounded(px(radius::MD))
@@ -434,7 +439,8 @@ impl Hero {
                         .color(p.alias_label_secondary)
                         .into_any_element(),
                     Lead::App(image) => gpui::img(image)
-                        .size(px(14.0))
+                        .size(px(16.0))
+                        .mx(px(-1.0))
                         .flex_none()
                         .into_any_element(),
                 })
@@ -448,7 +454,7 @@ impl Hero {
             rows.push(
                 row(
                     SharedString::from("present-sidebar"),
-                    Lead::Glyph("sidebar-right-fullscreen"),
+                    Lead::Glyph("panel-left-outline"),
                     cx.t("open-in-app", "menu.openInSidebar"),
                     true,
                     Box::new(move |hero, window, cx| {
@@ -528,6 +534,30 @@ impl Hero {
                     true,
                     Box::new(move |hero, window, cx| {
                         hero.download_file(downloaded.clone(), window, cx)
+                    }),
+                    cx,
+                )
+                .into_any_element(),
+            );
+            rows.push(
+                div()
+                    .h(px(1.0))
+                    .mx(px(8.0))
+                    .my(px(4.0))
+                    .bg(p.alias_border_l2)
+                    .into_any_element(),
+            );
+            let referenced = path.clone();
+            rows.push(
+                row(
+                    SharedString::from("present-add-to-chat"),
+                    Lead::Glyph("plus-outline"),
+                    cx.t("reference", "menu.addToChat"),
+                    self.turn.session.is_some(),
+                    Box::new(move |hero, window, cx| {
+                        hero.turn.presented.menu = None;
+                        hero.sync_presented(cx);
+                        hero.add_file_to_chat(&referenced, window, cx);
                     }),
                     cx,
                 )
