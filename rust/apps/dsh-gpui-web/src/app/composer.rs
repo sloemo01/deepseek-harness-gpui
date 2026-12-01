@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::activity::Activity;
-use super::chat::{self, ChatLine, ProjectionValues};
+use super::chat::{self, ChatLine, ComposerStat, ProjectionValues};
 use super::{Hero, column_width};
 use crate::transport::{self, Mux};
 
@@ -54,6 +54,7 @@ pub(super) struct Turn {
     list: ListState,
     /// Turn keys whose "Completed in" disclosure is open.
     pub(super) expanded: HashSet<String>,
+    pub(super) composer_stat: Option<ComposerStat>,
     /// Local thumbs state keyed by the reply row that ended the turn.
     feedback: HashMap<String, bool>,
     pub(super) projections: Rc<RefCell<ProjectionValues>>,
@@ -94,6 +95,7 @@ impl Turn {
             lines: Rc::default(),
             list,
             expanded: HashSet::new(),
+            composer_stat: None,
             feedback: HashMap::new(),
             projections: Rc::default(),
             projections_pending: false,
@@ -296,7 +298,9 @@ impl Hero {
         let plan_seat = self.plan_seat_state();
         let plan_owner = cx.weak_entity();
         let voice = self.voice.view();
-        props.facts.activity_expanded = self.voice.expanded();
+        let voice_expanded = self.voice.expanded();
+        let composer_stat = self.turn.composer_stat;
+        props.facts.activity_expanded = voice_expanded;
         props.render_slot = Some(Box::new(move |slot, locked, _, cx| {
             use dsh_client_ui_conversation::units::u119c::InputBarSlot;
             let values = projections.borrow();
@@ -316,10 +320,17 @@ impl Hero {
                     hero.clone(),
                     cx,
                 ),
-                InputBarSlot::Activity => voice
-                    .as_ref()
-                    .map(|view| view.clone().into_any_element()),
-                InputBarSlot::Dock => chat::stats_pills(&values, compact_usage, cx),
+                InputBarSlot::Activity => {
+                    voice.as_ref().map(|view| view.clone().into_any_element())
+                }
+                InputBarSlot::Dock => chat::stats_pills(
+                    &values,
+                    compact_usage,
+                    voice_expanded,
+                    composer_stat,
+                    &hero,
+                    cx,
+                ),
                 InputBarSlot::Overlay => {
                     super::trigger::overlay(&menu, &menu_copy, menu_height, menu_owner.clone(), cx)
                 }
@@ -802,9 +813,23 @@ impl Hero {
             compact_usage: general.performance_usage == PerformanceUsageMode::Compact,
         };
         if self.turn.prefs != prefs {
+            if self.turn.prefs.compact_usage != prefs.compact_usage {
+                self.turn.composer_stat = None;
+            }
             self.turn.prefs = prefs;
             self.turn.sync_lines();
         }
+    }
+
+    pub(super) fn set_composer_stat(
+        &mut self,
+        stat: Option<ComposerStat>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.turn.composer_stat = stat;
+        self.sync_composer(window, cx);
+        cx.notify();
     }
 
     pub(super) fn toggle_turn(&mut self, key: String, cx: &mut Context<Self>) {
