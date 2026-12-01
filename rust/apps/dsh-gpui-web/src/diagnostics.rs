@@ -21,6 +21,7 @@ thread_local! {
     static COMPLETED_TURNS: Cell<u32> = const { Cell::new(0) };
     static TURN_USAGE_TOKENS: Cell<u64> = const { Cell::new(0) };
     static RUNNING_STATUS_LABEL: RefCell<String> = const { RefCell::new(String::new()) };
+    static VOICE_CONTROL_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ListState>> = const { RefCell::new(None) };
     static SETTINGS_EDITABLE: Cell<bool> = const { Cell::new(false) };
     static SETTINGS_OPEN: Cell<bool> = const { Cell::new(false) };
@@ -47,6 +48,10 @@ thread_local! {
 
 pub(crate) fn mark_backend_ready() {
     BACKEND_READY.set(true);
+}
+
+pub(crate) fn set_voice_control_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    VOICE_CONTROL_BOUNDS.set(Some(bounds));
 }
 
 pub(crate) fn mark_presets_loaded() {
@@ -298,12 +303,13 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"sessionPanelFrame\":{},\"runningStatusLabel\":{}}}",
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"sessionPanelFrame\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{}}}",
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
         serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
         DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes)),
         serde_json::json!(SESSION_PANEL_FRAME.get()),
         RUNNING_STATUS_LABEL.with_borrow(|label| serde_json::json!(label)),
+        serde_json::json!(center(VOICE_CONTROL_BOUNDS.get())),
     )
     .expect("writing to a String cannot fail");
     json

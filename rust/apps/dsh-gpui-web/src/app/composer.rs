@@ -325,7 +325,16 @@ impl Hero {
                     cx,
                 ),
                 InputBarSlot::Activity => {
-                    voice.as_ref().map(|view| view.clone().into_any_element())
+                    voice.as_ref().map(|view| {
+                        gpui::div()
+                            .relative()
+                            .child(view.clone())
+                            .child(gpui::canvas(
+                                |_, _, _| (),
+                                |bounds, (), _, _| crate::diagnostics::set_voice_control_bounds(bounds),
+                            ).absolute().inset_0())
+                            .into_any_element()
+                    })
                 }
                 InputBarSlot::Dock => chat::stats_pills(
                     &values,

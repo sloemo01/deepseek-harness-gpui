@@ -110,6 +110,7 @@ try {
   const nativePlan = planAction !== undefined;
   const nativeGoal = args["native-goal"] === "true";
   const defaultWorkspace = args["default-workspace"] === "true";
+  const voiceDetail = args["voice-detail"] === "true";
   const question = args.question === "true" || planReview;
   const approval = args.approval === "true";
   const floating = args.floating === "true";
@@ -154,6 +155,16 @@ try {
     const value = JSON.parse(line);
     return value.type === "ready" ? value.baseURL : null;
   }, 15_000);
+  if (voiceDetail) {
+    const config = join(profile, "web-backend", "profile");
+    await mkdir(config, { recursive: true });
+    await writeFile(join(config, "package.json"), JSON.stringify({
+      name: "dsh-profile-web", private: true, dsh: { profile: { bundles: [
+        "@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app",
+        "@deepseek-ai/dsh-experimental-voice-input-bundle",
+      ] } },
+    }));
+  }
   const host = launch(args.host ?? "target/debug/dsh-web", [
     "--port", "0", "--dist", args.dist ?? "apps/web/dist",
   ], {
@@ -276,7 +287,31 @@ try {
     if (args["debug-shots"]) await page.screenshot({ path: join(args["debug-shots"], `${name}.png`) });
   };
   await shot("hero");
-  if (defaultWorkspace) {
+  if (voiceDetail) {
+    await waitFor(() => JSON.parse(window.dshGpui.report()).voiceControlCenter !== null);
+    const [x, y] = (await report()).voiceControlCenter;
+    await page.mouse.click(x, y);
+    const preview = page.waitForResponse(response =>
+      new URL(response.url()).pathname === "/api/plugin-manager/detail-file", { timeout: 60_000 });
+    const raster = page.waitForEvent("console", {
+      predicate: message => /plugin preview raster: [1-9]\d* bytes/.test(message.text()),
+      timeout: 60_000,
+    });
+    await shot("voice-setup");
+    await page.keyboard.press("Enter");
+    const [response] = await Promise.all([preview, raster]);
+    assert.ok(response.ok());
+    assert.match(response.headers()["content-type"], /^image\/svg\+xml/);
+    const bytes = (await response.body()).length;
+    assert.ok(bytes > 0);
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).activePanel === "plugins");
+    await settle();
+    await shot("voice-detail");
+    assert.deepEqual(errors.filter(message =>
+      message !== "Permissions policy violation: microphone is not allowed in this document."), []);
+    const { linearMemoryBytes, gpuPathTargetBytes } = await report();
+    console.log(JSON.stringify({ voiceDetail, colorScheme, bytes, linearMemoryBytes, gpuPathTargetBytes }));
+  } else if (defaultWorkspace) {
     const response = await initialized;
     const { result } = await response.json();
     assert.ok(result.ok, JSON.stringify(result.error));

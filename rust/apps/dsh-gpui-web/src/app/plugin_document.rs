@@ -75,7 +75,7 @@ impl PluginDocument {
         Some(Self { nodes, preview })
     }
 
-    pub(super) fn render(&self, locale: Locale, cx: &App) -> AnyElement {
+    pub(super) fn render(&self, locale: Locale, viewport_height: f32, cx: &App) -> AnyElement {
         let labels = DetailDocumentLabels::new(locale, cx);
         let preview = self.preview.clone();
         let delegate = MarkdownDelegate {
@@ -110,10 +110,11 @@ impl PluginDocument {
             .id(labels.title)
             .w_full()
             .min_w_0()
-            .max_h(px(480.0))
+            .max_h(px((viewport_height * 0.6).min(560.0)))
+            .py(px(12.0))
             .overflow_y_scroll()
-            .border_t_1()
-            .border_b_1()
+            .border_t(px(0.5))
+            .border_b(px(0.5))
             .border_color(cx.theme().palette.alias_border_l1)
             .child(render_document(&self.nodes, &mut context, cx))
             .into_any_element()
