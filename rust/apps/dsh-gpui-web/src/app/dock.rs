@@ -110,6 +110,7 @@ impl Hero {
         let goal = visible_goal(&values).cloned();
         crate::diagnostics::set_card_count("todoRows", todos.len());
         crate::diagnostics::set_card_count("goalBar", usize::from(goal.is_some()));
+        crate::diagnostics::set_goal_toggle(None);
         if todos.is_empty() && goal.is_none() {
             return None;
         }
@@ -362,6 +363,7 @@ impl Hero {
         };
         let resume = goal.phase != "active" || activation == Some("disarmed");
         let toggle_disabled = pending || (!resume && activation.is_none());
+        let phase_label = cx.t("goal", label);
         let objective = goal.objective.clone();
         bar.h(px(36.0))
             .pt(px(4.0))
@@ -382,7 +384,7 @@ impl Hero {
                     .line_height(px(24.0))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(p.alias_label_primary)
-                    .child(cx.t("goal", label)),
+                    .child(phase_label.clone()),
             )
             .child(
                 truncated(goal.objective.clone())
@@ -433,6 +435,20 @@ impl Hero {
                             toggle_disabled,
                             cx,
                         )
+                        .relative()
+                        .when(!toggle_disabled, |button| {
+                            button.child(
+                                gpui::canvas(|_, _, _| (), move |bounds, (), _, _| {
+                                    crate::diagnostics::set_goal_toggle(Some((
+                                        phase_label.to_string(),
+                                        resume,
+                                        bounds,
+                                    )));
+                                })
+                                .absolute()
+                                .inset_0(),
+                            )
+                        })
                         .when(!toggle_disabled, |button| {
                             button.on_click(cx.listener(move |hero, _, window, cx| {
                                 hero.goal_action(
