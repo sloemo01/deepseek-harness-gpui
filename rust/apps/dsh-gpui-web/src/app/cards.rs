@@ -30,6 +30,7 @@ const NS: &str = "question";
 pub(super) enum ButtonVariant {
     Primary,
     Outline,
+    DangerOutline,
 }
 
 /// Oracle `Button` at size `md` with a text label.
@@ -71,12 +72,18 @@ pub(super) fn button_frame(
                 .when(!disabled, |button| {
                     button.hover(move |style| style.bg(p.alias_button_primary_hover))
                 }),
-            ButtonVariant::Outline => button
+            ButtonVariant::Outline | ButtonVariant::DangerOutline => button
                 .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .text_color(p.alias_label_primary)
                 .when(!disabled, |button| {
-                    button.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    button.hover(move |style| match variant {
+                        ButtonVariant::DangerOutline => style
+                            .bg(p.alias_interactive_bg_hover_danger)
+                            .text_color(p.alias_state_error_primary)
+                            .border_color(gpui::transparent_black()),
+                        _ => style.bg(p.alias_interactive_bg_hover),
+                    })
                 }),
         })
         .map(|button| {
