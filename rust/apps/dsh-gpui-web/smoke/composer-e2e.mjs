@@ -604,6 +604,7 @@ smoke: try {
     const { result } = await response.json();
     assert.ok(result.ok);
     assert.ok(result.value.hunks.some(hunk => hunk.lines.some(line => line.includes("return a + b"))));
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.changesPreviewColorSpans > 0);
     await settle();
     await shot("edited-file-inline-diff");
     if (tallEditedFile) {
