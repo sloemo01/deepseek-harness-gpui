@@ -28,6 +28,7 @@ thread_local! {
     static PREVIEW_BYTES: Cell<usize> = const { Cell::new(0) };
     static PRESENTED_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static FLOAT_MENU_ROW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static DOCK_DIVIDER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static PENDING_APPROVALS: Cell<usize> = const { Cell::new(0) };
     static TRIGGER_ROWS: Cell<usize> = const { Cell::new(0) };
@@ -155,6 +156,10 @@ pub(crate) fn float_menu_row_bounds(bounds: Option<gpui::Bounds<gpui::Pixels>>) 
     FLOAT_MENU_ROW_BOUNDS.set(bounds);
 }
 
+pub(crate) fn dock_divider_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    DOCK_DIVIDER_BOUNDS.set(Some(bounds));
+}
+
 /// JSON report of linear memory and renderer counters, in bytes.
 pub(crate) fn report() -> String {
     let stats = gpui::web::last_renderer_stats();
@@ -170,7 +175,7 @@ pub(crate) fn report() -> String {
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"turnUsageTokens\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"presentedCardCenter\":{},\"floatMenuRowCenter\":{},\"cards\":{{{}}}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"turnUsageTokens\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"presentedCardCenter\":{},\"floatMenuRowCenter\":{},\"dockDividerCenter\":{},\"cards\":{{{}}}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -204,6 +209,7 @@ pub(crate) fn report() -> String {
         }),
         serde_json::json!(center(PRESENTED_CARD_BOUNDS.get())),
         serde_json::json!(center(FLOAT_MENU_ROW_BOUNDS.get())),
+        serde_json::json!(center(DOCK_DIVIDER_BOUNDS.get()).filter(|_| CARDS.with_borrow(|cards| cards.get("dockPanes") == Some(&2)))),
         CARDS.with_borrow(|cards| {
             cards
                 .iter()

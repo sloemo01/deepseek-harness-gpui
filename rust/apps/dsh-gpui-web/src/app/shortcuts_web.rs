@@ -106,6 +106,13 @@ const COMMANDS: &[Command] = &[
         extra: Some(Modifier::Shift),
     },
     Command {
+        id: "pane.split",
+        label: "Split pane",
+        aliases: &["split", "panel"],
+        code: "Backslash",
+        extra: None,
+    },
+    Command {
         id: "pane.fullscreen.toggle",
         label: "Toggle pane fullscreen",
         aliases: &["fullscreen", "panel"],
@@ -417,7 +424,7 @@ impl Hero {
             Some("workspace.add") => self.open_add_workspace(window, cx),
             Some("sidebar.left.toggle") => self.toggle_sidebar(window, cx),
             Some("sidebar.right.toggle") if session().is_some() => self.toggle_right(window, cx),
-            Some(id @ ("pane.fullscreen.toggle" | "page.close" | "page.refresh")) => {
+            Some(id @ ("pane.split" | "pane.fullscreen.toggle" | "page.close" | "page.refresh")) => {
                 return self.right_panel_shortcut(id, window, cx);
             }
             Some("session.fork") if session().is_some() && !self.turn_running() => {
