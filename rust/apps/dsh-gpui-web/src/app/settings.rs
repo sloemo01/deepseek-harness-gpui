@@ -96,8 +96,6 @@ pub(super) struct Settings {
     pi_ai: Value,
     /// Latest served namespace views, for the section surfaces.
     pub(super) namespaces: Vec<Value>,
-    /// The main area shows the Plugins page instead of the conversation.
-    pub(super) plugins_page: bool,
     /// `settings/openSettingsDocument` failed; the header shows the error.
     pub(super) open_failed: bool,
     pub(super) remote: super::settings_remote::Remote,
@@ -107,8 +105,6 @@ pub(super) struct Settings {
         gpui::Entity<dsh_ui_prelude::composer::ComposerInput>,
         gpui::Subscription,
     )>,
-    /// The Plugins page surface, created when the page first opens.
-    pub(super) plugins: Option<gpui::Entity<super::settings_plugins::PluginManagerSurface>>,
 }
 
 /// One provider card of the Models section.
@@ -173,10 +169,8 @@ impl Settings {
             providers_loading: false,
             pi_ai: Value::Null,
             namespaces: Vec::new(),
-            plugins_page: false,
             open_failed: false,
             remote: Default::default(),
-            plugins: None,
         }
     }
 }
@@ -325,12 +319,6 @@ impl Hero {
                             .unwrap_or_default();
                         hero.settings.failed = namespaces.is_empty();
                         hero.settings.namespaces.clone_from(&namespaces);
-                        if let Some(surface) = hero.settings.plugins.clone() {
-                            let writable = hero.settings.writable;
-                            surface.update(cx, |surface, cx| {
-                                surface.apply_settings_directory(&namespaces, writable, cx)
-                            });
-                        }
                         for namespace in &namespaces {
                             let (Some(ns), Some(revision)) = (
                                 namespace.get("ns").and_then(Value::as_str),
@@ -452,11 +440,6 @@ impl Hero {
         {
             Some(known) => *known = view.clone(),
             None => self.settings.namespaces.push(view.clone()),
-        }
-        if let Some(surface) = self.settings.plugins.clone() {
-            surface.update(cx, |surface, cx| {
-                surface.accept_settings_namespace(view, cx)
-            });
         }
         self.apply_conversation_settings(window, cx);
         cx.notify();
