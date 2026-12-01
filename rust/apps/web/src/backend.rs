@@ -7005,6 +7005,8 @@ fn finish_dispatcher(
         })
     });
 
+    register_speech(&mut dispatcher, &backend);
+
     for method in ["put", "delete"] {
         let backend = backend.clone();
         register_unary(
@@ -13210,4 +13212,99 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(root);
     }
+}
+
+/// Register the experimental `speech/*` Remote methods. Every method refuses
+/// while the profile does not select the voice-input bundle, so clients treat
+/// the namespace as absent.
+fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<BrowserBackend>) {
+    use dsh_experimental_client_ui_voice_input::units::u077a::types::{
+        SpeechSelectionPatch, TranscriptionRequest,
+    };
+    let host = Arc::new(crate::speech::SpeechHost::new());
+    let gate = {
+        let backend = backend.clone();
+        Arc::new(move || {
+            if crate::plugin_inventory::bundle_enabled(
+                &backend.inventory_profile_dir(),
+                crate::speech::VOICE_INPUT_BUNDLE,
+            ) {
+                Ok(())
+            } else {
+                Err(failure(
+                    "gateway/endpoint-unavailable",
+                    "the voice-input bundle is not enabled",
+                ))
+            }
+        })
+    };
+    let speech_failure = |error: crate::speech::SpeechFailure| {
+        failure(error.code, error.message)
+    };
+    register_stream(dispatcher, "speech", "follow", vec![], {
+        let (host, gate) = (host.clone(), gate.clone());
+        Arc::new(move |_args, _invocation| {
+            let (host, gate) = (host.clone(), gate.clone());
+            Box::pin(async move {
+                gate()?;
+                let mut receiver = host.follow();
+                Ok(stream! {
+                    loop {
+                        let catalog = receiver.borrow_and_update().clone();
+                        yield Ok(Some(serde_json::to_value(catalog).unwrap_or(Value::Null)));
+                        if receiver.changed().await.is_err() {
+                            break;
+                        }
+                    }
+                }
+                .boxed())
+            })
+        })
+    });
+    register_unary_required(dispatcher, "speech", "transcribe", vec!["request"], {
+        let (host, gate) = (host.clone(), gate.clone());
+        Arc::new(move |args, _invocation| {
+            let (host, gate) = (host.clone(), gate.clone());
+            Box::pin(async move {
+                gate()?;
+                let request: TranscriptionRequest = decode(&args, 0, "speech/transcribe request")?;
+                Err(speech_failure(host.transcribe(&request)))
+            })
+        })
+    });
+    register_unary_required(dispatcher, "speech", "configure", vec!["patch"], {
+        let (host, gate) = (host.clone(), gate.clone());
+        Arc::new(move |args, _invocation| {
+            let (host, gate) = (host.clone(), gate.clone());
+            Box::pin(async move {
+                gate()?;
+                let patch: SpeechSelectionPatch = decode(&args, 0, "speech/configure patch")?;
+                host.configure(patch)
+                    .map(|()| Value::Null)
+                    .map_err(speech_failure)
+            })
+        })
+    });
+    register_unary_required(dispatcher, "speech", "prepare", vec!["providerId", "options"], {
+        let (host, gate) = (host.clone(), gate.clone());
+        Arc::new(move |_args, _invocation| {
+            let (host, gate) = (host.clone(), gate.clone());
+            Box::pin(async move {
+                gate()?;
+                host.prepare();
+                Ok(Value::Null)
+            })
+        })
+    });
+    register_unary_required(dispatcher, "speech", "cancelPreparation", vec!["providerId"], {
+        let (host, gate) = (host.clone(), gate.clone());
+        Arc::new(move |_args, _invocation| {
+            let (host, gate) = (host.clone(), gate.clone());
+            Box::pin(async move {
+                gate()?;
+                host.cancel_preparation();
+                Ok(Value::Null)
+            })
+        })
+    });
 }
