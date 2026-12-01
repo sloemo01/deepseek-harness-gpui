@@ -2713,6 +2713,7 @@ function applySessionEventsToMirror(agentId, invocation) {
     }
     session.events.push(event);
     session.seq = event.seq + 1;
+    session.turnBoundary = undefined;
     if (event.surfaceOp === 'append' || event.surfaceOp === undefined) {
       if (event.surfaceOp === 'append') session.surface.nodes.push(event.seq);
     } else if (typeof event.surfaceOp === 'object' && event.surfaceOp !== null) {
@@ -2967,9 +2968,40 @@ function applyPushEvent(event) {
   else if (event.name === 'webUpgradeSocket') deliverUpgradeSocketEvent(event.args);
 }
 
+// Mirrors packages/core/agent/src/projection.ts `turnBoundaryProjectionDefinition`.
+function foldTurnBoundary(events) {
+  const state = { openTurnStartSeq: null, lastStepStartSeq: null, lastStepBoundary: null, lastTurn: 0 };
+  for (const event of events) {
+    switch (event?.type) {
+      case 'turn/start':
+        state.openTurnStartSeq = event.seq;
+        state.lastTurn = event.data.turn;
+        break;
+      case 'turn/end':
+        state.openTurnStartSeq = null;
+        break;
+      case 'step/start':
+        state.lastStepStartSeq = event.seq;
+        state.lastStepBoundary = { kind: 'start', seq: event.seq };
+        break;
+      case 'step/end':
+        state.lastStepBoundary = { kind: 'end', seq: event.seq };
+        break;
+      default:
+        break;
+    }
+  }
+  return state;
+}
+
 function makeAgentsProjection() {
   return {
     __bridgeProjection: 'agents',
+    turnBoundaryOf(session) {
+      // Tool invocations carry the native fold; pre-step mirrors fold the
+      // committed events they received.
+      return session?.turnBoundary ?? foldTurnBoundary(session?.events ?? []);
+    },
     list() {
       return [...agentMirror.values()];
     },
@@ -6657,6 +6689,7 @@ async function handleInvoke(params) {
           agent.session.id = sessionFacts.id;
           agent.session.workingDirectory = sessionFacts.workingDirectory;
           agent.session.header.id = sessionFacts.header?.id;
+          agent.session.turnBoundary = sessionFacts.turnBoundary ?? undefined;
         } else {
           const session = Object.assign({}, sessionFacts);
           session.requestContext = () => sessionFacts.requestContext ?? undefined;
@@ -8357,6 +8390,24 @@ try {
   if (question.value.answers?.[0]?.selected?.[0] !== 'Alpha' || localCalls.length !== 1) {
     throw new Error('scoped Host waterfall did not settle after local listeners');
   }
+  toolCallbacks.set('turn-boundary-test', {
+    execute(_args, exec) {
+      return serviceRegistry.agents.turnBoundaryOf(exec.agent.session);
+    },
+  });
+  const boundary = { openTurnStartSeq: 4, lastStepStartSeq: 6, lastStepBoundary: { kind: 'start', seq: 6 }, lastTurn: 2 };
+  const withBoundary = await handleInvoke({
+    ...invocation, callbackId: 'turn-boundary-test',
+    exec: { agent: { id: live.id, scopeKey: live.scopeKey, session: { turnBoundary: boundary } } },
+  });
+  if (!sameJson(withBoundary.value, boundary)) throw new Error('tool session lost the native turn boundary');
+  const folded = foldTurnBoundary([
+    { type: 'turn/start', seq: 1, data: { turn: 1 } }, { type: 'step/start', seq: 2 },
+    { type: 'step/end', seq: 3 }, { type: 'turn/end', seq: 4 },
+  ]);
+  if (folded.openTurnStartSeq !== null || folded.lastTurn !== 1 || folded.lastStepBoundary.kind !== 'end') {
+    throw new Error('mirrored events must fold to the oracle turn boundary');
+  }
   console.log('worker-memory-assertions-passed');
   process.exit(0);
 } catch (error) {
@@ -8371,8 +8422,12 @@ try {
         let script = format!("{WORKER_SCRIPT}\n{driver}")
             .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json)
             .replace("__DSH_CONFIG_EVAL_ANCHOR_JSON__", "null");
+        // The script exceeds Linux's per-argument limit, so it runs from a file.
+        let script_dir = tempfile::tempdir().expect("worker harness directory");
+        let script_path = script_dir.path().join("worker-memory-harness.mjs");
+        std::fs::write(&script_path, &script).expect("write worker memory harness");
         let output = std::process::Command::new("node")
-            .args(["--input-type=module", "-e", &script])
+            .arg(&script_path)
             .output()
             .expect("spawn node worker memory harness");
         assert!(
