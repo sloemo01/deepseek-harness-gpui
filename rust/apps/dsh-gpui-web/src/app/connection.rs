@@ -117,6 +117,7 @@ impl Hero {
 
     /// The `ConnectionIndicator` pill; empty while connected.
     pub(super) fn connection_pill(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        crate::diagnostics::set_card_count("connectionPill", usize::from(self.link != Link::Connected));
         let p = cx.theme().palette;
         let (fill, ink, glyph, label, key) = match self.link {
             Link::Connected => return None,

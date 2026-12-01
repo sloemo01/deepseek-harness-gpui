@@ -253,6 +253,7 @@ impl Hero {
                     cx,
                 ),
                 InputBarEvent::Stop => this.cancel_turn(window, cx),
+                InputBarEvent::RetryContinuation => this.retry_continuation(window, cx),
                 InputBarEvent::ToggleCommandMenu => this.toggle_plus_menu(window, cx),
                 InputBarEvent::CommandMenuKey(key) => this.trigger_key(key, window, cx),
                 InputBarEvent::RequestWorkspace => {

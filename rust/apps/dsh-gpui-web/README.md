@@ -193,6 +193,8 @@ Known gaps: the Rust host serves no `pluginRegistryProbe/fastest`, so the instal
 
 `composer-e2e.mjs --pages true` opens Plugins and Automation tasks and asserts that `pluginInventory/list` and `schedule/catalog` answer ok. It then drives the create menu, the manual editor inputs, each popover, the More menu, the account menu, and the Sign in dialog's `account/startSignIn` request, asserting that each step repaints. Add `--debug-shots <dir>` to save screenshots.
 
+`failure-e2e.mjs` runs one mock-model scenario per Host: a 429 with `retry-after` then success, a mid-stream disconnect, repeated 5xx, 401, quota, context overflow and max tokens. It asserts the `retryRows`, `turnErrorRows` and `maxTokensRows` counters. A last scenario kills the Host and restarts it on the same port, asserting that the `connectionPill` counter appears and clears. The page reconnects with the backoff in `src/app/connection.rs` (500 ms doubling to 10 s, 50-100% jitter). The sidebar pill reads Reconnecting, then Connected for two seconds. The restarted Host issues a new launch token, so the script logs in again before expecting recovery. Run `cargo build -p dsh-gpui-web --features composer-e2e --bin dsh-gpui-web-llm-mock` first; `--only <name>`, `--color-scheme dark` and `--debug-shots <dir>` narrow the run.
+
 ### Known gaps
 
 - Models: the Edit and Add provider and credential dialogs are not ported. The native editor in `apps/dsh-gpui/src/models_settings.rs` depends on settings-schema operations and host traits that the web client does not have.
