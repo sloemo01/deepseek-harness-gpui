@@ -157,6 +157,8 @@ struct Hero {
     presets: AgentPresetSeatState,
     preset_loading: bool,
     workspaces: Vec<Workspace>,
+    workspace_baseline_ready: bool,
+    default_workspace_checked: bool,
     selected_workspace: Option<String>,
     workspace_open: bool,
     more_open: bool,
@@ -363,6 +365,8 @@ impl Hero {
             presets: AgentPresetSeatState::default(),
             preset_loading: false,
             workspaces: Vec::new(),
+            workspace_baseline_ready: false,
+            default_workspace_checked: false,
             selected_workspace: None,
             workspace_open: false,
             more_open: false,
@@ -712,6 +716,7 @@ impl Hero {
                 self.sessions.archived = value.archived_session_ids.into_iter().collect();
                 self.sessions.pinned = value.pinned_session_ids.into_iter().collect();
                 self.workspaces = value.items.into_iter().take(MAX_WORKSPACES).collect();
+                self.workspace_baseline_ready = true;
                 crate::diagnostics::mark_workspaces_loaded();
             }
             WorkspaceFrame::Upsert { workspace } => {
@@ -754,11 +759,34 @@ impl Hero {
         } else {
             self.publish_sessions(window, cx);
         }
+        self.maybe_initialize_default_workspace(window, cx);
         cx.notify();
     }
 }
 
 impl Hero {
+    fn maybe_initialize_default_workspace(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.default_workspace_checked
+            || !self.workspace_baseline_ready
+            || !self.sessions.baseline_ready
+        {
+            return;
+        }
+        self.default_workspace_checked = true;
+        if !self.workspaces.is_empty()
+            || !self.sessions.items.is_empty()
+            || self.turn.session.is_some()
+        {
+            return;
+        }
+        cx.spawn_in(window, async move |_, _| {
+            if let Err(error) = transport::call("workspace/initializeDefault", json!({})).await {
+                log::warn!("workspace/initializeDefault: {error}");
+            }
+        })
+        .detach();
+    }
+
     fn select_workspace(
         &mut self,
         id: Option<String>,

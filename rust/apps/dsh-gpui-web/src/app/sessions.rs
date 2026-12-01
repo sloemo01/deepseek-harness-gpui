@@ -53,6 +53,7 @@ pub(super) struct Sessions {
     /// Whether the left sidebar is expanded; collapsed shows the rail.
     pub(super) open: bool,
     loading: bool,
+    pub(super) baseline_ready: bool,
     pub(super) failed: bool,
     /// Per-workspace group expansion, persisted like the oracle's
     /// `groupExpansion`; a group without an entry is collapsed unless it
@@ -177,6 +178,7 @@ impl Sessions {
         Self {
             open: true,
             loading: false,
+            baseline_ready: false,
             failed: false,
             expansion: load_expansion(),
             items: Vec::new(),
@@ -243,6 +245,7 @@ impl Hero {
                 hero.sessions.failed = result.is_err();
                 match result {
                     Ok(mut list) => {
+                        hero.sessions.baseline_ready = true;
                         list.items.sort_unstable_by(|a, b| {
                             b.updated_at
                                 .cmp(&a.updated_at)
@@ -260,6 +263,7 @@ impl Hero {
                     Err(error) => log::warn!("{error}"),
                 }
                 hero.publish_sessions(window, cx);
+                hero.maybe_initialize_default_workspace(window, cx);
             });
         })
         .detach();

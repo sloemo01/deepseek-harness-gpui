@@ -109,6 +109,7 @@ try {
   assert.ok(planAction === undefined || ["approve", "request-changes", "cancel"].includes(planAction));
   const nativePlan = planAction !== undefined;
   const nativeGoal = args["native-goal"] === "true";
+  const defaultWorkspace = args["default-workspace"] === "true";
   const question = args.question === "true" || planReview;
   const approval = args.approval === "true";
   const floating = args.floating === "true";
@@ -211,7 +212,7 @@ try {
   assert.ok(login.ok(), `Host login returned HTTP ${login.status()}`);
   await login.dispose();
   const workspaceIds = [];
-  {
+  if (!defaultWorkspace) {
     for (const name of ["gpui-workspace-a", "gpui-workspace-b"]) {
       const path = join(profile, name);
       await mkdir(path);
@@ -259,6 +260,8 @@ try {
     requestAnimationFrame(() => requestAnimationFrame(resolve));
   }));
   const waitFor = (condition, value, timeout = 20_000) => page.waitForFunction(condition, value, { timeout });
+  const initialized = defaultWorkspace ? page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/api/workspace/initializeDefault") : null;
   assert.ok((await page.goto(url.href))?.ok(), "GPUI page did not load");
   await waitFor(() => {
     if (!window.dshGpui) return false;
@@ -273,7 +276,16 @@ try {
     if (args["debug-shots"]) await page.screenshot({ path: join(args["debug-shots"], `${name}.png`) });
   };
   await shot("hero");
-  if (nativeGoal) {
+  if (defaultWorkspace) {
+    const response = await initialized;
+    const { result } = await response.json();
+    assert.ok(result.ok, JSON.stringify(result.error));
+    assert.equal(result.value.workspace.title, "default-workspace");
+    await settle();
+    await shot("default-workspace");
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ defaultWorkspace: true, ...await report() }));
+  } else if (nativeGoal) {
     await page.mouse.click(COMPOSER.x, COMPOSER.y);
     await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
     await page.keyboard.type("/goal Improve the workspace");
