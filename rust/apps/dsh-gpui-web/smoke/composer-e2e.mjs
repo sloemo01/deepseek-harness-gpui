@@ -1049,7 +1049,35 @@ try {
     const inventory = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/pluginInventory/list");
     const bundles = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/pluginManager/listBundles");
     const plugins = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/pluginManager/listPlugins");
+    const pluginLoading = args["plugin-loading"] === "true";
+    let releaseLoading;
+    if (pluginLoading) {
+      const held = new Promise((resolve) => { releaseLoading = resolve; });
+      await page.route(/\/api\/pluginManager\/list(Bundles|Plugins)$/, async (route) => {
+        await held;
+        await route.continue();
+      });
+    }
     await page.mouse.click(PLUGINS_ROW.x, PLUGINS_ROW.y);
+    if (pluginLoading) {
+      try {
+        await waitFor(() => JSON.parse(window.dshGpui.pages()).activePanel === "plugins");
+        await settle();
+        const clip = { x: 370, y: 160, width: 550, height: 272 };
+        const first = await page.screenshot({ clip });
+        const samples = [];
+        for (let i = 0; i < 4; i++) {
+          await page.waitForTimeout(180);
+          samples.push(await page.screenshot({ clip }));
+        }
+        assert.equal(samples.some((sample) => !sample.equals(first)), !reducedMotion,
+          "Plugins skeleton pulses only when motion is enabled");
+        await shot(`plugin-loading-${colorScheme}`);
+        console.log(`Plugins loading skeleton: ${reducedMotion ? "static" : "pulsing"}`);
+      } finally {
+        releaseLoading();
+      }
+    }
     const responses = await Promise.all([inventory, bundles, plugins]);
     await Promise.all(responses.map(rpcOk));
     const bundleTiming = responses[1].request().timing();
