@@ -2116,6 +2116,14 @@ pub(super) struct SessionStats {
     #[serde(default)]
     steps: u64,
     #[serde(default)]
+    llm_ms: u64,
+    #[serde(default)]
+    tool_ms: u64,
+    #[serde(default)]
+    ttft_ms: u64,
+    #[serde(default)]
+    ttft_steps: u64,
+    #[serde(default)]
     decode_ms: u64,
     #[serde(default)]
     decode_tokens: u64,
@@ -2141,6 +2149,8 @@ pub(super) struct ContextPressure {
     context_window: Option<u64>,
     #[serde(default)]
     pressure_tokens: Option<u64>,
+    #[serde(default)]
+    projected_tokens: Option<u64>,
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -2199,15 +2209,35 @@ impl ProjectionValues {
     }
 }
 
-fn pill(glyph: Option<&'static str>, label: String, cx: &App) -> AnyElement {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ComposerStat {
+    Activity,
+    Usage,
+}
+
+fn pill(
+    glyph: Option<&'static str>,
+    label: String,
+    dialog: Option<(
+        ComposerStat,
+        SharedString,
+        String,
+        Vec<(SharedString, String)>,
+    )>,
+    open: Option<ComposerStat>,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
     let tertiary = cx.theme().palette.alias_label_tertiary;
-    div()
+    let hover = cx.theme().palette.alias_interactive_bg_hover;
+    let pill = div()
         .flex()
         .items_center()
         .gap(px(6.0))
         .h(px(22.0))
         .px(px(8.0))
-        .rounded(px(8.0))
+        .rounded(px(radius::SM))
+        .max_w_full()
         .text_size(px(12.0))
         .line_height(px(20.0))
         .text_color(tertiary)
@@ -2222,7 +2252,79 @@ fn pill(glyph: Option<&'static str>, label: String, cx: &App) -> AnyElement {
                     .border_color(tertiary),
             ),
         })
-        .child(label)
+        .child(truncated(label));
+    let Some((stat, title, value, rows)) = dialog else {
+        return pill.into_any_element();
+    };
+    let owner = hero.clone();
+    let opened = open == Some(stat);
+    let trigger_bounds = std::rc::Rc::new(std::cell::Cell::new(None));
+    let bounds = trigger_bounds.clone();
+    let pill = pill
+        .id(match stat {
+            ComposerStat::Activity => "composer-stat-activity",
+            ComposerStat::Usage => "composer-stat-usage",
+        })
+        .focusable()
+        .tab_index(0)
+        .relative()
+        .child(
+            gpui::canvas(
+                |_, _, _| (),
+                move |rect, (), _, _| {
+                    bounds.set(Some(rect));
+                    crate::diagnostics::composer_stat_bounds(stat as usize, rect);
+                },
+            )
+            .absolute()
+            .inset_0(),
+        )
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover))
+        .when(opened, |pill| pill.bg(hover))
+        .on_click(move |_, window, cx| {
+            let _ = owner.update(cx, |hero, cx| {
+                hero.set_composer_stat((!opened).then_some(stat), window, cx)
+            });
+        });
+    let owner = hero.clone();
+    div()
+        .relative()
+        .min_w_0()
+        .child(pill)
+        .when(opened, |anchor| {
+            anchor.child(
+                div()
+                    .absolute()
+                    .bottom(gpui::relative(1.0))
+                    .left_0()
+                    .mb(px(10.0))
+                    .child(
+                        gpui::deferred(
+                            gpui::anchored()
+                                .anchor(gpui::Corner::BottomLeft)
+                                .snap_to_window_with_margin(px(12.0))
+                                .child(
+                                    stat_dialog(glyph, title, value, rows, cx).on_mouse_down_out(
+                                        move |_, window, cx| {
+                                            if trigger_bounds.get().is_some_and(|bounds| {
+                                                bounds.contains(&window.mouse_position())
+                                            }) {
+                                                return;
+                                            }
+                                            let _ = owner.update(cx, |hero, cx| {
+                                                if hero.turn.composer_stat == Some(stat) {
+                                                    hero.set_composer_stat(None, window, cx);
+                                                }
+                                            });
+                                        },
+                                    ),
+                                ),
+                        )
+                        .with_priority(2),
+                    ),
+            )
+        })
         .into_any_element()
 }
 
@@ -2230,112 +2332,208 @@ fn pill(glyph: Option<&'static str>, label: String, cx: &App) -> AnyElement {
 pub(super) fn stats_pills(
     values: &ProjectionValues,
     compact: bool,
+    voice_expanded: bool,
+    open: Option<ComposerStat>,
+    hero: &WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
+    let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
+    crate::diagnostics::clear_composer_stat_bounds();
     let mut pills = Vec::new();
-    if let Some(stats) = values
-        .session_stats
-        .as_ref()
-        .filter(|stats| stats.steps > 0)
-    {
-        // Compact mode keeps only decode speed and cache hit, as the oracle.
-        if compact {
-            if stats.decode_ms > 0 {
-                let tps = stats.decode_tokens as f64 / (stats.decode_ms as f64 / 1000.0);
-                pills.push(pill(
-                    Some("gauge-outline"),
-                    cx.t_with(
-                        "chat",
-                        "message.tokensPerSecond",
-                        &[("tps", &format_tokens_per_second(tps))],
-                    )
-                    .to_string(),
-                    cx,
-                ));
-            }
-        }
-    }
-    if let Some(stats) = values
-        .session_stats
-        .as_ref()
-        .filter(|stats| stats.steps > 0 && !compact)
-    {
-        let mut label = cx
-            .t_with(
-                "chat",
-                "stats.counts",
-                &[
-                    ("turns", &stats.turns.to_string()),
-                    ("steps", &stats.steps.to_string()),
-                ],
-            )
-            .to_string();
-        if stats.decode_ms > 0 {
+    let mut activity_dialog = false;
+    let mut usage_dialog = false;
+    if let Some(stats) = &values.session_stats {
+        let speed = (stats.decode_ms > 0).then(|| {
             let tps = stats.decode_tokens as f64 / (stats.decode_ms as f64 / 1000.0);
-            label.push_str(" · ");
-            label.push_str(&cx.t_with(
+            cx.t_with(
                 "chat",
                 "message.tokensPerSecond",
                 &[("tps", &format_tokens_per_second(tps))],
-            ));
+            )
+        });
+        if compact {
+            if let Some(speed) = speed {
+                pills.push(pill(
+                    Some("gauge-outline"),
+                    speed.to_string(),
+                    None,
+                    open,
+                    hero,
+                    cx,
+                ));
+            }
+        } else if stats.steps > 0 {
+            let counts = cx
+                .t_with(
+                    "chat",
+                    "stats.counts",
+                    &[
+                        ("turns", &stats.turns.to_string()),
+                        ("steps", &stats.steps.to_string()),
+                    ],
+                )
+                .to_string();
+            let mut rows = Vec::new();
+            for (key, ms) in [
+                (
+                    "stats.dialog.llmTime",
+                    (stats.llm_ms > 0).then_some(stats.llm_ms as f64),
+                ),
+                (
+                    "stats.dialog.toolTime",
+                    (stats.tool_ms > 0).then_some(stats.tool_ms as f64),
+                ),
+                (
+                    "stats.dialog.ttft",
+                    (stats.ttft_steps > 0).then(|| stats.ttft_ms as f64 / stats.ttft_steps as f64),
+                ),
+            ] {
+                if let Some(ms) = ms {
+                    rows.push((cx.t("chat", key), compact_duration(ms, cx)));
+                }
+            }
+            let label = speed
+                .as_ref()
+                .map_or_else(|| counts.clone(), |speed| format!("{counts} · {speed}"));
+            if let Some(speed) = speed {
+                rows.push((cx.t("chat", "stats.dialog.speed"), speed.to_string()));
+            }
+            let dialog = (!rows.is_empty()).then(|| {
+                (
+                    ComposerStat::Activity,
+                    cx.t("chat", "stats.dialog.title"),
+                    counts,
+                    rows,
+                )
+            });
+            activity_dialog = dialog.is_some();
+            pills.push(pill(Some("gauge-outline"), label, dialog, open, hero, cx));
         }
-        pills.push(pill(Some("gauge-outline"), label, cx));
     }
     if let Some(usage) = &values.token_usage {
-        let billed =
-            usage.uncached_input_tokens + usage.cache_read_tokens + usage.cache_write_tokens;
+        let billed = usage
+            .uncached_input_tokens
+            .saturating_add(usage.cache_read_tokens)
+            .saturating_add(usage.cache_write_tokens);
         if billed > 0 || usage.output_tokens > 0 {
+            let hit = format_cache_hit_percent(usage.cache_read_tokens, billed, 0);
+            let cache_label = hit
+                .as_ref()
+                .map(|percent| cx.t_with("chat", "stats.cacheHit", &[("percent", percent)]));
             if compact {
-                if let Some(percent) = format_cache_hit_percent(usage.cache_read_tokens, billed, 0)
-                {
+                if let Some(label) = cache_label {
                     pills.push(pill(
                         Some("database-outline"),
-                        cx.t_with("chat", "stats.cacheHit", &[("percent", &percent)])
-                            .to_string(),
+                        label.to_string(),
+                        None,
+                        open,
+                        hero,
                         cx,
                     ));
                 }
-                return (!pills.is_empty()).then(|| {
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(12.0))
-                        .children(pills)
-                        .into_any_element()
-                });
-            }
-            let mut label = cx
-                .t_with(
+            } else {
+                let total = billed.saturating_add(usage.output_tokens);
+                let total_label = cx.t_with(
                     "chat",
                     "message.turnUsage.count",
-                    &[(
-                        "count",
-                        &format_tokens(billed + usage.output_tokens, Locale::En),
-                    )],
-                )
-                .to_string();
-            if let Some(percent) = format_cache_hit_percent(usage.cache_read_tokens, billed, 0) {
-                label.push_str(" · ");
-                label.push_str(&cx.t_with("chat", "stats.cacheHit", &[("percent", &percent)]));
+                    &[("count", &format_tokens(total, locale))],
+                );
+                let label = cache_label.map_or_else(
+                    || total_label.to_string(),
+                    |cache| format!("{total_label} · {cache}"),
+                );
+                let mut rows = Vec::new();
+                if let Some(hit) = hit {
+                    rows.push((
+                        cx.t("chat", "message.turnUsage.cacheHit"),
+                        format!("{hit}%"),
+                    ));
+                }
+                for (key, count) in [
+                    ("message.turnUsage.input", usage.uncached_input_tokens),
+                    ("message.turnUsage.cacheRead", usage.cache_read_tokens),
+                    ("message.turnUsage.cacheWrite", usage.cache_write_tokens),
+                    ("message.turnUsage.output", usage.output_tokens),
+                ] {
+                    if key != "message.turnUsage.cacheWrite" || count != 0 {
+                        rows.push((cx.t("chat", key), exact_count(count, cx)));
+                    }
+                }
+                let dialog = (
+                    ComposerStat::Usage,
+                    cx.t("chat", "stats.dialog.usageTitle"),
+                    exact_count(total, cx),
+                    rows,
+                );
+                pills.push(pill(
+                    Some("database-outline"),
+                    label,
+                    Some(dialog),
+                    open,
+                    hero,
+                    cx,
+                ));
+                usage_dialog = true;
             }
-            pills.push(pill(Some("database-outline"), label, cx));
         }
     }
-    if let Some(pressure) = &values.context_pressure
+    let stat_count = pills.len();
+    let context = if !voice_expanded
+        && let Some(pressure) = &values.context_pressure
         && let Some(window) = pressure.context_window.filter(|window| *window > 0)
+        && let Some(used) = pressure.projected_tokens.or(pressure.pressure_tokens)
     {
-        let used = pressure.pressure_tokens.unwrap_or(0);
-        pills.push(pill(None, format!("{}%", used * 100 / window), cx));
-    }
+        let percent = (used as f64 / window as f64 * 100.0).round().min(100.0);
+        pills.push(pill(None, format!("{percent}%"), None, open, hero, cx));
+        1
+    } else {
+        0
+    };
+    crate::diagnostics::set_card_count("composerStats", stat_count);
+    crate::diagnostics::set_card_count("composerContext", context);
+    crate::diagnostics::set_card_count(
+        "composerStatDialogs",
+        usize::from(activity_dialog) + usize::from(usage_dialog),
+    );
+    crate::diagnostics::set_card_count(
+        "composerStatOpen",
+        usize::from(
+            open == Some(ComposerStat::Activity) && activity_dialog
+                || open == Some(ComposerStat::Usage) && usage_dialog,
+        ),
+    );
     (!pills.is_empty()).then(|| {
-        // Oracle footer: groups sit about 22px further apart.
         div()
             .flex()
+            .min_w_0()
             .items_center()
-            .gap(px(34.0))
+            .gap(px(12.0))
             .children(pills)
             .into_any_element()
     })
+}
+
+fn compact_duration(ms: f64, cx: &App) -> String {
+    let seconds = ms / 1000.0;
+    if seconds < 60.0 {
+        let seconds = (seconds * 10.0).round() / 10.0;
+        cx.t_with(
+            "chat",
+            "duration.compactSeconds",
+            &[("seconds", &seconds.to_string())],
+        )
+    } else {
+        let seconds = seconds.round() as u64;
+        cx.t_with(
+            "chat",
+            "duration.compactMinutes",
+            &[
+                ("minutes", &(seconds / 60).to_string()),
+                ("seconds", &(seconds % 60).to_string()),
+            ],
+        )
+    }
+    .to_string()
 }
 
 /// Oracle conversation header: session title crumb, preset label, panel
@@ -2797,7 +2995,6 @@ fn exact_count(value: u64, cx: &App) -> String {
 
 /// Turn-usage details dialog (`TurnUsagePanel` over `stat-dialog.module.css`).
 fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App) -> AnyElement {
-    let p = cx.theme().palette;
     let mut rows: Vec<(SharedString, String)> = Vec::new();
     if let Some(routes) = usage.routes() {
         rows.push((cx.t("chat", "message.turnUsage.model"), routes));
@@ -2833,6 +3030,28 @@ fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App)
         ));
     }
     rows.push((cx.t("chat", "message.turnUsage.output"), output));
+    stat_dialog(
+        Some("database-outline"),
+        cx.t("chat", "message.turnUsage.title"),
+        exact_count(usage.total, cx),
+        rows,
+        cx,
+    )
+    .on_mouse_down_out(move |_, _, cx| {
+        let key = key.clone();
+        let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
+    })
+    .into_any_element()
+}
+
+fn stat_dialog(
+    glyph: Option<&'static str>,
+    title: SharedString,
+    value: String,
+    rows: Vec<(SharedString, String)>,
+    cx: &App,
+) -> gpui::Div {
+    let p = cx.theme().palette;
     div()
         .flex()
         .flex_col()
@@ -2846,10 +3065,6 @@ fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App)
         .line_height(px(18.0))
         .text_color(p.alias_label_secondary)
         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_mouse_down_out(move |_, _, cx| {
-            let key = key.clone();
-            let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
-        })
         .child(
             div()
                 .flex()
@@ -2863,10 +3078,12 @@ fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App)
                         .flex()
                         .items_center()
                         .gap(px(6.0))
-                        .child(icon("database-outline").size(14.0).color(p.alias_label_primary))
-                        .child(cx.t("chat", "message.turnUsage.title")),
+                        .when_some(glyph, |title, glyph| {
+                            title.child(icon(glyph).size(14.0).color(p.alias_label_primary))
+                        })
+                        .child(title),
                 )
-                .child(exact_count(usage.total, cx)),
+                .child(value),
         )
         .child(div().h(px(0.5)).mb(px(10.0)).bg(p.alias_border_l2))
         .child({
@@ -2897,7 +3114,6 @@ fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App)
                         .children(values),
                 )
         })
-        .into_any_element()
 }
 
 /// Split Open button of one presented card (`OpenTargetButton`, compact): the

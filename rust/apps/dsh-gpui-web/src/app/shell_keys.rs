@@ -40,6 +40,11 @@ impl Hero {
                         return;
                     }
                     match keystroke.key.as_str() {
+                        "escape" if hero.turn.composer_stat.is_some() => {
+                            hero.stop_press = None;
+                            hero.set_composer_stat(None, window, cx);
+                            cx.stop_propagation();
+                        }
                         "enter" if hero.approval_pending() && hero.turn.draft.trim().is_empty() => {
                             if hero.answer_first_approval(true, window, cx) {
                                 cx.stop_propagation();

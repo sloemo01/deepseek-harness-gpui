@@ -31,6 +31,7 @@ thread_local! {
     static DOCK_DIVIDER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static PAIRING_DENY_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static PLAN_REVIEW_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
+    static COMPOSER_STAT_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
     static DOCK_SLIDE: Cell<(f32, bool)> = const { Cell::new((0.0, false)) };
     static SIDEBAR_SLIDE: Cell<(f32, bool, f32)> = const { Cell::new((0.0, true, 1.0)) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
@@ -108,6 +109,16 @@ pub(crate) fn set_card_count(name: &'static str, count: usize) {
     CARDS.with_borrow_mut(|cards| {
         cards.insert(name, count);
     });
+}
+
+pub(crate) fn clear_composer_stat_bounds() {
+    COMPOSER_STAT_BOUNDS.set([None; 2]);
+}
+
+pub(crate) fn composer_stat_bounds(index: usize, rect: gpui::Bounds<gpui::Pixels>) {
+    let mut bounds = COMPOSER_STAT_BOUNDS.get();
+    bounds[index] = Some(rect);
+    COMPOSER_STAT_BOUNDS.set(bounds);
 }
 
 pub(crate) fn set_pending_approvals(count: usize) {
@@ -256,8 +267,13 @@ pub(crate) fn report() -> String {
     )
     .expect("writing to a String cannot fail");
     json.pop();
-    write!(json, ",\"planReviewCenters\":{}}}", serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)))
-        .expect("writing to a String cannot fail");
+    write!(
+        json,
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{}}}",
+        serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
+        serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center))
+    )
+    .expect("writing to a String cannot fail");
     json
 }
 

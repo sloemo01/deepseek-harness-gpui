@@ -532,6 +532,26 @@ try {
     assert.equal((await report()).turnUsageTokens, responseUsage.reduce((a, b) => a + b, 0),
       "the footer includes the usage logged for both fixture responses");
   }
+  if (args["composer-stats"] === "true") {
+    await waitFor(() => {
+      const { composerStatCenters } = JSON.parse(window.dshGpui.report());
+      return composerStatCenters.every(Boolean);
+    });
+    const [activity, usage] = (await report()).composerStatCenters;
+    const dialog = (open) => waitFor((open) =>
+      JSON.parse(window.dshGpui.report()).cards.composerStatOpen === open, open);
+    await page.mouse.click(...activity);
+    await dialog(1);
+    await shot("composer-activity");
+    await page.keyboard.press("Escape");
+    await dialog(0);
+    await page.mouse.click(...usage);
+    await dialog(1);
+    await shot("composer-usage");
+    await page.mouse.click(...usage);
+    await dialog(0);
+    console.log("Composer activity and usage dialogs opened and dismissed");
+  }
   const paintedTranscript = await page.screenshot({ clip: transcriptClip });
   assert.ok(!paintedTranscript.equals(blankTranscript), "the transcript did not paint");
   if (args["session-panel"] === "true") {
