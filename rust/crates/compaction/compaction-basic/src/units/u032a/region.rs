@@ -64,6 +64,20 @@ impl CompactionError {
     }
 }
 
+/// Render an error with its `source` chain, outermost message first and each
+/// cause appended after `: ` unless it repeats the wrapper message verbatim
+/// (the TypeScript `errorChain` contract for diagnostic surfaces).
+pub fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut message = error.to_string();
+    if let Some(source) = error.source() {
+        let cause = error_chain(source);
+        if !cause.is_empty() && cause != message {
+            message = format!("{message}: {cause}");
+        }
+    }
+    message
+}
+
 pub type CompactionResult<T> = Result<T, CompactionError>;
 
 /// Successful durable compaction accounting.
@@ -401,7 +415,7 @@ pub async fn compact_surface_region(
             close_payload["error"] = json!(
                 failure
                     .as_ref()
-                    .map(|(error, _)| error.to_string())
+                    .map(|(error, _)| error_chain(error))
                     .unwrap_or_else(|| "unknown compaction failure".into())
             );
             session.append("compaction/end", close_payload, None, Vec::new());
@@ -929,5 +943,34 @@ mod tests {
             .unwrap();
         assert_eq!(range.start, 1);
         assert!(range.end >= 1);
+    }
+}
+
+#[cfg(test)]
+mod error_chain_tests {
+    use super::error_chain;
+
+    #[derive(Debug)]
+    struct Wrapper(&'static str, Option<Box<dyn std::error::Error + 'static>>);
+
+    impl std::fmt::Display for Wrapper {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str(self.0)
+        }
+    }
+
+    impl std::error::Error for Wrapper {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            self.1.as_deref()
+        }
+    }
+
+    #[test]
+    fn chain_appends_causes_and_skips_verbatim_repeats() {
+        let inner = Wrapper("socket closed", None);
+        let outer = Wrapper("fetch failed", Some(Box::new(inner)));
+        assert_eq!(error_chain(&outer), "fetch failed: socket closed");
+        let repeated = Wrapper("same", Some(Box::new(Wrapper("same", None))));
+        assert_eq!(error_chain(&repeated), "same");
     }
 }

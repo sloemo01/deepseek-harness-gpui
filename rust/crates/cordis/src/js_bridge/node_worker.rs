@@ -1004,6 +1004,7 @@ impl JsBridge for NodeJsBridge {
                     "sessionEvents": invocation.session_events,
                     "inheritedEventCount": invocation.inherited_event_count,
                     "routingKey": invocation.routing_key,
+                    "runtimeContextOnly": invocation.runtime_context_only,
                 }),
                 Duration::from_secs(120),
             )
@@ -7547,14 +7548,22 @@ function sameJson(left, right) {
 }
 
 function projectRuntimeContextMessage(session, sections) {
+  // `undefined`: no snapshot ever existed; `null`: none is retained, because a
+  // replacement surface event (compaction) cited the retained message.
   let retained;
   for (const event of session.events ?? []) {
-    if (event?.type !== 'user/message') continue;
-    const source = event.data?.source;
-    if (source?.kind === 'runtime-context') retained = source.sections ?? [];
+    if (event?.type === 'user/message' && event.data?.source?.kind === 'runtime-context') {
+      retained = { seq: event.seq, sections: event.data.source.sections ?? [] };
+    } else if (retained
+      && (event?.surfaceOp?.op === 'replace' || event?.surfaceOp?.replace !== undefined)
+      && Array.isArray(event.sourceEventSeqs)
+      && event.sourceEventSeqs.includes(retained.seq)) {
+      retained = null;
+    }
   }
+  const previous = retained?.sections;
   if (retained === undefined && sections.length === 0) return undefined;
-  if (retained !== undefined && sameJson(retained, sections)) return undefined;
+  if (previous !== undefined && sameJson(previous, sections)) return undefined;
   const intro = retained === undefined
     ? 'The following information describes your current session:'
     : 'The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.';
@@ -7656,6 +7665,13 @@ async function handleInvokePreStep(params) {
       messages: fallbackMessages,
       startsRequestSeries: false,
     });
+    if (params.runtimeContextOnly === true) {
+      // A request retry re-projects only the runtime-context snapshot, as the
+      // oracle's per-attempt `runtimeContext.project(sections)`; other
+      // `agent/pre-step` listeners already ran for this step.
+      await appends;
+      return { decision: sanitizeJson(fallback()), inboxEdits: [], promptSections: sanitizeJson(promptSections) };
+    }
     const decision = await invocationContext.run(invocation, () =>
       workerEvents.waterfall(agentEventReceiver(agent), 'agent/pre-step', payload, fallback));
     if (session?.seq !== undefined) {
