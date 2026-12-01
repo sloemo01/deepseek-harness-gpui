@@ -6,5 +6,15 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-core-agent = { path = "../agent" }
+dsh-core-scope = { path = "../scope" }
+dsh-core-session = { path = "../session" }
 dsh-core-tools = { path = "../tools" }
+dsh-llm-llm = { path = "../../llm/llm" }
 dsh-prelude = { path = "../../prelude" }
+dsh-ptc-runtime-ptc-runtime = { path = "../../ptc-runtime/ptc-runtime" }
+dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
+tokio = { workspace = true }
+
+[dev-dependencies]
+dsh-core = { path = ".." }
