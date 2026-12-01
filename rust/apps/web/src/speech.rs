@@ -2,28 +2,40 @@
 //!
 //! The namespace is served only while the profile selects the voice-input
 //! bundle, matching the oracle where the `speech/*` endpoints exist only with
-//! the bundle's plugins. The Rust host has no SenseVoice inference engine, so
-//! the catalog reports the host-local provider as unprepared, `prepare` ends in
-//! a visible `failed` state, and `transcribe` fails with
-//! `speech/transcription-failed` after the same audio validation as the oracle.
+//! the bundle's plugins. `prepare` downloads and verifies the pinned sherpa-onnx
+//! runtime, SenseVoice model, and Silero VAD in a background task, publishing
+//! byte progress through the catalog. `transcribe` validates the recording as
+//! the oracle does, then runs SenseVoice on a blocking thread.
 
-use std::sync::Mutex;
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use dsh_experimental_api_speech_to_text::units::u071a::{decode_canonical_base64, validate_wave_header};
+use dsh_experimental_api_speech_to_text::units::u071a::{
+    ControllerTranscript, decode_canonical_base64, validate_wave_header,
+};
 use dsh_experimental_client_ui_voice_input::units::u077a::types::{
     SpeechCatalog, SpeechPreparationPhase, SpeechPreparationState, SpeechProviderId,
     SpeechProviderLocation, SpeechProviderView, SpeechSelection, SpeechSelectionPatch,
     SpeechSetupEstimate, TranscriptionRequest,
 };
+use dsh_experimental_speech_to_text_sensevoice::assets::{self, DownloadProgress};
+use dsh_experimental_speech_to_text_sensevoice::engine::{EngineSettings, SenseVoiceEngine};
 use dsh_experimental_speech_to_text_sensevoice::units::u077b::SenseVoiceConfig;
 use tokio::sync::watch;
+use tokio::task::JoinHandle;
 
 /// Bundle whose profile selection enables the speech namespace.
 pub const VOICE_INPUT_BUNDLE: &str = "@deepseek-ai/dsh-experimental-voice-input-bundle";
+/// Data root directory under the DSH home, matching the TypeScript `dshHomePath`.
+pub const SPEECH_DATA_ROOT: &[&str] = &["speech-to-text", "sensevoice"];
 const PROVIDER_ID: &str = "sensevoice-local";
 const MAX_AUDIO_BYTES: usize = 4 * 1024 * 1024;
 const MAX_DURATION_SECONDS: f64 = 120.0;
-const UNAVAILABLE: &str = "SenseVoice inference is not available in this Host";
+const LANGUAGES: [&str; 6] = ["auto", "zh", "en", "yue", "ja", "ko"];
+/// Minimum byte step between published download progress updates.
+const PROGRESS_STEP_BYTES: u64 = 1024 * 1024;
 
 /// Wire error code and message of a failed speech call.
 pub struct SpeechFailure {
@@ -31,24 +43,36 @@ pub struct SpeechFailure {
     pub message: String,
 }
 
+fn transcription_failed(message: impl Into<String>) -> SpeechFailure {
+    SpeechFailure { code: "speech/transcription-failed", message: message.into() }
+}
+
 /// Mutable speech state shared by the `speech/*` handlers.
 pub struct SpeechHost {
     state: Mutex<(SpeechSelection, SpeechPreparationState)>,
     catalog: watch::Sender<SpeechCatalog>,
+    config: SenseVoiceConfig,
+    engine: Mutex<Option<Arc<SenseVoiceEngine>>>,
+    job: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl SpeechHost {
     /// Create the host with the SenseVoice provider unprepared and `auto` language.
-    pub fn new() -> Self {
+    ///
+    /// `config.data_root` names the directory that stores the managed runtime and models.
+    pub fn new(config: SenseVoiceConfig) -> Self {
         let selection = SpeechSelection {
             provider_id: SpeechProviderId::from(PROVIDER_ID),
             language: "auto".into(),
         };
         let preparation = SpeechPreparationState::simple(SpeechPreparationPhase::Unprepared);
-        let (catalog, _) = watch::channel(build_catalog(&selection, &preparation));
+        let (catalog, _) = watch::channel(build_catalog(&config, &selection, &preparation));
         Self {
             state: Mutex::new((selection, preparation)),
             catalog,
+            config,
+            engine: Mutex::new(None),
+            job: Mutex::new(None),
         }
     }
 
@@ -59,7 +83,15 @@ impl SpeechHost {
 
     fn publish(&self) {
         let state = self.state.lock().unwrap_or_else(|poison| poison.into_inner());
-        self.catalog.send_replace(build_catalog(&state.0, &state.1));
+        self.catalog.send_replace(build_catalog(&self.config, &state.0, &state.1));
+    }
+
+    fn set_preparation(&self, preparation: SpeechPreparationState) {
+        {
+            let mut state = self.state.lock().unwrap_or_else(|poison| poison.into_inner());
+            state.1 = preparation;
+        }
+        self.publish();
     }
 
     /// Apply a partial selection update.
@@ -68,10 +100,7 @@ impl SpeechHost {
             let mut state = self.state.lock().unwrap_or_else(|poison| poison.into_inner());
             if let Some(provider) = patch.provider_id {
                 if provider.0 != PROVIDER_ID {
-                    return Err(SpeechFailure {
-                        code: "speech/transcription-failed",
-                        message: format!("Unknown speech provider {}", provider.0),
-                    });
+                    return Err(transcription_failed(format!("Unknown speech provider {}", provider.0)));
                 }
                 state.0.provider_id = provider;
             }
@@ -83,61 +112,173 @@ impl SpeechHost {
         Ok(())
     }
 
-    /// Record that preparation cannot run without an inference engine.
-    pub fn prepare(&self) {
-        {
-            let mut state = self.state.lock().unwrap_or_else(|poison| poison.into_inner());
-            state.1 = SpeechPreparationState {
-                phase: SpeechPreparationPhase::Failed,
-                message: Some(UNAVAILABLE.into()),
-                ..SpeechPreparationState::default()
-            };
+    /// Start background preparation unless the engine is ready or preparation is running.
+    pub fn prepare(self: &Arc<Self>) {
+        if self.engine_ready().is_some() {
+            return;
         }
-        self.publish();
+        let mut job = self.job.lock().unwrap_or_else(|poison| poison.into_inner());
+        if job.as_ref().is_some_and(|handle| !handle.is_finished()) {
+            return;
+        }
+        let host = Arc::clone(self);
+        *job = Some(tokio::spawn(async move { host.run_preparation().await }));
     }
 
-    /// Return a failed or cancelled preparation to `unprepared`.
+    /// Abort background preparation and return to `unprepared` when no engine is loaded.
     pub fn cancel_preparation(&self) {
-        {
-            let mut state = self.state.lock().unwrap_or_else(|poison| poison.into_inner());
-            state.1 = SpeechPreparationState::simple(SpeechPreparationPhase::Unprepared);
+        if let Some(handle) = self.job.lock().unwrap_or_else(|poison| poison.into_inner()).take() {
+            handle.abort();
         }
-        self.publish();
+        if self.engine_ready().is_none() {
+            self.set_preparation(SpeechPreparationState::simple(SpeechPreparationPhase::Unprepared));
+        }
     }
 
-    /// Validate the recording exactly as the oracle controller, then report
-    /// that no provider can run.
-    pub fn transcribe(&self, request: &TranscriptionRequest) -> SpeechFailure {
-        let invalid = |reason: &str| SpeechFailure {
-            code: "speech/transcription-failed",
-            message: reason.to_owned(),
+    fn engine_ready(&self) -> Option<Arc<SenseVoiceEngine>> {
+        self.engine.lock().unwrap_or_else(|poison| poison.into_inner()).clone()
+    }
+
+    async fn run_preparation(self: Arc<Self>) {
+        let started_at = now_millis();
+        self.set_preparation(SpeechPreparationState {
+            phase: SpeechPreparationPhase::Checking,
+            started_at: Some(started_at),
+            ..SpeechPreparationState::default()
+        });
+        let last_published = AtomicU64::new(0);
+        let progress_host = Arc::clone(&self);
+        let report = move |progress: DownloadProgress| {
+            let previous = last_published.load(Ordering::Relaxed);
+            let finished = progress.total_bytes.is_some_and(|total| progress.completed_bytes >= total);
+            if !finished && progress.completed_bytes.saturating_sub(previous) < PROGRESS_STEP_BYTES {
+                return;
+            }
+            last_published.store(progress.completed_bytes, Ordering::Relaxed);
+            progress_host.set_preparation(SpeechPreparationState {
+                phase: SpeechPreparationPhase::Downloading,
+                resource: Some(progress.resource),
+                completed_bytes: Some(progress.completed_bytes),
+                total_bytes: progress.total_bytes,
+                started_at: Some(started_at),
+                ..SpeechPreparationState::default()
+            });
         };
+        let files = match assets::ensure_files(&self.config, &report).await {
+            Ok(files) => files,
+            Err(error) => return self.fail_preparation(error.to_string()),
+        };
+        self.set_preparation(SpeechPreparationState {
+            phase: SpeechPreparationPhase::Loading,
+            started_at: Some(started_at),
+            ..SpeechPreparationState::default()
+        });
+        let settings = EngineSettings {
+            threads: self.config.threads,
+            segment_seconds: self.config.segment_seconds as f32,
+            vad_threshold: self.config.vad_threshold as f32,
+            min_speech_seconds: self.config.min_speech_seconds as f32,
+            min_silence_seconds: self.config.min_silence_seconds as f32,
+            vad_onset_padding_seconds: self.config.vad_onset_padding_seconds as f32,
+        };
+        match tokio::task::spawn_blocking(move || SenseVoiceEngine::load(&files, settings)).await {
+            Ok(Ok(engine)) => {
+                *self.engine.lock().unwrap_or_else(|poison| poison.into_inner()) = Some(Arc::new(engine));
+                self.set_preparation(SpeechPreparationState::simple(SpeechPreparationPhase::Ready));
+            }
+            Ok(Err(error)) => self.fail_preparation(error.to_string()),
+            Err(join) => self.fail_preparation(join.to_string()),
+        }
+    }
+
+    fn fail_preparation(&self, message: String) {
+        self.set_preparation(SpeechPreparationState {
+            phase: SpeechPreparationPhase::Failed,
+            message: Some(message),
+            ..SpeechPreparationState::default()
+        });
+    }
+
+    /// Validate the recording exactly as the oracle controller, then run SenseVoice
+    /// on a blocking thread.
+    ///
+    /// # Errors
+    /// `speech/invalid-audio` for encoding or size failures; `speech/transcription-failed`
+    /// for WAV, language, unprepared-engine, or inference failures.
+    pub async fn transcribe(&self, request: &TranscriptionRequest) -> Result<ControllerTranscript, SpeechFailure> {
         if request.audio_base64.len() > MAX_AUDIO_BYTES.div_ceil(3) * 4 {
-            return SpeechFailure {
+            return Err(SpeechFailure {
                 code: "speech/invalid-audio",
                 message: "Audio is invalid or exceeds the configured byte limit".into(),
-            };
+            });
         }
         let audio = match decode_canonical_base64(&request.audio_base64) {
             Ok(audio) if audio.len() <= MAX_AUDIO_BYTES => audio,
-            Ok(_) => return invalid("Audio exceeds the configured byte limit"),
-            Err(reason) => return invalid(&reason),
+            Ok(_) => return Err(transcription_failed("Audio exceeds the configured byte limit")),
+            Err(reason) => return Err(transcription_failed(reason)),
         };
-        if let Err(message) = validate_wave_header(&audio, MAX_DURATION_SECONDS) {
-            return invalid(&message);
+        validate_wave_header(&audio, MAX_DURATION_SECONDS).map_err(transcription_failed)?;
+        let language = match &request.language {
+            Some(language) => language.clone(),
+            None => self.state.lock().unwrap_or_else(|poison| poison.into_inner()).0.language.clone(),
+        };
+        if !LANGUAGES.contains(&language.as_str()) {
+            return Err(transcription_failed("Unsupported SenseVoice language"));
         }
-        invalid(UNAVAILABLE)
+        let (samples, audio_seconds) = dsh_experimental_speech_to_text_sensevoice::units::u077b::pcm16_samples_from_canonical_wave(
+            &audio,
+            MAX_AUDIO_BYTES,
+        )
+        .map_err(|error| transcription_failed(error.0))?;
+        let engine = self
+            .engine_ready()
+            .ok_or_else(|| transcription_failed("SenseVoice is not prepared; prepare the provider first"))?;
+        let (text, inference_seconds) = tokio::task::spawn_blocking(move || {
+            let started = Instant::now();
+            engine
+                .transcribe(&samples, &language)
+                .map(|text| (text, started.elapsed().as_secs_f64()))
+        })
+        .await
+        .map_err(|join| transcription_failed(join.to_string()))?
+        .map_err(|error| transcription_failed(error.to_string()))?;
+        Ok(ControllerTranscript { text, audio_seconds, inference_seconds })
     }
 }
 
-fn build_catalog(selection: &SpeechSelection, preparation: &SpeechPreparationState) -> SpeechCatalog {
-    let sources = SenseVoiceConfig::new(String::new()).download_sources();
+/// SenseVoice configuration rooted at the DSH home's `speech-to-text/sensevoice`
+/// directory. The `DSH_SENSEVOICE_*_URL` variables replace the release download
+/// URLs for mirrors; each replacement must serve the same pinned file.
+pub fn sensevoice_config(state_root: &Path) -> SenseVoiceConfig {
+    let data_root = SPEECH_DATA_ROOT
+        .iter()
+        .fold(state_root.to_path_buf(), |path, part| path.join(part));
+    let mut config = SenseVoiceConfig::new(data_root.display().to_string());
+    let override_url = |name: &str, target: &mut String| {
+        if let Ok(url) = std::env::var(name) {
+            if !url.trim().is_empty() {
+                *target = url.trim().to_owned();
+            }
+        }
+    };
+    override_url("DSH_SENSEVOICE_NATIVE_LIBRARY_URL", &mut config.native_library_url);
+    override_url("DSH_SENSEVOICE_MODEL_ARCHIVE_URL", &mut config.model_archive_url);
+    override_url("DSH_SENSEVOICE_VAD_MODEL_URL", &mut config.vad_model_url);
+    config
+}
+
+fn now_millis() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_millis() as u64)
+}
+
+fn build_catalog(config: &SenseVoiceConfig, selection: &SpeechSelection, preparation: &SpeechPreparationState) -> SpeechCatalog {
+    let sources = config.download_sources();
     SpeechCatalog {
         providers: vec![SpeechProviderView {
             id: SpeechProviderId::from(PROVIDER_ID),
             name: "SenseVoice".into(),
             location: SpeechProviderLocation::HostLocal,
-            languages: ["auto", "zh", "en", "yue", "ja", "ko"].map(str::to_owned).to_vec(),
+            languages: LANGUAGES.map(str::to_owned).to_vec(),
             setup_estimate: Some(SpeechSetupEstimate {
                 recommended_disk_bytes: 1_000_000_000,
                 expected_memory_bytes: 1_500_000_000,

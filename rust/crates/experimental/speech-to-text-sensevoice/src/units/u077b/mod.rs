@@ -28,9 +28,12 @@ pub struct SenseVoiceConfig {
     pub model_directory: Option<String>,
     pub vad_model_path: Option<String>,
     pub precision: SenseVoicePrecision,
-    pub model_origin: Option<String>,
-    pub model_origins: Vec<String>,
-    pub model_probe_timeout_ms: u64,
+    /// Release-pinned sherpa-onnx shared library archive, `.tar.bz2`.
+    pub native_library_url: String,
+    /// SenseVoice model archive, `.tar.bz2`; the int8 or fp32 model and tokens are extracted from it.
+    pub model_archive_url: String,
+    /// Silero VAD ONNX file.
+    pub vad_model_url: String,
     pub threads: u32,
     pub segment_seconds: f64,
     pub vad_threshold: f64,
@@ -56,12 +59,9 @@ impl SenseVoiceConfig {
             model_directory: None,
             vad_model_path: None,
             precision: SenseVoicePrecision::Int8,
-            model_origin: None,
-            model_origins: vec![
-                "https://huggingface.co".into(),
-                "https://hf-mirror.com".into(),
-            ],
-            model_probe_timeout_ms: 3_000,
+            native_library_url: DEFAULT_NATIVE_LIBRARY_URL.into(),
+            model_archive_url: DEFAULT_MODEL_ARCHIVE_URL.into(),
+            vad_model_url: DEFAULT_VAD_MODEL_URL.into(),
             threads: 2,
             segment_seconds: 30.0,
             vad_threshold: 0.5,
@@ -87,11 +87,8 @@ impl SenseVoiceConfig {
         if self.data_root.is_empty() {
             return Err("dataRoot is required".into());
         }
-        for origin in self.model_origin.iter().chain(&self.model_origins) {
-            validate_origin(origin)?;
-        }
-        if self.model_origins.is_empty() {
-            return Err("modelOrigins must not be empty".into());
+        for url in [&self.native_library_url, &self.model_archive_url, &self.vad_model_url] {
+            validate_download_url(url)?;
         }
         if self.threads == 0 {
             return Err("threads must be at least 1".into());
@@ -118,7 +115,6 @@ impl SenseVoiceConfig {
             return Err("maxPending must be at least 1".into());
         }
         for (name, value) in [
-            ("modelProbeTimeoutMs", self.model_probe_timeout_ms),
             ("prepareTimeoutMs", self.prepare_timeout_ms),
             ("inferenceTimeoutMs", self.inference_timeout_ms),
             ("graceMs", self.grace_ms),
@@ -139,30 +135,42 @@ impl SenseVoiceConfig {
         Ok(())
     }
 
-    /// Configured origins available for explicit downloads; offline deployments expose no choices.
+    /// Origins of the release downloads, shown as the provider's download sources.
+    /// Offline deployments that supply both model directory and VAD path expose none.
     pub fn download_sources(&self) -> Vec<String> {
         if self.model_directory.is_some() && self.vad_model_path.is_some() {
             return Vec::new();
         }
-        let origins: Box<dyn Iterator<Item = &String>> = match &self.model_origin {
-            Some(origin) => Box::new(std::iter::once(origin)),
-            None => Box::new(self.model_origins.iter()),
-        };
         let mut set = BTreeSet::new();
-        for origin in origins {
-            set.insert(origin.trim_end_matches('/').to_owned());
+        for url in [&self.native_library_url, &self.model_archive_url, &self.vad_model_url] {
+            if let Some(origin) = url_origin(url) {
+                set.insert(origin);
+            }
         }
         set.into_iter().collect()
     }
 }
 
-fn validate_origin(origin: &str) -> Result<(), String> {
-    let lower = origin.to_ascii_lowercase();
-    if !(lower.starts_with("http://") || lower.starts_with("https://"))
-        || origin.contains(['?', '#', '@'])
-        || origin.chars().any(char::is_whitespace)
+/// sherpa-onnx v1.13.8 shared library for linux-x64, pinned by `assets`.
+pub const DEFAULT_NATIVE_LIBRARY_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-linux-x64-shared-lib.tar.bz2";
+/// SenseVoice int8/fp32 model archive from the sherpa-onnx `asr-models` release.
+pub const DEFAULT_MODEL_ARCHIVE_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2";
+/// Silero VAD model from the sherpa-onnx `asr-models` release.
+pub const DEFAULT_VAD_MODEL_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx";
+
+fn url_origin(url: &str) -> Option<String> {
+    let scheme_end = url.find("://")? + 3;
+    let host_end = url[scheme_end..].find('/').map_or(url.len(), |index| scheme_end + index);
+    Some(url[..host_end].to_owned())
+}
+
+fn validate_download_url(url: &str) -> Result<(), String> {
+    let lower = url.to_ascii_lowercase();
+    if !(lower.starts_with("https://") || lower.starts_with("http://"))
+        || url.contains(['?', '#', '@'])
+        || url.chars().any(char::is_whitespace)
     {
-        return Err("model origins must be HTTP(S) origins without credentials, query, fragment, or whitespace".into());
+        return Err("download URLs must be HTTP(S) URLs without credentials, query, fragment, or whitespace".into());
     }
     Ok(())
 }

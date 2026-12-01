@@ -13289,7 +13289,9 @@ fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<Brows
     use dsh_experimental_client_ui_voice_input::units::u077a::types::{
         SpeechSelectionPatch, TranscriptionRequest,
     };
-    let host = Arc::new(crate::speech::SpeechHost::new());
+    let host = Arc::new(crate::speech::SpeechHost::new(crate::speech::sensevoice_config(
+        &backend.state_root,
+    )));
     let gate = {
         let backend = backend.clone();
         Arc::new(move || {
@@ -13336,7 +13338,12 @@ fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<Brows
             Box::pin(async move {
                 gate()?;
                 let request: TranscriptionRequest = decode(&args, 0, "speech/transcribe request")?;
-                Err(speech_failure(host.transcribe(&request)))
+                let transcript = host.transcribe(&request).await.map_err(speech_failure)?;
+                Ok(serde_json::json!({
+                    "text": transcript.text,
+                    "audioSeconds": transcript.audio_seconds,
+                    "inferenceSeconds": transcript.inference_seconds,
+                }))
             })
         })
     });
