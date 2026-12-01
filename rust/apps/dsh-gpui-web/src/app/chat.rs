@@ -2637,6 +2637,17 @@ pub(super) fn header(
                 .child(div().flex_1())
                 .child(
                     header_button("session-panel", "flat-list-outline")
+                        .relative()
+                        .child(
+                            gpui::canvas(
+                                |_, _, _| (),
+                                |bounds, (), _, _| {
+                                    crate::diagnostics::set_session_panel_toggle_bounds(bounds);
+                                },
+                            )
+                            .absolute()
+                            .inset_0(),
+                        )
                         .on_click(open_menu(HeaderMenu::Panel)),
                 )
                 .child(

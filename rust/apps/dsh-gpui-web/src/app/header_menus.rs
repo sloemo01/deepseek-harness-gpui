@@ -145,7 +145,11 @@ fn session_log_text(cx: &App, key: &str) -> SharedString {
 impl Hero {
     fn session_panel_opacity(&self, now: f64) -> (f32, bool) {
         let target = if self.session_panel_pinned { 1.0 } else { 0.0 };
-        if let Some((started, from)) = self.session_panel_motion {
+        Self::environment_opacity(now, target, self.session_panel_motion)
+    }
+
+    fn environment_opacity(now: f64, target: f32, motion: Option<(f64, f32)>) -> (f32, bool) {
+        if let Some((started, from)) = motion {
             let progress = ((now - started) / 160.0) as f32;
             if progress < 1.0 && !super::motion::reduced() {
                 let eased = dsh_client_ui_core::layout::metrics::motion::ease_in_out(progress);
@@ -153,6 +157,23 @@ impl Hero {
             }
         }
         (target, false)
+    }
+
+    pub(super) fn close_environment_overlay(&mut self, cx: &mut Context<Self>) {
+        self.set_environment_overlay(false);
+        cx.notify();
+    }
+
+    fn set_environment_overlay(&mut self, open: bool) {
+        let now = js_sys::Date::now();
+        let previous = self.header_menu == Some(HeaderMenu::Panel);
+        let (from, _) = Self::environment_opacity(
+            now,
+            f32::from(u8::from(previous)),
+            self.session_panel_overlay_motion,
+        );
+        self.header_menu = open.then_some(HeaderMenu::Panel);
+        self.session_panel_overlay_motion = (!super::motion::reduced()).then_some((now, from));
     }
 
     pub(super) fn toggle_header_menu(
@@ -167,9 +188,16 @@ impl Hero {
             self.session_panel_pinned = !self.session_panel_pinned;
             self.session_panel_motion = (!super::motion::reduced()).then_some((now, from));
             self.header_menu = None;
+            self.session_panel_overlay_motion = None;
             cx.notify();
             return;
         }
+        if menu == HeaderMenu::Panel {
+            self.set_environment_overlay(self.header_menu != Some(menu));
+            cx.notify();
+            return;
+        }
+        self.session_panel_overlay_motion = None;
         self.header_menu = (self.header_menu != Some(menu)).then_some(menu);
         cx.notify();
     }
@@ -197,6 +225,10 @@ impl Hero {
             self.session_panel_motion = None;
             return None;
         };
+        if self.header_menu == Some(HeaderMenu::Panel) {
+            self.header_menu = None;
+        }
+        self.session_panel_overlay_motion = None;
         let (opacity, moving) = self.session_panel_opacity(js_sys::Date::now());
         if moving {
             window.request_animation_frame();
@@ -204,6 +236,65 @@ impl Hero {
             self.session_panel_motion = None;
         }
         (self.session_panel_pinned || moving).then_some((inset * opacity, width, opacity))
+    }
+
+    pub(super) fn environment_overlay(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if self.turn.session.is_none()
+            || self.trajectory.is_some()
+            || self.session_panel_layout(window, true).is_some()
+        {
+            if self.header_menu == Some(HeaderMenu::Panel) {
+                self.header_menu = None;
+            }
+            self.session_panel_overlay_motion = None;
+            crate::diagnostics::set_environment_overlay_opacity(0.0);
+            return None;
+        }
+        let open = self.header_menu == Some(HeaderMenu::Panel);
+        let (opacity, moving) = Self::environment_opacity(
+            js_sys::Date::now(),
+            f32::from(u8::from(open)),
+            self.session_panel_overlay_motion,
+        );
+        crate::diagnostics::set_environment_overlay_opacity(opacity);
+        if moving {
+            window.request_animation_frame();
+        } else {
+            self.session_panel_overlay_motion = None;
+        }
+        if !open && !moving {
+            return None;
+        }
+        let p = cx.theme().palette;
+        let panel = div()
+            .absolute()
+            .top(px(12.0))
+            .right(px(8.0 * opacity))
+            .opacity(opacity)
+            .w(px((super::column_width(window) - 16.0).clamp(0.0, 280.0)))
+            .rounded(px(12.0))
+            .bg(p.alias_bg_layer_1)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .px(px(8.0))
+            .py(px(6.0))
+            .child(self.environment_section(cx));
+        Some(if open {
+            panel
+                .id("environment-overlay")
+                .occlude()
+                .on_mouse_down_out(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                    if !crate::diagnostics::session_panel_toggle_contains(&event.position) {
+                        this.close_environment_overlay(cx);
+                    }
+                }))
+                .into_any_element()
+        } else {
+            panel.into_any_element()
+        })
     }
 
     pub(super) fn docked_environment(
@@ -410,18 +501,7 @@ impl Hero {
                 gpui::point(px(width - 12.0), px(43.0)),
                 gpui::Corner::TopRight,
             ),
-            HeaderMenu::Panel if self.session_panel_layout(window, true).is_some() => return None,
-            HeaderMenu::Panel => (
-                surface()
-                    .border_1()
-                    .border_color(p.alias_border_l2)
-                    .w(px(280.0))
-                    .px(px(8.0))
-                    .py(px(6.0))
-                    .child(self.environment_section(cx)),
-                gpui::point(px(width - 8.0), px(88.0)),
-                gpui::Corner::TopRight,
-            ),
+            HeaderMenu::Panel => return None,
             HeaderMenu::Views => (
                 surface()
                     .w(px(200.0))
