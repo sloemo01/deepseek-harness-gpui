@@ -5,6 +5,7 @@ use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
+use tracing::Instrument;
 
 use super::WebHostState;
 
@@ -15,7 +16,9 @@ struct Query {
     path: String,
 }
 
+#[tracing::instrument(name = "bundle_detail_file", level = "debug", skip_all)]
 pub async fn handle(State(state): State<Arc<WebHostState>>, request: Request) -> Response {
+    tracing::debug!("entered route");
     let (parts, _) = request.into_parts();
     let target = parts
         .uri
@@ -27,10 +30,16 @@ pub async fn handle(State(state): State<Arc<WebHostState>>, request: Request) ->
     if !admission.is_trusted(&parts.method, target, &parts.headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    if let Err(response) = admission
+    tracing::debug!("authenticating");
+    let authentication = admission
         .authenticate_api(&parts.method, target, &parts.headers)
-        .await
-    {
+        .instrument(tracing::debug_span!("authenticate"))
+        .await;
+    tracing::debug!(
+        authorized = authentication.is_ok(),
+        "authentication finished"
+    );
+    if let Err(response) = authentication {
         return response;
     }
     let Ok(axum::extract::Query(query)) = axum::extract::Query::<Query>::try_from_uri(&parts.uri)
@@ -40,8 +49,16 @@ pub async fn handle(State(state): State<Arc<WebHostState>>, request: Request) ->
     let Some(manager) = state.backend().and_then(|backend| backend.plugin_manager()) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    match tokio::task::spawn_blocking(move || {
-        manager.read_bundle_detail_image(&query.bundle, &query.document, &query.path)
+    let read = tracing::debug_span!("image_read");
+    tracing::debug!("queued image read");
+    let response = match tokio::task::spawn_blocking(move || {
+        read.in_scope(|| {
+            tracing::debug!("reading image");
+            let result =
+                manager.read_bundle_detail_image(&query.bundle, &query.document, &query.path);
+            tracing::debug!("image read finished");
+            result
+        })
     })
     .await
     {
@@ -57,5 +74,7 @@ pub async fn handle(State(state): State<Arc<WebHostState>>, request: Request) ->
         }
         Ok(Err(_)) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
+    };
+    tracing::debug!(status = %response.status(), "returning response to HTTP server");
+    response
 }
