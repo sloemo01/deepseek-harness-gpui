@@ -596,6 +596,35 @@ fn classify_run_failure(tool: &str, code: i32, stderr: &str) -> SearchError {
     )
 }
 
+/// Ripgrep launcher: `DSH_RG_PATH`, then the `@vscode/ripgrep` binary the
+/// TypeScript host packages (found in `node_modules` above the working
+/// directory or the executable), then `rg` on `PATH`.
+pub fn resolve_ripgrep_program() -> std::ffi::OsString {
+    if let Some(explicit) = env::var_os("DSH_RG_PATH") {
+        return explicit;
+    }
+    let mut starts = Vec::new();
+    if let Ok(cwd) = env::current_dir() {
+        starts.push(cwd);
+    }
+    if let Some(dir) = env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
+        starts.push(dir);
+    }
+    packaged_ripgrep(&starts)
+        .map(Into::into)
+        .unwrap_or_else(|| "rg".into())
+}
+
+/// Find `node_modules/@vscode/ripgrep/bin/rg` in any ancestor of `starts`.
+pub fn packaged_ripgrep(starts: &[std::path::PathBuf]) -> Option<std::path::PathBuf> {
+    let binary = if cfg!(windows) { "rg.exe" } else { "rg" };
+    starts
+        .iter()
+        .flat_map(|start| start.ancestors())
+        .map(|dir| dir.join("node_modules/@vscode/ripgrep/bin").join(binary))
+        .find(|candidate| candidate.is_file())
+}
+
 /// Run ripgrep without a shell. `--no-config` prevents host configuration from
 /// injecting preprocessors. Exit 0 means results; exit 1 means a successful
 /// zero-result search. Oversized stdout is never parsed as a partial result.
@@ -605,8 +634,8 @@ pub fn run_ripgrep(
     workdir: &Path,
     caps: SearchCaps,
 ) -> SearchResult<RipgrepRun> {
-    let program = env::var_os("DSH_RG_PATH").unwrap_or_else(|| "rg".into());
-    let output = Command::new(program)
+    let program = resolve_ripgrep_program();
+    let output = Command::new(&program)
         .arg("--no-config")
         .args(argv)
         .current_dir(workdir)
@@ -618,7 +647,8 @@ pub fn run_ripgrep(
             SearchError::new(
                 "SEARCH_FAILED",
                 format!(
-                    "{tool} could not start its search command (ripgrep launch failed): {error}"
+                    "{tool} could not start its search command (ripgrep launch failed for {}): {error}; install ripgrep on PATH or set DSH_RG_PATH",
+                    program.to_string_lossy()
                 ),
             )
         })?;
@@ -729,6 +759,20 @@ pub fn present_grep_call(pattern: &str, path: Option<&str>, include: Option<&str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packaged_ripgrep_is_found_in_an_ancestor_node_modules() {
+        let root = std::env::temp_dir().join(format!("dsh-rg-{}", std::process::id()));
+        let bin = root.join("node_modules/@vscode/ripgrep/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let name = if cfg!(windows) { "rg.exe" } else { "rg" };
+        std::fs::write(bin.join(name), "").unwrap();
+        let nested = root.join("a/b");
+        std::fs::create_dir_all(&nested).unwrap();
+        assert_eq!(packaged_ripgrep(&[nested]), Some(bin.join(name)));
+        assert_eq!(packaged_ripgrep(&[std::env::temp_dir().join("dsh-rg-none")]), None);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn glob_command_uses_plain_argv_and_excludes_vcs() {
