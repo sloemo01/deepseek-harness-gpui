@@ -22,6 +22,8 @@ thread_local! {
     static TURN_USAGE_TOKENS: Cell<u64> = const { Cell::new(0) };
     static RUNNING_STATUS_LABEL: RefCell<String> = const { RefCell::new(String::new()) };
     static VOICE_CONTROL_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static VOICE_SETUP_DETAILS_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static VOICE_SETTINGS_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 3]> = const { Cell::new([None; 3]) };
     static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ListState>> = const { RefCell::new(None) };
     static SETTINGS_EDITABLE: Cell<bool> = const { Cell::new(false) };
     static SETTINGS_OPEN: Cell<bool> = const { Cell::new(false) };
@@ -52,6 +54,16 @@ pub(crate) fn mark_backend_ready() {
 
 pub(crate) fn set_voice_control_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
     VOICE_CONTROL_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn set_voice_setup_details_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    VOICE_SETUP_DETAILS_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn voice_settings_bounds(index: usize, bounds: gpui::Bounds<gpui::Pixels>) {
+    let mut fields = VOICE_SETTINGS_BOUNDS.get();
+    fields[index] = Some(bounds);
+    VOICE_SETTINGS_BOUNDS.set(fields);
 }
 
 pub(crate) fn mark_presets_loaded() {
@@ -303,13 +315,15 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"sessionPanelFrame\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{}}}",
+        ",\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"sessionPanelFrame\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{}}}",
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
         serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
         DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes)),
         serde_json::json!(SESSION_PANEL_FRAME.get()),
         RUNNING_STATUS_LABEL.with_borrow(|label| serde_json::json!(label)),
         serde_json::json!(center(VOICE_CONTROL_BOUNDS.get())),
+        serde_json::json!(center(VOICE_SETUP_DETAILS_BOUNDS.get())),
+        serde_json::json!(VOICE_SETTINGS_BOUNDS.get().map(center)),
     )
     .expect("writing to a String cannot fail");
     json
