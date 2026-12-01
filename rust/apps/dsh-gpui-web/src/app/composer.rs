@@ -399,6 +399,7 @@ impl Hero {
                 Ok(session) => {
                     this.turn.session = Some(session.session_id.clone());
                     this.follow_session(session.session_id, window, cx);
+                    this.refresh_sessions(window, cx);
                 }
                 Err(error) => this.turn_failed(error, window, cx),
             });
