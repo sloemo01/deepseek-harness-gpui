@@ -3560,6 +3560,7 @@ impl BrowserBackend {
                 None,
             ),
         };
+        title_plane.set_model(turn_composition.model.clone());
         turn_composition =
             turn_composition.with_system_prompt(system_prompt_composition.system_prompt.clone());
         if let Some(changes) = &workspace_changes {
