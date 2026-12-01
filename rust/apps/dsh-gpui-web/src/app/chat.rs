@@ -23,7 +23,9 @@ use gpui::{
 use serde::Deserialize;
 
 use super::Hero;
-use super::activity::{self, Activity, ChangedFile, Step, StepKind, Tense};
+use super::activity::{
+    self, Activity, ChangedFile, PresentedFile, Step, StepKind, Tense, Trigger, TurnUsage,
+};
 use dsh_client_ui_settings_general::units::u158b::general_controls::TranscriptViewMode;
 
 /// Conversation-facing General settings.
@@ -84,6 +86,23 @@ pub(super) enum ChatLine {
         key: String,
         step: Step,
         expanded: bool,
+        /// Nesting under dispatching tool calls.
+        depth: usize,
+    },
+    /// Recorded non-human message that began the turn.
+    Trigger {
+        key: String,
+        trigger: Trigger,
+        expanded: bool,
+    },
+    /// Divider after the history a forked session inherited.
+    Inherited {
+        key: String,
+    },
+    /// File cards a successful `present` call declared.
+    Presented {
+        key: String,
+        files: Vec<PresentedFile>,
     },
     /// Completed-turn summary ("Ran commands, read files, edited files").
     Summary {
@@ -113,6 +132,8 @@ pub(super) enum ChatLine {
         time: Option<i64>,
         seq: Option<i64>,
         feedback: Option<bool>,
+        usage: Option<TurnUsage>,
+        usage_open: bool,
     },
     Error {
         key: String,
@@ -209,7 +230,15 @@ pub(super) fn derive_lines(
                     let group = groups.last_mut().expect("one group exists");
                     group.turn.get_or_insert(previous);
                 }
-                pending_turn = row.seq.and_then(|seq| activity.turn_of_start(seq));
+                let started = row.seq.and_then(|seq| activity.turn_of_start(seq));
+                // A trigger-started turn has no user message to claim it.
+                match started {
+                    Some(turn) if activity.trigger(turn).is_some() => groups.push(Group {
+                        turn: Some(turn),
+                        ..Group::default()
+                    }),
+                    _ => pending_turn = started,
+                }
             }
             _ => {}
         }
@@ -223,6 +252,7 @@ pub(super) fn derive_lines(
             .get_or_insert(turn);
     }
     let mut lines = Vec::new();
+    let mut divider_done = false;
     let last = groups.len() - 1;
     for (ix, group) in groups.into_iter().enumerate() {
         let steps = group.turn.map_or(&[][..], |turn| activity.steps(turn));
@@ -236,14 +266,31 @@ pub(super) fn derive_lines(
                     ChatLine::Step {
                         expanded: expanded.contains(&key),
                         key,
+                        depth: step_depth(step, steps),
                         step: step.clone(),
                     }
                 })
                 .collect::<Vec<_>>()
         };
-        let turn_key = group
-            .user
-            .map_or_else(|| "turn:head".to_owned(), |user| user.key.clone());
+        let turn_key = match (group.user, group.turn) {
+            (Some(user), _) => user.key.clone(),
+            (None, Some(turn)) => format!("turn:{turn}"),
+            (None, None) => "turn:head".to_owned(),
+        };
+        if !divider_done
+            && let Some(marker) = activity.inherited_seq()
+        {
+            let first_seq = group
+                .user
+                .and_then(|user| user.seq)
+                .or_else(|| group.turn.and_then(|turn| activity.start_seq(turn)));
+            if first_seq.is_some_and(|seq| seq > marker) {
+                divider_done = true;
+                lines.push(ChatLine::Inherited {
+                    key: "inherited-history".to_owned(),
+                });
+            }
+        }
         if let Some(user) = group.user
             && let TranscriptRowContent::UserMessage { text, .. } = &user.content
         {
@@ -251,6 +298,16 @@ pub(super) fn derive_lines(
                 key: user.key.clone(),
                 text: shared(&user.key, text),
                 time: user.time,
+            });
+        }
+        if let Some(turn) = group.turn
+            && let Some(trigger) = activity.trigger(turn)
+        {
+            let key = format!("{turn_key}:trigger");
+            lines.push(ChatLine::Trigger {
+                expanded: expanded.contains(&key),
+                key,
+                trigger: trigger.clone(),
             });
         }
         let stats = group.end.and_then(|row| row.stats.as_ref());
@@ -314,6 +371,7 @@ pub(super) fn derive_lines(
                             lines.push(ChatLine::Step {
                                 expanded: expanded.contains(&step_key),
                                 key: step_key,
+                                depth: step_depth(step, steps),
                                 step: (*step).clone(),
                             });
                         }
@@ -391,6 +449,15 @@ pub(super) fn derive_lines(
                 seq: activity.changes_seq(turn).unwrap_or_default(),
             });
         }
+        if let Some(turn) = group.turn
+            && group.end.is_some()
+            && !activity.presented(turn).is_empty()
+        {
+            lines.push(ChatLine::Presented {
+                key: format!("{turn_key}:presented"),
+                files: activity.presented(turn).to_vec(),
+            });
+        }
         if let (Some(end), Some(stats)) = (group.end, stats)
             && stats.duration_ms.is_some()
         {
@@ -406,11 +473,37 @@ pub(super) fn derive_lines(
                 time: end.time,
                 seq: end.seq,
                 feedback: feedback.get(&end.key).copied(),
+                usage: group
+                    .turn
+                    .and_then(|turn| activity.usage(turn))
+                    .cloned(),
+                usage_open: expanded.contains(&format!("{}:usage", end.key)),
             });
         }
     }
+    if !divider_done && activity.inherited_seq().is_some() {
+        lines.push(ChatLine::Inherited {
+            key: "inherited-history".to_owned(),
+        });
+    }
     *texts = kept;
     lines
+}
+
+/// Nesting depth of `step` under the tool calls that dispatched it.
+fn step_depth(step: &Step, steps: &[Step]) -> usize {
+    let mut depth = 0;
+    let mut parent = step.parent.as_deref();
+    while let Some(id) = parent
+        && depth < 8
+    {
+        depth += 1;
+        parent = steps
+            .iter()
+            .find(|candidate| candidate.call_id() == Some(id))
+            .and_then(|candidate| candidate.parent.as_deref());
+    }
+    depth
 }
 
 fn format_bytes(bytes: usize) -> String {
@@ -576,24 +669,17 @@ pub(super) fn render_line(
             key,
             step,
             expanded,
+            depth,
         } => {
-            let (ns, tkey) = activity::row_title(step);
-            let title = if let Some(label) = step.label.clone() {
-                label
-            } else if matches!(
-                step.tool.as_ref().map(|t| t.as_ref()),
-                Some("grep" | "glob")
-            ) {
-                SharedString::from(if step.tool.as_ref().map(|t| t.as_ref()) == Some("grep") {
-                    "Grep"
-                } else {
-                    "Glob"
-                })
-            } else if (ns, tkey) == ("conversation", "tool.title.generic") {
-                step.tool.clone().unwrap_or_else(|| cx.t(ns, tkey))
-            } else {
-                cx.t(ns, tkey)
+            let title = match activity::row_title(step) {
+                Some((ns, tkey)) => cx.t(ns, tkey),
+                None => step.tool.clone().unwrap_or_default(),
             };
+            let (glyph, summary) = match &step.notice {
+                Some(notice) => (notice.glyph(), notice_summary(notice, cx)),
+                None => (step.kind.glyph(), step.summary.clone()),
+            };
+            let indent = *depth;
             let expandable = step.detail.is_some();
             let toggle = key.clone();
             let thinking = step.kind == StepKind::Thinking;
@@ -612,7 +698,7 @@ pub(super) fn render_line(
                         let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                     })
                 })
-                .child(icon(step.kind.glyph()).size(14.0).color(tertiary))
+                .child(icon(glyph).size(14.0).color(tertiary))
                 .child(div().flex_none().child(title))
                 .child(
                     div()
@@ -622,7 +708,7 @@ pub(super) fn render_line(
                         .bg(gpui::rgb(0x00AD_B2B8)),
                 )
                 .child(
-                    truncated(step.summary.clone())
+                    truncated(summary)
                         .flex_1()
                         .text_size(px(13.0))
                         .when(
@@ -681,6 +767,16 @@ pub(super) fn render_line(
                         )
                     })
                 })
+                .into_any_element();
+            let body = div()
+                .when(indent > 0, |nested| {
+                    nested
+                        .ml(px(22.0 * indent as f32))
+                        .pl(px(8.0))
+                        .border_l(dsh_ui_prelude::components::hairline())
+                        .border_color(p.alias_border_l2)
+                })
+                .child(body)
                 .into_any_element();
             (if first { 16.0 } else { 4.0 }, body)
         }
@@ -1758,4 +1854,57 @@ pub(super) fn model_chip(
         );
     }
     Some(chip.into_any_element())
+}
+
+/// Localized summary text of a lifecycle notice row.
+fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
+    use activity::Notice;
+    match notice {
+        Notice::TurnError => cx.t("chat", "message.turnError"),
+        Notice::MaxTokens => cx.t("chat", "message.maxTokens.hint"),
+        Notice::CompactionRunning => cx.t("chat", "message.compaction.running"),
+        Notice::Compacted {
+            items: Some(items),
+            tokens,
+        } => cx.t_with(
+            "chat",
+            "message.compaction.completed",
+            &[
+                ("items", &items.to_string()),
+                ("tokens", &format_tokens(*tokens, Locale::En)),
+            ],
+        ),
+        Notice::Compacted { items: None, .. } => cx.t("chat", "message.compaction.landed"),
+        Notice::CompactionFailed(text) if text.is_empty() => {
+            cx.t("chat", "message.compaction.readFailed")
+        }
+        Notice::CompactionFailed(text) => text.clone().into(),
+        Notice::Retry {
+            retry,
+            max,
+            delay_ms,
+            cause,
+        } => {
+            let status = cx.t_with(
+                "chat",
+                "message.retry.status",
+                &[
+                    ("label", &cx.t("chat", "message.retry.scheduled")),
+                    ("retry", &retry.to_string()),
+                    (
+                        "maximum",
+                        &max.map_or_else(|| "∞".to_owned(), |max| max.to_string()),
+                    ),
+                    ("seconds", &delay_ms.div_ceil(1000).to_string()),
+                ],
+            );
+            if cause.is_empty() {
+                status
+            } else {
+                format!("{status} · {cause}").into()
+            }
+        }
+        Notice::JobStarted(label) => label.clone().into(),
+        Notice::JobSettled { status, label, .. } => format!("{status} · {label}").into(),
+    }
 }

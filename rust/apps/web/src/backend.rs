@@ -6986,6 +6986,17 @@ fn finish_dispatcher(
             })
         },
     );
+    register_unary(
+        &mut dispatcher,
+        "remoteConnection",
+        "decidePairing",
+        vec!["id", "decision"],
+        {
+            Arc::new(move |_args, _invocation| {
+                Box::pin(async move { crate::remote_connection::remote_connection_decide_pairing() })
+            })
+        },
+    );
     register_stream(&mut dispatcher, "workspace", "follow", vec![], {
         let backend = backend.clone();
         Arc::new(move |_args, _invocation| {

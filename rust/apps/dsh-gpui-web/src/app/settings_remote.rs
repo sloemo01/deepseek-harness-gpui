@@ -9,11 +9,16 @@ use gpui::{
 };
 use serde_json::{Value, json};
 
-use super::Hero;
+use super::{
+    Hero,
+    cards::{ButtonVariant, button_frame},
+};
+use dsh_ui_prelude::metrics::radius;
 use crate::transport;
 
 /// One pending pairing request row.
 struct Pairing {
+    id: String,
     code: String,
     source_ip: String,
 }
@@ -28,6 +33,8 @@ pub(super) struct Remote {
     copied: bool,
     pairing: Option<Vec<Pairing>>,
     pairing_failed: bool,
+    /// A `decidePairing` call is in flight; both buttons disable.
+    deciding: bool,
     failed: bool,
 }
 
@@ -83,6 +90,11 @@ impl Hero {
                                 .map(|rows| {
                                     rows.iter()
                                         .map(|row| Pairing {
+                                            id: row
+                                                .get("id")
+                                                .and_then(Value::as_str)
+                                                .unwrap_or_default()
+                                                .to_owned(),
                                             code: row
                                                 .get("code")
                                                 .and_then(Value::as_str)
@@ -103,6 +115,47 @@ impl Hero {
                         log::warn!("{error}");
                         remote.pairing_failed = true;
                     }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// `remoteConnection/decidePairing`: commit the owner's decision, announce
+    /// the outcome, and re-read the pending list.
+    fn decide_pairing(
+        &mut self,
+        id: String,
+        decision: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.settings.remote.deciding {
+            return;
+        }
+        self.settings.remote.deciding = true;
+        cx.notify();
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = transport::unary::<Value>(
+                "remoteConnection/decidePairing",
+                json!({"id": id, "decision": decision}),
+            )
+            .await;
+            let notice = match &result {
+                Ok(Value::String(outcome))
+                    if matches!(outcome.as_str(), "approved" | "denied" | "unavailable") =>
+                {
+                    outcome.clone()
+                }
+                _ => "failed".to_owned(),
+            };
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                hero.settings.remote.deciding = false;
+                let text = cx.t("remoteConnection", &format!("pairing.{notice}"));
+                hero.show_toast(text, window, cx);
+                if notice != "failed" {
+                    hero.load_remote(window, cx);
                 }
                 cx.notify();
             });
@@ -174,34 +227,139 @@ impl Hero {
                 .flex()
                 .flex_col()
                 .gap(px(8.0))
-                .children(remote.pairing.iter().flatten().map(|request| {
-                    let code = if request.code.len() > 4 {
-                        format!("{} {}", &request.code[..4], &request.code[4..])
-                    } else {
-                        request.code.clone()
-                    };
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(12.0))
-                        .text_size(px(13.0))
-                        .child(
+                .children(
+                    remote
+                        .pairing
+                        .iter()
+                        .flatten()
+                        .any(|_| true)
+                        .then(|| {
                             div()
-                                .text_color(p.alias_label_tertiary)
-                                .child(cx.t("remoteConnection", "pairing.code")),
-                        )
-                        .child(div().font_weight(FontWeight::MEDIUM).child(code))
-                        .child(
-                            div()
-                                .text_color(p.alias_label_tertiary)
-                                .child(cx.t("remoteConnection", "pairing.sourceIp")),
-                        )
-                        .child(if request.source_ip.is_empty() {
-                            cx.t("remoteConnection", "pairing.sourceIpUnknown").to_string()
+                                .flex()
+                                .gap(px(10.0))
+                                .p(px(12.0))
+                                .rounded(px(12.0))
+                                .bg(p.alias_state_warn_tertiary)
+                                .text_size(px(13.0))
+                                .line_height(px(20.0))
+                                .child(
+                                    dsh_ui_prelude::icons::icon("warning-outline")
+                                        .size(18.0)
+                                        .color(p.alias_state_warn_label),
+                                )
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(cx.t("remoteConnection", "pairing.permission")),
+                                )
+                        }),
+                )
+                .children(remote.pairing.iter().flatten().enumerate().map(
+                    |(index, request)| {
+                        let code = if request.code.len() > 4 {
+                            format!("{} {}", &request.code[..4], &request.code[4..])
                         } else {
-                            request.source_ip.clone()
-                        })
-                }))
+                            request.code.clone()
+                        };
+                        let deciding = remote.deciding;
+                        let action = |slot: &'static str,
+                                      variant: ButtonVariant,
+                                      label: SharedString,
+                                      decision: &'static str,
+                                      cx: &mut Context<Self>| {
+                            let id = request.id.clone();
+                            button_frame(
+                                SharedString::from(format!("pairing-{slot}-{index}")),
+                                variant,
+                                deciding,
+                                cx,
+                            )
+                            .h(px(28.0))
+                            .px(px(10.0))
+                            .text_size(px(13.0))
+                            .line_height(px(20.0))
+                            .when(!deciding, |button| {
+                                button.on_click(cx.listener(move |hero, _, window, cx| {
+                                    hero.decide_pairing(id.clone(), decision, window, cx);
+                                }))
+                            })
+                            .child(label)
+                        };
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(12.0))
+                            .min_w_0()
+                            .p(px(12.0))
+                            .rounded(px(radius::MD))
+                            .border(dsh_ui_prelude::components::hairline())
+                            .border_color(p.alias_border_l2)
+                            .text_size(px(13.0))
+                            .line_height(px(20.0))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(8.0))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(8.0))
+                                            .child(
+                                                div()
+                                                    .text_color(p.alias_label_secondary)
+                                                    .child(cx.t("remoteConnection", "pairing.code")),
+                                            )
+                                            .child(
+                                                div()
+                                                    .font_family(
+                                                        cx.theme().typography.code_family.clone(),
+                                                    )
+                                                    .text_size(px(16.0))
+                                                    .line_height(px(24.0))
+                                                    .child(code),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .gap(px(8.0))
+                                            .text_color(p.alias_label_secondary)
+                                            .child(cx.t("remoteConnection", "pairing.sourceIp"))
+                                            .child(if request.source_ip.is_empty() {
+                                                cx.t("remoteConnection", "pairing.sourceIpUnknown")
+                                                    .to_string()
+                                            } else {
+                                                request.source_ip.clone()
+                                            }),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_none()
+                                    .gap(px(8.0))
+                                    .child(action(
+                                        "approve",
+                                        ButtonVariant::Primary,
+                                        cx.t("remoteConnection", "pairing.approve"),
+                                        "allow",
+                                        cx,
+                                    ))
+                                    .child(action(
+                                        "deny",
+                                        ButtonVariant::Outline,
+                                        cx.t("remoteConnection", "pairing.deny"),
+                                        "deny",
+                                        cx,
+                                    )),
+                            )
+                    },
+                ))
                 .into_any_element()
         };
         div()
