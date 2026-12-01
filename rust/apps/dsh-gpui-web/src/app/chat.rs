@@ -1895,6 +1895,9 @@ pub(super) fn render_line(
             let like_hero = hero.clone();
             let dislike_hero = hero.clone();
             let fork_seq = *seq;
+            let mut usage_font = gpui::font(cx.theme().typography.text_family.clone());
+            usage_font.features = gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
+            let content_delta = font_size - ChatPrefs::default().font_size;
             let usage = cx.t_with(
                 "chat",
                 "message.turnUsage.consumed",
@@ -1993,11 +1996,12 @@ pub(super) fn render_line(
                                 .flex()
                                 .items_center()
                                 .gap(px(4.0))
-                                .h(px(ACTION_BUTTON))
+                                .h(px(ACTION_BUTTON + content_delta))
                                 .px(px(8.0))
                                 .rounded(px(radius::SM))
-                                .text_size(px(12.0))
-                                .line_height(px(24.0))
+                                .font(usage_font)
+                                .text_size(px(12.0 + content_delta))
+                                .line_height(px(24.0 + content_delta))
                                 .text_color(tertiary)
                                 .when(turn_usage.is_some(), |pill| {
                                     let toggle_key = usage_key.clone();
@@ -2011,7 +2015,7 @@ pub(super) fn render_line(
                                             });
                                         })
                                 })
-                                .child(icon("database-outline").size(15.0).color(tertiary))
+                                .child(icon("database-outline").size(15.0 + content_delta).color(tertiary))
                                 .child(usage),
                         )
                         .when_some(
