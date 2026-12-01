@@ -61,6 +61,9 @@ mod sidebar_view;
 mod toast;
 mod trajectory;
 mod trigger;
+mod mic;
+mod voice;
+mod voice_settings;
 
 use self::{composer::Turn, panels::Panels, sessions::Sessions, settings::Settings};
 use dsh_client_ui_conversation::units::u119c::InputBarEvent;
@@ -138,6 +141,7 @@ enum WorkspaceFrame {
 struct Hero {
     account: account::Account,
     composer: Entity<InputBar>,
+    voice: voice::Voice,
     turn: Turn,
     sessions: Sessions,
     settings: Settings,
@@ -228,6 +232,7 @@ impl Hero {
             window,
             |this, _, event, window, cx| match event {
                 InputBarEvent::DraftChanged(draft) => {
+                    this.voice.note_draft_edit();
                     if this.turn.draft != *draft {
                         this.turn.draft.clone_from(draft);
                         this.track_trigger(window, cx);
@@ -251,6 +256,12 @@ impl Hero {
                 _ => {}
             },
         )
+        .detach();
+        cx.observe_window_activation(window, |this, window, cx| {
+            if !window.is_window_active() {
+                this.voice_blurred(window, cx);
+            }
+        })
         .detach();
         cx.observe_window_bounds(window, |this, window, cx| {
             this.sync_composer(window, cx);
@@ -358,10 +369,12 @@ impl Hero {
         .detach();
         cx.defer_in(window, |this, _, cx| this.refresh_account(cx));
         let shortcuts = Self::new_shortcuts(window, cx);
+        let voice = Self::new_voice(window, cx);
         Self {
             account,
             shortcuts,
             composer,
+            voice,
             turn: Turn::new(),
             sessions: Sessions::new(window, cx),
             settings: Settings::new(window, cx),

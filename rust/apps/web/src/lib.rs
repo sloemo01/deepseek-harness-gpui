@@ -16,6 +16,7 @@ pub mod schedule;
 pub mod session_content;
 pub(crate) mod shortcuts;
 pub mod skill_assets;
+pub mod speech;
 mod skills;
 pub mod terminal;
 pub mod title_plane;

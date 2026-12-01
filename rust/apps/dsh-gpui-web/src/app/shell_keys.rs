@@ -49,6 +49,10 @@ impl Hero {
                                 cx.stop_propagation();
                             }
                         }
+                        "escape" if hero.voice_escape(window, cx) => {
+                            hero.stop_press = None;
+                            cx.stop_propagation();
+                        }
                         "escape" => hero.press_stop(window, cx),
                         _ => hero.stop_press = None,
                     }
