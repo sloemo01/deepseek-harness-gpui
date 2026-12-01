@@ -19,6 +19,7 @@ pub mod jobs_factories;
 mod persistence;
 mod presets;
 mod remote_connection;
+mod ptc_factories;
 mod sandbox_factories;
 #[path = "boot.rs"]
 pub mod startup;

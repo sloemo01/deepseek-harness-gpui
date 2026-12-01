@@ -45,6 +45,7 @@ pub const MOCK_LLM_BEHAVIORS: &[&str] = &[
     "success",
     "reasoning_success",
     "tool_call_success",
+    "run_code_success",
     "max_tokens",
     "slow_success",
     "random",
@@ -170,6 +171,8 @@ pub struct MockLlmServerOptions {
     pub tool_name: Option<String>,
     /// Raw JSON arguments emitted by `tool_call_success`.
     pub tool_arguments: Option<String>,
+    /// Number of sequential `tools.bash` sub-calls in the `run_code_success` program; defaults to 3.
+    pub run_code_calls: Option<usize>,
     /// Optional observer for JSONL CLI telemetry. Rust closures cannot throw,
     /// so the TypeScript observer-failure containment has no counterpart.
     pub on_event: Option<Arc<dyn Fn(&MockLlmServerEvent) + Send + Sync>>,
@@ -195,6 +198,7 @@ impl Default for MockLlmServerOptions {
             request_id: None,
             tool_name: None,
             tool_arguments: None,
+            run_code_calls: None,
             on_event: None,
         }
     }
@@ -246,6 +250,7 @@ struct Resolved {
     request_id: Option<String>,
     tool_name: String,
     tool_arguments: String,
+    run_code_calls: usize,
     on_event: Option<Arc<dyn Fn(&MockLlmServerEvent) + Send + Sync>>,
 }
 
@@ -291,6 +296,10 @@ fn resolve_options(options: MockLlmServerOptions) -> Result<Resolved, String> {
         .tool_arguments
         .unwrap_or_else(|| "{\"value\":\"mock\"}".into());
 
+    let run_code_calls = options.run_code_calls.unwrap_or(3);
+    if run_code_calls == 0 {
+        return Err("llm-mock-server: runCodeCalls must be at least 1".into());
+    }
     if host.is_empty() {
         return Err("llm-mock-server: host must not be empty".into());
     }
@@ -372,8 +381,21 @@ fn resolve_options(options: MockLlmServerOptions) -> Result<Resolved, String> {
         request_id: options.request_id,
         tool_name,
         tool_arguments,
+        run_code_calls,
         on_event: options.on_event,
     })
+}
+
+/// JSON arguments of the `run_code` call emitted by `run_code_success`.
+fn run_code_arguments(calls: usize) -> String {
+    let code = format!(
+        "for (let index = 1; index <= {calls}; index++) {{\n  const result = await tools.bash({{ description: `Mock sub-call ${{index}}`, command: `printf mock-sub-call-${{index}}` }})\n  inspect(result)\n}}"
+    );
+    serde_json::json!({
+        "description": format!("Run {calls} mock sub-calls"),
+        "code": code,
+    })
+    .to_string()
 }
 
 /// Split text into chunks of `size` Unicode code points.
@@ -743,24 +765,34 @@ fn run_behavior(resolved: &Resolved, behavior: &str) -> BehaviorResult {
             push(&mut frames, json!({ "type": "message_stop" }));
             result(frames, MockLlmRequestOutcome::Completed)
         }
-        "tool_call_success" => {
+        "tool_call_success" | "run_code_success" => {
+            // `run_code_success` emits the PTC transport with a program whose
+            // sub-calls run one after another, so their rows keep a fixed order.
+            let (tool_name, tool_arguments) = if behavior == "run_code_success" {
+                (
+                    "run_code".to_owned(),
+                    run_code_arguments(resolved.run_code_calls),
+                )
+            } else {
+                (resolved.tool_name.clone(), resolved.tool_arguments.clone())
+            };
             push(&mut frames, message_start());
             // TypeScript slices by UTF-16 code units; round the byte midpoint
             // down to a char boundary so non-ASCII arguments cannot panic.
-            let mut midpoint = (resolved.tool_arguments.len() / 2).max(1);
-            while !resolved.tool_arguments.is_char_boundary(midpoint) {
+            let mut midpoint = (tool_arguments.len() / 2).max(1);
+            while !tool_arguments.is_char_boundary(midpoint) {
                 midpoint -= 1;
             }
             push(
                 &mut frames,
                 json!({
                     "type": "content_block_start", "index": 0,
-                    "content_block": { "type": "tool_use", "id": "mock-call-1", "name": resolved.tool_name, "input": {} },
+                    "content_block": { "type": "tool_use", "id": "mock-call-1", "name": tool_name, "input": {} },
                 }),
             );
             for partial in [
-                &resolved.tool_arguments[..midpoint],
-                &resolved.tool_arguments[midpoint..],
+                &tool_arguments[..midpoint],
+                &tool_arguments[midpoint..],
             ] {
                 push(
                     &mut frames,
@@ -1113,6 +1145,36 @@ mod tests {
         assert_eq!(requests[0].behavior, "success");
         assert_eq!(requests[0].outcome, Some(MockLlmRequestOutcome::Completed));
         assert!(requests[0].chunks_sent > 0);
+        server.close().await;
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn run_code_success_streams_a_program_with_the_requested_sub_calls() {
+        let server = start_mock_llm_server(MockLlmServerOptions {
+            sequence: vec!["run_code_success".into()],
+            run_code_calls: Some(4),
+            ..Default::default()
+        })
+        .await
+        .expect("server starts");
+        let response = reqwest::Client::new()
+            .post(format!("{}/v1/messages", server.base_url))
+            .body("{}")
+            .send()
+            .await
+            .expect("request succeeds");
+        let body = response.text().await.expect("body reads");
+        assert!(body.contains("\"name\":\"run_code\""), "{body}");
+        let partials: String = body
+            .lines()
+            .filter_map(|line| line.strip_prefix("data: "))
+            .filter_map(|data| serde_json::from_str::<serde_json::Value>(data).ok())
+            .filter_map(|event| event["delta"]["partial_json"].as_str().map(str::to_owned))
+            .collect();
+        let arguments: serde_json::Value = serde_json::from_str(&partials).expect("complete JSON arguments");
+        assert_eq!(arguments["description"], "Run 4 mock sub-calls");
+        assert!(arguments["code"].as_str().unwrap().contains("index <= 4"));
+        assert!(arguments["code"].as_str().unwrap().contains("tools.bash"));
         server.close().await;
     }
 
