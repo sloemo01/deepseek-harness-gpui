@@ -442,14 +442,17 @@ try {
   assert.equal((await prompt).postDataJSON().payload.args.request.content[0].text, expectedPrompt);
   if (approval) {
     await waitFor(() => JSON.parse(window.dshGpui.report()).pendingApprovals === 1);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 1);
     await shot("approval");
     const answer = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/$events/result");
     await page.keyboard.press("Escape");
     assert.ok((await answer).ok());
     await waitFor(() => JSON.parse(window.dshGpui.report()).pendingApprovals === 0);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 0);
   }
   if (question) {
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 1);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 1);
     if (planReview) {
       await waitFor(() => JSON.parse(window.dshGpui.report()).cards.planPreview === 1);
       await shot("plan-review-open");
@@ -466,6 +469,7 @@ try {
     else await page.mouse.click(978, 760);
     assert.ok((await answer).ok(), "question response was rejected");
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 0);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 0);
   }
   await waitFor(() => {
     const { assistantBytes, completedTurns } = JSON.parse(window.dshGpui.report());

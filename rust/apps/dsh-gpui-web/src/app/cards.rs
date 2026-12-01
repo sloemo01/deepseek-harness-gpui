@@ -155,6 +155,7 @@ pub(super) struct PendingQuestion {
     /// Free-text answer field for the shown question.
     input: Entity<ComposerInput>,
     _input_events: Subscription,
+    window: gpui::AsyncWindowContext,
 }
 
 #[derive(Default)]
@@ -175,6 +176,14 @@ impl Questions {
     pub(super) fn count(&self) -> usize {
         self.pending.len()
     }
+
+    pub(super) fn pending_review(&self, session: &str) -> Option<bool> {
+        self.pending
+            .iter()
+            .rev()
+            .find(|row| row.agent_id == session)
+            .map(|row| row.review.is_some())
+    }
 }
 
 impl Hero {
@@ -182,6 +191,7 @@ impl Hero {
     pub(super) fn receive_question(
         &mut self,
         invocation: RemoteEventInvocation,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(questions) =
@@ -228,6 +238,7 @@ impl Hero {
             feedback: None,
             input,
             _input_events: input_events,
+            window: window.to_async(cx),
         });
         cx.notify();
     }
@@ -405,6 +416,7 @@ impl Hero {
             Busy::Cancel
         });
         row.feedback = None;
+        let mut window = row.window.clone();
         let args = match outcome {
             Ok(answer) => remote_event_result_args(&client_id, &event_id, answer),
             Err(code) => remote_event_rejection_args(
@@ -415,20 +427,22 @@ impl Hero {
             ),
         };
         cx.notify();
-        cx.spawn(async move |this, cx| {
+        cx.spawn(async move |this, _| {
             let result = transport::call("$events/result", args).await;
-            let _ = this.update(cx, |hero, cx| {
-                match result {
-                    Ok(_) => hero.questions.cancel(&event_id),
-                    Err(error) => {
-                        log::warn!("$events/result: {error}");
-                        if let Some(row) = hero.question_mut(&event_id) {
-                            row.busy = None;
-                            row.feedback = Some(Feedback::Text(error.into()));
+            let _ = window.update(|window, cx| {
+                let _ = this.update(cx, |hero, cx| {
+                    match result {
+                        Ok(_) => hero.questions.cancel(&event_id),
+                        Err(error) => {
+                            log::warn!("$events/result: {error}");
+                            if let Some(row) = hero.question_mut(&event_id) {
+                                row.busy = None;
+                                row.feedback = Some(Feedback::Text(error.into()));
+                            }
                         }
                     }
-                }
-                cx.notify();
+                    hero.publish_sessions(window, cx);
+                });
             });
         })
         .detach();

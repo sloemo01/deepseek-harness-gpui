@@ -425,10 +425,12 @@ impl Hero {
                         SESSION_STATUS => this.update_reads(value, window, cx),
                         EVENTS => match value.get("type").and_then(Value::as_str) {
                             Some("waterfall" | "cancel") => {
-                                this.receive_remote_event(&value, cx);
+                                this.receive_remote_event(&value, window, cx);
+                                this.publish_sessions(window, cx);
                             }
                             Some("ready") => {
-                                this.receive_remote_event(&value, cx);
+                                this.receive_remote_event(&value, window, cx);
+                                this.publish_sessions(window, cx);
                                 crate::diagnostics::mark_backend_ready();
                                 this.mux_ready(window, cx);
                                 this.load_settings(window, cx);
