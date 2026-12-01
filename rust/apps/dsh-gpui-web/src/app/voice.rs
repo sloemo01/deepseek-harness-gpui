@@ -13,7 +13,7 @@ use dsh_experimental_client_ui_voice_input::units::u077a::{
     VoiceUiPhase, RuntimeConversionOutcome,
 };
 use dsh_ui_prelude::composer::Draft;
-use gpui::{App, AppContext, Context, Entity, Window};
+use gpui::{App, AppContext, Context, Entity, ParentElement, Styled, Window};
 use serde_json::json;
 
 use super::mic::{BrowserMic, MicShared};
@@ -29,12 +29,16 @@ pub(super) struct Voice {
     readiness: SpeechReadinessMirror,
     runtime: VoiceInputRuntime,
     view: Entity<VoiceInputView>,
+    /// Draws the setup prompt over pages that hide the composer.
+    dialog: Entity<VoiceInputView>,
     /// Startup handle of the capture device the runtime last created.
     current: Rc<RefCell<Option<Rc<MicShared>>>>,
     /// Count of composer draft edits; a span from an older count is stale.
     edits: u64,
     /// The Host has served the speech namespace at least once.
     available: bool,
+    /// The voice bundle was just enabled: offer setup once readiness arrives.
+    prompt_on_catalog: bool,
     ticking: bool,
     expanded: bool,
     _mux: Option<Mux>,
@@ -48,6 +52,11 @@ impl Voice {
     /// The trigger view once the Host serves the speech namespace.
     pub(super) fn view(&self) -> Option<Entity<VoiceInputView>> {
         self.available.then(|| self.view.clone())
+    }
+
+    /// The setup-only view, for pages without the composer.
+    pub(super) fn dialog_view(&self) -> Entity<VoiceInputView> {
+        self.dialog.clone()
     }
 
     pub(super) fn note_draft_edit(&mut self) {
@@ -111,11 +120,36 @@ impl Hero {
             this.voice_event(*event, window, cx);
         })
         .detach();
+        let dialog_presentation = runtime.presentation(readiness.state(), false, true, 0.0, LOCALE);
+        let dialog = cx.new(|cx| VoiceInputView::new_dialog_only(dialog_presentation, cx));
+        cx.subscribe_in(&dialog, window, |this, _, event, window, cx| {
+            this.voice_event(*event, window, cx);
+        })
+        .detach();
+        let mux = Self::open_speech_follow(window, cx);
+        Voice {
+            readiness,
+            runtime,
+            view,
+            dialog,
+            current,
+            edits: 0,
+            available: false,
+            prompt_on_catalog: false,
+            ticking: false,
+            expanded: false,
+            _mux: mux,
+        }
+    }
+
+    /// Subscribe to `speech/follow`; the Host refuses it while the voice
+    /// bundle is not selected, which leaves the trigger hidden.
+    fn open_speech_follow(window: &mut Window, cx: &mut Context<Self>) -> Option<Mux> {
         let item_owner = cx.weak_entity();
         let error_owner = item_owner.clone();
         let item_window = window.to_async(cx);
         let error_app = cx.to_async();
-        let mux = Mux::open(
+        Mux::open(
             &[(SPEECH_FOLLOW, json!({}))],
             move |_, value| {
                 let _ = item_window.clone().update(|window, cx| {
@@ -129,18 +163,41 @@ impl Hero {
                 });
             },
         )
-        .ok();
-        Voice {
-            readiness,
-            runtime,
-            view,
-            current,
-            edits: 0,
-            available: false,
-            ticking: false,
-            expanded: false,
-            _mux: mux,
+        .ok()
+    }
+
+    /// The voice bundle changed live: enabling re-subscribes and offers setup
+    /// when recognition is not ready; disabling hides the trigger.
+    pub(super) fn voice_bundle_changed(
+        &mut self,
+        enabled: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.voice.available = false;
+        self.voice.prompt_on_catalog = enabled;
+        if enabled {
+            self.voice._mux = Self::open_speech_follow(window, cx);
+        } else {
+            self.voice._mux = None;
+            self.voice.readiness.carrier_failed("speech is not served");
+            self.voice.runtime.controller_mut().dismiss_setup();
         }
+        self.voice_refresh(window, cx);
+        self.sync_composer(window, cx);
+    }
+
+    /// The activation prompt over a page that does not show the composer.
+    pub(super) fn voice_setup_over_page(&self) -> Option<gpui::AnyElement> {
+        (self.pages.active.is_some() && self.voice.runtime.controller().setup_open)
+            .then(|| {
+                gpui::IntoElement::into_any_element(
+                    dsh_ui_prelude::div()
+                        .absolute()
+                        .inset_0()
+                        .child(self.voice.dialog.clone()),
+                )
+            })
     }
 
     fn voice_catalog(&mut self, value: serde_json::Value, window: &mut Window, cx: &mut Context<Self>) {
@@ -151,6 +208,12 @@ impl Hero {
         self.voice.available = true;
         let readiness = self.voice.readiness.state().clone();
         self.voice.runtime.controller_mut().readiness_changed(&readiness);
+        if std::mem::take(&mut self.voice.prompt_on_catalog)
+            && self.voice.runtime.controller().trigger_action(&readiness, false)
+                == VoiceTriggerAction::OpenSetup
+        {
+            self.voice.runtime.controller_mut().open_setup();
+        }
         self.voice_refresh(window, cx);
         self.sync_composer(window, cx);
     }
@@ -169,9 +232,13 @@ impl Hero {
             .voice
             .runtime
             .presentation(&readiness, locked, true, now, LOCALE);
+        let for_dialog = presentation.clone();
         self.voice
             .view
             .update(cx, |view, cx| view.replace_presentation(presentation, cx));
+        self.voice
+            .dialog
+            .update(cx, |view, cx| view.replace_presentation(for_dialog, cx));
         let expanded = self.voice.runtime.controller().expanded();
         if expanded != self.voice.expanded {
             self.voice.expanded = expanded;
