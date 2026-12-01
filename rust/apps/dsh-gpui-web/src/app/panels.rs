@@ -177,6 +177,21 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if let Some(path) = self.panels.float.clone()
+            && self.floating_focus.contains_focused(window, cx)
+        {
+            return match command {
+                "page.close" => {
+                    self.close_floating_panel(window, cx);
+                    true
+                }
+                "page.refresh" => {
+                    self.preview_file(path, window, cx);
+                    true
+                }
+                _ => false,
+            };
+        }
         if !self.panels.open
             || self.pages.active.is_some()
             || !self.panel_focus.contains_focused(window, cx)
@@ -543,7 +558,25 @@ impl Hero {
     ) {
         let path = self.workspace_relative(path);
         self.panels.float = Some(path.clone());
+        self.floating_focus.focus(window);
         self.preview_file(path, window, cx);
+        cx.notify();
+    }
+
+    fn close_floating_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = self.panels.float.take() else {
+            return;
+        };
+        self.panels.float_drag = None;
+        if self.panels.preview.as_ref().is_some_and(|preview| preview.path == path)
+            && !self.panels.tabs.iter().any(|tab| matches!(tab, Tab::File { path: open, .. } if open == &path))
+        {
+            self.panels.preview = None;
+        }
+        self.panels.publish();
+        if self.panels.open {
+            self.panel_focus.focus(window);
+        }
         cx.notify();
     }
 
@@ -563,7 +596,11 @@ impl Hero {
         let move_hero = hero.clone();
         let up_hero = hero.clone();
         let dock_hero = hero.clone();
+        let floating_focus = self.floating_focus.clone();
         let panel = div()
+                .id("floating-panel")
+                .track_focus(&self.floating_focus)
+                .on_mouse_down(gpui::MouseButton::Left, move |_, window, _| floating_focus.focus(window))
                 .absolute()
                 .left(origin.x)
                 .top(origin.y)
@@ -621,10 +658,9 @@ impl Hero {
                             div()
                                 .id("float-close")
                                 .cursor_pointer()
-                                .on_click(move |_, _, cx| {
+                                .on_click(move |_, window, cx| {
                                     let _ = hero.update(cx, |hero, cx| {
-                                        hero.panels.float = None;
-                                        cx.notify();
+                                        hero.close_floating_panel(window, cx);
                                     });
                                 })
                                 .child(icon("close-outline").size(16.0).color(p.alias_label_secondary)),

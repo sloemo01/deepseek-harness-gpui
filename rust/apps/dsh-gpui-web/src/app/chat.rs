@@ -945,6 +945,7 @@ pub(super) fn render_line(
                     .gap(px(10.0))
                     .min_w_0()
                     .h(px(60.0))
+                    .relative()
                     .px(px(10.0))
                     .py(px(8.0))
                     .overflow_hidden()
@@ -972,6 +973,14 @@ pub(super) fn render_line(
                             hero.open_present_menu(menu, window, cx);
                         });
                     })
+                    .child(
+                        gpui::canvas(
+                            |_, _, _| (),
+                            |bounds, (), _, _| crate::diagnostics::presented_card_bounds(bounds),
+                        )
+                        .absolute()
+                        .inset_0(),
+                    )
                     .child(
                         div()
                             .flex()

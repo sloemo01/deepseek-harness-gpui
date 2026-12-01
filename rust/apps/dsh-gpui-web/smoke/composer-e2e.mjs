@@ -13,7 +13,7 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, token, inde
   if (token.startsWith("--")) pairs.push([token.slice(2), all[index + 1]]);
   return pairs;
 }, []));
-const successText = ("GPUI streamed answer from the keyless model.\n\n"
+const successText = args.floating === "true" ? "All done" : ("GPUI streamed answer from the keyless model.\n\n"
   + "The scrollable transcript keeps the assistant response available. ".repeat(110)).trimEnd();
 const turns = Number(args.turns ?? 10);
 // Click targets in the 1280x800 oracle layout: 280px sidebar, centred hero seat.
@@ -105,15 +105,17 @@ async function stop(child) {
 try {
   const question = args.question === "true";
   const approval = args.approval === "true";
+  const floating = args.floating === "true";
   const todos = args.todos === "true" ? [
     { content: "Read the code", status: "in_progress" },
     { content: "Check the tests", status: "pending" },
     { content: "Write the report", status: "completed" },
   ] : null;
-  assert.ok([question, approval, Boolean(todos)].filter(Boolean).length <= 1,
-    "--question, --approval, and --todos use separate model fixtures");
+  assert.ok([question, approval, floating, Boolean(todos)].filter(Boolean).length <= 1,
+    "--question, --approval, --floating, and --todos use separate model fixtures");
+  assert.ok(!floating || args.shortcuts === "true", "--floating requires --shortcuts");
   const mock = launch(args.mock ?? "target/debug/dsh-gpui-web-llm-mock", [
-    "--port", "0", "--sequence", question || approval || todos ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
+    "--port", "0", "--sequence", question || approval || floating || todos ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
     ...(question ? [
       "--tool-name", "ask_user_question",
       "--tool-arguments", JSON.stringify({ questions: [{
@@ -121,6 +123,9 @@ try {
       }] }),
     ] : []),
     ...(todos ? ["--tool-name", "todo_write", "--tool-arguments", JSON.stringify({ todos })] : []),
+    ...(floating ? ["--tool-name", "present", "--tool-arguments", JSON.stringify({
+      files: [{ path: "gpui-floating.txt" }],
+    })] : []),
     ...(approval ? ["--tool-name", "bash", "--tool-arguments", JSON.stringify({
       command: "printf 'approval fixture\\n'",
       description: "Print fixture text",
@@ -178,6 +183,7 @@ try {
     for (const name of ["gpui-workspace-a", "gpui-workspace-b"]) {
       const path = join(profile, name);
       await mkdir(path);
+      if (floating) await writeFile(join(path, "gpui-floating.txt"), fixtureText);
       if (args.panels === "true") {
         await mkdir(join(path, "docs"));
         await writeFile(join(path, "docs", "gpui-fixture.txt"), fixtureText);
@@ -299,6 +305,37 @@ try {
     const { assistantBytes, completedTurns, draftBytes } = JSON.parse(window.dshGpui.report());
     return assistantBytes === expected && completedTurns === 1 && draftBytes === 0;
   }, Buffer.byteLength(successText));
+  if (floating) {
+    const { sessionId } = (await prompt).postDataJSON().payload.args.request;
+    const exported = await exportLog(sessionId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    assert.ok(exported.result.value.events.some(event => event.type === "deliverables/presented"));
+    const read = () => page.waitForResponse(response => new URL(response.url()).pathname === "/api/workspaceFiles/read");
+    await settle();
+    await shot("floating-target");
+    const center = async key => {
+      const handle = await waitFor(key => JSON.parse(window.dshGpui.report())[key], key);
+      const point = await handle.jsonValue();
+      await handle.dispose();
+      return point;
+    };
+    const [cardX, cardY] = await center("presentedCardCenter");
+    await page.mouse.click(cardX, cardY, { button: "right" });
+    const [floatX, floatY] = await center("floatMenuRowCenter");
+    await shot("floating-context-menu");
+    const opened = read();
+    await page.mouse.click(floatX, floatY);
+    const initial = await opened;
+    assert.ok((await initial.json()).result.ok);
+    await waitFor(bytes => JSON.parse(window.dshGpui.report()).previewBytes === bytes, Buffer.byteLength(fixtureText));
+    await shot("floating-page-shortcuts");
+    const refreshed = read();
+    await page.keyboard.press(`${primary}+Alt+r`);
+    assert.equal((await refreshed).request().postDataJSON().payload.args.path, initial.request().postDataJSON().payload.args.path);
+    await page.keyboard.press(`${primary}+Alt+w`);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).previewBytes === 0);
+    console.log("Floating preview refreshed and closed using configured shortcuts");
+  }
   if (todos) {
     await waitFor((count) => JSON.parse(window.dshGpui.report()).cards.todoRows === count, todos.length);
     const { sessionId } = (await prompt).postDataJSON().payload.args.request;
@@ -324,7 +361,7 @@ try {
   assert.ok(!paintedTranscript.equals(blankTranscript), "the transcript did not paint");
   await page.mouse.move(780, 370);
   await page.mouse.wheel(0, 640);
-  await waitFor(() => JSON.parse(window.dshGpui.report()).transcriptScrollY < 0);
+  if (!floating) await waitFor(() => JSON.parse(window.dshGpui.report()).transcriptScrollY < 0);
   const after = await report();
   // The mock turn asks nothing, edits no files and sets no goal: every card counter that exists must be idle.
   assert.equal(typeof after.cards, "object", "report() must expose the cards map");
