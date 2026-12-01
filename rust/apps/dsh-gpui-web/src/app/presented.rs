@@ -5,6 +5,7 @@
 //! `/api/present.open`.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use dsh_ui_prelude::{ActiveTheme, Localize, icons::icon, metrics::radius};
 use gpui::{
@@ -75,6 +76,34 @@ pub(super) struct App {
     pub(super) id: String,
     pub(super) name: String,
     pub(super) default: bool,
+    /// The handler's own icon from its desktop entry or bundle.
+    pub(super) icon: Option<AppIcon>,
+}
+
+/// A decoded handler icon, compared by identity.
+#[derive(Clone, Debug)]
+pub(super) struct AppIcon(Arc<gpui::Image>);
+
+impl PartialEq for AppIcon {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// Decodes a `data:image/png|svg+xml;base64,...` URL.
+fn decode_icon(url: &str) -> Option<AppIcon> {
+    let (head, data) = url.strip_prefix("data:")?.split_once(',')?;
+    let format = match head.split(';').next()? {
+        "image/png" => gpui::ImageFormat::Png,
+        "image/svg+xml" => gpui::ImageFormat::Svg,
+        _ => return None,
+    };
+    if !head.ends_with(";base64") {
+        return None;
+    }
+    let binary = web_sys::window()?.atob(data).ok()?;
+    let bytes = binary.chars().map(|byte| byte as u8).collect();
+    Some(AppIcon(Arc::new(gpui::Image::from_bytes(format, bytes))))
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -82,6 +111,12 @@ pub(super) enum Apps {
     Loading,
     Loaded(Vec<App>),
     Failed,
+}
+
+/// The leading mark of one menu row.
+enum Lead {
+    Glyph(&'static str),
+    App(Arc<gpui::Image>),
 }
 
 /// Open menu: the split button's chevron menu or the card context menu.
@@ -134,6 +169,10 @@ fn parse_apps(body: &str) -> Option<Vec<App>> {
                 id: entry.get("id")?.as_str()?.to_owned(),
                 name: entry.get("name")?.as_str()?.to_owned(),
                 default: entry.get("default").and_then(Value::as_bool) == Some(true),
+                icon: entry
+                    .get("icon")
+                    .and_then(Value::as_str)
+                    .and_then(decode_icon),
             })
         })
         .collect()
@@ -361,7 +400,7 @@ impl Hero {
             .or_else(|| apps.first())
             .cloned();
         let row = |id: SharedString,
-                   glyph: &'static str,
+                   glyph: Lead,
                    label: SharedString,
                    enabled: bool,
                    run: Box<dyn Fn(&mut Hero, &mut Window, &mut Context<Hero>)>,
@@ -383,7 +422,16 @@ impl Hero {
                         .on_click(cx.listener(move |hero, _, window, cx| run(hero, window, cx)))
                 })
                 .when(!enabled, |row| row.opacity(0.4))
-                .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
+                .child(match glyph {
+                    Lead::Glyph(name) => icon(name)
+                        .size(14.0)
+                        .color(p.alias_label_secondary)
+                        .into_any_element(),
+                    Lead::App(image) => gpui::img(image)
+                        .size(px(14.0))
+                        .flex_none()
+                        .into_any_element(),
+                })
                 .child(label)
         };
         let url = menu.url.clone();
@@ -394,7 +442,7 @@ impl Hero {
             rows.push(
                 row(
                     SharedString::from("present-sidebar"),
-                    "sidebar-right-fullscreen",
+                    Lead::Glyph("sidebar-right-fullscreen"),
                     cx.t("open-in-app", "menu.openInSidebar"),
                     true,
                     Box::new(move |hero, window, cx| {
@@ -409,7 +457,7 @@ impl Hero {
             rows.push(
                 row(
                     SharedString::from("present-reveal"),
-                    "folder-open-outline",
+                    Lead::Glyph("folder-open-outline"),
                     cx.t(
                         "open-in-app",
                         if manager == "finder" {
@@ -431,7 +479,7 @@ impl Hero {
             rows.push(
                 row(
                     SharedString::from("present-default"),
-                    "right-up-outline",
+                    Lead::Glyph("right-up-outline"),
                     preferred.as_ref().map_or_else(
                         || cx.t("open-in-app", "menu.defaultApp"),
                         |app| {
@@ -451,7 +499,7 @@ impl Hero {
             rows.push(
                 row(
                     SharedString::from("present-copy"),
-                    "copy-outline",
+                    Lead::Glyph("copy-outline"),
                     cx.t("open-in-app", "menu.copyPath"),
                     true,
                     Box::new(move |hero, _, cx| {
@@ -466,7 +514,7 @@ impl Hero {
             rows.push(
                 row(
                     SharedString::from("present-download"),
-                    "download-outline",
+                    Lead::Glyph("download-outline"),
                     cx.t("fileActions", "menu.download"),
                     true,
                     Box::new(move |hero, window, cx| {
@@ -488,7 +536,7 @@ impl Hero {
                 rows.push(
                     row(
                         SharedString::from(format!("present-app-{ix}")),
-                        "right-up-outline",
+                        app.icon.clone().map_or(Lead::Glyph("right-up-outline"), |icon| Lead::App(icon.0)),
                         label,
                         true,
                         Box::new(move |hero, window, cx| {
@@ -503,7 +551,7 @@ impl Hero {
                 rows.push(
                     row(
                         SharedString::from("present-apps-error"),
-                        "right-up-outline",
+                        Lead::Glyph("right-up-outline"),
                         cx.t("open-in-app", "path.appsError"),
                         false,
                         Box::new(|_, _, _| {}),
@@ -516,7 +564,7 @@ impl Hero {
             rows.push(
                 row(
                     SharedString::from("present-reveal"),
-                    "folder-open-outline",
+                    Lead::Glyph("folder-open-outline"),
                     if preferred.is_none() {
                         cx.t_with(
                             "open-in-app",
