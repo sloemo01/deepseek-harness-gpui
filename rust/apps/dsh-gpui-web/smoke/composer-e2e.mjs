@@ -737,6 +737,9 @@ smoke: try {
   await page.mouse.wheel(0, 640);
   if (!floating) await waitFor(() => JSON.parse(window.dshGpui.report()).transcriptScrollY < 0);
   const after = await report();
+  if (!question && !approval && !todos && !floating) {
+    assert.equal(after.cards.hoverFooters, 0, "the latest plain reply keeps its footer visible");
+  }
   // The mock turn asks nothing, edits no files and sets no goal: every card counter that exists must be idle.
   assert.equal(typeof after.cards, "object", "report() must expose the cards map");
   for (const name of ["pendingQuestions", "feedbackOpen", "goalBar"]) {
@@ -759,8 +762,21 @@ smoke: try {
     }, { turn, bytes: turn * Buffer.byteLength(successText) });
     await settle();
     const sample = await report();
+    if (!question && !approval && !todos && !floating) {
+      assert.equal(sample.cards.hoverFooters, turn - 1, "only earlier turn footers require hover");
+    }
     samples.push(sample);
     console.error(JSON.stringify({ turn, ...sample }));
+  }
+  if (args["debug-shots"] && turns === 2 && !question && !approval && !todos && !floating) {
+    const canvas = await page.locator("#dsh-gpui").boundingBox();
+    assert.ok(canvas);
+    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    for (let step = 0; step < 4; step++) {
+      await page.mouse.wheel(0, 100000);
+      await settle();
+    }
+    await shot("footer-two-turns");
   }
   // Allow the first three turns to reach the allocator's high-water mark.
   for (const sample of samples.slice(3)) {

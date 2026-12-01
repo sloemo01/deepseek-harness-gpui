@@ -157,8 +157,7 @@ pub(super) enum ChatLine {
         feedback: Option<bool>,
         usage: Option<TurnUsage>,
         usage_open: bool,
-        /// The turn's last row is the max-tokens warning, so the oracle reveals
-        /// the actions on hover only.
+        /// Only a trailing assistant reply keeps the footer visible at rest.
         hover_only: bool,
     },
     Error {
@@ -504,6 +503,7 @@ pub(super) fn derive_lines(
                 text,
             })),
         }
+        let footer_hover_only = ix != last || !matches!(lines.last(), Some(ChatLine::Assistant { .. }));
         if let Some(turn) = group.turn
             && group.end.is_some()
             && !activity.changes(turn).is_empty()
@@ -557,10 +557,7 @@ pub(super) fn derive_lines(
                 feedback: feedback.get(&end.key).copied(),
                 usage: usage.cloned(),
                 usage_open: expanded.contains(&format!("{}:usage", end.key)),
-                hover_only: matches!(
-                    group.turn.and_then(|turn| activity.outcome(turn)),
-                    Some(activity::TurnOutcome::MaxTokens)
-                ),
+                hover_only: footer_hover_only,
             });
         }
     }
@@ -1944,14 +1941,14 @@ pub(super) fn render_line(
                 )],
             );
             let reveal_group = SharedString::from(format!("{key}:reveal"));
-            let body = div()
-                .group(reveal_group.clone())
+            let actions = div()
                 .flex()
                 .items_center()
                 .ml(px(-6.0))
                 .gap(px(8.0))
+                .h(px(ACTION_BUTTON + content_delta))
                 .when(*hover_only, |row| {
-                    row.invisible().group_hover(reveal_group, |mut style| {
+                    row.invisible().group_hover(reveal_group.clone(), |mut style| {
                         style.visibility = Some(gpui::Visibility::Visible);
                         style
                     })
@@ -2083,11 +2080,14 @@ pub(super) fn render_line(
                             .text_size(px(12.0))
                             .line_height(px(24.0))
                             .text_color(tertiary)
+                            .when(turn_usage.is_none(), |clock| clock.ml(px(8.0)))
                             .child(time),
                     )
-                })
-                .into_any_element();
-            (16.0, body)
+                });
+            (
+                16.0,
+                div().group(reveal_group).child(actions).into_any_element(),
+            )
         }
     };
     div()
