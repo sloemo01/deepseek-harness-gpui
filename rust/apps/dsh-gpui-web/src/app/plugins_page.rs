@@ -1583,8 +1583,25 @@ impl PluginManagerSurface {
         } else {
             self.ledger.bundles.remove(super::voice_settings::BUNDLE);
         }
-        if self.voice_card.is_none() {
-            self.voice_card = Some(cx.new(|cx| super::voice_settings::VoiceSettingsCard::new(window, cx)));
+        let voice_detail = matches!(&self.navigation.view, View::Package { name, .. }
+            if name == super::voice_settings::BUNDLE);
+        slots.package_switch_overlays.insert(
+            super::voice_settings::BUNDLE.to_owned(),
+            gpui::canvas(
+                |_, _, _| (),
+                |bounds, (), _, _| {
+                    crate::diagnostics::voice_switch_bounds(bounds);
+                },
+            )
+            .absolute()
+            .inset_0()
+            .into_any_element(),
+        );
+        if !voice_enabled || !voice_detail {
+            self.voice_card = None;
+        } else if self.voice_card.is_none() {
+            self.voice_card =
+                Some(cx.new(|cx| super::voice_settings::VoiceSettingsCard::new(window, cx)));
         }
         if let Some(card) = &self.voice_card {
             slots.bundle_configs.insert(
@@ -1595,10 +1612,15 @@ impl PluginManagerSurface {
         slots
     }
 
-    pub(super) fn clear_document(&mut self) {
+    fn clear_document(&mut self) {
         self.document_key = None;
         self.document_read = None;
         self.document = None;
+    }
+
+    pub(super) fn leave_page(&mut self) {
+        self.voice_card = None;
+        self.clear_document();
     }
 
     fn render_bundle_document(
