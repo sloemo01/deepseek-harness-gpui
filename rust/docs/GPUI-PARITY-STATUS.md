@@ -24,7 +24,7 @@ Integration branch: `gpui-rust-rewrite`.
 
 ## Partially done
 - **Phase 3, chat cards** (approval, question, plan, goal, todo, edited file): not all compared side by side.
-- **Phase 4:** remaining activity rows and the turn footer. "Usage 11 tok" renders about 5px narrower than TS.
+- **Phase 4:** remaining activity rows and the turn footer. The Usage pill uses tabular figures and scales with the conversation font size. For the same keyless 11-token turn in Chrome, the hovered pill's rendered width was 109 px in GPUI and 110 px in TypeScript (104 px in GPUI before the change). The GPUI turn used 19,202,048 bytes of WASM linear memory and zero GPU path-target bytes.
 - **Phase 5, settings:**
   - In dark mode the settings navigation uses the same active fill as TypeScript: RGB 67, 69, 74, measured in Chrome on both clients. The open GPUI settings dialog used 24,510,464 bytes of WASM linear memory and zero GPU path-target bytes.
   - Pairing codes use the TypeScript 2 px spacing. In keyless Chrome, GPUI picked up a request without reopening Settings, Deny removed it from the owner's list, and the applicant's next status poll returned `denied`, as in TypeScript. GPUI used 24,379,392 bytes of WASM linear memory and zero GPU path-target bytes with the pending row visible. The GPUI desktop and TypeScript mobile captures do not establish full layout parity.
