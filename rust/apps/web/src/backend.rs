@@ -3209,6 +3209,13 @@ async fn activate_legacy_tooling(
     })
 }
 
+/// `session/delete` arguments.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionDeleteRequest {
+    session_id: String,
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -5934,6 +5941,111 @@ impl BrowserBackend {
         })
     }
 
+    /// `session/delete`: stop one session and permanently remove its log, its
+    /// subagents' logs and its workspace entries. The oracle has no counterpart.
+    ///
+    /// Logs go before workspace entries: startup drops an entry without a log,
+    /// so an interrupted deletion never leaves a session that cannot open.
+    /// Children go before their parent, so a failure keeps the parent deletable.
+    async fn session_delete(&self, request: SessionDeleteRequest) -> Result<Value, RemoteFailure> {
+        const STOP_GRACE: Duration = Duration::from_secs(5);
+        let _create_guard = self.session_create_lock.lock().await;
+        let _mutation = self.workspace_mutations.lock().await;
+        let root = CoreSessionId::from(request.session_id.as_str());
+        let headers = self
+            .persistence
+            .list()
+            .await
+            .map_err(|error| failure("session/list-failed", error.to_string()))?
+            .into_iter()
+            .map(|snapshot| snapshot.header)
+            .collect::<Vec<_>>();
+        if !headers.iter().any(|header| header.id == root) {
+            return Err(failure_with_details(
+                "session/not-found",
+                format!("session \"{root}\" not found"),
+                json!({ "sessionId": root.as_str() }),
+            ));
+        }
+        // A fork also names its parent, but it is a conversation of its own.
+        let mut doomed = vec![root];
+        let mut next = 0;
+        while let Some(parent) = doomed.get(next).cloned() {
+            next += 1;
+            doomed.extend(
+                headers
+                    .iter()
+                    .filter(|header| {
+                        header.origin.is_some() && header.parent_session.as_ref() == Some(&parent)
+                    })
+                    .map(|header| header.id.clone()),
+            );
+        }
+
+        // Parents stop first so none of them reacts to a child ending.
+        let agents = self.agent_host.live_registry();
+        for id in &doomed {
+            if let Some(agent) = agents.get(id) {
+                let _ = agent.cancel(dsh_core_agent::CancelCause::User, false);
+                if tokio::time::timeout(STOP_GRACE, agent.when_idle())
+                    .await
+                    .is_err()
+                {
+                    tracing::warn!("session \"{id}\" did not stop before its deletion");
+                }
+            }
+            // Disposal closes the log in the background; closing it first means
+            // the write lock is free when the directory is removed.
+            if let Err(error) = self.runtime.close_session(id).await {
+                tracing::warn!("closing session \"{id}\" before its deletion failed: {error}");
+            }
+            agents.dispose(id);
+            if let Some(jobs) = &self.background_jobs {
+                use dsh_api_job_controller::units::u008a::JobRegistryFacade as _;
+                for job in jobs.list(id.as_str()) {
+                    // A finished job answers `AlreadyFinished`.
+                    let _ = jobs.kill(id.as_str(), job.id.as_str());
+                }
+            }
+        }
+        let mut deleted = Vec::new();
+        let mut outcome = Ok(());
+        for id in doomed.iter().rev() {
+            if let Err(error) = self.persistence.delete_session(id).await {
+                outcome = Err(failure_with_details(
+                    "session/delete-failed",
+                    error.to_string(),
+                    json!({ "sessionId": id.as_str() }),
+                ));
+                break;
+            }
+            let workspace_id = WorkspaceSessionId::from(id.as_str());
+            self.catalog.remove(&workspace_id);
+            self.session_cwds
+                .lock()
+                .expect("terminal session cwd map poisoned")
+                .remove(id.as_str());
+            self.session_event_objects
+                .lock()
+                .expect("poisoned")
+                .remove(id.as_str());
+            deleted.push(workspace_id);
+        }
+        let changed = self
+            .workspace
+            .forget_sessions(&deleted)
+            .await
+            .map_err(workspace_command_failure)?;
+        for workspace in &changed {
+            self.emit_workspace_upsert(workspace);
+        }
+        self.emit_archive_pin();
+        outcome?;
+        encode(json!({
+            "deletedSessionIds": deleted.iter().map(WorkspaceSessionId::as_str).collect::<Vec<_>>(),
+        }))
+    }
+
     /// `session/selectModel` through the oracle command plane. Validation,
     /// durable `model/selection` admission, and background default persistence
     /// all remain in the Session command controller; this adapter only carries
@@ -7676,6 +7788,16 @@ fn finish_dispatcher(
             Box::pin(async move {
                 let request = decode(&args, 0, "session/rename request")?;
                 backend.session_rename(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "delete", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/delete request")?;
+                backend.session_delete(request).await
             })
         })
     });
@@ -12688,6 +12810,100 @@ mod tests {
         );
         assert!(!missing_path.exists());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn deleting_a_session_removes_its_log_subagents_and_workspace_entries() {
+        let root = labeled_root("session-delete");
+        let state = root.join("state");
+        let workspace_path = root.join("workspace");
+        std::fs::create_dir_all(&workspace_path).unwrap();
+        let logs = |id: &str| {
+            std::fs::read_dir(state.join("sessions"))
+                .unwrap()
+                .any(|project| project.unwrap().path().join(id).exists())
+        };
+        let backend = browse_backend(&state, None).await;
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let created = invoke(
+            &dispatcher,
+            "workspace",
+            "create",
+            json!({"request": {"path": workspace_path.display().to_string()}}),
+        )
+        .await
+        .unwrap();
+        let workspace_id = created["workspace"]["workspaceId"].as_str().unwrap();
+        for session_id in ["doomed", "kept"] {
+            backend
+                .session_create(SessionCreateRequest {
+                    workspace_id: Some(workspace_id.into()),
+                    cwd: None,
+                    session_id: Some(session_id.into()),
+                    agent_preset: None,
+                })
+                .await
+                .unwrap();
+            invoke(
+                &dispatcher,
+                "session",
+                "rename",
+                json!({"request": {"sessionId": session_id, "title": session_id}}),
+            )
+            .await
+            .unwrap();
+        }
+        // One subagent and one fork: both name the deleted session as parent.
+        let (parent, _) = backend.read_session("doomed").await.unwrap();
+        for (id, origin) in [
+            ("child", Some(dsh_core::session_header::SessionOrigin::Subagent)),
+            ("fork", None),
+        ] {
+            let mut header = parent.clone();
+            header.id = id.into();
+            header.parent_session = Some("doomed".into());
+            header.origin = origin;
+            let handle = backend
+                .persistence
+                .create(header, Default::default())
+                .await
+                .unwrap();
+            handle.flush().await.unwrap();
+            handle.close().await.unwrap();
+        }
+        invoke(
+            &dispatcher,
+            "workspace",
+            "pinSession",
+            json!({"request": {"sessionId": "doomed"}}),
+        )
+        .await
+        .unwrap();
+        for id in ["doomed", "kept", "child", "fork"] {
+            assert!(logs(id), "{id} should be stored");
+        }
+
+        let request = json!({"request": {"sessionId": "doomed"}});
+        let deleted = invoke(&dispatcher, "session", "delete", request.clone())
+            .await
+            .unwrap();
+        assert_eq!(deleted, json!({"deletedSessionIds": ["child", "doomed"]}));
+        assert!(!logs("doomed") && !logs("child"));
+        assert!(logs("kept") && logs("fork"));
+        let baseline = backend.baseline();
+        assert_eq!(baseline.items[0].session_ids, ["kept"]);
+        assert!(baseline.pinned_session_ids.is_empty());
+        assert!(backend.read_session("doomed").await.is_err());
+
+        let again = invoke(&dispatcher, "session", "delete", request)
+            .await
+            .unwrap_err();
+        assert_eq!(again.code, "session/not-found");
+
+        backend.runtime.close_all().await.unwrap();
+        drop((dispatcher, backend));
+        let reopened = browse_backend(&state, None).await;
+        assert_eq!(reopened.baseline().items[0].session_ids, ["kept"]);
     }
 
     #[tokio::test]

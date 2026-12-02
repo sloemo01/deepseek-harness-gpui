@@ -87,14 +87,72 @@ const UNARCHIVE_SESSION: &[(Locale, &str)] = &[
     (Locale::Pt, "Desarquivar sessão"),
 ];
 
+/// Copy for permanent deletion, which the oracle does not offer.
+const DELETE_SESSION: &[(Locale, &str)] = &[
+    (Locale::Zh, "删除会话"),
+    (Locale::En, "Delete session"),
+    (Locale::Ja, "セッションを削除"),
+    (Locale::Es, "Eliminar sesión"),
+    (Locale::Fr, "Supprimer la session"),
+    (Locale::De, "Sitzung löschen"),
+    (Locale::Ru, "Удалить сеанс"),
+    (Locale::Pt, "Excluir sessão"),
+];
+
+const DELETE_SESSION_DESC: &[(Locale, &str)] = &[
+    (
+        Locale::Zh,
+        "“{name}”及其子代理的记录将被永久删除，正在运行的任务会停止。工作区中的文件不受影响。此操作无法撤销。",
+    ),
+    (
+        Locale::En,
+        "“{name}” and its subagents will be permanently deleted, and anything still running will stop. Files in the workspace are not affected. This cannot be undone.",
+    ),
+    (
+        Locale::Ja,
+        "「{name}」とそのサブエージェントは完全に削除され、実行中の処理は停止します。ワークスペースのファイルには影響しません。この操作は元に戻せません。",
+    ),
+    (
+        Locale::Es,
+        "«{name}» y sus subagentes se eliminarán de forma permanente y se detendrá todo lo que esté en ejecución. Los archivos del espacio de trabajo no se verán afectados. Esta acción no se puede deshacer.",
+    ),
+    (
+        Locale::Fr,
+        "« {name} » et ses sous-agents seront définitivement supprimés, et tout ce qui est en cours s’arrêtera. Les fichiers de l’espace de travail ne sont pas concernés. Cette action est irréversible.",
+    ),
+    (
+        Locale::De,
+        "„{name}“ und die zugehörigen Subagenten werden endgültig gelöscht, und alles, was noch läuft, wird beendet. Dateien im Arbeitsbereich sind nicht betroffen. Dies kann nicht rückgängig gemacht werden.",
+    ),
+    (
+        Locale::Ru,
+        "«{name}» и его субагенты будут удалены навсегда, а всё, что ещё выполняется, остановится. Файлы рабочей области не затрагиваются. Это действие нельзя отменить.",
+    ),
+    (
+        Locale::Pt,
+        "“{name}” e seus subagentes serão excluídos permanentemente, e tudo o que estiver em execução será interrompido. Os arquivos do espaço de trabalho não são afetados. Esta ação não pode ser desfeita.",
+    ),
+];
+
+const DELETE_SESSION_FAILED: &[(Locale, &str)] = &[
+    (Locale::Zh, "无法删除会话"),
+    (Locale::En, "Could not delete the session"),
+    (Locale::Ja, "セッションを削除できませんでした"),
+    (Locale::Es, "No se pudo eliminar la sesión"),
+    (Locale::Fr, "Impossible de supprimer la session"),
+    (Locale::De, "Die Sitzung konnte nicht gelöscht werden"),
+    (Locale::Ru, "Не удалось удалить сеанс"),
+    (Locale::Pt, "Não foi possível excluir a sessão"),
+];
+
 pub(super) fn unarchive_label(cx: &gpui::App) -> SharedString {
+    local_copy(UNARCHIVE_SESSION, cx)
+}
+
+/// `table`'s text in the active language, or in English when it has none.
+fn local_copy(table: &'static [(Locale, &'static str)], cx: &gpui::App) -> SharedString {
     let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
-    let find = |locale| {
-        UNARCHIVE_SESSION
-            .iter()
-            .find(|(l, _)| *l == locale)
-            .map(|(_, t)| *t)
-    };
+    let find = |locale| table.iter().find(|(l, _)| *l == locale).map(|(_, t)| *t);
     SharedString::from(
         find(locale)
             .or_else(|| find(Locale::En))
@@ -111,6 +169,19 @@ pub(super) enum DialogTarget {
         id: SharedString,
         name: SharedString,
     },
+    DeleteSession {
+        id: SharedString,
+        name: SharedString,
+    },
+}
+
+impl DialogTarget {
+    fn deletes(&self) -> bool {
+        matches!(
+            self,
+            Self::DeleteWorkspace { .. } | Self::DeleteSession { .. }
+        )
+    }
 }
 
 /// Open sidebar dialog: rename (with its field) or delete confirmation.
@@ -119,6 +190,8 @@ pub(super) struct RenameDialog {
     input: Option<Entity<ComposerInput>>,
     /// Field text when the dialog opened; Rename stays disabled until it changes.
     initial: String,
+    /// Holds focus when there is no field, so Escape reaches the dialog.
+    focus: gpui::FocusHandle,
     _submit: Option<Subscription>,
 }
 
@@ -143,6 +216,7 @@ enum MenuAction {
     Fork,
     CopyId,
     Archive,
+    Delete,
 }
 
 impl Hero {
@@ -343,10 +417,15 @@ impl Hero {
             }
             None => (None, None),
         };
+        let focus = cx.focus_handle();
+        if input.is_none() {
+            window.focus(&focus);
+        }
         self.sessions.rename = Some(RenameDialog {
             target,
             input,
             initial: initial_text,
+            focus,
             _submit: submit,
         });
         cx.notify();
@@ -388,10 +467,23 @@ impl Hero {
                 "workspace/delete",
                 json!({ "request": { "workspaceId": id.as_ref() } }),
             ),
+            DialogTarget::DeleteSession { id, .. } => (
+                "session/delete",
+                json!({ "request": { "sessionId": id.as_ref() } }),
+            ),
         };
         if dialog.input.is_some() && text.is_empty() {
             self.sessions.rename = Some(dialog);
             return;
+        }
+        let deleted_session = match &dialog.target {
+            DialogTarget::DeleteSession { id, .. } => Some(id.clone()),
+            _ => None,
+        };
+        if let Some(id) = &deleted_session
+            && self.turn.session.as_deref() == Some(id.as_ref())
+        {
+            self.open_session(None, window, cx);
         }
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
@@ -399,6 +491,10 @@ impl Hero {
             let _ = owner.update_in(cx, |hero, window, cx| {
                 if let Err(error) = result {
                     log::warn!("{method}: {error}");
+                    if deleted_session.is_some() {
+                        let label = local_copy(DELETE_SESSION_FAILED, cx);
+                        hero.show_warning_toast(label, window, cx);
+                    }
                 }
                 hero.refresh_sessions(window, cx);
             });
@@ -410,23 +506,35 @@ impl Hero {
     pub(super) fn rename_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let dialog = self.sessions.rename.as_ref()?;
         let p = cx.theme().palette;
-        let (title_key, confirm_key) = match &dialog.target {
-            DialogTarget::RenameSession(_) => ("rename.session.title", (ns::WORKSPACE, "rename")),
-            DialogTarget::RenameWorkspace(_) => {
-                ("rename.workspace.title", (ns::WORKSPACE, "rename"))
-            }
+        let copy = |key| cx.t(ns::WORKSPACE, key);
+        let (title, confirm) = match &dialog.target {
+            DialogTarget::RenameSession(_) => (copy("rename.session.title"), copy("rename")),
+            DialogTarget::RenameWorkspace(_) => (copy("rename.workspace.title"), copy("rename")),
             DialogTarget::DeleteWorkspace { .. } => {
-                ("delete.workspace", (ns::WORKSPACE, "delete.workspace"))
+                (copy("delete.workspace"), copy("delete.workspace"))
+            }
+            DialogTarget::DeleteSession { .. } => {
+                let label = local_copy(DELETE_SESSION, cx);
+                (label.clone(), label)
             }
         };
-        let body = match &dialog.target {
-            DialogTarget::DeleteWorkspace { name, .. } => div()
+        let description = match &dialog.target {
+            DialogTarget::DeleteWorkspace { name, .. } => {
+                Some(copy("delete.desc").replace("{name}", name))
+            }
+            DialogTarget::DeleteSession { name, .. } => {
+                Some(local_copy(DELETE_SESSION_DESC, cx).replace("{name}", name))
+            }
+            _ => None,
+        };
+        let body = match description {
+            Some(description) => div()
                 .text_size(px(14.0))
                 .line_height(px(22.0))
                 .text_color(p.alias_label_primary)
-                .child(cx.t(ns::WORKSPACE, "delete.desc").replace("{name}", name))
+                .child(description)
                 .into_any_element(),
-            _ => div()
+            None => div()
                 .flex()
                 .items_center()
                 .h(px(44.0))
@@ -439,7 +547,7 @@ impl Hero {
                 .child(div().flex_1().min_w_0().children(dialog.input.clone()))
                 .into_any_element(),
         };
-        let danger_confirm = matches!(dialog.target, DialogTarget::DeleteWorkspace { .. });
+        let danger_confirm = dialog.target.deletes();
         let unchanged = dialog.input.as_ref().is_some_and(|input| {
             let text = input.read(cx).draft().text();
             text.trim().is_empty() || text.trim() == dialog.initial.trim()
@@ -473,74 +581,73 @@ impl Hero {
                 })
                 .child(label)
         };
-        let card =
-            div()
-                .id("rename-dialog")
-                .flex()
-                .flex_col()
-                .w(px(380.0))
-                .p(px(24.0))
-                .gap(px(20.0))
-                .rounded(px(28.0))
-                .bg(p.alias_bg_layer_2)
-                .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_key_down(cx.listener(|hero, event: &KeyDownEvent, _, cx| {
-                    if event.keystroke.key == "escape" {
-                        cx.stop_propagation();
-                        hero.close_rename(cx);
-                    }
-                }))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .text_size(px(16.0))
-                                .line_height(px(24.0))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(p.alias_label_primary)
-                                .child(cx.t(ns::WORKSPACE, title_key)),
-                        )
-                        .child(
-                            div()
-                                .id("rename-close")
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .size(px(28.0))
-                                .rounded(px(8.0))
-                                .cursor_pointer()
-                                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                                .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx)))
-                                .child(
-                                    icon("close-outline")
-                                        .size(16.0)
-                                        .color(p.alias_label_secondary),
-                                ),
-                        ),
-                )
-                .child(body)
-                .child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(8.0))
-                        .child(
-                            button("rename-cancel", cx.t(ns::COMMON, "cancel"), false)
-                                .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx))),
-                        )
-                        .child(
-                            button("rename-confirm", cx.t(confirm_key.0, confirm_key.1), true)
-                                .when(!unchanged, |button| {
-                                    button.on_click(cx.listener(|hero, _, window, cx| {
-                                        hero.confirm_rename(window, cx)
-                                    }))
-                                }),
-                        ),
-                );
+        let card = div()
+            .id("rename-dialog")
+            .track_focus(&dialog.focus)
+            .flex()
+            .flex_col()
+            .w(px(380.0))
+            .p(px(24.0))
+            .gap(px(20.0))
+            .rounded(px(28.0))
+            .bg(p.alias_bg_layer_2)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_key_down(cx.listener(|hero, event: &KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    hero.close_rename(cx);
+                }
+            }))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .text_size(px(16.0))
+                            .line_height(px(24.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.alias_label_primary)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .id("rename-close")
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .size(px(28.0))
+                            .rounded(px(8.0))
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                            .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx)))
+                            .child(
+                                icon("close-outline")
+                                    .size(16.0)
+                                    .color(p.alias_label_secondary),
+                            ),
+                    ),
+            )
+            .child(body)
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.0))
+                    .child(
+                        button("rename-cancel", cx.t(ns::COMMON, "cancel"), false)
+                            .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx))),
+                    )
+                    .child(
+                        button("rename-confirm", confirm, true).when(!unchanged, |button| {
+                            button.on_click(
+                                cx.listener(|hero, _, window, cx| hero.confirm_rename(window, cx)),
+                            )
+                        }),
+                    ),
+            );
         Some(
             gpui::deferred(
                 div()
@@ -597,6 +704,21 @@ impl Hero {
                 } else {
                     self.archive_session(session, window, cx);
                 }
+            }
+            MenuAction::Delete => {
+                let name = self
+                    .sessions
+                    .title_of(&session)
+                    .unwrap_or_else(|| cx.t(ns::WORKSPACE, "session.untitled"));
+                self.open_dialog(
+                    DialogTarget::DeleteSession {
+                        id: session.into(),
+                        name,
+                    },
+                    None,
+                    window,
+                    cx,
+                );
             }
         }
         cx.notify();
@@ -708,17 +830,18 @@ impl Hero {
             let owner = owner.clone();
             let session = session.clone();
             let keys = command.map_or_else(Vec::new, super::shortcuts_web::keys);
-            menu::row(key, glyph, label, keys, Some(menu::Tone::Normal), cx).when(
-                interactive,
-                |row| {
-                    row.on_click(move |_, window, cx| {
-                        let session = session.clone();
-                        let _ = owner.update(cx, |hero, cx| {
-                            hero.run_menu_action(session, action, window, cx)
-                        });
-                    })
-                },
-            )
+            let tone = match action {
+                MenuAction::Delete => menu::Tone::Danger,
+                _ => menu::Tone::Normal,
+            };
+            menu::row(key, glyph, label, keys, Some(tone), cx).when(interactive, |row| {
+                row.on_click(move |_, window, cx| {
+                    let session = session.clone();
+                    let _ = owner.update(cx, |hero, cx| {
+                        hero.run_menu_action(session, action, window, cx)
+                    });
+                })
+            })
         };
         menu::surface(cx)
             .child(item(
@@ -790,6 +913,13 @@ impl Hero {
                 },
                 Some("session.archive"),
                 MenuAction::Archive,
+            ))
+            .child(item(
+                "session-menu-delete",
+                "trash-outline",
+                local_copy(DELETE_SESSION, cx),
+                None,
+                MenuAction::Delete,
             ))
     }
 }

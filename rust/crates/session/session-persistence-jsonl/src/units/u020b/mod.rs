@@ -1614,6 +1614,44 @@ impl JsonlSessionPersistence {
         Ok(self.find_log(id)?.is_some())
     }
 
+    /// Permanently remove every stored generation of one Session, together with
+    /// its directory. The caller must have closed its own write handle first.
+    ///
+    /// Takes the cross-process write lock before removing anything, so a Session
+    /// another process is writing fails with `AlreadyOwned` and stays intact.
+    /// Returns whether a stored directory existed.
+    pub async fn delete_session(&self, id: &SessionId) -> Result<bool, SessionPersistenceError> {
+        self.inner.tracker.claim_write(id)?;
+        let removed = self.remove_session_directories(id);
+        self.inner.tracker.release_claim(id);
+        self.invalidate_stored_log(id);
+        removed
+    }
+
+    fn remove_session_directories(&self, id: &SessionId) -> Result<bool, SessionPersistenceError> {
+        let encoded = crate::encode_segment(id.as_str())?;
+        let mut removed = false;
+        for project in self.list_project_dirs()? {
+            let dir = project.join(&encoded);
+            match fs::symlink_metadata(&dir) {
+                Ok(metadata) if metadata.is_dir() => {}
+                Ok(_) => continue,
+                Err(error) if is_enoent(&error) => continue,
+                Err(error) => return Err(error.into()),
+            }
+            let _lease = SessionWriteLease::acquire(&dir, id)?;
+            fs::remove_dir_all(&dir)?;
+            sync_dir(&project)?;
+            self.inner
+                .listed_headers
+                .lock()
+                .expect("jsonl listed-header mutex poisoned")
+                .retain(|path, _| !path.starts_with(&dir));
+            removed = true;
+        }
+        Ok(removed)
+    }
+
     fn target_path(&self, header: &SessionHeader) -> Result<PathBuf, SessionPersistenceError> {
         log_path(
             &self.inner.root,
@@ -4092,6 +4130,46 @@ mod tests {
         let reader = second.open(&header.id, SessionAccess::Read).await.unwrap();
         assert_eq!(reader.read(0, None).await.unwrap().events.len(), 3);
         reader.close().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn deleting_a_session_removes_its_directory_and_refuses_an_open_writer() {
+        let root = tempdir("delete-session");
+        let first = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let second = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+        let (doomed, kept) = (
+            SessionHeader::new(SessionId::from("doomed"), 100),
+            SessionHeader::new(SessionId::from("kept"), 100),
+        );
+        for header in [&doomed, &kept] {
+            let handle = first
+                .create(header.clone(), SessionPersistenceCreateOptions::default())
+                .await
+                .unwrap();
+            handle.append(&[event(0)]).await.unwrap();
+            if header.id == kept.id {
+                handle.close().await.unwrap();
+                continue;
+            }
+            assert!(matches!(
+                first.delete_session(&header.id).await,
+                Err(SessionPersistenceError::AlreadyOwned { .. })
+            ));
+            assert!(matches!(
+                second.delete_session(&header.id).await,
+                Err(SessionPersistenceError::AlreadyOwned { .. })
+            ));
+            assert!(first.has_stored_jsonl(&header.id).await.unwrap());
+            handle.close().await.unwrap();
+        }
+
+        let dir = session_dir(&root, doomed.cwd.as_deref(), &doomed.id).unwrap();
+        assert!(first.delete_session(&doomed.id).await.unwrap());
+        assert!(!dir.exists());
+        assert!(!first.delete_session(&doomed.id).await.unwrap());
+        let listed = first.list().await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].header.id, kept.id);
     }
 
     #[test]

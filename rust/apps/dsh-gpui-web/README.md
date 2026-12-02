@@ -191,6 +191,8 @@ The Start page's **Browser** card and `Option+Command+T` open a Browser tab (`sr
 
 ## Global panels
 
+A Session's `…` menu ends with Delete session, which the original client does not have. After a confirmation it calls `session/delete`: the Host stops the Session, its subagents and its background jobs, then permanently removes their logs and their workspace, pin and archive entries. Forks and workspace files stay. A Session another process is writing is refused with `session/delete-failed` and kept.
+
 The sidebar's Plugins and Automation tasks rows open full-page panels (`src/app/pages.rs`) in the main column; opening a Session returns to the conversation. The Plugins page (`src/app/plugins_page.rs`) runs the shared plugin-manager reducer and page over `pluginManager/*`, `pluginInventory/list`, `settings/describe` and `settings/mutate`. The Automation tasks page (`src/app/automation_page.rs`) reads `schedule/catalog` and writes `schedule/create`, `schedule/edit`, `schedule/run`, `schedule/deleteInactive` and `schedule/history`. `window.dshGpui.pages()` reports the active panel, package and task counts, and open menu rows.
 
 The automation editor (`src/app/automation_page/editor.rs`) fills the shared field shells with `ComposerInput` entities for the name, instruction and custom rule, and opens select, date and clock popovers at the clicked trigger through `render_task_editor_fields_with`. The popover hangs from the pointer position at the click, not from the trigger's bounds, and its surfaces are flattened onto the page base.

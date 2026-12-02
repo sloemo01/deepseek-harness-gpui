@@ -781,6 +781,18 @@ impl MemorySessionCatalog {
             .insert(header.id.clone(), header);
     }
 
+    /// Drop one permanently deleted session from both header lists.
+    pub fn remove(&self, id: &SessionId) {
+        self.live
+            .write()
+            .expect("session catalog lock poisoned")
+            .remove(id);
+        self.stored
+            .write()
+            .expect("session catalog lock poisoned")
+            .retain(|header| &header.id != id);
+    }
+
     pub fn set_live_store_available(&self, available: bool) {
         *self
             .live_store_available
@@ -2527,6 +2539,67 @@ impl WorkspaceRegistry {
             );
         }
         Ok(())
+    }
+
+    /// Remove permanently deleted sessions from the archive, the pins, every
+    /// workspace and the header index. Returns the workspaces that changed.
+    ///
+    /// Call it after the session catalog stops listing the ids; otherwise the
+    /// next index refresh brings them back.
+    pub async fn forget_sessions(
+        &self,
+        session_ids: &[SessionId],
+    ) -> Result<Vec<Workspace>, WorkspaceError> {
+        {
+            let _guard = self.inner.operation.lock().await;
+            self.require_started()?;
+            recover_pending_mutation(&self.inner).await?;
+            let mut state = self.inner.state();
+            let before = (
+                state.archived_session_ids.len(),
+                state.pinned_session_ids.len(),
+            );
+            state
+                .archived_session_ids
+                .retain(|id| !session_ids.contains(id));
+            state
+                .pinned_session_ids
+                .retain(|id| !session_ids.contains(id));
+            if before
+                != (
+                    state.archived_session_ids.len(),
+                    state.pinned_session_ids.len(),
+                )
+            {
+                durable_set_state(&self.inner, state).await?;
+            }
+        }
+        let mut changed = Vec::new();
+        for workspace in self.list() {
+            let members = workspace.stored_record()?.session_ids;
+            if !members.iter().any(|id| session_ids.contains(id)) {
+                continue;
+            }
+            workspace
+                .mutate(|mut record| {
+                    record.session_ids.retain(|id| !session_ids.contains(id));
+                    Ok(record)
+                })
+                .await?;
+            changed.push(workspace);
+        }
+        let mut index = self
+            .inner
+            .index
+            .write()
+            .expect("session index lock poisoned");
+        for id in session_ids {
+            index.headers.remove(id);
+            index.session_paths.remove(id);
+            index.missing_session_paths.remove(id);
+            index.invalid_session_paths.remove(id);
+        }
+        Ok(changed)
     }
 
     pub async fn unarchive_session(
