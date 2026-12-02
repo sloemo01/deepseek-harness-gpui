@@ -199,7 +199,6 @@ try {
   await page.waitForTimeout(200);
   await shot("preview-settled");
   await page.mouse.click(markX, loadedMark.y);
-  console.log("before click:", JSON.stringify({...JSON.parse(await page.evaluate(() => window.dshGpui.turnRail())), marks: undefined}));
   await waitFor((turn) => JSON.parse(window.dshGpui.turnRail()).active === turn, loadedMark.turn);
   console.log(`Landed on loaded turn ${loadedMark.turn}`);
   await page.mouse.move(frameX + frameW + 400, 400);
@@ -207,7 +206,15 @@ try {
 
   // Bring the oldest marks into the rail, then jump to an unloaded Turn.
   const scrollY = () => page.evaluate(() => JSON.parse(window.dshGpui.report()).transcriptScrollY);
-  const beforeWheel = await scrollY();
+  // Landing near the window top may page older history; let it settle first.
+  let settled = await scrollY();
+  for (let stable = 0; stable < 5; ) {
+    await page.waitForTimeout(200);
+    const next = await scrollY();
+    stable = next === settled ? stable + 1 : 0;
+    settled = next;
+  }
+  const beforeWheel = settled;
   await page.mouse.move(markX, state.frame[1] + state.frame[3] / 2);
   for (let i = 0; i < 20; i += 1) await page.mouse.wheel(0, -200);
   await page.waitForTimeout(100);
