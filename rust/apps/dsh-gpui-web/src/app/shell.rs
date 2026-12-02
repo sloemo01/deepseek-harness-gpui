@@ -123,8 +123,10 @@ impl Hero {
         };
         crate::diagnostics::set_sidebar_slide(width, wide, opacity);
         let p = cx.theme().palette;
+        let wide_enter = wide && self.sessions.open;
         let content = if wide {
-            self.wide_sidebar(cx).into_any_element()
+            self.wide_sidebar(if wide_enter { opacity } else { 1.0 }, cx)
+                .into_any_element()
         } else {
             self.rail(RAIL_ENTER_OFFSET * (1.0 - opacity), cx)
                 .into_any_element()
@@ -147,13 +149,13 @@ impl Hero {
                     .flex_none()
                     .w(px(if wide { SIDEBAR_WIDTH } else { RAIL_WIDTH }))
                     .h_full()
-                    .opacity(opacity)
+                    .opacity(if wide_enter { 1.0 } else { opacity })
                     .child(content),
             )
             .into_any_element()
     }
 
-    fn wide_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn wide_sidebar(&self, enter_opacity: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
         let code = theme.typography.code_family.clone();
@@ -181,6 +183,7 @@ impl Hero {
                             .min_w_0()
                             .items_center()
                             .gap(px(5.0))
+                            .opacity(enter_opacity)
                             .child(FishLogo::new(sb::BRAND_MARK))
                             .child(
                                 div()
@@ -212,14 +215,14 @@ impl Hero {
                     )
                     .child(self.sidebar_toggle(cx)),
             )
-            .child(self.new_session_button(cx))
+            .child(self.new_session_button(enter_opacity, cx))
             .child(
                 div()
                     .mt(px(NAV_MARGIN_TOP))
                     .px(px(sb::PAINT_INSET))
-                    .child(self.panel_list(true, cx)),
+                    .child(self.panel_list(true, enter_opacity, cx)),
             )
-            .child(self.workspace_section(cx))
+            .child(self.workspace_section(enter_opacity, cx))
             .child(self.sidebar_footer(cx))
     }
 
@@ -299,7 +302,7 @@ impl Hero {
                             .flex()
                             .flex_col()
                             .gap(px(sb::RAIL_GAP))
-                            .child(self.panel_list(false, cx))
+                            .child(self.panel_list(false, 1.0, cx))
                             .child(
                                 icon_button("add-workspace", "project-add-outline", 18.0, cx)
                                     .size(px(sb::RAIL_BUTTON))
@@ -326,7 +329,7 @@ impl Hero {
             .on_click(cx.listener(|hero, _, window, cx| hero.toggle_sidebar(window, cx)))
     }
 
-    fn new_session_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn new_session_button(&self, enter_opacity: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         div()
             .id("new-session")
@@ -353,10 +356,10 @@ impl Hero {
                     .size(14.0)
                     .color(p.alias_label_primary),
             )
-            .child(truncated(cx.t(ns::SIDEBAR, "session.new")))
+            .child(truncated(cx.t(ns::SIDEBAR, "session.new")).opacity(enter_opacity))
     }
 
-    fn workspace_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn workspace_section(&self, enter_opacity: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let menu_open = self.sessions.menu.is_some() || self.sessions.workspace_menu.is_some();
         self.sessions
             .list
@@ -400,6 +403,7 @@ impl Hero {
                 .child(
                     div()
                         .flex_1()
+                        .opacity(enter_opacity)
                         .text_color(p.alias_label_secondary)
                         .line_height(px(20.0))
                         .child(cx.t(
@@ -417,6 +421,7 @@ impl Hero {
                 )
                 .child(
                     icon_button("filter-sessions", "sliders-two-outline", 16.0, cx)
+                        .opacity(enter_opacity)
                         .when(self.sessions.view_menu, |button| {
                             button.bg(p.alias_interactive_bg_hover)
                         })
