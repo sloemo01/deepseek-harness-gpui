@@ -158,6 +158,12 @@ impl Turn {
             ),
         );
         crate::diagnostics::set_card_count(
+            "contextInjectionRows",
+            count_of(
+                |line| matches!(line, ChatLine::Step { step, .. } if step.kind == super::activity::StepKind::Context),
+            ),
+        );
+        crate::diagnostics::set_card_count(
             "retryRows",
             count_of(|l| matches!(l, chat::ChatLine::Retry { .. })),
         );
