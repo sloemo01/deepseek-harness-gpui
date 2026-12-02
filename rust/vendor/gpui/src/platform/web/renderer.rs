@@ -339,12 +339,79 @@ struct PathTargets {
     msaa: Option<(glow::Renderbuffer, glow::Framebuffer)>,
 }
 
+/// The longest side of a backdrop capture, in texels.
 const MAX_BACKDROP_SIDE: i32 = 1024;
 
+/// A backdrop capture with its mip chain, and the two small targets its blur
+/// alternates between. Every blurred surface on screen keeps its own.
 struct BackdropTargets {
-    size: [i32; 2],
-    textures: [glow::Texture; 2],
-    framebuffers: [glow::Framebuffer; 2],
+    capture_size: [i32; 2],
+    blur_size: [i32; 2],
+    level: i32,
+    /// The capture, then the two blur targets.
+    textures: [glow::Texture; 3],
+    framebuffers: [glow::Framebuffer; 3],
+    used: bool,
+}
+
+impl BackdropTargets {
+    unsafe fn new(gl: &glow::Context, capture_size: [i32; 2], level: i32) -> Self {
+        let blur_size = capture_size.map(|side| (side >> level).max(1));
+        let targets = [(capture_size, level + 1), (blur_size, 1), (blur_size, 1)].map(
+            |(size, levels)| unsafe {
+                let texture = gl.create_texture().expect("create backdrop texture");
+                gl.bind_texture(glow::TEXTURE_2D, Some(texture));
+                gl.tex_storage_2d(glow::TEXTURE_2D, levels, glow::RGBA8, size[0], size[1]);
+                for (parameter, value) in [
+                    (glow::TEXTURE_MIN_FILTER, glow::LINEAR_MIPMAP_NEAREST),
+                    (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
+                    (glow::TEXTURE_WRAP_S, glow::MIRRORED_REPEAT),
+                    (glow::TEXTURE_WRAP_T, glow::MIRRORED_REPEAT),
+                ] {
+                    gl.tex_parameter_i32(glow::TEXTURE_2D, parameter, value as i32);
+                }
+                let framebuffer = gl
+                    .create_framebuffer()
+                    .expect("create backdrop framebuffer");
+                gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(framebuffer));
+                gl.framebuffer_texture_2d(
+                    glow::DRAW_FRAMEBUFFER,
+                    glow::COLOR_ATTACHMENT0,
+                    glow::TEXTURE_2D,
+                    Some(texture),
+                    0,
+                );
+                (texture, framebuffer)
+            },
+        );
+        Self {
+            capture_size,
+            blur_size,
+            level,
+            textures: targets.map(|(texture, _)| texture),
+            framebuffers: targets.map(|(_, framebuffer)| framebuffer),
+            used: true,
+        }
+    }
+
+    fn bytes(&self) -> usize {
+        let texels = |[width, height]: [i32; 2]| width as usize * height as usize;
+        let capture: usize = (0..=self.level)
+            .map(|level| texels(self.capture_size.map(|side| (side >> level).max(1))))
+            .sum();
+        4 * (capture + 2 * texels(self.blur_size))
+    }
+
+    unsafe fn delete(self, gl: &glow::Context) {
+        unsafe {
+            for texture in self.textures {
+                gl.delete_texture(texture);
+            }
+            for framebuffer in self.framebuffers {
+                gl.delete_framebuffer(framebuffer);
+            }
+        }
+    }
 }
 
 struct Pipelines {
@@ -364,7 +431,7 @@ pub(crate) struct WebRenderer {
     textures: [Vec<glow::Texture>; 2],
     atlas_texture_bytes: usize,
     path_targets: Option<PathTargets>,
-    backdrop_targets: Option<BackdropTargets>,
+    backdrop_targets: Vec<BackdropTargets>,
     backdrop_program: Option<glow::Program>,
     path_samples: i32,
     gamma_ratios: [f32; 4],
@@ -517,7 +584,7 @@ impl WebRenderer {
                 textures: [Vec::new(), Vec::new()],
                 atlas_texture_bytes: 0,
                 path_targets: None,
-                backdrop_targets: None,
+                backdrop_targets: Vec::new(),
                 backdrop_program: None,
                 path_samples: PATH_SAMPLE_COUNT.min(max_samples.max(0)),
                 gamma_ratios: gamma_ratios(FONTS_GAMMA),
@@ -549,9 +616,11 @@ impl WebRenderer {
             gpu_buffer_bytes: pipelines.iter().map(|p| p.buffer_capacity).sum(),
             gpu_atlas_texture_bytes: self.atlas_texture_bytes,
             gpu_path_target_bytes: path_target_bytes,
-            gpu_backdrop_target_bytes: self.backdrop_targets.as_ref().map_or(0, |targets| {
-                targets.size[0] as usize * targets.size[1] as usize * 8
-            }),
+            gpu_backdrop_target_bytes: self
+                .backdrop_targets
+                .iter()
+                .map(BackdropTargets::bytes)
+                .sum(),
             scratch_capacity_bytes: self.path_vertices.capacity()
                 * size_of::<PathRasterizationVertex>()
                 + self.path_sprites.capacity() * size_of::<PathSprite>()
@@ -822,78 +891,39 @@ impl WebRenderer {
             ]
         };
         let [x, y, width, height] = rect(quad.bounds);
-        let [clip_x, clip_y, clip_width, clip_height] =
-            rect(quad.bounds.intersect(&quad.content_mask.bounds));
         let [vx, vy] = viewport;
-        let padding = (3.0 * sigma).ceil();
-        let left = (clip_x - padding).floor().max(0.0);
-        let right = (clip_x + clip_width + padding).ceil().min(vx);
-        let bottom = (vy - clip_y - clip_height - padding).floor().max(0.0);
-        let top = (vy - clip_y + padding).ceil().min(vy);
+        // Like a CSS backdrop filter, read only what the element covers and
+        // mirror it at the edges.
+        let left = x.floor().max(0.0);
+        let right = (x + width).ceil().min(vx);
+        let bottom = (vy - y - height).floor().max(0.0);
+        let top = (vy - y).ceil().min(vy);
         let span = [right - left, top - bottom];
         if span[0] <= 0.0 || span[1] <= 0.0 {
             return;
         }
-        let divisor = (sigma / 8.0).floor().max(1.0);
-        let size = span.map(|side| ((side / divisor).ceil() as i32).clamp(1, MAX_BACKDROP_SIDE));
+        // Blur at a power-of-two scale that leaves sigma 4 to 8 texels wide. The
+        // capture is halved at most once by its copy, where a linear blit still
+        // averages every pixel; mip levels do the rest.
+        let scale = (sigma / 4.0).max(1.0).log2().floor() as i32;
+        let halved = scale.min(1);
+        let capture_size =
+            span.map(|side| ((side as i32 + halved) >> halved).clamp(1, MAX_BACKDROP_SIDE));
+        let level = (scale - halved).min(capture_size[0].max(capture_size[1]).ilog2() as i32);
         let gl = &self.gl;
         unsafe {
             gl.active_texture(glow::TEXTURE0);
-            if !self
+            let index = self
                 .backdrop_targets
-                .as_ref()
-                .is_some_and(|t| t.size == size)
-            {
-                if let Some(old) = self.backdrop_targets.take() {
-                    for texture in old.textures {
-                        gl.delete_texture(texture);
-                    }
-                    for framebuffer in old.framebuffers {
-                        gl.delete_framebuffer(framebuffer);
-                    }
-                }
-                let [first, second] = [(), ()].map(|_| {
-                    let texture = gl.create_texture().expect("create backdrop texture");
-                    gl.bind_texture(glow::TEXTURE_2D, Some(texture));
-                    gl.tex_image_2d(
-                        glow::TEXTURE_2D,
-                        0,
-                        glow::RGBA8 as i32,
-                        size[0],
-                        size[1],
-                        0,
-                        glow::RGBA,
-                        glow::UNSIGNED_BYTE,
-                        glow::PixelUnpackData::Slice(None),
-                    );
-                    for (parameter, value) in [
-                        (glow::TEXTURE_MIN_FILTER, glow::LINEAR),
-                        (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
-                        (glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE),
-                        (glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE),
-                    ] {
-                        gl.tex_parameter_i32(glow::TEXTURE_2D, parameter, value as i32);
-                    }
-                    let fb = gl
-                        .create_framebuffer()
-                        .expect("create backdrop framebuffer");
-                    gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(fb));
-                    gl.framebuffer_texture_2d(
-                        glow::DRAW_FRAMEBUFFER,
-                        glow::COLOR_ATTACHMENT0,
-                        glow::TEXTURE_2D,
-                        Some(texture),
-                        0,
-                    );
-                    (texture, fb)
+                .iter()
+                .position(|t| !t.used && t.capture_size == capture_size && t.level == level)
+                .unwrap_or_else(|| {
+                    self.backdrop_targets
+                        .push(BackdropTargets::new(gl, capture_size, level));
+                    self.backdrop_targets.len() - 1
                 });
-                self.backdrop_targets = Some(BackdropTargets {
-                    size,
-                    textures: [first.0, second.0],
-                    framebuffers: [first.1, second.1],
-                });
-            }
-            let targets = self.backdrop_targets.as_ref().unwrap();
+            let targets = &mut self.backdrop_targets[index];
+            targets.used = true;
             let program = self.backdrop_program.get_or_insert_with(|| {
                 compile_program(gl, shaders::BACKDROP_VERTEX, shaders::BACKDROP_FRAGMENT)
             });
@@ -910,30 +940,39 @@ impl WebRenderer {
                 top as i32,
                 0,
                 0,
-                size[0],
-                size[1],
+                capture_size[0],
+                capture_size[1],
                 glow::COLOR_BUFFER_BIT,
                 glow::LINEAR,
             );
+            gl.bind_texture(glow::TEXTURE_2D, Some(targets.textures[0]));
+            if level > 0 {
+                gl.generate_mipmap(glow::TEXTURE_2D);
+            }
             gl.disable(glow::BLEND);
-            gl.viewport(0, 0, size[0], size[1]);
+            let [blur_width, blur_height] = targets.blur_size;
+            gl.viewport(0, 0, blur_width, blur_height);
             let rect_uniform = uniform("u_rect");
             let sigma_uniform = uniform("u_sigma");
+            let step_uniform = uniform("u_step");
+            let level_uniform = uniform("u_level");
             gl.uniform_4_f32(rect_uniform.as_ref(), -1., -1., 1., 1.);
-            for (source, dest, direction) in
-                [(0, 1, [sigma / span[0], 0.]), (1, 0, [0., sigma / span[1]])]
-                    .into_iter()
-                    .filter(|_| sigma > 0.0)
-            {
-                gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(targets.framebuffers[dest]));
-                gl.bind_texture(glow::TEXTURE_2D, Some(targets.textures[source]));
-                gl.uniform_2_f32(sigma_uniform.as_ref(), direction[0], direction[1]);
+            let steps = [[1. / blur_width as f32, 0.], [0., 1. / blur_height as f32]];
+            for (pass, step) in steps.into_iter().enumerate().filter(|_| sigma > 0.0) {
+                gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(targets.framebuffers[pass + 1]));
+                gl.bind_texture(glow::TEXTURE_2D, Some(targets.textures[pass]));
+                let source_level = if pass == 0 { level } else { 0 };
+                gl.uniform_1_f32(level_uniform.as_ref(), source_level as f32);
+                gl.uniform_2_f32(step_uniform.as_ref(), step[0], step[1]);
+                // Sigma in texels of the blur targets along this pass.
+                gl.uniform_1_f32(sigma_uniform.as_ref(), sigma / (span[pass] * step[pass]));
                 gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
             }
             gl.bind_framebuffer(glow::FRAMEBUFFER, None);
             gl.viewport(0, 0, vx as i32, vy as i32);
             gl.enable(glow::BLEND);
-            gl.bind_texture(glow::TEXTURE_2D, Some(targets.textures[0]));
+            let blurred = if sigma > 0.0 { 2 } else { 0 };
+            gl.bind_texture(glow::TEXTURE_2D, Some(targets.textures[blurred]));
             gl.uniform_4_f32(
                 rect_uniform.as_ref(),
                 2. * x / vx - 1.,
@@ -941,7 +980,8 @@ impl WebRenderer {
                 2. * (x + width) / vx - 1.,
                 1. - 2. * y / vy,
             );
-            gl.uniform_2_f32(sigma_uniform.as_ref(), 0., 0.);
+            gl.uniform_1_f32(sigma_uniform.as_ref(), 0.);
+            gl.uniform_1_f32(level_uniform.as_ref(), 0.);
             gl.uniform_2_f32(uniform("u_viewport_size").as_ref(), vx, vy);
             gl.uniform_4_f32(uniform("u_sample").as_ref(), left, bottom, span[0], span[1]);
             gl.uniform_4_f32_slice(uniform("u_bounds").as_ref(), &rect(quad.bounds));
@@ -1095,6 +1135,17 @@ impl WebRenderer {
                 self.stats.draw_calls += 1;
             }
             self.gl.bind_vertex_array(None);
+            let (used, idle) = std::mem::take(&mut self.backdrop_targets)
+                .into_iter()
+                .partition(|targets| targets.used);
+            self.backdrop_targets = used;
+            for targets in &mut self.backdrop_targets {
+                targets.used = false;
+            }
+            let idle: Vec<BackdropTargets> = idle;
+            for targets in idle {
+                targets.delete(&self.gl);
+            }
         }
     }
 }

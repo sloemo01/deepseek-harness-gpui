@@ -674,7 +674,9 @@ void main() {
 
 pub(crate) const BACKDROP_FRAGMENT: &str = r#"
 uniform sampler2D u_image;
-uniform vec2 u_sigma;
+uniform float u_sigma;
+uniform vec2 u_step;
+uniform float u_level;
 uniform vec4 u_sample;
 uniform vec4 u_bounds;
 uniform vec4 u_clip;
@@ -685,13 +687,15 @@ in vec2 v_uv;
 out vec4 frag_color;
 
 void main() {
-    if (any(greaterThan(u_sigma, vec2(0.0)))) {
+    if (u_sigma > 0.0) {
+        // One sample per texel: skipping any would let text strokes through.
+        int reach = min(int(ceil(3.0 * u_sigma)), 32);
         vec4 sum = vec4(0.0);
         float weight_sum = 0.0;
-        for (int i = -12; i <= 12; ++i) {
-            float x = float(i) * 0.25;
+        for (int i = -reach; i <= reach; ++i) {
+            float x = float(i) / u_sigma;
             float weight = exp(-0.5 * x * x);
-            sum += texture(u_image, v_uv + x * u_sigma) * weight;
+            sum += textureLod(u_image, v_uv + float(i) * u_step, u_level) * weight;
             weight_sum += weight;
         }
         frag_color = sum / weight_sum;
@@ -703,7 +707,7 @@ void main() {
         float radius = pick_corner_radius(local, u_corners);
         float distance = shaped_quad_sdf(abs(local) - half_size + radius, radius, u_smooth != 0);
         float coverage = saturate(0.5 - distance);
-        vec3 backdrop = texture(u_image, (gl_FragCoord.xy - u_sample.xy) / u_sample.zw).rgb;
+        vec3 backdrop = textureLod(u_image, (gl_FragCoord.xy - u_sample.xy) / u_sample.zw, u_level).rgb;
         float gray = dot(backdrop, vec3(0.213, 0.715, 0.072));
         frag_color = vec4(mix(vec3(gray), backdrop, u_material.x), coverage * u_material.y);
     }
