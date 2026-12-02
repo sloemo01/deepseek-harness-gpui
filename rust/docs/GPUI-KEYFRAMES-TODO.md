@@ -264,6 +264,8 @@ Keyframes:
 
 ## [ ] `dockHintIn` — `packages/client/ui-dockkit/src/components/dockkit.module.css:710`
 
+GPUI eases opacity and the centered card bounds together on entry to a pane's drop target. Paired 70 ms captures cover the center target in both themes (`phase8-fresh-5OEWCK`) and light with reduced motion (`phase8-fresh-KP5tIZ`); the oracle plays this effect in both motion preferences. GPUI resizes the card rather than scaling its content; the other oracle drop zones remain unmatched.
+
 Used by:
 ```css
 681:  animation: dockHintIn 140ms ease-out;
@@ -284,6 +286,8 @@ Keyframes:
 ```
 
 ## [ ] `dockScrimIn` — `packages/client/ui-dockkit/src/components/dockkit.module.css:724`
+
+The same captures show the scrim fading without shrinking. GPUI reveals more of the unblurred pane content at the midpoint than the oracle.
 
 Used by:
 ```css

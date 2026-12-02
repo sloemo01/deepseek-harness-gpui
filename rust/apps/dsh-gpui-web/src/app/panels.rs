@@ -20,7 +20,7 @@ use dsh_ui_prelude::{
 };
 use gpui::{
     AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled,
-    TextRun, Window, div, prelude::*, px,
+    TextRun, Window, div, prelude::*, px, relative,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -1353,15 +1353,11 @@ impl Hero {
         }
         let hint = self.panels.tab_drop_hint.filter(|_| self.panels.open);
         let hint_opacity = hint.map_or(0.0, |(_, start)| {
-            let progress = if super::motion::reduced() {
-                1.0
-            } else {
-                ((now - start) as f32 / 140.0).clamp(0.0, 1.0)
-            };
+            let progress = ((now - start) as f32 / 140.0).clamp(0.0, 1.0);
             if progress < 1.0 {
                 window.request_animation_frame();
             }
-            1.0 - (1.0 - progress).powi(3)
+            motion::cubic_bezier((0.0, 0.0, 0.58, 1.0), progress)
         });
         crate::diagnostics::set_card_count("dockDropHint", hint.map_or(0, |(pane, _)| pane + 1));
         let sliding = self.panels.slide.is_some();
@@ -1602,12 +1598,21 @@ impl Hero {
                     .inset_0()
                     .top(px(HEADER_ROW))
                     .p(px(8.0))
-                    .opacity(opacity)
-                    .backdrop_filter(px(6.0), 1.0)
-                    .bg(gpui::Hsla::from(p.alias_bg_base).alpha(0.72))
+                    .flex()
+                    .items_center()
+                    .justify_center()
                     .child(
                         div()
-                            .size_full()
+                            .absolute()
+                            .inset_0()
+                            .opacity(opacity)
+                            .backdrop_filter(px(6.0), 1.0)
+                            .bg(gpui::Hsla::from(p.alias_bg_base).alpha(0.72)),
+                    )
+                    .child(
+                        div()
+                            .size(relative(0.98 + 0.02 * opacity))
+                            .opacity(opacity)
                             .flex()
                             .flex_col()
                             .items_center()
