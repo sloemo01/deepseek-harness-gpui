@@ -43,7 +43,7 @@ pub(super) struct SessionSummary {
     #[serde(default)]
     running: bool,
     #[serde(default)]
-    blank: bool,
+    pub(super) blank: bool,
     projections: Option<ProjectionHints>,
 }
 
@@ -58,7 +58,7 @@ struct ProjectionValues {
 }
 
 impl SessionSummary {
-    fn title(&self) -> Option<&SharedString> {
+    pub(super) fn title(&self) -> Option<&SharedString> {
         self.projections
             .as_ref()
             .and_then(|hints| hints.values.title.as_ref())
