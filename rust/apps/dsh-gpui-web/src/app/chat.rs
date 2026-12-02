@@ -12,6 +12,8 @@ use dsh_client_ui_core::chat::format::{
 use dsh_client_ui_core::conversation::browser::{
     TranscriptRow, TranscriptRowContent, TranscriptRowKind,
 };
+use dsh_client_ui_goal::units::u141a::{GoalCommandInputGeometry, goal_command_input_view};
+use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
 use dsh_ui_prelude::{
     ActiveTheme, Catalog, Locale, Localize, components::truncated, icons::icon,
     metrics::{conversation as conv, radius},
@@ -20,7 +22,6 @@ use gpui::{
     AnimationExt, AnyElement, App, ClickEvent, FontWeight, Hsla, IntoElement, ParentElement,
     SharedString, Styled, WeakEntity, Window, div, prelude::*, px,
 };
-use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
 use serde::Deserialize;
 
 use super::Hero;
@@ -72,6 +73,12 @@ const ACTION_BUTTON: f32 = 28.0;
 /// streamed reply re-measures only its own row.
 #[derive(Clone, PartialEq)]
 pub(super) enum ChatLine {
+    GoalCommandInput(SharedString),
+    Command {
+        key: String,
+        node: CommandNode,
+        expanded: bool,
+    },
     User {
         key: String,
         text: SharedString,
@@ -177,6 +184,19 @@ pub(super) enum ChatLine {
     },
 }
 
+#[derive(Clone, PartialEq)]
+pub(super) struct CommandNode {
+    name: Option<String>,
+    args: Option<String>,
+    outcome: Option<CommandOutcome>,
+}
+
+#[derive(Clone, PartialEq)]
+struct CommandOutcome {
+    text: Option<String>,
+    error: bool,
+}
+
 impl ChatLine {
     pub(super) fn assistant_bytes(&self) -> usize {
         match self {
@@ -194,6 +214,7 @@ struct Group<'a> {
     errors: Vec<(&'a str, SharedString)>,
     end: Option<&'a TranscriptRow>,
     finished: Option<&'a TranscriptRow>,
+    commands: Vec<(&'a TranscriptRow, CommandNode)>,
 }
 
 /// Fold projection rows into oracle turn order: the user bubble, then (once
@@ -225,8 +246,44 @@ pub(super) fn derive_lines(
     // `turn/start` precedes the user message it answers, so a started turn
     // belongs to the next user group, or to the current one if none follows.
     let mut pending_turn: Option<u64> = None;
+    let mut pending_commands: HashMap<&str, (usize, usize)> = HashMap::new();
     for row in rows {
         match (&row.kind, &row.content) {
+            (_, TranscriptRowContent::CommandRunning { id, name, args }) => {
+                let group_ix = groups.len() - 1;
+                let commands = &mut groups[group_ix].commands;
+                if let Some(id) = id {
+                    pending_commands.insert(id, (group_ix, commands.len()));
+                }
+                commands.push((
+                    row,
+                    CommandNode {
+                        name: Some(name.clone()),
+                        args: args.clone(),
+                        outcome: None,
+                    },
+                ));
+            }
+            (_, TranscriptRowContent::CommandFinished { id, text, error }) => {
+                let outcome = Some(CommandOutcome {
+                    error: *error,
+                    text: text.clone(),
+                });
+                if let Some((group, command)) =
+                    id.as_deref().and_then(|id| pending_commands.remove(id))
+                {
+                    groups[group].commands[command].1.outcome = outcome;
+                } else {
+                    groups.last_mut().expect("one group exists").commands.push((
+                        row,
+                        CommandNode {
+                            name: None,
+                            args: None,
+                            outcome,
+                        },
+                    ));
+                }
+            }
             (TranscriptRowKind::User, TranscriptRowContent::UserMessage { .. }) => {
                 groups.push(Group {
                     user: Some(row),
@@ -263,7 +320,11 @@ pub(super) fn derive_lines(
                 }
             }
             (TranscriptRowKind::Notice, TranscriptRowContent::TurnFinished) => {
-                groups.last_mut().expect("one group exists").finished = Some(row);
+                let group = groups.last_mut().expect("one group exists");
+                if let Some(turn) = pending_turn.take() {
+                    group.turn = Some(turn);
+                }
+                group.finished = Some(row);
             }
             _ => {}
         }
@@ -281,25 +342,48 @@ pub(super) fn derive_lines(
     let last = groups.len() - 1;
     for (ix, group) in groups.into_iter().enumerate() {
         let steps = group.turn.map_or(&[][..], |turn| activity.steps(turn));
+        let visible_step = |step: &Step| {
+            (prefs.shows(step)
+                || (step.kind == StepKind::Context && prefs.detail != TranscriptViewMode::Compact))
+                && !group
+                    .turn
+                    .is_some_and(|turn| activity.is_trigger_step(turn, step))
+                && !matches!(step.notice, Some(activity::Notice::Retry { .. }))
+        };
         let step_lines = |turn_key: &str| {
-            steps
+            let mut lines = Vec::new();
+            let mut context_key = None;
+            for (ordinal, step) in steps
                 .iter()
                 .enumerate()
-                .filter(|(_, step)| prefs.shows(step))
-                .filter(|(_, step)| {
-                    !group.turn.is_some_and(|turn| activity.is_trigger_step(turn, step))
-                        && !matches!(step.notice, Some(activity::Notice::Retry { .. }))
-                })
-                .map(|(ordinal, step)| {
-                    let key = format!("{turn_key}:step:{ordinal}");
-                    ChatLine::Step {
-                        expanded: expanded.contains(&key),
-                        key,
-                        depth: step_depth(step, steps),
-                        step: step.clone(),
+                .filter(|(_, step)| visible_step(step))
+            {
+                if step.kind == StepKind::Context {
+                    let key = context_key.get_or_insert_with(|| {
+                        let key = format!("{turn_key}:context:{}", step.seq);
+                        lines.push(ChatLine::Summary {
+                            key: key.clone(),
+                            kinds: vec![StepKind::Context],
+                            glyph: StepKind::Context.glyph(),
+                            expanded: expanded.contains(&key),
+                        });
+                        key
+                    });
+                    if !expanded.contains(key) {
+                        continue;
                     }
-                })
-                .collect::<Vec<_>>()
+                } else {
+                    context_key = None;
+                }
+                let key = format!("{turn_key}:step:{ordinal}");
+                lines.push(ChatLine::Step {
+                    expanded: expanded.contains(&key),
+                    key,
+                    depth: step_depth(step, steps),
+                    step: step.clone(),
+                });
+            }
+            lines
         };
         let retry_line = |turn_key: &str| -> Option<ChatLine> {
             let turn = group.turn?;
@@ -383,14 +467,7 @@ pub(super) fn derive_lines(
             });
             if open {
                 interleaved = true;
-                let shown: Vec<&Step> = steps
-                    .iter()
-                    .filter(|step| prefs.shows(step))
-                    .filter(|step| {
-                        !group.turn.is_some_and(|turn| activity.is_trigger_step(turn, step))
-                            && !matches!(step.notice, Some(activity::Notice::Retry { .. }))
-                    })
-                    .collect();
+                let shown: Vec<&Step> = steps.iter().filter(|step| visible_step(step)).collect();
                 let mut events: Vec<(i64, u8, Option<&TranscriptRow>, Option<&Step>)> = shown
                     .iter()
                     .map(|step| (step.seq, step.rank, None, Some(*step)))
@@ -411,13 +488,16 @@ pub(super) fn derive_lines(
                     .map(|turn| activity.produced(turn))
                     .unwrap_or_default();
                 let mut members: Vec<&Step> = Vec::new();
-                let mut group_ix = 0usize;
-                let mut flush = |members: &mut Vec<&Step>, lines: &mut Vec<ChatLine>| {
+                let flush = |members: &mut Vec<&Step>, lines: &mut Vec<ChatLine>| {
                     if members.is_empty() {
                         return;
                     }
-                    let key = format!("{turn_key}:steps:{group_ix}");
-                    group_ix += 1;
+                    let kinds = activity::group_kinds(members);
+                    let key = if kinds == [StepKind::Context] {
+                        format!("{turn_key}:context:{}", members[0].seq)
+                    } else {
+                        format!("{turn_key}:steps:{}", members[0].seq)
+                    };
                     let is_open = expanded.contains(&key);
                     let glyph = members
                         .iter()
@@ -426,7 +506,7 @@ pub(super) fn derive_lines(
                         .map_or("sparkle", |step| step.kind.glyph());
                     lines.push(ChatLine::Summary {
                         key: key.clone(),
-                        kinds: activity::group_kinds(members),
+                        kinds,
                         glyph,
                         expanded: is_open,
                     });
@@ -465,7 +545,11 @@ pub(super) fn derive_lines(
                 flush(&mut members, &mut lines);
                 lines.extend(retry_line(&turn_key));
             }
-        } else if running && ix == last && (group.user.is_some() || group.turn.is_some()) {
+        } else if running
+            && group.finished.is_none()
+            && ix == last
+            && (group.user.is_some() || group.turn.is_some())
+        {
             lines.extend(step_lines(&turn_key));
             lines.extend(retry_line(&turn_key));
             if group.replies.is_empty()
@@ -557,9 +641,9 @@ pub(super) fn derive_lines(
                 views,
             });
         }
-        if let Some(finished) = group.finished.or(group.end.filter(|_| {
-            stats.is_some_and(|stats| stats.duration_ms.is_some())
-        }))
+        if let Some(finished) = group.finished.or(group
+            .end
+            .filter(|_| stats.is_some_and(|stats| stats.duration_ms.is_some())))
             && let Some((closing, text)) = group.replies.iter().rev().find_map(|reply| {
                 let text = reply.content.raw_text().filter(|text| !text.trim().is_empty())?;
                 (!reply.streaming && reply.seq.is_some()).then_some((*reply, text))
@@ -588,6 +672,23 @@ pub(super) fn derive_lines(
                 usage: usage.cloned(),
                 usage_open: expanded.contains(&format!("{}:usage", closing.key)),
                 hover_only: footer_hover_only,
+            });
+        }
+        for (row, node) in group.commands {
+            if node.name.as_deref() == Some("goal") {
+                let text = format!(
+                    "/goal{}",
+                    node.args.as_deref().unwrap_or_default().trim_end()
+                );
+                lines.push(ChatLine::GoalCommandInput(shared(
+                    &format!("{}:input", row.key),
+                    &text,
+                )));
+            }
+            lines.push(ChatLine::Command {
+                key: row.key.clone(),
+                expanded: expanded.contains(&row.key),
+                node,
             });
         }
     }
@@ -694,6 +795,133 @@ pub(super) fn render_line(
     // Oracle `.userStack`: min(chat width * 0.702, 82% of the row).
     let stack_max = (content_width * 0.702).min(row * 0.82);
     let (top, body): (f32, AnyElement) = match line {
+        ChatLine::GoalCommandInput(text) => (
+            if first { 16.0 } else { 24.0 },
+            goal_command_input_view(
+                text,
+                cx.global::<Catalog>().locale(),
+                GoalCommandInputGeometry {
+                    chat_content_width: Some(content_width),
+                    parent_width: row,
+                },
+                |input, cx| {
+                    let typography = &cx.theme().typography;
+                    let mut command_font = gpui::font(typography.code_family.clone());
+                    command_font.weight = FontWeight::MEDIUM;
+                    let end = input.facts.commands[0].end;
+                    let run = |len, font, color| gpui::TextRun {
+                        len, font, color, background_color: None, underline: None, strikethrough: None,
+                    };
+                    let mut runs = vec![run(end, command_font, p.alias_state_business_primary.into())];
+                    if input.text.len() > end {
+                        runs.push(run(input.text.len() - end, gpui::font(typography.text_family.clone()), p.alias_label_primary.into()));
+                    }
+                    gpui::StyledText::new(input.text).with_runs(runs).into_any_element()
+                },
+                cx,
+            )
+            .into_any_element(),
+        ),
+        ChatLine::Command {
+            key,
+            node,
+            expanded,
+        } => {
+            let title = node
+                .name
+                .clone()
+                .map(SharedString::from)
+                .unwrap_or_else(|| cx.t("chat", "command.title"));
+            let error = node.outcome.as_ref().is_some_and(|value| value.error);
+            let text = node
+                .outcome
+                .as_ref()
+                .and_then(|value| value.text.as_deref());
+            let summary = text
+                .map(|text| {
+                    SharedString::from(text.split_whitespace().collect::<Vec<_>>().join(" "))
+                })
+                .unwrap_or_else(|| {
+                    cx.t(
+                        "chat",
+                        match (&node.outcome, node.name.as_deref()) {
+                            (None, Some("compact")) => "message.compaction.running",
+                            (None, _) => "command.running",
+                            (Some(_), _) if error => "command.failed",
+                            _ => "command.done",
+                        },
+                    )
+                });
+            let color = if error {
+                p.alias_state_error_primary
+            } else {
+                tertiary
+            };
+            let details = text.filter(|text| text.contains('\n'));
+            let toggle = key.clone();
+            let mut header = div()
+                .id(SharedString::from(key.clone()))
+                .relative()
+                .flex()
+                .items_center()
+                .min_w_0()
+                .h(px(font_size + 10.0))
+                .text_size(px(font_size - 1.0))
+                .text_color(tertiary)
+                .child(icon(if *expanded { "chevron-up-outline" } else { "api-outline" }).size(14.0).color(tertiary))
+                .child(div().flex_none().ml(px(8.0)).child(title))
+                .child(
+                    div()
+                        .flex_none()
+                        .size(px(2.0))
+                        .rounded_full()
+                        .mx(px(8.0))
+                        .bg(p.alias_label_caption),
+                )
+                .child(truncated(summary).text_color(color));
+            if details.is_some() {
+                header = header
+                    .cursor_pointer()
+                    .child(
+                        gpui::canvas(
+                            |bounds, _, _| bounds,
+                            |_, bounds, _, _| {
+                                crate::diagnostics::set_command_disclosure_bounds(bounds);
+                            },
+                        )
+                        .absolute()
+                        .inset_0(),
+                    )
+                    .on_click(move |_, _, cx| {
+                        let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle.clone(), cx));
+                    });
+            }
+            let body = div().flex().flex_col().child(header).when_some(
+                details.filter(|_| *expanded),
+                |root, details| {
+                    root.child(
+                        div()
+                            .id("command-details")
+                            .max_h(px(260.0))
+                            .overflow_y_scroll()
+                            .my(px(4.0))
+                            .ml(px(4.0))
+                            .px(px(16.0))
+                            .py(px(12.0))
+                            .border(px(0.5))
+                            .border_color(p.alias_border_l1)
+                            .rounded(px(radius::LG))
+                            .bg(p.alias_markdown_code_block)
+                            .font_family(cx.theme().typography.code_family.clone())
+                            .text_size(px(cx.theme().typography.code_font_size))
+                            .line_height(px(cx.theme().typography.code_font_size + 5.0))
+                            .text_color(if error { color } else { p.alias_label_primary })
+                            .child(details.to_owned()),
+                    )
+                },
+            );
+            (if first { 16.0 } else { 4.0 }, body.into_any_element())
+        }
         ChatLine::User {
             key,
             text,
@@ -1137,40 +1365,46 @@ pub(super) fn render_line(
                         .grid()
                         .grid_cols(if single { 1 } else { 2 })
                         .gap(px(10.0))
-                        .children(shown.iter().enumerate().map(|(ix, file)| {
-                            div().w_full().min_w_0().child(card(file, ix))
-                        })),
+                        .children(
+                            shown
+                                .iter()
+                                .enumerate()
+                                .map(|(ix, file)| div().w_full().min_w_0().child(card(file, ix))),
+                        ),
                 )
                 .when(foldable, |column| {
-                    column.child(div().flex().justify_center().child(
-                        div()
-                            .id(SharedString::from(format!("{key}:toggle")))
-                            .flex()
-                            .items_center()
-                            .gap(px(4.0))
-                            .px(px(11.0))
-                            .py(px(1.0))
-                            .rounded(px(radius::SM))
-                            .cursor_pointer()
-                            .text_size(px(12.0))
-                            .line_height(px(18.0))
-                            .text_color(tertiary)
-                            .hover(move |style| style.bg(hover))
-                            .on_click(move |_, _, cx| {
-                                let key = toggle_key.clone();
-                                let _ = toggle_hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
-                            })
-                            .child(toggle_label)
-                            .child(
-                                icon(if *all {
-                                    "chevron-up-outline"
-                                } else {
-                                    "chevron-down-outline"
+                    column.child(
+                        div().flex().justify_center().child(
+                            div()
+                                .id(SharedString::from(format!("{key}:toggle")))
+                                .flex()
+                                .items_center()
+                                .gap(px(4.0))
+                                .px(px(11.0))
+                                .py(px(1.0))
+                                .rounded(px(radius::SM))
+                                .cursor_pointer()
+                                .text_size(px(12.0))
+                                .line_height(px(18.0))
+                                .text_color(tertiary)
+                                .hover(move |style| style.bg(hover))
+                                .on_click(move |_, _, cx| {
+                                    let key = toggle_key.clone();
+                                    let _ = toggle_hero
+                                        .update(cx, |hero, cx| hero.toggle_turn(key, cx));
                                 })
-                                .size(14.0)
-                                .color(tertiary),
-                            ),
-                    ))
+                                .child(toggle_label)
+                                .child(
+                                    icon(if *all {
+                                        "chevron-up-outline"
+                                    } else {
+                                        "chevron-down-outline"
+                                    })
+                                    .size(14.0)
+                                    .color(tertiary),
+                                ),
+                        ),
+                    )
                 })
                 .into_any_element();
             (16.0, body)
@@ -2901,33 +3135,92 @@ pub(super) fn permission_chip(
     )
 }
 
-/// One configured model offered by the composer model picker.
-#[derive(Clone)]
-pub(super) struct ModelOption {
-    pub(super) provider: String,
-    pub(super) provider_name: SharedString,
-    pub(super) id: String,
-    pub(super) name: SharedString,
+#[derive(Deserialize)]
+pub(super) struct ModelCatalog {
+    default: ModelRef,
+    groups: Vec<ModelProvider>,
+}
+
+#[derive(Deserialize)]
+struct ModelProvider {
+    id: String,
+    name: String,
+    models: Vec<ModelOption>,
+}
+
+#[derive(Deserialize)]
+struct ModelOption {
+    id: String,
+    name: String,
+    reasoning: Option<ModelReasoning>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ModelReasoning {
+    default_effort: Option<String>,
+    efforts: Vec<ModelEffort>,
+}
+
+#[derive(Deserialize)]
+struct ModelEffort {
+    id: String,
+    name: String,
+}
+
+fn model_copy(key: &str, cx: &App) -> SharedString {
+    use dsh_client_ui_model_selection::units::u142b::{model_locale_copy, model_locale_dictionary};
+    let locale = cx.global::<Catalog>().locale().code();
+    model_locale_dictionary(locale)
+        .and_then(|dictionary| model_locale_copy(dictionary, key))
+        .or_else(|| {
+            model_locale_dictionary("en").and_then(|dictionary| model_locale_copy(dictionary, key))
+        })
+        .unwrap_or_default()
+        .into()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ModelMenuPane {
+    Root,
+    Models,
+    Effort,
 }
 
 /// Composer `Model` slot: catalog display name, reasoning effort, and the
 /// oracle model menu grouped by provider.
 pub(super) fn model_chip(
     values: &ProjectionValues,
-    names: &HashMap<(String, String), SharedString>,
-    catalog: &[ModelOption],
-    open: bool,
-    fallback: Option<ModelRef>,
+    catalog: Option<&ModelCatalog>,
+    pane: Option<ModelMenuPane>,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
     let p = cx.theme().palette;
-    let model = values.model().cloned().or(fallback)?;
-    let model = &model;
-    let name = names
-        .get(&(model.provider.clone(), model.model.clone()))
-        .cloned()
-        .unwrap_or_else(|| model.model.clone().into());
+    let open = pane.is_some();
+    let model = values
+        .model()
+        .or_else(|| catalog.map(|catalog| &catalog.default))?;
+    let groups = catalog.map_or(&[][..], |catalog| catalog.groups.as_slice());
+    let option = groups
+        .iter()
+        .find(|group| group.id == model.provider)
+        .and_then(|group| group.models.iter().find(|option| option.id == model.model));
+    let name = option.map_or(&model.model, |option| &option.name);
+    let reasoning = option.and_then(|option| option.reasoning.as_ref());
+    let effort = model
+        .reasoning_effort
+        .as_deref()
+        .or_else(|| reasoning.and_then(|info| info.default_effort.as_deref()));
+    let effort_label = effort
+        .map(|id| {
+            reasoning
+                .and_then(|info| info.efforts.iter().find(|effort| effort.id == id))
+                .map_or(id, |effort| effort.name.as_str())
+                .to_owned()
+                .into()
+        })
+        .or_else(|| reasoning.map(|_| model_copy("effort.providerDefault", cx)));
     let toggle = hero.clone();
     let mut chip = div()
         .id("composer-model")
@@ -2947,25 +3240,29 @@ pub(super) fn model_chip(
         .when(open, |chip| chip.bg(p.alias_interactive_bg_hover))
         .on_click(move |_, window, cx| {
             let _ = toggle.update(cx, |hero, cx| {
-                hero.model_menu = !hero.model_menu;
-                hero.sync_composer(window, cx);
-                cx.notify();
+                hero.set_model_menu((!open).then_some(ModelMenuPane::Root), window, cx);
             });
         })
-        .child(name)
-        .when_some(model.reasoning_effort.clone(), |chip, effort| {
-            let mut label = effort;
-            if let Some(first) = label.get_mut(0..1) {
-                first.make_ascii_uppercase();
-            }
-            chip.child(div().text_color(p.alias_label_caption).child(label))
+        .child(truncated(name.clone()))
+        .when_some(effort_label.clone(), |chip, label| {
+            chip.child(
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_color(p.alias_label_caption)
+                    .child(label),
+            )
         })
         .child(
-            icon("chevron-down-outline")
-                .size(14.0)
-                .color(p.alias_label_caption),
+            icon(if open {
+                "chevron-up-outline"
+            } else {
+                "chevron-down-outline"
+            })
+            .size(14.0)
+            .color(p.alias_label_caption),
         );
-    if open && !catalog.is_empty() {
+    if let Some(pane) = pane.filter(|_| !groups.is_empty()) {
         let mut menu = div()
             .id("composer-model-menu")
             .occlude()
@@ -2977,54 +3274,131 @@ pub(super) fn model_chip(
             .bg(p.alias_bg_base)
             .shadow_lg()
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation());
-        let mut last_provider: Option<&str> = None;
-        for option in catalog {
-            if last_provider != Some(option.provider.as_str()) {
-                last_provider = Some(option.provider.as_str());
+        if pane == ModelMenuPane::Root {
+            let items = [(ModelMenuPane::Models, "menu.model", Some(name.clone().into())),
+                         (ModelMenuPane::Effort, "menu.effort", effort_label)];
+            for (target, title, value) in items {
+                let Some(value) = value else { continue };
+                let owner = hero.clone();
                 menu = menu.child(
-                    div()
-                        .px(px(8.0))
-                        .pt(px(6.0))
-                        .pb(px(2.0))
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(option.provider_name.clone()),
+                    div().id(title).flex().items_center().gap(px(8.0)).h(px(36.0))
+                        .px(px(8.0)).rounded(px(8.0)).cursor_pointer().text_size(px(13.0))
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .child(div().flex_1().child(model_copy(title, cx)))
+                        .child(truncated(value).text_color(p.alias_label_tertiary))
+                        .child(icon("chevron-right-outline").size(14.0).color(p.alias_label_caption))
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            let _ = owner.update(cx, |hero, cx| hero.set_model_menu(Some(target), window, cx));
+                        }),
                 );
             }
-            let selected = option.provider == model.provider && option.id == model.model;
-            let pick = hero.clone();
-            let (provider, id) = (option.provider.clone(), option.id.clone());
+        }
+        for group in groups.iter().filter(|_| pane == ModelMenuPane::Models) {
             menu = menu.child(
                 div()
-                    .id(SharedString::from(format!(
-                        "model-{}-{}",
-                        option.provider, option.id
-                    )))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(12.0))
-                    .h(px(34.0))
                     .px(px(8.0))
-                    .rounded(px(12.0))
-                    .text_size(px(13.0))
-                    .text_color(p.alias_label_primary)
-                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                    .on_click(move |_, window, cx| {
-                        let (provider, id) = (provider.clone(), id.clone());
-                        let _ =
-                            pick.update(cx, |hero, cx| hero.select_model(provider, id, window, cx));
-                    })
-                    .child(truncated(option.name.clone()))
-                    .when(selected, |row| {
-                        row.child(
-                            icon("check-outline")
-                                .size(14.0)
-                                .color(p.alias_label_primary),
-                        )
-                    }),
+                    .pt(px(6.0))
+                    .pb(px(2.0))
+                    .text_size(px(12.0))
+                    .line_height(px(18.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(group.name.clone()),
             );
+            for option in &group.models {
+                let selected = group.id == model.provider && option.id == model.model;
+                let pick = hero.clone();
+                let (provider, id) = (group.id.clone(), option.id.clone());
+                menu = menu.child(
+                    div()
+                        .id(SharedString::from(format!(
+                            "model-{}-{}",
+                            group.id, option.id
+                        )))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(12.0))
+                        .h(px(34.0))
+                        .px(px(8.0))
+                        .rounded(px(12.0))
+                        .text_size(px(13.0))
+                        .text_color(p.alias_label_primary)
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(move |_, window, cx| {
+                            let (provider, id) = (provider.clone(), id.clone());
+                            let _ = pick.update(cx, |hero, cx| {
+                                hero.select_model(provider, id, None, window, cx)
+                            });
+                        })
+                        .child(truncated(option.name.clone()))
+                        .when(selected, |row| {
+                            row.child(
+                                icon("check-outline")
+                                    .size(14.0)
+                                    .color(p.alias_label_primary),
+                            )
+                        }),
+                );
+            }
+        }
+        if let Some(reasoning) = reasoning.filter(|_| pane == ModelMenuPane::Effort) {
+            let choices = reasoning
+                .default_effort
+                .is_none()
+                .then(|| (None, model_copy("effort.providerDefault", cx)))
+                .into_iter()
+                .chain(
+                    reasoning
+                        .efforts
+                        .iter()
+                        .map(|level| (Some(level.id.clone()), level.name.clone().into())),
+                );
+            for (id, label) in choices {
+                let selected = effort == id.as_deref();
+                let pick = hero.clone();
+                let (provider, model) = (model.provider.clone(), model.model.clone());
+                menu = menu.child(
+                    div()
+                        .id(SharedString::from(format!(
+                            "model-effort-{}",
+                            id.as_deref().unwrap_or("default")
+                        )))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .h(px(34.0))
+                        .px(px(8.0))
+                        .rounded(px(12.0))
+                        .cursor_pointer()
+                        .text_size(px(13.0))
+                        .text_color(p.alias_label_primary)
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .child(label)
+                        .when(selected, |row| {
+                            row.child(
+                                icon("check-outline")
+                                    .size(14.0)
+                                    .color(p.alias_label_primary),
+                            )
+                        })
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            let _ = pick.update(cx, |hero, cx| {
+                                if selected {
+                                    return hero.set_model_menu(None, window, cx);
+                                }
+                                hero.select_model(
+                                    provider.clone(),
+                                    model.clone(),
+                                    id.clone(),
+                                    window,
+                                    cx,
+                                )
+                            });
+                        }),
+                );
+            }
         }
         // Anchor at the chip's top-right so the menu opens above, right-aligned.
         chip = chip.child(
@@ -3033,11 +3407,10 @@ pub(super) fn model_chip(
                     gpui::anchored()
                         .anchor(gpui::Corner::BottomRight)
                         .snap_to_window_with_margin(px(8.0))
-                        .child(
-                            div()
-                                .mb(px(8.0))
-                                .child(super::motion::menu_enter("model-menu-motion", menu)),
-                        ),
+                        .child(div().mb(px(8.0)).child(super::motion::menu_enter(
+                            "model-menu-motion",
+                            div().child(menu),
+                        ))),
                 )
                 .with_priority(2),
             ),

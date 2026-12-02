@@ -137,7 +137,26 @@ impl Turn {
             self.session.as_deref(),
             &self.presented,
         );
-        let count_of = |matches: fn(&chat::ChatLine) -> bool| next.iter().filter(|l| matches(l)).count();
+        let count_of =
+            |matches: fn(&chat::ChatLine) -> bool| next.iter().filter(|l| matches(l)).count();
+        crate::diagnostics::set_card_count(
+            "goalCommandInputs",
+            count_of(|line| matches!(line, ChatLine::GoalCommandInput(_))),
+        );
+        crate::diagnostics::set_card_count(
+            "commandRows",
+            count_of(|line| matches!(line, ChatLine::Command { .. })),
+        );
+        crate::diagnostics::set_card_count(
+            "expandedCommands",
+            count_of(|line| matches!(line, ChatLine::Command { expanded: true, .. })),
+        );
+        crate::diagnostics::set_card_count(
+            "injectedContextGroups",
+            count_of(
+                |line| matches!(line, ChatLine::Summary { kinds, .. } if kinds == &[super::activity::StepKind::Context]),
+            ),
+        );
         crate::diagnostics::set_card_count(
             "retryRows",
             count_of(|l| matches!(l, chat::ChatLine::Retry { .. })),
@@ -285,7 +304,6 @@ impl Hero {
         );
         let menu_owner = cx.weak_entity();
         let projections = self.turn.projections.clone();
-        let names = self.model_names.clone();
         let catalog = self.model_catalog.clone();
         let model_open = self.model_menu;
         let hero = cx.weak_entity();
@@ -306,15 +324,6 @@ impl Hero {
                 .clone()
                 .unwrap_or_else(|| "workspace-write".to_owned())
         });
-        let default_model = hero_defaults
-            .then(|| {
-                self.model_catalog.borrow().first().map(|option| chat::ModelRef {
-                    provider: option.provider.clone(),
-                    model: option.id.clone(),
-                    reasoning_effort: None,
-                })
-            })
-            .flatten();
         let plan_seat = self.plan_seat_state();
         let plan_owner = cx.weak_entity();
         let voice = self.voice.view();
@@ -333,10 +342,8 @@ impl Hero {
                 }
                 InputBarSlot::Model => chat::model_chip(
                     &values,
-                    &names.borrow(),
-                    &catalog.borrow(),
+                    catalog.borrow().as_ref(),
                     model_open,
-                    default_model.clone(),
                     hero.clone(),
                     cx,
                 ),
@@ -548,6 +555,8 @@ impl Hero {
         let opened = matches!(frame, SessionFollowFrame::Snapshot { .. });
         let ended = matches!(&frame, SessionFollowFrame::Event { event }
             if event.event_type == "turn/end");
+        let step_ended = matches!(&frame, SessionFollowFrame::Event { event }
+            if event.event_type == "step/end");
         let had_rows = self.turn.has_rows();
         self.turn.transcript.apply_frame(frame);
         self.turn.sync_lines();
@@ -561,8 +570,10 @@ impl Hero {
             self.start_ticker(window, cx);
             self.turn.sync_lines();
         }
-        if ended || opened || dock_event {
+        if ended || opened || dock_event || step_ended {
             self.refresh_projections(window, cx);
+        }
+        if ended || opened || dock_event {
             self.load_changes(window, cx);
         }
         if ended {
@@ -960,67 +971,21 @@ impl Hero {
         .unwrap_or_default()
     }
 
-    /// Load every configured provider's models once for the model picker.
+    /// Load the host model catalog used by the model picker.
     pub(super) fn load_model_names(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if !self.model_providers.insert("*".into()) {
+        if self.model_catalog_pending || self.model_catalog.borrow().is_some() {
             return;
         }
+        self.model_catalog_pending = true;
         cx.spawn_in(window, async move |this, cx| {
-            #[derive(Deserialize)]
-            struct Provider {
-                id: String,
-                name: Option<String>,
-            }
-            #[derive(Deserialize)]
-            struct Model {
-                provider: String,
-                id: String,
-                name: Option<String>,
-            }
-            let providers =
-                match transport::unary::<Vec<Provider>>("llm/listProviders", json!({})).await {
-                    Ok(providers) => providers,
-                    Err(error) => {
-                        log::warn!("{error}");
-                        return;
-                    }
-                };
-            let mut catalog = Vec::new();
-            for provider in providers {
-                let models = transport::unary::<Vec<Model>>(
-                    "llm/listConfiguredModels",
-                    json!({ "provider": provider.id }),
-                )
-                .await
-                .unwrap_or_default();
-                let provider_name: SharedString = provider
-                    .name
-                    .clone()
-                    .unwrap_or_else(|| provider.id.clone())
-                    .into();
-                catalog.extend(models.into_iter().take(64).map(|model| {
-                    chat::ModelOption {
-                        name: model
-                            .name
-                            .clone()
-                            .unwrap_or_else(|| model.id.clone())
-                            .into(),
-                        provider: model.provider,
-                        provider_name: provider_name.clone(),
-                        id: model.id,
-                    }
-                }));
-            }
+            let result =
+                transport::unary::<chat::ModelCatalog>("session/modelCatalog", json!({})).await;
             let _ = this.update_in(cx, |this, window, cx| {
-                let mut names = this.model_names.borrow_mut();
-                for option in &catalog {
-                    names.insert(
-                        (option.provider.clone(), option.id.clone()),
-                        option.name.clone(),
-                    );
+                this.model_catalog_pending = false;
+                match result {
+                    Ok(catalog) => *this.model_catalog.borrow_mut() = Some(catalog),
+                    Err(error) => log::warn!("{error}"),
                 }
-                drop(names);
-                *this.model_catalog.borrow_mut() = catalog;
                 this.sync_composer(window, cx);
                 cx.notify();
             });
@@ -1028,24 +993,39 @@ impl Hero {
         .detach();
     }
 
+    pub(super) fn set_model_menu(
+        &mut self,
+        pane: Option<chat::ModelMenuPane>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.model_menu = pane;
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
     /// Choose the session's model through `session/selectModel`.
     pub(super) fn select_model(
         &mut self,
         provider: String,
         model: String,
+        effort: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.model_menu = false;
+        self.set_model_menu(None, window, cx);
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
         cx.spawn_in(window, async move |this, cx| {
-            let result = transport::unary::<Value>(
-                "session/selectModel",
-                json!({ "request": { "sessionId": session_id, "provider": provider, "model": model } }),
-            )
-            .await;
+            let mut request =
+                json!({ "sessionId": session_id, "provider": provider, "model": model });
+            if let Some(effort) = effort {
+                request["reasoningEffort"] = json!(effort);
+            }
+            let result =
+                transport::unary::<Value>("session/selectModel", json!({ "request": request }))
+                    .await;
             let _ = this.update_in(cx, |this, window, cx| {
                 match result {
                     Ok(_) => this.refresh_projections(window, cx),
@@ -1056,8 +1036,6 @@ impl Hero {
             });
         })
         .detach();
-        self.sync_composer(window, cx);
-        cx.notify();
     }
 
     pub(super) fn conversation(

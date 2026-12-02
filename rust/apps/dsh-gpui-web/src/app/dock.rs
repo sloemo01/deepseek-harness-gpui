@@ -277,6 +277,7 @@ impl Hero {
     }
 
     fn goal_bar(&self, goal: &GoalSnapshot, width: f32, cx: &mut Context<Self>) -> AnyElement {
+        let revision = goal.revision;
         let theme = cx.theme();
         let p = theme.palette;
         let shadow = theme.elevation_panel(p.alias_border_l1);
@@ -438,13 +439,17 @@ impl Hero {
                         .relative()
                         .when(!toggle_disabled, |button| {
                             button.child(
-                                gpui::canvas(|_, _, _| (), move |bounds, (), _, _| {
-                                    crate::diagnostics::set_goal_toggle(Some((
-                                        phase_label.to_string(),
-                                        resume,
-                                        bounds,
-                                    )));
-                                })
+                                gpui::canvas(
+                                    |_, _, _| (),
+                                    move |bounds, (), _, _| {
+                                        crate::diagnostics::set_goal_toggle(Some((
+                                            phase_label.to_string(),
+                                            resume,
+                                            bounds,
+                                            revision,
+                                        )));
+                                    },
+                                )
                                 .absolute()
                                 .inset_0(),
                             )
