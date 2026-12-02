@@ -1,14 +1,34 @@
 //! Keyboard, focus, scroll and window-chrome helpers shared by migrated components.
 
+use std::time::Duration;
+
 use gpui::{
-    AnyElement, App, Div, ElementId, Global, InteractiveElement, IntoElement, ListState,
-    MouseButton, ParentElement, ScrollHandle, Stateful, StatefulInteractiveElement, Styled, Window,
-    WindowControlArea, div, prelude::FluentBuilder, px, relative,
+    Animation, AnimationExt, AnyElement, App, Div, ElementId, Global, InteractiveElement,
+    IntoElement, ListState, MouseButton, ParentElement, ScrollHandle, Stateful,
+    StatefulInteractiveElement, Styled, Window, WindowControlArea, div, prelude::FluentBuilder, px,
+    relative,
 };
 
 use crate::icons::icon;
 use crate::metrics::{radius, scrollbar};
 use crate::theme::{ActiveTheme, Elevation, Theme};
+
+pub fn tooltip_entrance<E: IntoElement + Styled + 'static>(
+    bubble: E,
+    reduced_motion: bool,
+) -> AnyElement {
+    if reduced_motion {
+        return bubble.into_any_element();
+    }
+    bubble
+        .with_animation(
+            "tooltip-in",
+            Animation::new(Duration::from_millis(150))
+                .with_easing(dsh_client_ui_core::layout::metrics::motion::ease_in_out),
+            |bubble, opacity| bubble.opacity(opacity),
+        )
+        .into_any_element()
+}
 
 /// Last input modality, replacing the web `data-input-modality` attribute so focus
 /// rings appear only for keyboard navigation (`:focus-visible`).

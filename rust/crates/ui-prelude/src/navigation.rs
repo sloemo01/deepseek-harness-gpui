@@ -13,7 +13,7 @@ use gpui::{
     Visibility, Window, canvas, div, point, prelude::*, px, radians, relative, svg,
 };
 
-use crate::components::{scroll_area_rows, truncated};
+use crate::components::{scroll_area_rows, tooltip_entrance, truncated};
 use crate::icons::{IconWeight, icon_asset_path};
 use crate::metrics::{radius, sidebar};
 use crate::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
@@ -208,6 +208,7 @@ impl NavigationMode {
 /// with only expanded groups' children included.
 pub struct NavigationList {
     spinner_clock: Option<fn() -> Option<f64>>,
+    reduced_motion: fn() -> bool,
     rows: Vec<NavigationRow>,
     mode: NavigationMode,
     handles: HashMap<NavigationId, FocusHandle>,
@@ -228,6 +229,7 @@ impl NavigationList {
     pub fn new(mode: NavigationMode, rows: Vec<NavigationRow>, cx: &mut Context<Self>) -> Self {
         let mut list = Self {
             spinner_clock: None,
+            reduced_motion: || false,
             rows,
             mode,
             handles: HashMap::new(),
@@ -246,6 +248,10 @@ impl NavigationList {
     /// e.g. while a row menu is open (oracle `HoverCard disabled={menuOpen}`).
     pub fn set_spinner_clock(&mut self, clock: fn() -> Option<f64>) {
         self.spinner_clock = Some(clock);
+    }
+
+    pub fn set_reduced_motion(&mut self, preference: fn() -> bool) {
+        self.reduced_motion = preference;
     }
 
     pub fn set_plain_rows(&mut self, plain: bool, cx: &mut Context<Self>) {
@@ -369,6 +375,7 @@ impl Render for NavigationList {
         // following the pointer.
         let hover_cards = self.row_actions.is_some();
         let plain_rows = self.plain_rows;
+        let reduced_motion = self.reduced_motion;
         let rows = self.rows.iter().enumerate().map(|(position, row)| {
             let blank_row = matches!(row, NavigationRow::Session { row, .. } if row.blank);
             let id = row.id();
@@ -465,7 +472,9 @@ impl Render for NavigationList {
                                 .new(|_| SessionHoverCard(title.clone(), card.clone()))
                                 .into(),
                             None => cx
-                                .new(|_| NavigationTooltip(title.clone(), path.clone()))
+                                .new(|_| {
+                                    NavigationTooltip(title.clone(), path.clone(), reduced_motion)
+                                })
                                 .into(),
                         })
                     },
@@ -622,6 +631,7 @@ impl NavigationList {
             return None;
         }
         let plain = self.plain_rows;
+        let reduced_motion = self.reduced_motion;
         let button = |key: &str, glyph: &'static str, label: SharedString| {
             div()
                 .id(SharedString::from(format!("{key}:{id}")))
@@ -639,7 +649,8 @@ impl NavigationList {
                 })
                 .when(!plain, |button| {
                     button.tooltip(move |_, cx| {
-                        cx.new(|_| NavigationTooltip(label.clone(), None)).into()
+                        cx.new(|_| NavigationTooltip(label.clone(), None, reduced_motion))
+                            .into()
                     })
                 })
                 .child(icon(glyph).size(14.0))
@@ -722,6 +733,7 @@ impl NavigationList {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
+        let reduced_motion = self.reduced_motion;
         let button = |key: &str, glyph: &'static str, label: SharedString| {
             div()
                 .id(SharedString::from(format!("{key}:{id}")))
@@ -737,7 +749,10 @@ impl NavigationList {
                         .bg(p.alias_interactive_bg_hover)
                         .text_color(p.alias_label_primary)
                 })
-                .tooltip(move |_, cx| cx.new(|_| NavigationTooltip(label.clone(), None)).into())
+                .tooltip(move |_, cx| {
+                    cx.new(|_| NavigationTooltip(label.clone(), None, reduced_motion))
+                        .into()
+                })
                 .child(icon(glyph).size(14.0))
         };
         let menu_id = id.clone();
@@ -1059,7 +1074,7 @@ fn activity_marker(
     )
 }
 
-struct NavigationTooltip(SharedString, Option<SharedString>);
+struct NavigationTooltip(SharedString, Option<SharedString>, fn() -> bool);
 
 /// Dark session hover card: title, workspace path, age and run status.
 struct SessionHoverCard(SharedString, SessionCard);
@@ -1117,7 +1132,7 @@ impl Render for NavigationTooltip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
-        div()
+        let bubble = div()
             .flex()
             .flex_col()
             .max_w(px(300.0))
@@ -1134,7 +1149,8 @@ impl Render for NavigationTooltip {
                 self.1
                     .clone()
                     .map(|path| div().text_color(p.alias_label_secondary).child(path)),
-            )
+            );
+        tooltip_entrance(bubble, (self.2)())
     }
 }
 

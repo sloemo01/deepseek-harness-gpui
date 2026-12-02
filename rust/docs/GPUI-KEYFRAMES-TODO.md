@@ -632,7 +632,9 @@ Keyframes:
 }
 ```
 
-## [ ] `tooltip-in` — `packages/client/ui-primitives/src/Tooltip.module.css:60`
+## [x] `tooltip-in` — `packages/client/ui-primitives/src/Tooltip.module.css:60`
+
+GPUI Web sidebar and compaction tooltips fade from opacity 0 to 1 over 150 ms, once with no animation delay and `cubic-bezier(0.4, 0, 0.2, 1)`. Reduced motion skips the fade. The Parity workspace New session action shows intermediate and final opacity in `phase8-fresh-YclBBk/dark/` and `phase8-fresh-6rp0CN/light/` (`tooltip-{mid,settled}-paired.png`); the GPUI tooltip crop is unchanged across the reduced-motion frames in `phase8-fresh-Z8atJE/dark/`. Tooltip placement, colors and shortcut labels are not identical; the compaction tooltip was not captured.
 
 Used by:
 ```css
