@@ -45,6 +45,8 @@ pub(super) struct SessionSummary {
     #[serde(default)]
     pub(super) blank: bool,
     projections: Option<ProjectionHints>,
+    /// `subagent` for a session another session's agent started.
+    origin: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -317,6 +319,7 @@ impl Hero {
                     running,
                     blank: false,
                     projections: None,
+                    origin: None,
                 },
             );
             self.sessions.items.truncate(MAX_SESSIONS);
@@ -402,9 +405,14 @@ impl Hero {
                                 .then_with(|| a.session_id.as_ref().cmp(b.session_id.as_ref()))
                         });
                         hero.sessions.items.clear();
-                        hero.sessions
-                            .items
-                            .extend(list.items.into_iter().take(MAX_SESSIONS));
+                        // Subagents belong to their parent's panel, not to the
+                        // session list, its search or the mention menu.
+                        hero.sessions.items.extend(
+                            list.items
+                                .into_iter()
+                                .filter(|row| row.origin.as_deref() != Some("subagent"))
+                                .take(MAX_SESSIONS),
+                        );
                         if super::fixture::requested() {
                             let cwd = hero
                                 .workspaces
