@@ -387,9 +387,9 @@ Keyframes:
 }
 ```
 
-## [ ] `indicator-enter` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:29`
+## [x] `indicator-enter` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:29`
 
-GPUI uses the 150 ms CSS ease-out curve for entry and exit. The reconnect smoke confirms that the pill appears and clears; paired mid-fade evidence remains open.
+The reconnect pill enters and leaves in 150 ms with CSS ease-out and no delay. Reduced motion removes both fades. A socket disconnect and recovery in the same selected Parity workspace exercised both fades: `phase8-fresh-JnUsnZ/{light,dark}/connection-{enter-mid,enter-settled,recovered,exit-mid,exit-cleared}-paired.png`; reduced motion: `phase8-fresh-gaoum9/dark/connection-{enter-mid,enter-settled,recovered,exit-mid,exit-cleared}-paired.png`. These are intermediate visual states, not phase-aligned pixel comparisons.
 
 Used by:
 ```css
