@@ -155,6 +155,8 @@ Keyframes:
 
 ## [ ] `image-upload-progress` — `packages/client/ui-attachment/src/client/ComposerAttachments.module.css:79`
 
+Uploading image thumbnails use a 35%-width bar, alternating every 1200 ms with CSS `ease-in-out` and no delay. Reduced motion leaves the bar stationary, as does a computable byte total, which sets its width. GPUI Web currently projects image uploads through the generic file card, which intentionally keeps its own sweep under reduced motion; the image thumbnail and its motion remain open.
+
 Used by:
 ```css
 72:  animation: image-upload-progress 1.2s ease-in-out infinite alternate;
@@ -201,6 +203,8 @@ Keyframes:
 ```
 
 ## [ ] `dsh-turn-mark-busy` — `packages/client/ui-chat/src/client/chat/TurnNavigator.module.css:202`
+
+Selecting an unloaded turn starts the 1000 ms pulse while the jump loads older history. It repeats without delay and stops when the jump settles or is cancelled; reduced motion disables it. GPUI Web does not mount the shared Rust turn navigator, so it has no exposed unloaded-turn jump to exercise.
 
 Used by:
 ```css
@@ -475,7 +479,9 @@ Keyframes:
 
 ## [ ] `dsh-context-menu-in` — `packages/client/ui-primitives/src/MenuSurface.module.css:61`
 
-The composer Add and slash suggestions mount an unphased `MenuSurface`; they do not play this keyframe. In both themes, paired checks on the empty composer and in-session composer show immediate opening, unmount on Escape, and no animation when typing `/` replaces the Add menu. Captures: `phase8-fresh-8uUHaU/{light,dark}/add-motion-{hero,session}-{open,dismiss,replace}-paired.png` in the worker evidence directory. GPUI's contextual-menu helper uses the 40 ms CSS `ease-out` curve; paired mid-enter coverage for phased menus remains open.
+The composer Add and slash suggestions mount an unphased `MenuSurface`; they do not play this keyframe. In both themes, paired checks on the empty composer and in-session composer show immediate opening, unmount on Escape, and no animation when typing `/` replaces the Add menu. Captures: `phase8-fresh-8uUHaU/{light,dark}/add-motion-{hero,session}-{open,dismiss,replace}-paired.png` in the worker evidence directory.
+
+The conversation header More menu fades in once over 40 ms with CSS `ease-out` and no delay; reduced motion shows the final state immediately. Controlled-clock captures at 20 ms and after settling: `phase8-fresh-Q64Sip/{light,dark}/context-enter-{mid,settled}-paired.png`; dark reduced motion: `phase8-fresh-UrvRt1/dark/context-enter-{mid,settled}-paired.png`. These verify the header fade, not exact material compositing or the other phased-menu entry points.
 
 Used by:
 ```css
@@ -820,6 +826,8 @@ Keyframes:
 ```
 
 ## [ ] `terminal-cursor-blink` — `packages/client/ui-sidebar-terminal/src/client/terminal.module.css:19`
+
+The focused block cursor alternates once per second with no delay or reduced-motion override. GPUI Web renders a Terminal guide card but does not mount an interactive terminal, so there is no focused cursor to compare.
 
 Used by:
 ```css
