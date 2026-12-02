@@ -380,12 +380,12 @@ impl subagent_card::Input for SettingsInputSeat {
             spec.text,
             spec.writable,
             spec.invalid,
-            34.0,
+            36.0,
             12.0,
             12.0,
             13.0,
             19.5,
-            0.5,
+            1.0,
             spec.border,
             spec.fill,
             spec.ink,
@@ -407,12 +407,12 @@ impl web_search_card::Input for SettingsInputSeat {
             spec.text,
             spec.writable,
             spec.invalid,
-            34.0,
+            36.0,
             12.0,
             12.0,
             13.0,
             19.5,
-            0.5,
+            1.0,
             spec.border,
             spec.fill,
             spec.ink,
@@ -1727,7 +1727,11 @@ impl PluginManagerSurface {
             if self.settings_inputs.contains_key(id) {
                 continue;
             }
-            let editor = cx.new(|cx| ComposerInput::new(Draft::new(""), "", cx));
+            let editor = cx.new(|cx| {
+                let mut input = ComposerInput::new(Draft::new(""), "", cx);
+                input.inherit_text_size();
+                input
+            });
             let Some(target) = settings_input_target(id) else {
                 continue;
             };

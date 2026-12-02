@@ -35,6 +35,7 @@ pub struct ComposerInput {
     mouse_selecting: Option<(Range<usize>, usize)>,
     caret: Caret,
     accent_caret: bool,
+    inherit_text_size: bool,
     preferred_x: Option<Pixels>,
     can_submit: DraftGate,
     claim_enter: DraftGate,
@@ -64,12 +65,19 @@ impl ComposerInput {
             mouse_selecting: None,
             caret: Caret::default(),
             accent_caret: false,
+            inherit_text_size: false,
             preferred_x: None,
             can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
             claim_enter: Box::new(|_| false),
             decoration: Decoration::default(),
             scroller: None,
         }
+    }
+
+    /// Take the text size and line height of the surrounding element instead of
+    /// the composer's.
+    pub fn inherit_text_size(&mut self) {
+        self.inherit_text_size = true;
     }
 
     /// Draw the caret in the theme's blue instead of the text color.
@@ -365,7 +373,9 @@ impl Render for ComposerInput {
             .on_key_down(cx.listener(Self::key_down))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .child(DraftElement(cx.entity()));
-        if let Some(theme) = cx.try_global::<Theme>() {
+        if !self.inherit_text_size
+            && let Some(theme) = cx.try_global::<Theme>()
+        {
             let text = theme.typography.composer();
             input = input
                 .text_size(px(text.size))

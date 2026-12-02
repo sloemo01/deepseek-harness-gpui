@@ -784,9 +784,18 @@ pub(crate) fn render_page(
         .rounded(px(radius::MD))
         .text_size(px(13.0))
         .line_height(px(19.5))
-        .bg(p.alias_label_primary)
+        .border_1()
+        .border_color(dsh_ui_prelude::gpui::rgba(0x00000000))
+        // A disabled button fades as a whole, so its label keeps its color
+        // against the page.
+        .bg(
+            dsh_ui_prelude::gpui::Hsla::from(p.alias_label_primary).opacity(if blocked {
+                0.4
+            } else {
+                1.0
+            }),
+        )
         .text_color(p.alias_bg_layer_3)
-        .when(blocked, |button| button.opacity(0.4))
         .child(copy(locale, if shell.saving { "saving" } else { "save" }));
     let save: AnyElement = if blocked {
         save_body.into_any_element()

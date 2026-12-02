@@ -1453,7 +1453,7 @@ fn render_dropdown(
         .justify_between()
         .gap(px(12.0))
         .px(px(12.0))
-        .border(px(0.5))
+        .border(px(1.0))
         .border_color(p.alias_border_l4)
         .rounded(px(radius::MD))
         .bg(p.alias_bg_layer_3)
@@ -2366,7 +2366,11 @@ pub fn render_page(
         .text_color(p.alias_bg_layer_3)
         .child(save_label);
     if blocked {
-        save = save.opacity(0.4).cursor_default();
+        // A disabled button fades as a whole, so its label keeps its color
+        // against the page.
+        save = save
+            .bg(dsh_ui_prelude::gpui::Hsla::from(p.alias_label_primary).opacity(0.4))
+            .cursor_default();
     } else {
         let save_click = dispatch.clone();
         let save_key = dispatch.clone();

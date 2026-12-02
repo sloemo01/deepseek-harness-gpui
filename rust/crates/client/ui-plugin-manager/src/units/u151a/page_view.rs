@@ -1104,6 +1104,7 @@ fn render_group(
 fn row_view(
     pkg: &PackageView,
     row: &PackageRow,
+    last: bool,
     locale: Locale,
     can_toggle: bool,
     busy: bool,
@@ -1258,8 +1259,10 @@ fn row_view(
     let mut item = div()
         .flex()
         .flex_col()
-        .border_b(dsh_ui_prelude::components::hairline())
-        .border_color(p.alias_border_l2)
+        .when(!last, |item| {
+            item.border_b(dsh_ui_prelude::components::hairline())
+                .border_color(p.alias_border_l2)
+        })
         .child(line);
     if let Some(meta) = &row.declared.meta
         && let Some(error) = &meta.error
@@ -1363,10 +1366,11 @@ fn rows_section(
             div()
                 .flex()
                 .flex_col()
-                .children(shown.into_iter().map(|row| {
+                .children(shown.iter().enumerate().map(|(i, &row)| {
                     row_view(
                         pkg,
                         row,
+                        i + 1 == shown.len(),
                         locale,
                         can_toggle,
                         busy || row_busy(row),
@@ -1461,7 +1465,7 @@ fn detail_top(
             "chevron-down-outline",
             dsh_ui_prelude::icons::IconWeight::Regular,
         ))
-        .size(px(16.0))
+        .size(px(14.0))
         .text_color(p.alias_label_tertiary)
         .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
             dsh_ui_prelude::gpui::radians(std::f32::consts::FRAC_PI_2),
