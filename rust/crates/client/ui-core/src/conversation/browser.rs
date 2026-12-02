@@ -118,6 +118,8 @@ pub enum TranscriptRowContent {
     },
     ToolCalling {
         name: String,
+        /// Argument text received so far.
+        arguments: String,
     },
     Group(Vec<TranscriptRowContent>),
 }
@@ -244,7 +246,7 @@ fn content_bytes(content: &TranscriptRowContent) -> usize {
             id.as_ref().map_or(0, String::len) + text.as_ref().map_or(0, String::len)
         }
         TranscriptRowContent::AgentError { message } => message.as_ref().map_or(0, String::len),
-        TranscriptRowContent::ToolCalling { name } => name.len(),
+        TranscriptRowContent::ToolCalling { name, arguments } => name.len() + arguments.len(),
         TranscriptRowContent::Group(entries) => entries.iter().map(content_bytes).sum(),
     }
 }
@@ -597,22 +599,13 @@ impl TranscriptProjection {
             }
             Some("tool-call-delta") => {
                 block.kind = Some(TranscriptRowKind::Process);
-                if block.text.is_empty() {
-                    let name = chunk.get("name").and_then(Value::as_str).unwrap_or("tool");
-                    let (text, dropped) = truncate_utf8_bytes(
-                        &format!("Calling {name}"),
-                        budget.max_live_block_bytes,
-                    );
-                    block.text = text;
-                    truncated += dropped;
+                if let Some(name) = chunk.get("name").and_then(Value::as_str) {
+                    block.tool_name = Some(name.into());
                 }
-                block.tool_name = Some(
-                    chunk
-                        .get("name")
-                        .and_then(Value::as_str)
-                        .unwrap_or("tool")
-                        .into(),
-                );
+                block.tool_name.get_or_insert_with(|| "tool".into());
+                if let Some(text) = chunk.get("argumentsDelta").and_then(Value::as_str) {
+                    truncated += Self::push_live_text(block, text, budget);
+                }
             }
             Some("block-end") => {
                 let end_block = chunk.get("block").unwrap_or(&Value::Null);
@@ -643,16 +636,13 @@ impl TranscriptProjection {
                     }
                     Some("tool-call") => {
                         block.kind = Some(TranscriptRowKind::Process);
-                        let (text, dropped) = truncate_utf8_bytes(
-                            &format!(
-                                "Calling {}",
-                                end_block
-                                    .get("name")
-                                    .and_then(Value::as_str)
-                                    .unwrap_or("tool")
-                            ),
-                            budget.max_live_block_bytes,
-                        );
+                        let arguments = match end_block.get("arguments") {
+                            Some(Value::String(text)) => text.clone(),
+                            Some(value) => value.to_string(),
+                            None => std::mem::take(&mut block.text),
+                        };
+                        let (text, dropped) =
+                            truncate_utf8_bytes(&arguments, budget.max_live_block_bytes);
                         block.tool_name = Some(
                             end_block
                                 .get("name")
@@ -684,6 +674,7 @@ impl TranscriptProjection {
             let content = if kind == TranscriptRowKind::Process {
                 TranscriptRowContent::ToolCalling {
                     name: block.tool_name.clone().unwrap_or_else(|| "tool".into()),
+                    arguments: block.text.clone(),
                 }
             } else {
                 TranscriptRowContent::Raw(block.text.clone())
@@ -1103,6 +1094,7 @@ fn project_assistant_message(event: &SessionWireEvent) -> Vec<TranscriptRow> {
                         .and_then(Value::as_str)
                         .unwrap_or("tool")
                         .into(),
+                    arguments: String::new(),
                 },
             )),
             _ => {}
@@ -1384,13 +1376,17 @@ mod tests {
             frame: json!({"type":"start","attemptId":"a1","revision":1,"startedAfterSeq":0,"turn":1,"step":1}),
         });
         projection.apply_frame(SessionFollowFrame::AssistantStream {
-            frame: json!({"type":"chunk","attemptId":"a1","revision":1,"index":0,"time":1,"chunk":{"type":"tool-call-delta","index":0,"name":"read"}}),
+            frame: json!({"type":"chunk","attemptId":"a1","revision":1,"index":0,"time":1,"chunk":{"type":"tool-call-delta","index":0,"name":"read","argumentsDelta":"{\"file_path\""}}),
+        });
+        projection.apply_frame(SessionFollowFrame::AssistantStream {
+            frame: json!({"type":"chunk","attemptId":"a1","revision":2,"index":1,"time":2,"chunk":{"type":"tool-call-delta","index":0,"argumentsDelta":":\"a.rs"}}),
         });
         assert_eq!(projection.rows.len(), 1);
         assert_eq!(
             projection.rows[0].content,
             TranscriptRowContent::ToolCalling {
-                name: "read".into()
+                name: "read".into(),
+                arguments: r#"{"file_path":"a.rs"#.into(),
             }
         );
         assert!(projection.rows[0].streaming);

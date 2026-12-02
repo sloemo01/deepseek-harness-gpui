@@ -87,17 +87,17 @@ impl ToolCall {
     }
 
     /// A call whose arguments are still streaming.
-    pub(super) fn preparing(name: &str) -> Self {
+    pub(super) fn preparing(name: &str, args: ToolArgs, cwd: Option<&str>) -> Self {
         let block = ToolCallBlock::Running(RunningToolCall {
             phase: RunningPhase::Preparing,
             call_id: String::new(),
             parent_call_id: None,
             name: name.to_owned(),
-            args: ToolArgs::streaming(""),
+            args,
             args_raw: None,
             sub_calls: Vec::new(),
         });
-        Self::new(name, block, None, None)
+        Self::new(name, block, cwd.map(str::to_owned), None)
     }
 
     pub(super) fn started(

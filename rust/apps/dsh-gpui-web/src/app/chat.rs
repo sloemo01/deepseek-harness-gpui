@@ -736,7 +736,9 @@ pub(super) fn derive_lines(
                 for row in &group.live_steps {
                     let step = match &row.content {
                         TranscriptRowContent::Raw(text) => Step::live_reasoning(text),
-                        TranscriptRowContent::ToolCalling { name } => Some(Step::preparing(name)),
+                        TranscriptRowContent::ToolCalling { name, arguments } => {
+                            Some(activity.preparing(name, arguments))
+                        }
                         _ => None,
                     };
                     if let Some(step) = step {
@@ -1135,6 +1137,18 @@ fn step_depth(step: &Step, steps: &[Step]) -> usize {
             .and_then(|candidate| candidate.parent.as_deref());
     }
     depth
+}
+
+/// `color-mix(in srgb, l1 75%, l2)`, which weighs each colour by its alpha.
+fn running_divider(l1: gpui::Rgba, l2: gpui::Rgba) -> gpui::Rgba {
+    let a = l1.a * 0.75 + l2.a * 0.25;
+    let mix = |x: f32, y: f32| (x * l1.a * 0.75 + y * l2.a * 0.25) / a.max(f32::EPSILON);
+    gpui::Rgba {
+        r: mix(l1.r, l2.r),
+        g: mix(l1.g, l2.g),
+        b: mix(l1.b, l2.b),
+        a,
+    }
 }
 
 fn now_ms() -> i64 {
@@ -2460,7 +2474,7 @@ pub(super) fn render_line(
                             .left_0()
                             .right_0()
                             .h(dsh_ui_prelude::components::hairline())
-                            .bg(p.alias_border_l2),
+                            .bg(running_divider(p.alias_border_l1, p.alias_border_l2)),
                     )
                 })
                 .text_size(px(font_size - 2.0))

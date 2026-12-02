@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashMap};
 pub(super) use dsh_client_ui_core::chat::model::TurnTokenUsage as TurnUsage;
 use dsh_client_ui_core::chat::turn_usage::{derive_turn_token_usage, last_stream_usage};
 use dsh_client_ui_core::conversation::{ConversationAssembler, ConversationNode, Event};
-use dsh_client_ui_tool::units::u127a::TodoItem;
+use dsh_client_ui_tool::units::u127a::{TodoItem, ToolArgs};
 use gpui::SharedString;
 use serde_json::Value;
 
@@ -326,13 +326,15 @@ impl Step {
     }
 
     /// A call whose arguments are still streaming.
-    pub(super) fn preparing(name: &str) -> Self {
+    fn preparing(name: &str, arguments: &str, cwd: Option<&str>) -> Self {
+        let args = ToolArgs::streaming(arguments);
         Self {
+            live_detail: preparing_detail(name, &args),
             tool: Some(name.to_owned().into()),
             awaiting_result: true,
             preparing: true,
             rank: 2,
-            call: Some(ToolCall::preparing(name)),
+            call: Some(ToolCall::preparing(name, args, cwd)),
             ..Step::new(StepKind::of_tool(name))
         }
     }
@@ -397,30 +399,72 @@ fn one_line(text: &str) -> SharedString {
 
 /// Oracle `liveToolDetail`: the first detail argument with text, or the tool's name.
 fn live_tool_detail(name: &str, args: Option<&Value>) -> SharedString {
-    const KEYS: [&str; 22] = [
-        "title", "description", "objective", "task", "task_name", "name", "question", "questions",
-        "prompt", "message", "command", "cmd", "queries", "query", "pattern", "url", "uri",
-        "file_path", "path", "target", "action", "status",
-    ];
-    KEYS.iter()
-        .filter_map(|key| {
-            let text = match args?.get(*key)? {
-                Value::String(text) => one_line(text),
-                Value::Array(items) if *key == "questions" => items
-                    .iter()
-                    .filter_map(|item| item.get("question")?.as_str())
-                    .map(one_line)
-                    .find(|text| !text.is_empty())?,
-                Value::Array(items) => {
-                    let items: Option<Vec<&str>> = items.iter().map(Value::as_str).collect();
-                    one_line(&items?.join(", "))
-                }
-                _ => return None,
-            };
-            (!text.is_empty()).then_some(text)
-        })
-        .next()
+    DETAIL_KEYS
+        .iter()
+        .find_map(|key| detail_text(key, args?.get(*key)?))
         .unwrap_or_else(|| one_line(name))
+}
+
+const DETAIL_KEYS: [&str; 22] = [
+    "title",
+    "description",
+    "objective",
+    "task",
+    "task_name",
+    "name",
+    "question",
+    "questions",
+    "prompt",
+    "message",
+    "command",
+    "cmd",
+    "queries",
+    "query",
+    "pattern",
+    "url",
+    "uri",
+    "file_path",
+    "path",
+    "target",
+    "action",
+    "status",
+];
+
+fn detail_text(key: &str, value: &Value) -> Option<SharedString> {
+    let text = match value {
+        Value::String(text) => one_line(text),
+        Value::Array(items) if key == "questions" => items
+            .iter()
+            .filter_map(|item| item.get("question")?.as_str())
+            .map(one_line)
+            .find(|text| !text.is_empty())?,
+        Value::Array(items) => {
+            let items: Option<Vec<&str>> = items.iter().map(Value::as_str).collect();
+            one_line(&items?.join(", "))
+        }
+        _ => return None,
+    };
+    (!text.is_empty()).then_some(text)
+}
+
+/// [`live_tool_detail`] while the arguments stream: the tool's name stands in
+/// only once no further argument can arrive.
+fn preparing_detail(name: &str, args: &ToolArgs) -> SharedString {
+    let present = args.keys();
+    DETAIL_KEYS
+        .iter()
+        .filter(|key| present.iter().any(|name| name == *key))
+        .find_map(|key| {
+            let value = args.text(key).map(Value::String).or_else(|| args.value(key))?;
+            detail_text(key, &value)
+        })
+        .unwrap_or_else(|| {
+            if args.closed() {
+                one_line(name)
+            } else {
+                SharedString::default()
+            }
+        })
 }
 
 #[test]
@@ -429,7 +473,7 @@ fn live_titles_follow_the_latest_running_call() {
     let title = live_title(&[&thinking]);
     assert_eq!(title.kind, StepKind::Thinking);
     assert_eq!(title.detail.as_ref(), "Now edit the file");
-    let call = Step::preparing("bash");
+    let call = Step::preparing("bash", "{\"command\":\"ls", None);
     let title = live_title(&[&thinking, &call]);
     assert_eq!((title.kind, title.preparing), (StepKind::Commands, true));
     let args = serde_json::json!({ "command": "ls\n -la", "description": "" });
@@ -928,6 +972,11 @@ impl Activity {
     /// Whether the log or the steering list shows the message `request` sent.
     pub(super) fn observed(&self, request: &str) -> bool {
         self.requests.contains(request)
+    }
+
+    /// A call whose arguments are still streaming.
+    pub(super) fn preparing(&self, name: &str, arguments: &str) -> Step {
+        Step::preparing(name, arguments, self.cwd.as_deref())
     }
 
     /// Workspace root for relative path summaries; set before events fold in.
