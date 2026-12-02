@@ -1079,8 +1079,34 @@ smoke: try {
   console.log("Composer Export downloads a session ZIP");
   await page.keyboard.type("/feedback");
   await waitFor(() => JSON.parse(window.dshGpui.report()).triggerRows === 1);
-  await page.keyboard.press("Enter");
-  await waitFor(() => JSON.parse(window.dshGpui.report()).cards.feedbackOpen === 1);
+  const feedbackClock = await page.evaluateHandle(() => {
+    const start = performance.now();
+    let elapsed = 0;
+    Object.defineProperty(performance, "now", { configurable: true, value: () => start + elapsed });
+    return { advance: ms => { elapsed = ms; }, restore: () => { delete performance.now; } };
+  });
+  try {
+    await page.keyboard.press("Enter");
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.feedbackOpen === 1);
+    const capture = async ms => {
+      await feedbackClock.evaluate((clock, elapsed) => clock.advance(elapsed), ms);
+      await settle();
+      return Promise.all([
+        page.screenshot({ clip: { x: 10, y: 10, width: 60, height: 32 } }),
+        page.screenshot({ clip: { x: 530, y: 240, width: 140, height: 38 } }),
+      ]);
+    };
+    const start = await capture(0);
+    const midpoint = await capture(100);
+    const end = await capture(200);
+    for (let region = 0; region < start.length; region++) {
+      assert.equal(start[region].equals(midpoint[region]), reducedMotion, "Feedback mask and card fade in");
+      assert.equal(midpoint[region].equals(end[region]), reducedMotion, "Feedback mask and card settle");
+    }
+  } finally {
+    await feedbackClock.evaluate(clock => clock.restore());
+    await feedbackClock.dispose();
+  }
   await page.keyboard.press("Escape");
   await waitFor(() => JSON.parse(window.dshGpui.report()).cards.feedbackOpen === 0);
   console.log("Composer Feedback opens and dismisses the session dialog");

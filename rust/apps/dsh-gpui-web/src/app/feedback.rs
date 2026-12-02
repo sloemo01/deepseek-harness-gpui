@@ -282,13 +282,16 @@ impl Hero {
                     .items_center()
                     .justify_center()
                     .p(px(24.0))
-                    .bg(p.alias_bg_mask_1)
                     .occlude()
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|hero, _, _, cx| hero.close_feedback(cx)),
                     )
-                    .child(card),
+                    .child(super::motion::modal_enter(
+                        "feedback-mask-motion",
+                        div().absolute().inset_0().bg(p.alias_bg_mask_1),
+                    ))
+                    .child(super::motion::modal_enter("feedback-dialog-motion", card)),
             )
             .with_priority(3)
             .into_any_element(),
