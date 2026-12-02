@@ -453,6 +453,8 @@ Keyframes:
 
 ## [ ] `dsh-context-menu-in` — `packages/client/ui-primitives/src/MenuSurface.module.css:61`
 
+The composer Add and slash suggestions mount an unphased `MenuSurface`; they do not play this keyframe. GPUI's menu helper uses the 40 ms CSS `ease-out` curve. Paired mid-enter coverage remains open.
+
 Used by:
 ```css
 54:.backing[data-menu-phase='enter'] { animation: dsh-context-menu-in var(--dsh-menu-enter) ease-out; }
@@ -464,6 +466,8 @@ Keyframes:
 
 ## [ ] `dsh-context-menu-out` — `packages/client/ui-primitives/src/MenuSurface.module.css:62`
 
+GPUI's conversation header menu uses the 80 ms dismiss and 10 ms replacement durations with CSS `ease-in`. The paired header dismiss captures are `phase8-fresh-g0UHWF/{light,dark}/header-dismiss-paired.png` in the worker evidence directory. Replacement and the other contextual-menu entry points remain unverified.
+
 Used by:
 ```css
 58:.backing[data-menu-phase='replace'] { animation: dsh-context-menu-out var(--dsh-menu-dismiss) ease-in both; }
@@ -474,6 +478,8 @@ Keyframes:
 ```
 
 ## [ ] `modalEnter` — `packages/client/ui-primitives/src/Modal.module.css:50`
+
+The session Feedback card and backdrop each fade in over 200 ms with `cubic-bezier(0.4, 0, 0.2, 1)`. Reduced motion paints the final state immediately. Paired midpoint captures are `phase8-fresh-7iniX7/{light,dark}/feedback-modal-mid-paired.png` in the worker evidence directory. Other modal consumers remain unverified.
 
 Used by:
 ```css
