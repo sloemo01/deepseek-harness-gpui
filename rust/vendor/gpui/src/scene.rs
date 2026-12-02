@@ -479,6 +479,8 @@ pub(crate) struct Quad {
     pub border_color: Hsla,
     pub corner_radii: Corners<ScaledPixels>,
     pub border_widths: Edges<ScaledPixels>,
+    #[cfg(target_arch = "wasm32")]
+    pub smooth_corners: u32,
 }
 
 impl From<Quad> for Primitive {
@@ -514,6 +516,8 @@ pub(crate) struct Shadow {
     pub corner_radii: Corners<ScaledPixels>,
     pub content_mask: ContentMask<ScaledPixels>,
     pub color: Hsla,
+    #[cfg(target_arch = "wasm32")]
+    pub smooth_corners: u32,
 }
 
 impl From<Shadow> for Primitive {

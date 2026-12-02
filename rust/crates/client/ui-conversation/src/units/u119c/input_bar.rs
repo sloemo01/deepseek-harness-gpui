@@ -983,6 +983,7 @@ impl Render for InputBar {
             .text_size(px(composer_text.size))
             .line_height(px(composer_text.line_height))
             .rounded(px(composer_metrics::CARD_RADIUS))
+            .smooth_corners()
             .bg(palette.specific_input_major)
             .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {
                 dsh_ui_prelude::gpui::rgba(0x00000000)
@@ -1012,6 +1013,7 @@ impl Render for InputBar {
                     .absolute()
                     .inset_0()
                     .rounded(px(composer_metrics::CARD_RADIUS))
+                    .smooth_corners()
                     .border(px(1.0))
                     .border_dashed()
                     .border_color(palette.alias_border_l4)

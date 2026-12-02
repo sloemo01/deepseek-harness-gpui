@@ -248,6 +248,9 @@ pub struct Style {
     #[refineable]
     pub corner_radii: Corners<AbsoluteLength>,
 
+    /// Use the browser theme's smooth corner curve where supported.
+    pub smooth_corners: bool,
+
     /// Box shadow of the element
     pub box_shadow: Vec<BoxShadow>,
 
@@ -624,7 +627,8 @@ impl Style {
             .to_pixels(rem_size)
             .clamp_radii_for_quad_size(bounds.size);
 
-        window.paint_shadows(bounds, corner_radii, &self.box_shadow);
+        let smooth_corners = self.smooth_corners && window.supports_smooth_corners();
+        window.paint_shadows_with_corners(bounds, corner_radii, &self.box_shadow, smooth_corners);
 
         let background_color = self.background.as_ref().and_then(Fill::color);
         if background_color.is_some_and(|color| !color.is_transparent()) {
@@ -641,14 +645,17 @@ impl Style {
                 None => Hsla::default(),
             };
             border_color.a = 0.;
-            window.paint_quad(quad(
-                bounds,
-                corner_radii,
-                background_color.unwrap_or_default(),
-                Edges::default(),
-                border_color,
-                self.border_style,
-            ));
+            window.paint_quad_with_corners(
+                quad(
+                    bounds,
+                    corner_radii,
+                    background_color.unwrap_or_default(),
+                    Edges::default(),
+                    border_color,
+                    self.border_style,
+                ),
+                smooth_corners,
+            );
         }
 
         continuation(window, cx);
@@ -687,14 +694,14 @@ impl Style {
             );
 
             window.with_content_mask(Some(ContentMask { bounds: top_bounds }), |window| {
-                window.paint_quad(quad.clone());
+                window.paint_quad_with_corners(quad.clone(), smooth_corners);
             });
             window.with_content_mask(
                 Some(ContentMask {
                     bounds: right_bounds,
                 }),
                 |window| {
-                    window.paint_quad(quad.clone());
+                    window.paint_quad_with_corners(quad.clone(), smooth_corners);
                 },
             );
             window.with_content_mask(
@@ -702,7 +709,7 @@ impl Style {
                     bounds: bottom_bounds,
                 }),
                 |window| {
-                    window.paint_quad(quad.clone());
+                    window.paint_quad_with_corners(quad.clone(), smooth_corners);
                 },
             );
             window.with_content_mask(
@@ -710,7 +717,7 @@ impl Style {
                     bounds: left_bounds,
                 }),
                 |window| {
-                    window.paint_quad(quad);
+                    window.paint_quad_with_corners(quad, smooth_corners);
                 },
             );
         }
@@ -765,6 +772,7 @@ impl Default for Style {
             border_color: None,
             border_style: BorderStyle::default(),
             corner_radii: Corners::default(),
+            smooth_corners: false,
             box_shadow: Default::default(),
             text: TextStyleRefinement::default(),
             mouse_cursor: None,

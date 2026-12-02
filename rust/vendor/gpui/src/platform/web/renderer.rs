@@ -366,6 +366,7 @@ impl WebRenderer {
                 float(10, 4, offset_of!(Quad, border_color)),
                 float(11, 4, offset_of!(Quad, corner_radii)),
                 float(12, 4, offset_of!(Quad, border_widths)),
+                uint(13, 1, offset_of!(Quad, smooth_corners)),
             ]);
             let quads = Pipeline::new(
                 &gl,
@@ -386,6 +387,7 @@ impl WebRenderer {
                     float(2, 4, offset_of!(Shadow, corner_radii)),
                     float(3, 4, offset_of!(Shadow, content_mask)),
                     float(4, 4, offset_of!(Shadow, color)),
+                    uint(5, 1, offset_of!(Shadow, smooth_corners)),
                 ],
                 true,
             );

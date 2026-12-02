@@ -32,6 +32,12 @@ pub trait Styled: Sized {
     gpui_macros::border_style_methods!();
     gpui_macros::box_shadow_style_methods!();
 
+    /// Uses smooth, superelliptic corners on supporting browsers.
+    fn smooth_corners(mut self) -> Self {
+        self.style().smooth_corners = Some(true);
+        self
+    }
+
     /// Sets the display type of the element to `block`.
     /// [Docs](https://tailwindcss.com/docs/display)
     fn block(mut self) -> Self {

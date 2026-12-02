@@ -126,9 +126,15 @@ vec2 erf(vec2 v) {
     return s - s / (r2 * r2);
 }
 
-float blur_along_x(float x, float y, float sigma, float corner, vec2 half_size) {
+const float SMOOTH_CORNER_EXPONENT = 2.82842712474619;
+
+float blur_along_x(float x, float y, float sigma, float corner, vec2 half_size, bool is_smooth) {
     float delta = min(half_size.y - corner - abs(y), 0.0);
     float curved = half_size.x - corner + sqrt(max(0.0, corner * corner - delta * delta));
+    if (is_smooth && corner > 0.0) {
+        float remaining = max(0.0, 1.0 - pow(-delta / corner, SMOOTH_CORNER_EXPONENT));
+        curved = half_size.x - corner + corner * pow(remaining, 1.0 / SMOOTH_CORNER_EXPONENT);
+    }
     vec2 integral = 0.5 + 0.5 * erf((x + vec2(-curved, curved)) * (sqrt(0.5) / sigma));
     return integral.y - integral.x;
 }
@@ -151,6 +157,15 @@ float quad_sdf_impl(vec2 corner_center_to_point, float corner_radius) {
             min(0.0, max(corner_center_to_point.x, corner_center_to_point.y));
         return signed_distance_to_inset_quad - corner_radius;
     }
+}
+
+float shaped_quad_sdf(vec2 point, float radius, bool is_smooth) {
+    if (!is_smooth || point.x <= 0.0 || point.y <= 0.0 || radius <= 0.0) {
+        return quad_sdf_impl(point, radius);
+    }
+    vec2 normalized = point / radius;
+    vec2 powers = pow(normalized, vec2(SMOOTH_CORNER_EXPONENT));
+    return radius * (pow(powers.x + powers.y, 1.0 / SMOOTH_CORNER_EXPONENT) - 1.0);
 }
 
 float quad_sdf(vec2 point, vec4 bounds, vec4 corner_radii) {
@@ -253,6 +268,7 @@ layout(location = 9) in float a_bg_stop1;
 layout(location = 10) in vec4 a_border_color;
 layout(location = 11) in vec4 a_corner_radii;
 layout(location = 12) in vec4 a_border_widths;
+layout(location = 13) in uint a_smooth_corners;
 
 out vec2 v_position;
 out vec4 v_clip_distances;
@@ -265,6 +281,7 @@ flat out vec4 v_corner_radii;
 flat out vec4 v_border_widths;
 flat out uvec3 v_style_tag_color_space;
 flat out vec3 v_angle_stops;
+flat out uint v_smooth_corners;
 
 void main() {
     vec2 unit = unit_vertex();
@@ -281,6 +298,7 @@ void main() {
     v_border_widths = a_border_widths;
     v_style_tag_color_space = uvec3(a_border_style, a_bg_tag_color_space);
     v_angle_stops = vec3(a_bg_angle, a_bg_stop0, a_bg_stop1);
+    v_smooth_corners = a_smooth_corners;
 }
 "#;
 
@@ -296,6 +314,7 @@ flat in vec4 v_corner_radii;
 flat in vec4 v_border_widths;
 flat in uvec3 v_style_tag_color_space;
 flat in vec3 v_angle_stops;
+flat in uint v_smooth_corners;
 
 out vec4 frag_color;
 
@@ -382,7 +401,7 @@ void main() {
         return;
     }
 
-    float outer_sdf = quad_sdf_impl(corner_center_to_point, corner_radius);
+    float outer_sdf = shaped_quad_sdf(corner_center_to_point, corner_radius, v_smooth_corners != 0u);
 
     float inner_sdf = 0.0;
     if (corner_center_to_point.x <= 0.0 || corner_center_to_point.y <= 0.0) {
@@ -535,6 +554,7 @@ layout(location = 1) in vec4 a_bounds;
 layout(location = 2) in vec4 a_corner_radii;
 layout(location = 3) in vec4 a_content_mask;
 layout(location = 4) in vec4 a_color;
+layout(location = 5) in uint a_smooth_corners;
 
 out vec2 v_position;
 out vec4 v_clip_distances;
@@ -542,6 +562,7 @@ flat out vec4 v_color;
 flat out vec4 v_bounds;
 flat out vec4 v_corner_radii;
 flat out float v_blur_radius;
+flat out uint v_smooth_corners;
 
 void main() {
     vec2 unit = unit_vertex();
@@ -555,6 +576,7 @@ void main() {
     v_bounds = a_bounds;
     v_corner_radii = a_corner_radii;
     v_blur_radius = a_blur_radius;
+    v_smooth_corners = a_smooth_corners;
 }
 "#;
 
@@ -565,6 +587,7 @@ flat in vec4 v_color;
 flat in vec4 v_bounds;
 flat in vec4 v_corner_radii;
 flat in float v_blur_radius;
+flat in uint v_smooth_corners;
 
 out vec4 frag_color;
 
@@ -573,16 +596,18 @@ void main() {
         frag_color = vec4(0.0);
         return;
     }
-    if (v_blur_radius == 0.0) {
-        float distance = quad_sdf(v_position, v_bounds, v_corner_radii);
-        frag_color = blend_color(v_color, saturate(0.5 - distance));
-        return;
-    }
     vec2 half_size = v_bounds.zw / 2.0;
     vec2 center = v_bounds.xy + half_size;
     vec2 center_to_point = v_position - center;
 
     float corner_radius = pick_corner_radius(center_to_point, v_corner_radii);
+    bool is_smooth = v_smooth_corners != 0u;
+    if (v_blur_radius == 0.0) {
+        vec2 corner_point = abs(center_to_point) - half_size + corner_radius;
+        float distance = shaped_quad_sdf(corner_point, corner_radius, is_smooth);
+        frag_color = blend_color(v_color, saturate(0.5 - distance));
+        return;
+    }
 
     float low = center_to_point.y - half_size.y;
     float high = center_to_point.y + half_size.y;
@@ -594,7 +619,7 @@ void main() {
     float alpha = 0.0;
     for (int i = 0; i < 4; i += 1) {
         float blur = blur_along_x(center_to_point.x, center_to_point.y - y,
-            v_blur_radius, corner_radius, half_size);
+            v_blur_radius, corner_radius, half_size, is_smooth);
         alpha += blur * gaussian(y, v_blur_radius) * step_size;
         y += step_size;
     }
