@@ -488,7 +488,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-state-dot-spin` — `packages/client/ui-primitives/src/StateDot.module.css:64`
+## [x] `dsh-state-dot-spin` — `packages/client/ui-primitives/src/StateDot.module.css:64`
 
 Used by:
 ```css
@@ -501,7 +501,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-state-dot-dash` — `packages/client/ui-primitives/src/StateDot.module.css:68`
+## [x] `dsh-state-dot-dash` — `packages/client/ui-primitives/src/StateDot.module.css:68`
 
 Used by:
 ```css
