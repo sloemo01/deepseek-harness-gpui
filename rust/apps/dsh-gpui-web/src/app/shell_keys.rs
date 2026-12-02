@@ -104,8 +104,6 @@ impl Hero {
             || self.settings.open
             || self.model_menu.is_some()
             || self.header_menu.is_some()
-            || self.sessions.menu.is_some()
-            || self.sessions.workspace_menu.is_some()
             || self.sessions.view_menu
             || self.sessions.rename.is_some()
             || self.sessions.search.is_some()

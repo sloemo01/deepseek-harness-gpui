@@ -3328,7 +3328,7 @@ pub(super) fn header(
     let open_menu = move |menu: HeaderMenu| {
         let owner = menu_owner.clone();
         move |_: &gpui::ClickEvent, window: &mut gpui::Window, cx: &mut App| {
-            let _ = owner.update(cx, |hero, cx| hero.toggle_header_menu(menu, window, cx));
+            let _ = owner.update(cx, |hero, cx| hero.toggle_header_menu(menu.clone(), window, cx));
         }
     };
     let tab_owner = hero.clone();

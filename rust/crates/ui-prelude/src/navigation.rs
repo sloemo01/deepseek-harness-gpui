@@ -404,7 +404,30 @@ impl Render for NavigationList {
                 }
             };
             let click_id = id.clone();
+            let menu_id = hover_id.clone().filter(|_| !blank_row);
+            let menu_focus = focus.clone();
             element
+                .when_some(menu_id, |element, id| {
+                    element.on_mouse_down(
+                        gpui::MouseButton::Right,
+                        cx.listener(move |_, event: &gpui::MouseDownEvent, window, cx| {
+                            menu_focus.focus(window);
+                            cx.stop_propagation();
+                            cx.emit(match &id {
+                                NavigationId::Session(session) => NavigationEvent::SessionMenu {
+                                    session: session.clone(),
+                                    position: event.position,
+                                },
+                                NavigationId::Workspace(workspace) => {
+                                    NavigationEvent::WorkspaceMenu {
+                                        workspace: workspace.clone(),
+                                        position: event.position,
+                                    }
+                                }
+                            });
+                        }),
+                    )
+                })
                 .when_some(hover_id, |element, id| {
                     element.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                         if *hovered {
@@ -638,7 +661,7 @@ impl NavigationList {
                             cx.stop_propagation();
                             cx.emit(NavigationEvent::SessionMenu {
                                 session: menu_id.clone(),
-                                position: event.position(),
+                                position: event.position() + gpui::point(px(-12.0), px(16.0)),
                             });
                         }),
                     ),
@@ -730,7 +753,7 @@ impl NavigationList {
                         cx.stop_propagation();
                         cx.emit(NavigationEvent::WorkspaceMenu {
                             workspace: menu_id.clone(),
-                            position: event.position(),
+                            position: event.position() + gpui::point(px(-12.0), px(16.0)),
                         });
                     }),
                 ),

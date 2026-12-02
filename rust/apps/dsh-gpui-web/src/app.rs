@@ -181,6 +181,8 @@ struct Hero {
     trajectory: Option<trajectory::Trajectory>,
     header_menu: Option<header_menus::HeaderMenu>,
     header_menu_exit: Option<(header_menus::HeaderMenu, f64, f64)>,
+    header_menu_occurrence: u64,
+    header_menu_ready_at: f64,
     session_panel_pinned: bool,
     session_panel_motion: Option<(f64, f32)>,
     session_panel_overlay_motion: Option<(f64, f32)>,
@@ -393,6 +395,8 @@ impl Hero {
             trajectory: None,
             header_menu: None,
             header_menu_exit: None,
+            header_menu_occurrence: 0,
+            header_menu_ready_at: 0.0,
             session_panel_pinned: true,
             session_panel_motion: None,
             session_panel_overlay_motion: None,
@@ -845,11 +849,9 @@ impl Render for Hero {
             .child(left)
             .child(main)
             .children(right)
-            .children(self.session_menu(cx))
             .children(self.voice_setup_over_page())
             .children(self.rename_dialog(cx))
             .children(self.view_menu(cx))
-            .children(self.workspace_row_menu(cx))
             .children(self.floating_panel(cx))
             .children(self.add_workspace_dialog(cx))
             .children(self.header_popover(window, cx))
