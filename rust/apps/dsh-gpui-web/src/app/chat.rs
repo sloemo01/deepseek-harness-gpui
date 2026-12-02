@@ -960,6 +960,19 @@ pub(super) fn derive_lines(
     (lines, turns)
 }
 
+/// A count with the `en-US` digit grouping.
+fn grouped(count: u64) -> String {
+    let digits = count.to_string();
+    let mut text = String::with_capacity(digits.len() + digits.len() / 3);
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
+}
+
 /// Nesting depth of `step` under the tool calls that dispatched it.
 fn step_depth(step: &Step, steps: &[Step]) -> usize {
     let mut depth = 0;
@@ -2613,7 +2626,10 @@ pub(super) fn render_line(
                 [one] => cx.t_with(
                     "deliverables",
                     "changes.singleTitle",
-                    &[("name", &one.display)],
+                    &[(
+                        "name",
+                        dsh_client_ui_deliverables::units::u167a::wire::basename(&one.path),
+                    )],
                 ),
                 many => cx.t_with(
                     "deliverables",
@@ -2621,31 +2637,35 @@ pub(super) fn render_line(
                     &[("count", &many.len().to_string())],
                 ),
             };
-            let counts = |added: u64, deleted: u64, size: f32| {
-                div()
-                    .flex()
-                    .flex_none()
-                    .gap(px(6.0))
-                    .text_size(px(size))
-                    .child(
-                        div()
-                            .text_color(p.alias_file_diff_added_marker)
-                            .child(cx.t_with(
-                                "deliverables",
-                                "changes.added",
-                                &[("count", &added.to_string())],
-                            )),
-                    )
-                    .child(
-                        div()
-                            .text_color(p.alias_file_diff_deleted_marker)
-                            .child(cx.t_with(
-                                "deliverables",
-                                "changes.deleted",
-                                &[("count", &deleted.to_string())],
-                            )),
-                    )
-            };
+            let code_family = cx.theme().typography.code_family.clone();
+            let counts =
+                |added: u64, deleted: u64, uncounted: Option<&'static str>, size: f32| {
+                    div()
+                        .flex()
+                        .flex_none()
+                        .gap(px(6.0))
+                        .text_size(px(size))
+                        .font_family(code_family.clone())
+                        .text_color(p.alias_label_tertiary)
+                        .map(|row| match uncounted {
+                            Some(key) => row.child(cx.t("deliverables", key)),
+                            None => row
+                                .child(div().text_color(p.alias_state_success_primary).child(
+                                    cx.t_with(
+                                        "deliverables",
+                                        "changes.added",
+                                        &[("count", &grouped(added))],
+                                    ),
+                                ))
+                                .child(div().text_color(p.alias_state_error_primary).child(
+                                    cx.t_with(
+                                        "deliverables",
+                                        "changes.deleted",
+                                        &[("count", &grouped(deleted))],
+                                    ),
+                                )),
+                        })
+                };
             let added: u64 = files.iter().map(|file| file.added).sum();
             let deleted: u64 = files.iter().map(|file| file.deleted).sum();
             let single = files.len() == 1;
@@ -2654,6 +2674,8 @@ pub(super) fn render_line(
                 .map(|file| file.display.to_string())
                 .unwrap_or_default();
             const FOLD: usize = 4;
+            /// The card's 16px radius inside its hairline.
+            const CARD_INNER_RADIUS: f32 = 15.5;
             let foldable = files.len() > FOLD;
             let shown = if foldable && !*unfolded {
                 FOLD
@@ -2723,6 +2745,14 @@ pub(super) fn render_line(
                 )
                 .relative()
                 .cursor_pointer()
+                // Overflow clips to a rectangle, so each edge fill is rounded.
+                .map(|header| {
+                    if single {
+                        header.rounded(px(CARD_INNER_RADIUS))
+                    } else {
+                        header.rounded_t(px(CARD_INNER_RADIUS))
+                    }
+                })
                 .bg(p.alias_card_fill)
                 .hover(move |style| style.bg(p.alias_card_fill_hover))
                 .on_click(open_diff(
@@ -2779,9 +2809,13 @@ pub(super) fn render_line(
                                 .line_height(px(16.0))
                                 .text_size(px(10.0))
                                 .child(
-                                    counts(added, deleted, 10.0)
-                                        .font_family(cx.theme().typography.code_family.clone())
-                                        .group_hover("changes-header", |style| style.invisible()),
+                                    counts(
+                                        added,
+                                        deleted,
+                                        files.first().filter(|_| single).and_then(|f| f.uncounted),
+                                        10.0,
+                                    )
+                                    .group_hover("changes-header", |style| style.invisible()),
                                 )
                                 .child(
                                     div()
@@ -2802,6 +2836,9 @@ pub(super) fn render_line(
                 .children(files.iter().enumerate().take(shown).map(|(ix, file)| {
                     div()
                         .id(SharedString::from(format!("changes-row-{ix}")))
+                        .when(!foldable && ix + 1 == shown, |row| {
+                            row.rounded_b(px(CARD_INNER_RADIUS))
+                        })
                         .when(session.is_some(), |row| {
                             row.anchored_hoverable_tooltip(
                                 hover_diff(ix, file.path.clone()),
@@ -2822,7 +2859,7 @@ pub(super) fn render_line(
                         .text_color(p.alias_label_tertiary)
                         .line_height(px(18.0))
                         .child(truncated(file.display.clone()).text_size(px(12.0)))
-                        .child(counts(file.added, file.deleted, 11.0))
+                        .child(counts(file.added, file.deleted, file.uncounted, 11.0))
                 }));
             let fold = foldable.then(|| {
                 let toggle = key.clone();
@@ -2838,6 +2875,7 @@ pub(super) fn render_line(
                 };
                 div()
                     .id("changes-fold")
+                    .rounded_b(px(CARD_INNER_RADIUS))
                     .flex()
                     .items_center()
                     .gap(px(4.0))

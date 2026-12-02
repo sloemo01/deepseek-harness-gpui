@@ -382,6 +382,8 @@ pub(super) struct ChangedFile {
     pub(super) path: SharedString,
     pub(super) added: u64,
     pub(super) deleted: u64,
+    /// `deliverables` text shown instead of line counts.
+    pub(super) uncounted: Option<&'static str>,
 }
 
 /// Terminal state of a turn that did not complete normally.

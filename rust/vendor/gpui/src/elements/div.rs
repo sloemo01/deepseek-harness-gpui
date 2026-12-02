@@ -46,7 +46,7 @@ use super::ImageCacheProvider;
 
 const DRAG_THRESHOLD: f64 = 2.;
 const TOOLTIP_SHOW_DELAY: Duration = Duration::from_millis(500);
-const HOVERABLE_TOOLTIP_HIDE_DELAY: Duration = Duration::from_millis(500);
+const HOVERABLE_TOOLTIP_HIDE_DELAY: Duration = Duration::from_millis(200);
 
 /// The styling information for a given group.
 pub struct GroupStyle {
@@ -2630,6 +2630,9 @@ impl ElementClickedState {
 }
 
 pub(crate) enum ActiveTooltip {
+    /// An anchored tooltip dismissed by a press on its trigger. It stays away until the pointer
+    /// leaves the trigger.
+    Dismissed,
     /// Currently delaying before showing the tooltip.
     WaitingForShow { _task: Task<()> },
     /// Tooltip is visible, element was hovered or for hoverable tooltips, the tooltip was hovered.
@@ -2650,7 +2653,7 @@ pub(crate) fn clear_active_tooltip(
     window: &mut Window,
 ) {
     match active_tooltip.borrow_mut().take() {
-        None => {}
+        None | Some(ActiveTooltip::Dismissed) => {}
         Some(ActiveTooltip::WaitingForShow { .. }) => {}
         Some(ActiveTooltip::Visible { .. }) => window.refresh(),
         Some(ActiveTooltip::WaitingForHide { .. }) => window.refresh(),
@@ -2663,7 +2666,7 @@ pub(crate) fn clear_active_tooltip_if_not_hoverable(
 ) {
     let should_clear = match active_tooltip.borrow().as_ref() {
         None => false,
-        Some(ActiveTooltip::WaitingForShow { .. }) => false,
+        Some(ActiveTooltip::WaitingForShow { .. } | ActiveTooltip::Dismissed) => false,
         Some(ActiveTooltip::Visible { is_hoverable, .. }) => !is_hoverable,
         Some(ActiveTooltip::WaitingForHide { .. }) => false,
     };
@@ -2679,7 +2682,7 @@ pub(crate) fn set_tooltip_on_window(
 ) -> Option<TooltipId> {
     let tooltip = match active_tooltip.borrow().as_ref() {
         None => return None,
-        Some(ActiveTooltip::WaitingForShow { .. }) => return None,
+        Some(ActiveTooltip::WaitingForShow { .. } | ActiveTooltip::Dismissed) => return None,
         Some(ActiveTooltip::Visible { tooltip, .. }) => tooltip.clone(),
         Some(ActiveTooltip::WaitingForHide { tooltip, .. }) => tooltip.clone(),
     };
@@ -2699,7 +2702,19 @@ pub(crate) fn register_tooltip_mouse_handlers(
         let active_tooltip = active_tooltip.clone();
         let build_tooltip = build_tooltip.clone();
         let check_is_hovered = check_is_hovered.clone();
+        let anchor = anchor.clone();
         move |_: &MouseMoveEvent, phase, window, cx| {
+            // Leaving is noticed while painting, which a still window would otherwise skip.
+            if phase.bubble()
+                && matches!(
+                    active_tooltip.borrow().as_ref(),
+                    Some(ActiveTooltip::Visible { .. })
+                )
+                && !check_is_hovered(window)
+                && !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window))
+            {
+                window.refresh();
+            }
             handle_tooltip_mouse_move(
                 &active_tooltip,
                 &build_tooltip,
@@ -2717,6 +2732,11 @@ pub(crate) fn register_tooltip_mouse_handlers(
         let active_tooltip = active_tooltip.clone();
         move |_: &MouseDownEvent, _phase, window: &mut Window, _cx| {
             if !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
+                if anchor.is_some() && check_is_hovered(window) {
+                    active_tooltip.replace(Some(ActiveTooltip::Dismissed));
+                    window.refresh();
+                    return;
+                }
                 clear_active_tooltip_if_not_hoverable(&active_tooltip, window);
             }
         }
@@ -2773,6 +2793,13 @@ fn handle_tooltip_mouse_move(
         Some(ActiveTooltip::WaitingForShow { .. }) => {
             let is_hovered = check_is_hovered(window);
             if is_hovered {
+                Action::None
+            } else {
+                Action::CancelShow
+            }
+        }
+        Some(ActiveTooltip::Dismissed) => {
+            if check_is_hovered(window) {
                 Action::None
             } else {
                 Action::CancelShow
@@ -2879,7 +2906,9 @@ fn handle_tooltip_check_visible_and_update(
                 Action::None
             }
         }
-        None | Some(ActiveTooltip::WaitingForShow { .. }) => Action::None,
+        None | Some(ActiveTooltip::WaitingForShow { .. } | ActiveTooltip::Dismissed) => {
+            Action::None
+        }
     };
 
     match action {

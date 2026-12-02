@@ -1128,6 +1128,10 @@ impl Hero {
                 added: u64,
                 #[serde(default)]
                 deleted: u64,
+                #[serde(default)]
+                binary: bool,
+                #[serde(default)]
+                oversized: bool,
             }
             #[derive(Deserialize)]
             struct Summary {
@@ -1154,6 +1158,13 @@ impl Hero {
                             .into(),
                             added: file.added,
                             deleted: file.deleted,
+                            uncounted: if file.binary {
+                                Some("changes.binary")
+                            } else if file.oversized {
+                                Some("changes.oversized")
+                            } else {
+                                None
+                            },
                         })
                         .collect(),
                     Ok(None) => Vec::new(),
