@@ -1023,6 +1023,13 @@ smoke: try {
   await page.keyboard.press("Enter");
   assert.match((await exportDownload).suggestedFilename(), /^dsh-session-.*\.zip$/);
   console.log("Composer Export downloads a session ZIP");
+  await page.keyboard.type("/feedback");
+  await waitFor(() => JSON.parse(window.dshGpui.report()).triggerRows === 1);
+  await page.keyboard.press("Enter");
+  await waitFor(() => JSON.parse(window.dshGpui.report()).cards.feedbackOpen === 1);
+  await page.keyboard.press("Escape");
+  await waitFor(() => JSON.parse(window.dshGpui.report()).cards.feedbackOpen === 0);
+  console.log("Composer Feedback opens and dismisses the session dialog");
   // The Trajectory tab follows the session for its ledger and releases the
   // records when the Chat tab returns.
   await page.mouse.click(TRAJECTORY_TAB.x, TRAJECTORY_TAB.y);
