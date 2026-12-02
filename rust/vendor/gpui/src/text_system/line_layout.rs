@@ -183,7 +183,9 @@ impl LineLayout {
             let next_x = glyphs.peek().map_or(self.width, |(_, _, x)| *x);
             let width = next_x - last_boundary_x;
 
-            if width > wrap_width && boundary > last_boundary {
+            // Spaces hang past the edge, as CSS `pre-wrap` hangs them; the next
+            // word decides whether the line breaks.
+            if width > wrap_width && ch != ' ' && boundary > last_boundary {
                 // When used line_clamp, we should limit the number of lines.
                 if let Some(max_lines) = max_lines
                     && boundaries.len() >= max_lines - 1
