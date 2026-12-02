@@ -1668,6 +1668,22 @@ async fn bounded_error_body(response: reqwest::Response) -> String {
     String::from_utf8_lossy(&body).into_owned()
 }
 
+/// Words a failed connection so that it classifies as `TIMEOUT` or `TRANSPORT`.
+/// reqwest names only the stage that failed and keeps the reason in its sources.
+fn transport_message(prefix: &str, error: reqwest::Error) -> String {
+    let kind = if error.is_timeout() {
+        "timed out"
+    } else {
+        "connection error"
+    };
+    let error = error.without_url();
+    let mut cause: &dyn std::error::Error = &error;
+    while let Some(source) = cause.source() {
+        cause = source;
+    }
+    format!("{prefix}: {kind}: {cause}")
+}
+
 fn finish_error_chunk(message: impl Into<String>, code: &str) -> StreamChunk {
     StreamChunk::Finish {
         reason: FinishReason::Error {
@@ -1844,7 +1860,7 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
                 Ok(response) => response,
                 Err(error) => {
                     let aborted = cancellation.as_ref().is_some_and(CancellationToken::is_cancelled);
-                    let message = if aborted { "Request was aborted".into() } else { format!("pi-ai request failed: {error}") };
+                    let message = if aborted { "Request was aborted".into() } else { transport_message("pi-ai request failed", error) };
                     match assembler.finish_error(message, aborted) {
                         Ok(chunks) => for chunk in chunks { yield chunk; },
                         Err(error) => yield finish_error_chunk(error.failure.message, &error.failure.code),
@@ -2024,7 +2040,7 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
                     }
                     Err(error) => {
                         let aborted = cancellation.as_ref().is_some_and(CancellationToken::is_cancelled);
-                        let message = if aborted { "Request was aborted".into() } else { format!("pi-ai stream transport failed: {error}") };
+                        let message = if aborted { "Request was aborted".into() } else { transport_message("pi-ai stream transport failed", error) };
                         match assembler.finish_error(message, aborted) {
                             Ok(chunks) => for chunk in chunks { yield chunk; },
                             Err(inner) => yield finish_error_chunk(inner.failure.message, &inner.failure.code),
@@ -2192,6 +2208,30 @@ mod tests {
                 .as_deref()
                 .is_some_and(|error| error.contains("Received arguments:\nnot json"))
         );
+    }
+
+    #[tokio::test]
+    async fn dropped_and_refused_connections_are_transport_failures() {
+        use super::super::stream::classify_pi_ai_error;
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let _ = socket.read(&mut [0; 1024]);
+            socket
+                .write_all(b"HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n5\r\nhello\r\n")
+                .unwrap();
+        });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let response = client.get(&url).send().await.unwrap();
+        server.join().unwrap();
+        let dropped = transport_message("stream", response.bytes().await.unwrap_err());
+        assert_eq!(classify_pi_ai_error(&dropped), "TRANSPORT", "{dropped}");
+
+        let refused = transport_message("request", client.get(&url).send().await.unwrap_err());
+        assert_eq!(classify_pi_ai_error(&refused), "TRANSPORT", "{refused}");
     }
 
     #[test]
