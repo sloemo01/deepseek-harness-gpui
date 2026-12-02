@@ -6111,6 +6111,7 @@ dependencies = [
  "dsh-session-session-stats",
  "dsh-session-session-turn-outline",
  "dsh-session-working-directory",
+ "dsh-subagent-subagent",
  "dsh-todo-tool-todo",
  "serde",
  "serde_json",

@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use dsh_core::events::EventEnvelope;
-use dsh_core::ids::{SessionId, SessionSeq};
+use dsh_core::ids::{SessionId, SessionLogOffset, SessionSeq};
 use dsh_core_agent::units::u031b::ModelSelectionProjectionState;
 use dsh_core_session::units::u023a::LiveSession;
 use dsh_experimental_timeline::units::u057a::{
@@ -51,6 +51,8 @@ use dsh_session_working_directory::units::u030c::projection::{
     WORKING_DIRECTORY_PROJECTION_KEY, WORKING_DIRECTORY_STATE_VERSION,
     apply_working_directory_event, validate_directory_state,
 };
+use dsh_subagent_subagent::units::u021a::catalog::SubagentCatalogState;
+use dsh_subagent_subagent::units::u021a::projection::{IdentityState, TimingState};
 use dsh_todo_tool_todo::units::u026c::projection as todos_projection;
 use dsh_todo_tool_todo::units::u026c::types::TODOS_PROJECTION_KEY;
 
@@ -82,6 +84,89 @@ fn title_definition() -> ProjectionDefinition {
         }),
         state_version: 1,
     }
+}
+
+/// Adapt one subagent fold, which reads whole envelopes, onto the registry.
+/// `apply` answers `None` when the event leaves the state as it was.
+fn subagent_definition<S>(
+    key: &str,
+    state_version: u64,
+    init: impl Fn(SessionLogOffset) -> S + Send + Sync + 'static,
+    apply: impl Fn(&S, &EventEnvelope) -> Option<S> + Send + Sync + 'static,
+    view: impl Fn(&S) -> Value + Send + Sync + 'static,
+) -> ProjectionDefinition
+where
+    S: serde::Serialize + serde::de::DeserializeOwned + 'static,
+{
+    ProjectionDefinition {
+        key: key.to_owned(),
+        init: Box::new(move |_, inherited| {
+            let inherited = SessionLogOffset::try_from(inherited).unwrap_or_default();
+            serde_json::to_value(init(inherited)).unwrap_or(Value::Null)
+        }),
+        apply: Box::new(move |state, event| {
+            let next = || {
+                let decoded = serde_json::from_value::<S>(state.clone()).ok()?;
+                let envelope = EventEnvelope {
+                    kind: event.kind.clone(),
+                    seq: SessionSeq::try_from(event.seq).ok()?,
+                    time: event.time,
+                    data: event.data.clone(),
+                    ignorable: None,
+                    surface_op: None,
+                    source_event_seqs: None,
+                };
+                serde_json::to_value(apply(&decoded, &envelope)?).ok()
+            };
+            next().unwrap_or_else(|| state.clone())
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(move |state| {
+                serde_json::from_value::<S>(state.clone())
+                    .map(|state| view(&state))
+                    .unwrap_or(Value::Null)
+            }),
+            summary: false,
+        }),
+        state_version,
+    }
+}
+
+/// `subagent`: the mode and label of a descriptor-backed child, else `null`.
+fn subagent_identity_definition() -> ProjectionDefinition {
+    subagent_definition(
+        "subagent",
+        2,
+        |_| IdentityState::default(),
+        |state, event| (event.kind == "subagent/descriptor").then(|| state.apply(event)),
+        |state| serde_json::to_value(state.projection()).unwrap_or(Value::Null),
+    )
+}
+
+/// `subagentTiming`: active-turn duration and the latest completion.
+fn subagent_timing_definition() -> ProjectionDefinition {
+    subagent_definition(
+        "subagentTiming",
+        3,
+        |_| TimingState::default(),
+        |state, event| Some(state.apply(event)),
+        |state| serde_json::to_value(state.projection()).unwrap_or(Value::Null),
+    )
+}
+
+/// `subagentCatalog`: the direct children this session started, in order.
+fn subagent_catalog_definition() -> ProjectionDefinition {
+    subagent_definition(
+        "subagentCatalog",
+        6,
+        SubagentCatalogState::new,
+        |state, event| {
+            (event.kind == "subagent/catalog")
+                .then(|| state.apply(event).ok())
+                .flatten()
+        },
+        |state| serde_json::to_value(state.entries()).unwrap_or(Value::Null),
+    )
 }
 
 /// Convert one committed session-log envelope into the registry's reduced
@@ -240,7 +325,8 @@ impl SessionProjectionRuntime {
     /// (session-turn-outline `u032b`), `sessionStats` (session-stats `u028c`),
     /// `timeline` (timeline `u057a`), token-meter's measurement/usage/pressure/
     /// breakdown units, `sessionListMetadata` (session-query), and
-    /// `modelSelection` (core-agent `u031b`). Returns the registered keys in
+    /// `modelSelection` (core-agent `u031b`), and the subagent `subagent`,
+    /// `subagentTiming` and `subagentCatalog` units (`u021a`). Returns the registered keys in
     /// registration order.
     pub fn register_ready_units(&self) -> Result<Vec<String>, String> {
         let mut keys = Vec::new();
@@ -257,6 +343,9 @@ impl SessionProjectionRuntime {
             session_list_metadata_definition(),
             title_definition(),
             model_selection_definition(),
+            subagent_identity_definition(),
+            subagent_timing_definition(),
+            subagent_catalog_definition(),
         ] {
             keys.push(self.register(definition)?.key);
         }
@@ -936,7 +1025,11 @@ mod tests {
                 "contextPressure",
                 "contextBreakdown",
                 "sessionListMetadata",
+                "title",
                 "modelSelection",
+                "subagent",
+                "subagentTiming",
+                "subagentCatalog",
             ]
         );
 
@@ -1013,7 +1106,8 @@ mod tests {
                 json!({
                     "header": {
                         "config": { "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" }
-                    }
+                    },
+                    "reason": "initial"
                 }),
             ))
             .expect("append request header");
@@ -1351,5 +1445,42 @@ mod tests {
             .registry()
             .snapshot(attached.facade().as_ref(), None);
         assert_eq!(snapshot.values["todos"][0]["content"], json!("via facade"));
+    }
+
+    #[test]
+    fn subagent_units_list_children_and_time_the_child() {
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let session = LiveSession::new(header("018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e6f"), Vec::new())
+            .expect("session");
+        let attached = runtime.attach(&session);
+        for (kind, data) in [
+            (
+                "subagent/descriptor",
+                json!({"version": 3, "mode": "continuable", "provider": "spawn", "label": "Scan"}),
+            ),
+            ("turn/start", json!({ "turn": 1 })),
+            (
+                "subagent/catalog",
+                json!({"version": 3, "childId": "c1", "childCreatedAt": 7, "mode": "continuable",
+                       "label": "Dig", "name": "digger"}),
+            ),
+            (
+                "turn/end",
+                json!({ "turn": 1, "reason": { "kind": "completed" } }),
+            ),
+        ] {
+            session.append(input(kind, data)).expect("append");
+        }
+        let values = runtime
+            .registry()
+            .snapshot(attached.facade().as_ref(), None)
+            .values;
+        assert_eq!(values["subagent"]["label"], "Scan");
+        assert_eq!(values["subagentTiming"]["lastTurnCompleted"], true);
+        assert_eq!(
+            values["subagentCatalog"],
+            json!([{"id": "c1", "createdAt": 7, "mode": "continuable", "label": "Dig", "name": "digger"}])
+        );
     }
 }
