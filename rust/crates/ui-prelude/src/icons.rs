@@ -78,7 +78,8 @@ pub fn icon_asset_path(glyph: &str, weight: IconWeight) -> SharedString {
     format!("icons/{glyph}-{}.svg", weight.as_str()).into()
 }
 
-/// A product icon painted in `currentColor` (the text colour unless overridden).
+/// A product icon painted in the surrounding text colour unless overridden, as
+/// `currentColor` is in the web client.
 #[derive(IntoElement)]
 pub struct Icon {
     glyph: &'static str,
@@ -116,7 +117,7 @@ impl Icon {
 }
 
 impl RenderOnce for Icon {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
         let art = artwork(self.glyph);
         let height = self.size.or(art.map(|a| a.size as f32)).unwrap_or(16.0);
         let (w, h) = art.map_or((height, height), |a| a.box_size(height));
@@ -125,10 +126,7 @@ impl RenderOnce for Icon {
             .flex_none()
             .w(px(w))
             .h(px(h))
-            .text_color(
-                self.color
-                    .unwrap_or_else(|| cx.theme().palette.alias_label_secondary.into()),
-            )
+            .text_color(self.color.unwrap_or_else(|| window.text_style().color))
     }
 }
 
