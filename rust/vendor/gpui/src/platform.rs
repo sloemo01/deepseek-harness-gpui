@@ -100,6 +100,15 @@ pub(crate) fn current_platform(_headless: bool) -> Rc<dyn Platform> {
     Rc::new(WebPlatform::new())
 }
 
+/// Whether the app runs on macOS, where Command is the shortcut modifier. A
+/// browser build learns this from the browser rather than from its target.
+pub fn is_macos() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    return web::is_mac();
+    #[cfg(not(target_arch = "wasm32"))]
+    return cfg!(target_os = "macos");
+}
+
 #[cfg(target_os = "macos")]
 pub(crate) fn current_platform(headless: bool) -> Rc<dyn Platform> {
     Rc::new(MacPlatform::new(headless))

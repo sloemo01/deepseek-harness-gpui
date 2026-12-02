@@ -47,6 +47,13 @@ pub(crate) fn set_current_canvas(canvas: Option<web_sys::HtmlCanvasElement>) {
     CURRENT_CANVAS.set(canvas);
 }
 
+/// Whether the browser runs on macOS, where Command is the shortcut modifier.
+pub(crate) fn is_mac() -> bool {
+    web_sys::window()
+        .and_then(|window| window.navigator().user_agent().ok())
+        .is_some_and(|agent| agent.contains("Macintosh"))
+}
+
 pub(crate) fn dark_mode_query() -> Option<web_sys::MediaQueryList> {
     web_sys::window()?
         .match_media("(prefers-color-scheme: dark)")

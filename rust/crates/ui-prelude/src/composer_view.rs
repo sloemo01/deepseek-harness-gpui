@@ -144,7 +144,7 @@ impl ComposerInput {
             if self.draft.is_composing() {
                 return;
             }
-            let mac = cfg!(target_os = "macos");
+            let mac = gpui::is_macos();
             let shortcut = if mac {
                 mods.platform && !mods.control
             } else {

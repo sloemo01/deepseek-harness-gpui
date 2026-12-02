@@ -637,7 +637,14 @@ impl WebWindowInner {
             return;
         };
         let modifiers = keystroke.modifiers;
-        if keystroke.key == "v" && (modifiers.platform || modifiers.control) && !modifiers.alt {
+        // Control+V pastes only where Control is the platform's own modifier; on
+        // macOS it types a control character and no `paste` event follows.
+        let pastes = if web_platform::is_mac() {
+            modifiers.platform
+        } else {
+            modifiers.control
+        };
+        if keystroke.key == "v" && pastes && !modifiers.alt {
             // Leave the default action so the browser fires `paste` with the
             // clipboard contents; the keystroke is dispatched from there.
             self.state.borrow_mut().pending_paste = Some(keystroke);

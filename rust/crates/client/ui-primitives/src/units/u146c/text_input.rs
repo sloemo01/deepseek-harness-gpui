@@ -132,7 +132,7 @@ impl TextInput {
         }
         let key = event.keystroke.key.as_str();
         let mods = event.keystroke.modifiers;
-        let mac = cfg!(target_os = "macos");
+        let mac = gpui::is_macos();
         let shortcut = if mac {
             mods.platform && !mods.control
         } else {
@@ -495,6 +495,7 @@ impl Render for TextInput {
             .flex_1()
             .min_w(px(0.))
             .h(px(22.))
+            .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .child(TextInputElement(cx.entity()))
     }

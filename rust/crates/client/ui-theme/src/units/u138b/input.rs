@@ -137,7 +137,7 @@ impl FamilyFieldInput {
         }
         let key = event.keystroke.key.as_str();
         let mods = event.keystroke.modifiers;
-        let mac = cfg!(target_os = "macos");
+        let mac = gpui::is_macos();
         let shortcut = if mac {
             mods.platform && !mods.control
         } else {
