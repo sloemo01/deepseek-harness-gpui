@@ -810,7 +810,9 @@ Keyframes:
 @keyframes terminal-cursor-blink { 0% { background-color: var(--terminal-cursor); color: var(--terminal-cursor-accent); } 50% { background-color: var(--terminal-cursor-cell-background); color: var(--terminal-cursor-cell-foreground); } }
 ```
 
-## [ ] `wide-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:160`
+## [x] `wide-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:160`
+
+Paired sidebar enter captures: `phase8-fresh-320bHE/{light,dark}/sidebar-wide-in-mid-paired.png`; reduced motion: `phase8-fresh-OfagTz/light/sidebar-wide-in-reduced-paired.png`.
 
 Used by:
 ```css
@@ -823,7 +825,9 @@ Keyframes:
 }
 ```
 
-## [ ] `rail-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:185`
+## [x] `rail-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:185`
+
+Paired rail captures: `phase8-fresh-320bHE/{light,dark}/sidebar-rail-in-mid-paired.png`; reduced motion: `phase8-fresh-OfagTz/light/sidebar-rail-in-reduced-paired.png`.
 
 Used by:
 ```css
@@ -839,7 +843,9 @@ Keyframes:
 }
 ```
 
-## [ ] `rail-fade-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:192`
+## [x] `rail-fade-in` — `packages/client/ui-sidebar/src/client/SidebarRoot.module.css:192`
+
+The same paired rail captures cover the footer fading in without a horizontal offset.
 
 Used by:
 ```css
