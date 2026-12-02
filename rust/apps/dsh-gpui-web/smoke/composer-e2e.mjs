@@ -997,6 +997,11 @@ smoke: try {
   await page.keyboard.type("/");
   await waitFor(() => JSON.parse(window.dshGpui.report()).triggerRows >= 8);
   const menuSample = await report();
+  assert.equal(menuSample.triggerMenuBounds[2], 712, "menu surface matches the composer width");
+  assert.ok(menuSample.triggerMenuBounds[3] <= 400, "menu surface respects its height cap");
+  await waitFor(() => JSON.parse(window.dshGpui.report()).gpuBackdropTargetBytes > 0);
+  assert.ok((await report()).gpuBackdropTargetBytes <= 8 * 1024 * 1024,
+    "menu backdrop intermediate textures stay within their GPU memory budget");
   await page.keyboard.type("comp");
   await waitFor(() => JSON.parse(window.dshGpui.report()).triggerRows === 1);
   await page.keyboard.press("Escape");
@@ -1012,6 +1017,12 @@ smoke: try {
     const { triggerRows, draftBytes } = JSON.parse(window.dshGpui.report());
     return triggerRows === 0 && draftBytes === 0;
   });
+  await page.keyboard.type("/export");
+  await waitFor(() => JSON.parse(window.dshGpui.report()).triggerRows === 1);
+  const exportDownload = page.waitForEvent("download");
+  await page.keyboard.press("Enter");
+  assert.match((await exportDownload).suggestedFilename(), /^dsh-session-.*\.zip$/);
+  console.log("Composer Export downloads a session ZIP");
   // The Trajectory tab follows the session for its ledger and releases the
   // records when the Chat tab returns.
   await page.mouse.click(TRAJECTORY_TAB.x, TRAJECTORY_TAB.y);
