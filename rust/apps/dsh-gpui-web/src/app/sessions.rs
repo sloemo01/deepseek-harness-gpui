@@ -138,6 +138,7 @@ impl Sessions {
         let list = cx.new(|cx| {
             let mut list = NavigationList::new(NavigationMode::Tree, Vec::new(), cx);
             list.set_spinner_clock(spinner_clock);
+            list.set_reduced_motion(super::motion::reduced);
             list.set_row_actions(
                 Some(dsh_ui_prelude::navigation::RowActionLabels {
                     menu: cx.t(ns::COMMON, "more"),

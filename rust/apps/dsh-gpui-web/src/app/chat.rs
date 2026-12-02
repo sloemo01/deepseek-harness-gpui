@@ -24,7 +24,7 @@ use dsh_client_ui_goal::units::u141a::{GoalCommandInputGeometry, goal_command_in
 use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, FileTypeKind};
 use dsh_ui_prelude::{
     ActiveTheme, Catalog, Locale, Localize,
-    components::truncated,
+    components::{tooltip_entrance, truncated},
     icons::icon,
     metrics::{conversation as conv, radius},
 };
@@ -2986,14 +2986,15 @@ struct CompactTooltip(SharedString);
 impl gpui::Render for CompactTooltip {
     fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
-        div()
+        let bubble = div()
             .rounded(px(radius::SM))
             .px(px(8.0))
             .py(px(4.0))
             .text_size(px(12.0))
             .bg(p.alias_tooltip_bg)
             .text_color(p.alias_tooltip_label)
-            .child(self.0.clone())
+            .child(self.0.clone());
+        tooltip_entrance(bubble, super::motion::reduced())
     }
 }
 
