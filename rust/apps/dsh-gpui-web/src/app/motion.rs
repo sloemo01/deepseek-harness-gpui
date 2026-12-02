@@ -5,10 +5,10 @@
 
 use std::time::Duration;
 
+use dsh_client_ui_core::layout::metrics::motion::cubic_bezier;
+use dsh_client_ui_primitives::units::u131a::MENU_TRANSITION_MS;
 use gpui::{Animation, AnimationExt, AnyElement, ElementId, IntoElement, Styled};
 
-/// `MENU_TRANSITION_MS.enter`: menus fade in over 40 ms, ease-out.
-const MENU_ENTER: Duration = Duration::from_millis(40);
 /// `--ds-transition-duration` with `--ds-ease-in-out`: dialogs fade in.
 const MODAL_ENTER: Duration = Duration::from_millis(200);
 /// `dsh-toast-in`: 160 ms ease-out, sliding 6 px down.
@@ -16,7 +16,11 @@ const TOAST_ENTER: Duration = Duration::from_millis(160);
 pub(super) const TOAST_FADE_MS: u64 = 1_000;
 
 fn ease_out(t: f32) -> f32 {
-    1.0 - (1.0 - t).powi(3)
+    cubic_bezier((0.0, 0.0, 0.58, 1.0), t)
+}
+
+pub(super) fn menu_exit_opacity(t: f32) -> f32 {
+    1.0 - cubic_bezier((0.42, 0.0, 1.0, 1.0), t)
 }
 
 fn ease_in_out(t: f32) -> f32 {
@@ -45,7 +49,7 @@ pub(super) fn menu_enter<E: IntoElement + Styled + 'static>(
     element
         .with_animation(
             id,
-            Animation::new(MENU_ENTER).with_easing(ease_out),
+            Animation::new(Duration::from_millis(MENU_TRANSITION_MS.enter)).with_easing(ease_out),
             |el, t| el.opacity(t),
         )
         .into_any_element()
@@ -84,18 +88,11 @@ pub(super) fn toast_motion<E: IntoElement + Styled + 'static>(
             Animation::new(Duration::from_millis(total_ms)),
             move |el, t| {
                 let now = t * total_ms as f32;
-                let entered = if reduced {
-                    1.0
-                } else {
-                    dsh_client_ui_core::layout::metrics::motion::cubic_bezier(
-                        (0.0, 0.0, 0.58, 1.0),
-                        now / enter,
-                    )
-                };
+                let entered = if reduced { 1.0 } else { ease_out(now / enter) };
                 let fade = if now <= fade_from {
                     1.0
                 } else {
-                    1.0 - dsh_client_ui_core::layout::metrics::motion::cubic_bezier(
+                    1.0 - cubic_bezier(
                         (0.25, 0.1, 0.25, 1.0),
                         (now - fade_from) / TOAST_FADE_MS as f32,
                     )
