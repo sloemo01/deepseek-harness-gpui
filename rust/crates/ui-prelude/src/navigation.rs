@@ -19,9 +19,12 @@ use crate::components::{marquee_label, scroll_area_rows, tooltip_entrance, trunc
 use crate::hint::{Side, hint};
 use crate::icons::{IconWeight, icon_asset_path};
 use crate::metrics::{radius, sidebar};
+use crate::scrollbar::Scrollbar;
 use crate::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
 
 const ROW_GAP: f32 = 2.0;
+/// Gap between the tree's scrollbar and the sidebar edge.
+const SCROLLBAR_INSET: f32 = 2.0;
 pub(crate) const WORKSPACE_CHOICE_HEIGHT: f32 = 34.0;
 pub(crate) const VISIBLE_WORKSPACE_CHOICES: usize = 6;
 const TREE_INDENT: f32 = 0.0;
@@ -218,6 +221,7 @@ pub struct NavigationList {
     mode: NavigationMode,
     handles: HashMap<NavigationId, FocusHandle>,
     scroll: ScrollHandle,
+    scrollbar: Scrollbar,
     row_actions: Option<RowActionLabels>,
     /// Row under the pointer; only it renders hover actions.
     hovered: Option<NavigationId>,
@@ -241,6 +245,7 @@ impl NavigationList {
             mode,
             handles: HashMap::new(),
             scroll: ScrollHandle::new(),
+            scrollbar: Scrollbar::default(),
             row_actions: None,
             hovered: None,
             marquee_hover: None,
@@ -572,12 +577,41 @@ impl Render for NavigationList {
                 .with_priority(1),
             )
         });
-        let area =
-            scroll_area_rows(scroller, &self.scroll, Elevation::L2, cx).children(card_overlay);
         match self.mode {
-            NavigationMode::Tree => area,
+            // `.listArea`: the bar sits in the sidebar's inline padding, 2px
+            // from its edge, so it never covers a row.
+            NavigationMode::Tree => {
+                let theme = cx.theme();
+                let bar = self
+                    .scrollbar
+                    .in_left_column(
+                        &self.scroll,
+                        theme.scrollbar_thumb(Elevation::L2, false),
+                        theme.scrollbar_thumb(Elevation::L2, true),
+                        px(SCROLLBAR_INSET),
+                    )
+                    .right(px(SCROLLBAR_INSET - sidebar::INLINE_PADDING));
+                div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .child(
+                        scroller
+                            .flex()
+                            .flex_col()
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.scroll),
+                    )
+                    .child(bar)
+                    .children(card_overlay)
+            }
             NavigationMode::WorkspacePicker => {
-                area.flex_auto()
+                scroll_area_rows(scroller, &self.scroll, Elevation::L2, cx)
+                    .children(card_overlay)
+                    .flex_auto()
                     .h(px(self.rows.len().min(VISIBLE_WORKSPACE_CHOICES) as f32
                         * WORKSPACE_CHOICE_HEIGHT))
             }

@@ -27,6 +27,7 @@ pub mod metrics;
 pub mod navigation;
 pub mod panel;
 pub mod scroll;
+pub mod scrollbar;
 pub mod theme;
 pub mod window;
 pub mod workspace_layout;
