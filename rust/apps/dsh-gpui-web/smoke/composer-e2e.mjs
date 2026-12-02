@@ -393,6 +393,23 @@ smoke: try {
     await shot("default-workspace");
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ defaultWorkspace: true, ...await report() }));
+  } else if (args["permission-picker"] === "true") {
+    const catalog = page.waitForResponse(r => new URL(r.url()).pathname === "/api/permissionPresets/catalog");
+    await page.mouse.click(504, 484);
+    const { result } = await (await catalog).json();
+    assert.ok(result.ok, JSON.stringify(result.error));
+    assert.ok(result.value.options.some(option => option.value === "read-only"));
+    await settle();
+    const command = page.waitForResponse(r => new URL(r.url()).pathname === "/api/commands/execute");
+    await page.mouse.click(510, 376);
+    const response = await command;
+    assert.equal(response.request().postDataJSON().payload.args.line, "/permission read-only");
+    assert.equal((await response.json()).result.value.result.kind, "success");
+    await settle();
+    assert.equal((await report()).cards.commandRows, 0);
+    assert.deepEqual(errors, []);
+    await shot("permission-selected");
+    console.log("PASS workspace access picker dispatches /permission read-only without a chat card");
   } else if (nativeGoal) {
     await page.mouse.click(COMPOSER.x, COMPOSER.y);
     await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);

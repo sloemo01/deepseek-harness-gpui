@@ -48,6 +48,7 @@ mod more_menu;
 mod motion;
 mod pages;
 mod panels;
+mod permission;
 mod plugins_page;
 mod plugin_document;
 mod presented;
@@ -168,6 +169,7 @@ struct Hero {
     dock: dock::Dock,
     feedback: Option<feedback::FeedbackDialog>,
     trigger: trigger::Trigger,
+    permission: permission::Picker,
     directory: Entity<dsh_client_ui_directory_picker_browse::units::u145b::DirectoryDialog>,
     adding_workspace: bool,
     workspace_search: Entity<dsh_client_ui_primitives::units::u146c::TextInput>,
@@ -379,6 +381,7 @@ impl Hero {
             dock: dock::Dock::default(),
             feedback: None,
             trigger: trigger::Trigger::new(cx),
+            permission: permission::Picker::default(),
             directory,
             adding_workspace: false,
             workspace_search,
@@ -856,6 +859,9 @@ impl Render for Hero {
                     ))
                     .with_priority(2),
                 )
+            })
+            .when_some(self.permission_confirmation(cx), |root, confirmation| {
+                root.child(gpui::deferred(div().absolute().inset_0().child(confirmation)).with_priority(3))
             })
             .child(
                 gpui::deferred(
