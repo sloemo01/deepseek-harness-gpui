@@ -393,6 +393,35 @@ smoke: try {
     await shot("default-workspace");
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ defaultWorkspace: true, ...await report() }));
+  } else if (args["file-picker"] === "true") {
+    await page.mouse.click(COMPOSER.x, COMPOSER.y);
+    await page.keyboard.type("/file");
+    await waitFor(() => JSON.parse(window.dshGpui.report()).triggerRows === 1);
+    const chooser = page.waitForEvent("filechooser");
+    await page.keyboard.press("Enter");
+    const picker = await chooser;
+    assert.equal(picker.isMultiple(), true);
+    const files = ["first.txt", "second & notes.txt"];
+    const uploads = files.map((name) => page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/session/uploadFileBinary" && url.searchParams.get("name") === name;
+    }));
+    await picker.setFiles(files.map((name) => ({
+      name, mimeType: "text/plain", buffer: Buffer.from(`Attachment: ${name}`),
+    })));
+    const receipts = await Promise.all(uploads.map(async (pending) => {
+      const body = await (await pending).json();
+      assert.equal(body.ok, true, JSON.stringify(body.error));
+      return body.value.receiptId;
+    }));
+    await settle();
+    const prompt = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/session/prompt");
+    await page.keyboard.press("Enter");
+    assert.deepEqual((await prompt).postDataJSON().payload.args.request.content,
+      receipts.map((receiptId) => ({ type: "file", receiptId })));
+    assert.deepEqual(errors, []);
+    await shot("file-picked");
+    console.log("PASS browser multi-file chooser uploads and submits both attachment receipts");
   } else if (args["permission-picker"] === "true") {
     const catalog = page.waitForResponse(r => new URL(r.url()).pathname === "/api/permissionPresets/catalog");
     await page.mouse.click(504, 484);

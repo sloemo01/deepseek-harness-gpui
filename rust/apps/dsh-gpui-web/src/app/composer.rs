@@ -17,6 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::activity::Activity;
+use super::attachments::{self, Attachment, Upload};
 use super::chat::{self, ChatLine, ComposerStat, ProjectionValues};
 use super::{Hero, column_width};
 use crate::transport::{self, Mux};
@@ -39,6 +40,8 @@ struct AcceptedPrompt {
 
 pub(super) struct Turn {
     pub(super) draft: String,
+    pub(super) attachments: Vec<Attachment>,
+    pub(super) submitting_files: bool,
     pub(super) error: Option<SharedString>,
     pub(super) draft_revision: u64,
     submission_generation: u64,
@@ -83,6 +86,8 @@ impl Turn {
         crate::diagnostics::set_transcript_scroll(list.clone());
         Self {
             draft: String::new(),
+            attachments: Vec::new(),
+            submitting_files: false,
             error: None,
             draft_revision: 0,
             submission_generation: 0,
@@ -120,7 +125,18 @@ impl Turn {
     /// A prompt request is in flight; a running turn alone still accepts
     /// queued or steered input.
     pub(super) fn busy(&self) -> bool {
-        self.queued.is_some() || self.sending
+        self.queued.is_some() || self.sending || self.submitting_files
+    }
+
+    fn uploads_pending(&self) -> bool {
+        self.attachments.iter().any(|row| !matches!(row.state, Upload::Ready(_)))
+    }
+
+    pub(super) fn submitted_attachments(&self) -> Vec<Value> {
+        self.attachments.iter().filter_map(|row| match &row.state {
+            Upload::Ready(receipt) => Some(json!({"type": "file", "receiptId": receipt})),
+            _ => None,
+        }).collect()
     }
 
     pub(super) fn has_rows(&self) -> bool {
@@ -298,6 +314,8 @@ impl Hero {
             ));
         }
         props.facts.submission_pending = self.turn.busy();
+        props.facts.attachment_count = self.turn.attachments.len();
+        props.facts.uploads_pending = self.turn.uploads_pending();
         props.facts.plan_active = self
             .turn
             .projections
@@ -345,6 +363,7 @@ impl Hero {
         let catalog = self.model_catalog.clone();
         let model_open = self.model_menu;
         let hero = cx.weak_entity();
+        let attachment_rows = self.turn.attachments.clone();
         // Card inner row: the card shrinks inside the column's side insets.
         let column = column_width(window);
         let card = cm::card_max_width(column).min(
@@ -373,12 +392,18 @@ impl Hero {
             use dsh_client_ui_conversation::units::u119c::InputBarSlot;
             let values = projections.borrow();
             match slot {
-                InputBarSlot::Permission => {
-                    chat::permission_chip(
-                        &values, compact, default_permission.as_deref(),
-                        &permission, locked, hero.clone(), cx,
-                    )
+                InputBarSlot::Attachments => {
+                    attachments::render(&attachment_rows, locked, hero.clone(), cx)
                 }
+                InputBarSlot::Permission => chat::permission_chip(
+                    &values,
+                    compact,
+                    default_permission.as_deref(),
+                    &permission,
+                    locked,
+                    hero.clone(),
+                    cx,
+                ),
                 InputBarSlot::Plan => {
                     super::dock::plan_chip(&values, locked, plan_seat, plan_owner.clone(), cx)
                 }
@@ -427,7 +452,9 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.turn.busy() || draft.trim().is_empty() {
+        if self.turn.busy() || self.turn.uploads_pending()
+            || (draft.trim().is_empty() && self.turn.attachments.is_empty())
+        {
             return;
         }
         self.submit_text(draft, steer, window, cx);
@@ -446,9 +473,9 @@ impl Hero {
 
     fn submit_text(&mut self, draft: &str, steer: bool, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(session) = self.turn.session.clone()
-            && let Some(line) = self.command_line(draft)
+            && let Some((line, accepts_files)) = self.command_line(draft)
         {
-            self.execute_command(session, line, window, cx);
+            self.submit_command(session, line, accepts_files, window, cx);
             self.sync_composer(window, cx);
             return;
         }
@@ -476,6 +503,84 @@ impl Hero {
         self.ensure_composer_session(window, cx);
     }
 
+    pub(super) fn choose_composer_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.turn.busy() || self.turn.attachments.len() >= attachments::MAX_FILES {
+            return;
+        }
+        let picker = match attachments::pick_files() {
+            Ok(picker) => picker,
+            Err(error) => {
+                log::warn!("file chooser: {error}");
+                return;
+            }
+        };
+        let generation = self.turn.follow_generation;
+        cx.spawn_in(window, async move |owner, cx| {
+            let files = picker.await;
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                if files.is_empty() || hero.turn.follow_generation != generation || hero.turn.busy() {
+                    return;
+                }
+                let remaining = attachments::MAX_FILES - hero.turn.attachments.len();
+                hero.turn.attachments.extend(files.into_iter().take(remaining).map(|file| {
+                    Attachment { id: uuid::Uuid::new_v4(), file, state: Upload::Queued }
+                }));
+                hero.start_uploads(window, cx);
+                hero.sync_composer(window, cx);
+            });
+        }).detach();
+    }
+
+    pub(super) fn change_attachment(
+        &mut self, id: uuid::Uuid, retry: bool, window: &mut Window, cx: &mut Context<Self>,
+    ) {
+        if self.turn.busy() {
+            return;
+        }
+        if retry {
+            if let Some(row) = self.turn.attachments.iter_mut().find(|row| row.id == id)
+                && matches!(row.state, Upload::Failed)
+            {
+                row.state = Upload::Queued;
+            }
+            self.start_uploads(window, cx);
+        } else {
+            self.turn.attachments.retain(|row| row.id != id);
+        }
+        self.sync_composer(window, cx);
+    }
+
+    fn start_uploads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.turn.session.clone() else {
+            self.ensure_composer_session(window, cx);
+            return;
+        };
+        for row in &mut self.turn.attachments {
+            if !matches!(row.state, Upload::Queued) {
+                continue;
+            }
+            row.state = Upload::Uploading;
+            let Attachment { id, file, .. } = row.clone();
+            let session = session.clone();
+            cx.spawn_in(window, async move |owner, cx| {
+                let result = attachments::upload(&session, &file).await;
+                let _ = owner.update_in(cx, |hero, window, cx| {
+                    let Some(row) = hero.turn.attachments.iter_mut().find(|row| row.id == id) else {
+                        return;
+                    };
+                    row.state = match result {
+                        Ok(receipt) => Upload::Ready(receipt),
+                        Err(error) => {
+                            log::warn!("file upload: {error}");
+                            Upload::Failed
+                        }
+                    };
+                    hero.sync_composer(window, cx);
+                });
+            }).detach();
+        }
+    }
+
     pub(super) fn ensure_composer_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.turn.creating || self.turn.session.is_some() {
             return;
@@ -501,10 +606,18 @@ impl Hero {
                 match result {
                     Ok(session) => {
                         this.turn.session = Some(session.session_id.clone());
+                        this.start_uploads(window, cx);
                         this.follow_session(session.session_id, window, cx);
                         this.refresh_sessions(window, cx);
                     }
-                    Err(error) => this.turn_failed(error, window, cx),
+                    Err(error) => {
+                        for row in &mut this.turn.attachments {
+                            if matches!(row.state, Upload::Queued) {
+                                row.state = Upload::Failed;
+                            }
+                        }
+                        this.turn_failed(error, window, cx);
+                    }
                 }
             });
         })
@@ -674,8 +787,8 @@ impl Hero {
                     }
                     hero.turn.sending = false;
                     match command {
-                        Ok(Some(line)) => {
-                            hero.execute_command(session_id, line, window, cx);
+                        Ok(Some((line, accepts_files))) => {
+                            hero.submit_command(session_id, line, accepts_files, window, cx);
                             hero.sync_composer(window, cx);
                         }
                         Ok(None) => hero.send_prompt_text(session_id, text, window, cx),
@@ -684,8 +797,8 @@ impl Hero {
                 });
             })
             .detach();
-        } else if let Some(line) = self.command_line(&text) {
-            self.execute_command(session_id, line, window, cx);
+        } else if let Some((line, accepts_files)) = self.command_line(&text) {
+            self.submit_command(session_id, line, accepts_files, window, cx);
             self.sync_composer(window, cx);
         } else {
             self.send_prompt_text(session_id, text, window, cx);
@@ -707,10 +820,15 @@ impl Hero {
             "requestId": uuid::Uuid::new_v4().to_string(),
             "sessionId": session_id,
             "mode": if std::mem::take(&mut self.turn.steer) { "steer" } else { "queue" },
-            "content": if text.is_empty() { json!([]) } else { json!([{ "type": "text", "text": text }]) },
+            "content": content,
         });
         cx.spawn_in(window, async move |this, cx| {
             let result =
+        let mut content = Vec::new();
+        if !text.is_empty() {
+            content.push(json!({"type": "text", "text": text}));
+        }
+        content.extend(self.turn.submitted_attachments());
                 transport::unary::<AcceptedPrompt>("session/prompt", json!({ "request": request }))
                     .await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -731,6 +849,7 @@ impl Hero {
                 }
             });
         })
+                        this.turn.attachments.clear();
         .detach();
     }
 

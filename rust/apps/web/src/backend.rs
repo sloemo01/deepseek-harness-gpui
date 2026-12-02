@@ -3112,6 +3112,7 @@ pub struct BrowserBackend {
     profile_llm: Option<Arc<LlmRuntime>>,
     default_model: AgentModelSelection,
     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
+    file_uploads: Arc<dyn dsh_client_file_upload::units::u167a::FileUploadIntake>,
     model_registry: Arc<dyn LlmRegistryFacade>,
     session_event_objects: SyncMutex<HashMap<String, (u64, CoreSessionStatusConnector)>>,
     reading: SessionStatusService,
@@ -3738,6 +3739,7 @@ impl BrowserBackend {
             profile_llm,
             default_model,
             default_model_service,
+            file_uploads: shared.uploads,
             model_registry,
             session_event_objects: SyncMutex::new(HashMap::new()),
             reading: SessionStatusService::new(),
@@ -4284,6 +4286,10 @@ impl BrowserBackend {
             &declared,
         )?;
         Ok(path)
+    }
+
+    pub fn file_uploads(&self) -> Arc<dyn dsh_client_file_upload::units::u167a::FileUploadIntake> {
+        self.file_uploads.clone()
     }
 
     pub fn remote_connection_state(&self) -> crate::remote_connection::RemoteConnectionState {

@@ -740,7 +740,11 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         match name {
-            "file" => return self.replace_draft(span, "@", window, cx),
+            "file" => {
+                self.replace_draft(span, "", window, cx);
+                self.choose_composer_files(window, cx);
+                return;
+            }
             "model" => {
                 self.replace_draft(span, "", window, cx);
                 self.set_model_menu(Some(super::chat::ModelMenuPane::Root), window, cx);
@@ -780,7 +784,7 @@ impl Hero {
             }
             Some(MenuDecision::DetachedExecute { line }) => {
                 self.replace_draft(span, "", window, cx);
-                self.execute_command(session, line, window, cx);
+                self.execute_command(session, line, Vec::new(), window, cx);
             }
             Some(MenuDecision::Invoke { .. }) | None => {}
         }
@@ -846,16 +850,17 @@ impl Hero {
     }
 
     /// The command line a submitted draft runs, when it names a Host command.
-    pub(super) fn command_line(&self, draft: &str) -> Option<String> {
+    pub(super) fn command_line(&self, draft: &str) -> Option<(String, bool)> {
         let draft = draft.trim_start();
         if let Some((claim, prefix)) = &self.trigger.claim
             && let Some(rest) = draft.strip_prefix(claim.token.trim_end())
         {
-            return Some(
+            return Some((
                 format!("{}{}", prefix.trim_end(), rest)
                     .trim_end()
                     .to_owned(),
-            );
+                claim.attachments,
+            ));
         }
         let name = slash_name(draft)?;
         if self.trigger.catalog_session != self.turn.session {
@@ -864,46 +869,75 @@ impl Hero {
         self.trigger
             .commands
             .iter()
-            .any(|command| command.name == name)
-            .then(|| draft.trim_end().to_owned())
+            .find(|command| command.name == name)
+            .map(|command| (draft.trim_end().to_owned(), command.input.as_ref().is_some_and(|input| input.attachments)))
     }
 
     pub(super) async fn resolve_uncached_command(
         session: &str,
         text: &str,
-    ) -> Result<Option<String>, String> {
+    ) -> Result<Option<(String, bool)>, String> {
         let Some(name) = slash_name(text) else {
             return Ok(None);
         };
         Ok(fetch_commands(session)
             .await?
             .into_iter()
-            .any(|command| command.name == name)
-            .then(|| text.trim().to_owned()))
+            .find(|command| command.name == name)
+            .map(|command| (text.trim().to_owned(), command.input.is_some_and(|input| input.attachments))))
     }
 
     pub(super) fn needs_command_catalog(&self, session: &str, text: &str) -> bool {
         self.trigger.catalog_session.as_deref() != Some(session) && slash_name(text).is_some()
     }
 
-    pub(super) fn execute_command(
+    pub(super) fn submit_command(
+        &mut self, session: String, line: String, accepts_files: bool, window: &Window, cx: &mut Context<Self>,
+    ) {
+        let attachments = self.turn.submitted_attachments();
+        if !attachments.is_empty() && !accepts_files {
+            let name = slash_name(&line).unwrap_or_default();
+            let message = cx.t_with("command", "notice.attachmentsUnsupported", &[("command", name)]);
+            self.trigger.toast_seq += 1;
+            self.trigger.toast = Some((message, self.trigger.toast_seq));
+            return;
+        }
+        self.execute_command(session, line, attachments, window, cx);
+    }
+
+    fn execute_command(
         &mut self,
         session: String,
         line: String,
-        window: &mut Window,
+        attachments: Vec<serde_json::Value>,
+        window: &Window,
         cx: &mut Context<Self>,
     ) {
-        self.trigger.claim = None;
-        self.turn.draft.clear();
-        self.turn.draft_revision += 1;
+        let submitted_files = !attachments.is_empty();
+        if submitted_files {
+            self.turn.submitting_files = true;
+        } else {
+            self.trigger.claim = None;
+            self.turn.draft.clear();
+            self.turn.draft_revision += 1;
+        }
         cx.spawn_in(window, async move |owner, cx| {
             let result = transport::unary::<serde_json::Value>(
                 "commands/execute",
-                json!({ "agentId": session, "line": line, "submittedAttachments": [] }),
+                json!({ "agentId": session, "line": line, "submittedAttachments": attachments }),
             )
             .await;
             let _ = owner.update_in(cx, |hero, window, cx| {
+                if hero.turn.session.as_deref() != Some(session.as_str()) {
+                    return;
+                }
+                if submitted_files {
+                    hero.turn.submitting_files = false;
+                }
                 let failure = match result {
+                    Ok(value) if submitted_files && (value.is_null() || value.pointer("/result/kind").and_then(serde_json::Value::as_str) == Some("error")) => {
+                        Some(value.pointer("/result/text").and_then(serde_json::Value::as_str).unwrap_or(&line).to_owned())
+                    }
                     Ok(value) if value.get("isError").and_then(|v| v.as_bool()) == Some(true) => {
                         value
                             .get("text")
@@ -917,6 +951,11 @@ impl Hero {
                     log::warn!("commands/execute: {text}");
                     hero.trigger.toast_seq += 1;
                     hero.trigger.toast = Some((text.into(), hero.trigger.toast_seq));
+                } else if submitted_files {
+                    hero.turn.attachments.clear();
+                    hero.trigger.claim = None;
+                    hero.turn.draft.clear();
+                    hero.turn.draft_revision += 1;
                 }
                 hero.sync_composer(window, cx);
                 cx.notify();
