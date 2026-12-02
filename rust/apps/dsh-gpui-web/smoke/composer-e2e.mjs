@@ -446,7 +446,8 @@ smoke: try {
     await shot("default-workspace");
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ defaultWorkspace: true, ...await report() }));
-  } else if (args["file-picker"] === "true") {
+  } else if (args["file-picker"] === "true" || args["image-picker"] === "true") {
+    const imagePicker = args["image-picker"] === "true";
     await page.mouse.click(COMPOSER.x, COMPOSER.y);
     await page.keyboard.type("/file");
     await waitFor(() => JSON.parse(window.dshGpui.report()).triggerRows === 1);
@@ -454,13 +455,18 @@ smoke: try {
     await page.keyboard.press("Enter");
     const picker = await chooser;
     assert.equal(picker.isMultiple(), true);
-    const files = ["first.txt", "second & notes.txt"];
+    const files = imagePicker ? ["image.png"] : ["first.txt", "second & notes.txt"];
     const uploads = files.map((name) => page.waitForResponse((response) => {
       const url = new URL(response.url());
-      return url.pathname === "/api/session/uploadFileBinary" && url.searchParams.get("name") === name;
+      return url.pathname === "/api/session/uploadFileBinary" && url.searchParams.get("name") === name
+        && (!imagePicker || url.searchParams.get("mediaType") === "image/png");
     }));
     await picker.setFiles(files.map((name) => ({
-      name, mimeType: "text/plain", buffer: Buffer.from(`Attachment: ${name}`),
+      name,
+      mimeType: imagePicker ? "image/png" : "text/plain",
+      buffer: imagePicker
+        ? Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082", "hex")
+        : Buffer.from(`Attachment: ${name}`),
     })));
     const receipts = await Promise.all(uploads.map(async (pending) => {
       const body = await (await pending).json();
@@ -474,7 +480,8 @@ smoke: try {
       receipts.map((receiptId) => ({ type: "file", receiptId })));
     assert.deepEqual(errors, []);
     await shot("file-picked");
-    console.log("PASS browser multi-file chooser uploads and submits both attachment receipts");
+    if (imagePicker) console.log("PASS browser chooser uploads and submits the image attachment receipt");
+    else console.log("PASS browser multi-file chooser uploads and submits both attachment receipts");
   } else if (args["permission-picker"] === "true") {
     const catalog = page.waitForResponse(r => new URL(r.url()).pathname === "/api/permissionPresets/catalog");
     await page.mouse.click(504, 484);

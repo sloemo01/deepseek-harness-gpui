@@ -1,6 +1,7 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    sync::Arc,
     time::Duration,
 };
 
@@ -8,11 +9,15 @@ use dsh_ui_prelude::{ActiveTheme, Localize, icons::icon, locale::ns};
 use futures::channel::oneshot;
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Hsla, IntoElement, ParentElement, PathBuilder,
-    Styled, WeakEntity, canvas, div, point, prelude::*, px,
+    RenderImage, Styled, WeakEntity, canvas, div, img, point, prelude::*, px,
 };
 use serde::Deserialize;
 use wasm_bindgen::{JsCast, closure::Closure};
-use web_sys::{File, HtmlInputElement, ProgressEvent, XmlHttpRequest};
+use wasm_bindgen_futures::JsFuture;
+use web_sys::{
+    File, HtmlImageElement, HtmlInputElement, OffscreenCanvas, OffscreenCanvasRenderingContext2d,
+    ProgressEvent, Url, XmlHttpRequest,
+};
 
 use super::Hero;
 
@@ -24,6 +29,7 @@ pub(super) struct Attachment {
     pub(super) id: uuid::Uuid,
     pub(super) file: File,
     pub(super) state: Upload,
+    pub(super) thumbnail: Option<Arc<RenderImage>>,
 }
 
 #[derive(Clone)]
@@ -32,6 +38,57 @@ pub(super) enum Upload {
     Uploading(Option<f32>),
     Ready(String),
     Failed,
+}
+
+pub(super) fn is_image(media_type: &str) -> bool {
+    matches!(
+        media_type,
+        "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+    )
+}
+
+pub(super) async fn thumbnail(file: &File) -> Option<Arc<RenderImage>> {
+    const EDGE: u32 = 128;
+    let source = Url::create_object_url_with_blob(file).ok()?;
+    let result = async {
+        let image = HtmlImageElement::new().ok()?;
+        image.set_src(&source);
+        JsFuture::from(image.decode()).await.ok()?;
+        let width = f64::from(image.natural_width());
+        let height = f64::from(image.natural_height());
+        let side = width.min(height);
+        if side == 0.0 {
+            return None;
+        }
+        let canvas = OffscreenCanvas::new(EDGE, EDGE).ok()?;
+        let ctx = canvas
+            .get_context("2d")
+            .ok()??
+            .dyn_into::<OffscreenCanvasRenderingContext2d>()
+            .ok()?;
+        let edge = f64::from(EDGE);
+        ctx.draw_image_with_html_image_element_and_sw_and_sh_and_dx_and_dy_and_dw_and_dh(
+            &image,
+            (width - side) / 2.0,
+            (height - side) / 2.0,
+            side,
+            side,
+            0.0,
+            0.0,
+            edge,
+            edge,
+        )
+        .ok()?;
+        let mut bytes = ctx.get_image_data(0.0, 0.0, edge, edge).ok()?.data().0;
+        for pixel in bytes.chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+        }
+        let rgba = image::RgbaImage::from_raw(EDGE, EDGE, bytes)?;
+        Some(Arc::new(RenderImage::new([image::Frame::new(rgba)])))
+    }
+    .await;
+    let _ = Url::revoke_object_url(&source);
+    result
 }
 
 pub(super) fn pick_files() -> Result<impl Future<Output = Vec<File>>, String> {
@@ -91,10 +148,7 @@ pub(super) async fn upload(
             query.append("name", &name);
         }
         let media_type = file.type_();
-        if matches!(
-            media_type.as_str(),
-            "image/png" | "image/jpeg" | "image/webp" | "image/gif"
-        ) {
+        if is_image(&media_type) {
             query.append("mediaType", &media_type);
         }
         let xhr = XmlHttpRequest::new()?;
@@ -189,40 +243,37 @@ fn upload_spinner(id: uuid::Uuid, color: Hsla) -> AnyElement {
 fn upload_progress(
     id: uuid::Uuid,
     progress: Option<f32>,
+    image: bool,
     fill: Hsla,
     track: Hsla,
 ) -> impl IntoElement {
-    const BAR_WIDTH: f32 = (240.0 - 2.0 * 12.0) * 0.35;
+    let inset = if image { 8.0 } else { 12.0 };
+    let card_width = if image { 64.0 } else { 240.0 };
+    let width = (card_width - 2.0 * inset) * 0.35;
+    let bar = div().relative().h_full().rounded(px(1.0)).bg(fill);
+    let bar = if let Some(progress) = progress {
+        bar.w(gpui::relative(progress)).into_any_element()
+    } else if image && super::motion::reduced() {
+        bar.w(px(width)).into_any_element()
+    } else {
+        bar.w(px(width))
+            .with_animation(
+                gpui::SharedString::from(format!("upload-progress-{id}")),
+                Animation::new(Duration::from_millis(2400)).repeat(),
+                move |bar, t| bar.left(px(width * progress_offset(t))),
+            )
+            .into_any_element()
+    };
     div()
         .absolute()
-        .left(px(12.0))
-        .right(px(12.0))
-        .bottom(px(5.0))
+        .left(px(inset))
+        .right(px(inset))
+        .bottom(px(if image { 6.0 } else { 5.0 }))
         .h(px(2.0))
         .rounded(px(1.0))
         .bg(track)
         .overflow_hidden()
-        .child(if let Some(progress) = progress {
-            div()
-                .w(gpui::relative(progress))
-                .h_full()
-                .rounded(px(1.0))
-                .bg(fill)
-                .into_any_element()
-        } else {
-            div()
-                .relative()
-                .w(px(BAR_WIDTH))
-                .h_full()
-                .rounded(px(1.0))
-                .bg(fill)
-                .with_animation(
-                    gpui::SharedString::from(format!("file-card-progress-{id}")),
-                    Animation::new(Duration::from_millis(2400)).repeat(),
-                    |bar, t| bar.left(px(BAR_WIDTH * progress_offset(t))),
-                )
-                .into_any_element()
-        })
+        .child(bar)
 }
 
 fn progress_offset(t: f32) -> f32 {
@@ -273,7 +324,52 @@ pub(super) fn render(
                         Upload::Uploading(progress) => progress,
                         _ => None,
                     };
+                    if is_image(&row.file.type_()) {
+                        let group = gpui::SharedString::from(format!("pending-image-{id}"));
+                        return div()
+                            .id(group.clone())
+                            .group(group.clone())
+                            .relative()
+                            .flex_none()
+                            .size(px(64.0))
+                            .child(
+                                div()
+                                    .size_full()
+                                    .rounded(px(16.0))
+                                    .overflow_hidden()
+                                    .border(px(0.5))
+                                    .border_color(p.alias_border_l2_darkmode_thin)
+                                    .bg(p.alias_interactive_bg_hover)
+                                    .children(
+                                        row.thumbnail
+                                            .clone()
+                                            .map(|image| img(image).size_full().rounded(px(16.0))),
+                                    ),
+                            )
+                            .when(matches!(row.state, Upload::Uploading(_)), |tile| {
+                                tile.child(upload_progress(
+                                    id,
+                                    progress,
+                                    true,
+                                    p.alias_brand_primary.into(),
+                                    p.specific_file_upload_track.into(),
+                                ))
+                            })
+                            .child(
+                                button("remove-image", "close-fill", false)
+                                    .absolute()
+                                    .top(px(4.0))
+                                    .right(px(4.0))
+                                    .size(px(18.0))
+                                    .rounded_full()
+                                    .bg(p.alias_button_contrast_fill)
+                                    .text_color(p.alias_label_primary_inverted)
+                                    .opacity(0.0)
+                                    .group_hover(group, |button| button.opacity(1.0)),
+                            );
+                    }
                     return div()
+                        .id(gpui::SharedString::from(format!("pending-file-{id}")))
                         .relative()
                         .flex()
                         .items_center()
@@ -323,11 +419,13 @@ pub(super) fn render(
                         .child(upload_progress(
                             id,
                             progress,
+                            false,
                             p.alias_brand_primary.into(),
                             p.specific_file_upload_track.into(),
                         ));
                 }
                 div()
+                    .id(gpui::SharedString::from(format!("file-{id}")))
                     .flex()
                     .items_center()
                     .gap(px(6.0))

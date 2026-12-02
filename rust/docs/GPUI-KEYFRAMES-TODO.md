@@ -153,9 +153,9 @@ Keyframes:
 }
 ```
 
-## [ ] `image-upload-progress` — `packages/client/ui-attachment/src/client/ComposerAttachments.module.css:79`
+## [x] `image-upload-progress` — `packages/client/ui-attachment/src/client/ComposerAttachments.module.css:79`
 
-Uploading image thumbnails use a 35%-width bar, alternating every 1200 ms with CSS `ease-in-out` and no delay. Reduced motion leaves the bar stationary, as does a computable byte total, which sets its width. GPUI Web currently projects image uploads through the generic file card, which intentionally keeps its own sweep under reduced motion; the image thumbnail and its motion remain open.
+GPUI Web displays a 35%-width bar on the uploading image thumbnail. It alternates every 1200 ms with CSS `ease-in-out` and no delay. Reduced motion leaves the bar stationary; when the byte total is known, the uploaded fraction sets the stationary width. Paired indeterminate captures: `phase8-fresh-azT4kr/{light,dark}/image-upload-{a,b}-paired.png`; dark reduced motion: `phase8-fresh-xyCPI4/dark/image-upload-{a,b}-paired.png`.
 
 Used by:
 ```css
