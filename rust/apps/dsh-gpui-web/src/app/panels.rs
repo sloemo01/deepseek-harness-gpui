@@ -1603,6 +1603,7 @@ impl Hero {
                     .top(px(HEADER_ROW))
                     .p(px(8.0))
                     .opacity(opacity)
+                    .backdrop_filter(px(6.0), 1.0)
                     .bg(gpui::Hsla::from(p.alias_bg_base).alpha(0.72))
                     .child(
                         div()
@@ -1947,9 +1948,12 @@ impl Hero {
                 card("guide-files")
                     .relative()
                     .child(
-                        gpui::canvas(|_, _, _| (), |bounds, (), _, _| {
-                            crate::diagnostics::set_file_target(None, bounds);
-                        })
+                        gpui::canvas(
+                            |_, _, _| (),
+                            |bounds, (), _, _| {
+                                crate::diagnostics::set_file_target(None, bounds);
+                            },
+                        )
                         .absolute()
                         .inset_0(),
                     )
