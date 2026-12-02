@@ -534,6 +534,12 @@ Keyframes:
 }
 ```
 
+## [x] Running whale tail (APNG mask) — `packages/client/ui-chat/src/client/chat/ChatView.module.css`
+
+The running status mounts the 14 px whale seat (adjusted by the content-font delta). The animated mask uses the running label color and the APNG's 60 frames at 50 ms each, looping every 3 seconds without a delay. Reduced motion and forced colors use the static SVG path. There is no separate CSS transform or easing.
+
+Paired samples: `phase8-fresh-3qcRTh/{light,dark}/whale-frame-{0..5}-paired.png` and reduced-motion `phase8-fresh-Gol6RN/dark/whale-frame-2-paired.png` in the worker evidence directory. These samples show movement and theme tint in both renderers, but are not phase-aligned pixel comparisons.
+
 ## [x] `dsh-toast-in` — `packages/client/ui-primitives/src/Toast.module.css:77`
 
 Keyframes:
