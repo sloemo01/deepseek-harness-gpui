@@ -363,7 +363,37 @@ smoke: try {
       rasterMs: Date.now() - openedAt,
       rasterBytes: Number(message.text().match(/plugin preview raster: (\d+) bytes/)[1]),
     }));
-    const [response, rasterTiming] = await Promise.all([preview, raster, page.mouse.click(...detailTarget)])
+    const documentPath = "**/api/pluginManager/readBundleDetail";
+    let releaseDocument;
+    const heldDocument = new Promise(resolve => { releaseDocument = resolve; });
+    const documentRequested = page.waitForRequest(documentPath);
+    let forwardedDocument;
+    await page.route(documentPath, async route => {
+      forwardedDocument = heldDocument.then(() => route.continue());
+      await forwardedDocument;
+    }, { times: 1 });
+    const verifyLoading = async () => {
+      try {
+        await page.mouse.click(...detailTarget);
+        await documentRequested;
+        await settle();
+        const clip = { x: 360, y: 155, width: 560, height: 160 };
+        const first = await page.screenshot({ clip });
+        const samples = [];
+        for (let i = 0; i < 4; i++) {
+          await page.waitForTimeout(180);
+          samples.push(await page.screenshot({ clip }));
+        }
+        assert.equal(samples.some(sample => !sample.equals(first)), !reducedMotion,
+          "Plugin detail skeleton pulses only when motion is enabled");
+        await shot("voice-detail-loading");
+        console.log(`Plugin detail skeleton: ${reducedMotion ? "static" : "pulsing"}`);
+      } finally {
+        releaseDocument();
+        await forwardedDocument;
+      }
+    };
+    const [response, rasterTiming] = await Promise.all([preview, raster, verifyLoading()])
       .catch(async error => {
         console.error(JSON.stringify({ detailRequests, assetResponse, pages: await page.evaluate(() => JSON.parse(window.dshGpui.pages())) }));
         await shot("voice-preview-timeout");
