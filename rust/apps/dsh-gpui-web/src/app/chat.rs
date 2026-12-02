@@ -238,6 +238,7 @@ struct Group<'a> {
     user: Option<&'a TranscriptRow>,
     turn: Option<u64>,
     replies: Vec<&'a TranscriptRow>,
+    live_reasoning: Vec<(&'a str, &'a str)>,
     errors: Vec<(&'a str, SharedString)>,
     end: Option<&'a TranscriptRow>,
     finished: Option<&'a TranscriptRow>,
@@ -362,6 +363,13 @@ pub(super) fn derive_lines(
                 if row.stats.is_some() {
                     group.end = Some(row);
                 }
+            }
+            (TranscriptRowKind::Reasoning, TranscriptRowContent::Raw(text)) if row.streaming => {
+                groups
+                    .last_mut()
+                    .expect("one group exists")
+                    .live_reasoning
+                    .push((&row.key, text));
             }
             (TranscriptRowKind::Error, TranscriptRowContent::AgentError { message }) => {
                 if let Some(message) = message {
@@ -636,6 +644,16 @@ pub(super) fn derive_lines(
             && (group.user.is_some() || group.turn.is_some())
         {
             lines.extend(step_lines(&turn_key));
+            for (key, text) in group.live_reasoning {
+                if let Some(step) = Step::live_reasoning(text).filter(visible_step) {
+                    lines.push(ChatLine::Step {
+                        key: key.to_owned(),
+                        expanded: expanded.contains(key),
+                        depth: 0,
+                        step,
+                    });
+                }
+            }
             lines.extend(retry_line(&turn_key));
             if group.replies.is_empty()
                 && let Some(turn) = group.turn
@@ -2015,6 +2033,7 @@ pub(super) fn render_line(
             let expandable = step.detail.is_some();
             let toggle = key.clone();
             let thinking = step.kind == StepKind::Thinking;
+            let live_thinking = thinking && key.starts_with("live:");
             let row = div()
                 .id(SharedString::from(key.clone()))
                 .flex()
@@ -2030,17 +2049,41 @@ pub(super) fn render_line(
                         let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                     })
                 })
-                .child(icon(glyph).size(14.0).color(tertiary))
-                .child(div().flex_none().child(title))
                 .child(
-                    div()
-                        .flex_none()
-                        .size(px(2.0))
-                        .rounded_full()
-                        .bg(gpui::rgb(0x00AD_B2B8)),
+                    icon(if live_thinking && *expanded {
+                        "chevron-up-outline"
+                    } else {
+                        glyph
+                    })
+                    .size(14.0)
+                    .color(tertiary),
                 )
+                .child(div().flex_none().child(if live_thinking {
+                    shimmer_text(
+                        title,
+                        p.alias_label_shimmer.into(),
+                        SharedString::from(format!("{key}:title")),
+                        false,
+                    )
+                    .into_any_element()
+                } else {
+                    title.into_any_element()
+                }))
+                .when(!summary.is_empty() && !(live_thinking && *expanded), |row| {
+                    row.child(
+                        div()
+                            .flex_none()
+                            .size(px(2.0))
+                            .rounded_full()
+                            .bg(gpui::rgb(0x00AD_B2B8)),
+                    )
+                })
                 .child(
-                    truncated(summary)
+                    truncated(if live_thinking && *expanded {
+                        SharedString::default()
+                    } else {
+                        summary
+                    })
                         .flex_1()
                         .text_size(px(13.0))
                         .line_height(px(24.0))
@@ -2066,7 +2109,7 @@ pub(super) fn render_line(
                             )),
                     )
                 })
-                .when(expandable, |row| {
+                .when(expandable && !live_thinking, |row| {
                     row.child(
                         icon(if *expanded {
                             "chevron-up-outline"
