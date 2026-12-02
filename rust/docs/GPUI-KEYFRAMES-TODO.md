@@ -374,7 +374,9 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-market-skeleton` — `packages/client/ui-plugin-market/src/client/DiscoverSection.module.css:446`
+## [x] `dsh-market-skeleton` — `packages/client/ui-plugin-market/src/client/DiscoverSection.module.css:446`
+
+The Discover loading placeholders pulse every 2,000 ms without delay, easing each interval independently and holding full opacity from 80% to 100%. Reduced motion holds full opacity without animating. The opt-in Discover tab rendered the pulse in both clients while the index list request was held in Parity workspace: `phase8-fresh-kaqv5S/light/discover-loading-{a,b}-paired.png`, `phase8-fresh-CxleMj/dark/discover-loading-{a,b}-paired.png`; reduced motion: `phase8-fresh-AceKzP/dark/discover-loading-{a,b}-paired.png`. These frames are not synchronized to the same animation timestamp.
 
 Used by:
 ```css
