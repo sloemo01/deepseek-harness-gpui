@@ -477,11 +477,11 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-context-menu-in` — `packages/client/ui-primitives/src/MenuSurface.module.css:61`
+## [x] `dsh-context-menu-in` — `packages/client/ui-primitives/src/MenuSurface.module.css:61`
 
 The composer Add and slash suggestions mount an unphased `MenuSurface`; they do not play this keyframe. In both themes, paired checks on the empty composer and in-session composer show immediate opening, unmount on Escape, and no animation when typing `/` replaces the Add menu. Captures: `phase8-fresh-8uUHaU/{light,dark}/add-motion-{hero,session}-{open,dismiss,replace}-paired.png` in the worker evidence directory.
 
-The conversation header More menu fades in once over 40 ms with CSS `ease-out` and no delay; reduced motion shows the final state immediately. Controlled-clock captures at 20 ms and after settling: `phase8-fresh-Q64Sip/{light,dark}/context-enter-{mid,settled}-paired.png`; dark reduced motion: `phase8-fresh-UrvRt1/dark/context-enter-{mid,settled}-paired.png`. These verify the header fade, not exact material compositing or the other phased-menu entry points.
+The shared conversation and sidebar context menu prepares for 20 ms before opening. It then fades from transparent to opaque once over 40 ms with CSS `ease-out` and no animation delay. Reduced motion retains preparation and skips the fade. Paired midpoint captures in Parity workspace are `phase8-fresh-lx5Tsc/{light,dark}/context-enter-mid-paired.png`; reduced motion: `phase8-fresh-CBqHPx/dark/context-enter-mid-paired.png` and `phase8-fresh-kJXTQa/light/context-enter-mid-paired.png`. These verify the fade, not exact menu content or material compositing.
 
 Used by:
 ```css
@@ -492,9 +492,9 @@ Keyframes:
 @keyframes dsh-context-menu-in { from { opacity: 0; } to { opacity: 1; } }
 ```
 
-## [ ] `dsh-context-menu-out` — `packages/client/ui-primitives/src/MenuSurface.module.css:62`
+## [x] `dsh-context-menu-out` — `packages/client/ui-primitives/src/MenuSurface.module.css:62`
 
-GPUI's conversation header menu uses the 80 ms dismiss and 10 ms replacement durations with CSS `ease-in`. The paired header dismiss captures are `phase8-fresh-g0UHWF/{light,dark}/header-dismiss-paired.png` in the worker evidence directory. Replacement and the other contextual-menu entry points remain unverified.
+The shared context menu fades from opaque to transparent once with CSS `ease-in` and no animation delay: 80 ms on dismissal, 10 ms on replacement. Reduced motion skips the fades. Right-clicking the Parity workspace row replaces the conversation More menu; Escape dismisses the active menu. Paired midpoint captures are `phase8-fresh-lx5Tsc/{light,dark}/context-{replacement,dismiss}-mid-paired.png`; reduced motion: `phase8-fresh-CBqHPx/dark/context-{replacement,dismiss}-mid-paired.png` and `phase8-fresh-kJXTQa/light/context-{replacement,dismiss}-mid-paired.png`. The captures verify the two fade phases, not exact material compositing or row placement.
 
 Used by:
 ```css
