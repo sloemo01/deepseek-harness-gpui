@@ -1244,12 +1244,12 @@ impl Hero {
                                 .size(12.0)
                                 .color(p.alias_label_tertiary),
                         )
-                        .child(super::hint::hint(
-                            "font-settings-expander-hint",
-                            cx.t("settings.theme", "fontSize.more"),
-                            super::hint::Side::Bottom,
-                            500,
-                        )),
+                        .child(dsh_ui_prelude::hint::hint(
+                                "font-settings-expander-hint",
+                                cx.t("settings.theme", "fontSize.more"),
+                                dsh_ui_prelude::hint::Side::Bottom,
+                            )
+                            .delay(500)),
                 )
             })
             .into_any_element()

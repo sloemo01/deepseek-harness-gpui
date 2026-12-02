@@ -2,7 +2,7 @@
   "format": 1,
   "iconFontFiles": [],
   "sprite": "oracle builds a runtime DOM sprite; these files are exact serialized symbol documents",
-  "count": 252,
+  "count": 258,
   "entries": [
     {
       "file": "mail-unread-outline-regular.svg",
@@ -1937,6 +1937,42 @@
       "provenance": "exact oracle inline artwork asset"
     },
     {
+      "file": "pane-split-regular.svg",
+      "glyph": "pane-split",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "d98bef6465dc6f756afbba4907016b9c01034b72563a053ceba7ad6298c80c12",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "pane-split-medium.svg",
+      "glyph": "pane-split",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "bb620b7e94e80014ae4efb1a9c3654533dca5784035573ba62d8fa63229f389f",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "panel-right-outline-regular.svg",
+      "glyph": "panel-right-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "9a2e69e5df85165af780d43a9f633b432331937326767520adae29c899c88941",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "panel-right-outline-medium.svg",
+      "glyph": "panel-right-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "39e4bb80c4fe3c1568d048a88a542e4bd131afa8e919c789a6e2035e5d7f96ea",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
       "file": "sidebar-right-fullscreen-regular.svg",
       "glyph": "sidebar-right-fullscreen",
       "weight": "regular",
@@ -2186,6 +2222,24 @@
       "size": 16,
       "aspect": null,
       "sha256": "be07f9b476832aa0e51c4cc05a49577031137e25581369f7d042c5d427f8b3fb",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-code-regular.svg",
+      "glyph": "link-code",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "513e11ae39a578b389a92216744aaac8bf57d0ebe41a98e6f4d5ccd72382b860",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-code-medium.svg",
+      "glyph": "link-code",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "7f60496a4b148712e4daa48edf6dd99e35b9cbd700930b2f60eb333d0065c69b",
       "provenance": "exact oracle inline artwork asset"
     },
     {

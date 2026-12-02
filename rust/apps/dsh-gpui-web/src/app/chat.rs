@@ -40,7 +40,7 @@ use super::Hero;
 use super::activity::{
     self, Activity, ChangedFile, PresentedFile, Step, StepKind, SubmittedPlan, Trigger, TurnUsage,
 };
-use super::hint::{Side, hint, live_hint};
+use dsh_ui_prelude::hint::{Side, hint};
 use dsh_client_ui_conversation::units::u117c::context_meter::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
     ContextPressureProjection, render_context_meter,
@@ -1021,7 +1021,7 @@ fn copy_button(
     );
     action_button(key.clone().into(), super::clip::glyph(&key), color, hover)
         .relative()
-        .child(live_hint(key.clone(), label, Side::Bottom))
+        .child(hint(key.clone(), label, Side::Bottom).live())
         .on_click(move |_, window, cx| super::clip::copy(&key, text.to_string(), window, cx))
 }
 
@@ -2922,7 +2922,6 @@ pub(super) fn render_line(
                             },
                         ),
                         Side::Bottom,
-                        0,
                     ))
                     .when_some(fork_seq, |button, fork_seq| {
                         button
@@ -3520,6 +3519,7 @@ pub(super) fn header(
     right_open: bool,
     header_width: f32,
     trajectory: bool,
+    panel_open: bool,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> impl IntoElement {
@@ -3558,9 +3558,10 @@ pub(super) fn header(
         .absolute()
         .inset_0()
     };
-    let header_button = |id: &'static str, glyph: &'static str| {
+    let header_button = |id: &'static str, glyph: &'static str, size: f32| {
         div()
             .id(id)
+            .relative()
             .flex()
             .items_center()
             .justify_center()
@@ -3568,7 +3569,7 @@ pub(super) fn header(
             .rounded(px(8.0))
             .cursor_pointer()
             .hover(move |style| style.bg(hover))
-            .child(icon(glyph).size(15.0).color(secondary))
+            .child(icon(glyph).size(size).color(secondary))
     };
     let tab = |id: &'static str, label: SharedString, active: bool| {
         div()
@@ -3581,7 +3582,7 @@ pub(super) fn header(
             // Oracle: label ink 3px higher, underline on the header divider.
             .mb(px(-1.0))
             .pb(px(8.0))
-            .px(px(8.0))
+            .px(px(10.0))
             .text_size(px(13.0))
             .line_height(px(16.0))
             .font_weight(FontWeight::MEDIUM)
@@ -3596,9 +3597,10 @@ pub(super) fn header(
                     div()
                         .absolute()
                         .bottom(px(0.0))
-                        .left(px(0.0))
-                        .right(px(0.0))
+                        .left(px(10.0))
+                        .right(px(10.0))
                         .h(px(conv::TAB_INDICATOR))
+                        .rounded(px(2.0))
                         .bg(p.alias_state_business_primary),
                 )
             })
@@ -3644,8 +3646,18 @@ pub(super) fn header(
                 })
                 .child(div().flex_1())
                 .child(
-                    header_button("session-panel", "flat-list-outline")
-                        .relative()
+                    header_button("session-panel", "flat-list-outline", 16.0)
+                        .child(
+                            hint(
+                                "session-panel-hint",
+                                cx.t(
+                                    "sessionPanel",
+                                    if panel_open { "toggle.hide" } else { "toggle.show" },
+                                ),
+                                Side::Bottom,
+                            )
+                            .delay(500),
+                        )
                         .child(
                             gpui::canvas(
                                 |_, _, _| (),
@@ -3659,8 +3671,16 @@ pub(super) fn header(
                         .on_click(open_menu(HeaderMenu::Panel)),
                 )
                 .child(
-                    header_button("conversation-more", "ellipsis-outline")
-                        .relative()
+                    header_button("conversation-more", "ellipsis-outline", 15.0)
+                        .ml(px(-2.0))
+                        .child(
+                            hint(
+                                "conversation-more-hint",
+                                cx.t("conversation", "header.more"),
+                                Side::Bottom,
+                            )
+                            .align_end(),
+                        )
                         .child(menu_trigger_bounds(0))
                         .on_click(open_menu(HeaderMenu::More)),
                 )
@@ -3668,11 +3688,20 @@ pub(super) fn header(
                 // sidebar is open; the sidebar's own Collapse button replaces it.
                 .when(!right_open, |row| {
                     row.child(
-                        header_button("toggle-right-sidebar", "panel-left-outline").on_click(
-                            move |_, window, cx| {
+                        header_button("toggle-right-sidebar", "panel-right-outline", 15.0)
+                            .ml(px(-2.0))
+                            .child(
+                                hint(
+                                    "toggle-right-sidebar-hint",
+                                    cx.t("sidebarRight", "chrome.expand"),
+                                    Side::Bottom,
+                                )
+                                .keys(super::shortcuts_web::keys("sidebar.right.toggle"))
+                                .delay(500),
+                            )
+                            .on_click(move |_, window, cx| {
                                 let _ = hero.update(cx, |hero, cx| hero.toggle_right(window, cx));
-                            },
-                        ),
+                            }),
                     )
                 }),
         )
@@ -3681,7 +3710,8 @@ pub(super) fn header(
                 .flex()
                 .items_end()
                 .flex_1()
-                .gap(px(16.0))
+                .ml(px(-2.0))
+                .gap(px(12.0))
                 .child(
                     tab("view-chat", cx.t("chat", "view.chat"), !trajectory)
                         .on_click(select_tab(false)),
@@ -3702,13 +3732,19 @@ pub(super) fn header(
                         .items_center()
                         .justify_center()
                         .size(px(22.0))
+                        .ml(px(-2.0))
                         .mb(px(6.0))
                         .rounded(px(6.0))
                         .cursor_pointer()
                         .hover(move |style| style.bg(hover))
                         .on_click(open_menu(HeaderMenu::Views))
                         .child(menu_trigger_bounds(1))
-                        .child(icon("ellipsis-outline").size(14.0).color(tertiary)),
+                        .child(icon("ellipsis-outline").size(13.0).color(secondary))
+                        .child(hint(
+                            "more-views-hint",
+                            cx.t("conversation", "session.moreViews"),
+                            Side::Right,
+                        )),
                 ),
         )
 }

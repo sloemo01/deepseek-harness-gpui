@@ -46,7 +46,6 @@ mod fish;
 mod follow;
 mod header_menus;
 mod highlight;
-mod hint;
 mod jobs;
 mod md;
 mod more_menu;
@@ -895,7 +894,7 @@ impl Render for Hero {
                 )
                 .with_priority(3),
             )
-            .child(hint::overlay())
+            .child(dsh_ui_prelude::hint::overlay(motion::reduced()))
             .into_any_element()
     }
 }

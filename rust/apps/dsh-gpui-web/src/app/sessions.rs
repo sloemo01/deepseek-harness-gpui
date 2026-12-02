@@ -142,10 +142,11 @@ impl Sessions {
             list.set_row_actions(
                 Some(dsh_ui_prelude::navigation::RowActionLabels {
                     menu: cx.t(ns::COMMON, "more"),
-                    archive: cx.t(ns::WORKSPACE, "menu.archiveSession"),
-                    unarchive: super::session_menu::unarchive_label(cx),
-                    pin: cx.t(ns::WORKSPACE, "menu.pinSession"),
-                    unpin: cx.t(ns::WORKSPACE, "menu.unpinSession"),
+                    new_session_keys: || super::shortcuts_web::keys("session.new"),
+                    archive: cx.t(ns::WORKSPACE, "actions.archive"),
+                    unarchive: cx.t(ns::WORKSPACE, "actions.unarchive"),
+                    pin: cx.t(ns::WORKSPACE, "actions.pin"),
+                    unpin: cx.t(ns::WORKSPACE, "actions.unpin"),
                     new_session: cx.t(ns::WORKSPACE, "actions.newSession"),
                 }),
                 cx,

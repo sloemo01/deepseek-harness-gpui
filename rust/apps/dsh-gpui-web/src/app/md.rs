@@ -14,6 +14,7 @@ use dsh_client_ui_primitives::units::u146c::file_link::{FileLink, parse_file_lin
 use dsh_ui_prelude::{
     ActiveTheme, Localize,
     components::hairline,
+    hint::{Side, hint},
     markdown::{self, Alignment, HeadingLevel, MarkdownKind, MarkdownNode, Tag},
 };
 use gpui::{
@@ -22,10 +23,7 @@ use gpui::{
     StrikethroughStyle, Styled, StyledText, TextStyle, Window, div, prelude::FluentBuilder, px,
 };
 
-use super::{
-    clip, highlight,
-    hint::{Side, live_hint},
-};
+use super::{clip, highlight};
 
 thread_local! {
     /// Link under the pointer: its paragraph and index there.
@@ -805,7 +803,7 @@ fn fence(
                     .size(14.0)
                     .color(p.alias_label_secondary),
             )
-            .child(live_hint(id.to_owned(), tip, Side::Top))
+            .child(hint(id.to_owned(), tip, Side::Top).live())
     };
     let wrap = tool(
         &wrap_key,

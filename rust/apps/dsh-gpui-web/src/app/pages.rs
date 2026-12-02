@@ -8,6 +8,7 @@ use std::cell::Cell;
 use dsh_ui_prelude::{
     ActiveTheme, Localize,
     components::truncated,
+    hint::{Side, hint},
     icons::icon,
     locale::ns,
     metrics::{radius, sidebar as sb},
@@ -333,10 +334,19 @@ impl Hero {
             .gap(px(sb::LABEL_GAP))
             .when(wide, |row| {
                 row.h(px(PANEL_ROW_HEIGHT))
-                    .pl(px(10.0))
-                    .pr(px(if panel.fixed() { 10.0 } else { 38.0 }))
+                    .pl(px(9.0))
+                    .pr(px(if panel.fixed() { 9.0 } else { 38.0 }))
             })
-            .when(!wide, |row| row.size(px(sb::RAIL_BUTTON)).justify_center())
+            .when(!wide, |row| {
+                row.size(px(sb::RAIL_BUTTON)).justify_center().child(
+                    hint(
+                        format!("nav-{}-hint", panel.id()),
+                        panel.label(cx),
+                        Side::Right,
+                    )
+                    .delay(500),
+                )
+            })
             .rounded(px(radius::MD))
             .cursor_pointer()
             .line_height(px(22.0))
@@ -384,7 +394,16 @@ impl Hero {
                             cx.stop_propagation();
                             hero.set_panel_pinned(panel, false, cx);
                         }))
-                        .child(icon("pin-fill").size(14.0)),
+                        .child(icon("pin-fill").size(14.0))
+                        .child(
+                            hint(
+                                format!("unpin-{}-hint", panel.id()),
+                                cx.t(ns::SIDEBAR, "panels.unpinTooltip"),
+                                Side::Bottom,
+                            )
+                            .align_end()
+                            .delay(500),
+                        ),
                 )
             })
     }

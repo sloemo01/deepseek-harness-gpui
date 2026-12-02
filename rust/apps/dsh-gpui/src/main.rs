@@ -21435,6 +21435,7 @@ impl Render for HarnessShell {
             .account_ui
             .update(cx, |ui, cx| ui.render_shell_overlay(window, cx));
         root.child(account_overlay)
+            .child(dsh_ui_prelude::hint::overlay(false))
     }
 }
 

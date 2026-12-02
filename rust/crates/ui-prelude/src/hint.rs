@@ -1,20 +1,24 @@
 //! Anchored tooltips matching the oracle `Tooltip`: the bubble hangs off one
 //! side of its control after a per-control delay, flips when that side does not
 //! fit, and leaves on press or pointer exit.
+//!
+//! Add a [`Hint`] as a child of the positioned control, and mount [`overlay`]
+//! once at the window root. Without the overlay no bubble is drawn.
 
 use std::cell::RefCell;
 use std::time::Duration;
 
-use dsh_ui_prelude::{ActiveTheme, components::tooltip_entrance, metrics::radius};
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, InteractiveElement, IntoElement, MouseDownEvent,
-    MouseExitEvent, MouseMoveEvent, ParentElement, Pixels, Point, SharedString, Size, Styled,
-    Window, div, point, px,
+    MouseExitEvent, MouseMoveEvent, ParentElement, Pixels, Point, RenderOnce, SharedString, Size,
+    Styled, Window, div, point, prelude::FluentBuilder, px,
 };
+
+use crate::{ActiveTheme, components::tooltip_entrance, metrics::radius};
 
 /// Preferred side of the anchor.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Side {
+pub enum Side {
     Top,
     Bottom,
     Left,
@@ -31,7 +35,9 @@ const SIDE_GAP: f32 = 10.0;
 struct Hover {
     id: SharedString,
     label: SharedString,
+    keys: Vec<String>,
     side: Side,
+    align_end: bool,
     anchor: Bounds<Pixels>,
     generation: u64,
     visible: bool,
@@ -51,32 +57,74 @@ thread_local! {
     static HINTS: RefCell<Hints> = RefCell::default();
 }
 
-/// Tooltip for the positioned element this is added to as a child.
-pub(super) fn hint(
-    id: impl Into<SharedString>,
-    label: impl Into<SharedString>,
-    side: Side,
-    delay_ms: u64,
-) -> AnyElement {
-    build(id.into(), label.into(), side, delay_ms, true)
-}
-
-/// Like [`hint`], for a toggle whose bubble stays up and relabels on press.
-pub(super) fn live_hint(
-    id: impl Into<SharedString>,
-    label: impl Into<SharedString>,
-    side: Side,
-) -> AnyElement {
-    build(id.into(), label.into(), side, 0, false)
-}
-
-fn build(
+/// Tooltip of the positioned element this is added to as a child.
+#[derive(IntoElement)]
+pub struct Hint {
     id: SharedString,
     label: SharedString,
+    keys: Vec<String>,
     side: Side,
+    align_end: bool,
     delay_ms: u64,
     dismiss_on_press: bool,
-) -> AnyElement {
+}
+
+/// Tooltip on `side` of its parent, shown as soon as the pointer enters.
+/// `id` must be unique among the hints in the window.
+pub fn hint(id: impl Into<SharedString>, label: impl Into<SharedString>, side: Side) -> Hint {
+    Hint {
+        id: id.into(),
+        label: label.into(),
+        keys: Vec::new(),
+        side,
+        align_end: false,
+        delay_ms: 0,
+        dismiss_on_press: true,
+    }
+}
+
+impl Hint {
+    /// Hover time before the bubble appears.
+    pub fn delay(mut self, ms: u64) -> Self {
+        self.delay_ms = ms;
+        self
+    }
+
+    /// Shortcut keycaps drawn after the label.
+    pub fn keys(mut self, keys: Vec<String>) -> Self {
+        self.keys = keys;
+        self
+    }
+
+    /// Pin the bubble's right edge to the control's, on top and bottom sides.
+    pub fn align_end(mut self) -> Self {
+        self.align_end = true;
+        self
+    }
+
+    /// Keep the bubble up, relabelled, when the control is pressed.
+    pub fn live(mut self) -> Self {
+        self.dismiss_on_press = false;
+        self
+    }
+}
+
+impl RenderOnce for Hint {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        build(self)
+    }
+}
+
+fn build(hint: Hint) -> AnyElement {
+    let Hint {
+        id,
+        label,
+        keys,
+        side,
+        align_end,
+        delay_ms,
+        dismiss_on_press,
+    } = hint;
     let seen = (id.clone(), label.clone());
     gpui::canvas(
         move |bounds, window, _| {
@@ -125,7 +173,9 @@ fn build(
                     hints.hover = Some(Hover {
                         id: id.clone(),
                         label: label.clone(),
+                        keys: keys.clone(),
                         side,
+                        align_end,
                         anchor: bounds,
                         generation: hints.generation,
                         visible: delay_ms == 0,
@@ -170,11 +220,11 @@ fn reveal_later(generation: u64, delay_ms: u64, window: &Window, cx: &mut App) {
 }
 
 /// Paints the visible bubble above everything else in the window.
-pub(super) fn overlay() -> AnyElement {
+pub fn overlay(reduced_motion: bool) -> AnyElement {
     gpui::deferred(
         gpui::canvas(
-            |_, window, cx| {
-                let (id, label, side, anchor) = HINTS.with_borrow_mut(|hints| {
+            move |_, window, cx| {
+                let (id, label, keys, side, align_end, anchor) = HINTS.with_borrow_mut(|hints| {
                     let hover = hints.hover.as_mut()?;
                     // The control scrolled or rendered away.
                     if !std::mem::take(&mut hover.seen) || !hover.visible {
@@ -183,14 +233,16 @@ pub(super) fn overlay() -> AnyElement {
                     Some((
                         hover.id.clone(),
                         hover.label.clone(),
+                        hover.keys.clone(),
                         hover.side,
+                        hover.align_end,
                         hover.anchor,
                     ))
                 })?;
                 let viewport = window.viewport_size();
-                let mut bubble = bubble(id, label, viewport.width * 0.5, cx);
+                let mut bubble = bubble(id, label, keys, viewport.width * 0.5, reduced_motion, cx);
                 let size = bubble.layout_as_root(AvailableSpace::min_size(), window, cx);
-                bubble.prepaint_at(place(anchor, size, viewport, side), window, cx);
+                bubble.prepaint_at(place(anchor, size, viewport, side, align_end), window, cx);
                 Some(bubble)
             },
             |_, bubble, window, cx| {
@@ -207,11 +259,22 @@ pub(super) fn overlay() -> AnyElement {
     .into_any_element()
 }
 
-fn bubble(id: SharedString, label: SharedString, max_width: Pixels, cx: &App) -> AnyElement {
+fn bubble(
+    id: SharedString,
+    label: SharedString,
+    keys: Vec<String>,
+    max_width: Pixels,
+    reduced_motion: bool,
+    cx: &App,
+) -> AnyElement {
     let p = cx.theme().palette;
     let body = div()
+        .flex()
+        .items_center()
+        .gap(px(8.0))
         .max_w(max_width)
-        .px(px(7.0))
+        .pl(px(7.0))
+        .pr(px(if keys.is_empty() { 7.0 } else { 5.0 }))
         .py(px(3.0))
         .rounded(px(radius::SM))
         .bg(p.alias_tooltip_bg)
@@ -219,12 +282,58 @@ fn bubble(id: SharedString, label: SharedString, max_width: Pixels, cx: &App) ->
         .font_family(cx.theme().typography.text_family.clone())
         .text_size(px(13.0))
         .line_height(px(20.0))
-        .child(label);
+        .child(div().min_w_0().child(label))
+        .when(!keys.is_empty(), |body| body.child(keycaps(keys, cx)));
     // The entrance animation restarts per control.
     div()
         .id(id)
-        .child(tooltip_entrance(body, super::motion::reduced()))
+        .child(tooltip_entrance(body, reduced_motion))
         .into_any_element()
+}
+
+/// Oracle `ShortcutKeys` tooltip variant; a plus-separated combination shares
+/// one cap.
+fn keycaps(keys: Vec<String>, cx: &App) -> gpui::Div {
+    let bg: gpui::Hsla = cx.theme().palette.alias_tooltip_bg.into();
+    let cap = bg.blend(gpui::white().opacity(0.18));
+    let joined = keys.iter().any(|key| key == "+");
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(2.0))
+        .text_size(px(11.0))
+        .line_height(px(14.0))
+        .when(joined, |row| {
+            row.h(px(16.0)).px(px(4.0)).rounded(px(4.0)).bg(cap)
+        })
+        .children(keys.into_iter().map(|key| {
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .when(!joined, |key| {
+                    key.min_w(px(16.0))
+                        .h(px(16.0))
+                        .px(px(2.0))
+                        .rounded(px(4.0))
+                        .bg(cap)
+                })
+                .child(key)
+        }))
+}
+
+/// Oracle `ShortcutKeys` plain variant: unboxed keys in the tertiary ink.
+pub fn shortcut_keys(keys: Vec<String>, cx: &App) -> gpui::Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(3.0))
+        .text_color(cx.theme().palette.alias_label_tertiary)
+        .text_size(px(12.0))
+        .line_height(px(16.0))
+        .children(keys)
 }
 
 /// Oracle `placeTooltip`: the requested side, its opposite, then the
@@ -234,13 +343,18 @@ fn place(
     size: Size<Pixels>,
     viewport: Size<Pixels>,
     side: Side,
+    align_end: bool,
 ) -> Point<Pixels> {
     let margin = px(MARGIN);
     let clamp = |value: Pixels, extent: Pixels, limit: Pixels| {
         value.min(limit - margin - extent).max(margin)
     };
     let x = clamp(
-        anchor.center().x - size.width / 2.0,
+        if align_end {
+            anchor.right() - size.width
+        } else {
+            anchor.center().x - size.width / 2.0
+        },
         size.width,
         viewport.width,
     );
@@ -302,12 +416,22 @@ mod tests {
         let view = size(px(800.0), px(600.0));
         let bubble = size(px(60.0), px(26.0));
         assert_eq!(
-            place(anchor(400.0, 300.0), bubble, view, Side::Top),
+            place(anchor(400.0, 300.0), bubble, view, Side::Top, false),
             point(px(384.0), px(266.0))
         );
         assert_eq!(
-            place(anchor(400.0, 300.0), bubble, view, Side::Right),
+            place(anchor(400.0, 300.0), bubble, view, Side::Right, false),
             point(px(438.0), px(301.0))
+        );
+    }
+
+    #[test]
+    fn end_alignment_pins_the_right_edges() {
+        let view = size(px(800.0), px(600.0));
+        let bubble = size(px(60.0), px(26.0));
+        assert_eq!(
+            place(anchor(400.0, 300.0), bubble, view, Side::Bottom, true),
+            point(px(368.0), px(336.0))
         );
     }
 
@@ -316,11 +440,11 @@ mod tests {
         let view = size(px(800.0), px(600.0));
         let bubble = size(px(60.0), px(26.0));
         assert_eq!(
-            place(anchor(400.0, 10.0), bubble, view, Side::Top).y,
+            place(anchor(400.0, 10.0), bubble, view, Side::Top, false).y,
             px(46.0)
         );
         assert_eq!(
-            place(anchor(770.0, 300.0), bubble, view, Side::Bottom).x,
+            place(anchor(770.0, 300.0), bubble, view, Side::Bottom, false).x,
             px(728.0)
         );
     }

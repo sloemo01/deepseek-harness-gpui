@@ -135,6 +135,25 @@ const COMMANDS: &[Command] = &[
     },
 ];
 
+thread_local! {
+    static CURRENT: RefCell<Option<Rc<RefCell<State>>>> = const { RefCell::new(None) };
+}
+
+/// Effective keycap labels of command `id`; empty when it is unbound.
+pub(super) fn keys(id: &str) -> Vec<String> {
+    CURRENT.with_borrow(|state| {
+        let Some(state) = state else {
+            return Vec::new();
+        };
+        let state = state.borrow();
+        COMMANDS
+            .iter()
+            .find(|command| command.id == id)
+            .and_then(|command| state.effective(command))
+            .map_or_else(Vec::new, |chord| ui::present_chord(&chord, state.platform).0)
+    })
+}
+
 /// The dialog entity and its accepted override document.
 pub(super) struct Shortcuts {
     pub(super) view: Entity<ReferenceView>,
@@ -467,6 +486,7 @@ impl Hero {
             document: load_document(),
             revision: 1,
         }));
+        CURRENT.set(Some(Rc::clone(&state)));
         let validate_state = Rc::clone(&state);
         let validate: Rc<dyn Fn(&str, &Chord) -> (Option<&'static str>, Vec<String>)> =
             Rc::new(move |id, chord| validate_state.borrow().validate(id, chord));

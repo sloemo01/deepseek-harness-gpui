@@ -66,6 +66,9 @@ pub mod sidebar {
     pub const ROW_PADDING: f32 = 12.0;
     pub const LABEL_GAP: f32 = 6.0;
     pub const PAINT_INSET: f32 = 3.0;
+    /// Corner of the painted row: the oracle's 12px radius loses its 3px
+    /// transparent inline border on one axis, so this averages 9px and 12px.
+    pub const ROW_RADIUS: f32 = 10.5;
     /// macOS traffic-light strip holding the panel toggle.
     pub const TOP_STRIP_HEIGHT: f32 = 52.0;
     /// `.topStrip + .logoRow` overlap.

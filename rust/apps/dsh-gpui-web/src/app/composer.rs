@@ -1488,6 +1488,11 @@ impl Hero {
                 self.panels.is_open(),
                 column,
                 self.trajectory.is_some(),
+                if self.session_panel_layout(window, true).is_some() {
+                    self.session_panel_pinned
+                } else {
+                    self.header_menu == Some(super::header_menus::HeaderMenu::Panel)
+                },
                 hero.clone(),
                 cx,
             ))

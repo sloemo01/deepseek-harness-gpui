@@ -3,6 +3,7 @@
 use dsh_ui_prelude::{
     ActiveTheme, FishLogo, Localize,
     components::{icon_button, truncated},
+    hint::{Side, hint, shortcut_keys},
     icons::icon,
     locale::ns,
     metrics::{motion, radius, sidebar as sb},
@@ -142,7 +143,7 @@ impl Hero {
             .overflow_hidden()
             .bg(p.specific_sidebar_fill)
             .border_r(dsh_ui_prelude::components::hairline())
-            .border_color(p.alias_border_l1)
+            .border_color(p.alias_border_l3)
             .font_family(cx.theme().typography.text_family.clone())
             .child(
                 div()
@@ -200,7 +201,10 @@ impl Hero {
                                     )
                                     .child(
                                         div()
-                                            .px(px(2.0))
+                                            .flex()
+                                            .gap(px(0.72))
+                                            .pl(px(3.0))
+                                            .pr(px(3.72))
                                             .h(px(10.0))
                                             .rounded(px(2.0))
                                             .bg(p.alias_label_primary)
@@ -209,7 +213,19 @@ impl Hero {
                                             .text_size(px(6.0))
                                             .line_height(px(10.0))
                                             .font_weight(FontWeight::MEDIUM)
-                                            .child(version),
+                                            .children(
+                                                version
+                                                    .chars()
+                                                    .map(|glyph| {
+                                                        // Text boxes round up to whole pixels; the
+                                                        // code font advances 0.6em.
+                                                        div()
+                                                            .flex_none()
+                                                            .w(px(3.6))
+                                                            .whitespace_nowrap()
+                                                            .child(SharedString::from(glyph.to_string()))
+                                                    }),
+                                            ),
                                     ),
                             ),
                     )
@@ -252,6 +268,15 @@ impl Hero {
                     .hover(move |s| s.bg(p.alias_interactive_bg_hover))
                     .on_click(cx.listener(|hero, _, window, cx| hero.toggle_sidebar(window, cx)))
                     .child(
+                        hint(
+                            "sidebar-toggle-hint",
+                            cx.t(ns::SIDEBAR, "toggle.open"),
+                            Side::Right,
+                        )
+                        .keys(super::shortcuts_web::keys("sidebar.left.toggle"))
+                        .delay(500),
+                    )
+                    .child(
                         div()
                             .group_hover("rail-toggle", |s| s.invisible())
                             .child(FishLogo::new(sb::BRAND_MARK)),
@@ -283,6 +308,15 @@ impl Hero {
                         cx.listener(|hero, _, window, cx| hero.open_session(None, window, cx)),
                     )
                     .child(
+                        hint(
+                            "new-session-rail-hint",
+                            cx.t(ns::SIDEBAR, "session.new.label"),
+                            Side::Right,
+                        )
+                        .keys(super::shortcuts_web::keys("session.new"))
+                        .delay(500),
+                    )
+                    .child(
                         icon("new-chat-outline")
                             .size(18.0)
                             .color(p.alias_label_primary),
@@ -307,6 +341,15 @@ impl Hero {
                                 icon_button("add-workspace", "project-add-outline", 18.0, cx)
                                     .size(px(sb::RAIL_BUTTON))
                                     .rounded(px(radius::MD))
+                                    .relative()
+                                    .child(
+                                        hint(
+                                            "add-workspace-hint",
+                                            cx.t(ns::WORKSPACE, "workspace.add"),
+                                            Side::Right,
+                                        )
+                                        .keys(super::shortcuts_web::keys("workspace.add")),
+                                    )
                                     .on_click(cx.listener(|hero, _, window, cx| {
                                         hero.open_add_workspace(window, cx)
                                     })),
@@ -315,6 +358,15 @@ impl Hero {
                                 icon_button("search-sessions", "search-outline", 18.0, cx)
                                     .size(px(sb::RAIL_BUTTON))
                                     .rounded(px(radius::MD))
+                                    .relative()
+                                    .child(
+                                        hint(
+                                            "search-sessions-hint",
+                                            cx.t(ns::WORKSPACE, "search"),
+                                            Side::Right,
+                                        )
+                                        .keys(super::shortcuts_web::keys("session.search")),
+                                    )
                                     .on_click(cx.listener(|hero, _, window, cx| {
                                         hero.open_search(window, cx)
                                     })),
@@ -326,6 +378,16 @@ impl Hero {
 
     fn sidebar_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement {
         icon_button("sidebar-toggle", "panel-left-outline", 16.0, cx)
+            .relative()
+            .child(
+                hint(
+                    "sidebar-toggle-hint",
+                    cx.t(ns::SIDEBAR, "toggle.collapse"),
+                    Side::Right,
+                )
+                .keys(super::shortcuts_web::keys("sidebar.left.toggle"))
+                .delay(500),
+            )
             .on_click(cx.listener(|hero, _, window, cx| hero.toggle_sidebar(window, cx)))
     }
 
@@ -333,6 +395,8 @@ impl Hero {
         let p = cx.theme().palette;
         div()
             .id("new-session")
+            .group("new-session")
+            .relative()
             .flex()
             .flex_none()
             .items_center()
@@ -342,7 +406,7 @@ impl Hero {
             .h(px(sb::NEW_SESSION_HEIGHT))
             .px(px(sb::NEW_SESSION_PADDING_X))
             .rounded(px(radius::MD))
-            .border(px(sb::NEW_SESSION_BORDER))
+            .border(dsh_ui_prelude::components::hairline())
             .border_color(p.alias_border_l3)
             .bg(p.alias_button_elevated_fill)
             .hover(move |s| s.bg(p.alias_button_floating_hover))
@@ -357,6 +421,16 @@ impl Hero {
                     .color(p.alias_label_primary),
             )
             .child(truncated(cx.t(ns::SIDEBAR, "session.new")).opacity(enter_opacity))
+            .child(
+                shortcut_keys(super::shortcuts_web::keys("session.new"), cx)
+                    .absolute()
+                    .right(px(sb::NEW_SESSION_PADDING_X))
+                    .top_0()
+                    .h_full()
+                    .font_weight(FontWeight::NORMAL)
+                    .invisible()
+                    .group_hover("new-session", |s| s.visible()),
+            )
     }
 
     fn workspace_section(&self, enter_opacity: f32, cx: &mut Context<Self>) -> impl IntoElement {
@@ -411,11 +485,12 @@ impl Hero {
                 .gap(px(4.0))
                 .h(px(36.0))
                 .pl(px(11.0))
+                .pr(px(1.0))
                 .child(
                     div()
                         .flex_1()
                         .opacity(enter_opacity)
-                        .text_color(p.alias_label_secondary)
+                        .text_color(p.alias_label_tertiary)
                         .line_height(px(20.0))
                         .child(cx.t(
                             ns::WORKSPACE,
@@ -427,11 +502,30 @@ impl Hero {
                         )),
                 )
                 .child(
-                    icon_button("search-sessions", "search-outline", 16.0, cx)
+                    icon_button("search-sessions", "search-outline", 14.0, cx)
+                        .relative()
+                        .child(
+                            hint(
+                                "search-sessions-hint",
+                                cx.t(ns::WORKSPACE, "search"),
+                                Side::Bottom,
+                            )
+                            .keys(super::shortcuts_web::keys("session.search"))
+                            .delay(500),
+                        )
                         .on_click(cx.listener(|hero, _, window, cx| hero.open_search(window, cx))),
                 )
                 .child(
                     icon_button("filter-sessions", "sliders-two-outline", 16.0, cx)
+                        .relative()
+                        .child(
+                            hint(
+                                "filter-sessions-hint",
+                                cx.t(ns::WORKSPACE, "viewOptions.label"),
+                                Side::Bottom,
+                            )
+                            .delay(500),
+                        )
                         .opacity(enter_opacity)
                         .when(self.sessions.view_menu, |button| {
                             button.bg(p.alias_interactive_bg_hover)
@@ -443,9 +537,20 @@ impl Hero {
                         })),
                 )
                 .child(
-                    icon_button("add-workspace", "project-add-outline", 16.0, cx).on_click(
-                        cx.listener(|hero, _, window, cx| hero.open_add_workspace(window, cx)),
-                    ),
+                    icon_button("add-workspace", "project-add-outline", 16.0, cx)
+                        .relative()
+                        .child(
+                            hint(
+                                "add-workspace-hint",
+                                cx.t(ns::WORKSPACE, "workspace.add"),
+                                Side::Bottom,
+                            )
+                            .keys(super::shortcuts_web::keys("workspace.add"))
+                            .delay(500),
+                        )
+                        .on_click(
+                            cx.listener(|hero, _, window, cx| hero.open_add_workspace(window, cx)),
+                        ),
                 )
                 .into_any_element(),
         };

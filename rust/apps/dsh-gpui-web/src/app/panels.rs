@@ -16,7 +16,12 @@ use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, FileTypeKind};
 use dsh_client_ui_primitives::units::u146c::code_highlighting::language_for_path;
 use dsh_client_ui_sidebar_documentpreview::units::u164a::locales::DocumentCopy;
 use dsh_ui_prelude::{
-    ActiveTheme, Catalog, Localize, components::truncated, icon, metrics::radius, panel::PanelState,
+    ActiveTheme, Catalog, Localize,
+    components::truncated,
+    hint::{Side, hint, shortcut_keys},
+    icon,
+    metrics::radius,
+    panel::PanelState,
 };
 use gpui::{
     AnyElement, App, Context, FontWeight, IntoElement, ParentElement, ScrollHandle, SharedString,
@@ -1832,9 +1837,19 @@ impl Hero {
         let p = cx.theme().palette;
         let secondary = p.alias_label_secondary;
         let hover = p.alias_interactive_bg_hover;
-        let tool = |id: &'static str, glyph: &'static str| {
+        let tool = |id: &'static str, glyph: &'static str, key: &'static str, command| {
             div()
                 .id(id)
+                .relative()
+                .child(
+                    hint(
+                        format!("{id}-{pane_ix}-hint"),
+                        cx.t("sidebarRight", key),
+                        Side::Bottom,
+                    )
+                    .keys(super::shortcuts_web::keys(command))
+                    .delay(500),
+                )
                 .flex()
                 .items_center()
                 .justify_center()
@@ -1998,6 +2013,15 @@ impl Hero {
                                     hero.close_tab(ix, window, cx);
                                 }))
                                 .child(
+                                    hint(
+                                        format!("right-tab-close-{pane_ix}-{ix}"),
+                                        cx.t("sidebarRight", "dock.closeTab"),
+                                        Side::Bottom,
+                                    )
+                                    .keys(super::shortcuts_web::keys("page.close"))
+                                    .delay(500),
+                                )
+                                .child(
                                     icon("close-outline")
                                         .size(14.0)
                                         .color(p.alias_label_tertiary),
@@ -2010,7 +2034,7 @@ impl Hero {
         strip
             .child(tabs)
             .when(!lone_start, |strip| {
-                strip.child(tool("right-new-tab", "plus-outline").on_click(cx.listener(
+                strip.child(tool("right-new-tab", "plus-outline", "dock.addTab", "").on_click(cx.listener(
                     |hero, _, _, cx| {
                         hero.panels.tabs.push(Tab::Start);
                         hero.panels.active = hero.panels.tabs.len() - 1;
@@ -2022,7 +2046,7 @@ impl Hero {
             .child(div().flex_1())
             .when(self.can_split_right(window), |strip| {
                 strip.child(
-                    tool("right-split", "compare-split-outline").on_click(cx.listener(
+                    tool("right-split", "pane-split", "dock.splitPane", "pane.split").on_click(cx.listener(
                         |hero, _, window, cx| {
                             hero.split_right(window, cx);
                         },
@@ -2038,6 +2062,12 @@ impl Hero {
                         } else {
                             "sidebar-right-fullscreen"
                         },
+                        if self.panels.fullscreen {
+                            "chrome.exitFullscreen"
+                        } else {
+                            "chrome.toFullscreen"
+                        },
+                        "pane.fullscreen.toggle",
                     )
                     .on_click(cx.listener(|hero, _, window, cx| {
                         hero.toggle_right_fullscreen(window, cx);
@@ -2046,8 +2076,12 @@ impl Hero {
             })
             .when(pane_ix + 1 == count, |strip| {
                 strip.child(
-                    tool("right-collapse", "panel-left-outline")
-                        .bg(hover)
+                    tool(
+                        "right-collapse",
+                        "panel-right-outline",
+                        "chrome.collapse",
+                        "sidebar.right.toggle",
+                    )
                         .on_click(cx.listener(|hero, _, window, cx| hero.toggle_right(window, cx))),
                 )
             })

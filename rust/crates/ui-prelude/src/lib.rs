@@ -17,6 +17,7 @@ pub mod generated {
 pub mod assets;
 pub mod components;
 pub mod composer;
+pub mod hint;
 pub mod icons;
 pub mod layout;
 pub mod locale;

@@ -7,6 +7,7 @@ use std::rc::Rc;
 use dsh_ui_prelude::{
     ActiveTheme, Localize,
     components::truncated,
+    hint::{Side, hint},
     icons::icon,
     metrics::{radius, sidebar as sb},
 };
@@ -157,8 +158,15 @@ impl Hero {
                     .flex()
                     .items_center()
                     .gap(px(sb::LABEL_GAP))
-                    .when(wide, |row| row.h(px(32.0)).px(px(10.0)))
-                    .when(!wide, |row| row.size(px(sb::RAIL_BUTTON)).justify_center())
+                    .when(wide, |row| row.h(px(32.0)).px(px(9.0)))
+                    .when(!wide, |row| {
+                        row.relative()
+                            .size(px(sb::RAIL_BUTTON))
+                            .justify_center()
+                            .child(
+                                hint("nav-more-hint", Self::more_label(cx), Side::Right).delay(500),
+                            )
+                    })
                     .rounded(px(radius::MD))
                     .cursor_pointer()
                     .line_height(px(22.0))
@@ -328,7 +336,7 @@ impl Hero {
                             .h(px(32.0))
                             .mx(px(sb::PAINT_INSET))
                             .mb(px(4.0))
-                            .px(px(8.0))
+                            .px(px(9.0))
                     })
                     .rounded(px(radius::MD))
                     .cursor_pointer()

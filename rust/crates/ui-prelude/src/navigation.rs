@@ -14,6 +14,7 @@ use gpui::{
 };
 
 use crate::components::{marquee_label, scroll_area_rows, tooltip_entrance, truncated};
+use crate::hint::{Side, hint};
 use crate::icons::{IconWeight, icon_asset_path};
 use crate::metrics::{radius, sidebar};
 use crate::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
@@ -71,6 +72,8 @@ pub enum NavigationEvent {
 /// [`NavigationList::set_row_actions`].
 #[derive(Clone, Debug)]
 pub struct RowActionLabels {
+    /// Keycaps of the New Session shortcut, shown in the workspace button's tooltip.
+    pub new_session_keys: fn() -> Vec<String>,
     pub menu: SharedString,
     pub archive: SharedString,
     pub unarchive: SharedString,
@@ -543,11 +546,9 @@ impl Render for NavigationList {
             } else {
                 0.0
             }))
-            .pb(px(if self.mode == NavigationMode::Tree {
-                16.0
-            } else {
-                0.0
-            }))
+            .when(self.mode == NavigationMode::Tree, |list| {
+                list.pb(px(16.0)).px(px(sidebar::PAINT_INSET))
+            })
             .on_scroll_wheel(|_, window, _| window.refresh())
             .children(rows);
         let card_overlay = self.card_shown.as_ref().and_then(|shown| {
@@ -679,7 +680,6 @@ impl NavigationList {
             return None;
         }
         let plain = self.plain_rows;
-        let reduced_motion = self.reduced_motion;
         let button = |key: &str, glyph: &'static str, label: SharedString| {
             div()
                 .id(SharedString::from(format!("{key}:{id}")))
@@ -695,11 +695,12 @@ impl NavigationList {
                         .bg(p.alias_interactive_bg_hover)
                         .text_color(p.alias_label_primary)
                 })
-                .when(!plain, |button| {
-                    button.tooltip(move |_, cx| {
-                        cx.new(|_| NavigationTooltip(label.clone(), None, reduced_motion))
-                            .into()
-                    })
+                .when(!plain && key != "row-menu", |button| {
+                    button.relative().child(
+                        hint(format!("{key}:{id}"), label, Side::Bottom)
+                            .align_end()
+                            .delay(500),
+                    )
                 })
                 .child(icon(glyph).size(14.0))
         };
@@ -783,7 +784,6 @@ impl NavigationList {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
-        let reduced_motion = self.reduced_motion;
         let button = |key: &str, glyph: &'static str, label: SharedString| {
             div()
                 .id(SharedString::from(format!("{key}:{id}")))
@@ -799,9 +799,17 @@ impl NavigationList {
                         .bg(p.alias_interactive_bg_hover)
                         .text_color(p.alias_label_primary)
                 })
-                .tooltip(move |_, cx| {
-                    cx.new(|_| NavigationTooltip(label.clone(), None, reduced_motion))
-                        .into()
+                .when(key != "workspace-menu", |button| {
+                    button.relative().child(
+                        hint(format!("{key}:{id}"), label, Side::Bottom)
+                            .keys(if key == "workspace-new" {
+                                (labels.new_session_keys)()
+                            } else {
+                                Vec::new()
+                            })
+                            .align_end()
+                            .delay(500),
+                    )
                 })
                 .child(icon(glyph).size(14.0))
         };
@@ -853,9 +861,9 @@ fn row_element(
     };
     let (padding_left, padding_right, text_size) = match mode {
         NavigationMode::Tree => (
-            sidebar::ROW_PADDING - crate::metrics::focus::RING_WIDTH
+            sidebar::ROW_PADDING - sidebar::PAINT_INSET - crate::metrics::focus::RING_WIDTH
                 + TREE_INDENT * row.depth() as f32,
-            9.0,
+            9.0 - sidebar::PAINT_INSET,
             sidebar::FONT_SIZE,
         ),
         NavigationMode::WorkspacePicker => (8.0, 8.0, 13.0),
@@ -869,7 +877,7 @@ fn row_element(
         .h(px(mode.row_height()))
         .items_center()
         .min_w_0()
-        .rounded(px(radius::MD))
+        .rounded(px(sidebar::ROW_RADIUS))
         .cursor_pointer()
         .pl(px(padding_left))
         .pr(px(padding_right))

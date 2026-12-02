@@ -238,6 +238,8 @@ def gen_icons():
     # second hand-transcribed copy in this generator.
     supplementary_sizes = {
         "compass-outline": 16,
+        "pane-split": 16,
+        "panel-right-outline": 16,
         "sidebar-right-fullscreen": 16,
         "sidebar-right-exit-fullscreen": 16,
         "composer-send-exact": 16,
@@ -252,6 +254,7 @@ def gen_icons():
         "permission-workspace-write": 16,
         "permission-full-access": 16,
         "permission-auto-review": 16,
+        "link-code": 16,
         "link-image": 16,
         "link-document": 16,
         "link-other": 16,

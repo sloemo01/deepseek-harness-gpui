@@ -15,6 +15,7 @@ use dsh_ui_prelude::gpui::{
     KeyDownEvent, Render, SharedString, Stateful, Subscription, Transformation, Window, div,
     prelude::*, px, radians, svg,
 };
+use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::icons::icon_asset_path;
 use dsh_ui_prelude::metrics::{composer as composer_metrics, radius};
 use dsh_ui_prelude::{ActiveTheme, IconWeight, icon};
@@ -555,24 +556,6 @@ pub struct InputBar {
     _menu_keys: Subscription,
 }
 
-struct ComposerTooltip(SharedString);
-
-impl Render for ComposerTooltip {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = cx.theme().palette;
-        div()
-            .px(px(8.0))
-            .py(px(4.0))
-            .rounded(px(radius::SM))
-            .bg(palette.alias_tooltip_bg)
-            .text_color(palette.alias_tooltip_label)
-            .text_size(px(12.0))
-            .line_height(px(18.0))
-            .whitespace_nowrap()
-            .child(self.0.clone())
-    }
-}
-
 type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
 
 impl EventEmitter<InputBarEvent> for InputBar {}
@@ -771,7 +754,8 @@ impl InputBar {
             });
         if !disabled {
             button = button
-                .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+                .relative()
+                .child(hint(id, tooltip_label, Side::Top).delay(500));
         }
         button.child(div().hidden().child(label))
     }
