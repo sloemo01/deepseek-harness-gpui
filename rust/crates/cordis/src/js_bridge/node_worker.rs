@@ -447,8 +447,9 @@ impl NodeJsBridge {
         &self,
         method: &str,
         params: Value,
-        timeout: Duration,
+        timeout: impl Into<Option<Duration>>,
     ) -> Result<WorkerResponse, JsBridgeError> {
+        let timeout = timeout.into();
         let mut guard = self.worker.lock().await;
         if guard.is_none() {
             *guard = Some(self.spawn_worker()?);
@@ -492,7 +493,11 @@ impl NodeJsBridge {
             });
         }
 
-        let frame = match time::timeout(timeout, receiver).await {
+        let received = match timeout {
+            Some(timeout) => time::timeout(timeout, receiver).await.map_err(|_| timeout),
+            None => Ok(receiver.await),
+        };
+        let frame = match received {
             Ok(Ok(frame)) => frame,
             Ok(Err(_)) => {
                 // Reader task died — the worker exited underneath us.
@@ -504,7 +509,7 @@ impl NodeJsBridge {
                     message: format!("node worker exited during {method}"),
                 });
             }
-            Err(_) => {
+            Err(timeout) => {
                 pending.lock().await.remove(&id);
                 return Err(JsBridgeError::RuntimeTransport {
                     message: format!("node worker timed out after {timeout:?} during {method}"),
@@ -1060,10 +1065,6 @@ impl JsBridge for NodeJsBridge {
         facts: JsToolExecFacts,
         host: Option<Arc<dyn JsToolInvocationHost>>,
     ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
-        // Tool bodies legitimately outrun the control-plane timeout; size the
-        // budget from the captured timeoutMs facet where available, bounded
-        // well above the oracle default tool budget.
-        let timeout = Duration::from_secs(300);
         let deepseek_auth = self
             .deepseek_auth_snapshot(
                 facts
@@ -1111,7 +1112,9 @@ impl JsBridge for NodeJsBridge {
                     "sandboxPolicy": sandbox_policy,
                     "deepseekAuth": deepseek_auth,
                 }),
-                timeout,
+                // A tool may wait for the user for any length of time. The
+                // caller ends the call with `abort_invocation`.
+                None,
             )
             .await;
         self.invocation_hosts.lock().await.remove(invocation_id);
