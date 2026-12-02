@@ -736,6 +736,11 @@ fn next_step_claim_marks_only_its_first_human_after_process() {
     );
 }
 
+/// Request that submitted a message.
+fn request_of(message: &Value) -> Option<String> {
+    Some(message.pointer("/source/rpcId")?.as_str()?.to_owned())
+}
+
 /// A person's message the running turn has not read yet.
 #[derive(Clone)]
 pub(super) struct Waiting {
@@ -809,6 +814,8 @@ pub(super) struct Activity {
     /// Non-human message that began each turn.
     triggers: HashMap<u64, Trigger>,
     outcomes: HashMap<u64, TurnOutcome>,
+    /// Requests whose message is logged or waits as steering.
+    requests: std::collections::HashSet<String>,
     /// Turns that carry a human message.
     humans: std::collections::HashSet<u64>,
     usage: HashMap<u64, TurnUsage>,
@@ -918,6 +925,11 @@ impl Activity {
         };
     }
 
+    /// Whether the log or the steering list shows the message `request` sent.
+    pub(super) fn observed(&self, request: &str) -> bool {
+        self.requests.contains(request)
+    }
+
     /// Workspace root for relative path summaries; set before events fold in.
     pub(super) fn set_cwd(&mut self, cwd: Option<String>) {
         self.cwd = cwd;
@@ -999,6 +1011,13 @@ impl Activity {
         }
         match kind {
             "agent/inbox/spliced" if data["target"] == "next-step" => {
+                self.requests.extend(
+                    data["inserted"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|message| request_of(message)),
+                );
                 self.steering_inbox.splice(data, event["time"].as_i64());
             }
             "agent/inbox/spliced" if data["target"] == "next-turn" => self.queue.splice(data),
@@ -1172,6 +1191,7 @@ impl Activity {
                 }
             }
             "user/message" => {
+                self.requests.extend(request_of(data));
                 if let Some(id) = data["id"].as_str() {
                     self.queue.delivered(id);
                 }

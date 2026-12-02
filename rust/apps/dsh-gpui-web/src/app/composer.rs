@@ -59,6 +59,10 @@ pub(super) struct Turn {
     queued: Option<String>,
     /// Request that opens the turn being started; it is never a queue row.
     pub(super) opening_request: Option<String>,
+    /// Sent messages the Session log does not show yet.
+    echoes: Vec<chat::Echo>,
+    /// Echo whose request the Host has not accepted.
+    unaccepted: Option<String>,
     submission_phase: InputPhase,
     wait_for_end: bool,
     pub(super) transcript: TranscriptProjection,
@@ -120,6 +124,8 @@ impl Turn {
             selecting_model: 0,
             queued: None,
             opening_request: None,
+            echoes: Vec::new(),
+            unaccepted: None,
             submission_phase: InputPhase::Plain,
             wait_for_end: false,
             transcript: TranscriptProjection::default(),
@@ -185,6 +191,8 @@ impl Turn {
     /// Re-derives the oracle turn layout and invalidates only the list rows
     /// whose content changed, so the list re-measures those rows.
     pub(super) fn sync_lines(&mut self) {
+        self.echoes
+            .retain(|echo| !self.activity.observed(&echo.request));
         let (next, loaded_turns) = chat::derive_lines(
             &self.transcript.rows,
             &self.expanded,
@@ -195,6 +203,7 @@ impl Turn {
             self.prefs,
             self.session.as_deref(),
             &self.presented,
+            &self.echoes,
         );
         let count_of =
             |matches: fn(&chat::ChatLine) -> bool| next.iter().filter(|l| matches(l)).count();
@@ -433,7 +442,8 @@ impl Hero {
         props.facts.session_present = self.turn.session.is_some();
         props.facts.hero_seats = self.turn.session.is_none();
         let needs_workspace = self.turn.session.is_none() && self.selected_workspace.is_none();
-        props.facts.inert = self.turn.busy() || needs_workspace;
+        props.facts.inert =
+            self.turn.busy() && self.turn.unaccepted.is_none() || needs_workspace;
         props.facts.workspace_trigger_available = needs_workspace && !self.turn.busy();
         props.facts.workspace_picker_open = self.workspace_open;
         if needs_workspace {
@@ -646,7 +656,9 @@ impl Hero {
         self.turn.follow.start();
         self.turn.error = None;
         self.turn.submission_generation += 1;
-        self.turn.queued = Some(draft.trim().to_owned());
+        let text = draft.trim().to_owned();
+        self.echo_prompt(&text);
+        self.turn.queued = Some(text);
         self.sync_composer(window, cx);
         if let Some(id) = self.turn.session.clone() {
             if self.turn.snapshot_ready {
@@ -657,6 +669,54 @@ impl Hero {
             return;
         }
         self.ensure_composer_session(window, cx);
+    }
+
+    /// Show a sent message at once. A queued message appears in the queue strip
+    /// instead, and a command line has rows of its own.
+    fn echo_prompt(&mut self, text: &str) {
+        let queued = self.turn.wait_for_end && !self.turn.steer;
+        let child = self
+            .turn
+            .session
+            .as_deref()
+            .is_some_and(|id| self.subagents.address_of(id).is_some());
+        if queued || child || text.is_empty() || text.starts_with('/') {
+            return;
+        }
+        let request = uuid::Uuid::new_v4().to_string();
+        self.turn.echoes.push(chat::Echo {
+            request: request.clone(),
+            text: text.to_owned().into(),
+            time: js_sys::Date::now() as i64,
+        });
+        self.turn.unaccepted = Some(request);
+        self.turn.draft.clear();
+        self.turn.draft_revision += 1;
+        self.turn.sync_lines();
+    }
+
+    /// Put a message the Host never accepted back into the composer.
+    fn withdraw_echo(&mut self) {
+        let Some(request) = self.turn.unaccepted.take() else {
+            return;
+        };
+        let Some(ix) = self
+            .turn
+            .echoes
+            .iter()
+            .position(|echo| echo.request == request)
+        else {
+            return;
+        };
+        let text = self.turn.echoes.remove(ix).text;
+        let typed = std::mem::take(&mut self.turn.draft);
+        self.turn.draft = if typed.is_empty() {
+            text.to_string()
+        } else {
+            format!("{text}\n{typed}")
+        };
+        self.turn.draft_revision += 1;
+        self.turn.sync_lines();
     }
 
     pub(super) fn choose_composer_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1075,7 +1135,11 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let generation = self.turn.submission_generation;
-        let request_id = uuid::Uuid::new_v4().to_string();
+        let request_id = self
+            .turn
+            .unaccepted
+            .clone()
+            .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         if !self.turn.wait_for_end {
             self.turn.opening_request = Some(request_id.clone());
         }
@@ -1123,7 +1187,9 @@ impl Hero {
                 this.turn.submission_phase = InputPhase::Plain;
                 match result {
                     Ok(AcceptedPrompt { accepted: true }) => {
-                        this.turn.draft.clear();
+                        if this.turn.unaccepted.take().is_none() {
+                            this.turn.draft.clear();
+                        }
                         this.turn.attachments.clear();
                         this.turn.draft_revision += 1;
                         this.sync_composer(window, cx);
@@ -1144,6 +1210,7 @@ impl Hero {
         self.permission.reset();
         self.turn.submission_phase = InputPhase::Plain;
         self.turn.wait_for_end = false;
+        self.withdraw_echo();
         self.turn.error = Some(cx.t(ns::COMMON, "load.failed"));
         self.sync_composer(window, cx);
         cx.notify();

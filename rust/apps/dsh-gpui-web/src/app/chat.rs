@@ -302,6 +302,27 @@ impl Group<'_> {
     }
 }
 
+/// A sent message shown until the Session log holds it.
+pub(super) struct Echo {
+    pub(super) request: String,
+    pub(super) text: SharedString,
+    pub(super) time: i64,
+}
+
+impl Echo {
+    fn line(&self) -> ChatLine {
+        ChatLine::User {
+            key: format!("echo:{}", self.request),
+            text: self.text.clone(),
+            time: Some(self.time),
+            earlier: false,
+            steering: None,
+            waiting: true,
+            gap: None,
+        }
+    }
+}
+
 /// Fold projection rows into oracle turn order: the user bubble, then (once
 /// the turn ends) the "Completed in" disclosure with its collapsed steps, the
 /// reply text, and the action row.
@@ -315,6 +336,7 @@ pub(super) fn derive_lines(
     prefs: ChatPrefs,
     session: Option<&str>,
     presented: &super::presented::PresentedUi,
+    echoes: &[Echo],
 ) -> (Vec<ChatLine>, Vec<super::turn_rail::LoadedTurn>) {
     // Reuse the shared text of an unchanged row instead of copying the whole
     // transcript on every streamed chunk; keep only rows still projected.
@@ -487,12 +509,17 @@ pub(super) fn derive_lines(
         .extend(markers);
 
     if let Some(turn) = pending_turn {
-        groups
-            .last_mut()
-            .expect("one group exists")
-            .turn
-            .get_or_insert(turn);
+        let group = groups.last_mut().expect("one group exists");
+        if group.finished.is_some() {
+            groups.push(Group {
+                turn: Some(turn),
+                ..Group::default()
+            });
+        } else {
+            group.turn.get_or_insert(turn);
+        }
     }
+    let mut echoes = echoes.iter();
     let mut lines = Vec::new();
     let mut turns: Vec<super::turn_rail::LoadedTurn> = Vec::new();
     let mut divider_done = false;
@@ -584,6 +611,10 @@ pub(super) fn derive_lines(
         }
         for (row, steering) in opening(false) {
             lines.push(steering_line(row, *steering, &mut shared));
+        }
+        // The started turn has not logged the message that opened it.
+        if ix == last && group.turn.is_some() && group.user.is_none() && group.finished.is_none() {
+            lines.extend(echoes.by_ref().map(Echo::line));
         }
         if let Some(turn) = group.turn
             && let Some(trigger) = activity.trigger(turn)
@@ -997,6 +1028,15 @@ pub(super) fn derive_lines(
             waiting: true,
             gap: Some(gap),
         });
+    }
+    for echo in echoes {
+        let mut line = echo.line();
+        if let ChatLine::User { gap, .. } = &mut line
+            && lines.last().is_some_and(ChatLine::ends_without_tail)
+        {
+            *gap = Some(8.0);
+        }
+        lines.push(line);
     }
     let last_user = lines
         .iter()

@@ -420,6 +420,17 @@ impl Hero {
                 match result {
                     Ok(mut list) => {
                         hero.sessions.baseline_ready = true;
+                        // A list asked for before a turn began still calls its
+                        // Session blank; the followed row is newer.
+                        for row in &mut list.items {
+                            if row.blank
+                                && let Some(ix) = hero.sessions.items.iter().position(|known| {
+                                    !known.blank && known.session_id == row.session_id
+                                })
+                            {
+                                *row = hero.sessions.items.swap_remove(ix);
+                            }
+                        }
                         list.items.sort_unstable_by(|a, b| {
                             b.updated_at
                                 .cmp(&a.updated_at)
