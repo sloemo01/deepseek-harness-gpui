@@ -19249,6 +19249,7 @@ impl HarnessShell {
             pending_human_input,
             history_open: open_state == Some(api::OpenState::Open),
             submission_pending: pending_submissions,
+            reduced_motion: false,
             subagent: subagent.is_some(),
             continuable_subagent,
             plan_active,
