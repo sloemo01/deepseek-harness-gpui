@@ -716,6 +716,13 @@ impl InputBar {
         }
     }
 
+    fn stop_glyph(cx: &App) -> Div {
+        div()
+            .size(px(10.0))
+            .rounded(px(3.0))
+            .bg(cx.theme().palette.alias_label_on_color)
+    }
+
     fn circular_button(
         id: &'static str,
         label: String,
@@ -1174,14 +1181,14 @@ impl Render for InputBar {
                 false,
                 cx,
             )
-            .child(icon("stop-fill").size(16.0));
+            .child(Self::stop_glyph(cx));
             stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
             trailing = trailing.child(stop);
         }
 
         if decision.show_primary {
             let icon_element: AnyElement = if decision.primary_stops {
-                icon("stop-fill").size(16.0).into_any_element()
+                Self::stop_glyph(cx).into_any_element()
             } else if decision.sending {
                 svg()
                     .path(icon_asset_path(
@@ -1209,7 +1216,10 @@ impl Render for InputBar {
                     )))
                     .into_any_element()
             } else {
-                icon("composer-send-exact").size(16.0).into_any_element()
+                icon("composer-send-exact")
+                    .size(16.0)
+                    .color(cx.theme().palette.alias_label_on_color)
+                    .into_any_element()
             };
             let mut primary = Self::circular_button(
                 "composer-primary",
