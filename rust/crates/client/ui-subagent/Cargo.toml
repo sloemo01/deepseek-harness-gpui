@@ -6,6 +6,10 @@ license = "MIT"
 publish = false
 
 [dependencies]
-dsh-api-session-controller = { path = "../../api/session-controller" }
 dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
+web-time = "1"
+
+# The browser client reads the same data over its own transport.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dsh-api-session-controller = { path = "../../api/session-controller" }

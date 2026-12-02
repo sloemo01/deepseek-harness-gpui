@@ -331,6 +331,7 @@ impl Hero {
                 };
             }
             self.store_draft();
+            self.subagents.enter(id);
             self.turn = Turn::new();
             self.turn.follow = super::follow::Follow::restoring(
                 id.and_then(|id| self.reading_positions.get(id).copied()),
@@ -826,7 +827,7 @@ impl Hero {
         let failed_target = target.clone();
         let args = json!({
             "request": {
-                "address": { "kind": "session", "sessionId": id },
+                "address": self.subagents.wire_address(&id),
                 "activate": true,
                 "assistantStream": true,
                 "maxMessages": 48,
@@ -923,6 +924,7 @@ impl Hero {
                     kind.starts_with("todo/")
                         || kind.starts_with("plan/")
                         || kind.starts_with("goal/")
+                        || kind == "subagent/catalog"
                 });
         let frame: SessionFollowFrame = match serde_json::from_value(value) {
             Ok(frame) => frame,
@@ -1064,16 +1066,32 @@ impl Hero {
             content.push(json!({"type": "text", "text": text}));
         }
         content.extend(self.turn.submitted_attachments());
-        let request = json!({
+        let mode = if std::mem::take(&mut self.turn.steer) {
+            "steer"
+        } else {
+            "queue"
+        };
+        let child = self.subagents.address_of(&session_id).is_some();
+        let (session_key, mode_key) = if child {
+            ("childSessionId", "delivery")
+        } else {
+            ("sessionId", "mode")
+        };
+        let mut request = json!({
             "requestId": uuid::Uuid::new_v4().to_string(),
-            "sessionId": session_id,
-            "mode": if std::mem::take(&mut self.turn.steer) { "steer" } else { "queue" },
             "content": content,
         });
+        request[session_key] = json!(session_id);
+        request[mode_key] = json!(mode);
         cx.spawn_in(window, async move |this, cx| {
-            let result =
-                transport::unary::<AcceptedPrompt>("session/prompt", json!({ "request": request }))
-                    .await;
+            let args = json!({ "request": request });
+            let result = if child {
+                transport::unary::<Value>("subagents/prompt", args)
+                    .await
+                    .map(|_| AcceptedPrompt { accepted: true })
+            } else {
+                transport::unary::<AcceptedPrompt>("session/prompt", args).await
+            };
             let _ = this.update_in(cx, |this, window, cx| {
                 // A detached carrier can fail before the unary reply arrives.
                 // Its reply must leave a newer submission's state alone.
@@ -1236,22 +1254,28 @@ impl Hero {
             #[derive(Deserialize)]
             struct Projections {
                 #[serde(default)]
-                values: ProjectionValues,
+                values: Value,
             }
             let result = transport::unary::<Projections>(
                 "session/projections",
                 json!({ "request": { "sessionId": session_id } }),
             )
-            .await;
+            .await
+            .and_then(|read| {
+                let values = ProjectionValues::deserialize(&read.values)
+                    .map_err(|error| format!("session/projections: {error}"))?;
+                Ok((values, read.values))
+            });
             let _ = this.update_in(cx, |this, window, cx| {
                 if this.turn.follow_generation != generation {
                     return;
                 }
                 this.turn.projections_pending = false;
                 match result {
-                    Ok(projections) => {
+                    Ok((values, wire)) => {
                         crate::diagnostics::note_projection_refresh(Ok(()));
-                        *this.turn.projections.borrow_mut() = projections.values;
+                        *this.turn.projections.borrow_mut() = values;
+                        this.adopt_subagents(&session_id, wire, window, cx);
                         this.turn.sync_rail();
                         this.sync_goal_activation(window, cx);
                         this.load_model_names(window, cx);
@@ -1279,12 +1303,19 @@ impl Hero {
         if !self.turn.wait_for_end {
             return;
         }
-        cx.spawn_in(window, async move |this, cx| {
-            let result = transport::unary::<Value>(
+        let (method, args) = if self.subagents.address_of(&session_id).is_some() {
+            (
+                "subagents/interruptByUser",
+                json!({ "childSessionId": session_id }),
+            )
+        } else {
+            (
                 "session/cancel",
                 json!({ "request": { "sessionId": session_id } }),
             )
-            .await;
+        };
+        cx.spawn_in(window, async move |this, cx| {
+            let result = transport::unary::<Value>(method, args).await;
             if let Err(error) = result {
                 let _ = this.update_in(cx, |this, window, cx| this.turn_failed(error, window, cx));
             }
@@ -1405,6 +1436,7 @@ impl Hero {
         };
         self.sessions
             .title_of(id)
+            .or_else(|| self.subagents.title_of(id))
             .or_else(|| {
                 self.sessions
                     .cwd_of(id)
@@ -1522,6 +1554,7 @@ impl Hero {
             && (panel.is_some()
                 || self.header_menu == Some(super::header_menus::HeaderMenu::Panel));
         self.sync_jobs(jobs_visible, window, cx);
+        self.sync_subagents(cx);
         self.settle_transcript(window);
         let environment_overlay = self.environment_overlay(window, cx);
         let (inset, opacity) = panel.map_or((0.0, 0.0), |(inset, _, opacity)| (inset, opacity));
@@ -1539,6 +1572,7 @@ impl Hero {
             .trajectory
             .is_none()
             .then(|| self.transcript_scrollbar(cx));
+        let crumbs = self.subagent_crumbs(cx);
         let theme = cx.theme();
         let p = theme.palette;
         crate::diagnostics::set_card_count("dockedEnvironment", usize::from(panel.is_some()));
@@ -1566,6 +1600,8 @@ impl Hero {
             .text_color(p.alias_label_primary)
             .child(chat::header(
                 title,
+                crumbs,
+                self.subagents_running(),
                 preset,
                 self.panels.is_open(),
                 column,
@@ -1636,6 +1672,9 @@ impl Hero {
                         .map(|seat| match self.takeover(window, cx) {
                             // The oracle takeover occupies the composer seat.
                             Some(card) => seat.child(card),
+                            None if self.subagent_read_only().is_some() => {
+                                seat.children(self.subagent_read_only())
+                            }
                             None => seat
                                 .children(self.composer_dock(window, cx))
                                 .child(self.composer.clone()),

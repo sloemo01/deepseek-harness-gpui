@@ -434,7 +434,7 @@ impl Hero {
                 FOLLOW,
                 json!({
                     "request": {
-                        "address": { "kind": "session", "sessionId": session },
+                        "address": self.subagents.wire_address(&session),
                         "activate": false,
                         "assistantStream": true,
                         "maxMessages": MAX_MESSAGES,

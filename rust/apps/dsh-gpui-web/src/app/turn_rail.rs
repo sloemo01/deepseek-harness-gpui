@@ -41,14 +41,14 @@ fn event_seq(event: &Value) -> Option<u64> {
 /// Host's `hasMore`. `min_messages` is the oracle turn-window floor: 50 for
 /// ordinary paging, 200 per jump page.
 async fn fetch_page(
-    session: &str,
+    address: &Value,
     before: u64,
     min_messages: usize,
 ) -> Result<(Vec<Value>, bool), String> {
     let page = super::super::transport::unary::<HistoryPage>(
         "session/events",
         serde_json::json!({"request": {
-            "address": {"kind": "session", "sessionId": session},
+            "address": address,
             "beforeSeq": before,
             "maxMessages": 500,
             "turnWindow": {"minMessages": min_messages, "minTurns": 2},
@@ -522,12 +522,13 @@ impl Hero {
         self.turn.rail.busy = Some(turn);
         let first_seq = self.window_first_seq();
         let has_more = self.turn.has_more;
+        let address = self.subagents.wire_address(&session);
         cx.spawn_in(window, async move |owner, cx| {
             let mut pages: Vec<Vec<Value>> = Vec::new();
             let mut before = first_seq;
             let mut more = has_more;
             while more && before.is_some_and(|before| before > seq) {
-                let result = fetch_page(&session, before.unwrap_or_default(), 200).await;
+                let result = fetch_page(&address, before.unwrap_or_default(), 200).await;
                 let stale = owner
                     .read_with(cx, |hero, _| {
                         hero.turn.jump_generation != generation
@@ -604,8 +605,9 @@ impl Hero {
         self.turn.rail.loading_older = true;
         let follow = self.turn.follow_generation;
         let jump = self.turn.jump_generation;
+        let address = self.subagents.wire_address(&session);
         cx.spawn_in(window, async move |owner, cx| {
-            let result = fetch_page(&session, before, 50).await;
+            let result = fetch_page(&address, before, 50).await;
             let _ = owner.update_in(cx, |hero, _, cx| {
                 if hero.turn.follow_generation != follow {
                     return;

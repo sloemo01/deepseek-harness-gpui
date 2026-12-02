@@ -69,6 +69,10 @@ impl SessionSummary {
             .filter(|title| !title.is_empty())
     }
 
+    pub(super) fn running(&self) -> bool {
+        self.running
+    }
+
     fn agent_preset(&self) -> Option<&str> {
         self.projections
             .as_ref()
@@ -96,6 +100,10 @@ pub(super) struct Sessions {
     /// contains other workspaces.
     expansion: std::collections::HashMap<SharedString, bool>,
     pub(super) items: Vec<SessionSummary>,
+    /// Sessions other sessions' agents started, shown only in their parent.
+    children: Vec<SessionSummary>,
+    /// When `items` was read, in epoch milliseconds.
+    pub(super) listed_at: i64,
     pub(super) list: Entity<NavigationList>,
     /// Host workspace-feed sets; archived sessions stay out of the tree.
     pub(super) archived: std::collections::HashSet<String>,
@@ -225,6 +233,8 @@ impl Sessions {
             failed: false,
             expansion: load_expansion(),
             items: Vec::new(),
+            children: Vec::new(),
+            listed_at: 0,
             list,
             archived: Default::default(),
             pinned: Default::default(),
@@ -239,10 +249,17 @@ impl Sessions {
 
 impl Sessions {
     /// Workspace directory the Host recorded for one listed session.
+    pub(super) fn child(&self, id: &str) -> Option<&SessionSummary> {
+        self.children
+            .iter()
+            .find(|row| row.session_id.as_ref() == id)
+    }
+
     pub(super) fn cwd_of(&self, id: &str) -> Option<String> {
         self.items
             .iter()
             .find(|row| row.session_id.as_ref() == id)
+            .or_else(|| self.child(id))
             .and_then(|row| row.cwd.clone())
     }
 
@@ -293,6 +310,9 @@ impl Hero {
         let Some(id) = self.turn.session.as_deref() else {
             return;
         };
+        if self.subagents.address_of(id).is_some() {
+            return;
+        }
         if let Some(row) = self
             .sessions
             .items
@@ -392,6 +412,7 @@ impl Hero {
         }
         self.sessions.loading = true;
         cx.spawn_in(window, async move |owner, cx| {
+            let asked = js_sys::Date::now() as i64;
             let result = transport::unary::<SessionList>("session/list", json!({})).await;
             let _ = owner.update_in(cx, |hero, window, cx| {
                 hero.sessions.loading = false;
@@ -404,15 +425,17 @@ impl Hero {
                                 .cmp(&a.updated_at)
                                 .then_with(|| a.session_id.as_ref().cmp(b.session_id.as_ref()))
                         });
-                        hero.sessions.items.clear();
                         // Subagents belong to their parent's panel, not to the
                         // session list, its search or the mention menu.
-                        hero.sessions.items.extend(
-                            list.items
-                                .into_iter()
-                                .filter(|row| row.origin.as_deref() != Some("subagent"))
-                                .take(MAX_SESSIONS),
-                        );
+                        let (children, mut items): (Vec<_>, Vec<_>) = list
+                            .items
+                            .into_iter()
+                            .partition(|row| row.origin.as_deref() == Some("subagent"));
+                        items.truncate(MAX_SESSIONS);
+                        hero.sessions.items = items;
+                        hero.sessions.children = children;
+                        hero.sessions.listed_at = asked;
+                        hero.publish_subagents(cx);
                         if super::fixture::requested() {
                             let cwd = hero
                                 .workspaces

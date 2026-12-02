@@ -48,6 +48,7 @@ dsh-client-ui-sidebar-terminal = { path = "../../crates/client/ui-sidebar-termin
 dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset", default-features = false, features = ["gpui-wasm"] }
 dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
 dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
+dsh-client-ui-subagent = { path = "../../crates/client/ui-subagent" }
 dsh-client-ui-jobs = { path = "../../crates/client/ui-jobs" }
 dsh-client-ui-goal = { path = "../../crates/client/ui-goal" }
 dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }

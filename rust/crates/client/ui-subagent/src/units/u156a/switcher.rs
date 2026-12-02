@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
-    self, AnyElement, App, Context, Entity, FocusHandle, KeyDownEvent, Render, SharedString, Timer,
+    self, AnyElement, App, Context, Entity, FocusHandle, KeyDownEvent, Render, SharedString,
     Window, div, px, relative,
 };
 use dsh_ui_prelude::metrics::radius;
@@ -190,7 +190,9 @@ impl SubagentSwitcherView {
         }
         let serial = self.hover_serial;
         cx.spawn(async move |view, cx| {
-            Timer::after(Duration::from_millis(150)).await;
+            cx.background_executor()
+                .timer(Duration::from_millis(150))
+                .await;
             let _ = view.update(cx, |switcher, cx| {
                 if switcher.hover_serial == serial && switcher.open == SwitcherOpen::Closed {
                     switcher.open = SwitcherOpen::Hover;
@@ -208,7 +210,9 @@ impl SubagentSwitcherView {
         }
         let serial = self.hover_serial;
         cx.spawn(async move |view, cx| {
-            Timer::after(Duration::from_millis(120)).await;
+            cx.background_executor()
+                .timer(Duration::from_millis(120))
+                .await;
             let _ = view.update(cx, |switcher, cx| {
                 if switcher.hover_serial == serial && switcher.open == SwitcherOpen::Hover {
                     switcher.open = SwitcherOpen::Closed;
@@ -336,7 +340,7 @@ impl Render for SubagentSwitcherView {
                 }
             }))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key == "arrowdown" && !event.is_held {
+                if event.keystroke.key == "down" && !event.is_held {
                     cx.stop_propagation();
                     this.open_keyboard_or_focus(window, cx);
                 }
@@ -395,14 +399,14 @@ impl Render for SubagentSwitcherView {
                             cx.stop_propagation();
                             this.close(true, window, cx);
                         }
-                        "arrowdown" | "home" => {
+                        "down" | "home" => {
                             cx.stop_propagation();
                             let tree = this.tree.clone();
                             window.defer(cx, move |window, cx| {
                                 let _ = tree.update(cx, |tree, cx| tree.focus_first(window, cx));
                             });
                         }
-                        "arrowup" | "end" => {
+                        "up" | "end" => {
                             cx.stop_propagation();
                             let tree = this.tree.clone();
                             window.defer(cx, move |window, cx| {

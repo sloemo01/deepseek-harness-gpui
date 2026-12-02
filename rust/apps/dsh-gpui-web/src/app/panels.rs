@@ -1394,6 +1394,7 @@ impl Hero {
         let Some(session) = self.turn.session.clone() else {
             return;
         };
+        let address = self.subagents.wire_address(&session);
         let generation = self.panels.generation;
         let state = self.panels.compactions.entry(seq).or_default();
         if state.opening {
@@ -1414,7 +1415,7 @@ impl Hero {
             let result = transport::unary::<Page>(
                 "session/events",
                 json!({"request": {
-                    "address": {"kind": "session", "sessionId": session},
+                    "address": address,
                     "throughSeq": summary_seq, "maxMessages": 1
                 }}),
             )

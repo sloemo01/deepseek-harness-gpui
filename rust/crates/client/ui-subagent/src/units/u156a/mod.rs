@@ -1,6 +1,7 @@
 //! Migration unit `u156a`: native subagent catalog, lineage switcher,
 //! Session-panel section, and read-only composer presentation.
 
+#[cfg(not(target_arch = "wasm32"))]
 pub mod controller;
 pub mod copy;
 pub mod lineage;
@@ -11,6 +12,7 @@ pub mod section;
 pub mod switcher;
 pub mod tree;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use controller::*;
 pub use copy::*;
 pub use lineage::*;

@@ -1,0 +1,646 @@
+//! The agents a session started: the Session panel list, the running dot, the
+//! header breadcrumb, and opening a child's own conversation.
+//!
+//! A parent's log lists its children and each child's log carries its timing,
+//! so the list is one `session/projections` read per session. Children that
+//! are running are read again until they settle.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::rc::Rc;
+use std::time::Duration;
+
+use dsh_client_ui_subagent::units::u156a::{
+    ActiveTurnTiming, CatalogActions, CatalogEntry, Catalogs, ProjectionSnapshot, ProjectionState,
+    ProjectionValues, ReadOnlyReason, SessionOrigin, SessionSummary, Statuses, SubagentAddress,
+    SubagentCopy, SubagentHeaderLineageView, SubagentMode, SubagentReadOnlyComposerView,
+    SubagentTiming, SubagentsSectionView, Summaries, SummaryProjections, TokenUsage,
+    derive_catalogs, progress_of, running_indicator_count, select_read_only_subagent,
+};
+use dsh_ui_prelude::locale::Catalog;
+use dsh_ui_prelude::metrics::radius;
+use dsh_ui_prelude::ActiveTheme;
+use gpui::prelude::*;
+use gpui::{AnyElement, App, Context, Entity, FontWeight, SharedString, Window, div, px};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::Hero;
+use crate::transport;
+
+/// How often running children are read again.
+const POLL: Duration = Duration::from_millis(1500);
+
+#[derive(Default)]
+pub(super) struct Subagents {
+    /// Bumped when another conversation tree opens, so late reads are dropped.
+    tree: u64,
+    projections: BTreeMap<String, ProjectionSnapshot>,
+    values: HashMap<String, SummaryProjections>,
+    reading: HashSet<String>,
+    /// Sessions asked for again while a read was in flight.
+    again: HashSet<String>,
+    polling: bool,
+    catalogs: Catalogs,
+    summaries: Summaries,
+    section: Option<(String, Entity<SubagentsSectionView>)>,
+    crumbs: Vec<(String, Entity<SubagentHeaderLineageView>)>,
+    read_only: Option<Entity<SubagentReadOnlyComposerView>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WireEntry {
+    id: String,
+    #[serde(default)]
+    created_at: i64,
+    mode: String,
+    label: Option<String>,
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WireTiming {
+    #[serde(default)]
+    settled_ms: i64,
+    active: Option<WireActive>,
+    last_turn_completed: Option<bool>,
+}
+
+#[derive(Deserialize)]
+struct WireActive {
+    since: i64,
+    through: i64,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct WireUsage {
+    uncached_input_tokens: u64,
+    output_tokens: u64,
+    cache_read_tokens: u64,
+    cache_write_tokens: u64,
+}
+
+/// The projection values this feature reads from any session.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WireValues {
+    subagent_catalog: Option<Vec<WireEntry>>,
+    subagent_timing: Option<WireTiming>,
+    token_usage: Option<WireUsage>,
+}
+
+fn mode_of(tag: &str) -> SubagentMode {
+    match tag {
+        "one-shot" => SubagentMode::OneShot,
+        "external" => SubagentMode::External,
+        "continuable" => SubagentMode::Continuable,
+        _ => SubagentMode::Unknown,
+    }
+}
+
+fn mode_tag(mode: SubagentMode) -> &'static str {
+    match mode {
+        SubagentMode::OneShot => "one-shot",
+        SubagentMode::External => "external",
+        SubagentMode::Continuable => "continuable",
+        SubagentMode::Unknown => "unknown",
+    }
+}
+
+impl Subagents {
+    /// The address a child is opened by, from its parent's list.
+    pub(super) fn address_of(&self, id: &str) -> Option<SubagentAddress> {
+        self.projections.iter().find_map(|(parent, snapshot)| {
+            let entries = snapshot.values.subagent_catalog.as_ref()?;
+            let entry = entries.iter().find(|entry| entry.id == id)?;
+            Some(SubagentAddress {
+                parent_session_id: parent.clone(),
+                child_session_id: entry.id.clone(),
+                mode: entry.mode,
+            })
+        })
+    }
+
+    /// The wire address of a session, whether a child or not.
+    pub(super) fn wire_address(&self, id: &str) -> Value {
+        match self.address_of(id) {
+            Some(address) => json!({
+                "kind": "subagent",
+                "parentSessionId": address.parent_session_id,
+                "childSessionId": address.child_session_id,
+                "mode": mode_tag(address.mode),
+            }),
+            None => json!({ "kind": "session", "sessionId": id }),
+        }
+    }
+
+    /// The creation label of a child, or its name.
+    pub(super) fn title_of(&self, id: &str) -> Option<SharedString> {
+        let entry = self
+            .projections
+            .values()
+            .filter_map(|snapshot| snapshot.values.subagent_catalog.as_ref())
+            .flatten()
+            .find(|entry| entry.id == id)?;
+        entry
+            .label
+            .clone()
+            .filter(|label| !label.is_empty())
+            .or_else(|| entry.name.clone())
+            .map(Into::into)
+    }
+
+    /// The conversation a child belongs to, through any number of parents.
+    pub(super) fn root_of(&self, id: &str) -> Option<String> {
+        self.ancestry(id).into_iter().next()
+    }
+
+    /// The chain from the root conversation to `id`; empty when `id` is a root.
+    fn ancestry(&self, id: &str) -> Vec<String> {
+        let mut chain = Vec::new();
+        let mut cursor = id.to_owned();
+        while let Some(address) = self.address_of(&cursor) {
+            if chain.contains(&cursor) {
+                break;
+            }
+            chain.push(std::mem::replace(&mut cursor, address.parent_session_id));
+        }
+        if !chain.is_empty() {
+            chain.push(cursor);
+            chain.reverse();
+        }
+        chain
+    }
+
+    /// Forget the previous conversation's children unless `id` is one of its
+    /// members.
+    pub(super) fn enter(&mut self, id: Option<&str>) {
+        let known = id.is_some_and(|id| {
+            self.projections.contains_key(id) || self.address_of(id).is_some()
+        });
+        if !known {
+            *self = Self {
+                tree: self.tree + 1,
+                ..Self::default()
+            };
+        }
+    }
+
+    fn is_open(&self, id: &str) -> bool {
+        self.values
+            .get(id)
+            .and_then(|values| values.subagent_timing)
+            .is_some_and(|timing| timing.active.is_some())
+    }
+
+    fn adopt(&mut self, id: &str, values: WireValues) {
+        let projected = SummaryProjections {
+            token_usage: values.token_usage.map(|usage| TokenUsage {
+                uncached_input_tokens: usage.uncached_input_tokens,
+                output_tokens: usage.output_tokens,
+                cache_read_tokens: usage.cache_read_tokens,
+                cache_write_tokens: usage.cache_write_tokens,
+            }),
+            subagent_timing: values.subagent_timing.map(|timing| SubagentTiming {
+                settled_ms: timing.settled_ms,
+                active: timing.active.map(|active| ActiveTurnTiming {
+                    since: active.since,
+                    through: active.through,
+                }),
+                last_turn_completed: timing.last_turn_completed,
+            }),
+        };
+        self.values.insert(id.to_owned(), projected);
+        let entries = values
+            .subagent_catalog
+            .unwrap_or_default()
+            .into_iter()
+            .map(|entry| CatalogEntry {
+                id: entry.id,
+                created_at: entry.created_at,
+                mode: mode_of(&entry.mode),
+                label: entry.label,
+                name: entry.name,
+            })
+            .collect();
+        self.projections.insert(
+            id.to_owned(),
+            ProjectionSnapshot {
+                state: ProjectionState::Ready,
+                error: None,
+                values: ProjectionValues {
+                    subagent_catalog: Some(entries),
+                },
+            },
+        );
+    }
+
+    fn children_of(&self, id: &str) -> Vec<String> {
+        self.projections
+            .get(id)
+            .and_then(|snapshot| snapshot.values.subagent_catalog.as_ref())
+            .into_iter()
+            .flatten()
+            .filter(|entry| !entry.mode.is_external())
+            .map(|entry| entry.id.clone())
+            .collect()
+    }
+}
+
+impl Hero {
+    /// Take the children of the open session from its projection read.
+    pub(super) fn adopt_subagents(
+        &mut self,
+        id: &str,
+        values: Value,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        match serde_json::from_value(values) {
+            Ok(values) => self.subagents.adopt(id, values),
+            Err(error) => {
+                log::warn!("subagents: {error}");
+                return;
+            }
+        }
+        self.after_read(window, cx);
+        self.read_children(id, window, cx);
+        // The breadcrumb lists the siblings of an open child.
+        if let Some(address) = self.subagents.address_of(id) {
+            self.read_level(&address.parent_session_id, true, window, cx);
+        }
+    }
+
+    fn read_children(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) {
+        let children = self.subagents.children_of(id);
+        // A child started after the last list read has no row yet.
+        if children.iter().any(|id| self.sessions.child(id).is_none()) {
+            self.refresh_sessions(window, cx);
+        }
+        for child in children {
+            self.read_level(&child, false, window, cx);
+        }
+    }
+
+    fn read_level(&mut self, id: &str, children: bool, window: &Window, cx: &mut Context<Self>) {
+        if !self.subagents.reading.insert(id.to_owned()) {
+            self.subagents.again.insert(id.to_owned());
+            return;
+        }
+        let id = id.to_owned();
+        let tree = self.subagents.tree;
+        cx.spawn_in(window, async move |owner, cx| {
+            #[derive(Deserialize)]
+            struct Read {
+                #[serde(default)]
+                values: WireValues,
+            }
+            let result = transport::unary::<Read>(
+                "session/projections",
+                json!({ "request": { "sessionId": id } }),
+            )
+            .await;
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                if hero.subagents.tree != tree {
+                    return;
+                }
+                hero.subagents.reading.remove(&id);
+                match result {
+                    Ok(read) => hero.subagents.adopt(&id, read.values),
+                    Err(error) => {
+                        let snapshot = hero.subagents.projections.entry(id.clone()).or_default();
+                        snapshot.state = ProjectionState::Error;
+                        snapshot.error = Some(error);
+                    }
+                }
+                hero.after_read(window, cx);
+                if children {
+                    hero.read_children(&id, window, cx);
+                }
+                if hero.subagents.again.remove(&id) {
+                    hero.read_level(&id, false, window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn after_read(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.publish_subagents(cx);
+        if self.subagents.polling || self.running_children().is_empty() {
+            return;
+        }
+        self.subagents.polling = true;
+        let tree = self.subagents.tree;
+        cx.spawn_in(window, async move |owner, cx| {
+            loop {
+                cx.background_executor().timer(POLL).await;
+                let more = owner.update_in(cx, |hero, window, cx| {
+                    if hero.subagents.tree != tree {
+                        return false;
+                    }
+                    let running = hero.running_children();
+                    for id in &running {
+                        hero.read_level(id, false, window, cx);
+                    }
+                    hero.subagents.polling = !running.is_empty();
+                    hero.subagents.polling
+                });
+                if !matches!(more, Ok(true)) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn running_children(&self) -> Vec<String> {
+        self.subagents
+            .catalogs
+            .values()
+            .flat_map(|catalog| &catalog.entries)
+            .filter(|entry| self.subagents.summaries.get(&entry.id).is_some_and(|row| row.running))
+            .map(|entry| entry.id.clone())
+            .collect()
+    }
+
+    /// Rebuild what the views read from projections and session rows.
+    pub(super) fn publish_subagents(&mut self, cx: &mut Context<Self>) {
+        let mut summaries = Summaries::new();
+        for (parent, snapshot) in &self.subagents.projections {
+            for entry in snapshot.values.subagent_catalog.iter().flatten() {
+                let row = self.sessions.child(&entry.id);
+                let values = self
+                    .subagents
+                    .values
+                    .get(&entry.id)
+                    .copied()
+                    .unwrap_or_default();
+                // A log cut off by a stopped server keeps an open turn, so an
+                // open turn counts only when the server says the child runs
+                // or the turn is newer than that answer.
+                let running = self.subagents.is_open(&entry.id)
+                    && row.is_none_or(|row| {
+                        let since = values
+                            .subagent_timing
+                            .and_then(|timing| timing.active)
+                            .map_or(0, |active| active.since);
+                        row.running() || since > self.sessions.listed_at
+                    });
+                summaries.insert(
+                    entry.id.clone(),
+                    SessionSummary {
+                        id: entry.id.clone(),
+                        title: row.and_then(|row| row.title()).map(ToString::to_string),
+                        updated_at: row.map_or(0, |row| row.updated_at),
+                        running,
+                        format_status: None,
+                        parent_id: Some(parent.clone()),
+                        origin: Some(SessionOrigin::Subagent),
+                        projection_values: values,
+                    },
+                );
+            }
+        }
+        let state = &mut self.subagents;
+        state.catalogs = derive_catalogs(&state.projections, &summaries, &Statuses::new());
+        state.summaries = summaries;
+        if let Some((_, view)) = &state.section {
+            view.update(cx, |view, cx| {
+                view.set_data(state.catalogs.clone(), state.summaries.clone(), cx)
+            });
+        }
+        for (id, view) in &state.crumbs {
+            let address = state.address_of(id);
+            view.update(cx, |view, cx| {
+                view.set_data(
+                    address.as_ref(),
+                    &state.projections,
+                    state.summaries.clone(),
+                    &Statuses::new(),
+                    cx,
+                )
+            });
+        }
+        cx.notify();
+    }
+
+    fn subagent_actions(cx: &mut Context<Self>) -> CatalogActions {
+        let owner = cx.weak_entity();
+        let open = {
+            let owner = owner.clone();
+            Rc::new(move |address: SubagentAddress, window: &mut Window, cx: &mut App| {
+                let owner = owner.clone();
+                // The row is inside a view the opened conversation replaces.
+                window.defer(cx, move |window, cx| {
+                    let _ = owner.update(cx, |hero, cx| {
+                        hero.open_session(Some(&address.child_session_id), window, cx);
+                    });
+                });
+            })
+        };
+        CatalogActions {
+            open_child: open.clone(),
+            open_child_aside: open,
+            prepare_level: Rc::new(move |id, window, cx| {
+                let owner = owner.clone();
+                window.defer(cx, move |window, cx| {
+                    let _ = owner.update(cx, |hero, cx| hero.read_level(&id, true, window, cx));
+                });
+            }),
+            on_opened: Rc::new(|_, _| {}),
+        }
+    }
+
+    /// Keep the list and breadcrumb views matched to the open session.
+    pub(super) fn sync_subagents(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.turn.session.clone() else {
+            self.subagents.section = None;
+            self.subagents.crumbs.clear();
+            self.subagents.read_only = None;
+            return;
+        };
+        let copy = SubagentCopy::new(cx.global::<Catalog>().locale());
+        let chain = self.subagents.ancestry(&session);
+        let section_current = self
+            .subagents
+            .section
+            .as_ref()
+            .is_some_and(|(id, _)| *id == session);
+        let crumbs_current = self
+            .subagents
+            .crumbs
+            .iter()
+            .map(|(id, _)| id)
+            .eq(chain.iter().skip(1));
+        if section_current && crumbs_current {
+            return;
+        }
+        let actions = Self::subagent_actions(cx);
+        if !section_current {
+            let view = cx.new(|cx| {
+                let mut view =
+                    SubagentsSectionView::new(session.clone(), copy, actions.clone(), None, cx);
+                view.set_reduced_motion(super::motion::reduced(), cx);
+                view
+            });
+            self.subagents.section = Some((session.clone(), view));
+        }
+        self.subagents.crumbs = chain
+            .iter()
+            .skip(1)
+            .map(|id| {
+                let title = self.subagents.title_of(id).unwrap_or_else(|| id.clone().into());
+                let open_title = (*id != session).then(|| {
+                    let owner = cx.weak_entity();
+                    let id = id.clone();
+                    Rc::new(move |window: &mut Window, cx: &mut App| {
+                        let owner = owner.clone();
+                        let id = id.clone();
+                        window.defer(cx, move |window, cx| {
+                            let _ = owner
+                                .update(cx, |hero, cx| hero.open_session(Some(&id), window, cx));
+                        });
+                    }) as Rc<dyn Fn(&mut Window, &mut App)>
+                });
+                let view = cx.new(|_| {
+                    SubagentHeaderLineageView::new(
+                        id.clone(),
+                        title.to_string(),
+                        open_title,
+                        copy,
+                        actions.clone(),
+                    )
+                });
+                (id.clone(), view)
+            })
+            .collect();
+        self.subagents.read_only = self
+            .subagents
+            .address_of(&session)
+            .and_then(|address| select_read_only_subagent(Some(address.mode)))
+            .map(|reason: ReadOnlyReason| {
+                cx.new(|_| SubagentReadOnlyComposerView::new(reason, copy))
+            });
+        self.publish_subagents(cx);
+    }
+
+    /// The header breadcrumb of an open child; `None` for a root conversation.
+    pub(super) fn subagent_crumbs(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let session = self.turn.session.as_deref()?;
+        let root = self.subagents.root_of(session)?;
+        let p = cx.theme().palette;
+        let title = self
+            .sessions
+            .title_of(&root)
+            .unwrap_or_else(|| root.clone().into());
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.0))
+                .min_w_0()
+                .child(
+                    div()
+                        .id("subagent-root-crumb")
+                        .max_w(px(220.0))
+                        .px(px(8.0))
+                        .py(px(4.0))
+                        .rounded(px(radius::MD))
+                        .truncate()
+                        .text_size(px(14.0))
+                        .line_height(px(20.0))
+                        .text_color(p.alias_label_tertiary)
+                        .cursor_pointer()
+                        .hover(move |style| {
+                            style
+                                .bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        })
+                        .child(title)
+                        .on_click(cx.listener(move |hero, _, window, cx| {
+                            hero.open_session(Some(&root), window, cx);
+                        })),
+                )
+                .children(self.subagents.crumbs.iter().map(|(_, view)| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_size(px(14.0))
+                                .line_height(px(20.0))
+                                .text_color(p.alias_label_caption)
+                                .child("/"),
+                        )
+                        .child(view.clone())
+                }))
+                .into_any_element(),
+        )
+    }
+
+    /// Whether any direct child of the open session is running.
+    pub(super) fn subagents_running(&self) -> bool {
+        self.turn.session.as_deref().is_some_and(|session| {
+            running_indicator_count(&self.subagents.catalogs, session) > 0
+        })
+    }
+
+    /// What replaces the composer for a child that takes no messages.
+    pub(super) fn subagent_read_only(&self) -> Option<Entity<SubagentReadOnlyComposerView>> {
+        self.subagents.read_only.clone()
+    }
+
+    /// The Session panel's list of direct children.
+    pub(super) fn subagents_section(&self, cx: &App) -> Option<AnyElement> {
+        let (session, view) = self.subagents.section.as_ref()?;
+        let catalog = self.subagents.catalogs.get(session)?;
+        if catalog.entries.is_empty() && catalog.state != ProjectionState::Error {
+            return None;
+        }
+        let copy = SubagentCopy::new(cx.global::<Catalog>().locale());
+        let p = cx.theme().palette;
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .mt(px(2.0))
+                .pt(px(8.0))
+                .pb(px(6.0))
+                .border_t(px(0.5))
+                .border_color(p.alias_border_l2)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .min_h(px(24.0))
+                        .px(px(6.0))
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(p.alias_label_secondary)
+                                .child(copy.t("section.title")),
+                        )
+                        .child(div().flex_1())
+                        .child(
+                            div()
+                                .flex_none()
+                                .text_color(p.alias_label_tertiary)
+                                .child(progress_of(catalog, &self.subagents.summaries, copy)),
+                        ),
+                )
+                .child(view.clone())
+                .into_any_element(),
+        )
+    }
+}

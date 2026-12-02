@@ -72,6 +72,7 @@ mod shell;
 mod shell_keys;
 mod shortcuts_web;
 mod sidebar_view;
+mod subagents;
 mod terminal;
 mod toast;
 mod trajectory;
@@ -208,6 +209,7 @@ struct Hero {
     session_panel_motion: Option<(f64, f32)>,
     session_panel_overlay_motion: Option<(f64, f32)>,
     jobs: Option<jobs::Jobs>,
+    subagents: subagents::Subagents,
     /// Global panels the sidebar selects, and the sidebar's More menus.
     pages: pages::Pages,
     toast: Option<toast::Toast>,
@@ -435,6 +437,7 @@ impl Hero {
             session_panel_motion: None,
             session_panel_overlay_motion: None,
             jobs: None,
+            subagents: Default::default(),
             pages: pages::Pages::default(),
             toast: None,
             toast_seq: 0,

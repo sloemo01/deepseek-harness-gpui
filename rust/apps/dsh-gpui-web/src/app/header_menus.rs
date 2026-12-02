@@ -368,6 +368,7 @@ impl Hero {
             .px(px(8.0))
             .py(px(6.0))
             .child(self.environment_section(cx))
+            .children(self.subagents_section(cx))
             .children(self.jobs_section());
         Some(if open {
             panel
@@ -402,6 +403,7 @@ impl Hero {
             .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
             .p(px(8.0))
             .child(self.environment_section(cx))
+            .children(self.subagents_section(cx))
             .children(self.jobs_section())
     }
 

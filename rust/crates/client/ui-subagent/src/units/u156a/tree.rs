@@ -4,12 +4,14 @@ use std::collections::{BTreeSet, HashMap};
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
+
+use web_time::{SystemTime, UNIX_EPOCH};
 
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
     self, AnyElement, AnyView, App, Context, FocusHandle, KeyDownEvent, Render, SharedString,
-    Timer, Transformation, Window, div, px, radians, svg,
+    Transformation, Window, div, px, radians, svg,
 };
 use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
 use dsh_ui_prelude::metrics::radius;
@@ -595,7 +597,7 @@ impl CatalogTreeView {
         self.clock_active = true;
         cx.spawn(async move |view, cx| {
             loop {
-                Timer::after(Duration::from_secs(1)).await;
+                cx.background_executor().timer(Duration::from_secs(1)).await;
                 let alive = view.update(cx, |tree, cx| {
                     tree.now = now_ms();
                     if !tree.any_running() {
@@ -1021,13 +1023,11 @@ impl CatalogTreeView {
                             cx.stop_propagation();
                             this.open_row(&parent_for_key, &entry_for_key, window, cx);
                         }
-                        "arrowright"
-                            if can_expand && !this.expanded.contains(&entry_for_key.id) =>
-                        {
+                        "right" if can_expand && !this.expanded.contains(&entry_for_key.id) => {
                             cx.stop_propagation();
                             this.toggle_branch(&entry_for_key.id, window, cx);
                         }
-                        "arrowleft" if this.expanded.contains(&entry_for_key.id) => {
+                        "left" if this.expanded.contains(&entry_for_key.id) => {
                             cx.stop_propagation();
                             this.toggle_branch(&entry_for_key.id, window, cx);
                         }
@@ -1039,11 +1039,11 @@ impl CatalogTreeView {
                             cx.stop_propagation();
                             this.move_focus(Some(&key_id), MoveFocus::End, window, cx);
                         }
-                        "arrowdown" => {
+                        "down" => {
                             cx.stop_propagation();
                             this.move_focus(Some(&key_id), MoveFocus::Down, window, cx);
                         }
-                        "arrowup" => {
+                        "up" => {
                             cx.stop_propagation();
                             this.move_focus(Some(&key_id), MoveFocus::Up, window, cx);
                         }

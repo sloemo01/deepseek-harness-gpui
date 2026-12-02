@@ -3647,6 +3647,8 @@ fn compact_duration(ms: f64, cx: &App) -> String {
 /// actions, and the Chat / Trajectory view tabs.
 pub(super) fn header(
     title: SharedString,
+    crumbs: Option<AnyElement>,
+    subagents_running: bool,
     preset: SharedString,
     right_open: bool,
     header_width: f32,
@@ -3761,7 +3763,7 @@ pub(super) fn header(
                 .gap(px(10.0))
                 // Room for the button that opens the sidebar drawer.
                 .when(drawer, |row| row.pl(px(28.0)))
-                .child(
+                .child(crumbs.unwrap_or_else(|| {
                     truncated(title)
                         .text_ellipsis()
                         .max_w(px(236.0))
@@ -3769,8 +3771,9 @@ pub(super) fn header(
                         .text_size(px(14.0))
                         .line_height(px(20.0))
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(p.alias_label_primary),
-                )
+                        .text_color(p.alias_label_primary)
+                        .into_any_element()
+                }))
                 .when(show_preset, |row| {
                     row.child(
                         div()
@@ -3787,6 +3790,20 @@ pub(super) fn header(
                 .child(div().flex_1())
                 .child(
                     header_button("session-panel", "flat-list-outline", 16.0)
+                        .when(subagents_running && !panel_open, |button| {
+                            // The dot's 1.5px ring separates it from the glyph.
+                            button.child(
+                                div()
+                                    .absolute()
+                                    .top(px(3.5))
+                                    .right(px(3.5))
+                                    .size(px(9.0))
+                                    .rounded_full()
+                                    .border(px(1.5))
+                                    .border_color(p.alias_bg_base)
+                                    .bg(p.alias_state_business_primary),
+                            )
+                        })
                         .child(
                             hint(
                                 "session-panel-hint",
