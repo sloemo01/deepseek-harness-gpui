@@ -1669,13 +1669,13 @@ pub(super) fn render_line(
                 .text_size(px(font_size))
                 .line_height(px(font_size + 10.0))
                 .text_color(tertiary)
+                .border(dsh_ui_prelude::components::hairline())
+                .border_t_0()
+                .border_l_0()
+                .border_r_0()
+                .border_color(p.alias_border_l2)
                 .when(!stopped, |row| {
-                    row.border(dsh_ui_prelude::components::hairline())
-                        .border_t_0()
-                        .border_l_0()
-                        .border_r_0()
-                        .border_color(p.alias_border_l2)
-                        .cursor_pointer()
+                    row.cursor_pointer()
                         .on_click(move |_, _, cx| {
                             let toggle = toggle.clone();
                             let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
