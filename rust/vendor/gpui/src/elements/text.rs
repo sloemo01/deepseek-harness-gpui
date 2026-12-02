@@ -498,12 +498,19 @@ impl TextLayout {
             .unwrap();
         element_state.bounds = Some(bounds);
         // Taffy sizes a measured leaf from its last probe, which can be the
-        // zero-width min-content probe; the widest probe is the width the
-        // parent offered, and the parent's overflow clip handles the rest.
+        // zero-width min-content probe. A probe at the final width wins; failing
+        // that, the widest probe is the width the parent offered, and the
+        // parent's overflow clip handles the rest.
         let chosen = element_state
             .variants
             .iter()
-            .max_by(|a, b| f32::from(a.width).total_cmp(&f32::from(b.width)))
+            .find(|variant| (variant.width - bounds.size.width).abs() < crate::px(0.5))
+            .or_else(|| {
+                element_state
+                    .variants
+                    .iter()
+                    .max_by(|a, b| f32::from(a.width).total_cmp(&f32::from(b.width)))
+            })
             .cloned();
         if let Some(variant) = chosen
             && element_state.truncate_width != Some(variant.width)
