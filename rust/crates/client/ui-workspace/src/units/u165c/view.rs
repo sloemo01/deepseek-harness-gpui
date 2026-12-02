@@ -985,7 +985,16 @@ impl WorkspaceBrowser {
             };
             header = header.child(
                 div()
-                    .flex_none()
+                    // The collapsed label takes the free room, in place of the
+                    // oracle's `.searchSlot { margin-left: auto }`: the layout
+                    // engine drops the row gap next to an auto margin.
+                    .map(|label| {
+                        if expanded {
+                            label.flex_none()
+                        } else {
+                            label.flex_1()
+                        }
+                    })
                     .max_w(if expanded { px(0.0) } else { px(f32::MAX) })
                     .min_w_0()
                     .overflow_hidden()
