@@ -302,7 +302,7 @@ impl Step {
         Some(Self {
             kind: StepKind::Thinking,
             tool: None,
-            summary: clip(&summary.replace("**", "")),
+            summary: summary.replace("**", "").into(),
             error: false,
             awaiting_result: false,
             call_id: None,
@@ -325,6 +325,9 @@ fn live_reasoning_previews_only_complete_first_lines() {
     let streaming = Step::live_reasoning("First\n\n**Second**\nMore\n\nPartial").unwrap();
     assert_eq!(streaming.kind, StepKind::Thinking);
     assert_eq!(streaming.summary.as_ref(), "Second");
+    let long_line = "long reasoning ".repeat(30);
+    let streaming = Step::live_reasoning(&format!("{long_line}\nMore")).unwrap();
+    assert_eq!(streaming.summary.as_ref(), long_line.trim_end());
     assert!(Step::live_reasoning("<signature>unclosed").is_none());
 }
 

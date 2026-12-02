@@ -2034,30 +2034,54 @@ pub(super) fn render_line(
             let toggle = key.clone();
             let thinking = step.kind == StepKind::Thinking;
             let live_thinking = thinking && key.starts_with("live:");
+            let hover_group = SharedString::from(format!("{key}:think"));
             let row = div()
                 .id(SharedString::from(key.clone()))
                 .flex()
                 .items_center()
-                .gap(px(6.0))
+                .gap(px(if live_thinking { 0.0 } else { 6.0 }))
                 .h(px(24.0))
                 .text_size(px(13.0))
                 .line_height(px(24.0))
                 .text_color(tertiary)
+                .when(live_thinking, |row| row.group(hover_group.clone()))
                 .when(expandable, |row| {
                     row.cursor_pointer().on_click(move |_, _, cx| {
                         let toggle = toggle.clone();
                         let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                     })
                 })
-                .child(
-                    icon(if live_thinking && *expanded {
-                        "chevron-up-outline"
-                    } else {
-                        glyph
-                    })
-                    .size(14.0)
-                    .color(tertiary),
-                )
+                .child(if live_thinking {
+                    let leading = |name| {
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon(name).size(14.0).color(tertiary))
+                    };
+                    div()
+                        .relative()
+                        .flex_none()
+                        .size(px(16.0))
+                        .mr(px(6.0))
+                        .child(if *expanded {
+                            leading("chevron-up-outline")
+                        } else {
+                            leading(glyph).group_hover(hover_group.clone(), |s| s.opacity(0.0))
+                        })
+                        .when(!*expanded, |leading_box| {
+                            leading_box.child(
+                                leading("chevron-down-outline")
+                                    .opacity(0.0)
+                                    .group_hover(hover_group, |s| s.opacity(1.0)),
+                            )
+                        })
+                        .into_any_element()
+                } else {
+                    icon(glyph).size(14.0).color(tertiary).into_any_element()
+                })
                 .child(div().flex_none().child(if live_thinking {
                     shimmer_text(
                         title,
@@ -2075,15 +2099,46 @@ pub(super) fn render_line(
                             .flex_none()
                             .size(px(2.0))
                             .rounded_full()
-                            .bg(gpui::rgb(0x00AD_B2B8)),
+                            .when(live_thinking, |dot| dot.mx(px(8.0)))
+                            .bg(if live_thinking {
+                                p.alias_label_caption.into()
+                            } else {
+                                gpui::rgb(0x00AD_B2B8)
+                            }),
                     )
                 })
-                .child(
-                    truncated(if live_thinking && *expanded {
-                        SharedString::default()
-                    } else {
-                        summary
-                    })
+                .child(if live_thinking {
+                    let preview = (!*expanded && !summary.is_empty()).then(|| {
+                        let background = Hsla::from(p.alias_bg_base);
+                        div()
+                            .relative()
+                            .flex()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .child(div().flex_none().child(shimmer_text(
+                                summary,
+                                p.alias_label_shimmer.into(),
+                                SharedString::from(format!("{key}:summary")),
+                                false,
+                            )))
+                            .child(
+                                div()
+                                    .absolute()
+                                    .right_0()
+                                    .top_0()
+                                    .bottom_0()
+                                    .w(px(48.0))
+                                    .bg(gpui::linear_gradient(
+                                        90.0,
+                                        gpui::linear_color_stop(background.alpha(0.0), 0.0),
+                                        gpui::linear_color_stop(background, 1.0),
+                                    )),
+                            )
+                    });
+                    div().flex_1().min_w_0().children(preview).into_any_element()
+                } else {
+                    truncated(summary)
                         .flex_1()
                         .text_size(px(13.0))
                         .line_height(px(24.0))
@@ -2093,8 +2148,9 @@ pub(super) fn render_line(
                         )
                         .when(step.error, |summary| {
                             summary.text_color(p.alias_state_error_primary)
-                        }),
-                )
+                        })
+                        .into_any_element()
+                })
                 .when_some(step.diff, |row, diff| {
                     row.child(
                         div()
