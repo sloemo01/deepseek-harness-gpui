@@ -711,79 +711,78 @@ impl AutomationPage {
         } else {
             "play-outline"
         };
-        let header = div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_between()
-            .gap(px(20.0))
-            .h(px(44.0))
-            .px(px(24.0))
-            .border_b(dsh_ui_prelude::components::hairline())
-            .border_color(p.alias_border_l3)
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .map(|mut tabs| {
-                        tabs.style().align_self = Some(gpui::AlignItems::FlexEnd);
-                        tabs
-                    })
-                    .gap(px(36.0))
-                    .child(tab_button(
-                        "detail-tab-rule",
-                        DetailTab::Rule,
-                        "detail.rule",
-                    ))
-                    .child(tab_button(
-                        "detail-tab-records",
-                        DetailTab::Records,
-                        "detail.records",
-                    )),
-            )
-            .child(
-                div()
-                    .relative()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap(px(8.0))
-                    .mr(px(-8.0))
-                    .child(
-                        icon_button("detail-toggle", pause_key, cx)
-                            .when(
-                                dirty || executing || task.status == CatalogStatus::Ended,
-                                |b| b.opacity(0.4),
-                            )
-                            .on_click(cx.listener(move |page, _, _, cx| {
-                                if !dirty && !executing {
-                                    page.toggle_active(cx);
+        let header =
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_between()
+                .gap(px(20.0))
+                .h(px(44.0))
+                .px(px(24.0))
+                .border_b(dsh_ui_prelude::components::hairline())
+                .border_color(p.alias_border_l3)
+                .child(
+                    div()
+                        .flex()
+                        .flex_1()
+                        .map(|mut tabs| {
+                            tabs.style().align_self = Some(gpui::AlignItems::FlexEnd);
+                            tabs
+                        })
+                        .gap(px(36.0))
+                        .child(tab_button(
+                            "detail-tab-rule",
+                            DetailTab::Rule,
+                            "detail.rule",
+                        ))
+                        .child(tab_button(
+                            "detail-tab-records",
+                            DetailTab::Records,
+                            "detail.records",
+                        )),
+                )
+                .child(
+                    div()
+                        .relative()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(8.0))
+                        .mr(px(-8.0))
+                        .child(
+                            icon_button("detail-toggle", pause_key, cx)
+                                .when(
+                                    dirty || executing || task.status == CatalogStatus::Ended,
+                                    |b| b.opacity(0.4),
+                                )
+                                .on_click(cx.listener(move |page, _, _, cx| {
+                                    if !dirty && !executing {
+                                        page.toggle_active(cx);
+                                    }
+                                })),
+                        )
+                        .child(icon_button("detail-more", "ellipsis-outline", cx).on_click(
+                            cx.listener(|page, event, _, cx| {
+                                if super::press::closed_by(DETAIL_MENU, event) {
+                                    return;
                                 }
-                            })),
-                    )
-                    .child(icon_button("detail-more", "ellipsis-outline", cx).on_click(
-                        cx.listener(|page, event, _, cx| {
-                            if super::press::closed_by(DETAIL_MENU, event) {
-                                return;
-                            }
-                            if let Some(detail) = &mut page.detail {
-                                detail.menu = !detail.menu;
-                            }
-                            cx.notify();
-                        }),
-                    ))
-                    .child(
-                        icon_button("detail-close", "close-outline", cx).on_click(cx.listener(
-                            |page, _, _, cx| {
+                                if let Some(detail) = &mut page.detail {
+                                    detail.menu = !detail.menu;
+                                }
+                                cx.notify();
+                            }),
+                        ))
+                        .child(icon_button("detail-close", "close-outline", cx).on_click(
+                            cx.listener(|page, _, _, cx| {
                                 page.detail = None;
                                 cx.notify();
-                            },
-                        )),
-                    )
-                    .when(detail.menu, |actions| {
-                        let run_held = pending || dirty || executing;
-                        let id = task.id().to_owned();
-                        actions.child(
+                            }),
+                        ))
+                        .when(detail.menu, |actions| {
+                            let run_held = pending || dirty || executing;
+                            let id = task.id().to_owned();
+                            actions.child(
                             div().absolute().top(px(32.0)).right(px(36.0)).child(
                                 gpui::deferred(
                                     gpui::anchored()
@@ -836,8 +835,8 @@ impl AutomationPage {
                                 .with_priority(3),
                             ),
                         )
-                    }),
-            );
+                        }),
+                );
 
         let body: AnyElement = match tab {
             DetailTab::Rule => {
@@ -1260,17 +1259,7 @@ fn notice(text: String, cx: &App) -> impl IntoElement {
 }
 
 fn menu_surface(cx: &App) -> gpui::Div {
-    let p = cx.theme().palette;
-    div()
-        .flex()
-        .flex_col()
-        .min_w(px(160.0))
-        .p(px(4.0))
-        .rounded(px(radius::LG))
-        .bg(super::more_menu::flattened_menu_fill(&p))
-        .shadow(cx.theme().elevation_soft(p.alias_border_l3))
-        .text_color(p.alias_label_primary)
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    super::menu::surface(cx).on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
 }
 
 fn menu_item(

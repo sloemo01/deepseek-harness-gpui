@@ -17,6 +17,7 @@ use gpui::{
 };
 
 use super::Hero;
+use super::menu;
 use super::pages::{self, Panel};
 
 /// Press-guard ids of the sidebar launcher menus.
@@ -24,119 +25,46 @@ const NAV_MENU: &str = "nav-menu";
 const ACCOUNT_MENU: &str = "account-menu";
 /// Oracle `.moreMenu` width.
 const NAV_MENU_WIDTH: f32 = 288.0;
-/// Oracle account menu width (`Menu` default list width).
-const ACCOUNT_MENU_WIDTH: f32 = 125.0;
-/// Measured oracle footer-menu row pitch and left inset.
-const ACCOUNT_ITEM_HEIGHT: f32 = 40.0;
-const ACCOUNT_ITEM_INSET: f32 = 11.0;
 /// Oracle gap between a launcher and its menu.
 const MENU_GAP: f32 = 4.0;
-/// Oracle `MenuItemButton` row height.
-const ITEM_HEIGHT: f32 = 34.0;
 /// Oracle prompt the Creator draft starts from for the left sidebar region.
-const CREATOR_PRESET: &str = "cordis";
+pub(super) const CREATOR_PRESET: &str = "cordis";
 
 type Select = Rc<dyn Fn(&mut Hero, &mut Window, &mut Context<Hero>)>;
 
-/// One menu row as the oracle `MenuItemButton` draws it.
 fn item(
     id: impl Into<SharedString>,
     glyph: &'static str,
-    glyph_size: f32,
     label: SharedString,
-    trailing: Option<AnyElement>,
+    keys: Vec<String>,
     select: Select,
     cx: &mut Context<Hero>,
-) -> impl IntoElement {
-    item_sized(
-        id,
-        glyph,
-        glyph_size,
-        label,
-        trailing,
-        select,
-        ITEM_HEIGHT,
-        8.0,
-        cx,
-    )
-}
-
-/// A menu row with an explicit height and horizontal inset (the footer account menu).
-#[allow(clippy::too_many_arguments)]
-fn item_sized(
-    id: impl Into<SharedString>,
-    glyph: &'static str,
-    glyph_size: f32,
-    label: SharedString,
-    trailing: Option<AnyElement>,
-    select: Select,
-    height: f32,
-    inset: f32,
-    cx: &mut Context<Hero>,
-) -> impl IntoElement {
-    let p = cx.theme().palette;
+) -> gpui::Stateful<gpui::Div> {
     let id: SharedString = id.into();
-    div()
-        .id(id)
-        .flex()
-        .items_center()
-        .gap(px(8.0))
-        .h(px(height))
-        .px(px(inset))
-        .rounded(px(radius::MD))
-        .cursor_pointer()
-        .text_size(px(13.0))
-        .line_height(px(20.0))
-        .text_color(p.alias_label_primary)
-        .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+    menu::row(id, glyph, label, keys, Some(menu::Tone::Normal), cx)
         .on_click(cx.listener(move |hero, _, window, cx| select(hero, window, cx)))
-        .child(
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .size(px(glyph_size))
-                .text_color(p.alias_label_secondary)
-                .child(icon(glyph).size(glyph_size)),
-        )
-        .child(div().flex_1().min_w_0().child(truncated(label)))
-        .children(trailing)
 }
 
-fn separator(cx: &App) -> impl IntoElement {
-    div()
-        .h(px(0.5))
-        .my(px(3.0))
-        .mx(px(8.0))
-        .bg(cx.theme().palette.alias_border_l2)
-}
-
-/// Opaque menu fill for surfaces that do not use the backdrop filter.
-pub(super) fn flattened_menu_fill(p: &dsh_ui_prelude::Palette) -> gpui::Hsla {
-    let fill = p.menu_surface_fill;
-    let base = p.alias_bg_base;
-    let mix = |top: f32, bottom: f32| top * fill.a + bottom * (1.0 - fill.a);
-    gpui::Rgba {
-        r: mix(fill.r, base.r),
-        g: mix(fill.g, base.g),
-        b: mix(fill.b, base.b),
-        a: 1.0,
-    }
-    .into()
+/// A footer account menu row, taller and larger than other menus' rows.
+fn account_item(
+    id: &'static str,
+    glyph: &'static str,
+    label: SharedString,
+    keys: Vec<String>,
+    select: Select,
+    cx: &mut Context<Hero>,
+) -> gpui::Stateful<gpui::Div> {
+    item(id, glyph, label, keys, select, cx)
+        .gap(px(8.0))
+        .h(px(40.0))
+        .px(px(10.0))
+        .text_size(px(14.0))
+        .line_height(px(22.0))
 }
 
 fn surface(width: f32, cx: &App) -> gpui::Div {
-    let p = cx.theme().palette;
-    div()
-        .flex()
-        .flex_col()
+    menu::card(cx)
         .w(px(width))
-        .p(px(4.0))
-        .rounded(px(radius::LG))
-        .bg(flattened_menu_fill(&p))
-        .shadow(cx.theme().elevation_soft(p.alias_border_l3))
-        .text_color(p.alias_label_primary)
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
 }
 
@@ -192,7 +120,7 @@ impl Hero {
                         .absolute()
                         .top(px(if wide { 32.0 + MENU_GAP } else { 0.0 }))
                         .left(px(if wide {
-                            4.0
+                            1.0
                         } else {
                             sb::RAIL_BUTTON + MENU_GAP
                         }))
@@ -270,34 +198,34 @@ impl Hero {
                 })
                 .child(pin)
                 .into_any_element();
-            menu = menu.child(item(
-                format!("more-{}", panel.id()),
-                panel.glyph(),
-                16.0,
-                label,
-                Some(trailing),
-                Rc::new(move |hero, window, cx| hero.open_panel(panel, window, cx)),
-                cx,
-            ));
+            menu = menu.child(
+                item(
+                    format!("more-{}", panel.id()),
+                    panel.glyph(),
+                    label,
+                    Vec::new(),
+                    Rc::new(move |hero, window, cx| hero.open_panel(panel, window, cx)),
+                    cx,
+                )
+                .child(trailing),
+            );
         }
         if !unpinned.is_empty() {
-            menu = menu.child(separator(cx));
+            menu = menu.child(menu::separator(cx));
         }
         menu.child(item(
             "browse-plugins",
             "plugin-pinwheel-outline",
-            16.0,
             cx.t("entryCustomization", "install"),
-            None,
+            Vec::new(),
             Rc::new(|hero, window, cx| hero.open_panel(Panel::Plugins, window, cx)),
             cx,
         ))
         .child(item(
             "create-plugin",
             "plus-outline",
-            16.0,
             cx.t("entryCustomization", "create"),
-            None,
+            Vec::new(),
             Rc::new(|hero, window, cx| hero.create_plugin("createPrompt.sidebar", window, cx)),
             cx,
         ))
@@ -313,9 +241,8 @@ impl Hero {
             .child(item(
                 "guide-browse-plugins",
                 "plugin-pinwheel-outline",
-                14.0,
                 cx.t("entryCustomization", "install"),
-                None,
+                Vec::new(),
                 Rc::new(|hero, window, cx| {
                     hero.close_guide_menu(cx);
                     hero.open_panel(Panel::Plugins, window, cx);
@@ -325,9 +252,8 @@ impl Hero {
             .child(item(
                 "guide-create-plugin",
                 "plus-outline",
-                14.0,
                 cx.t("entryCustomization", "create"),
-                None,
+                Vec::new(),
                 Rc::new(|hero, window, cx| {
                     hero.close_guide_menu(cx);
                     hero.create_plugin("createPrompt.rightbar", window, cx);
@@ -354,7 +280,8 @@ impl Hero {
         let open = self.pages.account_menu;
         div()
             .relative()
-            .flex_none()
+            .when(wide, |launcher| launcher.flex_1())
+            .when(!wide, |launcher| launcher.flex_none())
             .child(
                 div()
                     .id(if wide { "sidebar-more" } else { "more-rail" })
@@ -374,7 +301,6 @@ impl Hero {
                     .rounded(px(radius::MD))
                     .cursor_pointer()
                     .line_height(px(20.0))
-                    .when(open, |row| row.bg(p.alias_interactive_bg_hover))
                     .hover(move |s| s.bg(p.alias_interactive_bg_hover))
                     .on_click(cx.listener(|hero, event, _, cx| {
                         if !super::press::closed_by(ACCOUNT_MENU, event) {
@@ -443,53 +369,43 @@ impl Hero {
 
     fn account_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
         pages::set_account_menu_rows(3);
-        surface(ACCOUNT_MENU_WIDTH, cx)
-            .border_1()
-            .border_color(cx.theme().palette.alias_border_l3)
+        menu::card(cx)
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down_out(cx.listener(|hero, event: &gpui::MouseDownEvent, _, cx| {
                 super::press::dismissed(ACCOUNT_MENU, event.position);
                 hero.close_account_menu(cx);
             }))
-            .child(item_sized(
+            .child(account_item(
                 "account-settings",
                 "settings-outline",
-                14.0,
                 cx.t("settings.account", "settings"),
-                None,
+                super::shortcuts_web::keys("settings.open"),
                 Rc::new(|hero, window, cx| {
                     hero.close_account_menu(cx);
                     hero.open_settings(window, cx);
                 }),
-                ACCOUNT_ITEM_HEIGHT,
-                ACCOUNT_ITEM_INSET,
                 cx,
             ))
-            .child(item_sized(
+            .child(account_item(
                 "account-contact",
                 "paper-plane-outline",
-                14.0,
                 cx.t("settings.account", "contactUs"),
-                None,
+                Vec::new(),
                 Rc::new(|hero, _, cx| {
                     hero.close_account_menu(cx);
                     open_contact_form();
                 }),
-                ACCOUNT_ITEM_HEIGHT,
-                ACCOUNT_ITEM_INSET,
                 cx,
             ))
-            .child(item_sized(
+            .child(account_item(
                 "account-signin",
                 "user-outline",
-                14.0,
                 cx.t("settings.account", "signIn"),
-                None,
+                Vec::new(),
                 Rc::new(|hero, _, cx| {
                     hero.close_account_menu(cx);
                     hero.open_sign_in(cx);
                 }),
-                ACCOUNT_ITEM_HEIGHT,
-                ACCOUNT_ITEM_INSET,
                 cx,
             ))
     }

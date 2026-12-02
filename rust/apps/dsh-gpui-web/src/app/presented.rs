@@ -33,7 +33,13 @@ pub(super) enum HostState {
 
 impl HostState {
     pub(super) fn usable(&self) -> bool {
-        matches!(self, Self::Ready { available: true, .. })
+        matches!(
+            self,
+            Self::Ready {
+                available: true,
+                ..
+            }
+        )
     }
 }
 
@@ -258,10 +264,7 @@ impl Hero {
         if matches!(self.turn.presented.apps.get(&url), Some(Apps::Loading)) {
             return;
         }
-        self.turn
-            .presented
-            .apps
-            .insert(url.clone(), Apps::Loading);
+        self.turn.presented.apps.insert(url.clone(), Apps::Loading);
         cx.spawn_in(window, async move |owner, cx| {
             let result = transport::http("GET", &url).await;
             let _ = owner.update_in(cx, |hero, _, cx| {
@@ -373,7 +376,11 @@ impl Hero {
                 serde_json::json!({"workspaceFileScopeId": session, "path": path, "options": {}}),
             )
             .await;
-            let name = path.rsplit(['/', '\\']).next().unwrap_or("download").to_owned();
+            let name = path
+                .rsplit(['/', '\\'])
+                .next()
+                .unwrap_or("download")
+                .to_owned();
             let outcome = result.and_then(|bytes| browser_download(&name, &bytes.data));
             let _ = this.update_in(cx, |hero, window, cx| match outcome {
                 Ok(()) => hero.show_toast(cx.t("fileActions", "menu.downloadStarted"), window, cx),
@@ -516,12 +523,12 @@ impl Hero {
                     preferred
                         .as_ref()
                         .and_then(|app| app.icon.clone())
-                        .map_or(Lead::Glyph("right-up-outline"), |icon| Lead::App(icon.into_image())),
+                        .map_or(Lead::Glyph("right-up-outline"), |icon| {
+                            Lead::App(icon.into_image())
+                        }),
                     preferred.as_ref().map_or_else(
                         || cx.t("open-in-app", "menu.defaultApp"),
-                        |app| {
-                            cx.t_with("open-in-app", "open.title", &[("app", app.name.as_str())])
-                        },
+                        |app| cx.t_with("open-in-app", "open.title", &[("app", app.name.as_str())]),
                     ),
                     usable,
                     Box::new(move |hero, window, cx| {
@@ -590,18 +597,32 @@ impl Hero {
                 let open_url = url.clone();
                 let id = app.id.clone();
                 let label = if preferred.as_ref().is_some_and(|best| best.id == app.id) {
-                    cx.t_with("open-in-app", "path.appDefault", &[("app", app.name.as_str())])
+                    cx.t_with(
+                        "open-in-app",
+                        "path.appDefault",
+                        &[("app", app.name.as_str())],
+                    )
                 } else {
                     app.name.clone().into()
                 };
                 rows.push(
                     row(
                         SharedString::from(format!("present-app-{ix}")),
-                        app.icon.clone().map_or(Lead::Glyph("right-up-outline"), |icon| Lead::App(icon.into_image())),
+                        app.icon
+                            .clone()
+                            .map_or(Lead::Glyph("right-up-outline"), |icon| {
+                                Lead::App(icon.into_image())
+                            }),
                         label,
                         true,
                         Box::new(move |hero, window, cx| {
-                            hero.present_action(open_url.clone(), false, Some(id.clone()), window, cx)
+                            hero.present_action(
+                                open_url.clone(),
+                                false,
+                                Some(id.clone()),
+                                window,
+                                cx,
+                            )
                         }),
                         cx,
                     )
@@ -676,14 +697,9 @@ impl Hero {
                             .position(anchor)
                             .snap_to_window_with_margin(px(8.0))
                             .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
+                                super::menu::card(cx)
                                     .min_w(px(204.0))
-                                    .p(px(4.0))
                                     .rounded(px(radius::MD))
-                                    .bg(super::more_menu::flattened_menu_fill(&p))
-                                    .shadow(cx.theme().elevation_soft(p.alias_border_l3))
                                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                                         cx.stop_propagation()
                                     })

@@ -832,12 +832,16 @@ impl Hero {
             .collect();
         let before = std::mem::replace(&mut self.panels.agent_terminals, controlled);
         let shown = |hero: &Self, id: &str, cx: &App| {
-            hero.panels.panes.iter().enumerate().find_map(|(pane, seat)| {
-                let tab = seat.tabs.iter().position(|tab| {
+            hero.panels
+                .panes
+                .iter()
+                .enumerate()
+                .find_map(|(pane, seat)| {
+                    let tab = seat.tabs.iter().position(|tab| {
                     matches!(tab, Tab::Terminal(view) if view.read(cx).terminal_id() == id)
                 })?;
-                Some((pane, tab))
-            })
+                    Some((pane, tab))
+                })
         };
         for id in before {
             if terminals.iter().all(|info| info.id != id)
@@ -1074,10 +1078,16 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let tab = Tab::Terminal(ended.clone());
-        let Some((pane, ix)) = self.panels.panes.iter().enumerate().find_map(|(pane, seat)| {
-            let ix = seat.tabs.iter().position(|open| *open == tab)?;
-            Some((pane, ix))
-        }) else {
+        let Some((pane, ix)) = self
+            .panels
+            .panes
+            .iter()
+            .enumerate()
+            .find_map(|(pane, seat)| {
+                let ix = seat.tabs.iter().position(|open| *open == tab)?;
+                Some((pane, ix))
+            })
+        else {
             return;
         };
         ended.update(cx, |pane, cx| pane.close(cx));
@@ -1136,15 +1146,8 @@ impl Hero {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let p = cx.theme().palette;
-        let mut menu = div()
-            .flex()
-            .flex_col()
-            .min_w(px(144.0))
+        let mut menu = super::menu::surface(cx)
             .max_w(px(480.0))
-            .p(px(4.0))
-            .rounded(px(radius::LG))
-            .bg(super::more_menu::flattened_menu_fill(&p))
-            .shadow(cx.theme().elevation_soft(p.alias_border_l3))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down_out(cx.listener(|hero, event: &gpui::MouseDownEvent, _, cx| {
                 super::press::dismissed(SHELL_MENU, event.position);
@@ -2258,11 +2261,7 @@ impl Hero {
                 .hover(move |style| style.bg(hover))
                 .child(icon(glyph).size(15.0).color(secondary))
         };
-        let mut tabs = div()
-            .id("dock-tabs")
-            .flex()
-            .min_w_0()
-            .overflow_x_scroll();
+        let mut tabs = div().id("dock-tabs").flex().min_w_0().overflow_x_scroll();
         let strip = div()
             .flex()
             .flex_none()
@@ -2298,7 +2297,11 @@ impl Hero {
             let (badge, rename, terminal) = match tab {
                 Tab::Terminal(pane) => {
                     let view = pane.read(cx);
-                    (view.badge(cx), view.rename_input().cloned(), Some(pane.clone()))
+                    (
+                        view.badge(cx),
+                        view.rename_input().cloned(),
+                        Some(pane.clone()),
+                    )
                 }
                 _ => (None, None, None),
             };
@@ -2386,7 +2389,11 @@ impl Hero {
             let bounds = std::rc::Rc::new(std::cell::Cell::new(None));
             let measured = bounds.clone();
             let group = SharedString::from(format!("right-tab-{pane_ix}-{ix}"));
-            let glyph_width = if matches!(tab, Tab::Browser(_)) { 18.0 } else { 16.0 };
+            let glyph_width = if matches!(tab, Tab::Browser(_)) {
+                18.0
+            } else {
+                16.0
+            };
             let content = f32::from(title_width) + glyph_width + 5.0 + badge_width;
             let width = if rename.is_some() {
                 161.0 + badge_width
@@ -2478,8 +2485,7 @@ impl Hero {
                                     return;
                                 }
                                 if event.click_count() == 2 {
-                                    terminal
-                                        .update(cx, |pane, cx| pane.begin_rename(window, cx));
+                                    terminal.update(cx, |pane, cx| pane.begin_rename(window, cx));
                                     cx.notify();
                                     return;
                                 }
@@ -2585,11 +2591,7 @@ impl Hero {
                                     .keys(super::shortcuts_web::keys("page.close"))
                                     .delay(500),
                                 )
-                                .child(
-                                    icon("close-fill")
-                                        .size(14.0)
-                                        .color(p.alias_label_tertiary),
-                                ),
+                                .child(icon("close-fill").size(14.0).color(p.alias_label_tertiary)),
                         )
                     }),
             );
@@ -2598,23 +2600,25 @@ impl Hero {
         strip
             .child(tabs)
             .when(!lone_start, |strip| {
-                strip.child(tool("right-new-tab", "plus-outline", "dock.addTab", "").on_click(cx.listener(
-                    |hero, _, _, cx| {
-                        hero.panels.tabs.push(Tab::Start);
-                        hero.panels.active = hero.panels.tabs.len() - 1;
-                        hero.panels.prune_previews();
-                        cx.notify();
-                    },
-                )))
+                strip.child(
+                    tool("right-new-tab", "plus-outline", "dock.addTab", "").on_click(cx.listener(
+                        |hero, _, _, cx| {
+                            hero.panels.tabs.push(Tab::Start);
+                            hero.panels.active = hero.panels.tabs.len() - 1;
+                            hero.panels.prune_previews();
+                            cx.notify();
+                        },
+                    )),
+                )
             })
             .child(div().flex_1())
             .when(self.can_split_right(window), |strip| {
                 strip.child(
-                    tool("right-split", "pane-split", "dock.splitPane", "pane.split").on_click(cx.listener(
-                        |hero, _, window, cx| {
+                    tool("right-split", "pane-split", "dock.splitPane", "pane.split").on_click(
+                        cx.listener(|hero, _, window, cx| {
                             hero.split_right(window, cx);
-                        },
-                    )),
+                        }),
+                    ),
                 )
             })
             .when(pane_ix + 1 == count, |strip| {
@@ -2646,7 +2650,7 @@ impl Hero {
                         "chrome.collapse",
                         "sidebar.right.toggle",
                     )
-                        .on_click(cx.listener(|hero, _, window, cx| hero.toggle_right(window, cx))),
+                    .on_click(cx.listener(|hero, _, window, cx| hero.toggle_right(window, cx))),
                 )
             })
     }
@@ -2677,7 +2681,9 @@ impl Hero {
             .as_ref()
             .filter(|(at, _)| *at == pane)
             .map(|(_, menu)| menu.clone());
-        let text = |title: SharedString, description: Option<SharedString>, trigger: Option<AnyElement>| {
+        let text = |title: SharedString,
+                    description: Option<SharedString>,
+                    trigger: Option<AnyElement>| {
             div()
                 .flex()
                 .flex_col()
@@ -2795,7 +2801,10 @@ impl Hero {
                         Some(cx.t("sidebarFiles", "guide.description")),
                         None,
                     ))
-                    .child(shortcut_keys(super::shortcuts_web::keys("workspace.files"), cx)),
+                    .child(shortcut_keys(
+                        super::shortcuts_web::keys("workspace.files"),
+                        cx,
+                    )),
             )
             .child(
                 card("guide-terminal")
@@ -2810,12 +2819,17 @@ impl Hero {
                         Some(cx.t("sidebarTerminal", "description")),
                         Some(shell_trigger),
                     ))
-                    .child(shortcut_keys(super::shortcuts_web::keys("terminal.new"), cx)),
+                    .child(shortcut_keys(
+                        super::shortcuts_web::keys("terminal.new"),
+                        cx,
+                    )),
             )
             .child(
                 card("guide-browser")
                     .on_click(cx.listener(|hero, _, window, cx| hero.open_browser(window, cx)))
-                    .child(seat(guide_artwork("guide-browser", 26.0).into_any_element()))
+                    .child(seat(
+                        guide_artwork("guide-browser", 26.0).into_any_element(),
+                    ))
                     .child(text(
                         cx.t("sidebarBrowser", "guide.title"),
                         Some(cx.t("sidebarBrowser", "guide.description")),

@@ -157,20 +157,13 @@ impl Hero {
         let label = |key: &str| {
             div()
                 .px(px(8.0))
-                .pt(px(4.0))
-                .pb(px(2.0))
+                .py(px(3.0))
                 .text_size(px(11.0))
-                .line_height(px(16.0))
+                .line_height(px(15.0))
                 .text_color(p.alias_label_tertiary)
                 .child(cx.t(ns::WORKSPACE, key))
         };
-        let separator = || {
-            div()
-                .my(px(2.0))
-                .mx(px(8.0))
-                .h(px(1.0))
-                .bg(p.alias_border_l2)
-        };
+        let separator = || super::menu::separator(cx);
         let item =
             |id: &'static str, glyph: &'static str, key: &str, selected: bool, pick: ViewPick| {
                 let owner = owner.clone();
@@ -178,10 +171,10 @@ impl Hero {
                     .id(id)
                     .flex()
                     .items_center()
-                    .gap(px(8.0))
+                    .gap(px(6.0))
                     .h(px(30.0))
                     .px(px(8.0))
-                    .rounded(px(8.0))
+                    .rounded(px(12.0))
                     .cursor_pointer()
                     .text_size(px(13.0))
                     .text_color(p.alias_label_primary)
@@ -189,8 +182,13 @@ impl Hero {
                     .on_click(move |_, window, cx| {
                         let _ = owner.update(cx, |hero, cx| hero.pick_view(pick, window, cx));
                     })
-                    .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
-                    .child(div().flex_1().child(cx.t(ns::WORKSPACE, key)))
+                    .child(icon(glyph).size(14.0).color(p.alias_menu_icon))
+                    .child(
+                        div()
+                            .flex_1()
+                            .whitespace_nowrap()
+                            .child(cx.t(ns::WORKSPACE, key)),
+                    )
                     .when(selected, |row| {
                         row.child(
                             icon("check-outline")
@@ -199,14 +197,7 @@ impl Hero {
                         )
                     })
             };
-        let menu = div()
-            .flex()
-            .flex_col()
-            .w(px(251.0))
-            .p(px(4.0))
-            .rounded(px(12.0))
-            .bg(p.alias_bg_base)
-            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+        let menu = super::menu::card(cx)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(label("groupBy.label"))
             .child(item(

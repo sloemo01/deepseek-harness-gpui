@@ -40,13 +40,13 @@ use super::Hero;
 use super::activity::{
     self, Activity, ChangedFile, PresentedFile, Step, StepKind, SubmittedPlan, Trigger, TurnUsage,
 };
-use dsh_ui_prelude::hint::{Side, hint};
+use dsh_client_ui_conversation::units::u117c::PopoverViewport;
 use dsh_client_ui_conversation::units::u117c::context_meter::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
     ContextPressureProjection, render_context_meter,
 };
-use dsh_client_ui_conversation::units::u117c::PopoverViewport;
 use dsh_client_ui_settings_general::units::u158b::general_controls::TranscriptViewMode;
+use dsh_ui_prelude::hint::{Side, hint};
 
 /// Conversation-facing General settings.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -501,9 +501,7 @@ pub(super) fn derive_lines(
             (None, Some(turn)) => format!("turn:{turn}"),
             (None, None) => "turn:head".to_owned(),
         };
-        if !divider_done
-            && let Some(marker) = activity.inherited_seq()
-        {
+        if !divider_done && let Some(marker) = activity.inherited_seq() {
             let first_seq = group
                 .user
                 .and_then(|user| user.seq)
@@ -522,10 +520,16 @@ pub(super) fn derive_lines(
                 TranscriptRowContent::UserMessage { text, .. } => Some(text.as_str()),
                 _ => None,
             });
-            let response = group.replies.iter().rev().find_map(|reply| match &reply.content {
-                TranscriptRowContent::Raw(text) if !text.trim().is_empty() => Some(text.as_str()),
-                _ => None,
-            });
+            let response = group
+                .replies
+                .iter()
+                .rev()
+                .find_map(|reply| match &reply.content {
+                    TranscriptRowContent::Raw(text) if !text.trim().is_empty() => {
+                        Some(text.as_str())
+                    }
+                    _ => None,
+                });
             turns.push(super::turn_rail::LoadedTurn::new(
                 turn,
                 lines.len(),
@@ -580,13 +584,20 @@ pub(super) fn derive_lines(
         });
         let failed_turn = group.end.is_none()
             && group.turn.is_some_and(|turn| {
-                matches!(activity.outcome(turn), Some(activity::TurnOutcome::Error { .. }))
+                matches!(
+                    activity.outcome(turn),
+                    Some(activity::TurnOutcome::Error { .. })
+                )
             });
         let mut interleaved = false;
         if let Some(duration_ms) = stats
             .and_then(|stats| stats.duration_ms)
             .or((failed_turn || stopped).then_some(0))
-            .or_else(|| group.turn.and_then(|turn| activity.plan_turn_duration(turn)))
+            .or_else(|| {
+                group
+                    .turn
+                    .and_then(|turn| activity.plan_turn_duration(turn))
+            })
         {
             // "On next message" keeps the newest finished turn open; a click
             // then toggles against that default.
@@ -799,7 +810,8 @@ pub(super) fn derive_lines(
                 text,
             })),
         }
-        let footer_hover_only = ix != last || !matches!(lines.last(), Some(ChatLine::Assistant { .. }));
+        let footer_hover_only =
+            ix != last || !matches!(lines.last(), Some(ChatLine::Assistant { .. }));
         if let Some(turn) = group.turn
             && group.end.is_some()
             && !activity.changes(turn).is_empty()
@@ -846,7 +858,10 @@ pub(super) fn derive_lines(
             .end
             .filter(|_| stats.is_some_and(|stats| stats.duration_ms.is_some())))
             && let Some((closing, text)) = group.replies.iter().rev().find_map(|reply| {
-                let text = reply.content.raw_text().filter(|text| !text.trim().is_empty())?;
+                let text = reply
+                    .content
+                    .raw_text()
+                    .filter(|text| !text.trim().is_empty())?;
                 (!reply.streaming && reply.seq.is_some()).then_some((*reply, text))
             })
         {
@@ -1017,7 +1032,11 @@ fn copy_button(
     let text = text.into();
     let label = cx.t(
         "common",
-        if super::clip::copied(&key) { "copied" } else { "copy" },
+        if super::clip::copied(&key) {
+            "copied"
+        } else {
+            "copy"
+        },
     );
     action_button(key.clone().into(), super::clip::glyph(&key), color, hover)
         .relative()
@@ -1083,13 +1102,28 @@ pub(super) fn render_line(
                     command_font.weight = FontWeight::MEDIUM;
                     let end = input.facts.commands[0].end;
                     let run = |len, font, color| gpui::TextRun {
-                        len, font, color, background_color: None, underline: None, strikethrough: None,
+                        len,
+                        font,
+                        color,
+                        background_color: None,
+                        underline: None,
+                        strikethrough: None,
                     };
-                    let mut runs = vec![run(end, command_font, p.alias_state_business_primary.into())];
+                    let mut runs = vec![run(
+                        end,
+                        command_font,
+                        p.alias_state_business_primary.into(),
+                    )];
                     if input.text.len() > end {
-                        runs.push(run(input.text.len() - end, gpui::font(typography.text_family.clone()), p.alias_label_primary.into()));
+                        runs.push(run(
+                            input.text.len() - end,
+                            gpui::font(typography.text_family.clone()),
+                            p.alias_label_primary.into(),
+                        ));
                     }
-                    gpui::StyledText::new(input.text).with_runs(runs).into_any_element()
+                    gpui::StyledText::new(input.text)
+                        .with_runs(runs)
+                        .into_any_element()
                 },
                 cx,
             )
@@ -1141,7 +1175,15 @@ pub(super) fn render_line(
                 .h(px(font_size + 10.0))
                 .text_size(px(font_size - 1.0))
                 .text_color(tertiary)
-                .child(icon(if *expanded { "chevron-up-outline" } else { "api-outline" }).size(14.0).color(tertiary))
+                .child(
+                    icon(if *expanded {
+                        "chevron-up-outline"
+                    } else {
+                        "api-outline"
+                    })
+                    .size(14.0)
+                    .color(tertiary),
+                )
                 .child(div().flex_none().ml(px(8.0)).child(title))
                 .child(
                     div()
@@ -1364,9 +1406,13 @@ pub(super) fn render_line(
                                     .child(time),
                             )
                         })
-                        .child(
-                            copy_button(format!("{key}-copy"), copy, tertiary, hover, cx),
-                        ),
+                        .child(copy_button(
+                            format!("{key}-copy"),
+                            copy,
+                            tertiary,
+                            hover,
+                            cx,
+                        )),
                 )
                 .into_any_element();
             let top = if steering.is_some_and(|row| row.batch_start) {
@@ -1433,9 +1479,10 @@ pub(super) fn render_line(
                                     .line_height(px(18.0))
                                     .child(title),
                             )
-                            .children(clock(trigger.time).map(|time| {
-                                div().flex_none().text_size(px(12.0)).child(time)
-                            }))
+                            .children(
+                                clock(trigger.time)
+                                    .map(|time| div().flex_none().text_size(px(12.0)).child(time)),
+                            )
                             .child(
                                 icon(if *expanded {
                                     "chevron-up-outline"
@@ -1482,7 +1529,13 @@ pub(super) fn render_line(
                 .gap(px(12.0))
                 .pt(px(2.0))
                 .pb(px(20.0))
-                .child(div().flex_1().min_w(px(16.0)).h(px(0.5)).bg(p.alias_border_l2))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(16.0))
+                        .h(px(0.5))
+                        .bg(p.alias_border_l2),
+                )
                 .child(
                     div()
                         .flex()
@@ -1491,13 +1544,15 @@ pub(super) fn render_line(
                         .min_w_0()
                         .text_color(tertiary)
                         .child(icon("branch-outline").size(14.0).color(tertiary))
-                        .child(
-                            truncated(label)
-                                .text_size(px(13.0))
-                                .line_height(px(24.0)),
-                        ),
+                        .child(truncated(label).text_size(px(13.0)).line_height(px(24.0))),
                 )
-                .child(div().flex_1().min_w(px(16.0)).h(px(0.5)).bg(p.alias_border_l2))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(16.0))
+                        .h(px(0.5))
+                        .bg(p.alias_border_l2),
+                )
                 .into_any_element();
             (16.0, body)
         }
@@ -1541,7 +1596,9 @@ pub(super) fn render_line(
                                 .border_color(p.alias_border_l1)
                                 .bg(p.alias_card_tile_fill)
                                 .child(
-                                    FileTypeIcon::kind(FileTypeKind::Markdown).size(20.0).render(cx),
+                                    FileTypeIcon::kind(FileTypeKind::Markdown)
+                                        .size(20.0)
+                                        .render(cx),
                                 ),
                         )
                         .child(
@@ -1644,7 +1701,10 @@ pub(super) fn render_line(
                 let open_hero = hero.clone();
                 let menu_hero = hero.clone();
                 let context_hero = hero.clone();
-                let context_url = view.as_ref().map(|view| view.url.clone()).unwrap_or_default();
+                let context_url = view
+                    .as_ref()
+                    .map(|view| view.url.clone())
+                    .unwrap_or_default();
                 let context_path = path.clone();
                 let path_for_menu = path.clone();
                 div()
@@ -1702,7 +1762,11 @@ pub(super) fn render_line(
                             .border(dsh_ui_prelude::components::hairline())
                             .border_color(p.alias_border_l1)
                             .bg(p.alias_card_tile_fill)
-                            .child(FileTypeIcon::path(file.path.to_string()).size(20.0).render(cx)),
+                            .child(
+                                FileTypeIcon::path(file.path.to_string())
+                                    .size(20.0)
+                                    .render(cx),
+                            ),
                     )
                     .child(
                         div()
@@ -1732,31 +1796,38 @@ pub(super) fn render_line(
                                         div()
                                             .absolute()
                                             .inset_0()
-                                            .when(phase.is_none(), |layer| layer.group_hover(
-                                                SharedString::from(format!("{key}:{ix}:card")),
-                                                |style| style.invisible(),
-                                            ))
+                                            .when(phase.is_none(), |layer| {
+                                                layer.group_hover(
+                                                    SharedString::from(format!("{key}:{ix}:card")),
+                                                    |style| style.invisible(),
+                                                )
+                                            })
                                             .child(truncated(status)),
                                     )
-                                    .when(phase.is_none(), |status_row| status_row.child(
-                                        div()
-                                            .absolute()
-                                            .inset_0()
-                                            .invisible()
-                                            .group_hover(
-                                                SharedString::from(format!("{key}:{ix}:card")),
-                                                |mut style| {
-                                                    style.visibility =
-                                                        Some(gpui::Visibility::Visible);
-                                                    style
-                                                },
-                                            )
-                                            .child(truncated(hover_status)),
-                                    )),
+                                    .when(phase.is_none(), |status_row| {
+                                        status_row.child(
+                                            div()
+                                                .absolute()
+                                                .inset_0()
+                                                .invisible()
+                                                .group_hover(
+                                                    SharedString::from(format!("{key}:{ix}:card")),
+                                                    |mut style| {
+                                                        style.visibility =
+                                                            Some(gpui::Visibility::Visible);
+                                                        style
+                                                    },
+                                                )
+                                                .child(truncated(hover_status)),
+                                        )
+                                    }),
                             ),
                     )
                     .when(host_usable, |card| {
-                        let url = view.as_ref().map(|view| view.url.clone()).unwrap_or_default();
+                        let url = view
+                            .as_ref()
+                            .map(|view| view.url.clone())
+                            .unwrap_or_default();
                         let apps = view.as_ref().and_then(|view| view.apps.clone());
                         card.child(file_actions(
                             ix,
@@ -1811,9 +1882,8 @@ pub(super) fn render_line(
                                 .cursor_pointer()
                                 .hover(move |style| style.bg(hover))
                                 .on_click(move |_, window, cx| {
-                                    let _ = retry_hero.update(cx, |hero, cx| {
-                                        hero.retry_present_host(window, cx)
-                                    });
+                                    let _ = retry_hero
+                                        .update(cx, |hero, cx| hero.retry_present_host(window, cx));
                                 })
                                 .child(cx.t("deliverables", "presented.retry")),
                         )
@@ -2095,7 +2165,12 @@ pub(super) fn render_line(
                         .mt(px(5.0))
                         .size(px(10.0))
                         .p(px(1.0))
-                        .child(div().size_full().rounded_full().bg(p.alias_state_warn_primary)),
+                        .child(
+                            div()
+                                .size_full()
+                                .rounded_full()
+                                .bg(p.alias_state_warn_primary),
+                        ),
                 )
                 .child(div().flex_1().min_w_0().child(inline_title_message(
                     &cx.t("chat", "message.maxTokens"),
@@ -2168,10 +2243,9 @@ pub(super) fn render_line(
             };
             let (glyph, summary) = match &step.notice {
                 Some(notice) => (notice.glyph(), notice_summary(notice, cx)),
-                None if step.kind == StepKind::Questions && step.awaiting_result => (
-                    step.kind.glyph(),
-                    cx.t("conversation", "ask.waiting"),
-                ),
+                None if step.kind == StepKind::Questions && step.awaiting_result => {
+                    (step.kind.glyph(), cx.t("conversation", "ask.waiting"))
+                }
                 None => (step.kind.glyph(), step.summary.clone()),
             };
             let indent = *depth;
@@ -2238,20 +2312,23 @@ pub(super) fn render_line(
                 } else {
                     title.into_any_element()
                 }))
-                .when(!summary.is_empty() && !(live_thinking && *expanded), |row| {
-                    row.child(
-                        div()
-                            .flex_none()
-                            .size(px(2.0))
-                            .rounded_full()
-                            .when(live_thinking, |dot| dot.mx(px(8.0)))
-                            .bg(if live_thinking {
-                                p.alias_label_caption.into()
-                            } else {
-                                gpui::rgb(0x00AD_B2B8)
-                            }),
-                    )
-                })
+                .when(
+                    !summary.is_empty() && !(live_thinking && *expanded),
+                    |row| {
+                        row.child(
+                            div()
+                                .flex_none()
+                                .size(px(2.0))
+                                .rounded_full()
+                                .when(live_thinking, |dot| dot.mx(px(8.0)))
+                                .bg(if live_thinking {
+                                    p.alias_label_caption.into()
+                                } else {
+                                    gpui::rgb(0x00AD_B2B8)
+                                }),
+                        )
+                    },
+                )
                 .child(if live_thinking {
                     let preview = (!*expanded && !summary.is_empty()).then(|| {
                         let background = Hsla::from(p.alias_bg_base);
@@ -2281,7 +2358,11 @@ pub(super) fn render_line(
                                     )),
                             )
                     });
-                    div().flex_1().min_w_0().children(preview).into_any_element()
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .children(preview)
+                        .into_any_element()
                 } else {
                     truncated(summary)
                         .flex_1()
@@ -2722,7 +2803,10 @@ pub(super) fn render_line(
                     div()
                         .id(SharedString::from(format!("changes-row-{ix}")))
                         .when(session.is_some(), |row| {
-                            row.anchored_hoverable_tooltip(hover_diff(ix, file.path.clone()), diff_anchor)
+                            row.anchored_hoverable_tooltip(
+                                hover_diff(ix, file.path.clone()),
+                                diff_anchor,
+                            )
                         })
                         .cursor_pointer()
                         .hover(move |style| style.bg(hover))
@@ -2852,16 +2936,20 @@ pub(super) fn render_line(
                 .gap(px(8.0))
                 .h(px(ACTION_BUTTON + content_delta))
                 .when(*hover_only, |row| {
-                    row.invisible().group_hover(reveal_group.clone(), |mut style| {
-                        style.visibility = Some(gpui::Visibility::Visible);
-                        style
-                    })
+                    row.invisible()
+                        .group_hover(reveal_group.clone(), |mut style| {
+                            style.visibility = Some(gpui::Visibility::Visible);
+                            style
+                        })
                 })
                 .child(
                     copy_button(format!("{key}-copy"), copy_text, tertiary, hover, cx).child(
-                        gpui::canvas(|_, _, _| (), |bounds, (), _, _| {
-                            crate::diagnostics::set_footer_copy_bounds(bounds);
-                        })
+                        gpui::canvas(
+                            |_, _, _| (),
+                            |bounds, (), _, _| {
+                                crate::diagnostics::set_footer_copy_bounds(bounds);
+                            },
+                        )
                         .absolute()
                         .inset_0(),
                     ),
@@ -2975,31 +3063,31 @@ pub(super) fn render_line(
                                             });
                                         })
                                 })
-                                .child(icon("database-outline").size(15.0 + content_delta).color(tertiary))
+                                .child(
+                                    icon("database-outline")
+                                        .size(15.0 + content_delta)
+                                        .color(tertiary),
+                                )
                                 .child(usage),
                         )
                         .when_some(
                             turn_usage.as_ref().filter(|_| *usage_open),
                             |anchor, usage| {
                                 anchor.child(
-                                    div()
-                                        .absolute()
-                                        .top(px(-8.0))
-                                        .left_0()
-                                        .child(
-                                            gpui::deferred(
-                                                gpui::anchored()
-                                                    .anchor(gpui::Corner::BottomLeft)
-                                                    .snap_to_window_with_margin(px(12.0))
-                                                    .child(usage_panel(
-                                                        usage,
-                                                        usage_key.clone(),
-                                                        panel_hero.clone(),
-                                                        cx,
-                                                    )),
-                                            )
-                                            .with_priority(2),
-                                        ),
+                                    div().absolute().top(px(-8.0)).left_0().child(
+                                        gpui::deferred(
+                                            gpui::anchored()
+                                                .anchor(gpui::Corner::BottomLeft)
+                                                .snap_to_window_with_margin(px(12.0))
+                                                .child(usage_panel(
+                                                    usage,
+                                                    usage_key.clone(),
+                                                    panel_hero.clone(),
+                                                    cx,
+                                                )),
+                                        )
+                                        .with_priority(2),
+                                    ),
                                 )
                             },
                         )
@@ -3460,7 +3548,13 @@ pub(super) fn stats_pills(
     let context = if voice_expanded {
         None
     } else {
-        context_meter(values, open == Some(ComposerStat::Context), viewport, hero, cx)
+        context_meter(
+            values,
+            open == Some(ComposerStat::Context),
+            viewport,
+            hero,
+            cx,
+        )
     };
     let context_count = usize::from(context.is_some());
     pills.extend(context);
@@ -3528,7 +3622,9 @@ pub(super) fn header(
     let open_menu = move |menu: HeaderMenu| {
         let owner = menu_owner.clone();
         move |_: &gpui::ClickEvent, window: &mut gpui::Window, cx: &mut App| {
-            let _ = owner.update(cx, |hero, cx| hero.toggle_header_menu(menu.clone(), window, cx));
+            let _ = owner.update(cx, |hero, cx| {
+                hero.toggle_header_menu(menu.clone(), window, cx)
+            });
         }
     };
     let tab_owner = hero.clone();
@@ -3552,9 +3648,12 @@ pub(super) fn header(
     let secondary = p.alias_label_secondary;
     let hover = p.alias_interactive_bg_hover;
     let menu_trigger_bounds = |index| {
-        gpui::canvas(|_, _, _| (), move |bounds, (), _, _| {
-            crate::diagnostics::set_header_menu_trigger_bounds(index, bounds);
-        })
+        gpui::canvas(
+            |_, _, _| (),
+            move |bounds, (), _, _| {
+                crate::diagnostics::set_header_menu_trigger_bounds(index, bounds);
+            },
+        )
         .absolute()
         .inset_0()
     };
@@ -3652,7 +3751,11 @@ pub(super) fn header(
                                 "session-panel-hint",
                                 cx.t(
                                     "sessionPanel",
-                                    if panel_open { "toggle.hide" } else { "toggle.show" },
+                                    if panel_open {
+                                        "toggle.hide"
+                                    } else {
+                                        "toggle.show"
+                                    },
                                 ),
                                 Side::Bottom,
                             )
@@ -3878,7 +3981,9 @@ pub(super) fn permission_chip(
                     .inset_0(),
             )
             .when_some(
-                (!locked).then(|| super::permission::menu(picker, value, owner, cx)).flatten(),
+                (!locked)
+                    .then(|| super::permission::menu(picker, value, owner, cx))
+                    .flatten(),
                 |chip, menu| chip.child(menu),
             )
             .into_any_element(),
@@ -4047,21 +4152,41 @@ pub(super) fn model_chip(
                 }
             });
         if pane == ModelMenuPane::Root {
-            let items = [(ModelMenuPane::Models, "menu.model", Some(name.clone().into())),
-                         (ModelMenuPane::Effort, "menu.effort", effort_label)];
+            let items = [
+                (
+                    ModelMenuPane::Models,
+                    "menu.model",
+                    Some(name.clone().into()),
+                ),
+                (ModelMenuPane::Effort, "menu.effort", effort_label),
+            ];
             for (target, title, value) in items {
                 let Some(value) = value else { continue };
                 let owner = hero.clone();
                 menu = menu.child(
-                    div().id(title).flex().items_center().gap(px(8.0)).h(px(36.0))
-                        .px(px(8.0)).rounded(px(8.0)).cursor_pointer().text_size(px(13.0))
+                    div()
+                        .id(title)
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .h(px(36.0))
+                        .px(px(8.0))
+                        .rounded(px(8.0))
+                        .cursor_pointer()
+                        .text_size(px(13.0))
                         .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                         .child(div().flex_1().child(model_copy(title, cx)))
                         .child(truncated(value).text_color(p.alias_label_tertiary))
-                        .child(icon("chevron-right-outline").size(14.0).color(p.alias_label_caption))
+                        .child(
+                            icon("chevron-right-outline")
+                                .size(14.0)
+                                .color(p.alias_label_caption),
+                        )
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
-                            let _ = owner.update(cx, |hero, cx| hero.set_model_menu(Some(target), window, cx));
+                            let _ = owner.update(cx, |hero, cx| {
+                                hero.set_model_menu(Some(target), window, cx)
+                            });
                         }),
                 );
             }
@@ -4268,7 +4393,10 @@ fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App)
         && let Some(percent) =
             format_cache_hit_percent(read, usage.total_tokens - usage.output_tokens, 1)
     {
-        rows.push((cx.t("chat", "message.turnUsage.cacheHit"), format!("{percent}%")));
+        rows.push((
+            cx.t("chat", "message.turnUsage.cacheHit"),
+            format!("{percent}%"),
+        ));
     }
     rows.push((
         cx.t("chat", "message.turnUsage.input"),
@@ -4319,15 +4447,10 @@ fn stat_dialog(
     cx: &App,
 ) -> gpui::Div {
     let p = cx.theme().palette;
-    div()
-        .flex()
-        .flex_col()
+    super::menu::card(cx)
         .min_w(px(300.0))
         .max_w(px(440.0))
         .p(px(16.0))
-        .rounded(px(radius::LG))
-        .bg(super::more_menu::flattened_menu_fill(&p))
-        .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
         .text_size(px(12.0))
         .line_height(px(18.0))
         .text_color(p.alias_label_secondary)
@@ -4498,7 +4621,8 @@ fn file_actions(
                             point: event.position(),
                             context: false,
                         };
-                        let _ = hero.update(cx, |hero, cx| hero.open_present_menu(menu, window, cx));
+                        let _ =
+                            hero.update(cx, |hero, cx| hero.open_present_menu(menu, window, cx));
                     })
                     .child(
                         icon("chevron-down-outline")

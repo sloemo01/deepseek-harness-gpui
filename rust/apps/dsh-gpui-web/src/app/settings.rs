@@ -22,8 +22,8 @@ use dsh_ui_prelude::{
     ActiveTheme, Localize, Theme, ThemePreference, components::icon_button, icon,
 };
 use gpui::{
-    AnyElement, App, Bounds, Context, FocusHandle, FontWeight, IntoElement, MouseButton, ParentElement,
-    Pixels, SharedString, Styled, Window, div, prelude::*, px, rgba,
+    AnyElement, App, Bounds, Context, FocusHandle, FontWeight, IntoElement, MouseButton,
+    ParentElement, Pixels, SharedString, Styled, Window, div, prelude::*, px, rgba,
 };
 use serde_json::{Value, json};
 
@@ -763,7 +763,11 @@ impl Hero {
             }))
     }
 
-    pub(super) fn refresh_selected_remote_settings(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn refresh_selected_remote_settings(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.settings.section == Section::RemoteConnection {
             self.load_remote(window, cx);
         }
@@ -909,7 +913,10 @@ impl Hero {
                         .child(cx.t("common", "load.failed")),
                 )
             })
-            .children(rows.iter().filter_map(|row| self.general_row(row, window, cx)))
+            .children(
+                rows.iter()
+                    .filter_map(|row| self.general_row(row, window, cx)),
+            )
     }
 
     fn general_row(
@@ -1047,13 +1054,15 @@ impl Hero {
                     .px(px(10.0))
                     .rounded(px(12.0))
                     .border(dsh_ui_prelude::components::hairline())
-                    .border_color(if input.as_ref().is_some_and(|input| {
-                        gpui::Focusable::focus_handle(input.read(cx), cx).is_focused(window)
-                    }) {
-                        p.alias_state_business_primary
-                    } else {
-                        p.alias_border_l4
-                    })
+                    .border_color(
+                        if input.as_ref().is_some_and(|input| {
+                            gpui::Focusable::focus_handle(input.read(cx), cx).is_focused(window)
+                        }) {
+                            p.alias_state_business_primary
+                        } else {
+                            p.alias_border_l4
+                        },
+                    )
                     .bg(p.alias_bg_layer_1)
                     .text_size(px(14.0))
                     .line_height(px(22.0))
@@ -1244,16 +1253,22 @@ impl Hero {
                             )
                         }))
                         .child(
-                            icon(if open { "chevron-up-outline" } else { "chevron-down-outline" })
-                                .size(12.0)
-                                .color(p.alias_label_tertiary),
+                            icon(if open {
+                                "chevron-up-outline"
+                            } else {
+                                "chevron-down-outline"
+                            })
+                            .size(12.0)
+                            .color(p.alias_label_tertiary),
                         )
-                        .child(dsh_ui_prelude::hint::hint(
+                        .child(
+                            dsh_ui_prelude::hint::hint(
                                 "font-settings-expander-hint",
                                 cx.t("settings.theme", "fontSize.more"),
                                 dsh_ui_prelude::hint::Side::Bottom,
                             )
-                            .delay(500)),
+                            .delay(500),
+                        ),
                 )
             })
             .into_any_element()
@@ -1267,18 +1282,11 @@ impl Hero {
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let p = cx.theme().palette;
-        div()
+        super::menu::card(cx)
             .id("settings-option-menu")
-            .occlude()
-            .flex()
-            .flex_col()
             .min_w(px(MENU_WIDTH))
             .max_h(px(320.0))
             .overflow_y_scroll()
-            .p(px(4.0))
-            .rounded(px(16.0))
-            .bg(super::more_menu::flattened_menu_fill(&p))
-            .shadow(cx.theme().elevation_soft(p.alias_border_l3))
             .children(choices.into_iter().map(|choice| {
                 let selected = choice.value == current;
                 let value = choice.value;

@@ -315,7 +315,7 @@ impl Hero {
         if self.turn.busy() {
             return;
         }
-        self.close_panel(cx);
+        self.close_panel(window, cx);
         if self.turn.session.as_deref() != id || id.is_none() {
             let previous_follow = self.turn.follow_generation;
             let previous_submission = self.turn.submission_generation;

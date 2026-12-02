@@ -3,19 +3,24 @@
 use dsh_ui_prelude::{ActiveTheme, hint::shortcut_keys, icon, metrics::radius};
 use gpui::{App, ElementId, SharedString, Stateful, div, prelude::*, px};
 
-/// A card that fits its rows between the oracle's width bounds.
-pub(super) fn surface(cx: &App) -> gpui::Div {
+/// The empty card. It keeps the pointer from what it covers.
+pub(super) fn card(cx: &App) -> gpui::Div {
     let p = cx.theme().palette;
     div()
         .flex()
         .flex_col()
-        .min_w(px(144.0))
-        .max_w(px(360.0))
         .p(px(4.0))
         .rounded(px(radius::LG))
         .backdrop_filter(px(40.0), 1.5)
         .bg(p.menu_surface_fill)
         .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+        .text_color(p.alias_label_primary)
+        .occlude()
+}
+
+/// A card that fits its rows between the oracle's width bounds.
+pub(super) fn surface(cx: &App) -> gpui::Div {
+    card(cx).min_w(px(144.0)).max_w(px(360.0))
 }
 
 /// One action row: icon, label and the command's shortcut. `None` draws the
