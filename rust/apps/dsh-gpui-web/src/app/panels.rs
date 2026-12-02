@@ -29,6 +29,25 @@ use super::Hero;
 use crate::transport;
 
 const MAX_ENTRIES: usize = 128;
+const FLASH_MS: f64 = (motion::SLOW.as_millis() * 2) as f64;
+
+#[derive(Clone, Copy, PartialEq)]
+enum FlashTarget {
+    Dock(usize),
+    Floating,
+}
+
+fn flash_shadows(color: gpui::Rgba, opacity: f32) -> Vec<gpui::BoxShadow> {
+    [(0.48, 0., 0., 1.), (0.16, 2., 4., 0.), (0.10, 0., 10., 0.)]
+        .into_iter()
+        .map(|(alpha, offset, blur, spread)| gpui::BoxShadow {
+            color: gpui::Hsla::from(color).opacity(alpha * opacity),
+            offset: gpui::point(px(0.0), px(offset)),
+            blur_radius: px(blur / 2.0),
+            spread_radius: px(spread),
+        })
+        .collect()
+}
 const MAX_PREVIEW_BYTES: usize = 16 * 1024;
 const PREVIEW_LINES: usize = 120;
 pub(super) const DIFF_PREVIEW_MAX_HEIGHT: f32 = 420.0;
@@ -501,6 +520,7 @@ pub(super) struct Panels {
     split_fraction: Option<f32>,
     split_drag: Option<(f32, f32)>,
     tab_drop_hint: Option<(usize, f64)>,
+    flash: Option<(FlashTarget, f64)>,
     tree: Vec<TreeRow>,
     tree_loaded: bool,
     listing_truncated: bool,
@@ -533,6 +553,25 @@ impl std::ops::DerefMut for Panels {
 }
 
 impl Panels {
+    fn reveal(&mut self, tab: Tab, replace_start: bool, already_open: bool) {
+        if already_open && self.active_tab() == Some(&tab) {
+            self.flash = Some((FlashTarget::Dock(self.selected), js_sys::Date::now()));
+        }
+        self.open(tab, replace_start);
+    }
+
+    fn flash_opacity(&self, target: FlashTarget) -> Option<f32> {
+        let (flashing, start) = self.flash?;
+        let progress = ((js_sys::Date::now() - start) / FLASH_MS) as f32;
+        (flashing == target && progress < 1.0).then(|| {
+            if super::motion::reduced() {
+                1.0
+            } else {
+                1.0 - motion::ease_in_out(progress.max(0.0))
+            }
+        })
+    }
+
     pub(super) fn compaction_state(&self, seq: u64) -> Option<&CompactionInteraction> {
         self.compactions.get(&seq)
     }
@@ -699,6 +738,9 @@ impl Hero {
         let now = js_sys::Date::now();
         let from = self.panels.visible_fraction(now);
         self.panels.open = open;
+        if !open && matches!(self.panels.flash, Some((FlashTarget::Dock(_), _))) {
+            self.panels.flash = None;
+        }
         self.panels.split_drag = None;
         if super::motion::reduced() {
             self.panels.slide = None;
@@ -726,7 +768,7 @@ impl Hero {
     }
 
     fn open_files_tab(&mut self, window: &Window, cx: &mut Context<Self>) {
-        self.panels.open(Tab::Files, true);
+        self.panels.reveal(Tab::Files, true, self.panels.open);
         self.panels.prune_previews();
         if !self.panels.tree_loaded {
             self.list_files(String::new(), window, cx);
@@ -746,8 +788,10 @@ impl Hero {
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
+        let already_open = self.panels.open;
         self.open_right();
-        self.panels.open(Tab::Diff { seq, index, name }, true);
+        self.panels
+            .reveal(Tab::Diff { seq, index, name }, true, already_open);
         self.panels.prune_previews();
         self.sync_right_width(window);
         self.sync_composer(window, cx);
@@ -844,13 +888,15 @@ impl Hero {
                 state.opening = false;
                 match result {
                     Ok(Some(text)) => {
+                        let already_open = hero.panels.open;
                         hero.open_right();
-                        hero.panels.open(
+                        hero.panels.reveal(
                             Tab::Compaction {
                                 seq,
                                 text: text.into(),
                             },
                             true,
+                            already_open,
                         );
                         hero.panels.prune_previews();
                         hero.sync_right_width(window);
@@ -878,6 +924,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let already_open = self.panels.open;
         self.open_right();
         let title = markdown_plain_text(&text, "first-line");
         let title = if title.is_empty() {
@@ -885,7 +932,8 @@ impl Hero {
         } else {
             title.into()
         };
-        self.panels.open(Tab::Plan { text, title }, true);
+        self.panels
+            .reveal(Tab::Plan { text, title }, true, already_open);
         self.panels.prune_previews();
         self.sync_right_width(window);
         self.sync_composer(window, cx);
@@ -909,6 +957,9 @@ impl Hero {
     }
 
     fn unsplit_dock(&mut self, remaining: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((FlashTarget::Dock(pane), start)) = self.panels.flash {
+            self.panels.flash = (pane == remaining).then_some((FlashTarget::Dock(0), start));
+        }
         self.panels.panes[0] = std::mem::take(&mut self.panels.panes[remaining]);
         self.panels.split = false;
         self.panels.split_fraction = None;
@@ -1094,26 +1145,29 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let path = self.workspace_relative(path);
-        if !self.panels.open {
+        let already_open = self.panels.open;
+        if !already_open {
             self.toggle_right(window, cx);
         }
         let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned();
-        self.open_file_tab(path, name.into(), window, cx);
+        self.open_file_tab(path, name.into(), already_open, window, cx);
     }
 
     fn open_file_tab(
         &mut self,
         path: String,
         name: SharedString,
+        already_open: bool,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        self.panels.open(
+        self.panels.reveal(
             Tab::File {
                 path: path.clone(),
                 name,
             },
             false,
+            already_open,
         );
         self.panels.prune_previews();
         self.preview_file(path, window, cx);
@@ -1128,6 +1182,11 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let path = self.workspace_relative(path);
+        if self.panels.float.as_ref() == Some(&path) {
+            self.panels.flash = Some((FlashTarget::Floating, js_sys::Date::now()));
+        } else if matches!(self.panels.flash, Some((FlashTarget::Floating, _))) {
+            self.panels.flash = None;
+        }
         self.panels.float = Some(path.clone());
         self.panels.prune_previews();
         self.floating_focus.focus(window);
@@ -1139,6 +1198,9 @@ impl Hero {
         let Some(_) = self.panels.float.take() else {
             return;
         };
+        if matches!(self.panels.flash, Some((FlashTarget::Floating, _))) {
+            self.panels.flash = None;
+        }
         self.panels.float_drag = None;
         self.panels.prune_previews();
         if self.panels.open {
@@ -1150,7 +1212,8 @@ impl Hero {
     /// The floating preview window, when one is open.
     pub(super) fn floating_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let path = self.panels.float.clone()?;
-        let p = cx.theme().palette;
+        let theme = cx.theme();
+        let p = theme.palette;
         let name: SharedString = path
             .rsplit(['/', '\\'])
             .next()
@@ -1186,7 +1249,23 @@ impl Hero {
             .bg(p.alias_bg_layer_2)
             .border_1()
             .border_color(p.alias_border_l2)
-            .shadow_lg()
+            .shadow({
+                let mut shadows = Vec::new();
+                if let Some(opacity) = self.panels.flash_opacity(FlashTarget::Floating) {
+                    shadows.extend(
+                        flash_shadows(p.specific_sidebar_right_flash, opacity)
+                            .into_iter()
+                            .rev(),
+                    );
+                }
+                shadows.extend(
+                    theme
+                        .elevation_prominent(p.alias_border_l1)
+                        .into_iter()
+                        .rev(),
+                );
+                shadows
+            })
             .occlude()
             .overflow_hidden()
             .text_color(p.alias_label_primary)
@@ -1223,6 +1302,10 @@ impl Hero {
                                 let path = dock_path.clone();
                                 let _ = dock_hero.update(cx, |hero, cx| {
                                     hero.panels.float = None;
+                                    if matches!(hero.panels.flash, Some((FlashTarget::Floating, _)))
+                                    {
+                                        hero.panels.flash = None;
+                                    }
                                     hero.open_workspace_path(path, window, cx);
                                 });
                             })
@@ -1348,6 +1431,13 @@ impl Hero {
     ) -> Option<AnyElement> {
         crate::diagnostics::clear_file_targets();
         let now = js_sys::Date::now();
+        if let Some((_, start)) = self.panels.flash {
+            if now - start < FLASH_MS {
+                window.request_animation_frame();
+            } else {
+                self.panels.flash = None;
+            }
+        }
         if !cx.has_active_drag() {
             self.panels.tab_drop_hint = None;
         }
@@ -1591,6 +1681,16 @@ impl Hero {
             .border_color(p.alias_border_l3)
             .child(self.tab_strip(ix, count, window, cx))
             .child(body)
+            .children(
+                self.panels
+                    .flash_opacity(FlashTarget::Dock(ix))
+                    .map(|opacity| {
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .inset_shadow(flash_shadows(p.specific_sidebar_right_flash, opacity))
+                    }),
+            )
             .children(hint_opacity.map(|opacity| {
                 let accent = p.alias_brand_primary_new_colorprimary_new_color;
                 div()
@@ -2150,9 +2250,13 @@ impl Hero {
                             .on_click(cx.listener(move |hero, _, window, cx| match kind {
                                 EntryKind::Directory if expanded => hero.collapse_folder(ix, cx),
                                 EntryKind::Directory => hero.list_files(path.clone(), window, cx),
-                                EntryKind::File => {
-                                    hero.open_file_tab(path.clone(), name.clone(), window, cx)
-                                }
+                                EntryKind::File => hero.open_file_tab(
+                                    path.clone(),
+                                    name.clone(),
+                                    hero.panels.open,
+                                    window,
+                                    cx,
+                                ),
                                 EntryKind::Other => {}
                             }))
                             .child(glyph)

@@ -809,6 +809,41 @@ smoke: try {
     const preview = (await report()).changesPreviewCenter;
     assert.ok(preview, "the fetched diff must paint a preview");
     assert.ok(Math.abs(preview[0] - center[0]) <= 1, "the preview is centered on the card, not on the pointer's offset");
+    if (args["pane-flash"] === "true") {
+      const clip = { x: 1274, y: 100, width: 6, height: 24 };
+      const reveal = async () => {
+        await page.mouse.click(...(await report()).changesCardCenter);
+        await page.mouse.move(1100, 750);
+      };
+      await reveal();
+      await waitFor(() => {
+        const view = JSON.parse(window.dshGpui.report());
+        return view.cards.dockPanes === 1 && !view.dockSliding;
+      });
+      await settle();
+      const before = await page.screenshot({ clip });
+      const epoch = Date.now();
+      await page.clock.install({ time: epoch });
+      await page.clock.pauseAt(epoch + 1000);
+      try {
+        await reveal();
+        await page.clock.runFor(120);
+        const first = await page.screenshot({ clip });
+        assert.ok(!first.equals(before), "showing an already-visible tab must paint an inset glow");
+        await page.clock.runFor(280);
+        const later = await page.screenshot({ clip });
+        if (reducedMotion) assert.ok(later.equals(first), "reduced motion holds the full glow");
+        else assert.ok(!later.equals(first) && !later.equals(before), "the glow fades over time");
+        await reveal();
+        await page.clock.runFor(120);
+        assert.ok((await page.screenshot({ clip })).equals(first), "revealing again restarts the glow");
+        await page.clock.runFor(500);
+        assert.ok((await page.screenshot({ clip })).equals(before), "the glow clears after 600 ms");
+      } finally {
+        await page.clock.resume();
+      }
+      console.log(`Dock pane reveal glow restarts and clears (${reducedMotion ? "reduced motion" : "animated"})`);
+    }
     if (args["reopen-edited-file"] === "true") {
       await page.keyboard.press(`${primary}+Alt+n`);
       await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes === 0);
