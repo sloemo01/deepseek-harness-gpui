@@ -288,7 +288,12 @@ impl Hero {
     }
 
     /// The wide sidebar's panel launchers and the More launcher.
-    pub(super) fn panel_list(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn panel_list(
+        &self,
+        wide: bool,
+        enter_opacity: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         div()
             .flex()
             .flex_col()
@@ -297,12 +302,21 @@ impl Hero {
                 Panel::ALL
                     .into_iter()
                     .filter(|panel| self.pages.pinned(*panel))
-                    .map(|panel| self.panel_row(panel, wide, cx).into_any_element()),
+                    .map(|panel| {
+                        self.panel_row(panel, wide, enter_opacity, cx)
+                            .into_any_element()
+                    }),
             )
-            .child(self.more_launcher(wide, cx))
+            .child(self.more_launcher(wide, enter_opacity, cx))
     }
 
-    fn panel_row(&self, panel: Panel, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn panel_row(
+        &self,
+        panel: Panel,
+        wide: bool,
+        enter_opacity: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let p = cx.theme().palette;
         let active = self.pages.active == Some(panel);
         let group: SharedString = format!("panel-{}", panel.id()).into();
@@ -342,7 +356,9 @@ impl Hero {
                     .size(if wide { 16.0 } else { 18.0 })
                     .color(p.alias_label_primary),
             )
-            .when(wide, |row| row.child(truncated(panel.label(cx))))
+            .when(wide, |row| {
+                row.child(truncated(panel.label(cx)).opacity(enter_opacity))
+            })
             .when(wide && !panel.fixed(), |row| {
                 row.child(
                     div()

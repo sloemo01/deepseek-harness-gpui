@@ -138,7 +138,12 @@ fn surface(width: f32, cx: &App) -> gpui::Div {
 
 impl Hero {
     /// The panel list's More launcher row with its menu.
-    pub(super) fn more_launcher(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn more_launcher(
+        &self,
+        wide: bool,
+        enter_opacity: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let p = cx.theme().palette;
         let open = self.pages.nav_menu;
         div()
@@ -162,7 +167,9 @@ impl Hero {
                             .size(if wide { 16.0 } else { 18.0 })
                             .color(p.alias_label_primary),
                     )
-                    .when(wide, |row| row.child(truncated(Self::more_label(cx)))),
+                    .when(wide, |row| {
+                        row.child(truncated(Self::more_label(cx)).opacity(enter_opacity))
+                    }),
             )
             .when(open, |launcher| {
                 launcher.child(
