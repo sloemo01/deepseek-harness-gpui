@@ -106,6 +106,7 @@ struct WireDirectory {
 /// Composer trigger state owned by the hero.
 pub(super) struct Trigger {
     state: MenuState,
+    pub(super) menu_scroll: gpui::ScrollHandle,
     /// `+` opened the menu without a typed token; skills stay hidden.
     plus: bool,
     /// Draft text whose menu the user dismissed with Escape.
@@ -166,6 +167,7 @@ impl Trigger {
         ));
         Self {
             state: MENU_CLOSED,
+            menu_scroll: gpui::ScrollHandle::new(),
             plus: false,
             dismissed: None,
             catalog_session: None,
@@ -327,6 +329,7 @@ impl Hero {
         };
         let previous = self.trigger.state.hit.as_ref().map(|hit| hit.trigger);
         if !self.trigger.state.open || previous != Some(hit.trigger) {
+            self.trigger.menu_scroll = gpui::ScrollHandle::new();
             let sources: Vec<(String, bool)> = match hit.trigger {
                 TriggerChar::Slash if self.trigger.plus => vec![(COMMAND_SOURCE_NAME.into(), true)],
                 TriggerChar::Slash => vec![
@@ -1088,6 +1091,7 @@ pub(super) fn overlay(
     model: &TriggerMenuViewModel,
     copy: &TriggerMenuCopy,
     hero: gpui::WeakEntity<Hero>,
+    scroll: gpui::ScrollHandle,
 ) -> Option<AnyElement> {
     if !model.open {
         return None;
@@ -1115,7 +1119,7 @@ pub(super) fn overlay(
                 let bottom = bounds.origin.y - px(MENU_GAP);
                 let max_height =
                     anchored_max_height(f32::from(bottom), MENU_MAX_HEIGHT, MENU_TOP_MARGIN);
-                let mut menu = render_trigger_menu(&model, &copy, actions, max_height, cx)?;
+                let mut menu = render_trigger_menu(&model, &copy, actions, max_height, scroll, cx)?;
                 let size = menu.layout_as_root(
                     gpui::size(
                         gpui::AvailableSpace::Definite(bounds.size.width),

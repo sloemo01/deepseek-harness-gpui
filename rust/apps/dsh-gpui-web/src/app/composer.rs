@@ -372,6 +372,7 @@ impl Hero {
         }
         let (menu, menu_copy) = self.trigger_view(cx);
         crate::diagnostics::set_trigger_rows(
+        let menu_scroll = self.trigger.menu_scroll.clone();
             menu.groups.iter().map(|group| group.rows.len()).sum(),
         );
         let menu_owner = cx.weak_entity();
@@ -454,9 +455,12 @@ impl Hero {
                     &hero,
                     cx,
                 ),
-                InputBarSlot::Overlay => {
-                    super::trigger::overlay(&menu, &menu_copy, menu_owner.clone())
-                }
+                InputBarSlot::Overlay => super::trigger::overlay(
+                    &menu,
+                    &menu_copy,
+                    menu_owner.clone(),
+                    menu_scroll.clone(),
+                ),
                 _ => None,
             }
         }));
