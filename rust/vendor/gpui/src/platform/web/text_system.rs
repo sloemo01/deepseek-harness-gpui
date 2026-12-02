@@ -1,3 +1,4 @@
+use super::browser_glyphs::BrowserGlyphs;
 use crate::{
     Bounds, DevicePixels, Font, FontFeatures, FontId, FontMetrics, FontRun, FontStyle, FontWeight,
     GlyphId, LineLayout, Pixels, PlatformTextSystem, RenderGlyphParams, SUBPIXEL_VARIANTS_X,
@@ -8,6 +9,7 @@ use collections::HashMap;
 use parking_lot::RwLock;
 use smallvec::SmallVec;
 use std::{borrow::Cow, sync::Arc};
+use unicode_segmentation::UnicodeSegmentation as _;
 
 /// Family used for `.SystemUIFont` and for families no registered font provides.
 /// Browsers expose no system font files, so the embedding application must
@@ -20,30 +22,50 @@ pub(crate) const DEFAULT_FAMILY: &str = "Inter";
 ///
 /// Fonts come only from [`PlatformTextSystem::add_fonts`]. Registered bytes
 /// are held for the life of the page (gpui never unregisters fonts), so faces
-/// borrow them as `'static` and are parsed once per [`FontId`].
+/// borrow them as `'static` and are parsed once per [`FontId`]. Text they do not
+/// cover is drawn by the browser and carries [`BROWSER_FONT`].
 pub(crate) struct WebTextSystem(RwLock<WebTextSystemState>);
+
+/// Stands for whichever system font the browser picks for a cluster.
+const BROWSER_FONT: FontId = FontId(usize::MAX);
 
 struct LoadedFace {
     face: rustybuzz::Face<'static>,
-    db_id: fontdb::ID,
     features: SmallVec<[rustybuzz::Feature; 4]>,
+    /// Horizontal shear for a slanted style no registered face provides.
+    shear: f32,
+    /// Requested weight and slant, which browser-drawn clusters repeat.
+    weight: u16,
+    slanted: bool,
+    /// Glyph size relative to the run, from [`RUN_SCALE_FEATURE`].
+    size_ratio: f32,
 }
+
+impl LoadedFace {
+    /// Font units to pixels for a run of `font_size`.
+    fn scale(&self, font_size: f32) -> f32 {
+        font_size * self.size_ratio / self.face.units_per_em() as f32
+    }
+}
+
+/// Shear of a synthesized oblique, the 14-degree slant browsers use.
+const OBLIQUE_SHEAR: f32 = 0.25;
+
+/// Private feature tag whose value is a run's glyph size in thousandths of the
+/// line's font size. Layout takes one size per line; CSS inline boxes do not.
+const RUN_SCALE_FEATURE: &str = "DSsz";
 
 struct WebTextSystemState {
     db: fontdb::Database,
     faces: Vec<LoadedFace>,
-    face_by_key: HashMap<(fontdb::ID, FontFeatures), FontId>,
+    face_by_key: HashMap<(fontdb::ID, FontFeatures, u16, bool), FontId>,
     font_ids: HashMap<Font, FontId>,
     default_family: SharedString,
     path_builder: Option<tiny_skia::PathBuilder>,
     shape_buffer: Option<rustybuzz::UnicodeBuffer>,
     coverage_scratch: Vec<u8>,
-    /// Fallback face per (character, primary face); cleared when it reaches
-    /// [`FALLBACK_CACHE_LIMIT`] entries.
-    fallback_cache: HashMap<(char, FontId), Option<FontId>>,
+    browser_glyphs: BrowserGlyphs,
 }
-
-const FALLBACK_CACHE_LIMIT: usize = 4096;
 
 impl WebTextSystem {
     pub(crate) fn new() -> Self {
@@ -56,7 +78,7 @@ impl WebTextSystem {
             path_builder: Some(tiny_skia::PathBuilder::new()),
             shape_buffer: Some(rustybuzz::UnicodeBuffer::new()),
             coverage_scratch: Vec::new(),
-            fallback_cache: HashMap::default(),
+            browser_glyphs: BrowserGlyphs::default(),
         }))
     }
 
@@ -88,13 +110,28 @@ fn fontdb_style(style: FontStyle) -> fontdb::Style {
     }
 }
 
+fn subpixel_shift(params: &RenderGlyphParams) -> (f32, f32) {
+    (
+        params.subpixel_variant.x as f32 / SUBPIXEL_VARIANTS_X as f32,
+        params.subpixel_variant.y as f32 / SUBPIXEL_VARIANTS_Y as f32,
+    )
+}
+
+fn size_ratio(features: &FontFeatures) -> f32 {
+    features
+        .tag_value_list()
+        .iter()
+        .find(|(tag, _)| tag == RUN_SCALE_FEATURE)
+        .map_or(1.0, |(_, thousandths)| *thousandths as f32 / 1000.0)
+}
+
 fn features_for(features: &FontFeatures) -> SmallVec<[rustybuzz::Feature; 4]> {
     features
         .tag_value_list()
         .iter()
         .filter_map(|(tag, value)| {
             let bytes = tag.as_bytes();
-            (bytes.len() == 4).then(|| {
+            (bytes.len() == 4 && tag != RUN_SCALE_FEATURE).then(|| {
                 rustybuzz::Feature::new(
                     ttf_parser::Tag::from_bytes(&[bytes[0], bytes[1], bytes[2], bytes[3]]),
                     *value,
@@ -110,8 +147,19 @@ impl WebTextSystemState {
         &self.faces[font_id.0].face
     }
 
-    fn load_face(&mut self, db_id: fontdb::ID, features: &FontFeatures) -> Result<FontId> {
-        let key = (db_id, features.clone());
+    fn load_face(
+        &mut self,
+        db_id: fontdb::ID,
+        features: &FontFeatures,
+        weight: u16,
+        slanted: bool,
+    ) -> Result<FontId> {
+        let synthesize = slanted
+            && self
+                .db
+                .face(db_id)
+                .is_some_and(|info| info.style == fontdb::Style::Normal);
+        let key = (db_id, features.clone(), weight, slanted);
         if let Some(font_id) = self.face_by_key.get(&key) {
             return Ok(*font_id);
         }
@@ -129,8 +177,11 @@ impl WebTextSystemState {
         let font_id = FontId(self.faces.len());
         self.faces.push(LoadedFace {
             face,
-            db_id,
             features: features_for(features),
+            weight,
+            slanted,
+            shear: if synthesize { OBLIQUE_SHEAR } else { 0.0 },
+            size_ratio: size_ratio(features),
         });
         self.face_by_key.insert(key, font_id);
         Ok(font_id)
@@ -168,40 +219,68 @@ impl WebTextSystemState {
                     font.family, self.default_family
                 )
             })?;
-        let font_id = self.load_face(db_id, &font.features)?;
+        let font_id = self.load_face(
+            db_id,
+            &font.features,
+            fontdb_weight(font.weight).0,
+            font.style != FontStyle::Normal,
+        )?;
         self.font_ids.insert(font.clone(), font_id);
         Ok(font_id)
     }
 
-    /// Finds a registered face, other than `exclude`, that maps `ch`.
-    fn fallback_for(&mut self, ch: char, exclude: FontId) -> Option<FontId> {
-        if let Some(cached) = self.fallback_cache.get(&(ch, exclude)) {
-            return *cached;
-        }
-        let found = self.find_fallback(ch, exclude);
-        if self.fallback_cache.len() >= FALLBACK_CACHE_LIMIT {
-            self.fallback_cache.clear();
-        }
-        self.fallback_cache.insert((ch, exclude), found);
-        found
+    /// Whether `font_id` draws a whole grapheme cluster.
+    fn covers(&self, font_id: FontId, cluster: &str) -> bool {
+        let face = self.face(font_id);
+        let mut chars = cluster.chars();
+        let Some(base) = chars.next() else {
+            return true;
+        };
+        // Shaping composes Latin marks, and an emoji selector asks for color.
+        (base.is_control() || face.glyph_index(base).is_some())
+            && chars.all(|ch| {
+                ch.is_control()
+                    || matches!(ch, '\u{300}'..='\u{36f}' | '\u{fe0e}')
+                    || (ch != '\u{fe0f}' && face.glyph_index(ch).is_some())
+            })
     }
 
-    fn find_fallback(&mut self, ch: char, exclude: FontId) -> Option<FontId> {
-        let excluded_db_id = self.faces[exclude.0].db_id;
-        let candidate = self.db.faces().find_map(|info| {
-            (info.id != excluded_db_id
-                && self
-                    .db
-                    .with_face_data(info.id, |data, index| {
-                        ttf_parser::Face::parse(data, index)
-                            .ok()
-                            .and_then(|face| face.glyph_index(ch))
-                            .is_some()
-                    })
-                    .unwrap_or(false))
-            .then_some(info.id)
-        })?;
-        self.load_face(candidate, &FontFeatures::default()).ok()
+    /// Appends browser-drawn glyphs for text `font_id` does not cover.
+    fn push_browser_glyphs(
+        &mut self,
+        text: &str,
+        text_offset: usize,
+        font_id: FontId,
+        font_size: Pixels,
+        origin_x: f32,
+        glyphs: &mut Vec<ShapedGlyph>,
+    ) -> f32 {
+        let LoadedFace {
+            weight,
+            slanted,
+            size_ratio,
+            ..
+        } = self.faces[font_id.0];
+        let mut x = origin_x;
+        for (index, cluster) in text.grapheme_indices(true) {
+            let Some(id) = self
+                .browser_glyphs
+                .intern(cluster, weight, slanted, size_ratio)
+            else {
+                continue;
+            };
+            let Some(glyph) = self.browser_glyphs.get(id) else {
+                continue;
+            };
+            glyphs.push(ShapedGlyph {
+                id: GlyphId(id),
+                position: point(px(x), px(0.0)),
+                index: text_offset + index,
+                is_emoji: glyph.is_emoji,
+            });
+            x += glyph.advance * font_size.0;
+        }
+        x - origin_x
     }
 
     fn shape_into(
@@ -215,7 +294,7 @@ impl WebTextSystemState {
     ) -> f32 {
         let loaded = &self.faces[font_id.0];
         let face = &loaded.face;
-        let scale = font_size.0 / face.units_per_em() as f32;
+        let scale = loaded.scale(font_size.0);
         let mut buffer = self.shape_buffer.take().unwrap_or_default();
         buffer.push_str(text);
         buffer.guess_segment_properties();
@@ -247,51 +326,45 @@ impl WebTextSystemState {
         for run in runs {
             let end = (offset + run.len).min(text.len());
             let run_text = &text[offset..end];
-            // Split the run into spans of characters the run font maps and
-            // spans that need a fallback face.
-            let mut span_start = 0;
-            let mut span_font = None;
-            for (index, ch) in run_text
-                .char_indices()
-                .chain(std::iter::once((run_text.len(), '\0')))
-            {
-                let at_end = index == run_text.len();
-                let font = if at_end {
-                    None
-                } else if ch.is_control() || self.face(run.font_id).glyph_index(ch).is_some() {
-                    Some(run.font_id)
-                } else {
-                    Some(self.fallback_for(ch, run.font_id).unwrap_or(run.font_id))
-                };
-                if font != span_font || at_end {
-                    if let Some(font_id) = span_font
-                        && index > span_start
-                    {
-                        scratch.clear();
-                        x += self.shape_into(
-                            &run_text[span_start..index],
-                            offset + span_start,
-                            font_id,
-                            font_size,
-                            x,
-                            &mut scratch,
-                        );
-                        let face = self.face(font_id);
-                        let scale = font_size.0 / face.units_per_em() as f32;
-                        ascent = ascent.max(face.ascender() as f32 * scale);
-                        descent = descent.max(-(face.descender() as f32) * scale);
-                        match shaped_runs.last_mut() {
-                            Some(last) if last.font_id == font_id => {
-                                last.glyphs.extend(scratch.drain(..))
-                            }
-                            _ => shaped_runs.push(ShapedRun {
-                                font_id,
-                                glyphs: std::mem::take(&mut scratch),
-                            }),
-                        }
+            let face = self.face(run.font_id);
+            let scale = self.faces[run.font_id.0].scale(font_size.0);
+            ascent = ascent.max(face.ascender() as f32 * scale);
+            descent = descent.max(-(face.descender() as f32) * scale);
+            // Split the run into spans the run's face covers and spans the
+            // browser draws.
+            let mut spans: SmallVec<[(std::ops::Range<usize>, bool); 4]> = SmallVec::new();
+            if run_text.is_ascii() {
+                spans.push((0..run_text.len(), true));
+            } else {
+                for (index, cluster) in run_text.grapheme_indices(true) {
+                    let covered = self.covers(run.font_id, cluster);
+                    let end = index + cluster.len();
+                    match spans.last_mut() {
+                        Some((span, last)) if *last == covered => span.end = end,
+                        _ => spans.push((index..end, covered)),
                     }
-                    span_start = index;
-                    span_font = font;
+                }
+            }
+            for (span, covered) in spans {
+                let span_offset = offset + span.start;
+                let span_text = &run_text[span];
+                let font_id = if covered {
+                    x += self.shape_into(
+                        span_text, span_offset, run.font_id, font_size, x, &mut scratch,
+                    );
+                    run.font_id
+                } else {
+                    x += self.push_browser_glyphs(
+                        span_text, span_offset, run.font_id, font_size, x, &mut scratch,
+                    );
+                    BROWSER_FONT
+                };
+                match shaped_runs.last_mut() {
+                    Some(last) if last.font_id == font_id => last.glyphs.append(&mut scratch),
+                    _ => shaped_runs.push(ShapedRun {
+                        font_id,
+                        glyphs: std::mem::take(&mut scratch),
+                    }),
                 }
             }
             offset = end;
@@ -307,16 +380,30 @@ impl WebTextSystemState {
     }
 
     fn raster_bounds(&self, params: &RenderGlyphParams) -> Result<Bounds<DevicePixels>> {
+        if params.font_id == BROWSER_FONT {
+            let glyph = self
+                .browser_glyphs
+                .get(params.glyph_id.0)
+                .context("unknown browser glyph")?;
+            let raster = glyph.raster_box(
+                params.font_size.0 * params.scale_factor,
+                subpixel_shift(params),
+            );
+            return Ok(Bounds {
+                origin: point(DevicePixels(raster.left), DevicePixels(raster.top)),
+                size: size(DevicePixels(raster.width), DevicePixels(raster.height)),
+            });
+        }
         let face = self.face(params.font_id);
         let Some(rect) = face.glyph_bounding_box(ttf_parser::GlyphId(params.glyph_id.0 as u16))
         else {
             return Ok(Bounds::default());
         };
-        let scale = params.font_size.0 * params.scale_factor / face.units_per_em() as f32;
-        let shift_x = params.subpixel_variant.x as f32 / SUBPIXEL_VARIANTS_X as f32;
-        let shift_y = params.subpixel_variant.y as f32 / SUBPIXEL_VARIANTS_Y as f32;
-        let left = (rect.x_min as f32 * scale + shift_x).floor() as i32;
-        let right = (rect.x_max as f32 * scale + shift_x).ceil() as i32;
+        let shear = self.faces[params.font_id.0].shear;
+        let scale = self.faces[params.font_id.0].scale(params.font_size.0 * params.scale_factor);
+        let (shift_x, shift_y) = subpixel_shift(params);
+        let left = ((rect.x_min as f32 + rect.y_min as f32 * shear) * scale + shift_x).floor() as i32;
+        let right = ((rect.x_max as f32 + rect.y_max as f32 * shear) * scale + shift_x).ceil() as i32;
         let top = (-(rect.y_max as f32) * scale + shift_y).floor() as i32;
         let bottom = (-(rect.y_min as f32) * scale + shift_y).ceil() as i32;
         Ok(Bounds {
@@ -342,10 +429,20 @@ impl WebTextSystemState {
         if width > limit || height > limit {
             anyhow::bail!("glyph bounds exceed the atlas tile size: {width}×{height}");
         }
+        if params.font_id == BROWSER_FONT {
+            let glyph = self
+                .browser_glyphs
+                .get(params.glyph_id.0)
+                .context("unknown browser glyph")?;
+            let device_size = params.font_size.0 * params.scale_factor;
+            let shift = subpixel_shift(params);
+            let raster = glyph.raster_box(device_size, shift);
+            return Ok((bounds.size, glyph.rasterize(device_size, shift, &raster)?));
+        }
         let face = &self.faces[params.font_id.0].face;
-        let scale = params.font_size.0 * params.scale_factor / face.units_per_em() as f32;
-        let shift_x = params.subpixel_variant.x as f32 / SUBPIXEL_VARIANTS_X as f32;
-        let shift_y = params.subpixel_variant.y as f32 / SUBPIXEL_VARIANTS_Y as f32;
+        let shear = self.faces[params.font_id.0].shear;
+        let scale = self.faces[params.font_id.0].scale(params.font_size.0 * params.scale_factor);
+        let (shift_x, shift_y) = subpixel_shift(params);
 
         let mut builder = OutlineBuilder(self.path_builder.take().unwrap_or_default());
         let outline = face.outline_glyph(ttf_parser::GlyphId(params.glyph_id.0 as u16), &mut builder);
@@ -365,7 +462,7 @@ impl WebTextSystemState {
             let transform = tiny_skia::Transform::from_row(
                 scale,
                 0.0,
-                0.0,
+                scale * shear,
                 -scale,
                 shift_x - bounds.origin.x.0 as f32,
                 shift_y - bounds.origin.y.0 as f32,
@@ -416,7 +513,6 @@ impl PlatformTextSystem for WebTextSystem {
         }
         // Newly registered faces can change which face a family resolves to.
         state.font_ids.clear();
-        state.fallback_cache.clear();
         Ok(())
     }
 
@@ -437,6 +533,23 @@ impl PlatformTextSystem for WebTextSystem {
     }
 
     fn font_metrics(&self, font_id: FontId) -> FontMetrics {
+        if font_id == BROWSER_FONT {
+            // Wide enough that painting never culls a fallback glyph.
+            return FontMetrics {
+                units_per_em: 1000,
+                ascent: 1000.0,
+                descent: -300.0,
+                line_gap: 0.0,
+                underline_position: -100.0,
+                underline_thickness: 50.0,
+                cap_height: 700.0,
+                x_height: 500.0,
+                bounding_box: Bounds {
+                    origin: point(-500.0, -500.0),
+                    size: size(2500.0, 2000.0),
+                },
+            };
+        }
         let state = self.0.read();
         let face = state.face(font_id);
         let bbox = face.global_bounding_box();

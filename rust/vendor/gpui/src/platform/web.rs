@@ -8,6 +8,7 @@
 //! tiny-skia. Design and memory budget: `rust/vendor/GPUI-WASM-PLAN.md`.
 
 mod atlas;
+mod browser_glyphs;
 mod dispatcher;
 mod display;
 mod events;
