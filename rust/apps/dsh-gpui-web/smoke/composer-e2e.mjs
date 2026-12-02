@@ -100,8 +100,8 @@ async function stop(child) {
   });
 }
 
-function toastPixels(page, screenshot) {
-  return page.evaluate(async (png) => {
+function toastPixels(page, screenshot, tone = "success") {
+  return page.evaluate(async ({ png, tone }) => {
     const bytes = Uint8Array.from(atob(png), (byte) => byte.charCodeAt(0));
     const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
     try {
@@ -110,14 +110,17 @@ function toastPixels(page, screenshot) {
       const { data } = context.getImageData(0, 0, image.width / 2, image.height);
       let count = 0;
       for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 1] > data[i] + 40 && data[i + 1] > data[i + 2] + 40) count++;
+        const red = data[i], green = data[i + 1], blue = data[i + 2];
+        if (tone === "warning"
+          ? red > green + 35 && green > blue + 30
+          : green > red + 40 && green > blue + 40) count++;
       }
       const fill = Array.from(context.getImageData(image.width / 2, 6, 1, 1).data.slice(0, 3));
       return { iconPixels: count, fill };
     } finally {
       image.close();
     }
-  }, screenshot.toString("base64"));
+  }, { png: screenshot.toString("base64"), tone });
 }
 
 smoke: try {
@@ -1208,6 +1211,64 @@ smoke: try {
     assert.ok((await searched.json()).result.ok);
     await page.keyboard.press("Escape");
     await settle();
+    if (args["session-toast"] === "true") {
+      const rowY = REOPENED_ROW_Y + shift;
+      const copyId = async () => {
+        await page.mouse.move(FIRST_SESSION.x, rowY);
+        await settle();
+        await page.mouse.click(ROW_PIN.x - 56, rowY);
+        await page.waitForTimeout(80);
+        await page.mouse.click(ROW_PIN.x - 25, rowY + 178);
+      };
+      const assertToast = async (label, tone) => {
+        const deadline = Date.now() + 2000;
+        let iconPixels;
+        do {
+          const screenshot = await page.screenshot({ clip: { x: 350, y: 40, width: 580, height: 46 } });
+          ({ iconPixels } = await toastPixels(page, screenshot, tone));
+        } while (iconPixels < 20 && Date.now() < deadline);
+        await shot(label);
+        assert.ok(iconPixels >= 20, `${label} paints its leading ${tone} icon (${iconPixels} pixels)`);
+        console.log(`${label} paints its leading ${tone} icon (${iconPixels} pixels)`);
+      };
+      await page.evaluate(() => navigator.clipboard.writeText(""));
+      await copyId();
+      await waitFor(async id => (await navigator.clipboard.readText()) === id, sessionId);
+      await assertToast("session-id-copied", "success");
+
+      const denied = await page.evaluateHandle(() => {
+        const { writeText } = navigator.clipboard;
+        const { execCommand } = document;
+        const state = {
+          attempts: 0,
+          restore() {
+            navigator.clipboard.writeText = writeText;
+            document.execCommand = execCommand;
+          },
+        };
+        navigator.clipboard.writeText = () => Promise.reject(new DOMException("Denied", "NotAllowedError"));
+        document.execCommand = command => {
+          if (command !== "copy") return execCommand.call(document, command);
+          state.attempts++;
+          return false;
+        };
+        return state;
+      });
+      try {
+        await copyId();
+        await waitFor(state => state.attempts === 1, denied, 3_000);
+        await assertToast("session-id-copy-denied", "warning");
+      } finally {
+        await denied.evaluate(state => state.restore());
+        await denied.dispose();
+      }
+      await page.mouse.move(FIRST_SESSION.x, rowY);
+      await settle();
+      const archive = page.waitForResponse(r => new URL(r.url()).pathname === "/api/workspace/archiveSession");
+      await page.mouse.click(ROW_PIN.x - 28, rowY);
+      assert.ok((await (await archive).json()).result.ok);
+      await assertToast("session-archived", "success");
+    }
   }
   let filesSample;
   let previewSample;

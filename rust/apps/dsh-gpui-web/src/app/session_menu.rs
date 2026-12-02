@@ -10,16 +10,69 @@
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::{ActiveTheme, Locale, Localize, icon, locale::ns};
 use gpui::{
-    AnyElement, ClipboardItem, Context, Entity, Focusable, FontWeight, KeyDownEvent, MouseButton,
-    SharedString, Subscription, Window, div, prelude::*, px, rgba,
+    AnyElement, Context, Entity, Focusable, FontWeight, KeyDownEvent, MouseButton, SharedString,
+    Subscription, Window, div, prelude::*, px, rgba,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use wasm_bindgen::JsCast;
+use wasm_bindgen_futures::JsFuture;
 
 use super::sessions::ReadState;
 
 use super::Hero;
 use crate::transport;
+
+async fn copy_session_id(session: &str) -> bool {
+    let Some(window) = web_sys::window() else {
+        return false;
+    };
+    let navigator = window.navigator();
+    if let Some(clipboard) = js_sys::Reflect::get(navigator.as_ref(), &"clipboard".into())
+        .ok()
+        .and_then(|value| value.dyn_into::<web_sys::Clipboard>().ok())
+        && JsFuture::from(clipboard.write_text(session)).await.is_ok()
+    {
+        return true;
+    }
+
+    let Some(document) = window.document() else {
+        return false;
+    };
+    let Some(body) = document.body() else {
+        return false;
+    };
+    let Some(textarea) = document
+        .create_element("textarea")
+        .ok()
+        .and_then(|element| element.dyn_into::<web_sys::HtmlTextAreaElement>().ok())
+    else {
+        return false;
+    };
+    textarea.set_value(session);
+    textarea.set_read_only(true);
+    let style = textarea.style();
+    let _ = style.set_property("position", "fixed");
+    let _ = style.set_property("left", "-9999px");
+    let focused = document
+        .active_element()
+        .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok());
+    if body.append_child(&textarea).is_err() {
+        return false;
+    }
+    textarea.select();
+    let copied = js_sys::Reflect::get(document.as_ref(), &"execCommand".into())
+        .ok()
+        .and_then(|value| value.dyn_into::<js_sys::Function>().ok())
+        .and_then(|exec| exec.call1(document.as_ref(), &"copy".into()).ok())
+        .and_then(|result| result.as_bool())
+        .unwrap_or(false);
+    textarea.remove();
+    if let Some(focused) = focused {
+        let _ = focused.focus();
+    }
+    copied
+}
 
 /// `workspace` `menu.unarchiveSession`, copied from the oracle dictionary
 /// because the shared client catalog predates the key.
@@ -525,7 +578,20 @@ impl Hero {
             MenuAction::Rename => self.open_rename(session, window, cx),
             MenuAction::MarkUnread(unread) => self.mark_unread(session, unread, window, cx),
             MenuAction::Fork => self.fork_session_id(session, None, window, cx),
-            MenuAction::CopyId => cx.write_to_clipboard(ClipboardItem::new_string(session)),
+            MenuAction::CopyId => cx
+                .spawn_in(window, async move |owner, cx| {
+                    let copied = copy_session_id(&session).await;
+                    let _ = owner.update_in(cx, |hero, window, cx| {
+                        if copied {
+                            let label = cx.t(ns::WORKSPACE, "toast.sessionIdCopied");
+                            hero.show_success_toast(label, window, cx);
+                        } else {
+                            let label = cx.t(ns::WORKSPACE, "toast.sessionIdCopyFailed");
+                            hero.show_warning_toast(label, window, cx);
+                        }
+                    });
+                })
+                .detach(),
             MenuAction::Archive => {
                 if self.sessions.archived.contains(&session) {
                     self.unarchive_session(session, window, cx);
