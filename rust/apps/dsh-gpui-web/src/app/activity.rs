@@ -13,7 +13,8 @@ use dsh_client_ui_core::conversation::{ConversationAssembler, ConversationNode, 
 use gpui::SharedString;
 use serde_json::Value;
 
-/// Retained turns; older turns lose their step rows, not their transcript.
+/// Retained turns; older turns lose their step rows, not their transcript or
+/// their start sequence, which numbers their rows.
 const MAX_TURNS: usize = 64;
 /// Retained steps per turn.
 const MAX_STEPS: usize = 64;
@@ -908,7 +909,6 @@ impl Activity {
                     if let Some((&oldest, _)) = self.turns.iter().next() {
                         self.turns.remove(&oldest);
                         self.started_at.remove(&oldest);
-                        self.turn_by_start_seq.retain(|_, turn| *turn != oldest);
                         self.triggers.remove(&oldest);
                         self.outcomes.remove(&oldest);
                         self.humans.remove(&oldest);
