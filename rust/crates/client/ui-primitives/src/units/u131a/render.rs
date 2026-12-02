@@ -774,7 +774,9 @@ pub fn modal(
     let p = cx.theme().palette;
     let close = on_close.clone();
     let key_close = on_close.clone();
+    // Occluding keeps a click on the panel from also landing on the mask and closing it.
     let mut dialog = div()
+        .occlude()
         .flex()
         .flex_col()
         .w(px(props.width.unwrap_or(380.0)))
@@ -891,6 +893,7 @@ pub fn modal(
         .child(
             div()
                 .id("modal-mask")
+                .occlude()
                 .absolute()
                 .inset_0()
                 .bg(p.alias_bg_mask_1)
