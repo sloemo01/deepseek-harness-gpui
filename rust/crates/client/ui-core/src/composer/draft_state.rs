@@ -113,6 +113,25 @@ impl Draft {
         }
     }
 
+    /// The word, run of spaces or punctuation mark at `offset`. At the end of
+    /// a line it is the one before.
+    pub fn word_at(&self, offset: usize) -> Range<usize> {
+        let line = self.line_at(offset);
+        self.text()[line.clone()]
+            .split_word_bound_indices()
+            .map(|(i, word)| line.start + i..line.start + i + word.len())
+            .take_while(|word| word.start <= offset)
+            .last()
+            .unwrap_or(line)
+    }
+
+    /// The text between the line breaks around `offset`.
+    pub fn line_at(&self, offset: usize) -> Range<usize> {
+        let text = self.text();
+        let start = text[..offset].rfind('\n').map_or(0, |i| i + 1);
+        start..text[offset..].find('\n').map_or(text.len(), |i| offset + i)
+    }
+
     pub fn select_all(&mut self) {
         self.finish_composition();
         self.current.anchor = 0;
@@ -373,6 +392,23 @@ mod tests {
         assert!(draft.redo());
         draft.move_caret(Motion::WordLeft, false);
         assert_eq!(draft.caret(), "one a\n".len());
+    }
+
+    #[test]
+    fn words_and_lines_around_an_offset() {
+        let draft = Draft::new("hello big  world, foo-bar\n\nend");
+        let word = |offset| &draft.text()[draft.word_at(offset)];
+        assert_eq!(word(1), "hello");
+        assert_eq!(word(9), "  ");
+        assert_eq!(word(16), ",");
+        assert_eq!(word(18), "foo");
+        assert_eq!(word(21), "-");
+        assert_eq!(word(25), "bar");
+        assert_eq!(word(26), "");
+        assert_eq!(word(30), "end");
+        assert_eq!(draft.line_at(3), 0..25);
+        assert_eq!(draft.line_at(26), 26..26);
+        assert_eq!(draft.line_at(30), 27..30);
     }
 
     #[test]

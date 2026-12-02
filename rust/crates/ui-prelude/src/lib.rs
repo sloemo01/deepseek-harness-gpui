@@ -15,6 +15,7 @@ pub mod generated {
 }
 
 pub mod assets;
+pub mod caret;
 pub mod components;
 pub mod composer;
 pub mod hint;

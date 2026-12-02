@@ -5,6 +5,7 @@
 
 use std::ops::Range;
 
+use dsh_ui_prelude::caret::{Caret, paint_caret, selection_color};
 use dsh_ui_prelude::composer::{Draft, Motion};
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
@@ -43,6 +44,7 @@ pub struct TextInput {
     pub layout: Option<InputLayout>,
     pub selecting: bool,
     pub offset: Pixels,
+    caret: Caret,
     _focus_events: [gpui::Subscription; 2],
 }
 
@@ -68,6 +70,7 @@ impl TextInput {
             layout: None,
             selecting: false,
             offset: px(0.),
+            caret: Caret::default(),
             _focus_events: events,
         }
     }
@@ -355,7 +358,7 @@ impl Element for TextInputElement {
         if focused {
             window.handle_input(&focus, ElementInputHandler::new(bounds, self.0.clone()), cx);
         }
-        let palette = cx.theme().palette;
+        let highlight = selection_color(cx.theme());
         let color = window.text_style().color;
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
             if focused && !selection.is_empty() {
@@ -366,21 +369,20 @@ impl Element for TextInputElement {
                         point(a.min(b), bounds.top()),
                         size((b - a).abs(), bounds.size.height),
                     ),
-                    palette.alias_bg_document_selection,
+                    highlight,
                 ));
             }
             let _ = layout
                 .line
                 .paint(layout.origin, bounds.size.height, window, cx);
-            if focused && selection.is_empty() {
+            let active = focused && selection.is_empty() && window.is_window_active();
+            let shown = self.0.update(cx, |input, cx| {
+                let at = (input.draft.caret(), input.draft.text().len());
+                input.caret.blink(active, at, |input| &mut input.caret, cx)
+            });
+            if shown {
                 let x = layout.x(selection.start);
-                window.paint_quad(fill(
-                    Bounds::new(
-                        point(x, bounds.top() + px(2.)),
-                        size(px(1.), bounds.size.height - px(4.)),
-                    ),
-                    color,
-                ));
+                paint_caret(point(x, bounds.top()), bounds.size.height, color, window);
             }
         });
         self.0.update(cx, |input, _| {

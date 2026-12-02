@@ -603,7 +603,10 @@ impl InputBar {
             });
         let applied_draft_rev = props.facts.draft_rev;
         let editor_scroll = ScrollHandle::new();
-        editor.update(cx, |editor, _| editor.follow_caret(editor_scroll.clone()));
+        editor.update(cx, |editor, _| {
+            editor.use_accent_caret();
+            editor.follow_caret(editor_scroll.clone());
+        });
         let owner = cx.weak_entity();
         let menu_keys = cx.intercept_keystrokes(move |event, window, cx| {
             let keystroke = &event.keystroke;
@@ -922,7 +925,18 @@ impl Render for InputBar {
                     }
                 }));
         } else {
-            input = input.child(self.editor.clone());
+            input = input
+                .cursor_text()
+                .on_mouse_down(
+                    dsh_ui_prelude::gpui::MouseButton::Left,
+                    cx.listener(|this, event, window, cx| {
+                        if derive_input_bar(&this.props.facts).editable {
+                            this.editor
+                                .update(cx, |editor, cx| editor.mouse_down(event, window, cx));
+                        }
+                    }),
+                )
+                .child(self.editor.clone());
         }
 
         let mut grow = div().relative().w_full().child(input);

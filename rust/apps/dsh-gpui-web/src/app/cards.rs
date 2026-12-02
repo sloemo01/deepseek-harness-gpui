@@ -205,6 +205,7 @@ impl Hero {
         let event_id = invocation.event_id;
         let input = cx.new(|cx| {
             let mut input = ComposerInput::new(Draft::new(""), cx.t(NS, "custom.placeholder"), cx);
+            input.use_accent_caret();
             input.set_can_submit(|draft| !draft.text().trim().is_empty());
             input
         });
