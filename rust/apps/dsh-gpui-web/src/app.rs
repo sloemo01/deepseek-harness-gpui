@@ -72,6 +72,7 @@ mod shell;
 mod shell_keys;
 mod shortcuts_web;
 mod sidebar_view;
+mod steps;
 mod subagents;
 mod terminal;
 mod toast;
