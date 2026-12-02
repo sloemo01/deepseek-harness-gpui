@@ -729,6 +729,9 @@ impl Hero {
         let mut request = json!({});
         if let Some(workspace) = &self.selected_workspace {
             request["workspaceId"] = json!(workspace);
+            if let Some(blank) = self.reusable_blank(&self.presets.current) {
+                request["sessionId"] = json!(blank);
+            }
         }
         if !self.presets.current.is_empty() {
             request["agentPreset"] = json!(self.presets.current);

@@ -53,8 +53,10 @@ struct ProjectionHints {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct ProjectionValues {
     title: Option<SharedString>,
+    agent_preset: Option<String>,
 }
 
 impl SessionSummary {
@@ -63,6 +65,12 @@ impl SessionSummary {
             .as_ref()
             .and_then(|hints| hints.values.title.as_ref())
             .filter(|title| !title.is_empty())
+    }
+
+    fn agent_preset(&self) -> Option<&str> {
+        self.projections
+            .as_ref()
+            .and_then(|hints| hints.values.agent_preset.as_deref())
     }
 }
 
@@ -256,8 +264,12 @@ impl Hero {
             .iter_mut()
             .find(|row| row.session_id.as_ref() == id)
         {
+            let agent_preset = row.agent_preset().map(str::to_owned);
             row.projections = Some(ProjectionHints {
-                values: ProjectionValues { title: Some(title) },
+                values: ProjectionValues {
+                    title: Some(title),
+                    agent_preset,
+                },
             });
             self.publish_sessions(window, cx);
         }
@@ -307,6 +319,27 @@ impl Hero {
             .items
             .sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
         self.publish_sessions(window, cx);
+    }
+
+    /// An unused session in the selected workspace that a new one can reuse,
+    /// skipping those listing a different `preset`.
+    pub(super) fn reusable_blank(&self, preset: &str) -> Option<&str> {
+        let selected = self.selected_workspace.as_deref()?;
+        let workspace = self
+            .workspaces
+            .iter()
+            .find(|workspace| workspace.workspace_id == selected)?;
+        self.sessions
+            .items
+            .iter()
+            .find(|row| {
+                row.blank
+                    && row.cwd.as_deref() == Some(workspace.path.as_str())
+                    && !self.sessions.archived.contains(row.session_id.as_ref())
+                    && (preset.is_empty()
+                        || row.agent_preset().is_none_or(|listed| listed == preset))
+            })
+            .map(|row| row.session_id.as_ref())
     }
 
     /// Running wins; then an unread completion, failed when it errored. The
@@ -453,14 +486,27 @@ impl Hero {
         let view = self.sessions.view;
         let archived =
             |row: &SessionSummary| self.sessions.archived.contains(row.session_id.as_ref());
-        let visible = |row: &&SessionSummary| match view.archived_filter {
-            ArchiveFilter::Hide => !archived(row),
-            ArchiveFilter::All => true,
-            ArchiveFilter::Only => archived(row),
+        let current_blank = |row: &SessionSummary| {
+            row.blank && self.turn.session.as_deref() == Some(row.session_id.as_ref())
         };
-        // Pinned sessions lead; the Host list is already newest first.
+        // Of the unused sessions, only the open one is listed.
+        let visible = |row: &&SessionSummary| {
+            (!row.blank || current_blank(row))
+                && match view.archived_filter {
+                    ArchiveFilter::Hide => !archived(row),
+                    ArchiveFilter::All => true,
+                    ArchiveFilter::Only => archived(row),
+                }
+        };
+        // The open unused session leads, then pinned ones; the Host list is
+        // already newest first.
         let pinned_first = |members: &mut Vec<&SessionSummary>| {
-            members.sort_by_key(|row| !self.sessions.pinned.contains(row.session_id.as_ref()));
+            members.sort_by_key(|row| {
+                (
+                    !current_blank(row),
+                    !self.sessions.pinned.contains(row.session_id.as_ref()),
+                )
+            });
         };
         let mut rows = Vec::new();
         let mut sessions = 0;
