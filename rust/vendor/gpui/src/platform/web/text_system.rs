@@ -34,6 +34,8 @@ struct LoadedFace {
     features: SmallVec<[rustybuzz::Feature; 4]>,
     /// Horizontal shear for a slanted style no registered face provides.
     shear: f32,
+    /// Outline stroke in font units that thickens a family without a bold face.
+    stroke: f32,
     /// Requested weight and slant, which browser-drawn clusters repeat.
     weight: u16,
     slanted: bool,
@@ -50,6 +52,12 @@ impl LoadedFace {
 
 /// Shear of a synthesized oblique, the 14-degree slant browsers use.
 const OBLIQUE_SHEAR: f32 = 0.25;
+
+/// Weight from which browsers synthesize bold for a family that has none.
+const BOLD_WEIGHT: u16 = 600;
+
+/// Stroke of a synthesized bold relative to the em, as Skia thickens small text.
+const BOLD_STROKE: f32 = 1.0 / 24.0;
 
 /// Private feature tag whose value is a run's glyph size in thousandths of the
 /// line's font size. Layout takes one size per line; CSS inline boxes do not.
@@ -159,6 +167,11 @@ impl WebTextSystemState {
                 .db
                 .face(db_id)
                 .is_some_and(|info| info.style == fontdb::Style::Normal);
+        let embolden = weight >= BOLD_WEIGHT
+            && self
+                .db
+                .face(db_id)
+                .is_some_and(|info| info.weight.0 < BOLD_WEIGHT);
         let key = (db_id, features.clone(), weight, slanted);
         if let Some(font_id) = self.face_by_key.get(&key) {
             return Ok(*font_id);
@@ -175,8 +188,14 @@ impl WebTextSystemState {
         let face = rustybuzz::Face::from_slice(data, index)
             .ok_or_else(|| anyhow!("font face {db_id:?} could not be parsed"))?;
         let font_id = FontId(self.faces.len());
+        let stroke = if embolden {
+            face.units_per_em() as f32 * BOLD_STROKE
+        } else {
+            0.0
+        };
         self.faces.push(LoadedFace {
             face,
+            stroke,
             features: features_for(features),
             weight,
             slanted,
@@ -402,10 +421,13 @@ impl WebTextSystemState {
         let shear = self.faces[params.font_id.0].shear;
         let scale = self.faces[params.font_id.0].scale(params.font_size.0 * params.scale_factor);
         let (shift_x, shift_y) = subpixel_shift(params);
-        let left = ((rect.x_min as f32 + rect.y_min as f32 * shear) * scale + shift_x).floor() as i32;
-        let right = ((rect.x_max as f32 + rect.y_max as f32 * shear) * scale + shift_x).ceil() as i32;
-        let top = (-(rect.y_max as f32) * scale + shift_y).floor() as i32;
-        let bottom = (-(rect.y_min as f32) * scale + shift_y).ceil() as i32;
+        let outset = self.faces[params.font_id.0].stroke / 2.0;
+        let (x_min, x_max) = (rect.x_min as f32 - outset, rect.x_max as f32 + outset);
+        let (y_min, y_max) = (rect.y_min as f32 - outset, rect.y_max as f32 + outset);
+        let left = ((x_min + y_min * shear) * scale + shift_x).floor() as i32;
+        let right = ((x_max + y_max * shear) * scale + shift_x).ceil() as i32;
+        let top = (-y_max * scale + shift_y).floor() as i32;
+        let bottom = (-y_min * scale + shift_y).ceil() as i32;
         Ok(Bounds {
             origin: point(DevicePixels(left), DevicePixels(top)),
             size: size(
@@ -440,6 +462,7 @@ impl WebTextSystemState {
             return Ok((bounds.size, glyph.rasterize(device_size, shift, &raster)?));
         }
         let face = &self.faces[params.font_id.0].face;
+        let stroke = self.faces[params.font_id.0].stroke;
         let shear = self.faces[params.font_id.0].shear;
         let scale = self.faces[params.font_id.0].scale(params.font_size.0 * params.scale_factor);
         let (shift_x, shift_y) = subpixel_shift(params);
@@ -470,6 +493,13 @@ impl WebTextSystemState {
             let mut paint = tiny_skia::Paint::default();
             paint.set_color_rgba8(255, 255, 255, 255);
             target.fill_path(path, &paint, tiny_skia::FillRule::Winding, transform, None);
+            if stroke > 0.0 {
+                let stroke = tiny_skia::Stroke {
+                    width: stroke,
+                    ..Default::default()
+                };
+                target.stroke_path(path, &paint, &stroke, transform, None);
+            }
             Ok::<_, anyhow::Error>(self.coverage_scratch.chunks_exact(4).map(|rgba| rgba[3]).collect())
         })();
         self.path_builder = Some(path.map(tiny_skia::Path::clear).unwrap_or_default());
