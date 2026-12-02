@@ -166,6 +166,16 @@ impl Hero {
                     .collect();
             }
             Ok(ReadFrame::Changed { state }) => {
+                if self.turn.session.as_deref() != Some(state.session_id.as_str())
+                    && self
+                        .sessions
+                        .reads
+                        .get(&state.session_id)
+                        .map_or(0, |old| old.completed_turn)
+                        != state.completed_turn
+                {
+                    self.refresh_sessions(window, cx);
+                }
                 self.sessions.reads.insert(state.session_id.clone(), state);
             }
             Ok(ReadFrame::Other) => return,
