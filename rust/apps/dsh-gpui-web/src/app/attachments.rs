@@ -1,6 +1,11 @@
-use dsh_ui_prelude::{ActiveTheme, icons::icon};
+use std::{cell::Cell, rc::Rc, time::Duration};
+
+use dsh_ui_prelude::{ActiveTheme, Localize, icons::icon, locale::ns};
 use futures::channel::oneshot;
-use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, WeakEntity, div, prelude::*, px};
+use gpui::{
+    Animation, AnimationExt, AnyElement, App, Hsla, IntoElement, ParentElement, PathBuilder,
+    Styled, WeakEntity, canvas, div, point, prelude::*, px,
+};
 use serde::Deserialize;
 use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
@@ -126,6 +131,77 @@ pub(super) async fn upload(session: &str, file: &File) -> Result<String, String>
         .map_err(|error| error.to_string())
 }
 
+fn upload_spinner(id: uuid::Uuid, color: Hsla) -> AnyElement {
+    let turns = Rc::new(Cell::new(0.0_f32));
+    let paint_turns = turns.clone();
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let center = bounds.center();
+            let angle = (paint_turns.get() - 0.125) * std::f32::consts::TAU;
+            let point_at =
+                |angle: f32| center + point(px(9.0 * angle.cos()), px(9.0 * angle.sin()));
+            let mut arc = PathBuilder::stroke(px(2.0));
+            arc.move_to(point_at(angle));
+            arc.arc_to(
+                point(px(9.0), px(9.0)),
+                px(0.0),
+                true,
+                true,
+                point_at(angle + 1.5 * std::f32::consts::PI),
+            );
+            if let Ok(path) = arc.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .size(px(20.0))
+    .with_animation(
+        gpui::SharedString::from(format!("file-card-spin-{id}")),
+        Animation::new(Duration::from_millis(800)).repeat(),
+        move |element, delta| {
+            turns.set(delta);
+            element
+        },
+    )
+    .into_any_element()
+}
+
+fn upload_progress(id: uuid::Uuid, fill: Hsla, track: Hsla) -> impl IntoElement {
+    const BAR_WIDTH: f32 = (240.0 - 2.0 * 12.0) * 0.35;
+    div()
+        .absolute()
+        .left(px(12.0))
+        .right(px(12.0))
+        .bottom(px(5.0))
+        .h(px(2.0))
+        .rounded(px(1.0))
+        .bg(track)
+        .overflow_hidden()
+        .child(
+            div()
+                .relative()
+                .w(px(BAR_WIDTH))
+                .h_full()
+                .rounded(px(1.0))
+                .bg(fill)
+                .with_animation(
+                    gpui::SharedString::from(format!("file-card-progress-{id}")),
+                    Animation::new(Duration::from_millis(2400)).repeat(),
+                    |bar, t| bar.left(px(BAR_WIDTH * progress_offset(t))),
+                ),
+        )
+}
+
+fn progress_offset(t: f32) -> f32 {
+    let direction = 1.0 - (2.0 * t - 1.0).abs();
+    let eased = dsh_client_ui_core::layout::metrics::motion::cubic_bezier(
+        (0.42, 0.0, 0.58, 1.0),
+        direction,
+    );
+    -0.7 + 2.9 * eased
+}
+
 pub(super) fn render(
     rows: &[Attachment],
     locked: bool,
@@ -160,6 +236,60 @@ pub(super) fn render(
                         })
                         .child(icon(glyph).size(14.0))
                 };
+                if matches!(row.state, Upload::Queued | Upload::Uploading) {
+                    return div()
+                        .relative()
+                        .flex()
+                        .items_center()
+                        .flex_none()
+                        .w(px(240.0))
+                        .h(px(64.0))
+                        .gap(px(10.0))
+                        .rounded(px(16.0))
+                        .border(px(0.5))
+                        .border_color(p.alias_border_l2)
+                        .bg(p.specific_input_major)
+                        .px(px(12.0))
+                        .child(
+                            div()
+                                .size(px(28.0))
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(upload_spinner(id, p.alias_label_primary.into())),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(
+                                    dsh_ui_prelude::components::truncated(row.file.name())
+                                        .text_size(px(14.0))
+                                        .line_height(px(22.0))
+                                        .font_weight(gpui::FontWeight::MEDIUM)
+                                        .text_color(p.alias_label_primary),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(12.0))
+                                        .line_height(px(15.0))
+                                        .text_color(p.alias_label_tertiary)
+                                        .child(cx.t(ns::CONVERSATION, "file.uploading")),
+                                ),
+                        )
+                        .child(
+                            button("remove-file", "close-outline", false)
+                                .absolute()
+                                .right(px(6.0))
+                                .top(px(6.0)),
+                        )
+                        .child(upload_progress(
+                            id,
+                            p.alias_brand_primary.into(),
+                            p.specific_file_upload_track.into(),
+                        ));
+                }
                 div()
                     .flex()
                     .items_center()
@@ -173,10 +303,6 @@ pub(super) fn render(
                     .text_size(px(12.0))
                     .child(icon("paperclip-outline").size(14.0))
                     .child(dsh_ui_prelude::components::truncated(row.file.name()))
-                    .when(
-                        matches!(row.state, Upload::Queued | Upload::Uploading),
-                        |row| row.opacity(0.65),
-                    )
                     .when(matches!(row.state, Upload::Failed), |row| {
                         row.text_color(p.alias_state_error_primary).child(button(
                             "retry-file",
