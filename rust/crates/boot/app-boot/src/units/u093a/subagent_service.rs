@@ -23,7 +23,7 @@ use dsh_core_scope::units::u041a::ScopeKey;
 use dsh_core_session::units::u023a::SessionEventInput;
 use dsh_subagent_subagent::units::u021a::{
     ContinuableSubagentDescriptorInput, DelegatedPolicyOverrides, SubagentDescriptorData,
-    descriptor_append_payload, fresh_child_policy_events, snapshot_subagent_descriptor,
+    descriptor_append_payload, fold_subagent_descriptor, fresh_child_policy_events, snapshot_subagent_descriptor,
     CatalogReadError, ListDescendantsError, SiblingNameReservations, SubagentCatalogEntry,
     SubagentCatalogState, agent_address, catalog_names, establish_catalog_child_data,
     SubagentResult, create_agent_message, create_settlement_message, epoch_stop_reason,
@@ -131,6 +131,17 @@ fn content_blocks(content: Value) -> Result<Vec<ContentBlock>, String> {
 fn durable_message(message: &impl dsh_prelude::serde::Serialize) -> Result<UserMessage, String> {
     let value = dsh_prelude::serde_json::to_value(message).map_err(|error| error.to_string())?;
     UserMessage::from_value(value).map_err(|error| error.to_string())
+}
+
+/// Why a person's message did not reach a child.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SubagentPromptError {
+    /// The child's record does not allow more work.
+    NotResumable,
+    /// The session is not a child of a live conversation.
+    Unauthorized,
+    /// The child cannot take the message now.
+    Unavailable(String),
 }
 
 /// Installs the host's turn composer on a child agent.
@@ -400,16 +411,37 @@ impl NativeSubagentService {
         );
         let message_id = message.id.clone();
         let message = durable_message(&message)?;
-        // A finished child that gets more work reports again when it is done.
+        self.deliver(&target, message, true)?;
+        if let Some(record) = self
+            .record_of(&sender)
+            .filter(|record| record.parent.id() == target.id())
+        {
+            *record
+                .messaged_parent_at
+                .lock()
+                .expect("subagent message mark poisoned") = Some(sender.session().len());
+        }
+        Ok(message_id)
+    }
+
+    /// Hand one message to a live member. With `steer`, a running target reads
+    /// it at its next step instead of after its turn. A finished child that
+    /// gets more work reports again when it is done.
+    fn deliver(
+        self: &Arc<Self>,
+        target: &Arc<Agent>,
+        message: UserMessage,
+        steer: bool,
+    ) -> Result<(), String> {
         let restarted = self
-            .record_of(&target)
+            .record_of(target)
             .filter(|record| record.settled.swap(false, Ordering::SeqCst));
         if let Some(record) = &restarted {
             record
                 .output_start
                 .store(target.session().len(), Ordering::SeqCst);
         }
-        let accepted = if target.status() == AgentRuntimeStatus::Running {
+        let accepted = if steer && target.status() == AgentRuntimeStatus::Running {
             target.steer(message)
         } else {
             target.followup(message)
@@ -421,17 +453,168 @@ impl NativeSubagentService {
                 record.settled.store(true, Ordering::SeqCst);
             }
         }
-        accepted.map_err(|error| error.to_string())?;
-        if let Some(record) = self
-            .record_of(&sender)
-            .filter(|record| record.parent.id() == target.id())
-        {
-            *record
-                .messaged_parent_at
-                .lock()
-                .expect("subagent message mark poisoned") = Some(sender.session().len());
-        }
+        accepted.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// Oracle `deliverPrompt`: hand a person's message to a continuable child,
+    /// bringing back one that is no longer live while its parent still is.
+    pub async fn prompt_child(
+        self: &Arc<Self>,
+        child_id: &str,
+        content: Value,
+        source: Value,
+        steer: bool,
+    ) -> Result<String, SubagentPromptError> {
+        let child = self
+            .live_child(&SessionId::from(child_id.to_owned()))
+            .await?;
+        let message_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
+        let message = UserMessage::from_value(json!({
+            "id": message_id,
+            "role": "user",
+            "content": content,
+            "source": source,
+        }))
+        .map_err(|error| SubagentPromptError::Unavailable(error.to_string()))?;
+        self.deliver(&child, message, steer)
+            .map_err(SubagentPromptError::Unavailable)?;
         Ok(message_id)
+    }
+
+    /// The live child, reactivated from its stored log when necessary.
+    async fn live_child(
+        self: &Arc<Self>,
+        child_id: &SessionId,
+    ) -> Result<Arc<Agent>, SubagentPromptError> {
+        // Ancestors between the child and its live root, nearest last.
+        let mut cold = Vec::new();
+        let mut next = child_id.clone();
+        let mut live = loop {
+            if let Some(agent) = self.agents.get(&next) {
+                break agent;
+            }
+            let inspection = self
+                .persistence()
+                .inspect_session(&next)
+                .await
+                .map_err(|error| SubagentPromptError::Unavailable(error.to_string()))?;
+            let parent = inspection
+                .meta
+                .parent_session
+                .clone()
+                .filter(|_| inspection.meta.origin.is_some());
+            let Some(parent) = parent else {
+                return Err(if cold.is_empty() {
+                    SubagentPromptError::NotResumable
+                } else {
+                    SubagentPromptError::Unauthorized
+                });
+            };
+            cold.push(next);
+            next = parent;
+        };
+        if cold.is_empty() && live.header().origin.is_none() {
+            return Err(SubagentPromptError::Unauthorized);
+        }
+        while let Some(id) = cold.pop() {
+            live = self.resume_child(live, &id).await?;
+        }
+        Ok(live)
+    }
+
+    /// Reactivate one stored child under its live parent.
+    async fn resume_child(
+        self: &Arc<Self>,
+        parent: Arc<Agent>,
+        child_id: &SessionId,
+    ) -> Result<Arc<Agent>, SubagentPromptError> {
+        let _start_permit = self.start_lock.lock().await;
+        if let Some(agent) = self.agents.get(child_id) {
+            return Ok(agent);
+        }
+        let unavailable = |error: String| SubagentPromptError::Unavailable(error);
+        let root_id = self.root_id_for(&parent);
+        if self.active_in_tree(&root_id) >= self.max_active.load(Ordering::Relaxed) {
+            return Err(unavailable("subagent limit reached".to_owned()));
+        }
+        let inspection = self
+            .persistence()
+            .inspect_session(child_id)
+            .await
+            .map_err(|error| unavailable(error.to_string()))?;
+        // A fork seed can replay an ancestor's descriptor.
+        let own = inspection
+            .events
+            .get(inspection.inherited_event_count.get() as usize..)
+            .unwrap_or_default();
+        let descriptor = match fold_subagent_descriptor(own) {
+            // This service does not rebuild a persona or a tool restriction.
+            Ok(Some(SubagentDescriptorData::Continuable(data)))
+                if data.persona.is_none() && data.tool_filter.is_none() =>
+            {
+                data
+            }
+            _ => return Err(SubagentPromptError::NotResumable),
+        };
+        let name = catalog_from_events(parent.inherited_event_count(), &parent.events())
+            .map_err(|error| unavailable(error.message))?
+            .iter()
+            .find(|entry| entry.id() == child_id)
+            .ok_or(SubagentPromptError::Unauthorized)?
+            .name()
+            .map(str::to_owned);
+        let scope_key = ScopeKey::new();
+        let preset_scope = match self.turn_composition.preset_registry() {
+            Some(presets) => Some(
+                bind_child_preset_scope(
+                    presets,
+                    inspection.meta.agent_preset.as_deref(),
+                    parent.scope_key().id(),
+                    scope_key,
+                    Some(&self.turn_composition.tool_registry.scope_graph()),
+                )
+                .await
+                .map_err(unavailable)?
+                .1,
+            ),
+            None => None,
+        };
+        let options = AgentOptions {
+            provider: descriptor.agent_provider,
+            model: descriptor.agent_model,
+            reasoning_effort: descriptor.agent_reasoning_effort,
+            max_tokens: parent.options().max_tokens,
+        };
+        let session = self
+            .persistence()
+            .resume_session(child_id)
+            .await
+            .map_err(|error| unavailable(error.to_string()))?;
+        let child = self
+            .agents
+            .activate_with_scope(session, options, scope_key)
+            .map_err(|error| unavailable(error.to_string()))?;
+        let composer = self.install_composer(&child);
+        let path = join_agent_path(self.path_of(&parent).as_deref(), name.as_deref());
+        let record = Arc::new(ChildRecord {
+            agent: child.clone(),
+            parent,
+            root_id,
+            label: descriptor.label,
+            name: name.unwrap_or_else(|| child_id.to_string()),
+            path,
+            settled: AtomicBool::new(true),
+            output_start: AtomicUsize::new(child.session().len()),
+            messaged_parent_at: Mutex::new(None),
+            _composer: composer,
+            _preset_scope: preset_scope,
+        });
+        self.children
+            .lock()
+            .expect("subagent children poisoned")
+            .insert(child_id.to_string(), record);
+        self.publish_mutation();
+        Ok(child)
     }
 
     /// Oracle `interrupt` semantics: cancel the target's current execution
@@ -1461,5 +1644,56 @@ mod tests {
         assert_eq!(service.resolve_name(parent.clone(), "lead").await.unwrap(), "parent");
         let missing = service.resolve_name(parent, "no/such").await.unwrap_err();
         assert!(missing.contains("was not found in this subagent tree"), "{missing}");
+    }
+
+    #[tokio::test]
+    async fn a_person_can_message_a_child_that_is_no_longer_live() {
+        let root = tempfile::tempdir().unwrap();
+        let (service, parent) = service_with_parent(root.path()).await;
+        let receipt = service
+            .start_activation(parent.clone(), json!({ "prompt": "a", "label": "Probe" }))
+            .await
+            .unwrap();
+        let id = receipt["id"].as_str().unwrap().to_owned();
+        let child_id = SessionId::from(id.clone());
+        settlement_notice(&parent).await;
+        service.dispose_member(&id).unwrap();
+        for _ in 0..200 {
+            if service.persistence.materialized_session(&child_id).is_none() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert!(service.agents.get(&child_id).is_none());
+
+        let source = json!({ "kind": "user", "rpcId": "r1" });
+        let content = json!([{ "type": "text", "text": "more" }]);
+        let message = service
+            .prompt_child(&id, content.clone(), source.clone(), false)
+            .await
+            .unwrap();
+        let child = service.agents.get(&child_id).expect("child is live again");
+        let answered = || {
+            let events = child.events();
+            let read = events.iter().position(|event| {
+                event.kind == "user/message"
+                    && event.data.get("id").and_then(Value::as_str) == Some(message.as_str())
+            });
+            read.is_some_and(|at| events[at..].iter().any(|event| event.kind == "turn/end"))
+        };
+        for _ in 0..400 {
+            if answered() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert!(answered());
+        assert_eq!(
+            service
+                .prompt_child("parent", content, source, false)
+                .await
+                .unwrap_err(),
+            SubagentPromptError::Unauthorized
+        );
     }
 }
