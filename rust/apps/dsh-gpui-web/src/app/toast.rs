@@ -193,7 +193,7 @@ impl Hero {
                             .px(px(16.0))
                             .py(px(12.0))
                             .rounded(px(16.0))
-                            .bg(p.alias_tooltip_bg)
+                            .bg(p.alias_toast_bg)
                             .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
                             .text_size(px(14.0))
                             .line_height(px(22.0))
