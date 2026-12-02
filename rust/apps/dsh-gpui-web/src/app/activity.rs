@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use dsh_client_ui_core::conversation::{ConversationAssembler, ConversationNode, Event};
 use gpui::SharedString;
 use serde_json::Value;
 
@@ -483,6 +484,7 @@ impl TurnUsage {
 
 #[derive(Default)]
 pub(super) struct Activity {
+    manual_compactions: ConversationAssembler,
     /// `workspace/changes` sequence per turn, and its fetched file list.
     changes_seq: HashMap<u64, i64>,
     changes: HashMap<u64, Vec<ChangedFile>>,
@@ -584,6 +586,10 @@ impl Step {
 }
 
 impl Activity {
+    pub(super) fn manual_compactions(&self) -> &[ConversationNode] {
+        self.manual_compactions.nodes()
+    }
+
     pub(super) fn clear(&mut self) {
         let cwd = self.cwd.take();
         *self = Self {
@@ -610,6 +616,32 @@ impl Activity {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let data = event.get("data").unwrap_or(&Value::Null);
+        let manual_compaction_event = match kind {
+            "command/run" => data["name"] == "compact",
+            "command/done" => data["commandId"].as_str().is_some_and(|id| {
+                self.manual_compactions.nodes().iter().any(|node| {
+                    matches!(node, ConversationNode::Command { command_id, .. } if command_id == id)
+                })
+            }),
+            "compaction/start" | "compaction/summary" | "compaction/end" => {
+                data["sourceCommandId"].is_string()
+            }
+            "user/message" => {
+                data.pointer("/source/kind").and_then(Value::as_str) == Some("compact-checkpoint")
+                    && data.pointer("/source/sourceCommandId").is_some()
+            }
+            _ => false,
+        };
+        if manual_compaction_event && let Some(seq) = event["seq"].as_u64() {
+            self.manual_compactions.apply(&Event {
+                kind: kind.to_owned(),
+                seq,
+                time: event["time"].as_i64().unwrap_or_default(),
+                data: data.clone(),
+                surface_op: event.get("surfaceOp").cloned(),
+            });
+            return;
+        }
         match kind {
             "turn/start" => {
                 let Some(turn) = data.get("turn").and_then(Value::as_u64) else {

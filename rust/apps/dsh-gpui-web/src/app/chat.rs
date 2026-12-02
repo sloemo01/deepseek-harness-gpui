@@ -12,10 +12,13 @@ use dsh_client_ui_core::chat::format::{
 use dsh_client_ui_core::conversation::browser::{
     TranscriptRow, TranscriptRowContent, TranscriptRowKind,
 };
+use dsh_client_ui_core::conversation::{CommandCompaction, ConversationNode};
 use dsh_client_ui_goal::units::u141a::{GoalCommandInputGeometry, goal_command_input_view};
 use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
 use dsh_ui_prelude::{
-    ActiveTheme, Catalog, Locale, Localize, components::truncated, icons::icon,
+    ActiveTheme, Catalog, Locale, Localize,
+    components::truncated,
+    icons::icon,
     metrics::{conversation as conv, radius},
 };
 use gpui::{
@@ -86,6 +89,10 @@ pub(super) enum ChatLine {
         key: String,
         node: CommandNode,
         expanded: bool,
+    },
+    Compact {
+        marker: CommandCompaction,
+        fallback: Option<String>,
     },
     User {
         key: String,
@@ -223,6 +230,7 @@ struct Group<'a> {
     end: Option<&'a TranscriptRow>,
     finished: Option<&'a TranscriptRow>,
     commands: Vec<(&'a TranscriptRow, CommandNode)>,
+    compactions: Vec<(&'a CommandCompaction, Option<&'a str>)>,
 }
 
 /// Fold projection rows into oracle turn order: the user bubble, then (once
@@ -255,9 +263,43 @@ pub(super) fn derive_lines(
     // belongs to the next user group, or to the current one if none follows.
     let mut pending_turn: Option<u64> = None;
     let mut pending_commands: HashMap<&str, (usize, usize)> = HashMap::new();
+    let mut markers = Vec::new();
+    let mut compacted = HashSet::new();
+    for node in activity.manual_compactions() {
+        if let ConversationNode::Command {
+            command_id,
+            name,
+            outcome,
+            compaction: Some(marker),
+            ..
+        } = node
+            && name.as_deref() == Some("compact")
+        {
+            markers.push((
+                marker.as_ref(),
+                outcome.as_ref().and_then(|value| value.text.as_deref()),
+            ));
+            compacted.insert(command_id.as_str());
+        }
+    }
+    markers.sort_by_key(|(marker, _)| marker.seq);
+    let mut markers = markers.into_iter().peekable();
     for row in rows {
+        while markers.peek().is_some_and(|(marker, _)| {
+            row.seq
+                .is_some_and(|seq| seq >= 0 && marker.seq <= seq as u64)
+        }) {
+            groups
+                .last_mut()
+                .expect("one group exists")
+                .compactions
+                .extend(markers.next());
+        }
         match (&row.kind, &row.content) {
             (_, TranscriptRowContent::CommandRunning { id, name, args }) => {
+                if id.as_deref().is_some_and(|id| compacted.contains(id)) {
+                    continue;
+                }
                 let group_ix = groups.len() - 1;
                 let commands = &mut groups[group_ix].commands;
                 if let Some(id) = id {
@@ -273,6 +315,9 @@ pub(super) fn derive_lines(
                 ));
             }
             (_, TranscriptRowContent::CommandFinished { id, text, error }) => {
+                if id.as_deref().is_some_and(|id| compacted.contains(id)) {
+                    continue;
+                }
                 let outcome = Some(CommandOutcome {
                     error: *error,
                     text: text.clone(),
@@ -337,6 +382,11 @@ pub(super) fn derive_lines(
             _ => {}
         }
     }
+    groups
+        .last_mut()
+        .expect("one group exists")
+        .compactions
+        .extend(markers);
 
     if let Some(turn) = pending_turn {
         groups
@@ -689,14 +739,29 @@ pub(super) fn derive_lines(
                 copy_text: shared(&closing.key, text),
                 total_tokens: total,
                 time: finished.time,
-                seq: group.finished.and_then(|end| end.seq).filter(|_| !branch_unavailable),
+                seq: group
+                    .finished
+                    .and_then(|end| end.seq)
+                    .filter(|_| !branch_unavailable),
                 feedback: feedback.get(&closing.key).copied(),
                 usage: usage.cloned(),
                 usage_open: expanded.contains(&format!("{}:usage", closing.key)),
                 hover_only: footer_hover_only,
             });
         }
+        let mut markers = group.compactions.into_iter().peekable();
         for (row, node) in group.commands {
+            while markers.peek().is_some_and(|(marker, _)| {
+                row.seq
+                    .is_some_and(|seq| seq >= 0 && marker.seq < seq as u64)
+            }) {
+                if let Some((marker, fallback)) = markers.next() {
+                    lines.push(ChatLine::Compact {
+                        marker: marker.clone(),
+                        fallback: fallback.map(str::to_owned),
+                    });
+                }
+            }
             if node.name.as_deref() == Some("goal") {
                 let text = format!(
                     "/goal{}",
@@ -713,6 +778,10 @@ pub(super) fn derive_lines(
                 node,
             });
         }
+        lines.extend(markers.map(|(marker, fallback)| ChatLine::Compact {
+            marker: marker.clone(),
+            fallback: fallback.map(str::to_owned),
+        }));
     }
     if !divider_done && activity.inherited_seq().is_some() {
         lines.push(ChatLine::Inherited {
@@ -943,6 +1012,122 @@ pub(super) fn render_line(
                 },
             );
             (if first { 16.0 } else { 4.0 }, body.into_any_element())
+        }
+        ChatLine::Compact { marker, fallback } => {
+            let summary = match (marker.shadowed_item_count, marker.shadowed_token_count) {
+                (Some(items), Some(tokens)) => cx.t_with(
+                    "chat",
+                    "message.compaction.completed",
+                    &[
+                        ("items", &items.to_string()),
+                        (
+                            "tokens",
+                            &format_tokens(tokens, cx.global::<Catalog>().locale()),
+                        ),
+                    ],
+                ),
+                _ => fallback
+                    .as_ref()
+                    .map(|text| SharedString::from(text.clone()))
+                    .unwrap_or_else(|| cx.t("chat", "message.compaction.landed")),
+            };
+            let key = format!("compact-{}", marker.seq);
+            let owner = hero.upgrade();
+            let state = owner
+                .as_ref()
+                .and_then(|entity| entity.read(cx).panels.compaction_state(marker.seq));
+            let height = font_size + 10.0;
+            let glyph = font_size;
+            let mut control = div()
+                .id(SharedString::from(key.clone()))
+                .group(SharedString::from(key.clone()))
+                .relative()
+                .flex()
+                .items_center()
+                .w_full()
+                .min_w_0()
+                .h(px(height))
+                .rounded(px(radius::SM))
+                .text_size(px(font_size - 1.0))
+                .line_height(px(height))
+                .text_color(tertiary)
+                .child(
+                    div()
+                        .relative()
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(glyph + 2.0))
+                        .mr(px(6.0))
+                        .child(
+                            div()
+                                .when(marker.summary_event_seq.is_some(), |icon| {
+                                    icon.group_hover(key.clone(), |s| s.opacity(0.0))
+                                })
+                                .child(icon("api-outline").size(glyph)),
+                        )
+                        .when(marker.summary_event_seq.is_some(), |leading| {
+                            leading.child(
+                                div()
+                                    .absolute()
+                                    .inset_0()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .opacity(0.0)
+                                    .group_hover(key, |s| s.opacity(1.0))
+                                    .child(icon("chevron-right-outline").size(glyph)),
+                            )
+                        }),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .child(cx.t("chat", "message.compaction.commandTitle")),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .size(px(2.0))
+                        .mx(px(8.0))
+                        .rounded_full()
+                        .bg(p.alias_label_caption),
+                )
+                .child(truncated(summary))
+                .child(
+                    gpui::canvas(
+                        |bounds, _, _| bounds,
+                        |_, bounds, _, _| crate::diagnostics::set_compaction_bounds(bounds),
+                    )
+                    .absolute()
+                    .inset_0(),
+                );
+            if let Some(summary_seq) = marker.summary_event_seq
+                && state.is_none_or(|state| !state.opening)
+            {
+                let seq = marker.seq;
+                let action = cx.t("chat", "message.compaction.open");
+                control = control
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(hover).text_color(p.alias_label_secondary))
+                    .tooltip(move |_, cx| cx.new(|_| CompactTooltip(action.clone())).into())
+                    .on_click(move |_, window, cx| {
+                        let _ = hero.update(cx, |hero, cx| {
+                            hero.open_compaction_summary(seq, summary_seq, window, cx)
+                        });
+                    });
+            }
+            let body = div()
+                .flex()
+                .flex_col()
+                .py(px(2.0))
+                .child(control)
+                .when_some(
+                    state.and_then(|state| state.failure.clone()),
+                    |root, text| root.child(div().pt(px(4.0)).text_size(px(12.0)).child(text)),
+                );
+            (if first { 16.0 } else { 2.0 }, body.into_any_element())
         }
         ChatLine::User {
             key,
@@ -2472,6 +2657,22 @@ pub(super) fn render_line(
         .pb(px(if last { 32.0 } else { 0.0 }))
         .child(div().w(px(content_width)).max_w_full().child(body))
         .into_any_element()
+}
+
+struct CompactTooltip(SharedString);
+
+impl gpui::Render for CompactTooltip {
+    fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        div()
+            .rounded(px(radius::SM))
+            .px(px(8.0))
+            .py(px(4.0))
+            .text_size(px(12.0))
+            .bg(p.alias_tooltip_bg)
+            .text_color(p.alias_tooltip_label)
+            .child(self.0.clone())
+    }
 }
 
 #[derive(Clone, Default, Deserialize)]

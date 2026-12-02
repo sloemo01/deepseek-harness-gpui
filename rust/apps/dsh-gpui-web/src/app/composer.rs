@@ -140,6 +140,10 @@ impl Turn {
         let count_of =
             |matches: fn(&chat::ChatLine) -> bool| next.iter().filter(|l| matches(l)).count();
         crate::diagnostics::set_card_count(
+            "compactionMarkers",
+            count_of(|line| matches!(line, ChatLine::Compact { .. })),
+        );
+        crate::diagnostics::set_card_count(
             "goalCommandInputs",
             count_of(|line| matches!(line, ChatLine::GoalCommandInput(_))),
         );
