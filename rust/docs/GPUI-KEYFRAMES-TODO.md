@@ -797,7 +797,9 @@ Keyframes:
 }
 ```
 
-## [ ] `flashOdd` — `packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:290`
+## [x] `flashOdd` — `packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:290`
+
+Revealing an already-visible dock pane plays a 600 ms inset glow with no delay and `cubic-bezier(0.4, 0, 0.2, 1)`. Reduced motion holds the glow until it clears at 600 ms. Both clients used `Parity workspace`. Paired captures: `phase8-fresh-pLRp54/light/flashOdd-mid-paired.png`, `phase8-fresh-bUo8LY/dark/flashOdd-mid-paired.png`, and reduced motion `phase8-fresh-y92BLu/dark/flashOdd-mid-paired.png`. The floating variant uses an exterior glow and was not paired.
 
 Used by:
 ```css
@@ -811,7 +813,9 @@ Keyframes:
 }
 ```
 
-## [ ] `flashEven` — `packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:295`
+## [x] `flashEven` — `packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:295`
+
+A repeat reveal restarts the same glow. Paired captures use the same directories as `flashOdd`, with the filename `flashEven-mid-paired.png`.
 
 Used by:
 ```css
