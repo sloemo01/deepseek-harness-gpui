@@ -152,6 +152,9 @@ enum WorkspaceFrame {
     Other,
 }
 
+/// Press-guard id of the home screen's workspace menu.
+const WORKSPACE_MENU: &str = "hero-workspaces";
+
 struct Hero {
     host_home: Option<String>,
     account: account::Account,
@@ -627,7 +630,8 @@ impl Hero {
             .bg(palette.alias_bg_layer_2)
             .text_color(palette.alias_label_primary)
             .shadow_lg()
-            .on_mouse_down_out(move |_, _, cx| {
+            .on_mouse_down_out(move |event, _, cx| {
+                press::dismissed(WORKSPACE_MENU, event.position);
                 let _ = close.update(cx, |this, cx| {
                     this.workspace_open = false;
                     cx.notify();
@@ -647,11 +651,14 @@ impl Hero {
                             .color(palette.alias_label_secondary),
                     )
                     .child(
-                        div().flex_1().min_w_0().child(
-                            dsh_client_ui_primitives::units::u146c::TextInputElement(
-                                self.workspace_search.clone(),
-                            ),
-                        ),
+                        dsh_client_ui_primitives::units::u146c::text_input_mouse_handlers(
+                            div(),
+                            self.workspace_search.clone(),
+                        )
+                        .flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(self.workspace_search.clone()),
                     ),
             )
             .child(div().h(px(1.0)).mx(px(4.0)).my(px(2.0)).bg(palette.alias_border_l2))
@@ -914,8 +921,13 @@ impl Hero {
         let toggle = cx.weak_entity();
         let search_focus = self.workspace_search.read(cx).focus.clone();
         let dispatch = Rc::new(move |_, window: &mut Window, cx: &mut App| {
+            if press::closed_at(WORKSPACE_MENU, window.mouse_position()) {
+                return;
+            }
             let _ = toggle.update(cx, |this, cx| {
                 this.workspace_open = !this.workspace_open && !this.workspaces.is_empty();
+                this.workspace_search
+                    .update(cx, |search, cx| search.set_value("", cx));
                 cx.notify();
             });
             window.focus(&search_focus);
