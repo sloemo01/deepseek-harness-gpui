@@ -100,6 +100,26 @@ async function stop(child) {
   });
 }
 
+function toastPixels(page, screenshot) {
+  return page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (byte) => byte.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    try {
+      const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width / 2, image.height);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 1] > data[i] + 40 && data[i + 1] > data[i + 2] + 40) count++;
+      }
+      const fill = Array.from(context.getImageData(image.width / 2, 6, 1, 1).data.slice(0, 3));
+      return { iconPixels: count, fill };
+    } finally {
+      image.close();
+    }
+  }, screenshot.toString("base64"));
+}
+
 smoke: try {
   const planReview = args["plan-review"] === "true";
   const planAction = args["native-plan"] === "true" ? "approve" : args["native-plan"];
@@ -989,6 +1009,9 @@ smoke: try {
     await page.waitForTimeout(400);
     const heldToast = await page.screenshot({ clip: toastClip });
     assert.ok(!heldToast.equals(withoutToast), "copy displays a toast");
+    const { iconPixels } = await toastPixels(page, heldToast);
+    assert.ok(iconPixels >= 20, "Copy Session as Markdown paints a success check");
+    console.log(`Copy Session as Markdown paints its success check (${iconPixels} pixels)`);
     await page.waitForTimeout(Math.max(0, 2600 - (Date.now() - toastStart)));
     assert.ok((await page.screenshot({ clip: toastClip })).equals(heldToast), "the toast has not begun fading during its hold");
     await page.waitForTimeout(Math.max(0, 3350 - (Date.now() - toastStart)));
@@ -1507,23 +1530,7 @@ smoke: try {
       assert.equal((await decision.json()).result.value, "denied");
       await settle();
       const toast = await page.screenshot({ clip: { x: 480, y: 40, width: 320, height: 46 } });
-      const { iconPixels, fill } = await page.evaluate(async (png) => {
-        const bytes = Uint8Array.from(atob(png), (byte) => byte.charCodeAt(0));
-        const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-        try {
-          const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
-          context.drawImage(image, 0, 0);
-          const { data } = context.getImageData(0, 0, image.width / 2, image.height);
-          let count = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            if (data[i + 1] > data[i] + 40 && data[i + 1] > data[i + 2] + 40) count++;
-          }
-          const fill = Array.from(context.getImageData(image.width / 2, 6, 1, 1).data.slice(0, 3));
-          return { iconPixels: count, fill };
-        } finally {
-          image.close();
-        }
-      }, toast.toString("base64"));
+      const { iconPixels, fill } = await toastPixels(page, toast);
       assert.ok(iconPixels >= 20, "the pairing toast paints its leading green success check");
       console.log(`Pairing toast paints its leading success check (${iconPixels} pixels)`);
       const expectedFill = colorScheme === "dark" ? [67, 69, 74] : [53, 54, 56];

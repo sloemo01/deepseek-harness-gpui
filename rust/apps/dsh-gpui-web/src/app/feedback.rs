@@ -86,14 +86,14 @@ impl Hero {
                 Ok(_) => {
                     hero.close_feedback(cx);
                     crate::diagnostics::set_card_count("feedbackRecorded", 1);
-                    hero.show_toast(cx.t(NS, "toast.recorded"), window, cx);
+                    hero.show_success_toast(cx.t(NS, "toast.recorded"), window, cx);
                 }
                 Err(error) => {
                     log::warn!("sessionFeedback/record: {error}");
                     if let Some(dialog) = hero.feedback.as_mut() {
                         dialog.submitting = false;
                     }
-                    hero.show_toast(cx.t(NS, "error.generic"), window, cx);
+                    hero.show_warning_toast(cx.t(NS, "error.generic"), window, cx);
                 }
             });
         })
