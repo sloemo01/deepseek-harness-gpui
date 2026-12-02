@@ -2825,6 +2825,27 @@ impl Window {
         corner_radii: Corners<Pixels>,
         shadows: &[BoxShadow],
     ) {
+        self.paint_shadows_with_corners(bounds, corner_radii, shadows, false);
+    }
+
+    pub(crate) fn supports_smooth_corners(&self) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        {
+            crate::platform::web::supports_smooth_corners()
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            false
+        }
+    }
+
+    pub(crate) fn paint_shadows_with_corners(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        shadows: &[BoxShadow],
+        _smooth_corners: bool,
+    ) {
         self.invalidator.debug_assert_paint();
 
         let scale_factor = self.scale_factor();
@@ -2839,6 +2860,8 @@ impl Window {
                 content_mask: content_mask.scale(scale_factor),
                 corner_radii: corner_radii.scale(scale_factor),
                 color: shadow.color.opacity(opacity),
+                #[cfg(target_arch = "wasm32")]
+                smooth_corners: u32::from(_smooth_corners),
             });
         }
     }
@@ -2853,6 +2876,10 @@ impl Window {
     /// where the circular arcs meet. This will not display well when combined with dashed borders.
     /// Use `Corners::clamp_radii_for_quad_size` if the radii should fit within the bounds.
     pub fn paint_quad(&mut self, quad: PaintQuad) {
+        self.paint_quad_with_corners(quad, false);
+    }
+
+    pub(crate) fn paint_quad_with_corners(&mut self, quad: PaintQuad, _smooth_corners: bool) {
         self.invalidator.debug_assert_paint();
 
         let scale_factor = self.scale_factor();
@@ -2867,6 +2894,8 @@ impl Window {
             corner_radii: quad.corner_radii.scale(scale_factor),
             border_widths: quad.border_widths.scale(scale_factor),
             border_style: quad.border_style,
+            #[cfg(target_arch = "wasm32")]
+            smooth_corners: u32::from(_smooth_corners),
         });
     }
 

@@ -30,3 +30,17 @@ pub use renderer::RendererStats;
 pub use window::last_renderer_stats;
 
 pub(crate) type PlatformScreenCaptureFrame = ();
+
+pub(crate) fn supports_smooth_corners() -> bool {
+    use wasm_bindgen::{JsCast, JsValue};
+
+    thread_local! {
+        static SUPPORTED: bool = (|| {
+            let css = js_sys::Reflect::get(&js_sys::global(), &JsValue::from_str("CSS")).ok()?;
+            let supports: js_sys::Function =
+                js_sys::Reflect::get(&css, &JsValue::from_str("supports")).ok()?.dyn_into().ok()?;
+            supports.call2(&css, &"corner-shape".into(), &"superellipse(1.5)".into()).ok()?.as_bool()
+        })().unwrap_or(false);
+    }
+    SUPPORTED.with(|supported| *supported)
+}
