@@ -1041,7 +1041,7 @@ pub(super) fn render_line(
                                     .flex_1()
                                     .min_w_0()
                                     .text_size(px(14.0))
-                                    .line_height(px(22.0))
+                                    .line_height(px(18.0))
                                     .child(title),
                             )
                             .children(clock(trigger.time).map(|time| {
@@ -1083,7 +1083,7 @@ pub(super) fn render_line(
                     })
                     .into_any_element()
             };
-            (16.0, body)
+            (if trigger.compact { 16.0 } else { 4.0 }, body)
         }
         ChatLine::Inherited { .. } => {
             let label = cx.t("chat", "message.inheritedHistory");
@@ -1642,14 +1642,18 @@ pub(super) fn render_line(
                 .id(SharedString::from(key.clone()))
                 .flex()
                 .items_center()
+                .h(px(font_size + 19.0))
                 .pb(px(8.0))
-                .border_b_1()
-                .border_color(p.alias_border_l2)
-                .text_size(px(14.0))
-                .line_height(px(24.0))
+                .text_size(px(font_size))
+                .line_height(px(font_size + 10.0))
                 .text_color(tertiary)
                 .when(!stopped, |row| {
-                    row.cursor_pointer()
+                    row.border(dsh_ui_prelude::components::hairline())
+                        .border_t_0()
+                        .border_l_0()
+                        .border_r_0()
+                        .border_color(p.alias_border_l2)
+                        .cursor_pointer()
                         .on_click(move |_, _, cx| {
                             let toggle = toggle.clone();
                             let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
@@ -1670,7 +1674,7 @@ pub(super) fn render_line(
                 })
                 .when(*stopped, |row| row.child(cx.t("chat", "message.stopped")))
                 .into_any_element();
-            (15.0, body)
+            (if *stopped { 14.0 } else { 15.0 }, body)
         }
         ChatLine::Step {
             key,
@@ -1825,10 +1829,11 @@ pub(super) fn render_line(
                 div()
                     .id(SharedString::from(key.clone()))
                     .group("process-group")
+                    .relative()
                     .flex()
                     .items_center()
                     .gap(px(6.0))
-                    .when(*expanded, |row| row.pb(px(5.0)))
+                    .when(*expanded, |row| row.pb(px(8.0)))
                     .text_size(px(14.0))
                     .line_height(px(24.0))
                     .text_color(tertiary)
@@ -1855,6 +1860,18 @@ pub(super) fn render_line(
                             ),
                     )
                     .child(label)
+                    .when(kinds == &[StepKind::Context], |row| {
+                        row.child(
+                            gpui::canvas(
+                                |bounds, _, _| bounds,
+                                |_, bounds, _, _| {
+                                    crate::diagnostics::set_injected_context_bounds(bounds);
+                                },
+                            )
+                            .absolute()
+                            .inset_0(),
+                        )
+                    })
                     .into_any_element(),
             )
         }
@@ -1916,7 +1933,7 @@ pub(super) fn render_line(
                     .child(super::md::render(text, key, &mentions, cx))
                     .when(*stopped, |reply| {
                         reply.child(
-                            div().flex().child(
+                            div().mt(px(16.0)).flex().child(
                                 div()
                                     .px(px(6.0))
                                     .rounded(px(radius::SM))
@@ -3228,6 +3245,7 @@ pub(super) fn model_chip(
         .flex()
         .items_center()
         .gap(px(4.0))
+        .mr(px(12.0))
         .h(px(28.0))
         .pl(px(8.0))
         .pr(px(4.0))

@@ -55,6 +55,7 @@ thread_local! {
     static CHANGES_PREVIEW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static GOAL_TOGGLE: RefCell<Option<(String, bool, gpui::Bounds<gpui::Pixels>, u64)>> = const { RefCell::new(None) };
     static COMMAND_DISCLOSURE: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static INJECTED_CONTEXT: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static ENVIRONMENT_OVERLAY_OPACITY: Cell<f32> = const { Cell::new(0.0) };
     static SIDEBAR_SLIDE: Cell<(f32, bool, f32)> = const { Cell::new((0.0, true, 1.0)) };
     static WORKSPACE_LIST_FRAME: Cell<(&'static str, f32)> = const { Cell::new(("", 1.0)) };
@@ -346,6 +347,10 @@ pub(crate) fn set_command_disclosure_bounds(bounds: gpui::Bounds<gpui::Pixels>) 
     COMMAND_DISCLOSURE.set(Some(bounds));
 }
 
+pub(crate) fn set_injected_context_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    INJECTED_CONTEXT.set(Some(bounds));
+}
+
 pub(crate) fn session_panel_toggle_contains(point: &gpui::Point<gpui::Pixels>) -> bool {
     SESSION_PANEL_TOGGLE_BOUNDS
         .get()
@@ -446,7 +451,8 @@ pub(crate) fn report() -> String {
     .expect("writing to a String cannot fail");
     write!(
         json,
-        ",\"commandDisclosureCenter\":{},\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"voiceSettingsValues\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{},\"firstSearchHit\":{},\"goalToggle\":{}}}",
+        ",\"injectedContextCenter\":{},\"commandDisclosureCenter\":{},\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"voiceSettingsValues\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{},\"firstSearchHit\":{},\"goalToggle\":{}}}",
+        serde_json::json!(center(INJECTED_CONTEXT.get())),
         serde_json::json!(center(COMMAND_DISCLOSURE.get())),
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
         serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),

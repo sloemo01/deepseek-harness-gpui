@@ -44,6 +44,15 @@ struct ProjectionValues {
     title: Option<SharedString>,
 }
 
+impl SessionSummary {
+    fn title(&self) -> Option<&SharedString> {
+        self.projections
+            .as_ref()
+            .and_then(|hints| hints.values.title.as_ref())
+            .filter(|title| !title.is_empty())
+    }
+}
+
 #[derive(Deserialize)]
 struct SessionList {
     items: Vec<SessionSummary>,
@@ -210,9 +219,8 @@ impl Sessions {
         self.items
             .iter()
             .find(|row| row.session_id.as_ref() == id)
-            .and_then(|row| row.projections.as_ref())
-            .and_then(|hints| hints.values.title.clone())
-            .filter(|title| !title.trim().is_empty())
+            .and_then(SessionSummary::title)
+            .cloned()
     }
 }
 
@@ -310,24 +318,16 @@ impl Hero {
                 save_expansion(&self.sessions.expansion);
             }
         }
-        let fallback = cx.t(ns::WORKSPACE, "actions.newSession");
         let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
         let session_row = |row: &SessionSummary, depth: usize, cx: &App| {
             let pending = self.session_pending(row.session_id.as_ref());
             let blank = row.blank && pending.is_none();
-            let title = row
-                .projections
-                .as_ref()
-                .and_then(|hints| hints.values.title.as_ref())
-                .filter(|title| !title.trim().is_empty())
-                .cloned()
-                .unwrap_or_else(|| {
-                    if row.blank {
-                        fallback.clone()
-                    } else {
-                        row.session_id.clone()
-                    }
-                });
+            let title = if blank {
+                cx.t(ns::WORKSPACE, "session.new")
+            } else {
+                row.title().cloned()
+                    .unwrap_or_else(|| cx.t(ns::WORKSPACE, "session.untitled"))
+            };
             NavigationRow::Session {
                 id: row.session_id.clone(),
                 title,

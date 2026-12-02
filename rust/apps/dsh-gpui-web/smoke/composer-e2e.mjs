@@ -464,6 +464,12 @@ smoke: try {
       throw error;
     });
     await shot("native-goal-paused");
+    await waitFor(() => JSON.parse(window.dshGpui.report()).injectedContextCenter);
+    await page.mouse.click(...(await report()).injectedContextCenter);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.expandedInjectedContextGroups === 1);
+    await shot("native-goal-context-expanded");
+    await page.mouse.click(...(await report()).injectedContextCenter);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.expandedInjectedContextGroups === 0);
     console.log("Goal pause click renders Paused Goal with Resume enabled and labels the interrupted turn Stopped");
     const resumed = await goalRpc("resume", { ref: target(paused) });
     assert.equal(resumed.phase, "active");
