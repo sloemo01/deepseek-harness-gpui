@@ -1030,7 +1030,15 @@ impl Render for InputBar {
                     .top(px(0.0))
                     .left(px(0.0))
                     .right(px(0.0))
-                    .h(px(0.0))
+                    // The browser menu dismisses on presses outside the card,
+                    // so its seat spans the card there.
+                    .map(|seat| {
+                        if cfg!(target_arch = "wasm32") {
+                            seat.bottom(px(0.0))
+                        } else {
+                            seat.h(px(0.0))
+                        }
+                    })
                     .child(overlay),
             );
         }

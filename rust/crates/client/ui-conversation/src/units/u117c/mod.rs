@@ -1,7 +1,6 @@
 //! Conversation skeleton, context meter, hero chrome, and width-axis port.
 
 pub mod content;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod context_meter;
 pub mod hero;
 pub mod session;
@@ -15,7 +14,6 @@ pub use content::{
     WorkspaceSelectionState, composer_chain_input, composer_disposition,
     resolve_composer_disposition, width_controls_seat_present, workspace_selection_state,
 };
-#[cfg(not(target_arch = "wasm32"))]
 pub use context_meter::{
     ContextBreakdown, ContextBreakdownColor, ContextMeterDispatch, ContextMeterGesture,
     ContextMeterSegment, ContextMeterState, ContextOccupancy, ContextPressureProjection,

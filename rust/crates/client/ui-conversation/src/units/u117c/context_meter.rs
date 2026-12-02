@@ -16,10 +16,38 @@ use super::styles::popover::{self, PopoverViewport};
 
 /// Canonical token-meter pressure projection needed by the meter. The UI uses
 /// the wire type directly so there is exactly one projection representation.
+#[cfg(not(target_arch = "wasm32"))]
 pub type ContextPressureProjection = dsh_llm_token_meter::units::u090b::ContextPressureProjection;
+#[cfg(target_arch = "wasm32")]
+pub use wire::ContextPressureProjection;
 
 /// Canonical heuristic context composition in token counts.
+#[cfg(not(target_arch = "wasm32"))]
 pub type ContextBreakdown = dsh_llm_token_meter::units::u090b::ContextBreakdownProjection;
+#[cfg(target_arch = "wasm32")]
+pub use wire::ContextBreakdown;
+
+/// Wire shapes for the browser client, which does not link the Host token meter.
+#[cfg(target_arch = "wasm32")]
+mod wire {
+    use serde::Deserialize;
+
+    #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+    #[serde(rename_all = "camelCase")]
+    pub struct ContextPressureProjection {
+        pub pressure_tokens: Option<u64>,
+        pub projected_tokens: Option<u64>,
+        pub context_window: Option<u64>,
+    }
+
+    #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+    #[serde(rename_all = "camelCase")]
+    pub struct ContextBreakdown {
+        pub system_tokens: u64,
+        pub tools_tokens: u64,
+        pub message_tokens: u64,
+    }
+}
 
 /// Context usage rendered by conversation and Chat status surfaces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
