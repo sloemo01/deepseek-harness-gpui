@@ -52,6 +52,10 @@ pub(super) struct Turn {
     pub(super) snapshot_ready: bool,
     creating: bool,
     pub(super) pending_plus_menu: bool,
+    /// Provider, model and effort picked before the session exists.
+    pending_model: Option<(String, String, Option<String>)>,
+    /// `session/selectModel` calls in flight; a queued prompt waits for them.
+    selecting_model: usize,
     queued: Option<String>,
     submission_phase: InputPhase,
     wait_for_end: bool,
@@ -110,6 +114,8 @@ impl Turn {
             snapshot_ready: false,
             creating: false,
             pending_plus_menu: false,
+            pending_model: None,
+            selecting_model: 0,
             queued: None,
             submission_phase: InputPhase::Plain,
             wait_for_end: false,
@@ -794,6 +800,9 @@ impl Hero {
                 match result {
                     Ok(session) => {
                         this.turn.session = Some(session.session_id.clone());
+                        if let Some((provider, model, effort)) = this.turn.pending_model.take() {
+                            this.select_model(provider, model, effort, window, cx);
+                        }
                         this.start_uploads(window, cx);
                         this.watch_terminals(session.session_id.clone(), window, cx);
                         this.follow_session(session.session_id, window, cx);
@@ -1005,6 +1014,9 @@ impl Hero {
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
+        if self.turn.selecting_model > 0 {
+            return;
+        }
         let Some(text) = self.turn.queued.take() else {
             return;
         };
@@ -1093,6 +1105,7 @@ impl Hero {
         log::warn!("{error}");
         self.turn.queued = None;
         self.turn.pending_plus_menu = false;
+        self.turn.pending_model = None;
         self.permission.reset();
         self.turn.submission_phase = InputPhase::Plain;
         self.turn.wait_for_end = false;
@@ -1446,7 +1459,8 @@ impl Hero {
         cx.notify();
     }
 
-    /// Choose the session's model through `session/selectModel`.
+    /// Choose the session's model through `session/selectModel`, creating the
+    /// session first on the New Session screen.
     pub(super) fn select_model(
         &mut self,
         provider: String,
@@ -1457,11 +1471,14 @@ impl Hero {
     ) {
         self.set_model_menu(None, window, cx);
         let Some(session_id) = self.turn.session.clone() else {
+            self.turn.pending_model = Some((provider, model, effort));
+            self.ensure_composer_session(window, cx);
             return;
         };
+        self.turn.selecting_model += 1;
         cx.spawn_in(window, async move |this, cx| {
             let mut request =
-                json!({ "sessionId": session_id, "provider": provider, "model": model });
+                json!({ "sessionId": &session_id, "provider": provider, "model": model });
             if let Some(effort) = effort {
                 request["reasoningEffort"] = json!(effort);
             }
@@ -1469,8 +1486,17 @@ impl Hero {
                 transport::unary::<Value>("session/selectModel", json!({ "request": request }))
                     .await;
             let _ = this.update_in(cx, |this, window, cx| {
+                if this.turn.session.as_ref() != Some(&session_id) {
+                    return;
+                }
+                this.turn.selecting_model = this.turn.selecting_model.saturating_sub(1);
                 match result {
-                    Ok(_) => this.refresh_projections(window, cx),
+                    Ok(_) => {
+                        this.refresh_projections(window, cx);
+                        if this.turn.snapshot_ready {
+                            this.send_prompt(window, cx);
+                        }
+                    }
                     Err(error) => this.turn_failed(error, window, cx),
                 }
                 this.sync_composer(window, cx);
