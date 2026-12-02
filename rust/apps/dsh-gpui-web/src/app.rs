@@ -52,6 +52,7 @@ mod panels;
 mod permission;
 mod plugins_page;
 mod plugin_document;
+mod plugin_market;
 mod presented;
 mod presets_section;
 mod qr;

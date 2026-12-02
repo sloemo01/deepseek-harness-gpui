@@ -26,7 +26,7 @@ use dsh_ui_prelude::{
     },
     icon,
     markdown::{self, MarkdownKind},
-    metrics::radius,
+    metrics::{motion::cubic_bezier, radius},
 };
 
 use super::{
@@ -380,6 +380,17 @@ pub fn state_dot(color: Hsla) -> Div {
 
 /// The skeleton pulse of `dsh-market-skeleton`: 2s cubic-bezier(0.36, 0,
 /// 0.64, 1), opacity 1 → 0.6 at 40% → 1.
+pub(super) fn skeleton_opacity(progress: f32) -> f32 {
+    let curve = (0.36, 0.0, 0.64, 1.0);
+    if progress < 0.4 {
+        1.0 - 0.4 * cubic_bezier(curve, progress / 0.4)
+    } else if progress < 0.8 {
+        0.6 + 0.4 * cubic_bezier(curve, (progress - 0.4) / 0.4)
+    } else {
+        1.0
+    }
+}
+
 fn skeleton_fill(id: impl Into<ElementId>, frame: Div, reduced_motion: bool) -> AnyElement {
     if reduced_motion {
         return frame.into_any_element();
@@ -388,15 +399,7 @@ fn skeleton_fill(id: impl Into<ElementId>, frame: Div, reduced_motion: bool) -> 
         .with_animation(
             id,
             Animation::new(Duration::from_millis(2000)).repeat(),
-            |element, progress| {
-                // Piecewise-linear keys of the oracle's keyframes, eased.
-                let opacity = if progress < 0.4 {
-                    1.0 - 0.4 * (progress / 0.4)
-                } else {
-                    0.6 + 0.4 * ((progress - 0.4) / 0.6)
-                };
-                element.opacity(opacity)
-            },
+            |element, progress| element.opacity(skeleton_opacity(progress)),
         )
         .into_any_element()
 }

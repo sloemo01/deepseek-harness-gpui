@@ -10,6 +10,7 @@ pub mod command_plane;
 mod permission_plane;
 pub mod plugin_inventory;
 pub mod plugin_management;
+mod plugin_market;
 pub mod profile_settings;
 pub mod pairing;
 pub mod present_host;

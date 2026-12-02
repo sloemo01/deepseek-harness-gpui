@@ -3129,6 +3129,7 @@ pub struct BrowserBackend {
     session_content_hooks: Arc<crate::session_content::SessionContentHooks>,
     session_content_runtime: SyncMutex<Option<dsh_cordis::Runtime>>,
     plugin_management: Option<crate::plugin_management::PluginManagement>,
+    pub(crate) plugin_market: crate::plugin_market::WebPluginMarket,
     speech: Arc<crate::speech::SpeechHost>,
     host_event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
     schedule: Arc<dsh_schedule_schedule::units::u024b::ScheduleService>,
@@ -3752,6 +3753,7 @@ impl BrowserBackend {
             home,
             cwd,
             state_root: state_root.to_path_buf(),
+            plugin_market: crate::plugin_market::WebPluginMarket::new(state_root.join("profile")),
             remote_connection: crate::remote_connection::RemoteConnectionState::default(),
             session_content_hooks,
             session_content_runtime,
@@ -7166,6 +7168,7 @@ fn finish_dispatcher(
         })
     });
 
+    register_plugin_market(&mut dispatcher, &backend);
     register_speech(&mut dispatcher, &backend);
 
     for method in ["put", "delete"] {
@@ -11784,6 +11787,67 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn plugin_market_source_edits_require_opt_in_and_survive_reopen() {
+        let root = labeled_root("plugin-market");
+        let backend = browse_backend(&root, None).await;
+        let profile = backend.inventory_profile_dir();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let disabled = invoke(&dispatcher, "pluginMarket", "listIndexes", json!({}))
+            .await
+            .expect_err("market is opt-in");
+        assert_eq!(disabled.code, "gateway/endpoint-unavailable");
+        let manifest_path = profile.join("package.json");
+        let mut manifest: Value =
+            serde_json::from_slice(&std::fs::read(&manifest_path).unwrap()).unwrap();
+        manifest["dsh"]["profile"]["bundles"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!("@deepseek-ai/dsh-experimental-plugin-market-bundle"));
+        std::fs::write(manifest_path, manifest.to_string()).unwrap();
+        assert_eq!(
+            invoke(&dispatcher, "pluginMarket", "listIndexes", json!({}))
+                .await
+                .unwrap(),
+            json!([])
+        );
+        let url = "https://market.example/index.json";
+        invoke(
+            &dispatcher,
+            "pluginMarket",
+            "setIndexes",
+            json!({ "urls": [url] }),
+        )
+        .await
+        .unwrap();
+        let duplicate = invoke(
+            &dispatcher,
+            "pluginMarket",
+            "setIndexes",
+            json!({ "urls": [url, url] }),
+        )
+        .await
+        .expect_err("duplicate is rejected");
+        assert_eq!(duplicate.code, "plugin-market/invalid-index-url");
+        let expected = json!([{ "url": url }]);
+        assert_eq!(
+            invoke(&dispatcher, "pluginMarket", "listIndexes", json!({}))
+                .await
+                .unwrap(),
+            expected
+        );
+        drop(dispatcher);
+        let dispatcher = compose_dispatcher_with_backend(browse_backend(&root, None).await);
+        assert_eq!(
+            invoke(&dispatcher, "pluginMarket", "listIndexes", json!({}))
+                .await
+                .unwrap(),
+            expected
+        );
+        drop(dispatcher);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
     async fn plugin_inventory_and_manager_endpoints_return_composed_catalog() {
         let root = labeled_root("plugin-inventory");
         let state = root.join("state");
@@ -13372,6 +13436,78 @@ mod tests {
             "listing must contain the fixture file: {entries:?}"
         );
         let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+fn register_plugin_market(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<BrowserBackend>) {
+    const METHODS: [(&str, &[&str]); 4] = [
+        ("listIndexes", &[]),
+        ("setIndexes", &["urls"]),
+        ("search", &["url", "query"]),
+        (
+            "readEntryDetail",
+            &["url", "name", "version", "language", "options"],
+        ),
+    ];
+    for (method, params) in METHODS {
+        let backend = backend.clone();
+        register_unary(
+            dispatcher,
+            "pluginMarket",
+            method,
+            params.to_vec(),
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    require_plugin_market_owner(&invocation)?;
+                    let manager = backend.plugin_manager().ok_or_else(|| {
+                        failure(
+                            "gateway/endpoint-unavailable",
+                            "plugin management is unavailable",
+                        )
+                    })?;
+                    let manager = backend
+                        .plugin_management
+                        .as_ref()
+                        .map_or(manager.as_ref(), |management| management.manager());
+                    let value = backend
+                        .plugin_market
+                        .invoke(method, named_arguments(params, args), manager)
+                        .await?;
+                    if method == "setIndexes"
+                        && let Err(error) = backend.emit_host_event("plugin-market/changed", vec![])
+                    {
+                        tracing::warn!(%error, "could not publish plugin market change");
+                    }
+                    Ok(value)
+                })
+            }),
+        );
+    }
+    let backend = backend.clone();
+    register_unary(
+        dispatcher,
+        "pluginRegistryProbe",
+        "fastest",
+        vec![],
+        Arc::new(move |_, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                require_plugin_market_owner(&invocation)?;
+                backend.plugin_market.fastest_registry().await
+            })
+        }),
+    );
+}
+
+fn require_plugin_market_owner(invocation: &GatewayInvocation) -> Result<(), RemoteFailure> {
+    if invocation.peer.principal.kind == dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
+        Ok(())
+    } else {
+        Err(failure(
+            "plugin-market/owner-required",
+            "Only the host owner can access plugin sources.",
+        ))
     }
 }
 

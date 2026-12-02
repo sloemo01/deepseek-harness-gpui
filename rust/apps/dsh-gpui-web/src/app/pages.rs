@@ -263,7 +263,11 @@ impl Hero {
         let args = frame.get("args").cloned().unwrap_or(Value::Null);
         if let Some(page) = &self.pages.plugins {
             page.update(cx, |page, cx| match name {
-                name if name.starts_with("plugin-manager/") => page.host_event(name, &args, cx),
+                name if name.starts_with("plugin-manager/")
+                    || matches!(name, "plugin-market/changed" | "connection/reset") =>
+                {
+                    page.host_event(name, &args, cx)
+                }
                 "web/providers-changed" => page.web_providers_changed(cx),
                 "credentials/reference-updated" => {
                     let reference = args

@@ -32,6 +32,19 @@ use super::{
     },
 };
 
+#[test]
+fn skeleton_pulse_eases_each_segment_and_holds_the_final_opacity() {
+    use super::view::skeleton_opacity;
+
+    assert_eq!(skeleton_opacity(0.0), 1.0);
+    assert!(skeleton_opacity(0.1) > 0.9);
+    assert_eq!(skeleton_opacity(0.4), 0.6);
+    assert!(skeleton_opacity(0.5) < 0.7);
+    assert_eq!(skeleton_opacity(0.8), 1.0);
+    assert_eq!(skeleton_opacity(0.9), 1.0);
+    assert_eq!(skeleton_opacity(1.0), 1.0);
+}
+
 // ---------------------------------------------------------------------------
 // Git source syntax (oracle: plugin-market-index/tests/source.spec.ts).
 // ---------------------------------------------------------------------------

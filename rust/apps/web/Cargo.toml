@@ -33,6 +33,7 @@ dsh-host-frontend-static = { path = "../../crates/host/frontend-static" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
 dsh-host-plugin-inventory = { path = "../../crates/host/plugin-inventory" }
 dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
+dsh-boot-plugin-market = { path = "../../crates/boot/plugin-market" }
 dsh-core = { path = "../../crates/core" }
 dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
 dsh-core-session = { path = "../../crates/core/session" }
@@ -64,6 +65,7 @@ dsh-interaction-user-approval = { path = "../../crates/interaction/user-approval
 dsh-session-session-title = { path = "../../crates/session/session-title" }
 dsh-session-session-title-first-prompt-llm = { path = "../../crates/session/session-title-first-prompt-llm" }
 dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
 dsh-client-ui-session-status = { path = "../../crates/client/ui-session-status" }
 dsh-core-agent = { path = "../../crates/core/agent" }
 dsh-session-session-persistence = { path = "../../crates/session/session-persistence" }
