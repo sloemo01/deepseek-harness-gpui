@@ -45,7 +45,15 @@ fn item(
     cx: &mut Context<Hero>,
 ) -> impl IntoElement {
     item_sized(
-        id, glyph, glyph_size, label, trailing, select, ITEM_HEIGHT, 8.0, cx,
+        id,
+        glyph,
+        glyph_size,
+        label,
+        trailing,
+        select,
+        ITEM_HEIGHT,
+        8.0,
+        cx,
     )
 }
 
@@ -100,9 +108,7 @@ fn separator(cx: &App) -> impl IntoElement {
         .bg(cx.theme().palette.alias_border_l2)
 }
 
-/// Menu fill composited onto the page base. The oracle blurs what lies behind
-/// its translucent menus; GPUI has no backdrop blur, so the fill is flattened
-/// to keep the covered text from showing through.
+/// Opaque menu fill for surfaces that do not use the backdrop filter.
 pub(super) fn flattened_menu_fill(p: &dsh_ui_prelude::Palette) -> gpui::Hsla {
     let fill = p.menu_surface_fill;
     let base = p.alias_bg_base;

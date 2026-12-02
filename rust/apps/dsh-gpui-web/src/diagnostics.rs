@@ -65,6 +65,7 @@ thread_local! {
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static PENDING_APPROVALS: Cell<usize> = const { Cell::new(0) };
     static TRIGGER_ROWS: Cell<usize> = const { Cell::new(0) };
+    static TRIGGER_MENU_BOUNDS: Cell<Option<[f32; 4]>> = const { Cell::new(None) };
     static TRAJECTORY_RECORDS: Cell<usize> = const { Cell::new(0) };
     static WORKSPACES_LOADED: Cell<bool> = const { Cell::new(false) };
     static CARDS: RefCell<std::collections::BTreeMap<&'static str, usize>> = const { RefCell::new(std::collections::BTreeMap::new()) };
@@ -117,6 +118,18 @@ pub(crate) fn set_trajectory_records(records: usize) {
 /// Rows in the open composer trigger menu; zero while it is closed.
 pub(crate) fn set_trigger_rows(rows: usize) {
     TRIGGER_ROWS.set(rows);
+    if rows == 0 {
+        TRIGGER_MENU_BOUNDS.set(None);
+    }
+}
+
+pub(crate) fn set_trigger_menu_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    TRIGGER_MENU_BOUNDS.set(Some([
+        bounds.origin.x.into(),
+        bounds.origin.y.into(),
+        bounds.size.width.into(),
+        bounds.size.height.into(),
+    ]));
 }
 
 pub(crate) fn set_draft_bytes(bytes: usize) {
@@ -399,7 +412,7 @@ pub(crate) fn report() -> String {
     write!(
         json,
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
-         \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
+         \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\"gpuBackdropTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
          \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"turnUsageTokens\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"presentedCardCenter\":{},\"floatMenuRowCenter\":{},\"pairingDenyCenter\":{},\"dockDividerCenter\":{},\"dockVisibleWidth\":{dock_width},\"dockSliding\":{dock_sliding},\"sidebarWidth\":{sidebar_width},\"sidebarWide\":{sidebar_wide},\"sidebarOpacity\":{sidebar_opacity},\"cards\":{{{}}}}}",
         linear_memory_bytes(),
@@ -409,6 +422,7 @@ pub(crate) fn report() -> String {
         stats.gpu_buffer_bytes,
         stats.gpu_atlas_texture_bytes,
         stats.gpu_path_target_bytes,
+        stats.gpu_backdrop_target_bytes,
         stats.scratch_capacity_bytes,
         stats.atlas_textures[0],
         stats.atlas_textures[1],
@@ -449,8 +463,9 @@ pub(crate) fn report() -> String {
     json.pop();
     write!(
         json,
-        ",\"compactionCenter\":{}",
+        ",\"compactionCenter\":{},\"triggerMenuBounds\":{}",
         serde_json::json!(center(COMPACTION_BOUNDS.get())),
+        serde_json::json!(TRIGGER_MENU_BOUNDS.get()),
     )
     .expect("writing to a String cannot fail");
     write!(

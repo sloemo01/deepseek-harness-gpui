@@ -13,6 +13,7 @@ use dsh_ui_prelude::gpui::{
     AnyElement, App, FontWeight, MouseButton, SharedString, Window, div, prelude::*, px, relative,
 };
 use dsh_ui_prelude::metrics::radius;
+use dsh_ui_prelude::theme::Appearance;
 use dsh_ui_prelude::{ActiveTheme, Localize, icon};
 
 use super::{InputTriggerCrumb, MenuGroupStatus, MenuState, PickAction};
@@ -251,17 +252,39 @@ pub fn render_trigger_menu(
     if !model.open {
         return None;
     }
-    let p = cx.theme().palette;
+    let theme = cx.theme();
+    let p = theme.palette;
     let mut surface = div()
         .flex()
         .flex_col()
+        .w_full()
         .max_h(px(max_height))
         .overflow_hidden()
         .p(px(4.0))
         .rounded(px(radius::LG))
-        .bg(p.specific_menu)
-        .shadow(cx.theme().elevation_prominent(p.alias_border_l1));
+        .backdrop_filter(px(40.0), 1.5)
+        .bg(if cfg!(target_arch = "wasm32") {
+            p.menu_surface_fill
+        } else {
+            p.alias_bg_base
+        })
+        .shadow(theme.elevation_prominent(match theme.appearance {
+            Appearance::Light => p.alias_border_l1,
+            Appearance::Dark => p.alias_border_l3,
+        }));
 
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        surface = surface.child(
+            div()
+                .absolute()
+                .size_full()
+                .top_0()
+                .left_0()
+                .rounded(px(radius::LG))
+                .bg(p.specific_menu),
+        );
+    }
     for header in &model.headers {
         let mut trail = div()
             .flex_none()
@@ -365,9 +388,9 @@ pub fn render_trigger_menu(
                 viewport = viewport.child(
                     div()
                         .flex_none()
-                        .min_h(px(23.0))
+                        .min_h(px(30.0))
                         .px(px(8.0))
-                        .pt(px(5.0))
+                        .pt(px(12.0))
                         .pb(px(2.0))
                         .when(row.index > 0, |heading| heading.mt(px(3.0)))
                         .text_size(px(11.0))

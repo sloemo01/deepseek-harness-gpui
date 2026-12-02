@@ -203,10 +203,17 @@ impl Hero {
     }
 
     pub(super) fn set_header_menu(&mut self, next: Option<HeaderMenu>) {
-        self.header_menu_exit = self.header_menu
+        self.header_menu_exit = self
+            .header_menu
             .filter(|menu| *menu != HeaderMenu::Panel && Some(*menu) != next)
             .filter(|_| !super::motion::reduced())
-            .map(|menu| (menu, js_sys::Date::now(), if next.is_some() { 10.0 } else { 80.0 }));
+            .map(|menu| {
+                (
+                    menu,
+                    js_sys::Date::now(),
+                    if next.is_some() { 10.0 } else { 80.0 },
+                )
+            });
         self.header_menu = next;
     }
 
@@ -408,7 +415,7 @@ impl Hero {
     }
 
     /// Download the `session.v2.jsonl` ZIP built from the stored log.
-    fn download_session_log(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn download_session_log(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(session) = self.turn.session.clone() else {
             return;
         };
@@ -490,7 +497,8 @@ impl Hero {
                 .when(exiting.is_none(), |row| {
                     row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
                         .on_click(move |_, window, cx| {
-                            let _ = owner.update(cx, |hero, cx| hero.run_header_item(id, window, cx));
+                            let _ =
+                                owner.update(cx, |hero, cx| hero.run_header_item(id, window, cx));
                         })
                 })
                 .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
@@ -567,7 +575,9 @@ impl Hero {
                     .when(exiting.is_none(), |scrim| {
                         scrim.on_mouse_down(MouseButton::Left, move |event, _, cx| {
                             if crate::diagnostics::header_menu_trigger_contains(&event.position)
-                                || crate::diagnostics::session_panel_toggle_contains(&event.position)
+                                || crate::diagnostics::session_panel_toggle_contains(
+                                    &event.position,
+                                )
                             {
                                 return;
                             }
