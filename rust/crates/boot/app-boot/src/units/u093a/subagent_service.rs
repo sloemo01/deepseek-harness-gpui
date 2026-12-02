@@ -626,6 +626,14 @@ impl NativeSubagentService {
             .map_err(|error| error.to_string())
     }
 
+    /// Stop one child's turn for a person. A child that is not live is left alone.
+    pub fn interrupt_child(&self, child_id: &str) -> Result<(), String> {
+        match self.agents.get(&SessionId::from(child_id.to_owned())) {
+            Some(child) if child.header().origin.is_some() => self.interrupt(child_id),
+            _ => Ok(()),
+        }
+    }
+
     /// Dispose one exact child activation and forget its tree membership.
     pub fn dispose_member(&self, child_id: &str) -> Result<(), String> {
         let record = self

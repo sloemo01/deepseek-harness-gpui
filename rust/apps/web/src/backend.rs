@@ -76,7 +76,10 @@ use dsh_api_workspace_controller::units::u005a::{
     default_workspace_directory,
 };
 use dsh_api_workspace_files::units::u008b::WorkspaceFileScope;
-use dsh_boot_app_boot::units::u093a::subagent_service::NativeSubagentService;
+use dsh_api_session_controller::units::u010b::remotes::SubagentPromptRequest;
+use dsh_boot_app_boot::units::u093a::subagent_service::{
+    NativeSubagentService, SubagentPromptError,
+};
 use dsh_boot_plugin_manager::units::u094b::manager::{
     OfficialCatalogFacade, PluginManager, PluginManagerConfig, PluginManagerRemoteNamespace,
     RustOfficialCatalog,
@@ -1521,6 +1524,13 @@ impl SettingsBackend {
     pub(crate) fn bind_subagents(&self, service: Arc<NativeSubagentService>) {
         *self.subagents.lock().expect("subagent service poisoned") = Some(service);
         self.apply_subagent_limits();
+    }
+
+    fn subagents(&self) -> Option<Arc<NativeSubagentService>> {
+        self.subagents
+            .lock()
+            .expect("subagent service poisoned")
+            .clone()
     }
 
     fn apply_subagent_limits(&self) {
@@ -6074,6 +6084,109 @@ impl BrowserBackend {
         encode(json!({"accepted": true}))
     }
 
+    /// `subagents/prompt`: a person's message to one child, delivered through
+    /// its live tree. The root conversation is activated when it is not live.
+    async fn subagent_prompt(
+        &self,
+        request: SubagentPromptRequest,
+    ) -> Result<Value, RemoteFailure> {
+        use dsh_api_session_controller::units::u003::wire::{PromptContentPart, PromptMode};
+        let child_id = request.child_session_id.as_str();
+        let child_failure = |code: &str, message: String| {
+            failure_with_details(code, message, json!({ "childSessionId": child_id }))
+        };
+        let mut content = Vec::with_capacity(request.content.len());
+        for part in &request.content {
+            let PromptContentPart::Text { text } = part else {
+                let reason = "attachments to a subagent are not supported by this host";
+                return Err(failure_with_details(
+                    "subagent/attachment-invalid",
+                    reason,
+                    json!({ "reason": reason }),
+                ));
+            };
+            content.push(json!({ "type": "text", "text": text }));
+        }
+        if request.content.iter().all(|part| {
+            matches!(part, PromptContentPart::Text { text } if text.trim().is_empty())
+        }) {
+            return Err(bad_request("a subagent prompt needs content"));
+        }
+        let mut source = json!({ "kind": "user", "rpcId": request.request_id.as_str() });
+        if let Some(value) = &request.client_time_zone {
+            let Some(zone) = canonical_client_time_zone(value) else {
+                return Err(failure_with_details(
+                    "subagent/invalid-time-zone",
+                    "clientTimeZone must be UTC or a valid IANA Area/Location name",
+                    json!({ "value": value }),
+                ));
+            };
+            source["clientTimeZone"] = json!(zone);
+        }
+        let Some(service) = self.settings.subagents() else {
+            return Err(child_failure(
+                "subagent/delivery-unavailable",
+                "this host runs no subagents".to_owned(),
+            ));
+        };
+        let mut root = child_id.to_owned();
+        loop {
+            let (header, _) = self
+                .read_session(&root)
+                .await
+                .map_err(|error| child_failure("subagent/unauthorized", error.message))?;
+            match header.parent_session.filter(|_| header.origin.is_some()) {
+                Some(parent) => root = parent.to_string(),
+                None => break,
+            }
+        }
+        if root == child_id {
+            return Err(child_failure(
+                "subagent/unauthorized",
+                "the session is not a subagent".to_owned(),
+            ));
+        }
+        self.agent_host
+            .resolve_agent(&root)
+            .await
+            .map_err(|error| child_failure("subagent/delivery-unavailable", error.to_string()))?;
+        self.forward_live_session_events(&root);
+        let message_id = service
+            .prompt_child(
+                child_id,
+                Value::Array(content),
+                source,
+                request.delivery == PromptMode::Steer,
+            )
+            .await
+            .map_err(|error| match error {
+                SubagentPromptError::NotResumable => child_failure(
+                    "subagent/not-resumable",
+                    "the subagent cannot be continued".to_owned(),
+                ),
+                SubagentPromptError::Unauthorized => child_failure(
+                    "subagent/unauthorized",
+                    "the subagent does not belong to a live conversation".to_owned(),
+                ),
+                SubagentPromptError::Unavailable(reason) => {
+                    child_failure("subagent/delivery-unavailable", reason)
+                }
+            })?;
+        self.forward_live_session_events(child_id);
+        encode(json!({ "messageId": message_id }))
+    }
+
+    /// `subagents/interruptByUser`: stop a child's current turn. A child that
+    /// is absent or idle needs no work.
+    fn subagent_interrupt(&self, child_id: &str) -> Result<Value, RemoteFailure> {
+        if let Some(service) = self.settings.subagents() {
+            service
+                .interrupt_child(child_id)
+                .map_err(|error| failure("gateway/internal", error))?;
+        }
+        encode(json!({ "accepted": true }))
+    }
+
     /// `session/fork` through the serving adapter. Without an installed command
     /// plane the endpoint fails loudly rather than fabricating a forked log.
     async fn session_fork(&self, request: SessionForkRequest) -> Result<Value, RemoteFailure> {
@@ -6124,20 +6237,19 @@ impl BrowserBackend {
         &self,
         request: SessionFollowRequest,
     ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
-        let session_id = match request.address {
-            SessionAddress::Session { session_id } => session_id,
-            SessionAddress::Subagent { .. } => {
-                return Err(failure(
-                    "session/unavailable",
-                    "subagent follow is not composed by the Rust browser backend yet",
-                ));
-            }
+        let session_id = match &request.address {
+            SessionAddress::Session { session_id } => session_id.clone(),
+            SessionAddress::Subagent {
+                child_session_id, ..
+            } => child_session_id.clone(),
         };
+        let is_child = matches!(request.address, SessionAddress::Subagent { .. });
         // Oracle opening order (`WebController.follow`): the committed-event
         // subscription and the assistant-stream binding both exist before the
         // opening read, so nothing committed or streamed in between is lost.
         let mut receiver = self.session_events.subscribe();
-        if request.activate == Some(true) {
+        // A child comes back through a prompt to its parent's tree, never here.
+        if request.activate == Some(true) && !is_child {
             self.agent_host
                 .resolve_agent(session_id.as_str())
                 .await
@@ -6158,7 +6270,15 @@ impl BrowserBackend {
         let (header, events) = if let Some(agent) = self.agent_host.live_registry().get(&core_id) {
             (agent.header(), agent.events())
         } else {
-            self.read_session(session_id.as_str()).await?
+            self.read_session(session_id.as_str())
+                .await
+                .map_err(|error| {
+                    if is_child && error.code == "session/not-found" {
+                        session_page_not_found(&request.address)
+                    } else {
+                        error
+                    }
+                })?
         };
         let cursor = events
             .last()
@@ -6167,6 +6287,14 @@ impl BrowserBackend {
         let events = Arc::new(events);
         let projections =
             self.projection_baseline_for_session(session_id.as_str(), &header, Arc::clone(&events));
+        if is_child {
+            validate_history_address(
+                &request.address,
+                &header,
+                find_inherited_event_count(&events).get() as usize,
+                Some(&projections.values),
+            )?;
+        }
         // Oracle `resolveHistoryRequest`: the opening snapshot is the newest
         // history page under the request's message budget and turn window.
         let (page_events, has_more) = paginate_session_history(
@@ -7632,6 +7760,32 @@ fn finish_dispatcher(
             })
         })
     });
+    register_unary(&mut dispatcher, "subagents", "prompt", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "subagents/prompt request")?;
+                backend.subagent_prompt(request).await
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "subagents",
+        "interruptByUser",
+        vec!["childSessionId"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let child: String = decode(&args, 0, "subagents/interruptByUser child id")?;
+                    backend.subagent_interrupt(&child)
+                })
+            })
+        },
+    );
     register_stream(&mut dispatcher, "session", "follow", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -10777,6 +10931,53 @@ mod tests {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
         assert_eq!(projections["asOfSeq"], json!(-1));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn follow_opens_a_child_through_its_parent_only() {
+        let (backend, parent_id, root) = backend_with_session().await;
+        let child_id = minted_session_id();
+        let mut header = CoreSessionHeader::new(child_id.clone(), now_ms() as u64);
+        header.cwd = Some(backend.cwd.clone());
+        header.parent_session = Some(CoreSessionId::from(parent_id.as_str()));
+        header.origin = Some(dsh_core::session_header::SessionOrigin::Subagent);
+        let child = backend.runtime.create_session(header).await.unwrap();
+        child
+            .append(SessionEventInput {
+                kind: "subagent/descriptor".into(),
+                data: json!({
+                    "version": 3, "mode": "continuable", "provider": "spawn",
+                    "label": "Probe", "agentProvider": "test", "agentModel": "test",
+                }),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .unwrap();
+        let follow = |parent: &str| {
+            backend.session_follow_stream(SessionFollowRequest {
+                address: SessionAddress::Subagent {
+                    parent_session_id: parent.into(),
+                    child_session_id: child_id.as_str().into(),
+                    mode: SubagentMode::Continuable,
+                },
+                max_messages: None,
+                turn_window: None,
+                activate: None,
+                assistant_stream: None,
+            })
+        };
+        let mut stream = follow(parent_id.as_str()).await.expect("child follow");
+        let frame = stream.next().await.unwrap().unwrap().unwrap();
+        assert_eq!(frame["type"], json!("snapshot"));
+        assert_eq!(
+            frame["projections"]["values"]["subagent"]["label"],
+            json!("Probe")
+        );
+        let error = follow("another-parent").await.err().expect("wrong parent");
+        assert_eq!(error.code, "subagent/unauthorized");
         let _ = std::fs::remove_dir_all(root);
     }
 
