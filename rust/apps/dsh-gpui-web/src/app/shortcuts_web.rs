@@ -18,6 +18,9 @@ use super::Hero;
 
 const STORAGE_KEY: &str = "dsh.keybindings.v1";
 
+/// Bound to Control on every platform, unlike the other defaults.
+const TERMINAL_NEW: &str = "terminal.new";
+
 /// One editable command: id, English label, search aliases and default key.
 struct Command {
     id: &'static str,
@@ -104,6 +107,20 @@ const COMMANDS: &[Command] = &[
         aliases: &["right sidebar"],
         code: "KeyB",
         extra: Some(Modifier::Shift),
+    },
+    Command {
+        id: "workspace.files",
+        label: "Workspace files",
+        aliases: &["workspace files", "files"],
+        code: "KeyP",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: TERMINAL_NEW,
+        label: "New terminal",
+        aliases: &["new terminal", "shell"],
+        code: "Backquote",
+        extra: None,
     },
     Command {
         id: "pane.split",
@@ -200,7 +217,11 @@ fn primary(platform: Platform) -> Modifier {
 }
 
 fn default_chord(command: &Command, platform: Platform) -> Chord {
-    let mut modifiers = BTreeSet::from([primary(platform)]);
+    let mut modifiers = BTreeSet::from([if command.id == TERMINAL_NEW {
+        Modifier::Control
+    } else {
+        primary(platform)
+    }]);
     if let Some(extra) = command.extra {
         modifiers.insert(extra);
     }
@@ -446,6 +467,8 @@ impl Hero {
             Some(id @ ("pane.split" | "pane.fullscreen.toggle" | "page.close" | "page.refresh")) => {
                 return self.right_panel_shortcut(id, window, cx);
             }
+            Some("workspace.files") if session().is_some() => self.open_files_command(window, cx),
+            Some(TERMINAL_NEW) if session().is_some() => self.open_terminal(None, window, cx),
             Some("session.fork") if session().is_some() && !self.turn_running() => {
                 self.fork_session(None, window, cx)
             }

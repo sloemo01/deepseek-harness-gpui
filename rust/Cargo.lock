@@ -5012,6 +5012,7 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "console_error_panic_hook",
+ "dsh-api-terminal-controller",
  "dsh-client-ui-agent-preset",
  "dsh-client-ui-commands",
  "dsh-client-ui-conversation",
@@ -5037,6 +5038,7 @@ dependencies = [
  "dsh-client-ui-settings-web-search",
  "dsh-client-ui-shortcuts",
  "dsh-client-ui-sidebar-documentpreview",
+ "dsh-client-ui-sidebar-terminal",
  "dsh-client-ui-trajectory",
  "dsh-experimental-client-ui-voice-input",
  "dsh-session-query-session-log-export",

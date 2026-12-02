@@ -303,6 +303,10 @@ impl Hero {
             }
             let preference = theme_of(self.settings.general.theme);
             let code_size = self.settings.general.code_font_size as f32;
+            super::terminal::set_font(
+                self.settings.general.terminal_font_family.clone(),
+                self.settings.general.terminal_font_size as f32,
+            );
             cx.update_global::<Theme, _>(|theme, _| {
                 theme.set_preference(preference);
                 theme.typography.code_font_size = code_size;

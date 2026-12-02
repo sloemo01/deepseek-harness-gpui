@@ -188,6 +188,7 @@ enum Frame {
 /// and applied during the message event. No client-side queue retains frames.
 pub struct Mux {
     socket: WebSocket,
+    first_stream: String,
     _open: Closure<dyn FnMut(Event)>,
     _message: Closure<dyn FnMut(MessageEvent)>,
     _close: Closure<dyn FnMut(CloseEvent)>,
@@ -215,6 +216,15 @@ impl Mux {
             on_error,
             Some(on_end),
         )
+    }
+
+    /// Send one uplink item on the first stream. The caller waits for that
+    /// stream's first item, so the socket is already open.
+    pub fn send(&self, value: Value) -> Result<(), String> {
+        let frame = json!({"type": "item", "streamId": self.first_stream, "value": value});
+        self.socket
+            .send_with_str(&frame.to_string())
+            .map_err(js_error)
     }
 
     fn open_inner(
@@ -255,6 +265,7 @@ impl Mux {
             })
             .collect();
 
+        let first_stream = streams.first().map_or_else(String::new, |(_, id)| id.clone());
         let failed = Rc::new(Cell::new(false));
         let failed_on_end = failed.clone();
         let on_error = Rc::new(on_error);
@@ -333,6 +344,7 @@ impl Mux {
         socket.set_onclose(Some(close.as_ref().unchecked_ref()));
         Ok(Self {
             socket,
+            first_stream,
             _open: open,
             _message: message,
             _close: close,

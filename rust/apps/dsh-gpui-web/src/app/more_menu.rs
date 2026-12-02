@@ -303,6 +303,39 @@ impl Hero {
         ))
     }
 
+    /// The Start page's More tools menu: the sidebar's plugin rows for the right region.
+    pub(super) fn guide_tools_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        surface(380.0, cx)
+            .on_mouse_down_out(cx.listener(|hero, event: &gpui::MouseDownEvent, _, cx| {
+                super::press::dismissed(super::panels::TOOLS_MENU, event.position);
+                hero.close_guide_menu(cx);
+            }))
+            .child(item(
+                "guide-browse-plugins",
+                "plugin-pinwheel-outline",
+                14.0,
+                cx.t("entryCustomization", "install"),
+                None,
+                Rc::new(|hero, window, cx| {
+                    hero.close_guide_menu(cx);
+                    hero.open_panel(Panel::Plugins, window, cx);
+                }),
+                cx,
+            ))
+            .child(item(
+                "guide-create-plugin",
+                "plus-outline",
+                14.0,
+                cx.t("entryCustomization", "create"),
+                None,
+                Rc::new(|hero, window, cx| {
+                    hero.close_guide_menu(cx);
+                    hero.create_plugin("createPrompt.rightbar", window, cx);
+                }),
+                cx,
+            ))
+    }
+
     /// Start a Creator draft with a region's prompt without sending it.
     pub(super) fn create_plugin(
         &mut self,

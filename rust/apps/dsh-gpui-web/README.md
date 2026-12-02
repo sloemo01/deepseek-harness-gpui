@@ -174,6 +174,10 @@ node apps/dsh-gpui-web/smoke/composer-e2e.mjs --sessions true --workspaces true 
 
 The Linux panel test opened a directory and a 40-byte text preview. The settled transcript, Files and Preview samples each measured 21,233,664 bytes of WASM linear memory, 532,480 bytes of GPU buffers, 1,048,576 bytes of atlas textures and 3,088 bytes of renderer scratch capacity.
 
+### Terminal
+
+The Start page's **New terminal** card and `Control+backtick` open a terminal tab (`src/app/terminal.rs`); the chevron beside the card title chooses the shell. The pane emulates the screen with the `TerminalEmulator` it shares with the native client and holds two `remote.mux` streams: `terminal/retain` keeps the process for this window and `terminal/attach` carries output down and numbered input up. After a lost connection it attaches again from a full snapshot and never replays earlier input. Closing the tab ends the process. Double-click a tab to rename its terminal.
+
 ### Known gaps against the oracle
 
 - The approval, question, plan review, todo, goal, plan chip and feedback cards follow the oracle source but have not been compared against live oracle screenshots. `composer-e2e.mjs` only asserts that the `cards` counters stay idle after a plain turn.
@@ -220,7 +224,7 @@ Calling `session/selectModel` once with `provider: nvidia` saves it as the defau
 
 - Models: the page is the shared `dsh-client-ui-settings-models` section. OAuth sign-in cards appear only for providers that the Host reports as OAuth-capable.
 - Remote connection: only the access address and the one-time login QR code are shown. Pairing requests, cancelling a ticket and ticket expiry are not ported.
-- Shortcuts: the dialog lists three editable commands (`shortcuts.open`, `settings.open`, `session.fork`) because `dsh-client-shortcuts` does not build for wasm.
+- Shortcuts: the dialog lists the commands this client implements (`COMMANDS` in `src/app/shortcuts_web.rs`) because `dsh-client-shortcuts` does not build for wasm.
 
 ## PTC smoke test
 

@@ -69,6 +69,7 @@ mod shell;
 mod shell_keys;
 mod shortcuts_web;
 mod sidebar_view;
+mod terminal;
 mod toast;
 mod trajectory;
 mod trigger;

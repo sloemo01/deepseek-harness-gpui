@@ -42,6 +42,8 @@ gpui = { workspace = true }
 dsh-ui-prelude = { path = "../../crates/ui-prelude" }
 dsh-client-ui-core = { path = "../../crates/client/ui-core" }
 dsh-client-ui-sidebar-documentpreview = { path = "../../crates/client/ui-sidebar-documentpreview" }
+dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
+dsh-client-ui-sidebar-terminal = { path = "../../crates/client/ui-sidebar-terminal" }
 dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset", default-features = false, features = ["gpui-wasm"] }
 dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
 dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }

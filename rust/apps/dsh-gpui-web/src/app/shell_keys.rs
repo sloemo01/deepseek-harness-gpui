@@ -36,6 +36,15 @@ impl Hero {
                         }
                         return;
                     }
+                    if keystroke.key == "escape" && hero.close_guide_menu(cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    // Plain keys typed into a terminal belong to its program.
+                    if hero.terminal_focused(window, cx) && !hero.overlay_open() {
+                        hero.stop_press = None;
+                        return;
+                    }
                     if keystroke.key == "escape"
                         && hero.header_menu.is_some()
                         && !hero.settings.open
