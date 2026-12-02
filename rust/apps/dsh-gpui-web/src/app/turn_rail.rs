@@ -293,6 +293,8 @@ pub(super) struct TurnRail {
     settle: u8,
     /// Last landing line, for diagnostics.
     landed: Option<usize>,
+    /// The landing's 24 px inset is still to be applied.
+    inset_pending: bool,
 }
 
 impl TurnRail {
@@ -488,7 +490,9 @@ impl Hero {
             item_ix: line,
             offset_in_item: px(0.0),
         });
-        self.turn.list.scroll_by(px(-24.0));
+        // The inset waits until the row is laid out: rows above an unmeasured
+        // row have no height yet, so an early offset lands on the wrong row.
+        self.turn.rail.inset_pending = true;
         self.turn.rail.settle = 3;
         self.turn.rail.landed = Some(line);
     }
@@ -702,6 +706,17 @@ impl Hero {
             return None;
         }
         self.turn.rail.height = height;
+        if self.turn.rail.inset_pending
+            && let Some(line) = self.turn.rail.landed
+            && self.turn.list.bounds_for_item(line).is_some()
+        {
+            self.turn.rail.inset_pending = false;
+            self.turn.list.scroll_by(px(-24.0));
+            self.turn.rail.settle = self.turn.rail.settle.max(2);
+        }
+        if self.turn.rail.inset_pending {
+            window.request_animation_frame();
+        }
         if self.turn.rail.settle > 0 {
             self.turn.rail.settle -= 1;
             window.request_animation_frame();

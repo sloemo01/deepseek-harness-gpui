@@ -913,9 +913,11 @@ impl Hero {
             if !self.turn.snapshot_ready {
                 self.turn.rail.reader_scrolled = false;
                 let count = self.turn.lines.borrow().len();
-                if count > 0 {
-                    self.turn.list.scroll_to_reveal_item(count - 1);
-                }
+                // Past the end clamps to the floor once rows are measured.
+                self.turn.list.scroll_to(gpui::ListOffset {
+                    item_ix: count,
+                    offset_in_item: px(0.0),
+                });
             }
             self.turn.snapshot_ready = true;
             self.dispatch_permission(window, cx);
