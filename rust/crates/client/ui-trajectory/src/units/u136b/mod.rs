@@ -15,7 +15,10 @@ pub use model::{
     TrajectoryRequestNumber, TrajectoryUsage,
 };
 #[cfg(any(not(target_arch = "wasm32"), feature = "gpui-wasm"))]
-pub use view::{RecordTarget, TrajectoryTable, TrajectoryTableEvent, TrajectoryTableSnapshot};
+pub use view::{
+    RecordTarget, TrajectoryMarkdown, TrajectoryTable, TrajectoryTableEvent,
+    TrajectoryTableSnapshot, TrajectoryText,
+};
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;

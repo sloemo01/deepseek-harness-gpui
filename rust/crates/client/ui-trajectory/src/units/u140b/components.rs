@@ -7,12 +7,14 @@
 
 use std::rc::Rc;
 
+use dsh_client_ui_primitives::units::u146c::{
+    TextInput, TextInputEvent, text_input_mouse_handlers,
+};
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
-    self, AnyElement, App, Context, FocusHandle, KeyDownEvent, Render, SharedString, Window, div,
-    px,
+    self, AnyElement, App, Context, Entity, Render, SharedString, Subscription, Window, div, px,
 };
-use dsh_ui_prelude::{ActiveTheme, FocusRing, icon};
+use dsh_ui_prelude::{ActiveTheme, FocusRing, components::hairline, icon};
 
 use crate::units::u132a::{
     TrajectoryCellKind, TrajectoryCellProps, Translator, format_elapsed_seconds,
@@ -322,14 +324,15 @@ pub struct TrajectoryToolbarProps {
 /// GPUI entity behind `TrajectoryToolbar.tsx`.
 pub struct TrajectoryToolbarView {
     props: TrajectoryToolbarProps,
-    search_focus: FocusHandle,
+    /// Created by the first render, which has the window it needs.
+    search: Option<(Entity<TextInput>, Subscription)>,
 }
 
 impl TrajectoryToolbarView {
-    pub fn new(props: TrajectoryToolbarProps, cx: &mut Context<Self>) -> Self {
+    pub fn new(props: TrajectoryToolbarProps, _: &mut Context<Self>) -> Self {
         Self {
             props,
-            search_focus: cx.focus_handle(),
+            search: None,
         }
     }
 
@@ -339,12 +342,29 @@ impl TrajectoryToolbarView {
         cx.notify();
     }
 
-    fn edit_search(&mut self, next: String, window: &mut Window, cx: &mut Context<Self>) {
-        if next != self.props.search_query {
-            self.props.search_query = next.clone();
-            (self.props.on_search_query_change)(next, window, cx);
-            cx.notify();
+    fn search_input(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<TextInput> {
+        if let Some((input, _)) = &self.search {
+            return input.clone();
         }
+        let query = self.props.search_query.clone();
+        let input = cx.new(|cx| TextInput::new(&query, style::toolbar::FONT_SIZE, window, cx));
+        let changes = cx.subscribe_in(&input, window, |view, input, event, window, cx| {
+            if *event != TextInputEvent::Changed {
+                cx.notify();
+                return;
+            }
+            let next = input.read(cx).value().to_owned();
+            if next == view.props.search_query {
+                return;
+            }
+            view.props.search_query.clone_from(&next);
+            // The owner answers by updating this view.
+            let report = view.props.on_search_query_change.clone();
+            window.defer(cx, move |window, cx| report(next, window, cx));
+            cx.notify();
+        });
+        self.search = Some((input.clone(), changes));
+        input
     }
 }
 
@@ -561,14 +581,15 @@ impl Render for TrajectoryToolbarView {
                 cx,
             ));
 
-        let focused = self.search_focus.is_focused(window);
+        let placeholder = t.t("toolbar.searchPlaceholder", &[]);
+        let input = self.search_input(window, cx);
         let query = self.props.search_query.clone();
-        let display = if query.is_empty() {
-            t.t("toolbar.searchPlaceholder", &[])
-        } else {
-            query.clone()
-        };
-        let focus = self.search_focus.clone();
+        input.update(cx, |input, cx| {
+            input.configure(placeholder, false, cx);
+            input.set_value(&query, cx);
+        });
+        let focused = input.read(cx).focus.is_focused(window);
+        let focus = input.read(cx).focus.clone();
         let search = div()
             .id("trajectory-search")
             .flex()
@@ -579,7 +600,7 @@ impl Render for TrajectoryToolbarView {
             .ml_auto()
             .px(px(style::toolbar::SEARCH_PADDING_X))
             .gap(px(style::toolbar::SEARCH_GAP))
-            .border(px(style::toolbar::SEARCH_BORDER))
+            .border(hairline())
             .border_color(if focused {
                 p.alias_state_business_primary
             } else {
@@ -593,9 +614,6 @@ impl Render for TrajectoryToolbarView {
             })
             .text_size(px(style::toolbar::FONT_SIZE))
             .line_height(px(style::toolbar::LINE_HEIGHT))
-            .track_focus(&self.search_focus)
-            .focus_ring(cx)
-            .tab_index(0)
             .cursor_text()
             .child(
                 icon("search-outline")
@@ -603,46 +621,12 @@ impl Render for TrajectoryToolbarView {
                     .color(p.alias_label_caption),
             )
             .child(
-                div()
+                text_input_mouse_handlers(div(), input.clone())
+                    .flex()
                     .flex_1()
                     .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_color(if query.is_empty() {
-                        p.alias_label_caption
-                    } else {
-                        p.alias_label_primary
-                    })
-                    .child(display),
+                    .child(input),
             )
-            .when(focused && !query.is_empty(), |element| {
-                element.child(
-                    div()
-                        .w(px(1.0))
-                        .h(px(14.0))
-                        .flex_none()
-                        .bg(p.alias_label_primary),
-                )
-            })
-            .on_key_down(cx.listener(|view, event: &KeyDownEvent, window, cx| {
-                let key = &event.keystroke.key;
-                if key == "backspace" {
-                    let mut text = view.props.search_query.clone();
-                    text.pop();
-                    view.edit_search(text, window, cx);
-                } else if key == "escape" {
-                    window.blur();
-                } else if key != "enter" && key != "delete" {
-                    if let Some(chars) = &event.keystroke.key_char {
-                        if !event.keystroke.modifiers.control && !event.keystroke.modifiers.platform
-                        {
-                            let mut text = view.props.search_query.clone();
-                            text.push_str(chars);
-                            view.edit_search(text, window, cx);
-                        }
-                    }
-                }
-            }))
             .on_click(move |_, window, _| window.focus(&focus));
 
         div()

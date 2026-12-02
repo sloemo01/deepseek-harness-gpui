@@ -28,10 +28,16 @@ pub struct MarkdownNode {
 
 /// Parse a settled document. Raw HTML is not presented or executed.
 pub fn parse(source: &str) -> Vec<MarkdownNode> {
-    parse_at(source, 0)
+    parse_at(source, 0, false)
 }
 
-fn parse_at(source: &str, base: usize) -> Vec<MarkdownNode> {
+/// Parse a settled document and present its raw HTML as the text it is written
+/// in, with line breaks as spaces.
+pub fn parse_with_html_text(source: &str) -> Vec<MarkdownNode> {
+    parse_at(source, 0, true)
+}
+
+fn parse_at(source: &str, base: usize, html_text: bool) -> Vec<MarkdownNode> {
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
@@ -47,6 +53,16 @@ fn parse_at(source: &str, base: usize) -> Vec<MarkdownNode> {
             children: Vec::new(),
         };
         let item = match event {
+            Event::Start(Tag::HtmlBlock) if html_text => {
+                stack.push(node(MarkdownKind::Container(Tag::Paragraph)));
+                continue;
+            }
+            Event::End(pulldown_cmark::TagEnd::HtmlBlock) if html_text => {
+                stack.pop().expect("balanced CommonMark events")
+            }
+            Event::Html(html) | Event::InlineHtml(html) if html_text => {
+                node(MarkdownKind::Text(html.replace('\n', " ")))
+            }
             Event::Start(Tag::HtmlBlock)
             | Event::End(pulldown_cmark::TagEnd::HtmlBlock)
             | Event::Html(_)
@@ -142,7 +158,7 @@ impl StreamingMarkdown {
             self.frozen.clear();
         }
         self.settled = false;
-        self.tail = parse_at(&self.source[self.cut..], self.cut);
+        self.tail = parse_at(&self.source[self.cut..], self.cut, false);
 
         // References and footnotes resolve across blocks; use the full grammar when they may occur.
         if self.document_links || self.tail.len() <= 2 {
@@ -172,6 +188,22 @@ impl StreamingMarkdown {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn presents_html_as_text_on_request() {
+        let blocks = parse_with_html_text("<note>\none\n</note>\n\na <b>c</b>");
+        let text = |node: &MarkdownNode| {
+            node.children
+                .iter()
+                .map(|child| match &child.kind {
+                    MarkdownKind::Text(text) => text.as_str(),
+                    _ => "",
+                })
+                .collect::<String>()
+        };
+        assert_eq!(text(&blocks[0]).trim_end(), "<note> one </note>");
+        assert_eq!(text(&blocks[1]), "a <b>c</b>");
+    }
 
     #[test]
     fn presents_gfm_blocks_and_inlines_without_raw_html() {

@@ -5,6 +5,7 @@
 //! drops it, with the retained events, when the Chat tab returns, so the chat
 //! transcript keeps its bounded memory.
 
+use std::rc::Rc;
 use std::time::Duration;
 
 use dsh_client_ui_trajectory::units::u132a::stores::{
@@ -14,8 +15,8 @@ use dsh_client_ui_trajectory::units::u132a::{TrajectoryLocale, Translator};
 use dsh_client_ui_trajectory::units::u132b::{
     TrajectoryLayoutInput, append_trajectory_partial_layout, derive_trajectory_layout,
 };
-use dsh_client_ui_trajectory::units::u136b::TrajectoryTable;
 use dsh_client_ui_trajectory::units::u136b::model::flatten_records;
+use dsh_client_ui_trajectory::units::u136b::{TrajectoryMarkdown, TrajectoryTable, TrajectoryText};
 use dsh_client_ui_trajectory::units::u140b::TrajectoryToolbarView;
 use dsh_client_ui_trajectory::units::u142a::{
     TrajectoryTimelineView, TrajectoryView, TrajectoryViewEvent, TrajectoryViewInput,
@@ -86,6 +87,15 @@ impl Hero {
         if self.trajectory.is_some() {
             return;
         }
+        cx.set_global(TrajectoryMarkdown(Rc::new(
+            |source, place, cx| match place {
+                TrajectoryText::Thinking => {
+                    super::md::render_compact(source, "trajectory-thinking", cx)
+                }
+                TrajectoryText::Preview => super::md::render_record(source, true, cx),
+                TrajectoryText::Full => super::md::render_record(source, false, cx),
+            },
+        )));
         let locale = locale_of(cx);
         let translator = Translator::new(locale);
         let toolbar = cx.new(|cx| {

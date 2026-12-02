@@ -534,6 +534,8 @@ struct Ctx<'a> {
     heading: bool,
     /// Oracle `compact` variant (Think bodies): one text size, tight margins.
     compact: bool,
+    /// Trajectory record: smaller headings.
+    record: bool,
 }
 
 /// Disc, circle, then square, as CSS nests them. Drawn rather than typeset:
@@ -613,6 +615,9 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
             .into_any_element(),
         MarkdownKind::Container(Tag::Heading { level, .. }) => {
             let (size, line) = match level {
+                HeadingLevel::H1 if ctx.record => (16.0, 22.0),
+                HeadingLevel::H2 if ctx.record => (15.0, 22.0),
+                _ if ctx.record => (14.0, 20.0),
                 HeadingLevel::H1 => (20.0, 30.0),
                 HeadingLevel::H2 => (18.0, 28.0),
                 HeadingLevel::H3 => (16.0, 26.0),
@@ -774,8 +779,9 @@ pub(super) fn render(source: &str, id: &str, mentions: &Mentions, cx: &App) -> A
         depth: 0,
         heading: false,
         compact: false,
+        record: false,
     };
-    blocks(&markdown::parse(source), &ctx, cx)
+    blocks(&markdown::parse_with_html_text(source), &ctx, cx)
 }
 
 /// Render a Think body: every block in the surrounding 13px tertiary text.
@@ -788,8 +794,43 @@ pub(super) fn render_compact(source: &str, id: &str, cx: &App) -> AnyElement {
         depth: 0,
         heading: false,
         compact: true,
+        record: false,
     };
-    blocks(&markdown::parse(source), &ctx, cx)
+    blocks(&markdown::parse_with_html_text(source), &ctx, cx)
+}
+
+/// Render a Trajectory record in the surrounding 13px text. A preview halves
+/// the space between blocks.
+pub(super) fn render_record(source: &str, preview: bool, cx: &App) -> AnyElement {
+    let ctx = Ctx {
+        id: "trajectory-record",
+        mentions: &Mentions::default(),
+        color: cx.theme().palette.alias_label_primary.into(),
+        quoted: false,
+        depth: 0,
+        heading: false,
+        compact: false,
+        record: true,
+    };
+    let nodes = markdown::parse_with_html_text(source);
+    if !preview {
+        return blocks(&nodes, &ctx, cx);
+    }
+    // The original's bare HTML text is no paragraph, so the paragraph after it
+    // is the first and has no space above.
+    let html_first = source.trim_start().starts_with('<');
+    div()
+        .flex()
+        .flex_col()
+        .children(nodes.iter().enumerate().map(|(ix, node)| {
+            let gap = match ix {
+                0 => 0.0,
+                1 if html_first => 0.0,
+                _ => block_top(&nodes, ix, false) / 2.0,
+            };
+            div().mt(px(gap)).child(block(node, &ctx, cx))
+        }))
+        .into_any_element()
 }
 
 /// Fence body text with the oracle shiki token colors for `lang`.

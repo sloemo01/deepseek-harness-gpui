@@ -85,7 +85,8 @@ pub mod toolbar {
     pub const LINE_HEIGHT: f32 = 16.0;
     pub const CLOCK_SIZE: f32 = 12.0;
     pub const ACTION_ICON_SIZE: f32 = 14.0;
-    pub const SEARCH_WIDTH: f32 = 164.0;
+    /// 164px of content, its padding and its border.
+    pub const SEARCH_WIDTH: f32 = 177.0;
     pub const SEARCH_MIN_WIDTH: f32 = 84.0;
     pub const SEARCH_HEIGHT: f32 = 22.0;
     pub const SEARCH_PADDING_X: f32 = 6.0;

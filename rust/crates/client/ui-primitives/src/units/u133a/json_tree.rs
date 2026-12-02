@@ -15,8 +15,9 @@ use std::{
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, div,
     gpui::{
-        AnyElement, ClipboardItem, Context, ElementId, FocusHandle, IntoElement, KeyDownEvent,
-        MouseButton, Render, ScrollHandle, Timer, Window, prelude::*,
+        self, AnyElement, ClipboardItem, Context, ElementId, FocusHandle, IntoElement,
+        KeyDownEvent, MouseButton, Render, Rgba, ScrollHandle, SharedString, StyledText, Window,
+        canvas, point, prelude::*,
     },
     px,
 };
@@ -662,7 +663,9 @@ impl JsonTreeView {
             menu_open: false,
         });
         cx.spawn(async move |view, cx| {
-            Timer::after(Duration::from_millis(COPY_FEEDBACK_MS)).await;
+            cx.background_executor()
+                .timer(Duration::from_millis(COPY_FEEDBACK_MS))
+                .await;
             let _ = view.update(cx, |this, cx| {
                 if this.copy_epoch == epoch {
                     if let Some(snapshot) = &mut this.copy_snapshot {
@@ -696,25 +699,18 @@ impl JsonTreeView {
     }
 
     fn preview_element(segments: &[PreviewSegment], colors: JsonTreeColors) -> AnyElement {
-        let mut row = div().flex().flex_wrap().items_baseline().min_w_0();
-        for segment in segments {
+        let parts = segments.iter().map(|segment| {
             let color = match segment.kind {
-                PreviewKind::Property => colors.property,
                 PreviewKind::String => colors.string,
                 PreviewKind::Number => colors.number,
                 PreviewKind::Keyword => colors.keyword,
                 PreviewKind::Other => colors.label_secondary,
-                PreviewKind::Punctuation => colors.punctuation,
+                PreviewKind::Property | PreviewKind::Punctuation => colors.punctuation,
                 PreviewKind::Ellipsis => colors.label_tertiary,
             };
-            row = row.child(
-                div()
-                    .flex_none()
-                    .text_color(color)
-                    .child(segment.text.clone()),
-            );
-        }
-        row.into_any_element()
+            (segment.text.to_string(), color)
+        });
+        colored_text(parts)
     }
 
     fn field_element(
@@ -858,10 +854,10 @@ impl JsonTreeView {
 
     fn string_truncated(value: &str, collapsed_lines: usize) -> bool {
         // Native text measurement belongs to the render host. This deterministic
-        // approximation preserves the newline cases exactly and uses the sheet's
-        // 12px code font to estimate wrapped columns for very long single lines.
-        let explicit = value.split('\n').count();
-        explicit > collapsed_lines || (explicit == 1 && value.len() > collapsed_lines * 72)
+        // approximation takes the columns a 12px code font has in an inspector of usual width. The
+        // text shows its newlines escaped, so only its length matters.
+        const COLUMNS: usize = 48;
+        json_string(value).chars().count() > collapsed_lines * COLUMNS
     }
 
     fn render_string(
@@ -995,30 +991,31 @@ impl JsonTreeView {
                 cx,
             )
         });
-        let mut text = div()
-            .flex()
-            .flex_wrap()
-            .items_baseline()
-            .max_h(px(geometry::collapsed_string_height(
-                self.options.collapsed_string_lines,
-            )))
-            .overflow_hidden()
-            .pl(px(geometry::string_text_hanging_indent()))
-            .children(self.field_element(field, false, String::new(), cx))
-            .child(
-                div()
-                    .flex_none()
-                    .text_color(colors.string)
-                    .child(json_string(value)),
-            )
-            .children(comma);
+        let label = field.map(|field| (format!("{}: ", field_text(field)), colors.property));
+        let comma = (!last_element).then(|| (",".to_owned(), colors.punctuation));
+        let text = label
+            .into_iter()
+            .chain([(json_string(value).to_string(), colors.string)])
+            .chain(comma);
+        let mut string = div().relative().w_full().min_w_0().child(
+            div()
+                .max_h(px(geometry::collapsed_string_height(
+                    self.options.collapsed_string_lines,
+                )))
+                .overflow_hidden()
+                .child(colored_text(text)),
+        );
         if truncated {
-            text = text.child(
+            string = string.child(
                 div()
                     .id(ElementId::Name(
                         format!("json-expand-string-{expand_id}").into(),
                     ))
-                    .flex_none()
+                    .absolute()
+                    .right_0()
+                    .bottom_0()
+                    .pl(px(2.))
+                    .bg(colors.background)
                     .cursor_pointer()
                     .text_color(colors.label_secondary)
                     .hover(move |style| style.text_color(colors.label_primary))
@@ -1031,18 +1028,10 @@ impl JsonTreeView {
                         cx.notify();
                     })),
             );
+        } else if let Some(copy) = copy {
+            string = string.child(div().absolute().right_0().bottom_0().child(copy));
         }
-        if let Some(copy) = copy {
-            div()
-                .flex()
-                .items_start()
-                .min_w_0()
-                .child(copy)
-                .child(text)
-                .into_any_element()
-        } else {
-            text.into_any_element()
-        }
+        string.into_any_element()
     }
 
     fn render_node(
@@ -1063,9 +1052,9 @@ impl JsonTreeView {
         };
         let mut header = div()
             .flex()
+            .relative()
             .items_start()
-            .min_h(px(geometry::LINE_HEIGHT))
-            .flex_wrap();
+            .min_h(px(geometry::LINE_HEIGHT));
         if self.options.copyable && !value.is_string() {
             // The slot is positioned by the row wrapper below.
         }
@@ -1123,18 +1112,16 @@ impl JsonTreeView {
                     .tab_stop(self.tab_stop_id.as_deref() == Some(&node_id));
                 let toggle_id = node_id.clone();
                 let key_id = toggle_id.clone();
-                let arrow = if expanded { "▾" } else { "▸" };
+                let arrow = expander_triangle(expanded, colors.icon);
                 header = header.child(
                     div()
                         .id(ElementId::Name(format!("json-expander-{node_id}").into()))
-                        .flex_none()
+                        .absolute()
+                        .left(px(-geometry::ROW_INDENT))
+                        .top_0()
                         .w(px(geometry::EXPANDER_WIDTH))
                         .h(px(geometry::EXPANDER_HEIGHT))
-                        .items_center()
-                        .justify_center()
                         .cursor_pointer()
-                        .text_size(px(9.))
-                        .text_color(colors.icon)
                         .tab_index(0)
                         .tab_stop(self.tab_stop_id.as_deref() == Some(&node_id))
                         .track_focus(&focus)
@@ -1175,11 +1162,19 @@ impl JsonTreeView {
                 {
                     header = header.child(field);
                 }
-                header = header.child(Self::preview_element(&preview_value(&value, 0), colors));
+                let mut preview = preview_value(&value, 0);
                 if !last_element {
-                    header =
-                        header.child(div().flex_none().text_color(colors.punctuation).child(","));
+                    preview.push(PreviewSegment {
+                        kind: PreviewKind::Punctuation,
+                        text: ",".into(),
+                    });
                 }
+                header = header.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(Self::preview_element(&preview, colors)),
+                );
                 if expanded {
                     let array = value.is_array();
                     let count = entries.len();
@@ -1223,6 +1218,41 @@ impl JsonTreeView {
         }
         row.into_any_element()
     }
+}
+
+/// One wrapping text of coloured parts.
+fn colored_text(parts: impl Iterator<Item = (String, Rgba)>) -> AnyElement {
+    let mut text = String::new();
+    let mut highlights = Vec::new();
+    for (part, color) in parts {
+        let start = text.len();
+        text.push_str(&part);
+        highlights.push((start..text.len(), gpui::Hsla::from(color).into()));
+    }
+    StyledText::new(SharedString::from(text))
+        .with_highlights(highlights)
+        .into_any_element()
+}
+
+/// The 4.5 by 6px triangle that points right, or down over an open value.
+fn expander_triangle(open: bool, color: Rgba) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let at = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
+            let corners = if open {
+                [at(-1.0, 6.5), at(5.0, 6.5), at(2.0, 11.0)]
+            } else {
+                [at(0.5, 5.0), at(5.0, 8.0), at(0.5, 11.0)]
+            };
+            let mut path = gpui::Path::new(corners[0]);
+            path.line_to(corners[1]);
+            path.line_to(corners[2]);
+            path.line_to(corners[0]);
+            window.paint_path(path, color);
+        },
+    )
+    .size_full()
 }
 
 impl Render for JsonTreeView {
