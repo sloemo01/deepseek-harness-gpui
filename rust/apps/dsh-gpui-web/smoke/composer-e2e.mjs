@@ -548,6 +548,7 @@ smoke: try {
     }
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 0);
     await waitFor(() => JSON.parse(window.dshGpui.report()).completedTurns === 1);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.submittedPlans === 1);
     const exported = await exportLog(agentId);
     assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
     const events = exported.result.value.events;

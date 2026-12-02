@@ -49,7 +49,7 @@ pub(super) struct PlanProjection {
 }
 
 impl PlanProjection {
-    fn target(self) -> bool {
+    pub(super) fn target(self) -> bool {
         if self.pending {
             !self.active
         } else {
