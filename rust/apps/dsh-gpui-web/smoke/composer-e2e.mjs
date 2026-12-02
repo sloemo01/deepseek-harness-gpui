@@ -648,6 +648,7 @@ smoke: try {
   assert.equal((await prompt).postDataJSON().payload.args.request.content[0].text, expectedPrompt);
   if (approval) {
     await waitFor(() => JSON.parse(window.dshGpui.report()).pendingApprovals === 1);
+    assert.ok((await report()).sessionRows > 0, "the new session is listed before its turn completes");
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 1);
     await waitFor(() => /^Deep diving for [1-9]\d*s ···$/.test(JSON.parse(window.dshGpui.report()).runningStatusLabel));
     if (reducedMotion) {

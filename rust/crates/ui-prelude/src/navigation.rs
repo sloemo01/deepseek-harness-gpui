@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle,
-    KeyDownEvent, Render, ScrollHandle, SharedString, Stateful, Transformation, Visibility, Window,
-    div, prelude::*, px, radians, relative, svg,
+    KeyDownEvent, PathBuilder, Render, ScrollHandle, SharedString, Stateful, Transformation,
+    Visibility, Window, canvas, div, point, prelude::*, px, radians, relative, svg,
 };
 
 use crate::components::{scroll_area_rows, truncated};
@@ -207,6 +207,7 @@ impl NavigationMode {
 /// identities must be unique in each list. Tree rows are laid out in preorder,
 /// with only expanded groups' children included.
 pub struct NavigationList {
+    spinner_clock: Option<fn() -> Option<f64>>,
     rows: Vec<NavigationRow>,
     mode: NavigationMode,
     handles: HashMap<NavigationId, FocusHandle>,
@@ -226,6 +227,7 @@ impl EventEmitter<NavigationEvent> for NavigationList {}
 impl NavigationList {
     pub fn new(mode: NavigationMode, rows: Vec<NavigationRow>, cx: &mut Context<Self>) -> Self {
         let mut list = Self {
+            spinner_clock: None,
             rows,
             mode,
             handles: HashMap::new(),
@@ -242,6 +244,10 @@ impl NavigationList {
 
     /// Drop hover cards and tooltips from rows and their action buttons,
     /// e.g. while a row menu is open (oracle `HoverCard disabled={menuOpen}`).
+    pub fn set_spinner_clock(&mut self, clock: fn() -> Option<f64>) {
+        self.spinner_clock = Some(clock);
+    }
+
     pub fn set_plain_rows(&mut self, plain: bool, cx: &mut Context<Self>) {
         if self.plain_rows == plain {
             return;
@@ -382,7 +388,8 @@ impl Render for NavigationList {
                 }
                 _ => None,
             };
-            let element = row_element(row, self.mode, actions, cx).track_focus(&focus);
+            let element =
+                row_element(row, self.mode, actions, self.spinner_clock, cx).track_focus(&focus);
             // Oracle: a top-level workspace section starts 4px below the row
             // above it; the 2px list gap supplies the rest.
             let section_start = self.mode == NavigationMode::Tree
@@ -747,6 +754,7 @@ fn row_element(
     row: &NavigationRow,
     mode: NavigationMode,
     actions: Option<AnyElement>,
+    spinner_clock: Option<fn() -> Option<f64>>,
     cx: &App,
 ) -> Stateful<Div> {
     let p = cx.theme().palette;
@@ -868,7 +876,7 @@ fn row_element(
             .child(
                 leading_slot().children(
                     (!row.blank && !row.archived)
-                        .then(|| activity_marker(row.activity, cx))
+                        .then(|| activity_marker(row.activity, spinner_clock, cx))
                         .flatten(),
                 ),
             )
@@ -918,26 +926,101 @@ fn leading_slot() -> Div {
         .justify_center()
 }
 
-fn activity_marker(activity: SessionActivity, cx: &App) -> Option<AnyElement> {
+fn activity_marker(
+    activity: SessionActivity,
+    spinner_clock: Option<fn() -> Option<f64>>,
+    cx: &App,
+) -> Option<AnyElement> {
     let p = cx.theme().palette;
     let color = match activity {
         SessionActivity::Idle => return None,
         SessionActivity::Running => {
+            let Some(spinner_clock) = spinner_clock else {
+                return Some(
+                    svg()
+                        .path(icon_asset_path("loading-outline", IconWeight::Regular))
+                        .size(px(10.0))
+                        .text_color(p.alias_label_tertiary)
+                        .with_animation(
+                            "session-running",
+                            Animation::new(Duration::from_millis(1500)).repeat(),
+                            |glyph, progress| {
+                                glyph.with_transformation(Transformation::rotate(radians(
+                                    progress * TAU,
+                                )))
+                            },
+                        )
+                        .into_any_element(),
+                );
+            };
+            let ink: gpui::Hsla = p.alias_label_tertiary.into();
             return Some(
-                svg()
-                    .path(icon_asset_path("loading-outline", IconWeight::Regular))
-                    .size(px(10.0))
-                    .text_color(p.alias_label_tertiary)
-                    .with_animation(
-                        "session-running",
-                        Animation::new(Duration::from_millis(1500)).repeat(),
-                        |glyph, progress| {
-                            glyph.with_transformation(Transformation::rotate(radians(
-                                progress * TAU,
-                            )))
-                        },
-                    )
-                    .into_any_element(),
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, (), window, _| {
+                        let (rotation, dash, offset) =
+                            spinner_clock().map_or((0., 18., 3.), |ms| {
+                                window.request_animation_frame();
+                                let phase = (ms.rem_euclid(1500.) / 1500.) as f32;
+                                let progress =
+                                    dsh_client_ui_core::layout::metrics::motion::cubic_bezier(
+                                        (0.42, 0., 0.58, 1.),
+                                        1. - (1. - 2. * phase).abs(),
+                                    );
+                                (phase * TAU, 12. + 12. * progress, 6. * progress)
+                            });
+                        let center = bounds.center();
+                        let scale = 14. / 24.;
+                        let radius = 9.5 * scale;
+                        let on_ring = |angle: f32| {
+                            center + point(px(angle.cos() * radius), px(angle.sin() * radius))
+                        };
+                        let mut track = PathBuilder::stroke(px(2. * scale));
+                        track.move_to(on_ring(0.));
+                        for half in 1..=2 {
+                            track.arc_to(
+                                point(px(radius), px(radius)),
+                                px(0.),
+                                false,
+                                true,
+                                on_ring(TAU * half as f32 / 2.),
+                            );
+                        }
+                        track.close();
+                        if let Ok(path) = track.build() {
+                            window.paint_path(path, ink.opacity(0.25));
+                        }
+                        let start = rotation + offset / 9.5;
+                        let end = start + dash / 9.5;
+                        let mut arc = PathBuilder::stroke(px(2. * scale));
+                        arc.move_to(on_ring(start));
+                        arc.arc_to(
+                            point(px(radius), px(radius)),
+                            px(0.),
+                            false,
+                            true,
+                            on_ring(end),
+                        );
+                        if let Ok(path) = arc.build() {
+                            window.paint_path(path, ink);
+                        }
+                        for center in [on_ring(start), on_ring(end)] {
+                            window.paint_quad(
+                                gpui::fill(
+                                    gpui::Bounds::new(
+                                        center - point(px(scale), px(scale)),
+                                        gpui::size(px(2. * scale), px(2. * scale)),
+                                    ),
+                                    ink,
+                                )
+                                .corner_radii(px(scale)),
+                            );
+                        }
+                    },
+                )
+                .size(px(14.))
+                .flex_none()
+                .into_any_element(),
             );
         }
         SessionActivity::Waiting => p.alias_state_warn_primary,

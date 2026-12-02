@@ -20,6 +20,19 @@ const MAX_SESSIONS: usize = 128;
 /// Row id prefix of the hero's not-yet-created session.
 const DRAFT_PREFIX: &str = "draft:";
 
+fn spinner_clock() -> Option<f64> {
+    let window = web_sys::window()?;
+    if window
+        .match_media("(prefers-reduced-motion: reduce)")
+        .ok()
+        .flatten()
+        .is_some_and(|media| media.matches())
+    {
+        return None;
+    }
+    window.performance().map(|clock| clock.now())
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct SessionSummary {
@@ -128,6 +141,7 @@ impl Sessions {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Hero>) -> Self {
         let list = cx.new(|cx| {
             let mut list = NavigationList::new(NavigationMode::Tree, Vec::new(), cx);
+            list.set_spinner_clock(spinner_clock);
             list.set_row_actions(
                 Some(dsh_ui_prelude::navigation::RowActionLabels {
                     menu: cx.t(ns::COMMON, "more"),
@@ -225,13 +239,84 @@ impl Sessions {
 }
 
 impl Hero {
+    pub(super) fn note_sidebar_title(
+        &mut self,
+        title: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(id) = self.turn.session.as_deref() else {
+            return;
+        };
+        if let Some(row) = self
+            .sessions
+            .items
+            .iter_mut()
+            .find(|row| row.session_id.as_ref() == id)
+        {
+            row.projections = Some(ProjectionHints {
+                values: ProjectionValues { title: Some(title) },
+            });
+            self.publish_sessions(window, cx);
+        }
+    }
+
+    pub(super) fn note_sidebar_turn(
+        &mut self,
+        time: i64,
+        running: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(id) = self.turn.session.as_deref() else {
+            return;
+        };
+        if let Some(row) = self
+            .sessions
+            .items
+            .iter_mut()
+            .find(|row| row.session_id.as_ref() == id)
+        {
+            row.blank = false;
+            row.running = running;
+            row.updated_at = row.updated_at.max(time);
+        } else {
+            self.sessions.items.insert(
+                0,
+                SessionSummary {
+                    session_id: id.to_owned().into(),
+                    cwd: self
+                        .workspaces
+                        .iter()
+                        .find(|workspace| {
+                            Some(workspace.workspace_id.as_str())
+                                == self.selected_workspace.as_deref()
+                        })
+                        .map(|workspace| workspace.path.clone()),
+                    updated_at: time,
+                    running,
+                    blank: false,
+                    projections: None,
+                },
+            );
+            self.sessions.items.truncate(MAX_SESSIONS);
+        }
+        self.sessions
+            .items
+            .sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        self.publish_sessions(window, cx);
+    }
+
     /// Running wins; then an unread completion, failed when it errored. The
     /// open session reads as seen.
     fn session_activity(&self, row: &SessionSummary) -> SessionActivity {
         if self.session_pending(row.session_id.as_ref()).is_some() {
             return SessionActivity::Waiting;
         }
-        if row.running {
+        if (self.turn.session.as_deref() == Some(row.session_id.as_ref())
+            && self.turn.activity.is_running())
+            || row.running
+        {
             return SessionActivity::Running;
         }
         if self.turn.session.as_deref() == Some(row.session_id.as_ref()) {
