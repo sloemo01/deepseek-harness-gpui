@@ -817,7 +817,7 @@ mod fixture_tool_turn {
         tool
     }
 
-    fn fixture_agent(id: &str) -> Arc<Agent> {
+    pub(super) fn fixture_agent(id: &str) -> Arc<Agent> {
         let header = SessionHeader {
             version: SESSION_FORMAT_VERSION,
             id: SessionId::from(id),
@@ -865,7 +865,7 @@ mod fixture_tool_turn {
         wait_for_turn_end_count(agent, 1).await;
     }
 
-    async fn wait_for_turn_end_count(agent: &Agent, count: usize) {
+    pub(super) async fn wait_for_turn_end_count(agent: &Agent, count: usize) {
         for _ in 0..200 {
             if agent
                 .events()
@@ -1867,6 +1867,67 @@ mod cancellation_during_model_stream {
                 .boxed(),
             )
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_stopped_turn_leaves_waiting_input_until_the_next_message() {
+        use crate::fixture_tool_turn::{fixture_agent, wait_for_turn_end_count};
+
+        let agent = fixture_agent("composer-stop-keeps-inbox");
+        let composer = AgentTurnComposer::install(
+            agent.clone(),
+            TurnCompositionServices::new(
+                Arc::new(PendingStreamModel {
+                    dropped: Arc::new(AtomicBool::new(false)),
+                    requests: Arc::new(Mutex::new(Vec::new())),
+                }),
+                Arc::new(ToolRegistry::new()),
+            ),
+        );
+        let chunk_seen = Arc::new(Notify::new());
+        composer.frames().observe({
+            let chunk_seen = chunk_seen.clone();
+            move |frame| {
+                if matches!(frame, AssistantFrame::Chunk { .. }) {
+                    chunk_seen.notify_one();
+                }
+            }
+        });
+
+        agent
+            .followup(UserMessage::new_text("stream then hang", "test"))
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(2), chunk_seen.notified())
+            .await
+            .expect("model stream published its first chunk");
+        agent
+            .steer(UserMessage::new_text("steered", "test"))
+            .unwrap();
+        agent
+            .followup(UserMessage::new_text("queued", "test"))
+            .unwrap();
+        agent.cancel(CancelCause::User, true).unwrap();
+        wait_for_turn_end_count(&agent, 1).await;
+        tokio::time::timeout(Duration::from_secs(2), agent.when_idle())
+            .await
+            .expect("stopped turn reached quiescence");
+
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let events = agent.events();
+        let turns = events
+            .iter()
+            .filter(|event| event.kind == "turn/start")
+            .count();
+        assert_eq!(turns, 1, "events: {events:?}");
+        assert_eq!(agent.inbox_state().next_step.len(), 1);
+        assert_eq!(agent.inbox_state().next_turn.len(), 1);
+
+        agent
+            .followup(UserMessage::new_text("continue", "test"))
+            .unwrap();
+        wait_for_turn_end_count(&agent, 3).await;
+        assert!(!agent.inbox_state().has_pending());
+        assert_eq!(composer.last_error(), None);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

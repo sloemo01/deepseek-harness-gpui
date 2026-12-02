@@ -15,6 +15,7 @@ use dsh_cordis::js_bridge::{
 };
 use dsh_core::events::{EventEnvelope, MessageRole};
 use dsh_core::{SessionSeq, events::Message as LoopMessage};
+use dsh_core_agent::units::u031b::AgentRuntimeStatus;
 use dsh_core_agent::{Agent, CancelCause, Cancellation, InboxTarget, UserMessage};
 use dsh_core_agent_loop::units::u029a::{
     ContextSnapshotSection as RuntimeSnapshotSection, RuntimeContextProjection,
@@ -2843,6 +2844,8 @@ pub struct AgentTurnComposer {
     _workspace_stopping_registration: Option<HookRegistration>,
     _default_executor: Option<Arc<ToolExecutorRegistration>>,
     driving: AtomicBool,
+    /// A wake arrived after the driver's last Turn and before it retired.
+    wake_missed: AtomicBool,
     last_error: Mutex<Option<String>>,
 }
 
@@ -2944,6 +2947,7 @@ impl AgentTurnComposer {
             _workspace_stopping_registration: workspace_stopping_registration,
             _default_executor: services.default_executor,
             driving: AtomicBool::new(false),
+            wake_missed: AtomicBool::new(false),
             last_error: Mutex::new(None),
         });
         let weak = Arc::downgrade(&composer);
@@ -2972,6 +2976,11 @@ impl AgentTurnComposer {
 
     pub fn wake(self: &Arc<Self>) {
         if self.driving.swap(true, Ordering::SeqCst) {
+            // A running Turn claims new input itself; an idle agent's driver
+            // is past its last claim.
+            if self.agent.status() == AgentRuntimeStatus::Idle {
+                self.wake_missed.store(true, Ordering::SeqCst);
+            }
             return;
         }
         let composer = self.clone();
@@ -2985,17 +2994,25 @@ impl AgentTurnComposer {
             return;
         }
         tokio::spawn(async move {
-            composer.drive().await;
+            composer.wake_missed.store(false, Ordering::SeqCst);
+            let drained = composer.drive().await;
             composer.driving.store(false, Ordering::SeqCst);
-            if composer.agent.inbox_state().has_pending() && !composer.agent.is_disposed() {
+            // Input a stopped or failed Turn left behind waits for the next wake.
+            let missed = composer.wake_missed.swap(false, Ordering::SeqCst);
+            if (drained || missed)
+                && composer.agent.inbox_state().has_pending()
+                && !composer.agent.is_disposed()
+            {
                 composer.wake();
             }
         });
     }
 
-    async fn drive(self: &Arc<Self>) {
+    /// Run Turns until the inbox is empty or one stops or fails. Returns whether
+    /// the last Turn completed.
+    async fn drive(self: &Arc<Self>) -> bool {
         if self.agent.is_disposed() {
-            return;
+            return false;
         }
         let boundary = self.agent.turn_boundary();
         let turn = boundary.last_turn.saturating_add(1);
@@ -3006,17 +3023,21 @@ impl AgentTurnComposer {
                     .last_error
                     .lock()
                     .expect("composer error lock poisoned") = Some(error.to_string());
-                return;
+                return false;
             }
         };
         let outcome = self.drive_continuous(signal).await;
         let committed_turn = self.agent.turn_boundary().last_turn;
         self.agent.end_driver_turn(committed_turn);
-        if let Err(error) = outcome {
-            *self
-                .last_error
-                .lock()
-                .expect("composer error lock poisoned") = Some(error);
+        match outcome {
+            Ok(drained) => drained,
+            Err(error) => {
+                *self
+                    .last_error
+                    .lock()
+                    .expect("composer error lock poisoned") = Some(error);
+                false
+            }
         }
     }
 
@@ -3026,9 +3047,11 @@ impl AgentTurnComposer {
     /// inbox is empty. The composer copies no tail into a side cache: each turn
     /// claims one durable inbox occurrence at a time, providing backpressure
     /// through the existing inbox rather than an unbounded driver buffer.
+    /// A stopped or failed Turn retires the driver with its inbox intact and
+    /// returns `Ok(false)`; a drained inbox returns `Ok(true)`.
     /// Returning `Err` records an untracked driver failure; durable turn
     /// terminals remain the product-visible outcome.
-    async fn drive_continuous(&self, first_signal: Cancellation) -> Result<(), String> {
+    async fn drive_continuous(&self, first_signal: Cancellation) -> Result<bool, String> {
         let mut signal = first_signal;
         loop {
             let boundary = self.agent.turn_boundary();
@@ -3052,46 +3075,25 @@ impl AgentTurnComposer {
                     Some(signal.clone()),
                 )
                 .await;
-            let completed_without_abort = matches!(
-                &result,
-                Ok(TurnEndReason::Completed | TurnEndReason::MaxTokens | TurnEndReason::Blocked)
-            );
-            let can_continue = completed_without_abort
-                || matches!(
-                    &result,
-                    Ok(TurnEndReason::Aborted {
-                        reason: CancelCause::User | CancelCause::Parent,
-                    })
-                );
-            if !can_continue {
-                match result {
-                    Ok(TurnEndReason::Aborted { .. }) => return Ok(()),
-                    Ok(TurnEndReason::Error { .. }) => {
-                        // A durable error terminal is the product-visible outcome,
-                        // not an untracked driver failure. The headless runner maps
-                        // that terminal exactly instead of rejecting the run.
-                        return Ok(());
-                    }
-                    Err(error) => {
-                        if has_durable_turn_end(&self.agent, turn) {
-                            return Ok(());
-                        }
-                        return Err(error.to_string());
-                    }
-                    Ok(
-                        TurnEndReason::Completed
-                        | TurnEndReason::MaxTokens
-                        | TurnEndReason::Blocked,
-                    ) => unreachable!("completed turns can continue"),
+            match result {
+                Ok(
+                    TurnEndReason::Completed | TurnEndReason::MaxTokens | TurnEndReason::Blocked,
+                ) => {}
+                // The durable terminal is the product-visible outcome, not an
+                // untracked driver failure.
+                Ok(TurnEndReason::Aborted { .. } | TurnEndReason::Error { .. }) => {
+                    return Ok(false);
                 }
+                Err(_) if has_durable_turn_end(&self.agent, turn) => return Ok(false),
+                Err(error) => return Err(error.to_string()),
             }
             if !self.agent.inbox_state().has_pending() {
-                return Ok(());
+                return Ok(true);
             }
             let next_turn = self.agent.turn_boundary().last_turn.saturating_add(1);
             signal = self
                 .agent
-                .renew_driver_turn(next_turn, completed_without_abort)
+                .renew_driver_turn(next_turn, true)
                 .map_err(|error| error.to_string())?;
         }
     }
