@@ -155,6 +155,8 @@ pub struct ListPrepaintState {
 #[derive(Clone)]
 enum ListItem {
     Unmeasured {
+        /// Last measured size, standing in until the item is laid out again.
+        size_hint: Option<Size<Pixels>>,
         focus_handle: Option<FocusHandle>,
     },
     Measured {
@@ -172,9 +174,24 @@ impl ListItem {
         }
     }
 
+    /// The measured size, or the last one while the item awaits layout.
+    fn size_hint(&self) -> Option<Size<Pixels>> {
+        match self {
+            ListItem::Unmeasured { size_hint, .. } => *size_hint,
+            ListItem::Measured { size, .. } => Some(*size),
+        }
+    }
+
+    fn remeasure(&self) -> Self {
+        ListItem::Unmeasured {
+            size_hint: self.size_hint(),
+            focus_handle: self.focus_handle(),
+        }
+    }
+
     fn focus_handle(&self) -> Option<FocusHandle> {
         match self {
-            ListItem::Unmeasured { focus_handle } | ListItem::Measured { focus_handle, .. } => {
+            ListItem::Unmeasured { focus_handle, .. } | ListItem::Measured { focus_handle, .. } => {
                 focus_handle.clone()
             }
         }
@@ -182,7 +199,7 @@ impl ListItem {
 
     fn contains_focused(&self, window: &Window, cx: &App) -> bool {
         match self {
-            ListItem::Unmeasured { focus_handle } | ListItem::Measured { focus_handle, .. } => {
+            ListItem::Unmeasured { focus_handle, .. } | ListItem::Measured { focus_handle, .. } => {
                 focus_handle
                     .as_ref()
                     .is_some_and(|handle| handle.contains_focused(window, cx))
@@ -284,7 +301,10 @@ impl ListState {
         new_items.extend(
             focus_handles.into_iter().map(|focus_handle| {
                 spliced_count += 1;
-                ListItem::Unmeasured { focus_handle }
+                ListItem::Unmeasured {
+                    size_hint: None,
+                    focus_handle,
+                }
             }),
             (),
         );
@@ -304,6 +324,22 @@ impl ListState {
                 *item_ix = *item_ix - (old_range.end - old_range.start) + spliced_count;
             }
         }
+    }
+
+    /// Lay out the items in `range` again because their content changed.
+    ///
+    /// Unlike [`Self::splice`], the items keep their last measured sizes until the
+    /// next layout and the scroll position stays put, so wheel events and scrollbar
+    /// reads that arrive before then see the list's approximate height.
+    pub fn remeasure(&self, range: Range<usize>) {
+        let state = &mut *self.0.borrow_mut();
+        let mut old_items = state.items.cursor::<Count>(());
+        let mut new_items = old_items.slice(&Count(range.start), Bias::Right);
+        let changed = old_items.slice(&Count(range.end), Bias::Right);
+        new_items.extend(changed.iter().map(ListItem::remeasure), ());
+        new_items.append(old_items.suffix(), ());
+        drop(old_items);
+        state.items = new_items;
     }
 
     /// Set a handler that will be called when the list is scrolled.
@@ -1028,9 +1064,7 @@ impl Element for List {
             .is_none_or(|last_bounds| last_bounds.size.width != bounds.size.width)
         {
             let new_items = SumTree::from_iter(
-                state.items.iter().map(|item| ListItem::Unmeasured {
-                    focus_handle: item.focus_handle(),
-                }),
+                state.items.iter().map(ListItem::remeasure),
                 (),
             );
 
@@ -1067,12 +1101,6 @@ impl Element for List {
         cx: &mut App,
     ) {
         let current_view = window.current_view();
-        window.with_content_mask(Some(ContentMask { bounds }), |window| {
-            for item in &mut prepaint.layout.item_layouts {
-                item.element.paint(window, cx);
-            }
-        });
-
         let list_state = self.state.clone();
         let height = bounds.size.height;
         let scroll_top = prepaint.layout.scroll_top;
@@ -1090,6 +1118,14 @@ impl Element for List {
                     window,
                     cx,
                 )
+            }
+        });
+
+        // Bubbling runs in reverse registration order, so scrollable items see the
+        // wheel before the list and can keep it from scrolling.
+        window.with_content_mask(Some(ContentMask { bounds }), |window| {
+            for item in &mut prepaint.layout.item_layouts {
+                item.element.paint(window, cx);
             }
         });
     }
@@ -1114,11 +1150,14 @@ impl sum_tree::Item for ListItem {
 
     fn summary(&self, _: ()) -> Self::Summary {
         match self {
-            ListItem::Unmeasured { focus_handle } => ListItemSummary {
+            ListItem::Unmeasured {
+                size_hint,
+                focus_handle,
+            } => ListItemSummary {
                 count: 1,
                 rendered_count: 0,
                 unrendered_count: 1,
-                height: px(0.),
+                height: size_hint.map_or(px(0.), |size| size.height),
                 has_focus_handles: focus_handle.is_some(),
             },
             ListItem::Measured {
@@ -1283,5 +1322,48 @@ mod test {
         let offset = state.logical_scroll_top();
         assert_eq!(offset.item_ix, 0);
         assert_eq!(offset.offset_in_item, px(0.));
+    }
+
+    #[gpui::test]
+    fn test_remeasured_item_scrolls_before_the_next_paint(cx: &mut TestAppContext) {
+        use crate::{
+            AppContext, Context, Element, IntoElement, ListState, Render, Styled, Window, div,
+            list, point, px, size,
+        };
+
+        let cx = cx.add_empty_window();
+        let state = ListState::new(2, crate::ListAlignment::Top, px(10.));
+
+        struct TestView(ListState);
+        impl Render for TestView {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                list(self.0.clone(), |ix, _, _| {
+                    div().h(px(if ix == 0 { 1000. } else { 10. })).w_full().into_any()
+                })
+                .w_full()
+                .h_full()
+            }
+        }
+
+        state.scroll_to(gpui::ListOffset {
+            item_ix: 0,
+            offset_in_item: px(500.),
+        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(100.)), |_, cx| {
+            cx.new(|_| TestView(state.clone()))
+        });
+
+        // The tall item changes, and the wheel turns before the next paint.
+        state.remeasure(0..1);
+        assert_eq!(state.max_offset_for_scrollbar().height, px(910.));
+        cx.simulate_event(ScrollWheelEvent {
+            position: point(px(1.), px(1.)),
+            delta: ScrollDelta::Pixels(point(px(0.), px(40.))),
+            ..Default::default()
+        });
+
+        let offset = state.logical_scroll_top();
+        assert_eq!(offset.item_ix, 0);
+        assert_eq!(offset.offset_in_item, px(460.));
     }
 }

@@ -284,7 +284,6 @@ impl Turn {
         );
         self.loaded_turns = loaded_turns;
         self.sync_rail();
-        let anchor = self.list.logical_scroll_top();
         if !next
             .iter()
             .any(|line| matches!(line, ChatLine::Live { .. }))
@@ -299,14 +298,10 @@ impl Turn {
         let count = lines.len();
         drop(lines);
         for &ix in &changed {
-            self.list.splice(ix..ix + 1, 1);
+            self.list.remeasure(ix..ix + 1);
         }
         if count != previous_len {
             self.list.splice(kept..previous_len, count - kept);
-        }
-        // `splice` moves an anchor inside a replaced row to that row's top.
-        if anchor.item_ix < kept && changed.contains(&anchor.item_ix) {
-            self.list.scroll_to(anchor);
         }
     }
 }
