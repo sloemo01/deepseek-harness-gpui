@@ -756,6 +756,16 @@ impl Hero {
                 self.choose_composer_files(window, cx);
                 return;
             }
+            "feedback"
+                if self.trigger.commands.iter().any(|descriptor| {
+                    descriptor.name == name
+                        && builtin_command_name(descriptor) == Some(BuiltinCommand::Feedback)
+                }) =>
+            {
+                self.replace_draft(span, "", window, cx);
+                self.open_feedback(window, cx);
+                return;
+            }
             "model" => {
                 self.replace_draft(span, "", window, cx);
                 self.set_model_menu(Some(super::chat::ModelMenuPane::Root), window, cx);
