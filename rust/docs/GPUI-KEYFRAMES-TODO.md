@@ -459,7 +459,7 @@ Keyframes:
 
 ## [ ] `dsh-context-menu-in` — `packages/client/ui-primitives/src/MenuSurface.module.css:61`
 
-The composer Add and slash suggestions mount an unphased `MenuSurface`; they do not play this keyframe. GPUI's menu helper uses the 40 ms CSS `ease-out` curve. Paired mid-enter coverage remains open.
+The composer Add and slash suggestions mount an unphased `MenuSurface`; they do not play this keyframe. In both themes, paired checks on the empty composer and in-session composer show immediate opening, unmount on Escape, and no animation when typing `/` replaces the Add menu. Captures: `phase8-fresh-8uUHaU/{light,dark}/add-motion-{hero,session}-{open,dismiss,replace}-paired.png` in the worker evidence directory. GPUI's contextual-menu helper uses the 40 ms CSS `ease-out` curve; paired mid-enter coverage for phased menus remains open.
 
 Used by:
 ```css
@@ -621,7 +621,9 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-session-panel-enter` — `packages/client/ui-session-panel/src/client/SessionPanel.module.css:294`
+## [x] `dsh-session-panel-enter` — `packages/client/ui-session-panel/src/client/SessionPanel.module.css:294`
+
+Paired 80 ms captures cover overlay (`phase8-fresh-cjkDBq`) and docked (`phase8-fresh-lLzaOM`) toggles in light and dark, with GPUI opacity 0.7043. The light reduced-motion pair (`phase8-fresh-yJw0ny`) shows the final state immediately. Panel styling and contents are not identical.
 
 Used by:
 ```css
@@ -635,7 +637,9 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-session-panel-exit` — `packages/client/ui-session-panel/src/client/SessionPanel.module.css:299`
+## [x] `dsh-session-panel-exit` — `packages/client/ui-session-panel/src/client/SessionPanel.module.css:299`
+
+The same overlay and docked checks capture the exit at 80 ms, with GPUI opacity 0.2957; reduced motion removes the panel immediately.
 
 Used by:
 ```css
