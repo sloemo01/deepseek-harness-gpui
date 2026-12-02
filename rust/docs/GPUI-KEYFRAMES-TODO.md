@@ -10,6 +10,27 @@ To do each one:
 3. Respect `prefers-reduced-motion` where the CSS does.
 4. Compare it frame by frame against the TS UI.
 
+## Motion outside CSS keyframes
+
+- [ ] [CSS transitions and smooth scrolling declarations](GPUI-CSS-TRANSITIONS.md): match each selector's state changes, timing, and media conditions.
+- [ ] Preview source chooser: [embedded CSS](../../packages/experimental/webworker-runtime/src/client/source-chooser.ts) transitions option background and border and submit background over 120 ms with `ease`; disabled under reduced motion.
+- [ ] Home logo SVG morph: [EmptyHero](../../packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx) mounts the path animation on pointer enter when hover and motion are supported. Base → up → base → down → base at 0%, 35%, 55%, 75%, 100%; 1.6 s infinite with `cubic-bezier(0.45, 0, 0.55, 1)` per segment.
+- [ ] Home whale breach: [blank-home click](../../packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx) starts a canvas animation backed by sprite atlas and procedural artwork; [24 fps for 5.7 s](../../packages/client/ui-brand-official/src/client/home-whale/artwork.ts), linear clock with [fade envelope](../../packages/client/ui-brand-official/src/client/home-whale/renderer.ts); reduced motion suppresses playback.
+- [ ] Notification promotion: [dismissal](../../packages/client/ui-account-notifications/src/client/notice-transition.ts) animates surviving cards from measured old rectangles to the updated transforms, 250 ms ease-out; disabled when card transitions are disabled.
+- [ ] Animated rows: [insertions and removals](../../packages/client/ui-primitives/src/AnimatedRows.tsx) fade in or out over 100 ms and reused rows translate to new positions over 200 ms, all ease-out; disabled under reduced motion.
+- [ ] Desktop onboarding exit: [continue](../../packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx) fades opacity 1 → 0 over 40 ms ease-out; reduced motion exits immediately.
+- [ ] Inspector changed cell: [value change](../../packages/experimental/session-inspector/src/client/views/InspectorTable.tsx) flashes background from the change color to transparent over 700 ms linear; skipped under reduced motion.
+- [ ] Inspector row reveal: [navigation](../../packages/experimental/session-inspector/src/client/views/chat-node/reveal.ts) centers the requested row, waits for scroll to settle, then animates overlay opacity 0.65 → 0.1 → 0.5 → 0 over 700 ms linear; reduced motion skips the pulse.
+- [ ] Transcript flow: [coordinated collapse and reveal](../../packages/client/ui-chat/src/client/chat/flow-motion.ts) blends height and margin with smoothstep over 110 ms after a 50 ms delay; closing nontraveling rows fade linearly over the first 70 ms. Reduced motion applies final state immediately.
+- [ ] Transcript follow: [active bottom follow](../../packages/client/ui-chat/src/client/chat/use-scroll-follow.ts) uses browser-defined smooth scroll when growth moves the floor; it retargets ongoing motion and jumps when near the floor or motion is reduced.
+- [ ] Navigation scroll: [trajectory rows](../../packages/client/ui-trajectory/src/client/TrajectoryTable.tsx) and [plugin search hits](../../packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx) request browser-defined smooth scroll to the destination.
+- [ ] Floating dock return: [overscrolled release](../../packages/client/ui-dockkit/src/components/FloatLayer.tsx) uses a [damped spring](../../packages/client/ui-dockkit/src/engine/spring.ts) with undamped period 0.32 s, damping ratio 0.72, and 900 ms maximum; reduced motion snaps to the target.
+- [ ] Sidebar drag scroll: [drag near an edge](../../packages/client/ui-sidebar/src/client/scroll-handoff.ts) drives scroll every frame with speed ramped over up to 48 px and capped at 1 px/ms, frame step capped at 50 ms; stops when the drag goes stale after 600 ms.
+- [ ] Voice level and waveform: [device preview](../../packages/experimental/client-ui-voice-input/src/client/MicrophonePicker.tsx) samples amplitude every animation frame and lights eight bars on a −60–0 dB scale; [recording waveform](../../packages/experimental/client-ui-voice-input/src/client/Waveform.tsx) shifts 80 samples at 50 ms intervals. Both are live input displays with no easing or reduced-motion override.
+- [ ] Terminal dependency motion: the [sidebar terminal](../../packages/client/ui-sidebar-terminal/src/client/terminal.tsx) enables xterm 6 cursor blink and imports its stylesheet. Xterm generates block, bar, and underline blink keyframes in `DomRenderer.ts`: focused cursor only, 1 s `step-end` infinite, visibility changes at 50%. Its scrollbars fade opacity in over 100 ms linear and out over 800 ms linear when the fade class is present. Neither implementation sets a reduced-motion override.
+
+Polling, render batching, and timers that only update clock text are not interpolated motion. The tracked PNG, WebP, GIF, and SVG search found one self-animated image, the running whale APNG below; the home whale WebP is a static atlas driven by the canvas renderer. Dependency-generated motion beyond the imported terminal renderer still needs a usage audit before this inventory is complete.
+
 ## [ ] `spin` — `apps/desktop/renderer/policy-login-loading.html:32`
 
 Used by:
