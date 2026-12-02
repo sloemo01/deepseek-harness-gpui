@@ -2870,6 +2870,43 @@ impl Window {
                 } else {
                     Bounds::default()
                 },
+                #[cfg(target_arch = "wasm32")]
+                inset_hole: Bounds::default(),
+                #[cfg(target_arch = "wasm32")]
+                inset: 0,
+            });
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn paint_inset_shadows(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        shadows: &[BoxShadow],
+        smooth_corners: bool,
+    ) {
+        self.invalidator.debug_assert_paint();
+        let scale = self.scale_factor();
+        for shadow in shadows.iter().rev() {
+            if shadow.color.a == 0.0
+                || (shadow.blur_radius == Pixels::ZERO
+                    && shadow.spread_radius == Pixels::ZERO
+                    && shadow.offset == Point::default())
+            {
+                continue;
+            }
+            self.next_frame.scene.insert_primitive(Shadow {
+                order: 0,
+                blur_radius: shadow.blur_radius.scale(scale),
+                bounds: bounds.scale(scale),
+                corner_radii: corner_radii.scale(scale),
+                content_mask: self.content_mask().scale(scale),
+                color: shadow.color.opacity(self.element_opacity()),
+                smooth_corners: u32::from(smooth_corners),
+                interior: Bounds::default(),
+                inset_hole: ((bounds + shadow.offset).dilate(-shadow.spread_radius)).scale(scale),
+                inset: 1,
             });
         }
     }

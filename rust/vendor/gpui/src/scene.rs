@@ -523,6 +523,10 @@ pub(crate) struct Shadow {
     pub smooth_corners: u32,
     #[cfg(target_arch = "wasm32")]
     pub interior: Bounds<ScaledPixels>,
+    #[cfg(target_arch = "wasm32")]
+    pub inset_hole: Bounds<ScaledPixels>,
+    #[cfg(target_arch = "wasm32")]
+    pub inset: u32,
 }
 
 impl From<Shadow> for Primitive {
