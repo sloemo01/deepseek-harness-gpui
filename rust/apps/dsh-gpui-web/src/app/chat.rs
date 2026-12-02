@@ -109,6 +109,7 @@ pub(super) enum ChatLine {
         time: Option<i64>,
         /// A later user message exists: the actions reveal on hover only.
         earlier: bool,
+        steering: Option<activity::Steering>,
     },
     Disclosure {
         key: String,
@@ -175,6 +176,7 @@ pub(super) enum ChatLine {
     Live {
         key: String,
         started_at: i64,
+        after_steering: bool,
     },
     Assistant {
         key: String,
@@ -236,6 +238,7 @@ impl ChatLine {
 #[derive(Default)]
 struct Group<'a> {
     user: Option<&'a TranscriptRow>,
+    steering: Vec<(&'a TranscriptRow, activity::Steering)>,
     turn: Option<u64>,
     replies: Vec<&'a TranscriptRow>,
     live_reasoning: Vec<(&'a str, &'a str)>,
@@ -351,11 +354,25 @@ pub(super) fn derive_lines(
                 }
             }
             (TranscriptRowKind::User, TranscriptRowContent::UserMessage { .. }) => {
-                groups.push(Group {
-                    user: Some(row),
-                    turn: pending_turn.take(),
-                    ..Group::default()
-                });
+                if let Some(steering) = row.seq.and_then(|seq| activity.steering(seq)) {
+                    if pending_turn == Some(steering.turn) {
+                        groups.push(Group {
+                            turn: pending_turn.take(),
+                            ..Group::default()
+                        });
+                    }
+                    groups
+                        .last_mut()
+                        .expect("one group exists")
+                        .steering
+                        .push((row, steering));
+                } else {
+                    groups.push(Group {
+                        user: Some(row),
+                        turn: pending_turn.take(),
+                        ..Group::default()
+                    });
+                }
             }
             (TranscriptRowKind::Assistant, TranscriptRowContent::Raw(_)) => {
                 let group = groups.last_mut().expect("one group exists");
@@ -507,8 +524,29 @@ pub(super) fn derive_lines(
                 text: shared(&user.key, text),
                 time: user.time,
                 earlier: false,
+                steering: None,
             });
         }
+        let steering_line =
+            |row: &TranscriptRow, steering, shared: &mut dyn FnMut(&str, &str) -> SharedString| {
+                let TranscriptRowContent::UserMessage { text, .. } = &row.content else {
+                    unreachable!()
+                };
+                ChatLine::User {
+                    key: row.key.clone(),
+                    text: shared(&row.key, text),
+                    time: row.time,
+                    earlier: false,
+                    steering: Some(steering),
+                }
+            };
+        lines.extend(
+            group
+                .steering
+                .iter()
+                .filter(|(_, steering)| !steering.after_process)
+                .map(|(row, steering)| steering_line(row, *steering, &mut shared)),
+        );
         if let Some(turn) = group.turn
             && let Some(trigger) = activity.trigger(turn)
         {
@@ -560,6 +598,13 @@ pub(super) fn derive_lines(
                     shown_replies
                         .iter()
                         .map(|reply| (reply.seq.unwrap_or(i64::MAX), 1, Some(*reply), None)),
+                );
+                events.extend(
+                    group
+                        .steering
+                        .iter()
+                        .filter(|(_, steering)| steering.after_process)
+                        .map(|(row, _)| (row.seq.unwrap_or(i64::MAX), 1, Some(*row), None)),
                 );
                 events.sort_by_key(|(seq, rank, ..)| (*seq, *rank));
                 let files = group
@@ -632,6 +677,10 @@ pub(super) fn derive_lines(
                                         .is_some_and(|last| last.key == reply.key),
                                 files: files.clone(),
                             });
+                        } else if let Some(steering) =
+                            reply.seq.and_then(|seq| activity.steering(seq))
+                        {
+                            lines.push(steering_line(reply, steering, &mut shared));
                         }
                     }
                 }
@@ -644,26 +693,17 @@ pub(super) fn derive_lines(
             && (group.user.is_some() || group.turn.is_some())
         {
             lines.extend(step_lines(&turn_key));
-            for (key, text) in group.live_reasoning {
+            for (key, text) in &group.live_reasoning {
                 if let Some(step) = Step::live_reasoning(text).filter(visible_step) {
                     lines.push(ChatLine::Step {
-                        key: key.to_owned(),
-                        expanded: expanded.contains(key),
+                        key: (*key).to_owned(),
+                        expanded: expanded.contains(*key),
                         depth: 0,
                         step,
                     });
                 }
             }
             lines.extend(retry_line(&turn_key));
-            if group.replies.is_empty()
-                && let Some(turn) = group.turn
-                && let Some(started_at) = activity.started_at(turn)
-            {
-                lines.push(ChatLine::Live {
-                    key: format!("{turn_key}:live"),
-                    started_at,
-                });
-            }
         }
         let collapsed = group.end.is_some()
             && !(expanded.contains(&turn_key) != (prefs.collapse_on_next_input && ix == last));
@@ -676,7 +716,16 @@ pub(super) fn derive_lines(
             .turn
             .map(|turn| activity.produced(turn))
             .unwrap_or_default();
-        for reply in shown_replies.iter().filter(|_| !interleaved) {
+        let mut visible_messages: Vec<_> = shown_replies.iter().copied().collect();
+        visible_messages.extend(
+            group
+                .steering
+                .iter()
+                .filter(|(_, steering)| steering.after_process)
+                .map(|(row, _)| *row),
+        );
+        visible_messages.sort_by_key(|row| row.seq.unwrap_or(i64::MAX));
+        for reply in visible_messages.into_iter().filter(|_| !interleaved) {
             if let TranscriptRowContent::Raw(text) = &reply.content {
                 lines.push(ChatLine::Assistant {
                     key: reply.key.clone(),
@@ -687,6 +736,29 @@ pub(super) fn derive_lines(
                             .last()
                             .is_some_and(|last| last.key == reply.key),
                     files: files.clone(),
+                });
+            } else if let Some(steering) = reply.seq.and_then(|seq| activity.steering(seq)) {
+                lines.push(steering_line(reply, steering, &mut shared));
+            }
+        }
+        if running
+            && group.finished.is_none()
+            && ix == last
+            && let Some(turn) = group.turn
+            && let Some(started_at) = activity.started_at(turn)
+        {
+            let after_steering = matches!(
+                lines.last(),
+                Some(ChatLine::User {
+                    steering: Some(steering),
+                    ..
+                }) if steering.turn == turn
+            );
+            if group.end.is_none() || after_steering {
+                lines.push(ChatLine::Live {
+                    key: format!("{turn_key}:live"),
+                    started_at,
+                    after_steering,
                 });
             }
         }
@@ -900,6 +972,24 @@ fn action_button(
         .cursor_pointer()
         .hover(move |style| style.bg(hover))
         .child(icon(glyph).size(16.0).color(color))
+}
+
+fn running_slot_frame(slot: f32, t: f32) -> (f32, f32) {
+    let curve = (0.2, 0.8, 0.2, 1.0);
+    let bezier = dsh_client_ui_core::layout::metrics::motion::cubic_bezier;
+    (-slot * (1.0 - bezier(curve, t)), bezier(curve, t / 0.4))
+}
+
+#[test]
+fn running_slot_reaches_full_opacity_before_finishing_its_translation() {
+    assert_eq!(running_slot_frame(44.0, 0.0), (-44.0, 0.0));
+    let (offset, opacity) = running_slot_frame(44.0, 0.25);
+    assert!((offset - -10.2395).abs() < 0.001);
+    assert!((opacity - 0.975803).abs() < 0.00001);
+    let (offset, opacity) = running_slot_frame(44.0, 0.4);
+    assert!(offset < 0.0);
+    assert_eq!(opacity, 1.0);
+    assert_eq!(running_slot_frame(44.0, 1.0), (0.0, 1.0));
 }
 
 /// Render one transcript row inside the centred chat column.
@@ -1175,6 +1265,7 @@ pub(super) fn render_line(
             text,
             time,
             earlier,
+            steering,
         } => {
             let copy = text.clone();
             let group = SharedString::from(format!("{key}:user"));
@@ -1237,7 +1328,16 @@ pub(super) fn render_line(
                         ),
                 )
                 .into_any_element();
-            (if first { 16.0 } else { 24.0 }, body)
+            let top = if steering.is_some_and(|row| row.batch_start) {
+                44.0 + font_size - ChatPrefs::default().font_size
+            } else if steering.is_some_and(|row| row.after_process) {
+                4.0
+            } else if first {
+                16.0
+            } else {
+                24.0
+            };
+            (top, body)
         }
         ChatLine::Trigger {
             key,
@@ -2294,6 +2394,7 @@ pub(super) fn render_line(
         ChatLine::Live {
             key,
             started_at,
+            after_steering,
         } => {
             let label = dsh_client_ui_core::chat::browser_transcript::browser_running_status_label(
                 Some(*started_at),
@@ -2302,27 +2403,39 @@ pub(super) fn render_line(
             );
             crate::diagnostics::set_running_status_label(&label);
             let color = p.alias_label_deep_diving;
-            (
-                8.0,
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .pt(px(11.0))
-                    .border_t_1()
-                    .border_color(p.alias_border_l2)
-                    .text_size(px(font_size - 2.0))
-                    .line_height(px(bubble_line))
-                    .text_color(color)
-                    .child(whale_tail(color, font_size, key))
-                    .child(shimmer_text(
-                        label.into(),
-                        p.alias_label_deep_diving_shimmer.into(),
-                        SharedString::from(key.clone()),
-                        true,
-                    ))
-                    .into_any_element(),
-            )
+            let row = div()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .pt(px(11.0))
+                .when(!*after_steering, |row| {
+                    row.border_t_1().border_color(p.alias_border_l2)
+                })
+                .text_size(px(font_size - 2.0))
+                .line_height(px(bubble_line))
+                .text_color(color)
+                .child(whale_tail(color, font_size, key))
+                .child(shimmer_text(
+                    label.into(),
+                    p.alias_label_deep_diving_shimmer.into(),
+                    SharedString::from(key.clone()),
+                    true,
+                ));
+            let row = if *after_steering && !super::motion::reduced() {
+                let slot = 44.0 + font_size - ChatPrefs::default().font_size;
+                row.with_animation(
+                    SharedString::from(format!("{key}:steering-entrance")),
+                    gpui::Animation::new(Duration::from_millis(140)),
+                    move |row, t| {
+                        let (offset, opacity) = running_slot_frame(slot, t);
+                        row.relative().top(px(offset)).opacity(opacity)
+                    },
+                )
+                .into_any_element()
+            } else {
+                row.into_any_element()
+            };
+            (8.0, row)
         }
         ChatLine::Assistant {
             key,

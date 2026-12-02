@@ -7,9 +7,9 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use dsh_client_ui_core::conversation::{ConversationAssembler, ConversationNode, Event};
 pub(super) use dsh_client_ui_core::chat::model::TurnTokenUsage as TurnUsage;
 use dsh_client_ui_core::chat::turn_usage::{derive_turn_token_usage, last_stream_usage};
+use dsh_client_ui_core::conversation::{ConversationAssembler, ConversationNode, Event};
 use gpui::SharedString;
 use serde_json::Value;
 
@@ -581,6 +581,108 @@ impl SubmittedPlan {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Steering {
+    pub turn: u64,
+    pub after_process: bool,
+    pub batch_start: bool,
+}
+
+#[cfg(test)]
+#[test]
+fn next_step_claim_marks_only_its_first_human_after_process() {
+    use serde_json::json;
+
+    let mut activity = Activity::default();
+    let message = |id: &str| json!({"id": id, "source": {"kind": "user"}});
+    let mut apply = |seq, kind, data| {
+        activity.apply(&json!({"seq": seq, "type": kind, "data": data, "surfaceOp": "append"}));
+    };
+    apply(1, "turn/start", json!({"turn": 1}));
+    apply(2, "user/message", message("opening"));
+    apply(3, "tool/result", json!({"turn": 1, "step": 1}));
+    apply(
+        4,
+        "agent/inbox/spliced",
+        json!({
+            "target": "next-step", "start": 0,
+            "inserted": [{"id": "context", "source": {"kind": "context"}}, message("one"), message("two")]
+        }),
+    );
+    apply(
+        5,
+        "agent/inbox/spliced",
+        json!({
+            "target": "next-step", "start": 0, "removedCount": 3, "inserted": []
+        }),
+    );
+    apply(6, "user/message", message("one"));
+    apply(7, "user/message", message("two"));
+    assert_eq!(activity.steering(2), None);
+    assert_eq!(
+        activity.steering(6),
+        Some(Steering {
+            turn: 1,
+            after_process: true,
+            batch_start: true
+        })
+    );
+    assert_eq!(
+        activity.steering(7),
+        Some(Steering {
+            turn: 1,
+            after_process: true,
+            batch_start: false
+        })
+    );
+}
+
+#[derive(Default)]
+struct SteeringInbox {
+    pending: Vec<(String, bool)>,
+    claimed: std::collections::HashSet<String>,
+    first_human: Option<String>,
+}
+
+impl SteeringInbox {
+    fn splice(&mut self, data: &Value) {
+        let Some(start) = data["start"].as_u64().and_then(|n| usize::try_from(n).ok()) else {
+            return;
+        };
+        let removed = data["removedCount"].as_u64().unwrap_or_default();
+        let end = start.saturating_add(usize::try_from(removed).unwrap_or(usize::MAX));
+        if end > self.pending.len() {
+            return;
+        }
+        let inserted = data["inserted"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|message| {
+                let id = message["id"].as_str()?.to_owned();
+                let human = message.pointer("/source/kind").and_then(Value::as_str) == Some("user");
+                Some((id, human))
+            })
+            .collect::<Vec<_>>();
+        if removed > 0 && data["outcome"] != "canceled" {
+            let claimed = self
+                .pending
+                .splice(start..end, inserted)
+                .collect::<Vec<_>>();
+            self.first_human = claimed
+                .iter()
+                .find(|(_, human)| *human)
+                .map(|(id, _)| id.clone());
+            self.claimed = claimed.into_iter().map(|(id, _)| id).collect();
+        } else {
+            for (id, _) in &inserted {
+                self.claimed.remove(id);
+            }
+            self.pending.splice(start..end, inserted).for_each(drop);
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Activity {
     manual_compactions: ConversationAssembler,
@@ -605,6 +707,9 @@ pub(super) struct Activity {
     inherited_seq: Option<i64>,
     started_at: HashMap<u64, i64>,
     current: Option<u64>,
+    steering_inbox: SteeringInbox,
+    steering: BTreeMap<i64, Steering>,
+    process_evidence: Option<u64>,
 }
 
 fn first_line(text: &str) -> &str {
@@ -688,6 +793,10 @@ impl Step {
 }
 
 impl Activity {
+    pub(super) fn steering(&self, seq: i64) -> Option<Steering> {
+        self.steering.get(&seq).copied()
+    }
+
     pub(super) fn manual_compactions(&self) -> &[ConversationNode] {
         self.manual_compactions.nodes()
     }
@@ -718,6 +827,25 @@ impl Activity {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let data = event.get("data").unwrap_or(&Value::Null);
+        if matches!(kind, "tool/call" | "llm/retry")
+            || kind == "tool/result" && event["surfaceOp"] == "append"
+            || kind == "assistant/message"
+                && event["surfaceOp"] == "append"
+                && data
+                    .pointer("/message/content")
+                    .and_then(Value::as_array)
+                    .is_some_and(|blocks| {
+                        blocks.iter().any(|block| match block["type"].as_str() {
+                            Some("tool-call") | None => false,
+                            Some("text" | "reasoning") => block["text"]
+                                .as_str()
+                                .is_some_and(|text| !text.trim().is_empty()),
+                            Some(_) => true,
+                        })
+                    })
+        {
+            self.process_evidence = data["turn"].as_u64();
+        }
         if kind == "turn/start" {
             self.usage_events.clear();
         }
@@ -761,6 +889,9 @@ impl Activity {
             return;
         }
         match kind {
+            "agent/inbox/spliced" if data["target"] == "next-step" => {
+                self.steering_inbox.splice(data);
+            }
             "turn/start" => {
                 let Some(turn) = data.get("turn").and_then(Value::as_u64) else {
                     return;
@@ -939,8 +1070,28 @@ impl Activity {
                 let source = data.pointer("/source/kind").and_then(Value::as_str);
                 let time = event.get("time").and_then(Value::as_i64);
                 let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
+                let admitted = if source == Some("user")
+                    && event["surfaceOp"] == "append"
+                    && let Some(turn) = self.current
+                    && let Some(id) = data["id"].as_str()
+                    && self.steering_inbox.claimed.contains(id)
+                {
+                    let after_process = self.process_evidence == Some(turn);
+                    self.steering.insert(
+                        seq,
+                        Steering {
+                            turn,
+                            after_process,
+                            batch_start: after_process
+                                && self.steering_inbox.first_human.as_deref() == Some(id),
+                        },
+                    );
+                    true
+                } else {
+                    false
+                };
                 if matches!(source, Some("user" | "user-question-reply")) {
-                    if let Some(turn) = self.current {
+                    if !admitted && let Some(turn) = self.current {
                         self.humans.insert(turn);
                     }
                     return;

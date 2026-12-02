@@ -166,6 +166,18 @@ impl Turn {
         let count_of =
             |matches: fn(&chat::ChatLine) -> bool| next.iter().filter(|l| matches(l)).count();
         crate::diagnostics::set_card_count(
+            "admittedSteeringRows",
+            count_of(|line| {
+                matches!(
+                    line,
+                    ChatLine::User {
+                        steering: Some(_),
+                        ..
+                    }
+                )
+            }),
+        );
+        crate::diagnostics::set_card_count(
             "compactionMarkers",
             count_of(|line| matches!(line, ChatLine::Compact { .. })),
         );

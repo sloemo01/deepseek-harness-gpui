@@ -171,6 +171,8 @@ Keyframes:
 
 ## [ ] `running-enters-slot` — `packages/client/ui-chat/src/client/chat/ChatView.module.css:189`
 
+When admitted steering becomes the last transcript row before the running status, GPUI animates the status for 140 ms with no delay, once. At 35 ms the oracle measured −10.2395 px translation and 0.975803 opacity. In Parity workspace, the paired `steering-{mid,settled}-paired.png` frames in `phase8-fresh-yNFoUf/light/` and `phase8-fresh-LcKCrX/dark/` show the status moving. The earlier dark reduced-motion pair in `phase8-fresh-4LLWRn/dark/` shows the static slot. The oracle also suppresses the animation during input folding, which GPUI does not yet port. The captured GPUI background-job rows change the absolute transcript placement, so these frames compare movement relative to the admitted bubble.
+
 Used by:
 ```css
 176:    animation: running-enters-slot 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
