@@ -13,7 +13,8 @@ use axum::middleware::Next;
 
 use super::WebHostState;
 
-/// Content-Security-Policy for the product shell document.
+/// Content-Security-Policy for the product shell document. The sidebar Browser
+/// frames any HTTP(S) page the user opens; `frame-src` admits nothing else.
 pub const CONTENT_SECURITY_POLICY: &str = concat!(
     "default-src 'none'; ",
     "script-src 'self' 'wasm-unsafe-eval'; ",
@@ -22,6 +23,7 @@ pub const CONTENT_SECURITY_POLICY: &str = concat!(
     "font-src 'self' data:; ",
     "connect-src 'self' ws: wss:; ",
     "worker-src 'self' blob:; ",
+    "frame-src http: https:; ",
     "manifest-src 'self'; ",
     "object-src 'none'; ",
     "base-uri 'self'; ",
@@ -173,6 +175,7 @@ mod tests {
         assert!(!CONTENT_SECURITY_POLICY.contains("unsafe-inline"));
         assert!(CONTENT_SECURITY_POLICY.contains("frame-ancestors 'none'"));
         assert!(CONTENT_SECURITY_POLICY.contains("object-src 'none'"));
+        assert!(CONTENT_SECURITY_POLICY.contains("frame-src http: https:;"));
         assert_eq!(WEB_SHELL_SECURITY_HEADERS.x_content_type_options, "nosniff");
     }
 
