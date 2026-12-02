@@ -842,6 +842,8 @@ pub struct Window {
     pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
     #[cfg(target_family = "wasm")]
     glyph_highlight: Option<(Bounds<Pixels>, Hsla, f32)>,
+    #[cfg(target_family = "wasm")]
+    glyph_edge_fade: [f32; 4],
     pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
     pub(crate) image_cache_stack: Vec<AnyImageCache>,
     pub(crate) rendered_frame: Frame,
@@ -1227,6 +1229,8 @@ impl Window {
             content_mask_stack: Vec::new(),
             #[cfg(target_family = "wasm")]
             glyph_highlight: None,
+            #[cfg(target_family = "wasm")]
+            glyph_edge_fade: [0.; 4],
             element_opacity: 1.0,
             requested_autoscroll: None,
             rendered_frame: Frame::new(DispatchTree::new(cx.keymap.clone(), cx.actions.clone())),
@@ -3152,6 +3156,8 @@ impl Window {
                 glyph_highlight_color,
                 #[cfg(target_family = "wasm")]
                 glyph_highlight_offset,
+                #[cfg(target_family = "wasm")]
+                glyph_edge_fade: self.glyph_edge_fade,
             });
         }
         Ok(())
@@ -3168,6 +3174,28 @@ impl Window {
         let previous = self.glyph_highlight.replace((bounds, color, offset));
         paint(self);
         self.glyph_highlight = previous;
+    }
+
+    /// Apply horizontal alpha ramps to glyphs painted inside this callback.
+    #[cfg(target_family = "wasm")]
+    pub fn with_glyph_edge_fade(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        start: Pixels,
+        end: Pixels,
+        paint: impl FnOnce(&mut Self),
+    ) {
+        self.invalidator.debug_assert_paint();
+        let scale = self.scale_factor();
+        let fade = [
+            bounds.left().scale(scale).0,
+            bounds.right().scale(scale).0,
+            start.scale(scale).0,
+            end.scale(scale).0,
+        ];
+        let previous = std::mem::replace(&mut self.glyph_edge_fade, fade);
+        paint(self);
+        self.glyph_edge_fade = previous;
     }
 
     /// Paints an emoji glyph into the scene for the next frame at the current z-index.
@@ -3225,6 +3253,8 @@ impl Window {
                 content_mask,
                 tile,
                 opacity,
+                #[cfg(target_family = "wasm")]
+                glyph_edge_fade: self.glyph_edge_fade,
             });
         }
         Ok(())
@@ -3294,6 +3324,8 @@ impl Window {
             glyph_highlight_color: Default::default(),
             #[cfg(target_family = "wasm")]
             glyph_highlight_offset: 0.0,
+            #[cfg(target_family = "wasm")]
+            glyph_edge_fade: [0.; 4],
         });
 
         Ok(())
@@ -3347,6 +3379,8 @@ impl Window {
             corner_radii,
             tile,
             opacity,
+            #[cfg(target_family = "wasm")]
+            glyph_edge_fade: [0.; 4],
         });
         Ok(())
     }

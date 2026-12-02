@@ -444,6 +444,7 @@ impl WebRenderer {
                     float(6, 4, offset_of!(MonochromeSprite, glyph_highlight_bounds)),
                     float(7, 4, offset_of!(MonochromeSprite, glyph_highlight_color)),
                     float(8, 1, offset_of!(MonochromeSprite, glyph_highlight_offset)),
+                    float(9, 4, offset_of!(MonochromeSprite, glyph_edge_fade)),
                 ],
                 true,
             );
@@ -459,6 +460,7 @@ impl WebRenderer {
                     float(3, 4, offset_of!(PolychromeSprite, content_mask)),
                     float(4, 4, offset_of!(PolychromeSprite, corner_radii)),
                     int(5, 4, offset_of!(PolychromeSprite, tile.bounds)),
+                    float(6, 4, offset_of!(PolychromeSprite, glyph_edge_fade)),
                 ],
                 true,
             );

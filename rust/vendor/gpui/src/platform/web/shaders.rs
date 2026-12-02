@@ -19,6 +19,11 @@ const float M_PI_F = 3.1415926;
 const vec3 GRAYSCALE_FACTORS = vec3(0.2126, 0.7152, 0.0722);
 
 float saturate(float v) { return clamp(v, 0.0, 1.0); }
+float glyph_edge_alpha(float x, vec4 fade) {
+    float start = fade.z > 0.0 ? saturate((x - fade.x) / fade.z) : 1.0;
+    float end = fade.w > 0.0 ? saturate((fade.y - x) / fade.w) : 1.0;
+    return min(start, end);
+}
 
 // Modulus that has the same sign as `a` (WGSL `%`).
 float fmod(float a, float b) { return a - b * trunc(a / b); }
@@ -783,6 +788,7 @@ layout(location = 5) in vec2 a_translation;
 layout(location = 6) in vec4 a_highlight_bounds;
 layout(location = 7) in vec4 a_highlight_color;
 layout(location = 8) in float a_highlight_offset;
+layout(location = 9) in vec4 a_edge_fade;
 
 out vec2 v_tile_position;
 out vec4 v_clip_distances;
@@ -791,6 +797,7 @@ flat out vec4 v_color;
 flat out vec4 v_highlight_bounds;
 flat out vec4 v_highlight_color;
 flat out float v_highlight_offset;
+flat out vec4 v_edge_fade;
 
 vec2 transform_point(vec2 p) {
     // Row-major 2x2 rotation/scale followed by translation.
@@ -805,6 +812,7 @@ void main() {
     v_highlight_bounds = a_highlight_bounds;
     v_highlight_color = hsla_to_rgba(a_highlight_color);
     v_highlight_offset = a_highlight_offset;
+    v_edge_fade = a_edge_fade;
     gl_Position = to_device_position_impl(position);
     vec2 atlas_size = vec2(textureSize(u_sprite, 0));
     v_tile_position = (vec2(a_tile_bounds.xy) + unit * vec2(a_tile_bounds.zw)) / atlas_size;
@@ -825,6 +833,7 @@ flat in vec4 v_color;
 flat in vec4 v_highlight_bounds;
 flat in vec4 v_highlight_color;
 flat in float v_highlight_offset;
+flat in vec4 v_edge_fade;
 
 out vec4 frag_color;
 
@@ -885,6 +894,11 @@ void main() {
             }
         }
     }
+    float edge_alpha = glyph_edge_alpha(v_position.x, v_edge_fade);
+    frag_color.a *= edge_alpha;
+    if (u_premultiplied_alpha != 0) {
+        frag_color.rgb *= edge_alpha;
+    }
 }
 "#;
 
@@ -897,6 +911,7 @@ layout(location = 2) in vec4 a_bounds;
 layout(location = 3) in vec4 a_content_mask;
 layout(location = 4) in vec4 a_corner_radii;
 layout(location = 5) in ivec4 a_tile_bounds;
+layout(location = 6) in vec4 a_edge_fade;
 
 out vec2 v_position;
 out vec2 v_tile_position;
@@ -905,6 +920,7 @@ flat out vec4 v_bounds;
 flat out vec4 v_corner_radii;
 flat out float v_opacity;
 flat out uint v_grayscale;
+flat out vec4 v_edge_fade;
 
 void main() {
     vec2 unit = unit_vertex();
@@ -918,6 +934,7 @@ void main() {
     v_corner_radii = a_corner_radii;
     v_opacity = a_opacity;
     v_grayscale = a_grayscale;
+    v_edge_fade = a_edge_fade;
 }
 "#;
 
@@ -931,6 +948,7 @@ flat in vec4 v_bounds;
 flat in vec4 v_corner_radii;
 flat in float v_opacity;
 flat in uint v_grayscale;
+flat in vec4 v_edge_fade;
 
 out vec4 frag_color;
 
@@ -947,7 +965,8 @@ void main() {
         float grayscale = dot(color.rgb, GRAYSCALE_FACTORS);
         color = vec4(vec3(grayscale), sample_value.a);
     }
-    frag_color = blend_color(color, v_opacity * saturate(0.5 - dist));
+    frag_color = blend_color(color, v_opacity * saturate(0.5 - dist)
+        * glyph_edge_alpha(v_position.x, v_edge_fade));
 }
 "#;
 

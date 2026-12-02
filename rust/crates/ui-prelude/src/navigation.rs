@@ -8,12 +8,12 @@ use std::f32::consts::TAU;
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle,
+    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle, Instant,
     KeyDownEvent, PathBuilder, Render, ScrollHandle, SharedString, Stateful, Transformation,
     Visibility, Window, canvas, div, point, prelude::*, px, radians, relative, svg,
 };
 
-use crate::components::{scroll_area_rows, tooltip_entrance, truncated};
+use crate::components::{marquee_label, scroll_area_rows, tooltip_entrance, truncated};
 use crate::icons::{IconWeight, icon_asset_path};
 use crate::metrics::{radius, sidebar};
 use crate::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
@@ -216,6 +216,8 @@ pub struct NavigationList {
     row_actions: Option<RowActionLabels>,
     /// Row under the pointer; only it renders hover actions.
     hovered: Option<NavigationId>,
+    marquee_hover: Option<(NavigationId, Instant)>,
+    marquee_hold: Option<(NavigationId, Instant)>,
     /// Row whose hover card is showing beside the list after the dwell delay.
     card_shown: Option<NavigationId>,
     card_timer: Option<gpui::Task<()>>,
@@ -236,6 +238,8 @@ impl NavigationList {
             scroll: ScrollHandle::new(),
             row_actions: None,
             hovered: None,
+            marquee_hover: None,
+            marquee_hold: None,
             card_shown: None,
             card_timer: None,
             plain_rows: false,
@@ -252,6 +256,22 @@ impl NavigationList {
 
     pub fn set_reduced_motion(&mut self, preference: fn() -> bool) {
         self.reduced_motion = preference;
+    }
+
+    pub fn hold_session_marquee(&mut self, session: Option<SharedString>, cx: &mut Context<Self>) {
+        let next = session.map(NavigationId::Session);
+        if next.as_ref() == self.marquee_hold.as_ref().map(|(id, _)| id) {
+            return;
+        }
+        self.marquee_hold = next.map(|id| {
+            let start = self
+                .marquee_hover
+                .as_ref()
+                .filter(|(row, _)| row == &id)
+                .map_or_else(Instant::now, |(_, start)| *start);
+            (id, start)
+        });
+        cx.notify();
     }
 
     pub fn set_plain_rows(&mut self, plain: bool, cx: &mut Context<Self>) {
@@ -395,8 +415,15 @@ impl Render for NavigationList {
                 }
                 _ => None,
             };
-            let element =
-                row_element(row, self.mode, actions, self.spinner_clock, cx).track_focus(&focus);
+            let marquee = self
+                .marquee_hold
+                .as_ref()
+                .into_iter()
+                .chain(self.marquee_hover.as_ref())
+                .find(|(target, _)| target == &id)
+                .map(|(_, started)| (*started, reduced_motion()));
+            let element = row_element(row, self.mode, actions, self.spinner_clock, marquee, cx)
+                .track_focus(&focus);
             // Oracle: a top-level workspace section starts 4px below the row
             // above it; the 2px list gap supplies the rest.
             let section_start = self.mode == NavigationMode::Tree
@@ -439,6 +466,14 @@ impl Render for NavigationList {
                     element.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                         if *hovered {
                             this.hovered = Some(id.clone());
+                            if matches!(id, NavigationId::Session(_)) {
+                                let start = this
+                                    .marquee_hold
+                                    .as_ref()
+                                    .filter(|(row, _)| row == &id)
+                                    .map_or_else(Instant::now, |(_, start)| *start);
+                                this.marquee_hover = Some((id.clone(), start));
+                            }
                             this.card_shown = None;
                             let target = id.clone();
                             if this.plain_rows {
@@ -456,6 +491,13 @@ impl Render for NavigationList {
                             }));
                         } else if this.hovered.as_ref() == Some(&id) {
                             this.hovered = None;
+                            if this
+                                .marquee_hover
+                                .as_ref()
+                                .is_some_and(|(target, _)| target == &id)
+                            {
+                                this.marquee_hover = None;
+                            }
                             this.card_shown = None;
                             this.card_timer = None;
                         } else {
@@ -793,6 +835,7 @@ fn row_element(
     mode: NavigationMode,
     actions: Option<AnyElement>,
     spinner_clock: Option<fn() -> Option<f64>>,
+    marquee: Option<(Instant, bool)>,
     cx: &App,
 ) -> Stateful<Div> {
     let p = cx.theme().palette;
@@ -919,7 +962,7 @@ fn row_element(
                 ),
             )
             .child(
-                truncated(title.clone())
+                marquee_label(title.clone(), marquee)
                     .flex_auto()
                     .text_ellipsis()
                     .mr(px(6.0))
