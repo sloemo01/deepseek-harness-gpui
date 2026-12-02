@@ -852,6 +852,7 @@ pub(super) struct Activity {
     started_at: HashMap<u64, i64>,
     current: Option<u64>,
     steering_inbox: SteeringInbox,
+    queue: super::queue::Queue,
     steering: BTreeMap<i64, Steering>,
     process_evidence: Option<u64>,
 }
@@ -937,6 +938,11 @@ impl Step {
 }
 
 impl Activity {
+    /// Messages waiting for the running turn to end.
+    pub(super) fn queue(&self) -> &super::queue::Queue {
+        &self.queue
+    }
+
     pub(super) fn steering(&self, seq: i64) -> Option<Steering> {
         self.steering.get(&seq).copied()
     }
@@ -1036,6 +1042,7 @@ impl Activity {
             "agent/inbox/spliced" if data["target"] == "next-step" => {
                 self.steering_inbox.splice(data);
             }
+            "agent/inbox/spliced" if data["target"] == "next-turn" => self.queue.splice(data),
             "turn/start" => {
                 let Some(turn) = data.get("turn").and_then(Value::as_u64) else {
                     return;
@@ -1202,6 +1209,9 @@ impl Activity {
                 }
             }
             "user/message" => {
+                if let Some(id) = data["id"].as_str() {
+                    self.queue.delivered(id);
+                }
                 let source = data.pointer("/source/kind").and_then(Value::as_str);
                 let time = event.get("time").and_then(Value::as_i64);
                 let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();

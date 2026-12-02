@@ -40,6 +40,10 @@ impl Hero {
                         cx.stop_propagation();
                         return;
                     }
+                    if keystroke.key == "escape" && hero.cancel_queue_edit(window, cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
                     // Plain keys typed into a terminal belong to its program.
                     if hero.terminal_focused(window, cx) && !hero.overlay_open() {
                         hero.stop_press = None;

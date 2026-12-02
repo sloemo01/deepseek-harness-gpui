@@ -1,6 +1,6 @@
 //! The composer context stack above the input card — the oracle `TodoPanel`
-//! (order 0) and `GoalBar` (order 10) — and the `PlanChip` in the composer
-//! plan seat. All three read `session/projections` values.
+//! (order 0), `GoalBar` (order 10) and the queue strip of `queue.rs` (order
+//! 20) — and the `PlanChip` in the composer plan seat. All but the queue read `session/projections` values.
 
 use dsh_client_ui_primitives::units::u131b::controls::{
     StateDotAppearance, StateDotState, state_dot,
@@ -87,6 +87,7 @@ pub(super) struct Dock {
     goal_edit: Option<(Entity<ComposerInput>, Subscription)>,
     plan_leaving: bool,
     plan_error: bool,
+    pub(super) queue: super::queue::QueueDock,
 }
 
 /// The visible goal: present and not complete.
@@ -111,7 +112,9 @@ impl Hero {
         crate::diagnostics::set_card_count("todoRows", todos.len());
         crate::diagnostics::set_card_count("goalBar", usize::from(goal.is_some()));
         crate::diagnostics::set_goal_toggle(None);
-        if todos.is_empty() && goal.is_none() {
+        let queued = self.queued_rows();
+        crate::diagnostics::set_card_count("queueRows", queued.len());
+        if todos.is_empty() && goal.is_none() && queued.is_empty() {
             return None;
         }
         let width = super::column_width(window);
@@ -123,12 +126,16 @@ impl Hero {
                 .flex_col()
                 .items_center()
                 .gap(px(STACK_GAP))
-                .mb(px(STACK_GAP))
+                // The queue strip tucks under the input card.
+                .mb(px(if queued.is_empty() { STACK_GAP } else { -3.0 }))
                 .when(!todos.is_empty(), |stack| {
                     stack.child(self.todo_panel(&todos, column, cx))
                 })
                 .when_some(goal, |stack, goal| {
                     stack.child(self.goal_bar(&goal, column, cx))
+                })
+                .when(!queued.is_empty(), |stack| {
+                    stack.child(self.queue_dock(queued, column, window, cx))
                 })
                 .into_any_element(),
         )

@@ -57,6 +57,8 @@ pub(super) struct Turn {
     /// `session/selectModel` calls in flight; a queued prompt waits for them.
     selecting_model: usize,
     queued: Option<String>,
+    /// Request that opens the turn being started; it is never a queue row.
+    pub(super) opening_request: Option<String>,
     submission_phase: InputPhase,
     wait_for_end: bool,
     pub(super) transcript: TranscriptProjection,
@@ -117,6 +119,7 @@ impl Turn {
             pending_model: None,
             selecting_model: 0,
             queued: None,
+            opening_request: None,
             submission_phase: InputPhase::Plain,
             wait_for_end: false,
             transcript: TranscriptProjection::default(),
@@ -442,6 +445,7 @@ impl Hero {
         props.facts.reduced_motion = super::motion::reduced();
         props.facts.attachment_count = self.turn.attachments.len();
         props.facts.uploads_pending = self.turn.uploads_pending();
+        props.facts.queue_len = self.queued_rows().len();
         props.facts.plan_active = self
             .turn
             .projections
@@ -921,6 +925,9 @@ impl Hero {
             }
             _ => {}
         }
+        let queue_changed = value.pointer("/event/type").and_then(Value::as_str)
+            == Some("agent/inbox/spliced");
+        self.sync_queue();
         // Todo, plan and goal events change the composer dock mid-turn.
         let dock_event = value.get("type").and_then(Value::as_str) == Some("event")
             && value
@@ -1007,7 +1014,7 @@ impl Hero {
                 self.track_trigger(window, cx);
             }
         }
-        if opened || sidebar_turn.is_some() || self.turn.has_rows() != had_rows {
+        if opened || queue_changed || sidebar_turn.is_some() || self.turn.has_rows() != had_rows {
             self.sync_composer(window, cx);
         }
         cx.notify();
@@ -1063,6 +1070,10 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let generation = self.turn.submission_generation;
+        let request_id = uuid::Uuid::new_v4().to_string();
+        if !self.turn.wait_for_end {
+            self.turn.opening_request = Some(request_id.clone());
+        }
         self.turn.submission_phase = InputPhase::Sending;
         self.turn.wait_for_end = true;
         self.sync_composer(window, cx);
@@ -1084,7 +1095,7 @@ impl Hero {
             ("sessionId", "mode")
         };
         let mut request = json!({
-            "requestId": uuid::Uuid::new_v4().to_string(),
+            "requestId": request_id,
             "content": content,
         });
         request[session_key] = json!(session_id);

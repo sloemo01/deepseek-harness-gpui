@@ -63,6 +63,7 @@ mod presented;
 mod presets_section;
 mod press;
 mod qr;
+mod queue;
 mod session_menu;
 mod sessions;
 mod settings;
@@ -296,6 +297,7 @@ impl Hero {
                     window,
                     cx,
                 ),
+                InputBarEvent::SteerQueue => this.steer_queue(window, cx),
                 InputBarEvent::Stop => this.cancel_turn(window, cx),
                 InputBarEvent::RetryContinuation => this.retry_continuation(window, cx),
                 InputBarEvent::ToggleCommandMenu => this.toggle_plus_menu(window, cx),
