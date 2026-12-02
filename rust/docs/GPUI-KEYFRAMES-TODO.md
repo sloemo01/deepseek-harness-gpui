@@ -339,7 +339,9 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-plugin-skeleton` — `packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css:544`
+## [x] `dsh-plugin-skeleton` — `packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css:544`
+
+The GPUI plugin list pulses while inventory loads and stays static when reduced motion is enabled. Paired samples at 0, 400, 800, and 1800 ms are in `phase8-fresh-ezdJc2/{light,dark}/plugin-skeleton-{full,mid,low,hold}-paired.png`; the reduced-motion pair is in `phase8-fresh-9G8dW9/dark/plugin-skeleton-mid-paired.png`. The pulse matches across the sampled phases; the skeleton heading width and row positions differ.
 
 Used by:
 ```css
