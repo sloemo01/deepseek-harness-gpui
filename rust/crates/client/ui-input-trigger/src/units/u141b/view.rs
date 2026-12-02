@@ -10,7 +10,9 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::{
-    AnyElement, App, FontWeight, MouseButton, SharedString, Window, div, prelude::*, px, relative,
+    AnyElement, App, Bounds, FontWeight, Hsla, MouseButton, Pixels, ScrollHandle, SharedString,
+    Window, canvas, div, fill, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
+    size,
 };
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::theme::Appearance;
@@ -239,6 +241,21 @@ fn glyph_name(icon: super::InputTriggerCandidateIcon) -> &'static str {
     }
 }
 
+fn overflow_hint_bounds(
+    bounds: Bounds<Pixels>,
+    remaining_scroll: Pixels,
+) -> Option<Bounds<Pixels>> {
+    if remaining_scroll <= px(1.0) || bounds.size.width <= px(18.0) {
+        return None;
+    }
+    let bottom = bounds.bottom() - px(4.0);
+    let top = (bottom - px(16.0)).max(bounds.top() + px(4.0));
+    (bottom > top).then(|| Bounds {
+        origin: point(bounds.left() + px(4.0), top),
+        size: size(bounds.size.width - px(18.0), bottom - top),
+    })
+}
+
 /// Render the semantic menu projection with the oracle's native measurements.
 /// The caller owns anchoring; the returned element is the edge-to-edge menu
 /// surface normally installed in the composer overlay seat.
@@ -247,6 +264,7 @@ pub fn render_trigger_menu(
     copy: &TriggerMenuCopy,
     actions: TriggerMenuActions,
     max_height: f32,
+    scroll: ScrollHandle,
     cx: &App,
 ) -> Option<AnyElement> {
     if !model.open {
@@ -355,7 +373,8 @@ pub fn render_trigger_menu(
         .flex()
         .flex_col()
         .min_h_0()
-        .overflow_y_scroll();
+        .overflow_y_scroll()
+        .track_scroll(&scroll);
 
     for group in &model.groups {
         if let Some(title) = &group.title {
@@ -390,7 +409,7 @@ pub fn render_trigger_menu(
                         .flex_none()
                         .min_h(px(30.0))
                         .px(px(8.0))
-                        .pt(px(12.0))
+                        .pt(px(5.0))
                         .pb(px(2.0))
                         .when(row.index > 0, |heading| heading.mt(px(3.0)))
                         .text_size(px(11.0))
@@ -540,7 +559,32 @@ pub fn render_trigger_menu(
         }
     }
 
-    Some(surface.child(viewport).into_any_element())
+    let color = Hsla::from(p.specific_menu);
+    let overflow_hint = canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            if let Some(bounds) =
+                overflow_hint_bounds(bounds, scroll.max_offset().height + scroll.offset().y)
+            {
+                window.paint_quad(fill(
+                    bounds,
+                    linear_gradient(
+                        180.0,
+                        linear_color_stop(color.alpha(0.0), 0.0),
+                        linear_color_stop(color, 1.0),
+                    ),
+                ));
+            }
+        },
+    )
+    .absolute()
+    .inset_0();
+    Some(
+        surface
+            .child(viewport)
+            .child(overflow_hint)
+            .into_any_element(),
+    )
 }
 
 #[cfg(test)]
@@ -550,6 +594,19 @@ mod tests {
         InputTriggerCandidate, InputTriggerCandidateIcon, MENU_CLOSED, MenuEvent, TokenSpan,
         TriggerChar, TriggerHit, TriggerPosition, menu_reduce, seed_groups,
     };
+
+    #[test]
+    fn overflow_hint_reserves_the_scrollbar_rail_and_hides_at_the_end() {
+        let menu = Bounds {
+            origin: point(px(421.0), px(84.0)),
+            size: size(px(712.0), px(304.0)),
+        };
+        let hint = overflow_hint_bounds(menu, px(39.0)).unwrap();
+        assert_eq!(hint.origin, point(px(425.0), px(368.0)));
+        assert_eq!(hint.size, size(px(694.0), px(16.0)));
+        assert_eq!(overflow_hint_bounds(menu, px(1.0)), None);
+        assert_eq!(overflow_hint_bounds(menu, px(0.0)), None);
+    }
 
     fn copy() -> TriggerMenuCopy {
         TriggerMenuCopy {
