@@ -66,6 +66,7 @@ pub struct InputBarFacts {
     pub pending_human_input: bool,
     pub history_open: bool,
     pub submission_pending: bool,
+    pub reduced_motion: bool,
     pub subagent: bool,
     pub continuable_subagent: bool,
     pub plan_active: bool,
@@ -1198,9 +1199,15 @@ impl Render for InputBar {
                         IconWeight::Regular,
                     ))
                     .size(px(16.0))
+                    .text_color(palette.alias_label_on_color)
                     .with_animation(
                         "composer-send-spin",
-                        Animation::new(Duration::from_millis(800)).repeat(),
+                        Animation::new(Duration::from_millis(if facts.reduced_motion {
+                            2400
+                        } else {
+                            800
+                        }))
+                        .repeat(),
                         |element, progress| {
                             element.with_transformation(Transformation::rotate(radians(
                                 progress * std::f32::consts::TAU,
@@ -1335,6 +1342,24 @@ mod tests {
         let d = derive_input_bar(&f);
         assert_eq!(d.primary_label_key, "input.send.steer");
         assert_eq!(d.primary_submit_mode, InputSubmitMode::Steer);
+    }
+
+    #[test]
+    fn sending_locks_send_without_hiding_stop_for_an_active_turn() {
+        let mut f = facts();
+        f.phase = InputPhase::Sending;
+        let sending = derive_input_bar(&f);
+        assert!(sending.sending && sending.primary_disabled && sending.show_primary);
+        assert!(!sending.editable && !sending.interruptible);
+        assert_eq!(sending.primary_label_key, "input.sending");
+
+        f.running = true;
+        let sending = derive_input_bar(&f);
+        assert!(sending.interruptible);
+        assert!(!sending.primary_stops);
+
+        f.phase = InputPhase::Adjudicating;
+        assert!(!derive_input_bar(&f).sending);
     }
 
     #[test]
