@@ -1507,7 +1507,7 @@ smoke: try {
       assert.equal((await decision.json()).result.value, "denied");
       await settle();
       const toast = await page.screenshot({ clip: { x: 480, y: 40, width: 320, height: 46 } });
-      const iconPixels = await page.evaluate(async (png) => {
+      const { iconPixels, fill } = await page.evaluate(async (png) => {
         const bytes = Uint8Array.from(atob(png), (byte) => byte.charCodeAt(0));
         const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
         try {
@@ -1518,13 +1518,17 @@ smoke: try {
           for (let i = 0; i < data.length; i += 4) {
             if (data[i + 1] > data[i] + 40 && data[i + 1] > data[i + 2] + 40) count++;
           }
-          return count;
+          const fill = Array.from(context.getImageData(image.width / 2, 6, 1, 1).data.slice(0, 3));
+          return { iconPixels: count, fill };
         } finally {
           image.close();
         }
       }, toast.toString("base64"));
       assert.ok(iconPixels >= 20, "the pairing toast paints its leading green success check");
       console.log(`Pairing toast paints its leading success check (${iconPixels} pixels)`);
+      const expectedFill = colorScheme === "dark" ? [67, 69, 74] : [53, 54, 56];
+      assert.deepEqual(fill, expectedFill, "the toast uses the toast surface color, not the tooltip color");
+      console.log(`Pairing toast surface paints RGB (${fill.join(", ")})`);
       assert.deepEqual((await (await reconciled).json()).result.value.requests, []);
       await applicantPage.getByText("The request was denied. You can request again.").waitFor();
       if (args["debug-shots"]) {
