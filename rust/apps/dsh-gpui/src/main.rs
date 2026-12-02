@@ -19258,6 +19258,7 @@ impl HarnessShell {
             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
             workspace_trigger_available: true,
             workspace_picker_open: self.workspace_picker_open,
+            reduced_motion: false,
             prompt_denied: false,
             cancel_denied: false,
             upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
