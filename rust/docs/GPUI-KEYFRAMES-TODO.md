@@ -578,7 +578,9 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-toast-fade` — `packages/client/ui-primitives/src/Toast.module.css:89`
+## [x] `dsh-toast-fade` — `packages/client/ui-primitives/src/Toast.module.css:89`
+
+The GPUI toast holds at full opacity for 3 seconds by default (6 seconds for archive notices), then fades for 1 second with CSS `ease`. Reduced motion skips the entrance slide but retains the fade. Paired copy-confirmation captures in the worker evidence directory: `phase8-fresh-8mt2hz/light/toast-fading-paired.png` and `phase8-fresh-cYjhjb/dark/toast-fading-paired.png`.
 
 Used by:
 ```css

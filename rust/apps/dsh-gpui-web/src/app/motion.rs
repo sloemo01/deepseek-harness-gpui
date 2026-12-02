@@ -13,8 +13,7 @@ const MENU_ENTER: Duration = Duration::from_millis(40);
 const MODAL_ENTER: Duration = Duration::from_millis(200);
 /// `dsh-toast-in`: 160 ms ease-out, sliding 6 px down.
 const TOAST_ENTER: Duration = Duration::from_millis(160);
-/// `dsh-toast-fade`: the last second of a toast's hold fades it out.
-const TOAST_FADE_MS: u64 = 1_000;
+pub(super) const TOAST_FADE_MS: u64 = 1_000;
 
 fn ease_out(t: f32) -> f32 {
     1.0 - (1.0 - t).powi(3)
@@ -69,32 +68,37 @@ pub(super) fn modal_enter<E: IntoElement + Styled + 'static>(
         .into_any_element()
 }
 
-/// Slide a toast in, hold it, then fade it during the final second of
-/// `hold_ms`.
+/// Slide a toast in, hold it, then fade it out.
 pub(super) fn toast_motion<E: IntoElement + Styled + 'static>(
     id: impl Into<ElementId>,
     element: E,
     hold_ms: u64,
 ) -> AnyElement {
     let reduced = reduced();
-    let total = hold_ms.max(TOAST_FADE_MS) as f32;
+    let total_ms = hold_ms + TOAST_FADE_MS;
     let enter = TOAST_ENTER.as_millis() as f32;
-    let fade_from = total - TOAST_FADE_MS as f32;
+    let fade_from = hold_ms as f32;
     element
         .with_animation(
             id,
-            Animation::new(Duration::from_millis(hold_ms.max(TOAST_FADE_MS))),
+            Animation::new(Duration::from_millis(total_ms)),
             move |el, t| {
-                let now = t * total;
+                let now = t * total_ms as f32;
                 let entered = if reduced {
                     1.0
                 } else {
-                    ease_out((now / enter).min(1.0))
+                    dsh_client_ui_core::layout::metrics::motion::cubic_bezier(
+                        (0.0, 0.0, 0.58, 1.0),
+                        now / enter,
+                    )
                 };
                 let fade = if now <= fade_from {
                     1.0
                 } else {
-                    1.0 - ((now - fade_from) / TOAST_FADE_MS as f32).min(1.0)
+                    1.0 - dsh_client_ui_core::layout::metrics::motion::cubic_bezier(
+                        (0.25, 0.1, 0.25, 1.0),
+                        (now - fade_from) / TOAST_FADE_MS as f32,
+                    )
                 };
                 el.mt(gpui::px(-6.0 * (1.0 - entered)))
                     .opacity(entered.min(fade))
