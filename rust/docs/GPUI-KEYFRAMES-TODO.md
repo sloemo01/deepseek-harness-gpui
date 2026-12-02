@@ -414,7 +414,9 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-plugin-detail-skeleton` — `packages/client/ui-primitives/src/DetailDocument.module.css:59`
+## [x] `dsh-plugin-detail-skeleton` — `packages/client/ui-primitives/src/DetailDocument.module.css:59`
+
+The GPUI bundle detail shows three pulsing bars while its document loads, with a static fallback for reduced motion. Paired Voice input captures at 0, 400, 800, and 1800 ms are in `phase8-fresh-bKylwX/{light,dark}/plugin-detail-skeleton-{full,mid,low,hold}-paired.png`; the reduced-motion pair is in `phase8-fresh-MYhTp1/dark/plugin-detail-skeleton-mid-paired.png`.
 
 Used by:
 ```css

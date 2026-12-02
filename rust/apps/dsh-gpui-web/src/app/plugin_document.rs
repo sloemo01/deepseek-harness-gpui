@@ -1,6 +1,8 @@
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
+use dsh_client_ui_core::layout::metrics::motion::cubic_bezier;
 use dsh_client_ui_plugin_manager::units::u153a::{
     detail::{BundleDetail, DetailController, DetailKey},
     view::DetailDocumentLabels,
@@ -9,8 +11,10 @@ use dsh_client_ui_primitives::units::u133c::{
     MarkdownCodeLabels, MarkdownDelegate, MarkdownLabels, MarkdownRenderContext, MdKind, MdNode,
     parse_markdown, render_document,
 };
-use dsh_ui_prelude::{ActiveTheme, Locale};
-use gpui::{AnyElement, App, RenderImage, div, img, prelude::*, px};
+use dsh_ui_prelude::{ActiveTheme, Locale, metrics::radius};
+use gpui::{
+    Animation, AnimationExt, AnyElement, App, RenderImage, div, img, prelude::*, px, relative,
+};
 use js_sys::{Array, Uint8Array};
 use serde_json::json;
 use wasm_bindgen::{JsCast, JsValue};
@@ -31,6 +35,41 @@ pub(super) struct PluginDocument {
 }
 
 impl PluginDocument {
+    pub(super) fn loading(key: &DetailKey, cx: &App) -> AnyElement {
+        let bar = |width, limit| {
+            div()
+                .h(px(12.0))
+                .w(relative(width))
+                .max_w(px(limit))
+                .rounded(px(radius::XS))
+                .bg(cx.theme().palette.alias_bg_skeleton)
+        };
+        let skeleton = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .gap(px(10.0))
+            .child(bar(0.9, 480.0))
+            .child(bar(0.9, 480.0))
+            .child(bar(0.5, 240.0));
+        if super::motion::reduced() {
+            return skeleton.into_any_element();
+        }
+        skeleton
+            .with_animation(
+                gpui::SharedString::from(format!(
+                    "plugin-document-loading-{}-{}",
+                    key.name, key.language
+                )),
+                Animation::new(Duration::from_secs(2)).repeat(),
+                |element, phase| {
+                    let travel = (1.0 - (phase / 0.4 - 1.0).abs()).max(0.0);
+                    element.opacity(1.0 - 0.4 * cubic_bezier((0.36, 0.0, 0.64, 1.0), travel))
+                },
+            )
+            .into_any_element()
+    }
+
     pub(super) async fn load(key: DetailKey) -> Option<Self> {
         let detail = transport::unary(
             "pluginManager/readBundleDetail",

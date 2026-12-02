@@ -1643,6 +1643,7 @@ impl PluginManagerSurface {
                     let document = PluginDocument::load(key.clone()).await;
                     let _ = this.update(cx, |surface, cx| {
                         if surface.document_key.as_ref() == Some(&key) {
+                            surface.document_read = None;
                             surface.document = document;
                             cx.notify();
                         }
@@ -1650,11 +1651,17 @@ impl PluginManagerSurface {
                 }));
             }
         }
-        if let (Some(key), Some(document)) = (key, &self.document) {
-            slots.bundle_documents.insert(
-                key.name,
-                vec![document.render(self.locale, window.viewport_size().height.into(), cx)],
-            );
+        if let Some(key) = key {
+            let element = if self.document_read.is_some() {
+                Some(PluginDocument::loading(&key, cx))
+            } else {
+                self.document
+                    .as_ref()
+                    .map(|document| document.render(self.locale, window.viewport_size().height.into(), cx))
+            };
+            if let Some(element) = element {
+                slots.bundle_documents.insert(key.name, vec![element]);
+            }
         }
     }
 
