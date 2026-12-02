@@ -2,6 +2,9 @@
 //! launcher, the session-scoped Workspace files tree, and one tab per opened
 //! text file.
 
+use std::collections::HashMap;
+
+use dsh_client_ui_core::conversation::browser::SessionWireEvent;
 use dsh_client_ui_core::interaction::markdown_plain_text;
 use dsh_client_ui_core::layout::metrics::motion;
 use dsh_client_ui_core::layout::shell::{RIGHTBAR_DEFAULT_RATIO, compute_columns};
@@ -11,15 +14,16 @@ use dsh_client_ui_deliverables::units::u167a::{
 };
 use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, FileTypeKind};
 use dsh_client_ui_primitives::units::u146c::code_highlighting::language_for_path;
+use dsh_client_ui_sidebar_documentpreview::units::u164a::locales::DocumentCopy;
 use dsh_ui_prelude::{
-    ActiveTheme, Localize, components::truncated, icon, metrics::radius, panel::PanelState,
+    ActiveTheme, Catalog, Localize, components::truncated, icon, metrics::radius, panel::PanelState,
 };
 use gpui::{
     AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled,
     TextRun, Window, div, prelude::*, px,
 };
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::Hero;
 use crate::transport;
@@ -87,6 +91,10 @@ enum Tab {
     Plan {
         text: SharedString,
         title: SharedString,
+    },
+    Compaction {
+        seq: u64,
+        text: SharedString,
     },
     /// One changed file's turn diff, from `workspaceChanges/diff`.
     Diff {
@@ -463,7 +471,27 @@ impl Pane {
 }
 
 #[derive(Default)]
+pub(super) struct CompactionInteraction {
+    pub(super) opening: bool,
+    pub(super) failure: Option<SharedString>,
+}
+
+fn compaction_summary(event: &SessionWireEvent) -> Option<String> {
+    if event.event_type != "compaction/summary" {
+        return None;
+    }
+    let mut text = String::new();
+    for block in event.data.get("summary")?.as_array()? {
+        if block.get("type")?.as_str()? == "text" {
+            text.push_str(block.get("text").and_then(Value::as_str)?);
+        }
+    }
+    (!text.trim().is_empty()).then_some(text)
+}
+
+#[derive(Default)]
 pub(super) struct Panels {
+    compactions: HashMap<u64, CompactionInteraction>,
     open: bool,
     slide: Option<(f64, f32)>,
     fullscreen: bool,
@@ -505,6 +533,10 @@ impl std::ops::DerefMut for Panels {
 }
 
 impl Panels {
+    pub(super) fn compaction_state(&self, seq: u64) -> Option<&CompactionInteraction> {
+        self.compactions.get(&seq)
+    }
+
     pub(super) fn is_open(&self) -> bool {
         self.open
     }
@@ -750,6 +782,87 @@ impl Hero {
                     Err(error) => {
                         log::warn!("{error}");
                         hero.panels.failed = true;
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn open_compaction_summary(
+        &mut self,
+        seq: u64,
+        summary_seq: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(session) = self.turn.session.clone() else {
+            return;
+        };
+        let generation = self.panels.generation;
+        let state = self.panels.compactions.entry(seq).or_default();
+        if state.opening {
+            return;
+        }
+        state.opening = true;
+        state.failure = None;
+        cx.notify();
+        cx.spawn_in(window, async move |owner, cx| {
+            #[derive(Deserialize)]
+            struct Record {
+                event: SessionWireEvent,
+            }
+            #[derive(Deserialize)]
+            struct Page {
+                records: Vec<Record>,
+            }
+            let result = transport::unary::<Page>(
+                "session/events",
+                json!({"request": {
+                    "address": {"kind": "session", "sessionId": session},
+                    "throughSeq": summary_seq, "maxMessages": 1
+                }}),
+            )
+            .await
+            .map(|page| {
+                page.records
+                    .into_iter()
+                    .map(|record| record.event)
+                    .find(|event| event.seq >= 0 && event.seq as u64 == summary_seq)
+                    .and_then(|event| compaction_summary(&event))
+            });
+            let _ = owner.update_in(cx, |hero, window, cx| {
+                if hero.panels.generation != generation
+                    || hero.turn.session.as_ref() != Some(&session)
+                {
+                    return;
+                }
+                let Some(state) = hero.panels.compactions.get_mut(&seq) else {
+                    return;
+                };
+                state.opening = false;
+                match result {
+                    Ok(Some(text)) => {
+                        hero.open_right();
+                        hero.panels.open(
+                            Tab::Compaction {
+                                seq,
+                                text: text.into(),
+                            },
+                            true,
+                        );
+                        hero.panels.prune_previews();
+                        hero.sync_right_width(window);
+                        hero.sync_composer(window, cx);
+                    }
+                    other => {
+                        let key = if other.is_err() {
+                            "message.compaction.readFailed"
+                        } else {
+                            "message.compaction.notFound"
+                        };
+                        state.failure = Some(cx.t("chat", key));
                     }
                 }
                 cx.notify();
@@ -1285,6 +1398,13 @@ impl Hero {
                 .filter(|pane| matches!(pane.active_tab(), Some(Tab::Plan { .. })))
                 .count(),
         );
+        crate::diagnostics::set_card_count(
+            "compactionPreview",
+            self.panels.panes[..count]
+                .iter()
+                .filter(|pane| matches!(pane.active_tab(), Some(Tab::Compaction { .. })))
+                .count(),
+        );
         if !visible {
             return None;
         }
@@ -1418,6 +1538,23 @@ impl Hero {
             Some(Tab::Diff { seq, index, name }) => {
                 self.diff_body(seq, index, &name, cx).into_any_element()
             }
+            Some(Tab::Compaction { seq, text }) => div()
+                .id(("compaction-summary", seq))
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .pt(px(20.0))
+                .pb(px(40.0))
+                .px(px(24.0))
+                .text_size(px(14.0))
+                .line_height(px(24.0))
+                .child(super::md::render(
+                    &text,
+                    &format!("compaction-{seq}"),
+                    &Default::default(),
+                    cx,
+                ))
+                .into_any_element(),
             _ => self.start_body(cx).into_any_element(),
         };
         div()
@@ -1551,6 +1688,14 @@ impl Hero {
                         .render(cx)
                         .into_any_element(),
                     title.clone(),
+                ),
+                Tab::Compaction { .. } => (
+                    FileTypeIcon::path("summary.md")
+                        .size(16.0)
+                        .render(cx)
+                        .into_any_element(),
+                    DocumentCopy::new("documentMarkdown", cx.global::<Catalog>().locale())
+                        .t("summary.title"),
                 ),
                 Tab::Diff { name, .. } => (
                     FileTypeIcon::path(name.to_string())

@@ -55,6 +55,7 @@ thread_local! {
     static CHANGES_PREVIEW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static GOAL_TOGGLE: RefCell<Option<(String, bool, gpui::Bounds<gpui::Pixels>, u64)>> = const { RefCell::new(None) };
     static COMMAND_DISCLOSURE: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static COMPACTION_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static INJECTED_CONTEXT: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static ENVIRONMENT_OVERLAY_OPACITY: Cell<f32> = const { Cell::new(0.0) };
     static SIDEBAR_SLIDE: Cell<(f32, bool, f32)> = const { Cell::new((0.0, true, 1.0)) };
@@ -347,6 +348,10 @@ pub(crate) fn set_command_disclosure_bounds(bounds: gpui::Bounds<gpui::Pixels>) 
     COMMAND_DISCLOSURE.set(Some(bounds));
 }
 
+pub(crate) fn set_compaction_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    COMPACTION_BOUNDS.set(Some(bounds));
+}
+
 pub(crate) fn set_injected_context_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
     INJECTED_CONTEXT.set(Some(bounds));
 }
@@ -432,6 +437,12 @@ pub(crate) fn report() -> String {
     )
     .expect("writing to a String cannot fail");
     json.pop();
+    write!(
+        json,
+        ",\"compactionCenter\":{}",
+        serde_json::json!(center(COMPACTION_BOUNDS.get())),
+    )
+    .expect("writing to a String cannot fail");
     write!(
         json,
         ",\"changesCardCenter\":{},\"branchButton\":{},\"headerMenuTriggers\":{},\"headerMenuFrame\":{},\"footerCopyCenter\":{},\"changesPreviewCenter\":{},\"changesPreviewHeight\":{},\"workspaceListFrame\":{}",
