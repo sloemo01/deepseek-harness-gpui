@@ -2,7 +2,9 @@
 
 Every CSS `@keyframes` rule in the oracle (TS client, excluding tests): 68 rules, 62 unique names. Each one must be reproduced in `rust/apps/dsh-gpui-web` with the same duration, easing, delay, iteration count and keyframe values. Read the `animation:` declaration that uses the name in the same CSS file to get those timing values.
 
-Status: `[x]` means GPUI already has it (`hero-fish-swim` in `src/app/fish.rs`, `dsh-toast-in` in the toast). Everything else is unchecked and must be verified by behaviour, since GPUI code may not use the CSS name.
+The per-animation headings use `## [x]` for checked entries and `## [ ]` for entries that still need implementation or verification. The current tally is 32 checked and 37 unchecked headings; it excludes the motion checklist below.
+
+Next in visible order: finish both marquee comparisons, then mount the turn navigator with older-history jumps and verify its busy pulse and preview. Check the running indicator for typing-dot behavior separately. The Rust host already exposes terminal endpoints, but GPUI Web needs a terminal panel before cursor blink can be compared. Then verify question copy-toggle overflow, phased menus, onboarding `borderSweep`, dock hints, `pageEnter`/`zoneIn`, and remaining skeletons. Use the same workspace in both clients and capture intermediate and settled frames, including the reduced-motion behavior where applicable.
 
 To do each one:
 1. Read the keyframes and their `animation:` usage.
@@ -457,7 +459,7 @@ Keyframes:
 
 ## [ ] `dsh-marquee-arrive` — `packages/client/ui-primitives/src/Marquee.module.css:22`
 
-The session title in the GPUI Web workspace tree drops the 12 px trailing fade when travel ends; under reduced motion it shows the far edge immediately. Paired captures in the selected `Parity workspace` show both states: `phase8-fresh-{OipxgQ/dark,rsFoMS/light,RoAnQu/dark}/marquee-{mid,arrived}-paired.png` under the GPUI worker evidence directory. The last pair uses reduced motion. The Rust background-job view now uses the same marquee label, but GPUI Web does not mount the job roster, so the job row still needs assembled verification.
+Session titles and background-job command labels in GPUI Web drop the 12 px trailing fade when travel ends. Reduced motion shows the far edge immediately. Paired captures in the selected `Parity workspace`: sidebar `phase8-fresh-{OipxgQ/dark,rsFoMS/light,RoAnQu/dark}/marquee-{mid,arrived}-paired.png` (last pair reduced), and job rows `phase8-fresh-{2QsqFb/dark,AT4MyI/light}/jobs-marquee-{mid,arrived}-paired.png` (light pair reduced), under the GPUI worker evidence directory.
 
 Used by:
 ```css
@@ -472,7 +474,7 @@ Keyframes:
 
 ## [ ] `dsh-marquee-travel` — `packages/client/ui-primitives/src/Marquee.module.css:32`
 
-The GPUI Web workspace tree animates a session title once at 30 px/s, with no delay, when it overflows by more than 8 px. Leaving resets the title unless the session context menu holds it. The paired sidebar captures above show resting, travelling and arrived text, including reset on pointer leave. A dark recheck after adjusting title margins and action-strip spacing is in `phase8-fresh-gRyA2K/dark/marquee-{rest,arrived}-sidebar.png`. Exact cell width, context-menu hold, and touch input still need paired verification.
+Both GPUI Web consumers animate once at 30 px/s, with no delay, when text overflows by more than 8 px. Leaving resets the text unless the session context menu holds it. The raw job captures above also include rest and return; the TypeScript job fixture measured 677 px of travel and 22,567 ms. After removing hidden trailing metadata from the sidebar's hovered layout, a dark recheck shows both title cells travel and return in `phase8-fresh-x7avnY/dark/marquee-{rest,mid,arrived,return}-title-paired.png`. Exact title-cell widths, phase-aligned job frames, context-menu hold, and touch input still need paired verification.
 
 Used by:
 ```css

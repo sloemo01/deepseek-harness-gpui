@@ -4,6 +4,8 @@ Goal: `rust/apps/dsh-gpui-web` (GPUI web client) and `rust/apps/web` (dsh-web ho
 
 Integration branch: `gpui-rust-rewrite`.
 
+The [motion to-do](GPUI-KEYFRAMES-TODO.md) tracks individual keyframes and non-CSS motion. The [CSS transition inventory](GPUI-CSS-TRANSITIONS.md) tracks state changes that are not keyframes.
+
 ## Done
 - Sidebar (phase 1). Chat header menus and the Trajectory tab (phase 2).
 - Host serves `/api/session.export` and `/api/session.markdown`.
@@ -22,6 +24,8 @@ Integration branch: `gpui-rust-rewrite`.
 - `rust/vendor/GPUI-WASM-PLAN.md` lists the local GPUI changes.
 
 ## Partially done
+
+- **Background jobs and marquee:** GPUI Web mounts the job roster in both docked and overlay Environment panels. The Rust host streams an initial whole roster and updates, follows retained output, and enforces session ownership for cancellation. Paired Chrome captures in Parity workspace show the job roster, expanded output, and both marquee consumers. Exact widths and phase alignment still need checking before closing the marquee entries. The TypeScript UI hides Stop when the caller lacks access; the GPUI view still needs that access check.
 
 - **Sidebar running indicator:** Both hosts show the running row with `now` under the same workspace, including after New Session leaves the turn in the background. Three Chrome samples per client and theme showed distinct spinner frames while running and identical frames within each reduced-motion sequence. Paired shots: `phase8-fresh-OiIkbr/light/workspace-*-paired.png` and `phase8-fresh-pea5Lt/dark/workspace-*-paired.png`. These samples verify movement and the static fallback, not identical SVG and GPUI edge pixels.
 - **Add and slash menus:** At 1280 × 800, both clients render a 712 × 304 outer surface before the first message. The eight Add rows are File, Goal, Plan, Feedback, Compact, Permission, Model, and Export. In both clients, the hero menu initially clips Export below the fold; scrolling reveals it. With a completed turn the Add surface is 712 × 343 and does not require scrolling. Both clients downloaded a ZIP from Export after a completed turn (light and dark) and before the first message (dark). TypeScript additionally opens a download-status dialog that GPUI does not show. See `phase8-fresh-Czhg15/{light,dark}/add-{open-hero,export-hero,open-session}-paired.png` and `phase8-fresh-eg8eT1/dark/add-export-hero-paired.png`. The slash comparison showed ten rows, including Export (`phase8-fresh-l8jrqX/dark/menu-slash-paired.png`). GPUI's outer left edge is half a pixel to the right at this viewport; the scrollbar, overflow hint and menu motion are not matched.
