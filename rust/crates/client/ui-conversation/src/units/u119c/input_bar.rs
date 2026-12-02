@@ -1300,7 +1300,7 @@ impl Render for InputBar {
             .justify_center()
             .gap(px(12.0));
         if !hero {
-            dock_row = dock_row.min_h(px(22.0));
+            dock_row = dock_row.min_h(px(26.0));
         }
         let mut dock_has_content = false;
         if let Some(dock) = dock {
