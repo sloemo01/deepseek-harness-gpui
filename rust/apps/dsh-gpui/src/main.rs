@@ -19432,7 +19432,17 @@ impl HarnessShell {
 
     fn main_panel(&self, panel_id: &str, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         match panel_id {
-            "plugins" => Some(self.plugin_manager_surface.clone().into_any_element()),
+            "plugins" => Some(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .overflow_hidden()
+                    .bg(cx.theme().palette.alias_bg_base)
+                    .child(self.plugin_manager_surface.clone())
+                    .into_any_element(),
+            ),
             "schedules" => {
                 let locale = cx.global::<Catalog>().locale();
                 let copy = TaskManagerCopy::new(locale);
