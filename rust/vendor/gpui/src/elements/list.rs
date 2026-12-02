@@ -1353,9 +1353,10 @@ mod test {
             cx.new(|_| TestView(state.clone()))
         });
 
-        // The tall item changes, and the wheel turns before the next paint.
+        // The tall item changes, and the wheel turns before the next paint. The
+        // item below it has not been measured and adds no height.
         state.remeasure(0..1);
-        assert_eq!(state.max_offset_for_scrollbar().height, px(910.));
+        assert_eq!(state.max_offset_for_scrollbar().height, px(900.));
         cx.simulate_event(ScrollWheelEvent {
             position: point(px(1.), px(1.)),
             delta: ScrollDelta::Pixels(point(px(0.), px(40.))),
