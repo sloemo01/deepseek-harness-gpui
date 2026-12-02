@@ -173,6 +173,7 @@ pub(super) fn body(
     key: &str,
     group: SharedString,
     view: &View,
+    call_id: &str,
     content_size: f32,
     hero: &WeakEntity<Hero>,
     cx: &App,
@@ -255,7 +256,7 @@ pub(super) fn body(
             .flex()
             .flex_col()
             .child(card)
-            .child(inspect(key, group, details, hero, cx))
+            .child(inspect(key, group, call_id, details, hero, cx))
             .into_any_element(),
     )
 }
@@ -264,12 +265,14 @@ pub(super) fn body(
 fn inspect(
     key: &str,
     group: SharedString,
+    call_id: &str,
     floating: bool,
     hero: &WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
     let hero = hero.clone();
+    let call_id = call_id.to_owned();
     let hover = p.alias_interactive_bg_hover_solid;
     let pill = div()
         .id(SharedString::from(format!("{key}:inspect")))
@@ -290,7 +293,9 @@ fn inspect(
         .group_hover(group, |pill| pill.opacity(1.0))
         .hover(move |pill| pill.bg(hover))
         .on_click(move |_, window, cx| {
-            let _ = hero.update(cx, |hero, cx| hero.open_trajectory(window, cx));
+            let _ = hero.update(cx, |hero, cx| {
+                hero.inspect_call(call_id.clone(), window, cx);
+            });
         })
         .child(
             icon("inspect-outline")

@@ -223,6 +223,10 @@ impl ToolCall {
             .collect()
     }
 
+    pub(super) fn call_id(&self) -> &str {
+        self.0.block.call_id()
+    }
+
     /// The row this call draws in the current language.
     pub(super) fn view(&self, cx: &App) -> Rc<View> {
         let locale = cx.global::<Catalog>().locale().code();

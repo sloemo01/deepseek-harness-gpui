@@ -82,6 +82,7 @@ mod toast;
 mod tool_call;
 mod tool_cards;
 mod trajectory;
+mod trajectory_feed;
 mod trigger;
 mod turn_rail;
 mod voice;

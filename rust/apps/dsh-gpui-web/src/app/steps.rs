@@ -582,7 +582,8 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
     let body = if !open {
         None
     } else if let Some(view) = &view {
-        super::tool_cards::body(key, group.clone(), view, typ.body, hero, cx)
+        let call_id = step.call.as_ref().map_or("", |call| call.call_id());
+        super::tool_cards::body(key, group.clone(), view, call_id, typ.body, hero, cx)
     } else if let Some(context) = &step.context {
         Some(context.body(key, 22.0 + typ.delta(), cx))
     } else {

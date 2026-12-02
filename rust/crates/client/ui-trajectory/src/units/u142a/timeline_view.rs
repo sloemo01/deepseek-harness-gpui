@@ -22,8 +22,8 @@ use dsh_ui_prelude::ActiveTheme;
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
     self, App, Bounds, Context, Corners, EventEmitter, FocusHandle, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, Rgba, Timer, Window, canvas, div,
-    fill, point, px, size,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, Rgba, Window, canvas, div, fill,
+    point, px, size,
 };
 
 use crate::units::u132a::{
@@ -336,7 +336,9 @@ impl TrajectoryTimelineView {
         let generation = self.hover_generation;
         if record_index.is_some() {
             cx.spawn(async move |this, cx| {
-                Timer::after(Duration::from_millis(500)).await;
+                cx.background_executor()
+                    .timer(Duration::from_millis(500))
+                    .await;
                 this.update(cx, |this, cx| {
                     if this.hover_generation == generation
                         && this.hover.and_then(|hover| hover.record_index).is_some()

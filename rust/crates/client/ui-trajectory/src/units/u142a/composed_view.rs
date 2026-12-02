@@ -19,7 +19,9 @@ use crate::units::u132a::{
     TrajectorySearchIndex, TrajectoryTurnModel, Translator, trajectory_record_id,
     trajectory_timeline_focus_indexes,
 };
-use crate::units::u136b::{RecordTarget, TrajectoryTable, TrajectoryTableEvent};
+use crate::units::u136b::{
+    RecordTarget, TrajectoryRequestNumber, TrajectoryTable, TrajectoryTableEvent,
+};
 use crate::units::u140b::{
     BoolAction, TextAction, TrajectoryToolbarProps, TrajectoryToolbarView, UiAction,
 };
@@ -39,6 +41,10 @@ pub struct TrajectoryViewInput {
     pub turns: Vec<TrajectoryTurnModel>,
     /// The partial turn layout in search form (`partialSearchTurns`).
     pub partial_search_turns: Vec<TrajectoryTurnModel>,
+    /// Every provider request with its session-wide number (`requestNumbers`).
+    pub request_numbers: Vec<TrajectoryRequestNumber>,
+    /// Default wrapping of expanded strings.
+    pub string_wrapping: bool,
     /// Whether the duration preference is actual durations.
     pub actual_duration: bool,
     /// Whether earlier history exists beyond the loaded prefix.
@@ -47,6 +53,8 @@ pub struct TrajectoryViewInput {
     pub history_loading: bool,
     /// Whether an earlier-history page load is in flight.
     pub older_history_loading: bool,
+    /// Space the ledger keeps free at its end for a composer floating over it.
+    pub bottom_clearance: f32,
     /// First resident record seq for history paging.
     pub history_start_seq: Option<u64>,
 }
@@ -56,6 +64,8 @@ pub struct TrajectoryViewInput {
 pub enum TrajectoryViewEvent {
     /// `setActualDuration`.
     ActualDurationChanged(bool),
+    /// The default wrapping of expanded strings changed.
+    StringWrappingChanged(bool),
     /// `loadOlder` gesture (timeline truncation control or ledger threshold).
     LoadOlder,
 }
@@ -70,6 +80,7 @@ pub struct TrajectoryView {
     focus_generation: u64,
     pending_selection: Option<u32>,
     pending_focus: Option<u32>,
+    inspect_call_id: Option<String>,
     translator: Translator,
     toolbar: Entity<TrajectoryToolbarView>,
     timeline: Entity<TrajectoryTimelineView>,
@@ -135,8 +146,11 @@ impl TrajectoryView {
                     TrajectoryTableEvent::ToggleTool(id) => {
                         this.state.toggle_tool(id);
                     }
-                    TrajectoryTableEvent::InspectApplied
-                    | TrajectoryTableEvent::StringWrappingDefaultChanged(_) => {}
+                    TrajectoryTableEvent::InspectApplied => this.inspect_call_id = None,
+                    TrajectoryTableEvent::StringWrappingDefaultChanged(wrapping) => {
+                        this.input.string_wrapping = *wrapping;
+                        cx.emit(TrajectoryViewEvent::StringWrappingChanged(*wrapping));
+                    }
                 }
                 this.refresh_children(cx);
                 cx.notify();
@@ -150,6 +164,7 @@ impl TrajectoryView {
             focus_generation: 0,
             pending_selection: None,
             pending_focus: None,
+            inspect_call_id: None,
             translator,
             toolbar,
             timeline,
@@ -160,6 +175,27 @@ impl TrajectoryView {
         view
     }
 
+    /// Toolbar properties before the view's first snapshot replaces them.
+    pub fn idle_toolbar(translator: Translator) -> TrajectoryToolbarProps {
+        let flag: BoolAction = Rc::new(|_, _, _| {});
+        let press: UiAction = Rc::new(|_, _| {});
+        TrajectoryToolbarProps {
+            actual_duration: false,
+            on_actual_duration_change: flag.clone(),
+            actual_time: false,
+            on_actual_time_change: flag,
+            all_turns_collapsed: false,
+            on_toggle_all_turns: press.clone(),
+            all_assistants_collapsed: false,
+            on_toggle_all_assistants: press.clone(),
+            all_sub_calls_collapsed: false,
+            on_toggle_all_sub_calls: press,
+            search_query: String::new(),
+            on_search_query_change: Rc::new(|_, _, _| {}),
+            translator,
+        }
+    }
+
     /// Replace the host-owned inputs, re-deriving every child snapshot.
     pub fn update_input(&mut self, input: TrajectoryViewInput, cx: &mut Context<Self>) {
         let layouts_changed = input.turns != self.input.turns
@@ -168,6 +204,13 @@ impl TrajectoryView {
         if layouts_changed && self.search_index.update(&self.search_layouts()) {
             self.search_revision += 1;
         }
+        self.refresh_children(cx);
+        cx.notify();
+    }
+
+    /// Select the record of one tool call as soon as it is loaded.
+    pub fn inspect(&mut self, call_id: String, cx: &mut Context<Self>) {
+        self.inspect_call_id = Some(call_id);
         self.refresh_children(cx);
         cx.notify();
     }
@@ -291,6 +334,10 @@ impl TrajectoryView {
         let mut snapshot = self.table.read(cx).snapshot().clone();
         snapshot.turns = turns;
         snapshot.streaming_cells = streaming_cells;
+        snapshot.request_numbers = self.input.request_numbers.clone();
+        snapshot.bottom_clearance = self.input.bottom_clearance;
+        snapshot.string_wrapping_default = self.input.string_wrapping;
+        snapshot.inspect_call_id = self.inspect_call_id.clone();
         snapshot.timeline_focus_indexes = focus;
         snapshot.search_match_indexes = search_matches;
         snapshot.history_loading = self.input.history_loading;

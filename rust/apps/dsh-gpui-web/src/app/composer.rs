@@ -1608,6 +1608,7 @@ impl Hero {
         let hero = cx.weak_entity();
         let title = self.session_title();
         let preset = self.preset_label(cx);
+        let floating = self.trajectory.is_some();
         div()
             .relative()
             .size_full()
@@ -1633,7 +1634,7 @@ impl Hero {
                 hero.clone(),
                 cx,
             ))
-            .children(self.trajectory_view(cx))
+            .children(self.trajectory_view())
             .when(self.trajectory.is_none(), |conversation| {
                 conversation.child(
                     div()
@@ -1682,7 +1683,18 @@ impl Hero {
                 )
             })
             .child(
-                div().w_full().pr(px(SCROLL_GUTTER + inset)).child(
+                div()
+                    .w_full()
+                    .pr(px(SCROLL_GUTTER + inset))
+                    .when(floating, |seat| {
+                        // The ledger runs under the composer and fades out.
+                        seat.absolute()
+                            .bottom_0()
+                            .left_0()
+                            .child(seat_fade(p.alias_bg_base))
+                            .child(measure_seat(cx.weak_entity()))
+                    })
+                    .child(
                     div()
                         .w_full()
                         .max_w(px(width))
@@ -1711,3 +1723,42 @@ impl Hero {
 /// The oracle scroll body reserves its 2 px margin and 5 px stable scrollbar
 /// gutter beside the transcript and the composer seat.
 pub(super) const SCROLL_GUTTER: f32 = 7.0;
+
+/// Height of the band over which content fades out under the composer.
+const SEAT_FADE: f32 = 36.0;
+
+/// Background of a composer seat that floats over its view.
+fn seat_fade(base: gpui::Rgba) -> impl IntoElement {
+    div()
+        .absolute()
+        .size_full()
+        .top_0()
+        .left_0()
+        .flex()
+        .flex_col()
+        .child(div().flex_none().w_full().h(px(SEAT_FADE)).bg(
+            gpui::linear_gradient(
+                180.0,
+                gpui::linear_color_stop(gpui::Rgba { a: 0.0, ..base }, 0.0),
+                gpui::linear_color_stop(base, 1.0),
+            ),
+        ))
+        .child(div().flex_1().w_full().bg(base))
+}
+
+/// Reports the seat's height so that the view below can scroll clear of it.
+fn measure_seat(hero: gpui::WeakEntity<Hero>) -> impl IntoElement {
+    gpui::canvas(
+        move |bounds, window, cx| {
+            let height = f32::from(bounds.size.height);
+            window.defer(cx, move |_, cx| {
+                let _ = hero.update(cx, |hero, cx| hero.set_trajectory_clearance(height, cx));
+            });
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+}

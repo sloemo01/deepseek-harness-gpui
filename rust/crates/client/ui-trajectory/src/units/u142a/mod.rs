@@ -7,18 +7,18 @@
 //! `TrajectoryView.tsx`'s collapse/search/focus derivation; `composed_view`
 //! assembles toolbar + timeline + ledger into the exact oracle tab surface.
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "gpui-wasm"))]
 pub mod composed_view;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "gpui-wasm"))]
 pub mod timeline_style;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "gpui-wasm"))]
 pub mod timeline_view;
 pub mod tooltip;
 pub mod view_state;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "gpui-wasm"))]
 pub use composed_view::{TrajectoryView, TrajectoryViewEvent, TrajectoryViewInput};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "gpui-wasm"))]
 pub use timeline_view::{
     TrajectoryTimelineEvent, TrajectoryTimelineSnapshot, TrajectoryTimelineView,
 };

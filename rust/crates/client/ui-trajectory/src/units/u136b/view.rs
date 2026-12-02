@@ -78,6 +78,8 @@ pub struct TrajectoryTableSnapshot {
     /// raw values by result seq. Unlike a callback, this keeps the native view
     /// declarative and lets a session projection own subscription lifetime.
     pub live_results: BTreeMap<u64, JsonValue>,
+    /// Space kept free at the end of both scrollers for a floating composer.
+    pub bottom_clearance: f32,
     /// Default wrapping preference owned by the host's string-wrapping store.
     pub string_wrapping_default: bool,
 }
@@ -3521,7 +3523,8 @@ impl Render for TrajectoryTable {
                 cx.notify();
             }))
             .on_click(cx.listener(|this, _, _, cx| this.clear_all_selections(cx)))
-            .child(ledger);
+            .child(ledger)
+            .child(div().flex_none().h(px(self.snapshot.bottom_clearance)));
 
         let mut root = div()
             .id("trajectory-table")
@@ -3668,7 +3671,8 @@ impl Render for TrajectoryTable {
                         .min_h_0()
                         .overflow_y_scroll()
                         .track_scroll(&self.detail_scroll)
-                        .child(content),
+                        .child(content)
+                        .child(div().flex_none().h(px(self.snapshot.bottom_clearance))),
                 );
             root = root.child(details);
         }
