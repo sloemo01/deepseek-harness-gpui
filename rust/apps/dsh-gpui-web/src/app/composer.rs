@@ -321,7 +321,8 @@ impl Hero {
             let previous_submission = self.turn.submission_generation;
             let next_draft = self.turn.draft_revision + 1;
             let prefs = self.turn.prefs;
-            if let Some(previous) = self.turn.session.clone() {
+            let previous_session = self.turn.session.clone();
+            if let Some(previous) = previous_session.clone() {
                 match self.turn.follow.position(&self.turn.list) {
                     Some(position) => self.reading_positions.insert(previous, position),
                     None => self.reading_positions.remove(&previous),
@@ -340,7 +341,7 @@ impl Hero {
                 self.follow_session(id.to_owned(), window, cx);
             }
             self.acknowledge_open_session(window, cx);
-            self.panels.reset();
+            self.switch_panels(previous_session, window, cx);
             self.session_panel_motion = None;
             self.session_panel_overlay_motion = None;
             if self.header_menu == Some(super::header_menus::HeaderMenu::Panel) {
@@ -350,7 +351,6 @@ impl Hero {
             self.trigger.reset();
             self.permission.reset();
             self.close_trajectory();
-            crate::diagnostics::set_panel_data(0, 0);
             crate::diagnostics::reset_transcript();
             crate::diagnostics::set_running_status_label("");
             self.sync_composer(window, cx);
@@ -746,6 +746,7 @@ impl Hero {
                     Ok(session) => {
                         this.turn.session = Some(session.session_id.clone());
                         this.start_uploads(window, cx);
+                        this.watch_terminals(session.session_id.clone(), window, cx);
                         this.follow_session(session.session_id, window, cx);
                         this.refresh_sessions(window, cx);
                     }

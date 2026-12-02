@@ -168,6 +168,8 @@ struct Hero {
     settings: Settings,
     shortcuts: shortcuts_web::Shortcuts,
     panels: Panels,
+    /// Right-sidebar state of the Sessions not on screen.
+    parked_panels: std::collections::HashMap<String, Panels>,
     panel_focus: [gpui::FocusHandle; 2],
     floating_focus: gpui::FocusHandle,
     preset: Entity<AgentPresetSeatView>,
@@ -384,6 +386,7 @@ impl Hero {
             sessions: Sessions::new(window, cx),
             settings: Settings::new(window, cx),
             panels: Panels::default(),
+            parked_panels: Default::default(),
             panel_focus: [cx.focus_handle(), cx.focus_handle()],
             floating_focus: cx.focus_handle(),
             preset,

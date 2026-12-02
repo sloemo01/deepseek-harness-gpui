@@ -2,8 +2,15 @@
 //! launcher, the session-scoped Workspace files tree, and one tab per opened
 //! text file.
 
-use std::{cell::Cell, collections::HashMap, rc::Rc};
+use std::{
+    cell::Cell,
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
+use dsh_api_terminal_controller::units::u004b::types::{
+    TerminalParty, TerminalProcessState, WebTerminalInfo,
+};
 use dsh_client_ui_core::conversation::browser::SessionWireEvent;
 use dsh_client_ui_core::interaction::markdown_plain_text;
 use dsh_client_ui_core::layout::metrics::motion;
@@ -36,9 +43,11 @@ use serde_json::{Value, json};
 
 use super::Hero;
 use super::terminal::{PaneEvent, TerminalPane};
-use crate::transport;
+use crate::transport::{self, Mux};
 
 const MAX_ENTRIES: usize = 128;
+/// Pause before following the terminal list again after a failure.
+const WATCH_RETRY: std::time::Duration = std::time::Duration::from_secs(2);
 const FLASH_MS: f64 = (motion::SLOW.as_millis() * 2) as f64;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -606,6 +615,10 @@ pub(super) struct Panels {
     pending: bool,
     failed: bool,
     generation: u64,
+    /// Live list of the Session's terminals; opens a tab for each an agent starts.
+    roster: Option<Mux>,
+    /// Terminals the latest list showed under agent control.
+    agent_terminals: HashSet<String>,
 }
 
 impl std::ops::Deref for Panels {
@@ -650,12 +663,24 @@ impl Panels {
         self.open
     }
 
-    pub(super) fn reset(&mut self) {
-        *self = Self {
-            generation: self.generation + 1,
-            pending: self.pending,
-            ..Self::default()
-        };
+    /// Replace these panels with another Session's and return them for later.
+    /// Tabs and terminals stay; gestures, menus and loaded file text do not.
+    fn swap(&mut self, next: Option<Self>) -> Self {
+        let mut next = next.unwrap_or_default();
+        next.generation = self.generation + 1;
+        next.pending = self.pending;
+        let mut parked = std::mem::replace(self, next);
+        parked.slide = None;
+        parked.split_drag = None;
+        parked.float_drag = None;
+        parked.tab_drop_hint = None;
+        parked.flash = None;
+        parked.guide_menu = None;
+        parked.roster = None;
+        parked.previews.clear();
+        parked.diffs.clear();
+        parked.compactions.clear();
+        parked
     }
 
     fn visible_fraction(&self, now: f64) -> f32 {
@@ -707,6 +732,138 @@ pub(super) fn right_width(viewport: f32, sidebar: f32) -> f32 {
 }
 
 impl Hero {
+    /// Show `session`'s own panels, keeping those of the Session it replaces.
+    pub(super) fn switch_panels(
+        &mut self,
+        previous: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let session = self.turn.session.clone();
+        let next = session
+            .as_ref()
+            .and_then(|session| self.parked_panels.remove(session));
+        let parked = self.panels.swap(next);
+        if let Some(previous) = previous {
+            self.parked_panels.insert(previous, parked);
+        }
+        crate::diagnostics::set_panel_data(0, 0);
+        let Some(session) = session else {
+            return;
+        };
+        let selected = self.panels.selected;
+        for pane in 0..self.panels.panes.len() {
+            self.panels.selected = pane;
+            if !self.panels.tabs.is_empty() {
+                self.activate_tab(self.panels.active, window, cx);
+            }
+        }
+        self.panels.selected = selected;
+        if let Some(path) = self.panels.float.clone() {
+            self.preview_file(path, window, cx);
+        }
+        self.sync_right_width(window);
+        self.watch_terminals(session, window, cx);
+    }
+
+    /// Follow the terminals of the shown Session.
+    pub(super) fn watch_terminals(
+        &mut self,
+        session: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let generation = self.panels.generation;
+        let owner = cx.weak_entity();
+        let failed = owner.clone();
+        let target = window.to_async(cx);
+        let failed_target = target.clone();
+        let watched = session.clone();
+        let mux = Mux::open(
+            &[("terminal/watch", json!({"sessionId": session}))],
+            move |_, value| {
+                let Ok(terminals) = serde_json::from_value::<Vec<WebTerminalInfo>>(value) else {
+                    return;
+                };
+                let _ = target.clone().update(|window, cx| {
+                    let _ = owner.update(cx, |hero, cx| {
+                        if hero.panels.generation == generation {
+                            hero.adopt_terminals(&watched, terminals, window, cx);
+                        }
+                    });
+                });
+            },
+            move |_| {
+                let session = session.clone();
+                let _ = failed_target.clone().update(|window, cx| {
+                    let _ = failed.update(cx, |_, cx| {
+                        cx.spawn_in(window, async move |hero, cx| {
+                            cx.background_executor().timer(WATCH_RETRY).await;
+                            let _ = hero.update_in(cx, |hero, window, cx| {
+                                if hero.panels.generation == generation {
+                                    hero.watch_terminals(session, window, cx);
+                                }
+                            });
+                        })
+                        .detach();
+                    });
+                });
+            },
+        );
+        self.panels.roster = mux.ok();
+    }
+
+    /// Open a tab for each running agent terminal without one, and close those
+    /// whose terminal ended while the agent controlled it.
+    fn adopt_terminals(
+        &mut self,
+        session: &str,
+        terminals: Vec<WebTerminalInfo>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let agent = |info: &WebTerminalInfo| info.origin == TerminalParty::Agent;
+        let controlled = terminals
+            .iter()
+            .filter(|info| agent(info) && info.control == TerminalParty::Agent)
+            .map(|info| info.id.clone())
+            .collect();
+        let before = std::mem::replace(&mut self.panels.agent_terminals, controlled);
+        let shown = |hero: &Self, id: &str, cx: &App| {
+            hero.panels.panes.iter().enumerate().find_map(|(pane, seat)| {
+                let tab = seat.tabs.iter().position(|tab| {
+                    matches!(tab, Tab::Terminal(view) if view.read(cx).terminal_id() == id)
+                })?;
+                Some((pane, tab))
+            })
+        };
+        for id in before {
+            if terminals.iter().all(|info| info.id != id)
+                && let Some((pane, tab)) = shown(self, &id, cx)
+            {
+                let selected = self.panels.selected;
+                self.panels.selected = pane;
+                self.close_tab(tab, window, cx);
+                if self.panels.split {
+                    self.panels.selected = selected;
+                }
+            }
+        }
+        for info in terminals {
+            if agent(&info)
+                && info.state == TerminalProcessState::Running
+                && shown(self, &info.id, cx).is_none()
+            {
+                let session = session.to_owned();
+                self.open_right();
+                let pane = cx.new(|cx| TerminalPane::attach(session, info, cx));
+                self.add_terminal(pane, window, cx);
+                self.sync_right_width(window);
+                self.sync_composer(window, cx);
+            }
+        }
+    }
+
     pub(super) fn right_panel_shortcut(
         &mut self,
         command: &str,
