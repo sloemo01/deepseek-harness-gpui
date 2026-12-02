@@ -1249,6 +1249,7 @@ pub fn div() -> Div {
         children: SmallVec::default(),
         prepaint_listener: None,
         image_cache: None,
+        paint_scale: 1.0,
     }
 }
 
@@ -1258,9 +1259,17 @@ pub struct Div {
     children: SmallVec<[StackSafe<AnyElement>; 2]>,
     prepaint_listener: Option<Box<dyn Fn(Vec<Bounds<Pixels>>, &mut Window, &mut App) + 'static>>,
     image_cache: Option<Box<dyn ImageCacheProvider>>,
+    paint_scale: f32,
 }
 
 impl Div {
+    /// Scale this div's paint about its center without changing layout or hitboxes.
+    pub fn paint_scale(mut self, factor: f32) -> Self {
+        assert!(factor.is_finite() && factor > 0.0);
+        self.paint_scale = factor;
+        self
+    }
+
     /// Add a listener to be called when the children of this `Div` are prepainted.
     /// This allows you to store the [`Bounds`] of the children for later use.
     pub fn on_children_prepainted(
@@ -1465,24 +1474,26 @@ impl Element for Div {
             .map(|provider| provider.provide(window, cx));
 
         window.with_image_cache(image_cache, |window| {
-            self.interactivity.paint(
-                global_id,
-                inspector_id,
-                bounds,
-                hitbox.as_ref(),
-                window,
-                cx,
-                |style, window, cx| {
-                    // skip children
-                    if style.display == Display::None {
-                        return;
-                    }
+            window.with_paint_scale(bounds.center(), self.paint_scale, |window| {
+                self.interactivity.paint(
+                    global_id,
+                    inspector_id,
+                    bounds,
+                    hitbox.as_ref(),
+                    window,
+                    cx,
+                    |style, window, cx| {
+                        // skip children
+                        if style.display == Display::None {
+                            return;
+                        }
 
-                    for child in &mut self.children {
-                        child.paint(window, cx);
-                    }
-                },
-            )
+                        for child in &mut self.children {
+                            child.paint(window, cx);
+                        }
+                    },
+                )
+            })
         });
     }
 }

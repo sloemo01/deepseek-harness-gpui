@@ -20,7 +20,7 @@ use dsh_ui_prelude::{
 };
 use gpui::{
     AnyElement, App, Context, FontWeight, IntoElement, ParentElement, ScrollHandle, SharedString,
-    Styled, TextRun, Window, div, prelude::*, px, relative,
+    Styled, TextRun, Window, div, prelude::*, px,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -1795,7 +1795,8 @@ impl Hero {
                     )
                     .child(
                         div()
-                            .size(relative(0.98 + 0.02 * opacity))
+                            .size_full()
+                            .paint_scale(0.98 + 0.02 * opacity)
                             .opacity(opacity)
                             .flex()
                             .flex_col()
