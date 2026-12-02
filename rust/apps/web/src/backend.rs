@@ -6543,6 +6543,11 @@ pub async fn compose_dispatcher_for_profile_host(
     .await?;
     if let Some(profile) = profile {
         if let Some(subagents) = profile.get::<NativeSubagentService>("subagents.runtime") {
+            let host = backend.agent_host.clone();
+            subagents.bind_host(
+                backend.runtime.clone(),
+                Arc::new(move |agent| host.facade_for(agent).turn_composer()),
+            )?;
             backend.settings.bind_subagents(subagents);
         }
         register_web_providers(&mut dispatcher, profile);

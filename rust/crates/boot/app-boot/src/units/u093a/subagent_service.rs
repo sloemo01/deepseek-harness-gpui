@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use dsh_api_session_controller::units::u002::composer::{
     AgentTurnComposer, TurnCompositionServices,
@@ -14,6 +14,7 @@ use dsh_core_agent::units::u031b::{AgentOptions, AgentRuntimeStatus};
 use dsh_core_agent::{Agent, LiveAgentRegistry, UserMessage};
 use dsh_core_session::units::u023a::build_fork_seed_events;
 use dsh_core_session::{SESSION_FORMAT_VERSION, SessionHeader};
+use dsh_llm_llm::units::u085a::types::ContentBlock;
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{Value, json};
 use dsh_session_session_persistence::SessionPersistenceRuntime;
@@ -25,7 +26,9 @@ use dsh_subagent_subagent::units::u021a::{
     descriptor_append_payload, fresh_child_policy_events, snapshot_subagent_descriptor,
     CatalogReadError, ListDescendantsError, SiblingNameReservations, SubagentCatalogEntry,
     SubagentCatalogState, agent_address, catalog_names, establish_catalog_child_data,
-    join_agent_path, list_descendants_with, resolve_agent_path_with,
+    SubagentResult, create_agent_message, create_settlement_message, epoch_stop_reason,
+    final_assistant_output, join_agent_path, list_descendants_with, resolve_agent_path_with,
+    with_result_delivery_guidance,
 };
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -75,10 +78,70 @@ struct ChildRecord {
     /// Slash-separated names from the root; `None` below an unnamed creator.
     path: Option<String>,
     settled: AtomicBool,
-    completion_reported: AtomicBool,
+    /// Event count at which the current run of work began.
+    output_start: AtomicUsize,
+    /// Event count when the child last messaged its parent.
+    messaged_parent_at: Mutex<Option<usize>>,
     _composer: Arc<AgentTurnComposer>,
     /// Keeps the child's agent-preset binding alive until the record drops.
     _preset_scope: Option<BoundPresetScope>,
+}
+
+impl ChildRecord {
+    /// Output and stop reason of the work since `output_start`.
+    fn result(&self) -> SubagentResult {
+        let events = self.agent.events();
+        let epoch = events
+            .get(self.output_start.load(Ordering::SeqCst)..)
+            .unwrap_or_default();
+        SubagentResult {
+            output: final_assistant_output(epoch).unwrap_or_default(),
+            structured: None,
+            diagnostic: None,
+            stop_reason: epoch_stop_reason(epoch),
+        }
+    }
+
+    /// Whether messaging the parent was the child's last action: no tool call
+    /// or claimed input followed the message.
+    fn closed_with_message(&self) -> bool {
+        let sent = *self
+            .messaged_parent_at
+            .lock()
+            .expect("subagent message mark poisoned");
+        sent.is_some_and(|sent| {
+            !self.agent.events().iter().skip(sent).any(|event| {
+                event.kind == "tool/call"
+                    || event.kind == "agent/inbox/spliced"
+                        && event.data.get("removedCount").and_then(Value::as_u64) > Some(0)
+            })
+        })
+    }
+}
+
+fn content_blocks(content: Value) -> Result<Vec<ContentBlock>, String> {
+    let blocks = match content {
+        Value::String(text) => json!([{ "type": "text", "text": text }]),
+        Value::Array(_) => content,
+        other => json!([{ "type": "text", "text": other.to_string() }]),
+    };
+    dsh_prelude::serde_json::from_value(blocks).map_err(|error| error.to_string())
+}
+
+fn durable_message(message: &impl dsh_prelude::serde::Serialize) -> Result<UserMessage, String> {
+    let value = dsh_prelude::serde_json::to_value(message).map_err(|error| error.to_string())?;
+    UserMessage::from_value(value).map_err(|error| error.to_string())
+}
+
+/// Installs the host's turn composer on a child agent.
+pub type ChildComposer = Arc<dyn Fn(Arc<Agent>) -> Option<Arc<AgentTurnComposer>> + Send + Sync>;
+
+/// The session storage and turn composition of the host that owns the live
+/// conversations. Children must use both, so their sessions are attached to
+/// the host's projections and their turns run like their parent's.
+struct SubagentHost {
+    persistence: SessionPersistenceRuntime,
+    composer: ChildComposer,
 }
 
 /// Native activation-owned subagent service. Tree membership is keyed by the
@@ -88,6 +151,7 @@ pub struct NativeSubagentService {
     agents: LiveAgentRegistry,
     persistence: SessionPersistenceRuntime,
     turn_composition: TurnCompositionServices,
+    host: OnceLock<SubagentHost>,
     max_depth: AtomicUsize,
     max_active: AtomicUsize,
     providers: Mutex<HashMap<String, SubagentProviderDescriptor>>,
@@ -124,6 +188,7 @@ impl NativeSubagentService {
             agents,
             persistence,
             turn_composition,
+            host: OnceLock::new(),
             max_depth: AtomicUsize::new(max_depth),
             max_active: AtomicUsize::new(max_active),
             providers: Mutex::new(HashMap::new()),
@@ -133,6 +198,40 @@ impl NativeSubagentService {
             observers: Mutex::new(Vec::new()),
             approval_pinned: AtomicBool::new(false),
         })
+    }
+
+    /// Run later children on the host's session storage and turn composition.
+    pub fn bind_host(
+        &self,
+        persistence: SessionPersistenceRuntime,
+        composer: ChildComposer,
+    ) -> Result<(), String> {
+        self.host
+            .set(SubagentHost {
+                persistence,
+                composer,
+            })
+            .map_err(|_| "subagent host already bound".to_owned())
+    }
+
+    fn persistence(&self) -> &SessionPersistenceRuntime {
+        self.host
+            .get()
+            .map_or(&self.persistence, |host| &host.persistence)
+    }
+
+    fn install_composer(&self, child: &Arc<Agent>) -> Arc<AgentTurnComposer> {
+        self.host
+            .get()
+            .and_then(|host| (host.composer)(child.clone()))
+            .unwrap_or_else(|| {
+                AgentTurnComposer::install(child.clone(), self.turn_composition.clone())
+            })
+    }
+
+    /// The name other tree members use for `agent`.
+    fn address_of(&self, agent: &Arc<Agent>) -> String {
+        agent_address(self.path_of(agent).as_deref(), agent.id().as_str())
     }
 
     /// Change the limits that later delegations are checked against.
@@ -277,7 +376,7 @@ impl NativeSubagentService {
     /// another member of the same subagent tree. A running target receives it
     /// at its next step; an idle target starts a turn.
     pub fn send_message(
-        &self,
+        self: &Arc<Self>,
         sender: Arc<Agent>,
         target_id: &str,
         content: Value,
@@ -291,29 +390,46 @@ impl NativeSubagentService {
         if sender_root.id() != target_root.id() {
             return Err("subagent message target is outside the sender's tree".into());
         }
-        let blocks = match content {
-            Value::String(text) => json!([{ "type": "text", "text": text }]),
-            Value::Array(_) => content,
-            other => json!([{ "type": "text", "text": other.to_string() }]),
-        };
-        let message_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
-        let message = UserMessage::from_value(json!({
-            "id": message_id,
-            "role": "user",
-            "content": blocks,
-            "source": {
-                "kind": "agent-message",
-                "form": "relay",
-                "senderSessionId": sender.id().to_string(),
-            }
-        }))
-        .map_err(|error| error.to_string())?;
-        if target.status() == AgentRuntimeStatus::Running {
-            target.steer(message).map_err(|error| error.to_string())?;
+        if sender.id() == target.id() {
+            return Err("send_message requires another agent in the subagent tree".into());
+        }
+        let message = create_agent_message(
+            sender.id(),
+            &self.address_of(&sender),
+            content_blocks(content)?,
+        );
+        let message_id = message.id.clone();
+        let message = durable_message(&message)?;
+        // A finished child that gets more work reports again when it is done.
+        let restarted = self
+            .record_of(&target)
+            .filter(|record| record.settled.swap(false, Ordering::SeqCst));
+        if let Some(record) = &restarted {
+            record
+                .output_start
+                .store(target.session().len(), Ordering::SeqCst);
+        }
+        let accepted = if target.status() == AgentRuntimeStatus::Running {
+            target.steer(message)
         } else {
-            target
-                .followup(message)
-                .map_err(|error| error.to_string())?;
+            target.followup(message)
+        };
+        if let Some(record) = restarted {
+            if accepted.is_ok() {
+                self.spawn_settlement_observer(record);
+            } else {
+                record.settled.store(true, Ordering::SeqCst);
+            }
+        }
+        accepted.map_err(|error| error.to_string())?;
+        if let Some(record) = self
+            .record_of(&sender)
+            .filter(|record| record.parent.id() == target.id())
+        {
+            *record
+                .messaged_parent_at
+                .lock()
+                .expect("subagent message mark poisoned") = Some(sender.session().len());
         }
         Ok(message_id)
     }
@@ -402,22 +518,11 @@ impl NativeSubagentService {
             }
             break;
         }
-        let output = record
-            .agent
-            .events()
-            .iter()
-            .rev()
-            .find_map(|event| {
-                if event.kind != "assistant/message" {
-                    return None;
-                }
-                event.data.pointer("/message/content").cloned()
-            })
-            .unwrap_or_else(|| json!([{ "type": "text", "text": "" }]));
+        let result = record.result();
         Ok(json!({
             "childId": child_id,
-            "stopReason": "completed",
-            "output": output,
+            "stopReason": result.stop_reason.as_str(),
+            "output": result.output,
         }))
     }
 
@@ -471,6 +576,14 @@ impl NativeSubagentService {
             .collect()
     }
 
+    fn record_of(&self, member: &Arc<Agent>) -> Option<Arc<ChildRecord>> {
+        self.children
+            .lock()
+            .expect("subagent children poisoned")
+            .get(&member.id().to_string())
+            .cloned()
+    }
+
     /// Path of an exact live tree member: `""` for a root, `None` below an unnamed creator.
     fn path_of(&self, member: &Arc<Agent>) -> Option<String> {
         match self
@@ -489,11 +602,11 @@ impl NativeSubagentService {
         if let Some(agent) = self.agents.get(id) {
             return catalog_from_events(agent.inherited_event_count(), &agent.events());
         }
-        if let Some(session) = self.persistence.materialized_session(id) {
+        if let Some(session) = self.persistence().materialized_session(id) {
             return catalog_from_events(session.inherited_event_count(), &session.events());
         }
         let inspection = self
-            .persistence
+            .persistence()
             .inspect_session(id)
             .await
             .map_err(|error| CatalogReadError {
@@ -738,7 +851,7 @@ impl NativeSubagentService {
             agent_preset: requested_preset.clone().or(composed_preset),
         };
         let session = self
-            .persistence
+            .persistence()
             .create_session_with_seed(header, seed, inherited, None)
             .await
             .map_err(|error| error.to_string())?;
@@ -825,7 +938,7 @@ impl NativeSubagentService {
             .agents
             .activate_with_scope(session, options, scope_key)
             .map_err(|error| error.to_string())?;
-        let composer = AgentTurnComposer::install(child.clone(), self.turn_composition.clone());
+        let composer = self.install_composer(&child);
         let record = Arc::new(ChildRecord {
             agent: child.clone(),
             parent: parent.clone(),
@@ -834,7 +947,8 @@ impl NativeSubagentService {
             name: name.clone(),
             path: path.clone(),
             settled: AtomicBool::new(false),
-            completion_reported: AtomicBool::new(false),
+            output_start: AtomicUsize::new(child.session().len()),
+            messaged_parent_at: Mutex::new(None),
             _composer: composer,
             _preset_scope: preset_scope,
         });
@@ -843,43 +957,14 @@ impl NativeSubagentService {
             .expect("subagent children poisoned")
             .insert(child_id.clone(), record.clone());
         self.publish_mutation();
-        let mut content = match prompt {
-            Value::String(text) => json!([{ "type": "text", "text": text }]),
-            Value::Array(_) => prompt,
-            other => json!([{ "type": "text", "text": other.to_string() }]),
-        };
-        let sender_name = if self
-            .children
-            .lock()
-            .expect("subagent children poisoned")
-            .contains_key(&parent.id().to_string())
-        {
-            parent.id().to_string()
-        } else {
-            "lead".to_owned()
-        };
-        if let Some(blocks) = content.as_array_mut() {
-            blocks.insert(
-                0,
-                json!({ "type": "text", "text": format!("Agent {sender_name} sent a message: ") }),
-            );
-            blocks.push(json!({
-                "type": "text",
-                "text": "Your final answer is delivered automatically if your parent is still online. Include the result and relevant evidence in that answer; the parent does not receive your full transcript, tool output, or reasoning. If your last action is a message to your parent, the completion notice omits your final answer; include the result and relevant evidence in that message."
-            }));
-        }
-        let message_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
-        let message = UserMessage::from_value(json!({
-            "id": message_id,
-            "role": "user",
-            "content": content,
-            "source": {
-                "kind": "agent-message",
-                "form": "relay",
-                "senderSessionId": parent.id().to_string(),
-            }
-        }))
-        .map_err(|error| error.to_string())?;
+        let mut message = create_agent_message(
+            parent.id(),
+            &self.address_of(&parent),
+            content_blocks(prompt)?,
+        );
+        message.content = with_result_delivery_guidance(message.content);
+        let message_id = message.id.clone();
+        let message = durable_message(&message)?;
         child.followup(message).map_err(|error| error.to_string())?;
         parent
             .append_event(
@@ -916,7 +1001,7 @@ impl NativeSubagentService {
                     return;
                 }
                 if let Err(error) = service
-                    .persistence
+                    .persistence()
                     .flush_session(&record.agent.session())
                     .await
                 {
@@ -924,66 +1009,33 @@ impl NativeSubagentService {
                         "[subagent] best-effort final session flush failed; the persisted state may be unavailable or stale on resume: {error}"
                     );
                 }
-                if !record.completion_reported.swap(true, Ordering::SeqCst) {
-                    service.report_completion(&record);
-                }
+                service.report_completion(&record);
                 return;
             }
         });
     }
 
     fn report_completion(&self, record: &Arc<ChildRecord>) {
-        let output = record
-            .agent
-            .events()
-            .iter()
-            .rev()
-            .find_map(|event| {
-                if event.kind != "assistant/message" {
-                    return None;
-                }
-                event.data.pointer("/message/content").cloned()
-            })
-            .unwrap_or_else(|| json!([{ "type": "text", "text": "" }]));
-        let text = output
-            .as_array()
-            .map(|blocks| {
-                blocks
-                    .iter()
-                    .filter_map(|block| block.get("text").and_then(Value::as_str))
-                    .collect::<Vec<_>>()
-                    .join("")
-            })
-            .unwrap_or_default();
-        let summary = format!(
-            "Background subagent {} finished and will do no further work unless you send it more.",
-            record.name
+        let notice = create_settlement_message(
+            record.agent.id(),
+            &agent_address(record.path.as_deref(), record.agent.id().as_str()),
+            &record.result(),
+            true,
+            record.closed_with_message(),
         );
-        let mut content = vec![json!({ "type": "text", "text": summary.clone() })];
-        if text.is_empty() {
-            content.push(json!({ "type": "text", "text": "It left no closing message." }));
-        } else {
-            content.push(json!({ "type": "text", "text": "Its closing message:" }));
-            content.push(json!({ "type": "text", "text": text }));
-        }
-        let message = UserMessage::from_value(json!({
-            "id": dsh_prelude::uuid::Uuid::new_v4().to_string(),
-            "role": "user",
-            "content": content,
-            "source": {
-                "kind": "subagent-settled",
-                "form": "notice",
-                "summary": summary,
-                "stopReason": "completed",
-                "senderSessionId": record.agent.id().to_string(),
-            }
-        }));
-        if let Ok(message) = message {
-            let _ = if record.parent.status() == AgentRuntimeStatus::Idle {
+        let delivered = durable_message(&notice).and_then(|message| {
+            if record.parent.status() == AgentRuntimeStatus::Idle {
                 record.parent.followup(message)
             } else {
                 record.parent.steer(message)
-            };
+            }
+            .map_err(|error| error.to_string())
+        });
+        if let Err(error) = delivered {
+            eprintln!(
+                "[subagent] \"{}\" settlement notice was not delivered to its parent: {error}",
+                record.agent.id()
+            );
         }
     }
 
@@ -1248,6 +1300,106 @@ mod tests {
         assert_eq!(events[0].kind, "agent-preset/selected");
         assert_eq!(events[0].data, json!({ "agentPreset": "reviewer" }));
         assert_eq!(events[1].kind, "subagent/descriptor");
+    }
+
+    struct BrokenModel;
+
+    #[async_trait]
+    impl ModelAdapter for BrokenModel {
+        async fn prepare(
+            &self,
+            _route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Err(Failure::new("TEST_NO_MODEL", "no model"))
+        }
+    }
+
+    async fn settlement_notice(parent: &Arc<Agent>) -> Value {
+        for _ in 0..500 {
+            let notice = parent.events().into_iter().find_map(|event| {
+                event
+                    .data
+                    .get("inserted")?
+                    .as_array()?
+                    .iter()
+                    .find(|message| message["source"]["kind"] == "subagent-settled")
+                    .cloned()
+            });
+            if let Some(notice) = notice {
+                return notice;
+            }
+            dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("the parent never received a settlement notice");
+    }
+
+    #[tokio::test]
+    async fn children_run_on_the_bound_host() {
+        let root = tempfile::tempdir().unwrap();
+        let host_root = tempfile::tempdir().unwrap();
+        let (service, parent) = service_with_parent(root.path()).await;
+        let host = SessionPersistenceRuntime::new(Arc::new(
+            JsonlSessionPersistence::open_root(host_root.path(), JsonlCompression::None).unwrap(),
+        ));
+        let composed = Arc::new(Mutex::new(Vec::new()));
+        let seen = composed.clone();
+        service
+            .bind_host(
+                host.clone(),
+                Arc::new(move |agent| {
+                    seen.lock().unwrap().push(agent.id());
+                    Some(AgentTurnComposer::install(
+                        agent,
+                        TurnCompositionServices::new(
+                            Arc::new(ReplyModel),
+                            Arc::new(ToolRegistry::new()),
+                        ),
+                    ))
+                }),
+            )
+            .unwrap();
+        let receipt = service
+            .start_activation(parent.clone(), json!({ "prompt": "a", "label": "Probe" }))
+            .await
+            .unwrap();
+        let child = SessionId::from(receipt["id"].as_str().unwrap().to_owned());
+        assert!(host.materialized_session(&child).is_some());
+        assert_eq!(*composed.lock().unwrap(), vec![child]);
+        let notice = settlement_notice(&parent).await;
+        assert_eq!(notice["source"]["stopReason"], "completed");
+        assert_eq!(notice["content"][1]["text"], "Its closing message:");
+        assert_eq!(notice["content"][2]["text"], "done");
+    }
+
+    #[tokio::test]
+    async fn a_failed_child_is_reported_as_failed() {
+        let root = tempfile::tempdir().unwrap();
+        let (service, parent) = service_with_parent(root.path()).await;
+        service
+            .bind_host(
+                service.persistence.clone(),
+                Arc::new(|agent| {
+                    Some(AgentTurnComposer::install(
+                        agent,
+                        TurnCompositionServices::new(
+                            Arc::new(BrokenModel),
+                            Arc::new(ToolRegistry::new()),
+                        ),
+                    ))
+                }),
+            )
+            .unwrap();
+        service
+            .start_activation(parent.clone(), json!({ "prompt": "a", "label": "Probe" }))
+            .await
+            .unwrap();
+        let notice = settlement_notice(&parent).await;
+        assert_eq!(notice["source"]["stopReason"], "error");
+        assert_eq!(
+            notice["content"][0]["text"],
+            "Background subagent agent-1 failed before it finished."
+        );
     }
 
     #[tokio::test]
