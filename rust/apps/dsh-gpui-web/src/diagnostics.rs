@@ -21,6 +21,7 @@ thread_local! {
     static COMPLETED_TURNS: Cell<u32> = const { Cell::new(0) };
     static TURN_USAGE_TOKENS: Cell<u64> = const { Cell::new(0) };
     static RUNNING_STATUS_LABEL: RefCell<String> = const { RefCell::new(String::new()) };
+    static RUNNING_SHIMMER_STEP: Cell<u8> = const { Cell::new(0) };
     static VOICE_CONTROL_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static VOICE_SETUP_DETAILS_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
     static VOICE_SETTINGS_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 3]> = const { Cell::new([None; 3]) };
@@ -134,6 +135,10 @@ pub(crate) fn set_running_status_label(label: &str) {
         stored.clear();
         stored.push_str(label);
     });
+}
+
+pub(crate) fn set_running_shimmer_step(step: u8) {
+    RUNNING_SHIMMER_STEP.set(step);
 }
 
 pub(crate) fn set_turn_usage_tokens(tokens: u64) {
@@ -462,7 +467,7 @@ pub(crate) fn report() -> String {
     .expect("writing to a String cannot fail");
     write!(
         json,
-        ",\"injectedContextCenter\":{},\"commandDisclosureCenter\":{},\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"voiceSettingsValues\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{},\"firstSearchHit\":{},\"goalToggle\":{}}}",
+        ",\"injectedContextCenter\":{},\"commandDisclosureCenter\":{},\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"runningShimmerStep\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"voiceSettingsValues\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{},\"firstSearchHit\":{},\"goalToggle\":{}}}",
         serde_json::json!(center(INJECTED_CONTEXT.get())),
         serde_json::json!(center(COMMAND_DISCLOSURE.get())),
         serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
@@ -473,6 +478,7 @@ pub(crate) fn report() -> String {
         serde_json::json!(center(SESSION_PANEL_TOGGLE_BOUNDS.get())),
         serde_json::json!(ENVIRONMENT_OVERLAY_OPACITY.get()),
         RUNNING_STATUS_LABEL.with_borrow(|label| serde_json::json!(label)),
+        RUNNING_SHIMMER_STEP.get(),
         serde_json::json!(center(VOICE_CONTROL_BOUNDS.get())),
         serde_json::json!(center(VOICE_SETUP_DETAILS_BOUNDS.get())),
         serde_json::json!(VOICE_SETTINGS_BOUNDS.get().map(center)),

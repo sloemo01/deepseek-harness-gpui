@@ -673,10 +673,17 @@ layout(location = 2) in vec4 a_color;
 layout(location = 3) in ivec4 a_tile_bounds;
 layout(location = 4) in vec4 a_rotation_scale;
 layout(location = 5) in vec2 a_translation;
+layout(location = 6) in vec4 a_highlight_bounds;
+layout(location = 7) in vec4 a_highlight_color;
+layout(location = 8) in float a_highlight_offset;
 
 out vec2 v_tile_position;
 out vec4 v_clip_distances;
+out vec2 v_position;
 flat out vec4 v_color;
+flat out vec4 v_highlight_bounds;
+flat out vec4 v_highlight_color;
+flat out float v_highlight_offset;
 
 vec2 transform_point(vec2 p) {
     // Row-major 2x2 rotation/scale followed by translation.
@@ -687,6 +694,10 @@ vec2 transform_point(vec2 p) {
 void main() {
     vec2 unit = unit_vertex();
     vec2 position = transform_point(unit * a_bounds.zw + a_bounds.xy);
+    v_position = position;
+    v_highlight_bounds = a_highlight_bounds;
+    v_highlight_color = hsla_to_rgba(a_highlight_color);
+    v_highlight_offset = a_highlight_offset;
     gl_Position = to_device_position_impl(position);
     vec2 atlas_size = vec2(textureSize(u_sprite, 0));
     v_tile_position = (vec2(a_tile_bounds.xy) + unit * vec2(a_tile_bounds.zw)) / atlas_size;
@@ -702,7 +713,11 @@ uniform float u_grayscale_enhanced_contrast;
 
 in vec2 v_tile_position;
 in vec4 v_clip_distances;
+in vec2 v_position;
 flat in vec4 v_color;
+flat in vec4 v_highlight_bounds;
+flat in vec4 v_highlight_color;
+flat in float v_highlight_offset;
 
 out vec4 frag_color;
 
@@ -743,6 +758,26 @@ void main() {
         return;
     }
     frag_color = blend_color(v_color, alpha_corrected);
+    if (v_highlight_color.a > 0.0) {
+        vec2 local = v_position - v_highlight_bounds.xy;
+        vec2 size = v_highlight_bounds.zw;
+        vec2 sweep = local - vec2(v_highlight_offset * size.x, 0.0);
+        if (all(greaterThanEqual(local, vec2(0.0))) && all(lessThan(local, size))
+                && sweep.x >= 0.0 && sweep.x < size.x) {
+            const vec2 direction = vec2(0.965925826, 0.258819045);
+            float t = dot(sweep, direction) / dot(size, direction);
+            float mask = clamp(min(t, 1.0 - t) / 0.4, 0.0, 1.0);
+            float tint_alpha = apply_contrast_and_gamma_correction(sample_value,
+                v_highlight_color.rgb, u_grayscale_enhanced_contrast, u_gamma_ratios)
+                * v_highlight_color.a * mask;
+            float base_alpha = frag_color.a * (1.0 - tint_alpha);
+            float alpha = tint_alpha + base_alpha;
+            if (alpha > 0.0) {
+                vec3 rgb = (v_highlight_color.rgb * tint_alpha + v_color.rgb * base_alpha) / alpha;
+                frag_color = blend_color(vec4(rgb, alpha), 1.0);
+            }
+        }
+    }
 }
 "#;
 

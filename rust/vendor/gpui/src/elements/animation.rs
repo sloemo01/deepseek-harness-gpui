@@ -66,6 +66,7 @@ pub trait AnimationExt {
             element: Some(self),
             animator: Box::new(move |this, _, value| animator(this, value)),
             animations: smallvec::smallvec![animation],
+            delay: Duration::ZERO,
         }
     }
 
@@ -84,6 +85,7 @@ pub trait AnimationExt {
             element: Some(self),
             animator: Box::new(animator),
             animations: animations.into(),
+            delay: Duration::ZERO,
         }
     }
 }
@@ -95,10 +97,17 @@ pub struct AnimationElement<E> {
     id: ElementId,
     element: Option<E>,
     animations: SmallVec<[Animation; 1]>,
+    delay: Duration,
     animator: Box<dyn Fn(E, usize, f32) -> E + 'static>,
 }
 
 impl<E> AnimationElement<E> {
+    /// Wait before the first animation, without changing its cycle period.
+    pub fn with_delay(mut self, delay: Duration) -> Self {
+        self.delay = delay;
+        self
+    }
+
     /// Returns a new [`AnimationElement<E>`] after applying the given function
     /// to the element being animated.
     pub fn map_element(mut self, f: impl FnOnce(E) -> E) -> AnimationElement<E> {
@@ -118,6 +127,7 @@ impl<E: IntoElement + 'static> IntoElement for AnimationElement<E> {
 struct AnimationState {
     start: Instant,
     animation_ix: usize,
+    delay: Duration,
 }
 
 impl<E: IntoElement + 'static> Element for AnimationElement<E> {
@@ -143,10 +153,11 @@ impl<E: IntoElement + 'static> Element for AnimationElement<E> {
             let mut state = state.unwrap_or_else(|| AnimationState {
                 start: Instant::now(),
                 animation_ix: 0,
+                delay: self.delay,
             });
             let animation_ix = state.animation_ix;
 
-            let mut delta = state.start.elapsed().as_secs_f32()
+            let mut delta = state.start.elapsed().saturating_sub(state.delay).as_secs_f32()
                 / self.animations[animation_ix].duration.as_secs_f32();
 
             let mut done = false;
@@ -157,6 +168,7 @@ impl<E: IntoElement + 'static> Element for AnimationElement<E> {
                     } else {
                         state.start = Instant::now();
                         state.animation_ix += 1;
+                        state.delay = Duration::ZERO;
                     }
                     delta = 1.0;
                 } else {

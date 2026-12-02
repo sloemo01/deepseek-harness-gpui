@@ -840,6 +840,8 @@ pub struct Window {
     pub(crate) element_offset_stack: Vec<Point<Pixels>>,
     pub(crate) element_opacity: f32,
     pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
+    #[cfg(target_family = "wasm")]
+    glyph_highlight: Option<(Bounds<Pixels>, Hsla, f32)>,
     pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
     pub(crate) image_cache_stack: Vec<AnyImageCache>,
     pub(crate) rendered_frame: Frame,
@@ -1223,6 +1225,8 @@ impl Window {
             rendered_entity_stack: Vec::new(),
             element_offset_stack: Vec::new(),
             content_mask_stack: Vec::new(),
+            #[cfg(target_family = "wasm")]
+            glyph_highlight: None,
             element_opacity: 1.0,
             requested_autoscroll: None,
             rendered_frame: Frame::new(DispatchTree::new(cx.keymap.clone(), cx.actions.clone())),
@@ -2998,6 +3002,11 @@ impl Window {
                 size: tile.bounds.size.map(Into::into),
             };
             let content_mask = self.content_mask().scale(scale_factor);
+            #[cfg(target_family = "wasm")]
+            let (glyph_highlight_bounds, glyph_highlight_color, glyph_highlight_offset) =
+                self.glyph_highlight.map_or_else(Default::default, |(bounds, color, offset)| {
+                    (bounds.scale(scale_factor), color.opacity(element_opacity), offset)
+                });
             self.next_frame.scene.insert_primitive(MonochromeSprite {
                 order: 0,
                 pad: 0,
@@ -3006,9 +3015,28 @@ impl Window {
                 color: color.opacity(element_opacity),
                 tile,
                 transformation: TransformationMatrix::unit(),
+                #[cfg(target_family = "wasm")]
+                glyph_highlight_bounds,
+                #[cfg(target_family = "wasm")]
+                glyph_highlight_color,
+                #[cfg(target_family = "wasm")]
+                glyph_highlight_offset,
             });
         }
         Ok(())
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub(crate) fn with_glyph_highlight(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        color: Hsla,
+        offset: f32,
+        paint: impl FnOnce(&mut Self),
+    ) {
+        let previous = self.glyph_highlight.replace((bounds, color, offset));
+        paint(self);
+        self.glyph_highlight = previous;
     }
 
     /// Paints an emoji glyph into the scene for the next frame at the current z-index.
@@ -3129,6 +3157,12 @@ impl Window {
             color: color.opacity(element_opacity),
             tile,
             transformation,
+            #[cfg(target_family = "wasm")]
+            glyph_highlight_bounds: Default::default(),
+            #[cfg(target_family = "wasm")]
+            glyph_highlight_color: Default::default(),
+            #[cfg(target_family = "wasm")]
+            glyph_highlight_offset: 0.0,
         });
 
         Ok(())
