@@ -362,7 +362,7 @@ impl Hero {
             .right(px(8.0 * opacity))
             .opacity(opacity)
             .w(px((super::column_width(window) - 16.0).clamp(0.0, 280.0)))
-            .rounded(px(12.0))
+            .rounded(px(dsh_ui_prelude::metrics::radius::LG))
             .bg(p.alias_bg_layer_1)
             .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
             .px(px(8.0))
@@ -398,10 +398,11 @@ impl Hero {
             .right(px(8.0 * opacity))
             .opacity(opacity)
             .w(px(width))
-            .rounded(px(12.0))
+            .rounded(px(dsh_ui_prelude::metrics::radius::LG))
             .bg(p.alias_bg_layer_1)
             .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-            .p(px(8.0))
+            .px(px(8.0))
+            .py(px(6.0))
             .child(self.environment_section(cx))
             .children(self.subagents_section(cx))
             .children(self.jobs_section())
@@ -426,17 +427,20 @@ impl Hero {
             let (directory, name) = path_parts_of(&shown);
             Some((name, project_parent(&directory)))
         });
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(6.0))
-            .when_some(folder, |section, (name, parent)| {
+        div().flex().flex_col().pt(px(4.0)).pb(px(6.0)).when_some(
+            folder,
+            |section, (name, parent)| {
                 section
                     .child(
                         div()
+                            .flex()
+                            .items_center()
+                            .h(px(24.0))
+                            .px(px(6.0))
                             .text_size(px(12.0))
                             .line_height(px(18.0))
-                            .text_color(p.alias_label_tertiary)
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .text_color(p.alias_label_secondary)
                             .child(cx.t("sessionPanel", "section.environment")),
                     )
                     .child(
@@ -445,7 +449,8 @@ impl Hero {
                             .items_center()
                             .min_w_0()
                             .gap(px(8.0))
-                            .h(px(24.0))
+                            .h(px(28.0))
+                            .px(px(6.0))
                             .text_size(px(13.0))
                             .child(
                                 icon("folder-close")
@@ -482,7 +487,8 @@ impl Hero {
                                     }),
                             ),
                     )
-            })
+            },
+        )
     }
 
     /// Copy the oracle Session Markdown of the stored log.

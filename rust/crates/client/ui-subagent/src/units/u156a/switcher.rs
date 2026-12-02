@@ -382,6 +382,7 @@ impl Render for SubagentSwitcherView {
                 .overflow_hidden()
                 .p(px(6.0))
                 .rounded(px(radius::LG))
+                .backdrop_filter(px(40.0), 1.5)
                 .bg(p.menu_surface_fill)
                 .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
                 .track_focus(&menu_focus)
