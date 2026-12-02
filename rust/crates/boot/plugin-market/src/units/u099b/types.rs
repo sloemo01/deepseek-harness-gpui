@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use dsh_prelude::serde::{Deserialize, Serialize};
+use dsh_prelude::serde::{Deserialize, Serialize, Serializer};
 
 /// A localized text: a bare string or per-language strings with required `en`.
 ///
@@ -288,8 +288,10 @@ impl MarketCompatibility {
 }
 
 /// One listed version with its compatibility and the arguments that install it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(crate = "dsh_prelude::serde")]
 pub struct MarketListingVersion {
+    #[serde(flatten)]
     pub version: MarketVersion,
     pub install: MarketInstallTarget,
     pub compatibility: MarketCompatibility,
@@ -304,6 +306,21 @@ pub struct MarketListingEntry {
     pub versions: Vec<MarketListingVersion>,
     pub default_version: Option<String>,
     pub installation: MarketInstallation,
+}
+
+impl Serialize for MarketListingEntry {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut plugin = dsh_prelude::serde_json::to_value(&self.plugin)
+            .map_err(dsh_prelude::serde::ser::Error::custom)?;
+        plugin["versions"] = dsh_prelude::serde_json::to_value(&self.versions)
+            .map_err(dsh_prelude::serde::ser::Error::custom)?;
+        plugin["installation"] = dsh_prelude::serde_json::to_value(&self.installation)
+            .map_err(dsh_prelude::serde::ser::Error::custom)?;
+        if let Some(version) = &self.default_version {
+            plugin["defaultVersion"] = version.as_str().into();
+        }
+        plugin.serialize(serializer)
+    }
 }
 
 /// Order of search results; ties keep index order.
@@ -341,14 +358,16 @@ pub struct MarketQuery {
 }
 
 /// One page of matching plugins with the index facts a market view displays.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
 pub struct MarketSearchResult {
     pub url: String,
     pub title: LocalizedText,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<LocalizedText>,
     pub metadata: MarketIndexMetadata,
     /// Fetch time of the document answering this page, in Unix milliseconds.
-    pub fetched_at: f64,
+    pub fetched_at: u64,
     pub entries: Vec<MarketListingEntry>,
     pub total: usize,
     pub next_offset: Option<u64>,

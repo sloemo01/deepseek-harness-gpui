@@ -28,13 +28,17 @@ use dsh_client_ui_plugin_manager::units::{
     u153b::{
         effects::{Action, Analytics, Effect, Event},
         manager::Manager,
-        navigation::{Navigation, View},
+        navigation::{Navigation, Origin, View},
         presentation::{notice_text, translate},
-        protocol::{Availability, RequestId, TransportError},
-        state::{Notice, NoticeKind, RegistryChoice},
+        protocol::{Availability, FiberPhase, RequestId, TransportError},
+        state::{ConfirmedSpec, Notice, NoticeKind, RegistryChoice},
         wire,
     },
     u153c::{slots::Tab, versions::Disclosure},
+};
+use dsh_client_ui_plugin_market::units::{
+    u157a::{locales, store::DiscoverController, view::PageActions},
+    u157c::integration::{events as market_events, slots::DISCOVER_ID},
 };
 use dsh_client_ui_settings_agent_loop::units::u153c as agent_loop_card;
 use dsh_client_ui_settings_shell::units::u159b as shell_card;
@@ -53,8 +57,9 @@ use dsh_ui_prelude::{
 };
 use serde_json::{Value, json};
 
-use crate::transport;
 use super::plugin_document::PluginDocument;
+use super::plugin_market::{MarketProbe, MarketRemote, MarketView, locale_seams};
+use crate::transport;
 
 /// A failed Host call; the browser transport reports only a message.
 struct HostRpcError {
@@ -458,6 +463,7 @@ pub struct PluginManagerSurface {
     navigation: Navigation,
     ledger: ConfigLedger,
     tabs: Vec<Tab>,
+    discover: Option<Entity<MarketView>>,
     locale: Locale,
     dispatch: Dispatch,
     settings_writable: bool,
@@ -521,6 +527,7 @@ impl PluginManagerSurface {
             navigation: Navigation::default(),
             ledger: ConfigLedger::default(),
             tabs: Vec::new(),
+            discover: None,
             locale,
             dispatch,
             settings_writable: false,
@@ -1149,6 +1156,18 @@ impl PluginManagerSurface {
     }
 
     pub fn host_event(&mut self, name: &str, args: &Value, cx: &mut Context<Self>) {
+        if let Some(view) = &self.discover {
+            match name {
+                market_events::PLUGIN_MARKET_CHANGED => view.read(cx).controller.sources_changed(),
+                market_events::PLUGIN_MANAGER_CHANGED => view.read(cx).controller.bundles_changed(),
+                market_events::CONNECTION_RESET => {
+                    let controller = &view.read(cx).controller;
+                    controller.sources_changed();
+                    controller.details_reset();
+                }
+                _ => {}
+            }
+        }
         let first = args.as_array().and_then(|values| values.first()).cloned();
         let event = match (name, first) {
             ("plugin-manager/install-state", Some(value)) => {
@@ -1817,6 +1836,10 @@ impl PluginManagerSurface {
                 self.ensure_inputs(cx);
             }
             PageGesture::Tab(tab) => {
+                if tab == DISCOVER_ID {
+                    self.navigation.set_view(View::List);
+                    self.ensure_discover(cx);
+                }
                 self.navigation.set_tab(tab);
                 cx.notify();
             }
@@ -1857,10 +1880,110 @@ impl PluginManagerSurface {
     }
 
     fn receive(&mut self, event: Event, cx: &mut Context<Self>) {
+        let packages_changed = matches!(event, Event::Packages(..));
         let effects = self.manager.receive(event, now_ms());
+        if packages_changed {
+            self.update_discover_tab(cx);
+        }
         self.run_effects(effects, cx);
         self.ensure_inputs(cx);
         cx.notify();
+    }
+
+    fn update_discover_tab(&mut self, cx: &mut Context<Self>) {
+        let active = self.manager.snapshot().packages.iter().any(|bundle| {
+            bundle.rows.iter().any(|row| {
+                row.declared.module_name == "@deepseek-ai/dsh-client-ui-plugin-market"
+                    && row.phase == Some(FiberPhase::Active)
+            })
+        });
+        let index = self.tabs.iter().position(|tab| tab.id == DISCOVER_ID);
+        if active && index.is_none() {
+            self.tabs.push(Tab {
+                id: DISCOVER_ID.into(),
+                label: locales::message(self.locale.code(), "title", &[]),
+            });
+        } else if !active && let Some(index) = index {
+            self.tabs.remove(index);
+            if let Some(view) = self.discover.take() {
+                view.read(cx).controller.dispose();
+            }
+            if self.navigation.tab == DISCOVER_ID {
+                self.navigation = Navigation::default();
+            }
+        }
+    }
+
+    fn ensure_discover(&mut self, cx: &mut Context<Self>) {
+        if self.discover.is_some() || !self.tabs.iter().any(|tab| tab.id == DISCOVER_ID) {
+            return;
+        }
+        let install = cx.weak_entity();
+        let update = install.clone();
+        let open = install.clone();
+        let actions = PageActions {
+            install: Rc::new(move |args, _, cx| {
+                let _ = install.update(cx, |surface, cx| {
+                    surface.act(
+                        Action::InstallFrom {
+                            spec: args.spec,
+                            registry: args.registry,
+                            confirmed: ConfirmedSpec {
+                                title: args.title,
+                                version: args.version,
+                            },
+                        },
+                        cx,
+                    )
+                });
+            }),
+            update: Rc::new(move |args, _, cx| {
+                let _ = update.update(cx, |surface, cx| {
+                    surface.act(
+                        Action::OpenGitUpdate {
+                            package: args.package_name,
+                            version: args.version,
+                            spec: args.spec,
+                        },
+                        cx,
+                    )
+                });
+            }),
+            open_package: Rc::new(move |name, _, cx| {
+                let _ = open.update(cx, |surface, cx| {
+                    surface.navigation = Navigation {
+                        tab: "installed".into(),
+                        view: View::Package {
+                            name,
+                            origin: Origin {
+                                from_more: false,
+                                return_tab: Some(DISCOVER_ID.into()),
+                            },
+                        },
+                    };
+                    cx.notify();
+                });
+            }),
+        };
+        let seams = locale_seams(self.locale);
+        self.discover = Some(cx.new(|cx| {
+            let app = cx.to_async();
+            let id = cx.entity_id();
+            let controller = DiscoverController::new(
+                MarketRemote,
+                MarketProbe,
+                || {
+                    web_sys::window()
+                        .and_then(|window| window.location().origin().ok())
+                        .unwrap_or_default()
+                },
+                Rc::new(|future| wasm_bindgen_futures::spawn_local(future)),
+                move || {
+                    let _ = app.update(|cx| cx.notify(id));
+                },
+            );
+            MarketView::new(controller, actions, seams, cx)
+        }));
     }
 
     fn run_effects(&mut self, effects: Vec<Effect>, cx: &mut Context<Self>) {
@@ -2316,6 +2439,13 @@ impl Render for PluginManagerSurface {
         self.ensure_inputs(cx);
         self.ensure_settings_inputs(cx);
         let mut slots = self.render_config_slots(window, cx);
+        if self.navigation.tab == DISCOVER_ID
+            && let Some(view) = &self.discover
+        {
+            slots
+                .tabs
+                .insert(DISCOVER_ID.into(), vec![view.clone().into_any_element()]);
+        }
         self.render_bundle_document(&mut slots, window, cx);
         let input = PageInput {
             snapshot: self.manager.snapshot(),

@@ -83,6 +83,41 @@ pub async fn unary_optional<T: DeserializeOwned>(
     method: &'static str,
     args: Value,
 ) -> Result<Option<T>, String> {
+    unary_result(method, args)
+        .await
+        .map_err(|error| match error {
+            UnaryFailure::Transport(message) => message,
+            UnaryFailure::Remote(error) => {
+                let message = error
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("request failed");
+                format!("{method}: {message}")
+            }
+        })
+}
+
+pub(crate) enum UnaryFailure {
+    Transport(String),
+    Remote(Value),
+}
+
+impl From<String> for UnaryFailure {
+    fn from(message: String) -> Self {
+        Self::Transport(message)
+    }
+}
+
+impl From<&str> for UnaryFailure {
+    fn from(message: &str) -> Self {
+        Self::Transport(message.to_owned())
+    }
+}
+
+pub(crate) async fn unary_result<T: DeserializeOwned>(
+    method: &'static str,
+    args: Value,
+) -> Result<Option<T>, UnaryFailure> {
     let rpc_id = uuid::Uuid::new_v4().to_string();
     let body = json!({
         "type": "client-request",
@@ -107,7 +142,7 @@ pub async fn unary_optional<T: DeserializeOwned>(
         .and_then(JsCast::dyn_into)
         .map_err(js_error)?;
     if !response.ok() {
-        return Err(format!("{method} returned HTTP {}", response.status()));
+        return Err(format!("{method} returned HTTP {}", response.status()).into());
     }
 
     let buffer = JsFuture::from(response.array_buffer().map_err(js_error)?)
@@ -115,22 +150,19 @@ pub async fn unary_optional<T: DeserializeOwned>(
         .map_err(js_error)?;
     let buffer = Uint8Array::new(&buffer);
     if buffer.length() > MAX_RPC_BYTES {
-        return Err(format!("{method} response exceeded {MAX_RPC_BYTES} bytes"));
+        return Err(format!("{method} response exceeded {MAX_RPC_BYTES} bytes").into());
     }
     let envelope: RpcEnvelope<T> =
         serde_json::from_slice(&buffer.to_vec()).map_err(|e| format!("{method}: {e}"))?;
     if envelope.rpc_id != rpc_id {
-        return Err(format!("{method} returned a mismatched RPC id"));
+        return Err(format!("{method} returned a mismatched RPC id").into());
     }
     if envelope.result.ok {
         return Ok(envelope.result.value);
     }
-    let error = envelope.result.error.unwrap_or_default();
-    let message = error
-        .get("message")
-        .and_then(Value::as_str)
-        .unwrap_or("request failed");
-    Err(format!("{method}: {message}"))
+    Err(UnaryFailure::Remote(
+        envelope.result.error.unwrap_or_default(),
+    ))
 }
 
 #[derive(Deserialize)]

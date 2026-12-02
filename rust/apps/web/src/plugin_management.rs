@@ -346,6 +346,10 @@ pub fn compose_plugin_management(state_root: &Path) -> Result<PluginManagement, 
 }
 
 impl PluginManagement {
+    pub(crate) fn manager(&self) -> &PluginManager {
+        &self.manager
+    }
+
     /// Refresh the manager's inventory input after a persistent mutation.
     /// Reads still recompute their own projection; this keeps mutation-time
     /// addressability checks on the identical row set.

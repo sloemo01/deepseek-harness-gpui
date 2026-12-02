@@ -2219,7 +2219,9 @@ fn page_header(
                         )),
                 ),
         )
-        .child(toolbar)
+        .when(input.navigation.tab == INSTALLED_TAB, |element| {
+            element.child(toolbar)
+        })
         .into_any_element()
 }
 
@@ -2240,25 +2242,36 @@ fn tab_strip(input: &PageInput<'_>, dispatch: Dispatch, cx: &App) -> Option<AnyE
         div()
             .flex()
             .items_center()
-            .gap(px(2.0))
-            .min_w(px(style::page::TAB_MIN_WIDTH))
+            .mt(px(16.0))
+            .w(px(style::page::TAB_MIN_WIDTH))
+            .max_w_full()
+            .p(px(2.0))
+            .rounded(px(radius::MD + 2.0))
+            .bg(p.alias_bg_module_platform)
             .children(tabs.into_iter().map(|(id, label)| {
                 let active = id == selected;
                 clickable(
                     div()
-                        .h(px(28.0))
+                        .h(px(30.0))
+                        .flex_1()
                         .px(px(10.0))
                         .flex()
                         .items_center()
-                        .rounded(px(radius::SM))
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
+                        .justify_center()
+                        .rounded(px(radius::MD))
+                        .text_size(px(14.0))
+                        .line_height(px(20.0))
                         .text_color(if active {
                             p.alias_label_primary
                         } else {
                             p.alias_label_secondary
                         })
-                        .when(active, |el| el.bg(p.alias_interactive_bg_active))
+                        .when(active, |el| {
+                            el.bg(p.alias_bg_layer_3)
+                                .border(dsh_ui_prelude::components::hairline())
+                                .border_color(p.alias_border_l3)
+                                .font_weight(FontWeight::MEDIUM)
+                        })
                         .child(label),
                     ElementId::Name(SharedString::from(format!("plugin-tab-{id}"))),
                     true,

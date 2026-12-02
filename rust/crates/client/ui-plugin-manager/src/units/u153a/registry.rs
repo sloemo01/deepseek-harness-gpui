@@ -75,6 +75,7 @@ mod probe {
 
     type Winner = Option<&'static str>;
     type Flight = Shared<BoxFuture<'static, Winner>>;
+    type Ping = dyn Fn(&'static str) -> BoxFuture<'static, bool> + Send + Sync;
 
     #[derive(Default)]
     struct State {
@@ -86,7 +87,7 @@ mod probe {
     /// One process-local registry comparison service. Supply the Host's configured HTTP client.
     pub struct RegistryProbe {
         config: RegistryProbeConfig,
-        client: Arc<dyn HttpClient>,
+        ping: Arc<Ping>,
         state: Arc<Mutex<State>>,
         stop: watch::Sender<bool>,
     }
@@ -96,12 +97,27 @@ mod probe {
             config: RegistryProbeConfig,
             client: Arc<dyn HttpClient>,
         ) -> Result<Self, RegistryProbeError> {
+            Self::with_ping(config, move |endpoint| {
+                let response = client.get(endpoint, AsyncBody::default(), false);
+                async move {
+                    response
+                        .await
+                        .is_ok_and(|response| response.status().is_success())
+                }
+                .boxed()
+            })
+        }
+
+        pub fn with_ping(
+            config: RegistryProbeConfig,
+            ping: impl Fn(&'static str) -> BoxFuture<'static, bool> + Send + Sync + 'static,
+        ) -> Result<Self, RegistryProbeError> {
             if !(1..=MAX_TIMER_DELAY_MS).contains(&config.registry_probe_timeout_ms) {
                 return Err(RegistryProbeError::InvalidTimeout);
             }
             Ok(Self {
                 config,
-                client,
+                ping: Arc::new(ping),
                 state: Arc::default(),
                 stop: watch::Sender::new(false),
             })
@@ -126,13 +142,13 @@ mod probe {
                 state.pending.get_or_insert_with(|| {
                     let mut stop = self.stop.subscribe();
                         let state = Arc::downgrade(&self.state);
-                    let client = self.client.clone();
+                    let ping = self.ping.clone();
                     let timeout = Duration::from_millis(self.config.registry_probe_timeout_ms);
                     let flight = async move {
                         let winner = tokio::select! {
                             biased;
                             _ = stop.wait_for(|stopped| *stopped) => None,
-                            result = time::timeout(timeout, first_success(client)) => result.unwrap_or(None),
+                            result = time::timeout(timeout, first_success(ping)) => result.unwrap_or(None),
                         };
                             if let Some(state) = state.upgrade() {
                                 let mut state = state.lock().expect("registry probe state");
@@ -173,20 +189,12 @@ mod probe {
         }
     }
 
-    async fn first_success(client: Arc<dyn HttpClient>) -> Winner {
+    async fn first_success(ping: Arc<Ping>) -> Winner {
         let mut requests: FuturesUnordered<_> = ENDPOINTS
             .into_iter()
             .map(|(registry, endpoint)| {
-                let response = client.get(endpoint, AsyncBody::default(), false);
-                async move {
-                    // GPUI's native HTTP body owns the response stream. Dropping it releases the body
-                    // without downloading it. Returning drops the pending losing HTTP future as well.
-                    response
-                        .await
-                        .ok()
-                        .filter(|response| response.status().is_success())
-                        .map(|_| registry)
-                }
+                let response = ping(endpoint);
+                async move { response.await.then_some(registry) }
             })
             .collect();
         while let Some(answer) = requests.next().await {

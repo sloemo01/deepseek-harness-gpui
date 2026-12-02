@@ -16,11 +16,36 @@ use super::index_url::{
 use super::listing::{BundleInfo, listing_of, pinned_git_origin};
 use super::npmsemver;
 use super::search::{MarketSearch, MarketSelection, search_terms};
+use super::service::{PluginMarketConfig, PluginMarketCore};
 use super::tools::{Page, can_list_index, english, page_of, paged, version_result};
 use super::types::{
     LocalizedText, MarketListingEntry, MarketSearchResult, MarketSort, PluginDetail,
     PluginDetailOrigin, SortDirection,
 };
+
+#[tokio::test]
+async fn committed_index_edits_replace_the_live_list_in_order() {
+    let old = "https://old.example/index.json";
+    let first = "https://first.example/index.json";
+    let second = "https://second.example/index.json";
+    let market = PluginMarketCore::new(PluginMarketConfig {
+        indexes: vec![old.into()],
+        ..PluginMarketConfig::default()
+    });
+    assert_eq!(market.list_indexes().await[0].url, old);
+
+    market
+        .apply_index_update(vec![second.into(), first.into()])
+        .await;
+    let indexes = market.list_indexes().await;
+    assert_eq!(
+        indexes
+            .iter()
+            .map(|index| index.url.as_str())
+            .collect::<Vec<_>>(),
+        vec![second, first]
+    );
+}
 
 fn sample_index_json() -> dsh_prelude::serde_json::Value {
     json!({
@@ -53,6 +78,32 @@ fn sample_index_json() -> dsh_prelude::serde_json::Value {
             }
         ]
     })
+}
+
+#[test]
+fn search_wire_keeps_annotated_versions_and_integer_timestamp() {
+    let index = parse_market_index(&sample_index_json(), "https://market.example/index.json")
+        .expect("valid index");
+    let entry = super::listing::listing_of(&index.plugins[0], &[], &Default::default(), "1.0.0");
+    let result = MarketSearchResult {
+        url: "https://market.example/index.json".into(),
+        title: index.title,
+        description: None,
+        metadata: index.metadata,
+        fetched_at: 1_700_000_000_000,
+        entries: vec![entry],
+        total: 1,
+        next_offset: None,
+    };
+    let wire = dsh_prelude::serde_json::to_value(result).unwrap();
+    assert_eq!(wire["fetchedAt"].as_u64(), Some(1_700_000_000_000));
+    assert_eq!(wire["entries"][0]["name"], "alpha-plugin");
+    assert_eq!(wire["entries"][0]["versions"][0]["version"], "1.1.0");
+    assert_eq!(
+        wire["entries"][0]["versions"][0]["compatibility"]["compatible"],
+        true
+    );
+    assert_eq!(wire["entries"][0]["defaultVersion"], "1.1.0");
 }
 
 #[test]

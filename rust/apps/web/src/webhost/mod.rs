@@ -8,6 +8,7 @@
 pub mod admission;
 pub mod assets;
 mod bundle_detail_api;
+mod market_detail_api;
 pub mod pairing_api;
 mod pairing_page;
 pub mod present_api;
@@ -352,6 +353,10 @@ pub fn router(state: Arc<WebHostState>) -> Router {
         router = router
             .route("/api/remote.mux", get(remote_mux::handle))
             .route("/api/plugin-manager/detail-file", get(bundle_detail_api::handle))
+            .route(
+                dsh_boot_plugin_market::units::u099b::service::DETAIL_FILE_PATH,
+                get(market_detail_api::handle),
+            )
             .route("/api/present.host", axum::routing::any(present_api::host))
             .route("/api/present.open", axum::routing::any(present_api::open))
             .route("/api/{*endpoint}", axum::routing::any(unary_api::handle));

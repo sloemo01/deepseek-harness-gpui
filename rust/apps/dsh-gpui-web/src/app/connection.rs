@@ -9,6 +9,7 @@ use gpui::{
     AnimationExt as _, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window,
     div, prelude::*, px,
 };
+use serde_json::json;
 
 use dsh_client_ui_primitives::units::u131b::controls::ongoing_spinner;
 
@@ -88,6 +89,7 @@ impl Hero {
         if !recovering {
             return;
         }
+        self.forward_page_event(&json!({ "event": "connection/reset" }), cx);
         self.link_gen += 1;
         let generation = self.link_gen;
         let hold = (CONNECTING_MIN_MS - (js_sys::Date::now() - self.link_shown_at)).max(0.0);

@@ -172,11 +172,16 @@ fn embedded_bundle_layers(bundle: &str) -> Result<Vec<Vec<Value>>, String> {
         .clone()
 }
 
-fn composed_rows(profile_dir: &Path) -> Result<Vec<Value>, String> {
+pub(crate) fn bundle_layers(profile_dir: &Path) -> Result<Vec<Vec<Value>>, String> {
     let mut layers = Vec::new();
     for bundle in selected_bundles(profile_dir) {
         layers.extend(embedded_bundle_layers(&bundle)?);
     }
+    Ok(layers)
+}
+
+pub(crate) fn composed_rows(profile_dir: &Path) -> Result<Vec<Value>, String> {
+    let mut layers = bundle_layers(profile_dir)?;
     layers.push(profile_patch(profile_dir)?);
     Ok(compose_entries(&layers))
 }
@@ -204,7 +209,7 @@ fn env_present(name: &str) -> bool {
 /// composition. Literal values and unrecognized expressions keep conservative
 /// Loader semantics: an unknown truthy expression disables the row rather than
 /// fabricating activation.
-fn disabled_value(value: Option<&Value>, profile: &str) -> (bool, Option<String>) {
+pub(crate) fn disabled_value(value: Option<&Value>, profile: &str) -> (bool, Option<String>) {
     let Some(value) = value else {
         return (false, None);
     };

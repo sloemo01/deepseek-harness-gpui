@@ -776,7 +776,9 @@ impl DetailReader {
         location: &DetailLocation,
         languages: &[String],
         refresh: bool,
-        repository_files: &dyn Fn(&RepositoryRef) -> Option<std::sync::Arc<dyn DetailFiles>>,
+        repository_files: &(
+             dyn Fn(&RepositoryRef) -> Option<std::sync::Arc<dyn DetailFiles>> + Sync
+         ),
     ) -> Result<PluginDetail, DetailFailure> {
         if !refresh {
             if let Some(cached) = self.cached(location, languages) {
@@ -862,7 +864,7 @@ pub async fn resolve_detail(
     reader: &mut DetailReader,
     location: &DetailLocation,
     languages: &[String],
-    repository_files: &dyn Fn(&RepositoryRef) -> Option<std::sync::Arc<dyn DetailFiles>>,
+    repository_files: &(dyn Fn(&RepositoryRef) -> Option<std::sync::Arc<dyn DetailFiles>> + Sync),
 ) -> Result<PluginDetail, DetailFailure> {
     let mut repository = match &location.repository {
         DetailRepository::At(location) => Some(location.clone()),

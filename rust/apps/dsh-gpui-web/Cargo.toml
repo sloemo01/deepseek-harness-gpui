@@ -36,6 +36,7 @@ gpui = { workspace = true, optional = true }
 woff2-patched = { version = "0.4", optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+async-trait = { workspace = true }
 console_error_panic_hook = "0.1.7"
 gpui = { workspace = true }
 dsh-ui-prelude = { path = "../../crates/ui-prelude" }
@@ -57,6 +58,7 @@ dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory", default
 dsh-client-ui-settings-account = { path = "../../crates/client/ui-settings-account" }
 dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
 dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
+dsh-client-ui-plugin-market = { path = "../../crates/client/ui-plugin-market" }
 dsh-experimental-client-ui-voice-input = { path = "../../crates/experimental/client-ui-voice-input" }
 dsh-client-ui-schedule = { path = "../../crates/client/ui-schedule" }
 dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }

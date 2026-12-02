@@ -6,7 +6,7 @@
 //! this module owns the externally visible behavior behind them.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use dsh_prelude::tokio::sync::Mutex;
@@ -35,7 +35,8 @@ pub const DETAIL_FILE_PATH: &str = "/api/plugin-market/detail-file";
 pub const PUBLIC_REGISTRIES: [&str; 2] = ["registry.npmjs.org", "registry.npmmirror.com"];
 
 /// Index sources and fetch limits.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, dsh_prelude::serde::Deserialize)]
+#[serde(crate = "dsh_prelude::serde", default, rename_all = "camelCase")]
 pub struct PluginMarketConfig {
     /// Index URLs in display order.
     pub indexes: Vec<String>,
@@ -166,6 +167,7 @@ pub fn repeated_index_url(normalized: &[String]) -> Option<String> {
 /// installation facts.
 pub struct PluginMarketCore {
     config: PluginMarketConfig,
+    indexes: RwLock<Vec<String>>,
     cache: Mutex<HashMap<String, CachedIndex>>,
     errors: Mutex<HashMap<String, String>>,
     /// Per-URL fetch serialization: concurrent reads of one URL share one fetch.
@@ -176,7 +178,7 @@ pub struct PluginMarketCore {
 
 impl PluginMarketCore {
     /// One service core with its configuration.
-    pub fn new(config: PluginMarketConfig) -> Self {
+    pub fn new(mut config: PluginMarketConfig) -> Self {
         let repositories = Arc::new(RepositoryCache::new(RepositoryCacheOptions {
             dir: config.detail_cache_dir.clone(),
             max_repository_bytes: config.detail_repository_max_bytes,
@@ -187,6 +189,7 @@ impl PluginMarketCore {
             size_poll_ms: 200,
         }));
         Self {
+            indexes: RwLock::new(std::mem::take(&mut config.indexes)),
             config,
             cache: Mutex::new(HashMap::new()),
             errors: Mutex::new(HashMap::new()),
@@ -197,7 +200,12 @@ impl PluginMarketCore {
 
     /// The configured sources as written, each with the refusal that makes it unusable.
     pub fn sources(&self) -> Vec<SourceStatus> {
-        source_statuses(&self.config.indexes)
+        source_statuses(&self.indexes.read().unwrap())
+    }
+
+    /// The current index list in configuration order.
+    pub fn indexes(&self) -> Vec<String> {
+        self.indexes.read().unwrap().clone()
     }
 
     /// Replace the configured index sources, mirroring the committed-update behavior of the
@@ -208,14 +216,11 @@ impl PluginMarketCore {
             .filter(|source| source.error.is_none())
             .map(|source| source.url)
             .collect();
-        self.cache
-            .lock()
-            .await
-            .retain(|url, _| configured.contains(url));
-        self.errors
-            .lock()
-            .await
-            .retain(|url, _| configured.contains(url));
+        let mut cache = self.cache.lock().await;
+        let mut errors = self.errors.lock().await;
+        cache.retain(|url, _| configured.contains(url));
+        errors.retain(|url, _| configured.contains(url));
+        *self.indexes.write().unwrap() = indexes;
     }
 
     /// List the configured index sources without fetching them.
@@ -350,10 +355,9 @@ impl PluginMarketCore {
         match self.fetch_index(url).await {
             Ok(index) => {
                 // Distinct per URL even when two fetches finish within one millisecond.
-                let previous = self
-                    .cache
-                    .lock()
-                    .await
+                let mut cache = self.cache.lock().await;
+                let mut errors = self.errors.lock().await;
+                let previous = cache
                     .get(url)
                     .map(|cached| cached.document.fetched_at)
                     .unwrap_or(0);
@@ -363,23 +367,21 @@ impl PluginMarketCore {
                     fetched_at,
                 });
                 if self.configured(url) {
-                    self.cache.lock().await.insert(
+                    cache.insert(
                         url.to_string(),
                         CachedIndex {
                             document: document.clone(),
                             expires_at: now_ms() + self.config.cache_ttl_ms,
                         },
                     );
-                    self.errors.lock().await.remove(url);
+                    errors.remove(url);
                 }
                 Ok(document)
             }
             Err(error) => {
+                let mut errors = self.errors.lock().await;
                 if self.configured(url) {
-                    self.errors
-                        .lock()
-                        .await
-                        .insert(url.to_string(), error.message.clone());
+                    errors.insert(url.to_string(), error.message.clone());
                 }
                 Err(error)
             }
@@ -516,7 +518,7 @@ impl PluginMarketCore {
             title: document.index.title.clone(),
             description: document.index.description.clone(),
             metadata: document.index.metadata.clone(),
-            fetched_at: document.fetched_at as f64,
+            fetched_at: document.fetched_at,
             entries,
             total: matching.len(),
             next_offset: if (next as usize) < matching.len() {
