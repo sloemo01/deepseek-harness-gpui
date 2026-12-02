@@ -248,7 +248,9 @@ pub struct Style {
     #[refineable]
     pub corner_radii: Corners<AbsoluteLength>,
 
-    /// Use the browser theme's smooth corner curve where supported.
+    /// Use the browser theme's smooth corner curve where supported. Corners that
+    /// reach the middle of a side stay circular, so pills and circles keep their
+    /// shape. On by default on Web.
     pub smooth_corners: bool,
 
     /// Backdrop Gaussian standard deviation (CSS pixels) and saturation.
@@ -628,12 +630,12 @@ impl Style {
         }
 
         let rem_size = window.rem_size();
-        let corner_radii = self
-            .corner_radii
-            .to_pixels(rem_size)
-            .clamp_radii_for_quad_size(bounds.size);
+        let corner_radii = self.corner_radii.to_pixels(rem_size);
+        let fully_round = corner_radii.max() * 2.0 >= bounds.size.width.min(bounds.size.height);
+        let corner_radii = corner_radii.clamp_radii_for_quad_size(bounds.size);
 
-        let smooth_corners = self.smooth_corners && window.supports_smooth_corners();
+        let smooth_corners =
+            self.smooth_corners && !fully_round && window.supports_smooth_corners();
         #[cfg(target_arch = "wasm32")]
         if let Some((blur, saturation)) = self.backdrop_filter {
             window.paint_backdrop_filter(bounds, corner_radii, blur, saturation, smooth_corners);
@@ -800,7 +802,7 @@ impl Default for Style {
             border_color: None,
             border_style: BorderStyle::default(),
             corner_radii: Corners::default(),
-            smooth_corners: false,
+            smooth_corners: cfg!(target_arch = "wasm32"),
             box_shadow: Default::default(),
             inset_box_shadow: Default::default(),
             backdrop_filter: None,

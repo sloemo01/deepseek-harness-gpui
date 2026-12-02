@@ -14,6 +14,19 @@ use std::mem::{offset_of, size_of};
 const FONTS_GAMMA: f32 = 1.8;
 /// Grayscale contrast boost used by the native renderers by default.
 const GRAYSCALE_ENHANCED_CONTRAST: f32 = 1.0;
+/// Smallest rect of whole device pixels that contains `bounds`.
+fn pixel_bounds(bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
+    let left = bounds.origin.x.0.floor();
+    let top = bounds.origin.y.0.floor();
+    Bounds {
+        origin: crate::point(ScaledPixels(left), ScaledPixels(top)),
+        size: crate::size(
+            ScaledPixels((bounds.origin.x.0 + bounds.size.width.0).ceil() - left),
+            ScaledPixels((bounds.origin.y.0 + bounds.size.height.0).ceil() - top),
+        ),
+    }
+}
+
 /// Path MSAA sample count requested from WebGL2 (clamped to `MAX_SAMPLES`).
 const PATH_SAMPLE_COUNT: i32 = 4;
 
@@ -759,16 +772,27 @@ impl WebRenderer {
             self.path_sprites.clear();
             let first = &paths[0];
             if paths.last().is_some_and(|last| last.order == first.order) {
-                self.path_sprites
-                    .extend(paths.iter().map(|path| PathSprite {
-                        bounds: path.clipped_bounds(),
-                    }));
+                for path in paths {
+                    // Edge pixels are only partly covered, and their centers can
+                    // lie outside the path's own bounds.
+                    let mut bounds = pixel_bounds(path.clipped_bounds());
+                    while let Some(ix) = self
+                        .path_sprites
+                        .iter()
+                        .position(|sprite| sprite.bounds.intersects(&bounds))
+                    {
+                        bounds = bounds.union(&self.path_sprites.swap_remove(ix).bounds);
+                    }
+                    self.path_sprites.push(PathSprite { bounds });
+                }
             } else {
                 let mut bounds = first.clipped_bounds();
                 for path in &paths[1..] {
                     bounds = bounds.union(&path.clipped_bounds());
                 }
-                self.path_sprites.push(PathSprite { bounds });
+                self.path_sprites.push(PathSprite {
+                    bounds: pixel_bounds(bounds),
+                });
             }
             let bytes = as_bytes(&self.path_sprites);
             self.pipelines.paths.bind_with_data(gl, viewport, bytes);
