@@ -6,6 +6,7 @@
 use std::ops::Range;
 use std::rc::Rc;
 
+use dsh_client_ui_primitives::units::u146c::file_link::{FileLink, parse_file_link};
 use dsh_ui_prelude::{
     ActiveTheme,
     markdown::{self, HeadingLevel, MarkdownKind, MarkdownNode, Tag},
@@ -19,7 +20,7 @@ use gpui::{
 use super::highlight;
 
 /// Opens a workspace path from a file chip.
-pub(super) type OpenPath = Rc<dyn Fn(String, &mut Window, &mut App)>;
+pub(super) type OpenPath = Rc<dyn Fn(FileLink, &mut Window, &mut App)>;
 
 /// Inline-code and file-link resolution for one reply: the oracle
 /// `producedFileMentions` vocabulary (a produced path, or its basename when
@@ -56,7 +57,7 @@ struct Inline<'m> {
     /// Ranges set in the code family.
     code: Vec<Range<usize>>,
     /// Clickable file chips and the path each opens.
-    files: Vec<(Range<usize>, String)>,
+    files: Vec<(Range<usize>, FileLink)>,
     /// Byte offsets of reserved icon slots and the path each icon classifies.
     glyphs: Vec<(usize, String)>,
     mentions: &'m Mentions,
@@ -155,7 +156,8 @@ fn push_chip(
                 push_slot(out, &path, link);
             }
             push(out, value, link);
-            out.files.push((body..out.text.len(), path));
+            out.files
+                .push((body..out.text.len(), FileLink { path, line: None }));
         }
         None => push(out, value, chip),
     }
@@ -207,18 +209,18 @@ fn collect_inline(nodes: &[MarkdownNode], style: HighlightStyle, out: &mut Inlin
                     _ => style,
                 };
                 let file = match tag {
-                    Tag::Link { dest_url, .. } => local_file(dest_url),
+                    Tag::Link { dest_url, .. } => parse_file_link(dest_url),
                     _ => None,
                 };
                 let was_link = out.in_link;
                 out.in_link |= matches!(tag, Tag::Link { .. });
                 let start = out.text.len();
-                if let Some(path) = file.as_deref() {
-                    push_slot(out, path, nested);
+                if let Some(file) = &file {
+                    push_slot(out, &file.path, nested);
                 }
                 collect_inline(&node.children, nested, out, cx);
-                if let Some(path) = file {
-                    out.files.push((start..out.text.len(), path));
+                if let Some(file) = file {
+                    out.files.push((start..out.text.len(), file));
                 }
                 out.in_link = was_link;
             }
@@ -226,22 +228,6 @@ fn collect_inline(nodes: &[MarkdownNode], style: HighlightStyle, out: &mut Inlin
             MarkdownKind::Rule => {}
         }
     }
-}
-
-/// A link destination naming a local file (oracle `parseFileLink`): no URL
-/// scheme, with an optional `#L<line>` suffix dropped.
-fn local_file(dest: &str) -> Option<String> {
-    let dest = dest.trim();
-    if dest.is_empty()
-        || dest.starts_with('#')
-        || dest.contains("://")
-        || dest.starts_with("mailto:")
-    {
-        return None;
-    }
-    let path = dest.strip_prefix("file://").unwrap_or(dest);
-    let path = path.split_once('#').map_or(path, |(path, _)| path);
-    (!path.is_empty()).then(|| path.to_owned())
 }
 
 /// Reserves icon space before a file link and records where to paint it.

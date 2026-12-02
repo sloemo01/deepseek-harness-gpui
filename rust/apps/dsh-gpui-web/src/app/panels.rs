@@ -2,7 +2,7 @@
 //! launcher, the session-scoped Workspace files tree, and one tab per opened
 //! text file.
 
-use std::collections::HashMap;
+use std::{cell::Cell, collections::HashMap, rc::Rc};
 
 use dsh_client_ui_core::conversation::browser::SessionWireEvent;
 use dsh_client_ui_core::interaction::markdown_plain_text;
@@ -19,8 +19,8 @@ use dsh_ui_prelude::{
     ActiveTheme, Catalog, Localize, components::truncated, icon, metrics::radius, panel::PanelState,
 };
 use gpui::{
-    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled,
-    TextRun, Window, div, prelude::*, px, relative,
+    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, ScrollHandle, SharedString,
+    Styled, TextRun, Window, div, prelude::*, px, relative,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -50,6 +50,12 @@ fn flash_shadows(color: gpui::Rgba, opacity: f32) -> Vec<gpui::BoxShadow> {
 }
 const MAX_PREVIEW_BYTES: usize = 16 * 1024;
 const PREVIEW_LINES: usize = 120;
+const LINE_MARK_MS: f64 = 2000.0;
+
+fn line_mark_opacity(elapsed: f64) -> f32 {
+    let fade = ((elapsed / LINE_MARK_MS - 0.3) / 0.7).clamp(0.0, 1.0) as f32;
+    1.0 - motion::cubic_bezier((0.42, 0.0, 1.0, 1.0), fade)
+}
 pub(super) const DIFF_PREVIEW_MAX_HEIGHT: f32 = 420.0;
 /// Oracle tab host and tool header rows.
 const HEADER_ROW: f32 = 38.0;
@@ -82,6 +88,7 @@ struct Directory {
 struct FilePage {
     text: String,
     eof: bool,
+    lines: u64,
 }
 
 struct TreeRow {
@@ -96,6 +103,45 @@ struct Preview {
     path: String,
     text: SharedString,
     truncated: bool,
+    mark: Option<Rc<LineMark>>,
+}
+
+struct LineMark {
+    index: usize,
+    scroll: ScrollHandle,
+    started: Cell<Option<(f64, gpui::Size<gpui::Pixels>)>>,
+}
+
+impl LineMark {
+    fn reveal(&self, window: &Window) {
+        if self.started.get().is_some() {
+            return;
+        }
+        let viewport = self.scroll.bounds();
+        if let Some(row) = self.scroll.bounds_for_item(self.index) {
+            self.scroll.set_offset(gpui::point(
+                self.scroll.offset().x,
+                viewport.top() - row.top(),
+            ));
+            self.started.set(Some((js_sys::Date::now(), viewport.size)));
+            window.request_animation_frame();
+        }
+    }
+
+    fn opacity(&self, window: &Window) -> f32 {
+        let Some((start, size)) = self.started.get() else {
+            return 0.0;
+        };
+        if self.scroll.bounds().size != size {
+            self.started.set(Some((f64::NEG_INFINITY, size)));
+            return 0.0;
+        }
+        let opacity = line_mark_opacity(js_sys::Date::now() - start);
+        if opacity > 0.0 {
+            window.request_animation_frame();
+        }
+        opacity
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -1144,13 +1190,23 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.open_workspace_file(path, None, window, cx);
+    }
+
+    pub(super) fn open_workspace_file(
+        &mut self,
+        path: String,
+        line: Option<u64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let path = self.workspace_relative(path);
         let already_open = self.panels.open;
         if !already_open {
             self.toggle_right(window, cx);
         }
         let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned();
-        self.open_file_tab(path, name.into(), already_open, window, cx);
+        self.open_file_tab(path, name.into(), already_open, line, window, cx);
     }
 
     fn open_file_tab(
@@ -1158,6 +1214,7 @@ impl Hero {
         path: String,
         name: SharedString,
         already_open: bool,
+        line: Option<u64>,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
@@ -1170,7 +1227,7 @@ impl Hero {
             already_open,
         );
         self.panels.prune_previews();
-        self.preview_file(path, window, cx);
+        self.preview_file_at(path, line, window, cx);
     }
 
     /// The file menu's "Open in floating panel": previews `path` in a window
@@ -1331,7 +1388,7 @@ impl Hero {
                             ),
                     ),
             )
-            .child(self.file_body(&path, cx));
+            .child(self.file_body(&path, false, cx));
         if !dragging {
             return Some(panel.into_any_element());
         }
@@ -1357,6 +1414,16 @@ impl Hero {
     }
 
     fn preview_file(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
+        self.preview_file_at(path, None, window, cx);
+    }
+
+    fn preview_file_at(
+        &mut self,
+        path: String,
+        line: Option<u64>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
@@ -1366,6 +1433,9 @@ impl Hero {
         self.panels.pending = true;
         self.panels.failed = false;
         let generation = self.panels.generation;
+        let offset = line.map_or(1, |line| {
+            (line - 1) / PREVIEW_LINES as u64 * PREVIEW_LINES as u64 + 1
+        });
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
             let result = transport::unary::<FilePage>(
@@ -1373,7 +1443,7 @@ impl Hero {
                 json!({
                     "workspaceFileScopeId": session_id,
                     "path": path,
-                    "range": {"offset": 1, "limit": PREVIEW_LINES},
+                    "range": {"offset": offset, "limit": PREVIEW_LINES},
                 }),
             )
             .await;
@@ -1389,11 +1459,25 @@ impl Hero {
                         let truncated = !page.eof || page.text.len() > MAX_PREVIEW_BYTES;
                         page.text
                             .truncate(page.text.floor_char_boundary(MAX_PREVIEW_BYTES));
+                        let mark = line
+                            .and_then(|line| usize::try_from(line - offset).ok())
+                            .filter(|&index| {
+                                (index as u64) < page.lines
+                                    && page.text.split('\n').nth(index).is_some()
+                            })
+                            .map(|index| {
+                                Rc::new(LineMark {
+                                    index,
+                                    scroll: ScrollHandle::new(),
+                                    started: Cell::new(None),
+                                })
+                            });
                         hero.panels.previews.retain(|preview| preview.path != path);
                         hero.panels.previews.push(Preview {
                             path,
                             text: page.text.into(),
-                            truncated,
+                            truncated: truncated || offset > 1,
+                            mark,
                         });
                     }
                     Err(error) => {
@@ -1603,7 +1687,7 @@ impl Hero {
         let p = cx.theme().palette;
         let body = match pane.active_tab().cloned() {
             Some(Tab::Files) => self.files_body(cx).into_any_element(),
-            Some(Tab::File { path, .. }) => self.file_body(&path, cx).into_any_element(),
+            Some(Tab::File { path, .. }) => self.file_body(&path, true, cx).into_any_element(),
             Some(Tab::Plan { text, .. }) => div()
                 .id("plan-full")
                 .flex_1()
@@ -2254,6 +2338,7 @@ impl Hero {
                                     path.clone(),
                                     name.clone(),
                                     hero.panels.open,
+                                    None,
                                     window,
                                     cx,
                                 ),
@@ -2294,7 +2379,7 @@ impl Hero {
             .child(diff_lines(diff, false, cx))
     }
 
-    fn file_body(&self, path: &str, cx: &mut Context<Self>) -> impl IntoElement {
+    fn file_body(&self, path: &str, docked: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let code = cx.theme().typography.code_family.clone();
         let office = matches!(
@@ -2342,16 +2427,56 @@ impl Hero {
                     .line_height(px(19.0))
                     .text_color(p.alias_label_primary)
                     .when_some(preview, |body, preview| {
-                        body.child(preview.text.clone())
-                            .when(preview.truncated, |body| {
-                                body.child(
-                                    div()
-                                        .pt(px(8.0))
-                                        .font_weight(FontWeight::NORMAL)
-                                        .text_color(p.alias_label_tertiary)
-                                        .child(cx.t("sidebarFiles", "truncated")),
+                        let body = if let Some(mark) = preview.mark.as_ref().filter(|_| docked) {
+                            let target = mark.index;
+                            let reveal = mark.clone();
+                            let mark = mark.clone();
+                            let sliding = self.panels.slide.is_some();
+                            let color = gpui::Hsla::from(p.alias_interactive_bg_hover_accent);
+                            body.relative()
+                                .pt_0()
+                                .px_0()
+                                .track_scroll(&mark.scroll)
+                                .children(preview.text.split('\n').map(|line| {
+                                    div().min_h(px(19.0)).px(px(10.0)).child(line.to_owned())
+                                }))
+                                .child(
+                                    gpui::canvas(
+                                        move |_, window, _| {
+                                            if !sliding {
+                                                reveal.reveal(window);
+                                            }
+                                        },
+                                        move |_, (), window, _| {
+                                            let opacity = mark.opacity(window);
+                                            if opacity > 0.0
+                                                && let Some(mut bounds) =
+                                                    mark.scroll.bounds_for_item(target)
+                                            {
+                                                bounds.origin.y += mark.scroll.offset().y;
+                                                window.paint_quad(gpui::fill(
+                                                    bounds,
+                                                    color.opacity(opacity),
+                                                ));
+                                            }
+                                        },
+                                    )
+                                    .absolute()
+                                    .top_0()
+                                    .left_0(),
                                 )
-                            })
+                        } else {
+                            body.child(preview.text.clone())
+                        };
+                        body.when(preview.truncated, |body| {
+                            body.child(
+                                div()
+                                    .pt(px(8.0))
+                                    .font_weight(FontWeight::NORMAL)
+                                    .text_color(p.alias_label_tertiary)
+                                    .child(cx.t("sidebarFiles", "truncated")),
+                            )
+                        })
                     })
                     .when(office, |body| {
                         body.flex()

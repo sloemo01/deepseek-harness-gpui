@@ -2332,8 +2332,10 @@ pub(super) fn render_line(
         } => {
             let mentions = super::md::Mentions {
                 paths: files.clone(),
-                open: Some(std::rc::Rc::new(move |path, window, cx| {
-                    let _ = hero.update(cx, |hero, cx| hero.open_workspace_path(path, window, cx));
+                open: Some(std::rc::Rc::new(move |file, window, cx| {
+                    let _ = hero.update(cx, |hero, cx| {
+                        hero.open_workspace_file(file.path, file.line, window, cx);
+                    });
                 })),
             };
             (

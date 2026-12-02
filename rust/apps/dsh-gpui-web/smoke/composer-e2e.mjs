@@ -13,7 +13,9 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, token, inde
   if (token.startsWith("--")) pairs.push([token.slice(2), all[index + 1]]);
   return pairs;
 }, []));
-const successText = args.floating === "true" || args["edited-file"] === "true" ? "All done" : ("GPUI streamed answer from the keyless model.\n\n"
+const lineMark = args["line-mark"] === "true";
+const successText = lineMark ? "[Open the marked line](docs/fixture.txt#L130)"
+  : args.floating === "true" || args["edited-file"] === "true" ? "All done" : ("GPUI streamed answer from the keyless model.\n\n"
   + "The scrollable transcript keeps the assistant response available. ".repeat(110)).trimEnd();
 const turns = Number(args.turns ?? 10);
 // Click targets in the 1280x800 oracle layout: 280px sidebar, centred hero seat.
@@ -256,9 +258,11 @@ smoke: try {
       const path = join(profile, name);
       await mkdir(path);
       if (floating) await writeFile(join(path, "gpui-floating.txt"), fixtureText);
-      if (args.panels === "true") {
+      if (args.panels === "true" || lineMark) {
         await mkdir(join(path, "docs"));
-        await writeFile(join(path, "docs", "fixture.txt"), fixtureText);
+        await writeFile(join(path, "docs", "fixture.txt"), lineMark
+          ? Array.from({ length: 220 }, (_, index) => `Source line ${index + 1}`).join("\n")
+          : fixtureText);
       }
       const method = "workspace/create";
       const response = await context.request.post(new URL(`/api/${method}`, url).href, {
@@ -763,7 +767,7 @@ smoke: try {
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 0);
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 0);
   }
-  if (!editedFile) await waitFor(() => {
+  if (!editedFile && !lineMark) await waitFor(() => {
     const { assistantBytes, completedTurns } = JSON.parse(window.dshGpui.report());
     return assistantBytes > 0 && completedTurns === 0;
   });
@@ -772,6 +776,26 @@ smoke: try {
     const { assistantBytes, completedTurns, draftBytes } = JSON.parse(window.dshGpui.report());
     return assistantBytes === expected && completedTurns === 1 && draftBytes === 0;
   }, Buffer.byteLength(successText));
+  if (lineMark) {
+    await settle();
+    const read = page.waitForResponse(response =>
+      new URL(response.url()).pathname === "/api/workspaceFiles/read");
+    await page.mouse.click(515, 241, { delay: 150 });
+    const response = await read;
+    assert.equal(response.request().postDataJSON().payload.args.path, "docs/fixture.txt");
+    assert.equal(response.request().postDataJSON().payload.args.range.offset, 121);
+    const { result } = await response.json();
+    assert.ok(result.ok, JSON.stringify(result.error));
+    assert.equal(result.value.text.split("\n")[9], "Source line 130");
+    await waitFor(() => {
+      const { previewBytes, dockSliding } = JSON.parse(window.dshGpui.report());
+      return previewBytes > 0 && !dockSliding;
+    });
+    await shot("line-mark");
+    assert.deepEqual(errors, [], "browser errors");
+    console.log("Markdown line link opens the page containing source line 130");
+    break smoke;
+  }
   if (editedFile) {
     const diffPath = "/api/workspaceChanges/diff";
     const requests = [];
