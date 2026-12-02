@@ -159,7 +159,7 @@ impl ContextPressureProjectionUnit {
         // attempt whose provider never reported, and the last one still stands.
         if let Some(pressure_tokens) = usage_of(event)
             .map(|usage| usage.prompt_side_tokens())
-            .filter(|tokens| *tokens > 0)
+            .filter(|tokens| *tokens > 0 || next.pressure_tokens.is_none())
         {
             let sampled_matches = next.sampled_surface_tokens == Some(next.surface_tokens);
             if next.pressure_tokens != Some(pressure_tokens) || !sampled_matches {
@@ -471,6 +471,12 @@ mod tests {
         );
         let before = apply_all(&unit, &[append_assistant(0, "hi", 900, 5, 1, 1)]);
         assert_eq!(unit.apply(&before, &stopped), before);
+
+        let first = apply_all(&unit, &[stopped]);
+        assert_eq!(
+            unit.wire_view(&first).unwrap().get("pressureTokens"),
+            Some(&json!(0))
+        );
     }
 
     #[test]
