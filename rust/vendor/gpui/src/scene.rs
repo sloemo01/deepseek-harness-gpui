@@ -145,7 +145,8 @@ impl Scene {
     #[cfg(target_arch = "wasm32")]
     pub fn finish(&mut self) {
         self.shadows.sort_unstable_by_key(|shadow| shadow.order);
-        self.quads.sort_unstable_by_key(|quad| quad.order);
+        self.quads
+            .sort_unstable_by_key(|quad| (quad.order, quad.backdrop_filter[2] <= 0.));
         self.paths.sort_unstable_by_key(|path| path.order);
         self.underlines
             .sort_unstable_by_key(|underline| underline.order);
@@ -481,6 +482,8 @@ pub(crate) struct Quad {
     pub border_widths: Edges<ScaledPixels>,
     #[cfg(target_arch = "wasm32")]
     pub smooth_corners: u32,
+    #[cfg(target_arch = "wasm32")]
+    pub backdrop_filter: [f32; 3],
 }
 
 impl From<Quad> for Primitive {
@@ -518,6 +521,8 @@ pub(crate) struct Shadow {
     pub color: Hsla,
     #[cfg(target_arch = "wasm32")]
     pub smooth_corners: u32,
+    #[cfg(target_arch = "wasm32")]
+    pub interior: Bounds<ScaledPixels>,
 }
 
 impl From<Shadow> for Primitive {

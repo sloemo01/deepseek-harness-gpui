@@ -555,6 +555,7 @@ layout(location = 2) in vec4 a_corner_radii;
 layout(location = 3) in vec4 a_content_mask;
 layout(location = 4) in vec4 a_color;
 layout(location = 5) in uint a_smooth_corners;
+layout(location = 6) in vec4 a_interior;
 
 out vec2 v_position;
 out vec4 v_clip_distances;
@@ -563,6 +564,7 @@ flat out vec4 v_bounds;
 flat out vec4 v_corner_radii;
 flat out float v_blur_radius;
 flat out uint v_smooth_corners;
+flat out vec4 v_interior;
 
 void main() {
     vec2 unit = unit_vertex();
@@ -577,6 +579,7 @@ void main() {
     v_corner_radii = a_corner_radii;
     v_blur_radius = a_blur_radius;
     v_smooth_corners = a_smooth_corners;
+    v_interior = a_interior;
 }
 "#;
 
@@ -588,6 +591,7 @@ flat in vec4 v_bounds;
 flat in vec4 v_corner_radii;
 flat in float v_blur_radius;
 flat in uint v_smooth_corners;
+flat in vec4 v_interior;
 
 out vec4 frag_color;
 
@@ -602,10 +606,17 @@ void main() {
 
     float corner_radius = pick_corner_radius(center_to_point, v_corner_radii);
     bool is_smooth = v_smooth_corners != 0u;
+    float exterior = 1.0;
+    if (v_interior.z > 0.0) {
+        vec2 half_interior = v_interior.zw / 2.0;
+        vec2 local = v_position - v_interior.xy - half_interior;
+        float radius = pick_corner_radius(local, v_corner_radii);
+        exterior = saturate(0.5 + shaped_quad_sdf(abs(local) - half_interior + radius, radius, is_smooth));
+    }
     if (v_blur_radius == 0.0) {
         vec2 corner_point = abs(center_to_point) - half_size + corner_radius;
         float distance = shaped_quad_sdf(corner_point, corner_radius, is_smooth);
-        frag_color = blend_color(v_color, saturate(0.5 - distance));
+        frag_color = blend_color(v_color, exterior * saturate(0.5 - distance));
         return;
     }
 
@@ -624,7 +635,54 @@ void main() {
         y += step_size;
     }
 
-    frag_color = blend_color(v_color, alpha);
+    frag_color = blend_color(v_color, exterior * alpha);
+}
+"#;
+
+pub(crate) const BACKDROP_VERTEX: &str = r#"
+uniform vec4 u_rect;
+out vec2 v_uv;
+void main() {
+    v_uv = unit_vertex();
+    gl_Position = vec4(mix(u_rect.xy, u_rect.zw, v_uv), 0.0, 1.0);
+}
+"#;
+
+pub(crate) const BACKDROP_FRAGMENT: &str = r#"
+uniform sampler2D u_image;
+uniform vec2 u_sigma;
+uniform vec4 u_sample;
+uniform vec4 u_bounds;
+uniform vec4 u_clip;
+uniform vec4 u_corners;
+uniform vec2 u_material;
+uniform int u_smooth;
+in vec2 v_uv;
+out vec4 frag_color;
+
+void main() {
+    if (any(greaterThan(u_sigma, vec2(0.0)))) {
+        vec4 sum = vec4(0.0);
+        float weight_sum = 0.0;
+        for (int i = -12; i <= 12; ++i) {
+            float x = float(i) * 0.25;
+            float weight = exp(-0.5 * x * x);
+            sum += texture(u_image, v_uv + x * u_sigma) * weight;
+            weight_sum += weight;
+        }
+        frag_color = sum / weight_sum;
+    } else {
+        vec2 position = vec2(gl_FragCoord.x, u_viewport_size.y - gl_FragCoord.y);
+        if (any(lessThan(distance_from_clip_rect_impl(position, u_clip), vec4(0.0)))) discard;
+        vec2 half_size = u_bounds.zw / 2.0;
+        vec2 local = position - u_bounds.xy - half_size;
+        float radius = pick_corner_radius(local, u_corners);
+        float distance = shaped_quad_sdf(abs(local) - half_size + radius, radius, u_smooth != 0);
+        float coverage = saturate(0.5 - distance);
+        vec3 backdrop = texture(u_image, (gl_FragCoord.xy - u_sample.xy) / u_sample.zw).rgb;
+        float gray = dot(backdrop, vec3(0.213, 0.715, 0.072));
+        frag_color = vec4(mix(vec3(gray), backdrop, u_material.x), coverage * u_material.y);
+    }
 }
 "#;
 

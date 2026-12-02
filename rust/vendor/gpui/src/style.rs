@@ -251,6 +251,9 @@ pub struct Style {
     /// Use the browser theme's smooth corner curve where supported.
     pub smooth_corners: bool,
 
+    /// Backdrop Gaussian standard deviation (CSS pixels) and saturation.
+    pub backdrop_filter: Option<(Pixels, f32)>,
+
     /// Box shadow of the element
     pub box_shadow: Vec<BoxShadow>,
 
@@ -628,7 +631,17 @@ impl Style {
             .clamp_radii_for_quad_size(bounds.size);
 
         let smooth_corners = self.smooth_corners && window.supports_smooth_corners();
-        window.paint_shadows_with_corners(bounds, corner_radii, &self.box_shadow, smooth_corners);
+        #[cfg(target_arch = "wasm32")]
+        if let Some((blur, saturation)) = self.backdrop_filter {
+            window.paint_backdrop_filter(bounds, corner_radii, blur, saturation, smooth_corners);
+        }
+        window.paint_shadows_with_corners(
+            bounds,
+            corner_radii,
+            &self.box_shadow,
+            smooth_corners,
+            self.backdrop_filter.is_some(),
+        );
 
         let background_color = self.background.as_ref().and_then(Fill::color);
         if background_color.is_some_and(|color| !color.is_transparent()) {
@@ -774,6 +787,7 @@ impl Default for Style {
             corner_radii: Corners::default(),
             smooth_corners: false,
             box_shadow: Default::default(),
+            backdrop_filter: None,
             text: TextStyleRefinement::default(),
             mouse_cursor: None,
             opacity: None,

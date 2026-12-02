@@ -32,6 +32,8 @@ pub struct RendererStats {
     pub gpu_atlas_texture_bytes: usize,
     /// Bytes of GPU storage held by the path intermediate targets.
     pub gpu_path_target_bytes: usize,
+    /// Bytes of GPU storage held by backdrop filter intermediate targets.
+    pub gpu_backdrop_target_bytes: usize,
     /// Capacity in bytes of the renderer's reusable CPU scratch buffers.
     pub scratch_capacity_bytes: usize,
     /// Atlas textures per kind: monochrome, polychrome.
@@ -137,9 +139,8 @@ const fn byte(location: u32, offset: usize) -> Attribute {
 
 /// Attributes for a `Background` that starts at `base` within its struct.
 fn background_attributes(first_location: u32, base: usize) -> [Attribute; 7] {
-    let stop = |index: usize| {
-        base + offset_of!(Background, colors) + index * size_of::<LinearColorStop>()
-    };
+    let stop =
+        |index: usize| base + offset_of!(Background, colors) + index * size_of::<LinearColorStop>();
     [
         uint(first_location, 2, base + offset_of!(Background, tag)),
         float(first_location + 1, 4, base + offset_of!(Background, solid)),
@@ -232,7 +233,9 @@ impl Pipeline {
     ) -> Self {
         unsafe {
             let program = compile_program(gl, vertex, fragment);
-            let vao = gl.create_vertex_array().expect("create_vertex_array failed");
+            let vao = gl
+                .create_vertex_array()
+                .expect("create_vertex_array failed");
             let buffer = gl.create_buffer().expect("create_buffer failed");
             gl.bind_vertex_array(Some(vao));
             gl.bind_buffer(glow::ARRAY_BUFFER, Some(buffer));
@@ -323,6 +326,14 @@ struct PathTargets {
     msaa: Option<(glow::Renderbuffer, glow::Framebuffer)>,
 }
 
+const MAX_BACKDROP_SIDE: i32 = 1024;
+
+struct BackdropTargets {
+    size: [i32; 2],
+    textures: [glow::Texture; 2],
+    framebuffers: [glow::Framebuffer; 2],
+}
+
 struct Pipelines {
     quads: Pipeline,
     shadows: Pipeline,
@@ -340,6 +351,8 @@ pub(crate) struct WebRenderer {
     textures: [Vec<glow::Texture>; 2],
     atlas_texture_bytes: usize,
     path_targets: Option<PathTargets>,
+    backdrop_targets: Option<BackdropTargets>,
+    backdrop_program: Option<glow::Program>,
     path_samples: i32,
     gamma_ratios: [f32; 4],
     pending_textures: Vec<TextureSpec>,
@@ -388,6 +401,7 @@ impl WebRenderer {
                     float(3, 4, offset_of!(Shadow, content_mask)),
                     float(4, 4, offset_of!(Shadow, color)),
                     uint(5, 1, offset_of!(Shadow, smooth_corners)),
+                    float(6, 4, offset_of!(Shadow, interior)),
                 ],
                 true,
             );
@@ -420,7 +434,11 @@ impl WebRenderer {
                         4,
                         offset_of!(MonochromeSprite, transformation.rotation_scale),
                     ),
-                    float(5, 2, offset_of!(MonochromeSprite, transformation.translation)),
+                    float(
+                        5,
+                        2,
+                        offset_of!(MonochromeSprite, transformation.translation),
+                    ),
                     float(6, 4, offset_of!(MonochromeSprite, glyph_highlight_bounds)),
                     float(7, 4, offset_of!(MonochromeSprite, glyph_highlight_color)),
                     float(8, 1, offset_of!(MonochromeSprite, glyph_highlight_offset)),
@@ -482,6 +500,8 @@ impl WebRenderer {
                 textures: [Vec::new(), Vec::new()],
                 atlas_texture_bytes: 0,
                 path_targets: None,
+                backdrop_targets: None,
+                backdrop_program: None,
                 path_samples: PATH_SAMPLE_COUNT.min(max_samples.max(0)),
                 gamma_ratios: gamma_ratios(FONTS_GAMMA),
                 pending_textures: Vec::new(),
@@ -512,6 +532,9 @@ impl WebRenderer {
             gpu_buffer_bytes: pipelines.iter().map(|p| p.buffer_capacity).sum(),
             gpu_atlas_texture_bytes: self.atlas_texture_bytes,
             gpu_path_target_bytes: path_target_bytes,
+            gpu_backdrop_target_bytes: self.backdrop_targets.as_ref().map_or(0, |targets| {
+                targets.size[0] as usize * targets.size[1] as usize * 8
+            }),
             scratch_capacity_bytes: self.path_vertices.capacity()
                 * size_of::<PathRasterizationVertex>()
                 + self.path_sprites.capacity() * size_of::<PathSprite>()
@@ -558,16 +581,15 @@ impl WebRenderer {
                 ] {
                     gl.tex_parameter_i32(glow::TEXTURE_2D, parameter, value as i32);
                 }
-                self.atlas_texture_bytes += spec.size.width.0 as usize
-                    * spec.size.height.0 as usize
-                    * bytes_per_pixel;
+                self.atlas_texture_bytes +=
+                    spec.size.width.0 as usize * spec.size.height.0 as usize * bytes_per_pixel;
                 let textures = &mut self.textures[spec.id.kind as usize];
                 debug_assert_eq!(textures.len(), spec.id.index as usize);
                 textures.push(texture);
             }
             for upload in self.pending_uploads.drain(..) {
-                let texture = self.textures[upload.texture.kind as usize]
-                    [upload.texture.index as usize];
+                let texture =
+                    self.textures[upload.texture.kind as usize][upload.texture.index as usize];
                 let format = match upload.texture.kind {
                     AtlasTextureKind::Monochrome => glow::RED,
                     AtlasTextureKind::Polychrome => glow::RGBA,
@@ -637,7 +659,9 @@ impl WebRenderer {
                 0,
             );
             let msaa = (self.path_samples > 1).then(|| {
-                let renderbuffer = gl.create_renderbuffer().expect("create_renderbuffer failed");
+                let renderbuffer = gl
+                    .create_renderbuffer()
+                    .expect("create_renderbuffer failed");
                 gl.bind_renderbuffer(glow::RENDERBUFFER, Some(renderbuffer));
                 gl.renderbuffer_storage_multisample(
                     glow::RENDERBUFFER,
@@ -731,9 +755,10 @@ impl WebRenderer {
             self.path_sprites.clear();
             let first = &paths[0];
             if paths.last().is_some_and(|last| last.order == first.order) {
-                self.path_sprites.extend(paths.iter().map(|path| PathSprite {
-                    bounds: path.clipped_bounds(),
-                }));
+                self.path_sprites
+                    .extend(paths.iter().map(|path| PathSprite {
+                        bounds: path.clipped_bounds(),
+                    }));
             } else {
                 let mut bounds = first.clipped_bounds();
                 for path in &paths[1..] {
@@ -755,6 +780,182 @@ impl WebRenderer {
                 glow::ONE,
                 glow::ONE_MINUS_SRC_ALPHA,
             );
+        }
+    }
+
+    unsafe fn draw_backdrop(&mut self, quad: &Quad, viewport: [f32; 2]) {
+        let [sigma, saturation, opacity] = quad.backdrop_filter;
+        let rect = |bounds: Bounds<ScaledPixels>| {
+            [
+                bounds.origin.x.0,
+                bounds.origin.y.0,
+                bounds.size.width.0,
+                bounds.size.height.0,
+            ]
+        };
+        let [x, y, width, height] = rect(quad.bounds);
+        let [clip_x, clip_y, clip_width, clip_height] =
+            rect(quad.bounds.intersect(&quad.content_mask.bounds));
+        let [vx, vy] = viewport;
+        let padding = (3.0 * sigma).ceil();
+        let left = (clip_x - padding).floor().max(0.0);
+        let right = (clip_x + clip_width + padding).ceil().min(vx);
+        let bottom = (vy - clip_y - clip_height - padding).floor().max(0.0);
+        let top = (vy - clip_y + padding).ceil().min(vy);
+        let span = [right - left, top - bottom];
+        if span[0] <= 0.0 || span[1] <= 0.0 {
+            return;
+        }
+        let divisor = (sigma / 8.0).floor().max(1.0);
+        let size = span.map(|side| ((side / divisor).ceil() as i32).clamp(1, MAX_BACKDROP_SIDE));
+        let gl = &self.gl;
+        unsafe {
+            gl.active_texture(glow::TEXTURE0);
+            if !self
+                .backdrop_targets
+                .as_ref()
+                .is_some_and(|t| t.size == size)
+            {
+                if let Some(old) = self.backdrop_targets.take() {
+                    for texture in old.textures {
+                        gl.delete_texture(texture);
+                    }
+                    for framebuffer in old.framebuffers {
+                        gl.delete_framebuffer(framebuffer);
+                    }
+                }
+                let [first, second] = [(), ()].map(|_| {
+                    let texture = gl.create_texture().expect("create backdrop texture");
+                    gl.bind_texture(glow::TEXTURE_2D, Some(texture));
+                    gl.tex_image_2d(
+                        glow::TEXTURE_2D,
+                        0,
+                        glow::RGBA8 as i32,
+                        size[0],
+                        size[1],
+                        0,
+                        glow::RGBA,
+                        glow::UNSIGNED_BYTE,
+                        glow::PixelUnpackData::Slice(None),
+                    );
+                    for (parameter, value) in [
+                        (glow::TEXTURE_MIN_FILTER, glow::LINEAR),
+                        (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
+                        (glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE),
+                        (glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE),
+                    ] {
+                        gl.tex_parameter_i32(glow::TEXTURE_2D, parameter, value as i32);
+                    }
+                    let fb = gl
+                        .create_framebuffer()
+                        .expect("create backdrop framebuffer");
+                    gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(fb));
+                    gl.framebuffer_texture_2d(
+                        glow::DRAW_FRAMEBUFFER,
+                        glow::COLOR_ATTACHMENT0,
+                        glow::TEXTURE_2D,
+                        Some(texture),
+                        0,
+                    );
+                    (texture, fb)
+                });
+                self.backdrop_targets = Some(BackdropTargets {
+                    size,
+                    textures: [first.0, second.0],
+                    framebuffers: [first.1, second.1],
+                });
+            }
+            let targets = self.backdrop_targets.as_ref().unwrap();
+            let program = self.backdrop_program.get_or_insert_with(|| {
+                compile_program(gl, shaders::BACKDROP_VERTEX, shaders::BACKDROP_FRAGMENT)
+            });
+            let uniform = |name: &str| gl.get_uniform_location(*program, name);
+            gl.bind_vertex_array(None);
+            gl.use_program(Some(*program));
+            gl.uniform_1_i32(uniform("u_image").as_ref(), 0);
+            gl.bind_framebuffer(glow::READ_FRAMEBUFFER, None);
+            gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(targets.framebuffers[0]));
+            gl.blit_framebuffer(
+                left as i32,
+                bottom as i32,
+                right as i32,
+                top as i32,
+                0,
+                0,
+                size[0],
+                size[1],
+                glow::COLOR_BUFFER_BIT,
+                glow::LINEAR,
+            );
+            gl.disable(glow::BLEND);
+            gl.viewport(0, 0, size[0], size[1]);
+            let rect_uniform = uniform("u_rect");
+            let sigma_uniform = uniform("u_sigma");
+            gl.uniform_4_f32(rect_uniform.as_ref(), -1., -1., 1., 1.);
+            for (source, dest, direction) in
+                [(0, 1, [sigma / span[0], 0.]), (1, 0, [0., sigma / span[1]])]
+                    .into_iter()
+                    .filter(|_| sigma > 0.0)
+            {
+                gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(targets.framebuffers[dest]));
+                gl.bind_texture(glow::TEXTURE_2D, Some(targets.textures[source]));
+                gl.uniform_2_f32(sigma_uniform.as_ref(), direction[0], direction[1]);
+                gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+            }
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            gl.viewport(0, 0, vx as i32, vy as i32);
+            gl.enable(glow::BLEND);
+            gl.bind_texture(glow::TEXTURE_2D, Some(targets.textures[0]));
+            gl.uniform_4_f32(
+                rect_uniform.as_ref(),
+                2. * x / vx - 1.,
+                1. - 2. * (y + height) / vy,
+                2. * (x + width) / vx - 1.,
+                1. - 2. * y / vy,
+            );
+            gl.uniform_2_f32(sigma_uniform.as_ref(), 0., 0.);
+            gl.uniform_2_f32(uniform("u_viewport_size").as_ref(), vx, vy);
+            gl.uniform_4_f32(uniform("u_sample").as_ref(), left, bottom, span[0], span[1]);
+            gl.uniform_4_f32_slice(uniform("u_bounds").as_ref(), &rect(quad.bounds));
+            gl.uniform_4_f32_slice(uniform("u_clip").as_ref(), &rect(quad.content_mask.bounds));
+            let c = quad.corner_radii;
+            gl.uniform_4_f32(
+                uniform("u_corners").as_ref(),
+                c.top_left.0,
+                c.top_right.0,
+                c.bottom_right.0,
+                c.bottom_left.0,
+            );
+            gl.uniform_2_f32(uniform("u_material").as_ref(), saturation, opacity);
+            gl.uniform_1_i32(uniform("u_smooth").as_ref(), quad.smooth_corners as i32);
+            gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+        }
+        self.stats.draw_calls += if sigma > 0.0 { 3 } else { 1 };
+    }
+
+    unsafe fn draw_quads(&mut self, quads: &[Quad], viewport: [f32; 2]) {
+        let mut start = 0;
+        for end in 0..=quads.len() {
+            if end < quads.len() && quads[end].backdrop_filter[2] <= 0.0 {
+                continue;
+            }
+            if start < end {
+                let batch = &quads[start..end];
+                let bytes = as_bytes(batch);
+                unsafe {
+                    self.pipelines
+                        .quads
+                        .bind_with_data(&self.gl, viewport, bytes);
+                    self.gl
+                        .draw_arrays_instanced(glow::TRIANGLE_STRIP, 0, 4, batch.len() as i32);
+                }
+                self.stats.draw_calls += 1;
+                self.stats.uploaded_bytes += bytes.len();
+            }
+            if let Some(quad) = quads.get(end) {
+                unsafe { self.draw_backdrop(quad, viewport) };
+                start = end + 1;
+            }
         }
     }
 
@@ -792,25 +993,20 @@ impl WebRenderer {
                 let gl = &self.gl;
                 match batch {
                     PrimitiveBatch::Quads(quads) => {
-                        let bytes = as_bytes(quads);
-                        self.pipelines.quads.bind_with_data(gl, viewport, bytes);
-                        gl.draw_arrays_instanced(glow::TRIANGLE_STRIP, 0, 4, quads.len() as i32);
-                        self.stats.uploaded_bytes += bytes.len();
+                        self.draw_quads(quads, viewport);
+                        continue;
                     }
                     PrimitiveBatch::Shadows(shadows) => {
                         let bytes = as_bytes(shadows);
                         self.pipelines.shadows.bind_with_data(gl, viewport, bytes);
-                        gl.draw_arrays_instanced(
-                            glow::TRIANGLE_STRIP,
-                            0,
-                            4,
-                            shadows.len() as i32,
-                        );
+                        gl.draw_arrays_instanced(glow::TRIANGLE_STRIP, 0, 4, shadows.len() as i32);
                         self.stats.uploaded_bytes += bytes.len();
                     }
                     PrimitiveBatch::Underlines(underlines) => {
                         let bytes = as_bytes(underlines);
-                        self.pipelines.underlines.bind_with_data(gl, viewport, bytes);
+                        self.pipelines
+                            .underlines
+                            .bind_with_data(gl, viewport, bytes);
                         gl.draw_arrays_instanced(
                             glow::TRIANGLE_STRIP,
                             0,
@@ -842,12 +1038,7 @@ impl WebRenderer {
                             pipeline.grayscale_enhanced_contrast.as_ref(),
                             GRAYSCALE_ENHANCED_CONTRAST,
                         );
-                        gl.draw_arrays_instanced(
-                            glow::TRIANGLE_STRIP,
-                            0,
-                            4,
-                            sprites.len() as i32,
-                        );
+                        gl.draw_arrays_instanced(glow::TRIANGLE_STRIP, 0, 4, sprites.len() as i32);
                         self.stats.uploaded_bytes += bytes.len();
                     }
                     PrimitiveBatch::PolychromeSprites {
@@ -861,12 +1052,7 @@ impl WebRenderer {
                         gl.active_texture(glow::TEXTURE0);
                         gl.bind_texture(glow::TEXTURE_2D, Some(texture));
                         gl.uniform_1_i32(pipeline.sprite.as_ref(), 0);
-                        gl.draw_arrays_instanced(
-                            glow::TRIANGLE_STRIP,
-                            0,
-                            4,
-                            sprites.len() as i32,
-                        );
+                        gl.draw_arrays_instanced(glow::TRIANGLE_STRIP, 0, 4, sprites.len() as i32);
                         self.stats.uploaded_bytes += bytes.len();
                     }
                     PrimitiveBatch::Paths(paths) => {
