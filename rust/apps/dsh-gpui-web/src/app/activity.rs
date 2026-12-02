@@ -482,6 +482,43 @@ impl TurnUsage {
     }
 }
 
+#[derive(Clone, PartialEq)]
+pub(super) struct SubmittedPlan {
+    pub(super) call_id: SharedString,
+    pub(super) title: SharedString,
+    pub(super) markdown: SharedString,
+}
+
+impl SubmittedPlan {
+    fn from_event(kind: &str, data: &Value) -> Option<Self> {
+        if data["name"] != "exit_plan_mode" {
+            return None;
+        }
+        let native_args;
+        let (call_id, args) = match kind {
+            "tool/call" => {
+                native_args = serde_json::from_str::<Value>(data["arguments"].as_str()?).ok()?;
+                (data["callId"].as_str()?, &native_args)
+            }
+            "tool/ptc-dispatch-start" | "tool/ptc-dispatch" => {
+                (data["subCallId"].as_str()?, &data["arguments"])
+            }
+            _ => return None,
+        };
+        let markdown = args["plan"].as_str()?;
+        let heading = markdown.trim().strip_prefix('#')?;
+        if call_id.is_empty() || !heading.starts_with(char::is_whitespace) {
+            return None;
+        }
+        let title = heading.trim_start().split(['\r', '\n']).next()?;
+        (!title.is_empty()).then(|| Self {
+            call_id: call_id.to_owned().into(),
+            title: title.to_owned().into(),
+            markdown: markdown.to_owned().into(),
+        })
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Activity {
     manual_compactions: ConversationAssembler,
@@ -499,6 +536,8 @@ pub(super) struct Activity {
     humans: std::collections::HashSet<u64>,
     usage: HashMap<u64, TurnUsage>,
     presented: HashMap<u64, Vec<PresentedFile>>,
+    plans: HashMap<u64, Vec<SubmittedPlan>>,
+    plan_turn_durations: HashMap<u64, u64>,
     /// Sequence of the latest inherited `session/end-seed` marker.
     inherited_seq: Option<i64>,
     started_at: HashMap<u64, i64>,
@@ -616,6 +655,16 @@ impl Activity {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let data = event.get("data").unwrap_or(&Value::Null);
+        if let Some(turn) = self.current
+            && let Some(plan) = SubmittedPlan::from_event(kind, data)
+            && !self
+                .plans
+                .values()
+                .flatten()
+                .any(|old| old.call_id == plan.call_id)
+        {
+            self.plans.entry(turn).or_default().push(plan);
+        }
         let manual_compaction_event = match kind {
             "command/run" => data["name"] == "compact",
             "command/done" => data["commandId"].as_str().is_some_and(|id| {
@@ -665,6 +714,8 @@ impl Activity {
                         self.humans.remove(&oldest);
                         self.usage.remove(&oldest);
                         self.presented.remove(&oldest);
+                        self.plans.remove(&oldest);
+                        self.plan_turn_durations.remove(&oldest);
                     }
                 }
             }
@@ -672,6 +723,13 @@ impl Activity {
                 let turn = data.get("turn").and_then(Value::as_u64).or(self.current);
                 let reason = data.pointer("/reason/kind").and_then(Value::as_str);
                 if let Some(turn) = turn {
+                    if self.plans.contains_key(&turn) {
+                        let duration = event["time"]
+                            .as_i64()
+                            .zip(self.started_at.get(&turn).copied())
+                            .map_or(0, |(end, start)| end.saturating_sub(start).max(0) as u64);
+                        self.plan_turn_durations.insert(turn, duration);
+                    }
                     let outcome = match reason {
                         Some("max-tokens" | "length") => Some(TurnOutcome::MaxTokens),
                         Some("aborted" | "interrupted") => Some(TurnOutcome::Stopped),
@@ -1221,6 +1279,18 @@ impl Activity {
 
     pub(super) fn presented(&self, turn: u64) -> &[PresentedFile] {
         self.presented.get(&turn).map_or(&[], Vec::as_slice)
+    }
+
+    pub(super) fn settled_plans(&self, turn: u64) -> &[SubmittedPlan] {
+        if self.plan_turn_durations.contains_key(&turn) {
+            self.plans.get(&turn).map_or(&[], Vec::as_slice)
+        } else {
+            &[]
+        }
+    }
+
+    pub(super) fn plan_turn_duration(&self, turn: u64) -> Option<u64> {
+        self.plan_turn_durations.get(&turn).copied()
     }
 
     pub(super) fn inherited_seq(&self) -> Option<i64> {

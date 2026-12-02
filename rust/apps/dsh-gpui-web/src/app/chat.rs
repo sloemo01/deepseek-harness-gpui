@@ -17,7 +17,7 @@ use dsh_client_ui_core::conversation::browser::{
 };
 use dsh_client_ui_core::conversation::{CommandCompaction, ConversationNode};
 use dsh_client_ui_goal::units::u141a::{GoalCommandInputGeometry, goal_command_input_view};
-use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
+use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, FileTypeKind};
 use dsh_ui_prelude::{
     ActiveTheme, Catalog, Locale, Localize,
     components::truncated,
@@ -33,7 +33,7 @@ use wasm_bindgen::JsCast;
 
 use super::Hero;
 use super::activity::{
-    self, Activity, ChangedFile, PresentedFile, Step, StepKind, Trigger, TurnUsage,
+    self, Activity, ChangedFile, PresentedFile, Step, StepKind, SubmittedPlan, Trigger, TurnUsage,
 };
 use dsh_client_ui_settings_general::units::u158b::general_controls::TranscriptViewMode;
 
@@ -155,6 +155,9 @@ pub(super) enum ChatLine {
         all: bool,
         host: super::presented::HostState,
         views: Vec<super::presented::FileView>,
+    },
+    Plans {
+        plans: Vec<SubmittedPlan>,
     },
     /// Completed-turn summary ("Ran commands, read files, edited files").
     Summary {
@@ -515,6 +518,7 @@ pub(super) fn derive_lines(
         if let Some(duration_ms) = stats
             .and_then(|stats| stats.duration_ms)
             .or((failed_turn || stopped).then_some(0))
+            .or_else(|| group.turn.and_then(|turn| activity.plan_turn_duration(turn)))
         {
             // "On next message" keeps the newest finished turn open; a click
             // then toggles against that default.
@@ -715,6 +719,13 @@ pub(super) fn derive_lines(
                 files,
                 host: presented.host.clone(),
                 views,
+            });
+        }
+        if let Some(turn) = group.turn
+            && !activity.settled_plans(turn).is_empty()
+        {
+            lines.push(ChatLine::Plans {
+                plans: activity.settled_plans(turn).to_vec(),
             });
         }
         if let Some(finished) = group.finished.or(group
@@ -1323,6 +1334,93 @@ pub(super) fn render_line(
                 .into_any_element();
             (16.0, body)
         }
+        ChatLine::Plans { plans } => (
+            16.0,
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(10.0))
+                .children(plans.iter().map(|plan| {
+                    let hero = hero.clone();
+                    let plan = plan.clone();
+                    div()
+                        .id(plan.call_id.clone())
+                        .tab_index(0)
+                        .flex()
+                        .items_center()
+                        .w_full()
+                        .min_w_0()
+                        .h(px(60.0))
+                        .px(px(10.0))
+                        .py(px(8.0))
+                        .gap(px(10.0))
+                        .rounded(px(radius::LG))
+                        .border(dsh_ui_prelude::components::hairline())
+                        .border_color(p.alias_border_l1)
+                        .bg(p.alias_card_fill)
+                        .text_color(p.alias_label_primary)
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(p.alias_card_fill_hover))
+                        .focus(move |style| style.border_color(p.alias_state_business_primary))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .justify_center()
+                                .size(px(40.0))
+                                .rounded(px(10.0))
+                                .border(dsh_ui_prelude::components::hairline())
+                                .border_color(p.alias_border_l1)
+                                .bg(p.alias_card_tile_fill)
+                                .child(
+                                    FileTypeIcon::kind(FileTypeKind::Markdown).size(20.0).render(cx),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .min_w_0()
+                                .gap(px(2.0))
+                                .child(
+                                    truncated(plan.title.clone())
+                                        .text_size(px(13.0))
+                                        .line_height(px(20.0))
+                                        .font_weight(FontWeight::MEDIUM),
+                                )
+                                .child(
+                                    truncated(cx.t("plan", "preview.document"))
+                                        .text_size(px(10.0))
+                                        .line_height(px(16.0))
+                                        .text_color(tertiary),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .h(px(28.0))
+                                .px(px(8.0))
+                                .py(px(4.0))
+                                .rounded(px(radius::SM))
+                                .border(dsh_ui_prelude::components::hairline())
+                                .border_color(p.alias_border_l3)
+                                .bg(p.alias_button_floating_fill)
+                                .text_size(px(12.0))
+                                .line_height(px(18.0))
+                                .child(cx.t("plan", "preview.action")),
+                        )
+                        .on_click(move |_, window, cx| {
+                            let _ = hero.update(cx, |hero, cx| {
+                                hero.open_plan_tab(plan.markdown.clone(), window, cx);
+                            });
+                        })
+                }))
+                .into_any_element(),
+        ),
         ChatLine::Presented {
             key,
             files,

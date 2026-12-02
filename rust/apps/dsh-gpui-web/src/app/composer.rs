@@ -197,6 +197,15 @@ impl Turn {
             "hoverFooters",
             count_of(|line| matches!(line, ChatLine::Actions { hover_only: true, .. })),
         );
+        crate::diagnostics::set_card_count(
+            "submittedPlans",
+            next.iter()
+                .map(|line| match line {
+                    ChatLine::Plans { plans } => plans.len(),
+                    _ => 0,
+                })
+                .sum(),
+        );
         let anchor = self.list.logical_scroll_top();
         if !next.iter().any(|line| matches!(line, ChatLine::Live { .. })) {
             crate::diagnostics::set_running_status_label("");
@@ -284,6 +293,12 @@ impl Hero {
             ));
         }
         props.facts.submission_pending = self.turn.busy();
+        props.facts.plan_active = self
+            .turn
+            .projections
+            .borrow()
+            .plan
+            .is_some_and(super::dock::PlanProjection::target);
         props.facts.running = self.turn.wait_for_end;
         let continuable = self.turn.session.is_some() && self.turn.activity.continuable();
         props.facts.retryable_failure = continuable;
@@ -298,7 +313,9 @@ impl Hero {
         };
         if self.turn.has_rows() {
             props.variant = InputBarVariant::Docked;
-            props.facts.owner_placeholder = Some(cx.t(ns::CONVERSATION, "placeholder.default"));
+            if !needs_workspace {
+                props.facts.owner_placeholder = None;
+            }
         }
         props.facts.command_menu_open = self.trigger.open();
         props.facts.enter_claimed = self.trigger.open();
