@@ -3267,7 +3267,6 @@ pub(super) fn model_chip(
         .flex()
         .items_center()
         .gap(px(4.0))
-        .mr(px(12.0))
         .h(px(28.0))
         .pl(px(8.0))
         .pr(px(4.0))
@@ -3294,13 +3293,19 @@ pub(super) fn model_chip(
             )
         })
         .child(
-            icon(if open {
-                "chevron-up-outline"
-            } else {
-                "chevron-down-outline"
-            })
-            .size(14.0)
-            .color(p.alias_label_caption),
+            gpui::svg()
+                .path(dsh_ui_prelude::icons::icon_asset_path(
+                    "chevron-down-outline",
+                    dsh_ui_prelude::IconWeight::Regular,
+                ))
+                .flex_none()
+                .size(px(14.0))
+                .text_color(p.alias_label_caption)
+                .when(open, |chevron| {
+                    chevron.with_transformation(gpui::Transformation::rotate(gpui::radians(
+                        std::f32::consts::PI,
+                    )))
+                }),
         );
     if let Some(pane) = pane.filter(|_| !groups.is_empty()) {
         let mut menu = div()
