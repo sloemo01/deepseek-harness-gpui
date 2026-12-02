@@ -1,6 +1,6 @@
 //! Composer submission and transcript presentation over the Host Session API.
 
-use dsh_client_ui_conversation::units::u119c::InputBarVariant;
+use dsh_client_ui_conversation::units::{u117c::workspace_title_of, u119c::InputBarVariant};
 use dsh_client_ui_core::conversation::browser::{SessionFollowFrame, TranscriptProjection};
 use dsh_ui_prelude::{ActiveTheme, Localize, locale::ns, metrics::composer as cm};
 use gpui::{
@@ -164,6 +164,12 @@ impl Turn {
         crate::diagnostics::set_card_count(
             "turnErrorRows",
             count_of(|l| matches!(l, chat::ChatLine::TurnError { .. })),
+        );
+        crate::diagnostics::set_card_count(
+            "expandedInjectedContextGroups",
+            count_of(
+                |line| matches!(line, ChatLine::Summary { kinds, expanded: true, .. } if kinds == &[super::activity::StepKind::Context]),
+            ),
         );
         crate::diagnostics::set_card_count(
             "stoppedTurnRows",
@@ -940,18 +946,20 @@ impl Hero {
         .detach();
     }
 
-    pub(super) fn session_title(&self, cx: &App) -> SharedString {
-        self.turn
-            .session
-            .as_deref()
-            .and_then(|id| self.sessions.title_of(id))
+    fn session_title(&self) -> SharedString {
+        let Some(id) = self.turn.session.as_deref() else {
+            return SharedString::default();
+        };
+        self.sessions
+            .title_of(id)
             .or_else(|| {
-                self.turn.lines.borrow().iter().find_map(|line| match line {
-                    ChatLine::User { text, .. } => Some(text.clone()),
-                    _ => None,
-                })
+                self.sessions
+                    .cwd_of(id)
+                    .map(|cwd| workspace_title_of(&cwd))
+                    .filter(|title| !title.is_empty())
+                    .map(Into::into)
             })
-            .unwrap_or_else(|| cx.t(ns::WORKSPACE, "actions.newSession"))
+            .unwrap_or_else(|| id.to_owned().into())
     }
 
     fn preset_label(&self, _cx: &App) -> SharedString {
@@ -1065,7 +1073,7 @@ impl Hero {
         let font_size = self.turn.prefs.font_size;
         let session = self.turn.session.clone();
         let hero = cx.weak_entity();
-        let title = self.session_title(cx);
+        let title = self.session_title();
         let preset = self.preset_label(cx);
         div()
             .size_full()
