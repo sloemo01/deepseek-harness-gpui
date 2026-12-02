@@ -609,11 +609,24 @@ impl Hero {
             if !matches!(row.state, Upload::Queued) {
                 continue;
             }
-            row.state = Upload::Uploading;
+            row.state = Upload::Uploading(None);
             let Attachment { id, file, .. } = row.clone();
             let session = session.clone();
             cx.spawn_in(window, async move |owner, cx| {
-                let result = attachments::upload(&session, &file).await;
+                let progress_owner = owner.clone();
+                let mut progress_cx = cx.clone();
+                let result = attachments::upload(&session, &file, move |progress| {
+                    let _ = progress_owner.update_in(&mut progress_cx, |hero, window, cx| {
+                        if let Some(row) = hero.turn.attachments.iter_mut().find(|row| row.id == id)
+                            && let Upload::Uploading(previous) = &mut row.state
+                            && *previous != Some(progress)
+                        {
+                            *previous = Some(progress);
+                            hero.sync_composer(window, cx);
+                        }
+                    });
+                })
+                .await;
                 let _ = owner.update_in(cx, |hero, window, cx| {
                     let Some(row) = hero.turn.attachments.iter_mut().find(|row| row.id == id)
                     else {
