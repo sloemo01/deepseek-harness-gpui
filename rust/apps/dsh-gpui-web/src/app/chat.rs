@@ -770,7 +770,7 @@ pub(super) fn derive_lines(
                 .turn
                 .and_then(|turn| activity.usage(turn))
                 .filter(|_| !prefs.compact_usage);
-            let total = usage.map_or(0, |usage| usage.total);
+            let total = usage.map_or(0, |usage| usage.total_tokens);
             crate::diagnostics::set_turn_usage_tokens(total);
             lines.push(ChatLine::Actions {
                 key: format!("{}:actions", closing.key),
@@ -4004,32 +4004,38 @@ fn exact_count(value: u64, cx: &App) -> String {
 /// Turn-usage details dialog (`TurnUsagePanel` over `stat-dialog.module.css`).
 fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App) -> AnyElement {
     let mut rows: Vec<(SharedString, String)> = Vec::new();
-    if let Some(routes) = usage.routes() {
+    if let Some(routes) = &usage.routes {
+        let routes = routes
+            .iter()
+            .map(|route| format!("{}/{}", route.provider, route.model))
+            .collect::<Vec<_>>()
+            .join(", ");
         rows.push((cx.t("chat", "message.turnUsage.model"), routes));
     }
-    if let Some(read) = usage.cache_read
-        && let Some(percent) = format_cache_hit_percent(read, usage.total - usage.output, 1)
+    if let Some(read) = usage.cache_read_tokens
+        && let Some(percent) =
+            format_cache_hit_percent(read, usage.total_tokens - usage.output_tokens, 1)
     {
         rows.push((cx.t("chat", "message.turnUsage.cacheHit"), format!("{percent}%")));
     }
     rows.push((
         cx.t("chat", "message.turnUsage.input"),
-        exact_count(usage.uncached_input, cx),
+        exact_count(usage.uncached_input_tokens, cx),
     ));
-    if let Some(read) = usage.cache_read {
+    if let Some(read) = usage.cache_read_tokens {
         rows.push((
             cx.t("chat", "message.turnUsage.cacheRead"),
             exact_count(read, cx),
         ));
     }
-    if let Some(write) = usage.cache_write {
+    if let Some(write) = usage.cache_write_tokens {
         rows.push((
             cx.t("chat", "message.turnUsage.cacheWrite"),
             exact_count(write, cx),
         ));
     }
-    let mut output = exact_count(usage.output, cx);
-    if let Some(reasoning) = usage.reasoning {
+    let mut output = exact_count(usage.output_tokens, cx);
+    if let Some(reasoning) = usage.reasoning_tokens {
         output.push_str("  ");
         output.push_str(&cx.t_with(
             "chat",
@@ -4041,7 +4047,7 @@ fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App)
     stat_dialog(
         Some("database-outline"),
         cx.t("chat", "message.turnUsage.title"),
-        exact_count(usage.total, cx),
+        exact_count(usage.total_tokens, cx),
         rows,
         cx,
     )

@@ -8,6 +8,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use dsh_client_ui_core::conversation::{ConversationAssembler, ConversationNode, Event};
+pub(super) use dsh_client_ui_core::chat::model::TurnTokenUsage as TurnUsage;
+use dsh_client_ui_core::chat::turn_usage::{derive_turn_token_usage, last_stream_usage};
 use gpui::SharedString;
 use serde_json::Value;
 
@@ -477,68 +479,68 @@ impl Trigger {
     }
 }
 
-/// Exact token accounting summed over a turn's model attempts
-/// (`deriveTurnTokenUsage`): optional buckets survive only when every
-/// attempt reported them.
-#[derive(Clone, Default, PartialEq, Debug)]
-pub(super) struct TurnUsage {
-    attempts: u64,
-    pub(super) uncached_input: u64,
-    pub(super) output: u64,
-    pub(super) total: u64,
-    pub(super) cache_read: Option<u64>,
-    pub(super) cache_write: Option<u64>,
-    pub(super) reasoning: Option<u64>,
-    pub(super) routes: Vec<String>,
-    /// Some attempt had no provider/model attribution.
-    unrouted: bool,
-}
-
-impl TurnUsage {
-    fn add(&mut self, usage: Option<&Value>, source: Option<&Value>) {
-        let Some(usage) = usage.filter(|usage| usage.is_object()) else {
-            return;
-        };
-        let count = |key: &str| usage.get(key).and_then(Value::as_u64);
-        let (Some(input), Some(output)) = (count("inputTokens"), count("outputTokens")) else {
-            return;
-        };
-        let (read, write, reasoning) = (
-            count("cacheReadTokens"),
-            count("cacheWriteTokens"),
-            count("reasoningTokens"),
-        );
-        let first = self.attempts == 0;
-        let merge = |slot: &mut Option<u64>, value: Option<u64>| {
-            *slot = match (first, *slot, value) {
-                (true, _, value) => value,
-                (false, Some(sum), Some(value)) => Some(sum + value),
-                _ => None,
-            };
-        };
-        merge(&mut self.cache_read, read);
-        merge(&mut self.cache_write, write);
-        merge(&mut self.reasoning, reasoning);
-        self.total += count("totalTokens")
-            .unwrap_or(input + output + read.unwrap_or(0) + write.unwrap_or(0));
-        self.uncached_input += input;
-        self.output += output;
-        self.attempts += 1;
-        let route = source.and_then(|source| {
-            let provider = source.get("provider").and_then(Value::as_str)?;
-            let model = source.get("model").and_then(Value::as_str)?;
-            (!provider.is_empty() && !model.is_empty()).then(|| format!("{provider}/{model}"))
-        });
-        match route {
-            Some(route) if !self.routes.contains(&route) => self.routes.push(route),
-            Some(_) => {}
-            None => self.unrouted = true,
+fn usage_event(kind: &str, data: &Value) -> Option<(&'static str, Value)> {
+    let kind = match kind {
+        "turn/start" => "turn/start",
+        "turn/end" => "turn/end",
+        "step/start" => "step/start",
+        "step/end" => "step/end",
+        "assistant/attempt" => "assistant/attempt",
+        "assistant/message" => "assistant/message",
+        "llm/retry" => "llm/retry",
+        "llm/retry-started" => "llm/retry-started",
+        _ => return None,
+    };
+    let mut facts = serde_json::json!({ "turn": data["turn"], "step": data["step"] });
+    if matches!(kind, "assistant/attempt" | "assistant/message") {
+        if let Some(usage) = last_stream_usage(&data["stream"]) {
+            facts["stream"] = serde_json::json!([{
+                "type": "chunk", "chunk": { "type": "usage", "usage": usage }
+            }]);
+        }
+        if kind == "assistant/message" {
+            facts["usage"] = data["usage"].clone();
+            facts["message"] = serde_json::json!({ "source": data["message"]["source"] });
         }
     }
+    Some((kind, facts))
+}
 
-    /// Routes, present only when every attempt carried attribution.
-    pub(super) fn routes(&self) -> Option<String> {
-        (!self.unrouted && !self.routes.is_empty()).then(|| self.routes.join(", "))
+#[test]
+fn usage_requires_a_complete_sample_for_every_retry_attempt() {
+    for first_total in [None, Some(7)] {
+        let mut activity = Activity::default();
+        let turn = serde_json::json!({ "turn": 1 });
+        let step = serde_json::json!({ "turn": 1, "step": 1 });
+        let apply = |activity: &mut Activity, kind, data| {
+            activity.apply(&serde_json::json!({ "type": kind, "data": data }));
+        };
+        apply(&mut activity, "turn/start", turn.clone());
+        apply(&mut activity, "step/start", step.clone());
+        let mut attempt = step.clone();
+        if let Some(total) = first_total {
+            attempt["stream"] = serde_json::json!([{
+                "type": "chunk",
+                "chunk": { "type": "usage", "usage": {
+                    "inputTokens": 5, "outputTokens": 2, "totalTokens": total
+                }}
+            }]);
+        }
+        apply(&mut activity, "assistant/attempt", attempt);
+        apply(&mut activity, "llm/retry", step.clone());
+        apply(&mut activity, "llm/retry-started", step.clone());
+        let mut message = step.clone();
+        message["usage"] = serde_json::json!({
+            "inputTokens": 3, "outputTokens": 10, "totalTokens": 13
+        });
+        apply(&mut activity, "assistant/message", message);
+        apply(&mut activity, "step/end", step);
+        assert!(activity.usage(1).is_none());
+        apply(&mut activity, "turn/end", turn);
+        assert_eq!(
+            activity.usage(1).map(|usage| usage.total_tokens),
+            first_total.map(|total| total + 13),
+        );
     }
 }
 
@@ -595,6 +597,7 @@ pub(super) struct Activity {
     /// Turns that carry a human message.
     humans: std::collections::HashSet<u64>,
     usage: HashMap<u64, TurnUsage>,
+    usage_events: Vec<(&'static str, Value)>,
     presented: HashMap<u64, Vec<PresentedFile>>,
     plans: HashMap<u64, Vec<SubmittedPlan>>,
     plan_turn_durations: HashMap<u64, u64>,
@@ -715,6 +718,12 @@ impl Activity {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let data = event.get("data").unwrap_or(&Value::Null);
+        if kind == "turn/start" {
+            self.usage_events.clear();
+        }
+        if let Some(record) = usage_event(kind, data) {
+            self.usage_events.push(record);
+        }
         if let Some(turn) = self.current
             && let Some(plan) = SubmittedPlan::from_event(kind, data)
             && !self
@@ -781,8 +790,14 @@ impl Activity {
             }
             "turn/end" => {
                 let turn = data.get("turn").and_then(Value::as_u64).or(self.current);
+                let usage =
+                    derive_turn_token_usage(self.usage_events.iter().map(|(kind, data)| (*kind, data)));
+                self.usage_events.clear();
                 let reason = data.pointer("/reason/kind").and_then(Value::as_str);
                 if let Some(turn) = turn {
+                    if let Some(usage) = usage {
+                        self.usage.insert(turn, usage);
+                    }
                     if self.plans.contains_key(&turn) {
                         let duration = event["time"]
                             .as_i64()
@@ -1061,12 +1076,6 @@ impl Activity {
                 }
             }
             "assistant/message" => {
-                if let Some(turn) = data.get("turn").and_then(Value::as_u64) {
-                    self.usage.entry(turn).or_default().add(
-                        data.get("usage"),
-                        data.pointer("/message/source"),
-                    );
-                }
                 let Some(blocks) = data.pointer("/message/content").and_then(Value::as_array)
                 else {
                     return;
@@ -1329,7 +1338,7 @@ impl Activity {
     }
 
     pub(super) fn usage(&self, turn: u64) -> Option<&TurnUsage> {
-        self.usage.get(&turn).filter(|usage| usage.attempts > 0)
+        self.usage.get(&turn)
     }
 
     /// Every declared file across the retained turns.
