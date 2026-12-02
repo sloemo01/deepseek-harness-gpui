@@ -1788,7 +1788,11 @@ const configEvalAnchor = __DSH_CONFIG_EVAL_ANCHOR_JSON__;
 const writeRaw = process.stdout.write.bind(process.stdout);
 const writeErr = (...args) => {
   try {
-    process.stderr.write(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ') + '\n');
+    process.stderr.write(args.map((a) => {
+      if (typeof a === 'string') return a;
+      if (!(a instanceof Error)) return JSON.stringify(a);
+      return [a, ...(a.errors ?? [])].map((error) => error?.stack ?? String(error)).join('\n');
+    }).join(' ') + '\n');
   } catch {
     // ignore stderr failures
   }
@@ -2784,6 +2788,9 @@ function mirrorAgent(id) {
         }
         return this.events.findLast((event) => event?.type === 'request/context')?.data;
       },
+      requestHeader() {
+        return this.events.findLast((event) => event?.type === 'request/header')?.data?.header ?? null;
+      },
       append(kind, data) {
         const invocation = invocationContext.getStore();
         if (invocation?.agentId !== id || !invocation.appendSessionEvent) {
@@ -2806,13 +2813,10 @@ function mirrorAgent(id) {
     },
   };
   Object.defineProperty(agent, 'inbox', { get() {
-    const invocation = invocationContext.getStore();
-    if (!invocation || invocation.agentId !== id) {
-      throw new Error('agent inbox is only available during its mirrored pre-step');
-    }
-    // Pre-steps edit the next-step queue; tool calls of the same agent read
+    // Pre-steps edit the next-step queue. Tool calls and event listeners read
     // the pending queues the native host pushes on every inbox change.
-    return invocation.inbox ?? inboxMirrorOf(id);
+    const invocation = invocationContext.getStore();
+    return (invocation?.agentId === id ? invocation.inbox : undefined) ?? inboxMirrorOf(id);
   } });
   agent.ctx = {
     fiber: { uid: id, assertActive: assertBridgeFiberActive },
@@ -3091,6 +3095,11 @@ function makeAgentsProjection() {
   };
 }
 
+// The native host answers a delivery with a receipt; the service returns the id.
+function messageIdOf(receipt) {
+  return typeof receipt === 'string' ? receipt : receipt?.messageId;
+}
+
 function makeSubagentsProjection() {
   const manager = {
     resident: residentMirror,
@@ -3101,7 +3110,7 @@ function makeSubagentsProjection() {
         content,
         source: options?.source,
         delivery: options?.delivery,
-      });
+      }).then(messageIdOf);
     },
     dispose(activation) {
       const childId = typeof activation === 'string'
@@ -3164,7 +3173,7 @@ function makeSubagentsProjection() {
         targetId: agentIdOf(targetId),
         content,
         options,
-      });
+      }).then(messageIdOf);
     },
     interrupt(targetSessionId, authority) {
       void hostServiceCall('subagents/interrupt', {
@@ -8687,7 +8696,8 @@ try {
   }
   const inserted = [];
   const stopInserted = registerEventListener('agent/inbox/inserted', ({ agent, message }) => {
-    inserted.push([agent.id, message.id]);
+    // `wait_agent` reads the queue here, outside any tool call of its own.
+    inserted.push([agent.id, message.id, agent.inbox.nextStep.length]);
   });
   toolCallbacks.set('inbox-test', {
     execute(_args, exec) {
@@ -8700,9 +8710,10 @@ try {
   const inboxRead = await handleInvoke({ ...invocation, callbackId: 'inbox-test' });
   await new Promise((resolve) => setTimeout(resolve, 0));
   stopInserted();
-  if (!sameJson(inboxRead.value, ['m1']) || !sameJson(inserted, [[live.id, 'm1']])) {
+  if (!sameJson(inboxRead.value, ['m1']) || !sameJson(inserted, [[live.id, 'm1', 1]])) {
     throw new Error('tool calls must read the pushed inbox and receive agent/inbox/inserted');
   }
+  if (messageIdOf({ messageId: 'm1' }) !== 'm1') throw new Error('a delivery must return its message id');
   const settled = [];
   const stopResult = registerEventListener('tools/result', (exec, result) => { settled.push([exec, result.isError]); });
   toolCallbacks.set('tool-result-test', { execute: () => 'ok' });
