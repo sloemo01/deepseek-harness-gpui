@@ -124,9 +124,9 @@ Keyframes:
 }
 ```
 
-## [ ] `file-card-progress` — `packages/client/ui-attachment/src/FileCard.module.css:166`
+## [x] `file-card-progress` — `packages/client/ui-attachment/src/FileCard.module.css:166`
 
-The indeterminate bar is rendered in the held-upload frames above, including under reduced motion. The GPUI Web fetch carrier does not yet expose byte progress, so the oracle's transition to a determinate bar remains unported.
+A 35%-width bar sweeps from −70% to 220% of its own width in 1200 ms, alternates indefinitely with CSS `ease-in-out`, and has no delay or reduced-motion override. A computable upload total switches to a stationary bar whose width is the transferred fraction. Paired indeterminate frames: `phase8-fresh-3GLkJO/{light,dark}/file-upload-{a,b}-paired.png`; reduced motion: `phase8-fresh-0VCNDB/dark/file-upload-{a,b}-paired.png`. The GPUI determinate samples at 25% and 75% are in `phase8-fresh-7HXCnD/light/file-determinate-{25,75}-gpui.png`.
 
 Used by:
 ```css

@@ -1,4 +1,8 @@
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Duration,
+};
 
 use dsh_ui_prelude::{ActiveTheme, Localize, icons::icon, locale::ns};
 use futures::channel::oneshot;
@@ -8,8 +12,7 @@ use gpui::{
 };
 use serde::Deserialize;
 use wasm_bindgen::{JsCast, closure::Closure};
-use wasm_bindgen_futures::JsFuture;
-use web_sys::{File, HtmlInputElement, Request, RequestInit, Response};
+use web_sys::{File, HtmlInputElement, ProgressEvent, XmlHttpRequest};
 
 use super::Hero;
 
@@ -26,7 +29,7 @@ pub(super) struct Attachment {
 #[derive(Clone)]
 pub(super) enum Upload {
     Queued,
-    Uploading,
+    Uploading(Option<f32>),
     Ready(String),
     Failed,
 }
@@ -75,8 +78,12 @@ struct Receipt {
     receipt_id: String,
 }
 
-pub(super) async fn upload(session: &str, file: &File) -> Result<String, String> {
-    async fn request(session: &str, file: &File) -> Result<Response, wasm_bindgen::JsValue> {
+pub(super) async fn upload(
+    session: &str,
+    file: &File,
+    mut on_progress: impl FnMut(f32) + 'static,
+) -> Result<String, String> {
+    let body = async {
         let query = web_sys::UrlSearchParams::new()?;
         query.append("sessionId", session);
         let name = file.name();
@@ -90,34 +97,46 @@ pub(super) async fn upload(session: &str, file: &File) -> Result<String, String>
         ) {
             query.append("mediaType", &media_type);
         }
-        let options = RequestInit::new();
-        options.set_method("POST");
-        options.set_body(file.as_ref());
-        let request = Request::new_with_str_and_init(
+        let xhr = XmlHttpRequest::new()?;
+        xhr.open_with_async(
+            "POST",
             &format!("{UPLOAD_PATH}?{}", query.to_string()),
-            &options,
+            true,
         )?;
-        request
-            .headers()
-            .set("content-type", "application/octet-stream")?;
-        let window = web_sys::window().ok_or("browser window is unavailable")?;
-        JsFuture::from(window.fetch_with_request(&request))
-            .await?
-            .dyn_into()
+        xhr.set_request_header("content-type", "application/octet-stream")?;
+        let upload = xhr.upload()?;
+        let progress = Closure::<dyn FnMut(ProgressEvent)>::new(move |event: ProgressEvent| {
+            if event.length_computable() && event.total() > 0.0 {
+                on_progress((event.loaded() / event.total()).clamp(0.0, 1.0) as f32);
+            }
+        });
+        let (sender, receiver) = oneshot::channel();
+        let sender = RefCell::new(Some(sender));
+        let settled = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+            if let Some(sender) = sender.borrow_mut().take() {
+                let _ = sender.send(());
+            }
+        });
+        upload.set_onprogress(Some(progress.as_ref().unchecked_ref()));
+        xhr.set_onloadend(Some(settled.as_ref().unchecked_ref()));
+        let result = match xhr.send_with_opt_blob(Some(file)) {
+            Ok(()) => receiver.await.map_err(|_| "upload observer dropped".into()),
+            Err(error) => Err(error),
+        };
+        upload.set_onprogress(None);
+        xhr.set_onloadend(None);
+        result?;
+        let status = xhr.status()?;
+        if !(200..300).contains(&status) {
+            return Err(format!("HTTP {status}").into());
+        }
+        xhr.response_text()?
+            .ok_or_else(|| "upload response is not text".into())
     }
-
-    let response = request(session, file)
-        .await
-        .map_err(|error| format!("{error:?}"))?;
-    if !response.ok() {
-        return Err(format!("HTTP {}", response.status()));
-    }
-    let body = response.text().map_err(|error| format!("{error:?}"))?;
-    let body = JsFuture::from(body)
-        .await
-        .map_err(|error| format!("{error:?}"))?
-        .as_string()
-        .ok_or("upload response is not text")?;
+    .await
+    .map_err(|error: wasm_bindgen::JsValue| {
+        error.as_string().unwrap_or_else(|| format!("{error:?}"))
+    })?;
     let envelope: serde_json::Value =
         serde_json::from_str(&body).map_err(|error| error.to_string())?;
     if envelope["ok"].as_bool() != Some(true) {
@@ -167,7 +186,12 @@ fn upload_spinner(id: uuid::Uuid, color: Hsla) -> AnyElement {
     .into_any_element()
 }
 
-fn upload_progress(id: uuid::Uuid, fill: Hsla, track: Hsla) -> impl IntoElement {
+fn upload_progress(
+    id: uuid::Uuid,
+    progress: Option<f32>,
+    fill: Hsla,
+    track: Hsla,
+) -> impl IntoElement {
     const BAR_WIDTH: f32 = (240.0 - 2.0 * 12.0) * 0.35;
     div()
         .absolute()
@@ -178,7 +202,14 @@ fn upload_progress(id: uuid::Uuid, fill: Hsla, track: Hsla) -> impl IntoElement 
         .rounded(px(1.0))
         .bg(track)
         .overflow_hidden()
-        .child(
+        .child(if let Some(progress) = progress {
+            div()
+                .w(gpui::relative(progress))
+                .h_full()
+                .rounded(px(1.0))
+                .bg(fill)
+                .into_any_element()
+        } else {
             div()
                 .relative()
                 .w(px(BAR_WIDTH))
@@ -189,8 +220,9 @@ fn upload_progress(id: uuid::Uuid, fill: Hsla, track: Hsla) -> impl IntoElement 
                     gpui::SharedString::from(format!("file-card-progress-{id}")),
                     Animation::new(Duration::from_millis(2400)).repeat(),
                     |bar, t| bar.left(px(BAR_WIDTH * progress_offset(t))),
-                ),
-        )
+                )
+                .into_any_element()
+        })
 }
 
 fn progress_offset(t: f32) -> f32 {
@@ -236,7 +268,11 @@ pub(super) fn render(
                         })
                         .child(icon(glyph).size(14.0))
                 };
-                if matches!(row.state, Upload::Queued | Upload::Uploading) {
+                if let Upload::Queued | Upload::Uploading(_) = row.state {
+                    let progress = match row.state {
+                        Upload::Uploading(progress) => progress,
+                        _ => None,
+                    };
                     return div()
                         .relative()
                         .flex()
@@ -286,6 +322,7 @@ pub(super) fn render(
                         )
                         .child(upload_progress(
                             id,
+                            progress,
                             p.alias_brand_primary.into(),
                             p.specific_file_upload_track.into(),
                         ));
