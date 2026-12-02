@@ -138,23 +138,50 @@ try {
     }
   }
   console.log(`Created ${turns} turns`);
+  const opened = await call("session/events", { address, maxMessages: 48 });
+  console.log(`window: ${opened.records.length} records from seq ${opened.records[0]?.event.seq}, hasMore ${opened.hasMore}`);
+  const older = await call("session/events", { address, beforeSeq: opened.records[0]?.event.seq, maxMessages: 500, turnWindow: { minMessages: 200, minTurns: 2 } });
+  console.log(`older: ${older.records.length} records from seq ${older.records[0]?.event.seq} to ${older.records.at(-1)?.event.seq}, hasMore ${older.hasMore}, keys ${Object.keys(older)}`);
+  const projections = await call("session/projections", { sessionId });
+  const outline = projections.values?.turnOutline;
+  console.log(`projection keys: ${JSON.stringify(Object.fromEntries(Object.entries(projections.values ?? {}).map(([k, v]) => [k, JSON.stringify(v)?.slice(0, 120)])))}`);
+  console.log(`turnOutline: ${Array.isArray(outline) ? outline.length : "?"} ${JSON.stringify(outline?.[0])}`);
 
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (["error", "warning"].includes(message.type())) console.warn(`[console] ${message.text().slice(0, 300)}`);
+  });
   const outDir = args.out ?? join(profile, "shots");
   await mkdir(outDir, { recursive: true });
   const shot = (name) => page.screenshot({ path: join(outDir, `${colorScheme}${reducedMotion ? "-reduced" : ""}-${name}.png`) });
   const rail = () => page.evaluate(() => JSON.parse(window.dshGpui.turnRail()));
-  const waitFor = (predicate, arg) => page.waitForFunction(predicate, arg, { timeout: 30_000 });
+  const waitFor = async (predicate, arg) => {
+    try {
+      await page.waitForFunction(predicate, arg, { timeout: 30_000 });
+    } catch (error) {
+      const state = await page.evaluate(() => window.dshGpui?.turnRail()).catch(() => null);
+      const { marks, ...rest } = JSON.parse(state ?? "{}");
+      console.error(`waitFor failed: ${predicate.toString().slice(0, 160)} arg=${arg}`);
+      console.error(`rail: ${JSON.stringify(rest)} loaded=${marks?.filter((mark) => mark.loaded).map((mark) => mark.turn).slice(0, 8)}`);
+      throw error;
+    }
+  };
   await page.goto(url.href);
   await waitFor(() => window.dshGpui && JSON.parse(window.dshGpui.report()).sessionRows > 0);
   await shot("sidebar");
   await page.mouse.click(Number(args["row-x"] ?? 140), Number(args["row-y"] ?? 354));
-  await waitFor(() => (JSON.parse(window.dshGpui.turnRail())?.marks?.length ?? 0) > 1);
+  await waitFor(() => JSON.parse(window.dshGpui.turnRail())?.outline > 1);
+  await shot("opened");
+  console.log(`opened: ${JSON.stringify((({ marks, ...rest }) => rest)(await rail()))}`);
+  // Scroll the transcript to its floor, where the latest Turn is active.
+  await page.mouse.move(900, 400);
+  for (let i = 0; i < 80; i += 1) await page.mouse.wheel(0, 2000);
+  await waitFor((turn) => JSON.parse(window.dshGpui.turnRail()).active === turn, turns);
   let state = await rail();
   const unloaded = state.marks.filter((mark) => !mark.loaded);
-  console.log(`Rail: ${state.marks.length} marks, ${unloaded.length} unloaded, active ${state.active}`);
+  console.log(`Rail: ${state.marks.length} marks, ${unloaded.length} unloaded, active ${state.active}, outline ${state.outline}, refreshes ${JSON.stringify(state.refreshes)}, turns ${state.marks[0]?.turn}..${state.marks.at(-1)?.turn}`);
   assert.equal(state.marks.length, turns, "the outline names every turn");
   assert.ok(unloaded.length > 0, "the opening window leaves older turns unloaded");
   assert.equal(state.active, turns, "the latest turn is active at the floor");
@@ -178,9 +205,12 @@ try {
   await waitFor(() => JSON.parse(window.dshGpui.turnRail()).preview === null);
 
   // Bring the oldest marks into the rail, then jump to an unloaded Turn.
+  const scrollY = () => page.evaluate(() => JSON.parse(window.dshGpui.report()).transcriptScrollY);
+  const beforeWheel = await scrollY();
   await page.mouse.move(markX, state.frame[1] + state.frame[3] / 2);
   for (let i = 0; i < 20; i += 1) await page.mouse.wheel(0, -200);
   await page.waitForTimeout(100);
+  assert.equal(await scrollY(), beforeWheel, "wheel over the rail leaves the transcript in place");
   state = await rail();
   const target = state.marks.filter((mark) => !mark.loaded && visible(mark)).at(0);
   assert.ok(target, "an unloaded mark scrolls into view");
@@ -211,6 +241,6 @@ try {
   console.log(`Screenshots: ${outDir}`);
 } finally {
   await browser?.close();
-  await Promise.all(processes.map(({ child }) => stop(child)));
+  await Promise.all(processes.map(stop));
   if (!args.out) await rm(profile, { recursive: true, force: true });
 }

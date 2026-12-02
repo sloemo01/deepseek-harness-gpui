@@ -6043,8 +6043,17 @@ impl BrowserBackend {
         let events = Arc::new(events);
         let projections =
             self.projection_baseline_for_session(session_id.as_str(), &header, Arc::clone(&events));
-        let records = events
-            .iter()
+        // Oracle `resolveHistoryRequest`: the opening snapshot is the newest
+        // history page under the request's message budget and turn window.
+        let (page_events, has_more) = paginate_session_history(
+            &events,
+            None,
+            request.max_messages.unwrap_or(DEFAULT_HISTORY_MAX_MESSAGES),
+            cursor,
+            request.turn_window.as_ref(),
+        );
+        let records = page_events
+            .into_iter()
             .map(
                 |event| dsh_api_session_controller::units::u003::wire::SessionEventEntry {
                     event: wire_event(event),
@@ -6061,7 +6070,7 @@ impl BrowserBackend {
             header: wire_header(&header),
             cursor,
             records,
-            has_more: false,
+            has_more,
             projections,
             assistant_stream,
         };

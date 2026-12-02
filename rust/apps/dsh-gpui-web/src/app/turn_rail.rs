@@ -37,6 +37,33 @@ fn event_seq(event: &Value) -> Option<u64> {
     event.get("seq").and_then(Value::as_u64)
 }
 
+/// One older `session/events` page before `before`, oldest first, with the
+/// Host's `hasMore`. `min_messages` is the oracle turn-window floor: 50 for
+/// ordinary paging, 200 per jump page.
+async fn fetch_page(
+    session: &str,
+    before: u64,
+    min_messages: usize,
+) -> Result<(Vec<Value>, bool), String> {
+    let page = super::super::transport::unary::<HistoryPage>(
+        "session/events",
+        serde_json::json!({"request": {
+            "address": {"kind": "session", "sessionId": session},
+            "beforeSeq": before,
+            "maxMessages": 500,
+            "turnWindow": {"minMessages": min_messages, "minTurns": 2},
+        }}),
+    )
+    .await?;
+    let events = page
+        .records
+        .into_iter()
+        .map(|record| record.get("event").cloned().unwrap_or(record))
+        .filter(|event| event_seq(event).is_some_and(|seq| seq < before))
+        .collect();
+    Ok((events, page.has_more))
+}
+
 /// Fixed pitch between neighbouring marks.
 const TURN_SPACING: f32 = 10.0;
 /// Rail padding above the first mark and below the last one, per end.
@@ -256,6 +283,11 @@ pub(super) struct TurnRail {
     marks: HashMap<u32, MarkMotion>,
     /// Turn whose jump is still paging history in; its tick pulses.
     pub(super) busy: Option<u32>,
+    /// An older history page is in flight.
+    loading_older: bool,
+    /// The reader wheeled the transcript since the session opened; only then
+    /// does nearing the top page older history.
+    pub(super) reader_scrolled: bool,
 }
 
 impl TurnRail {
@@ -483,16 +515,7 @@ impl Hero {
             let mut before = first_seq;
             let mut more = has_more;
             while more && before.is_some_and(|before| before > seq) {
-                let result = super::super::transport::unary::<HistoryPage>(
-                    "session/events",
-                    serde_json::json!({"request": {
-                        "address": {"kind": "session", "sessionId": session},
-                        "beforeSeq": before,
-                        "maxMessages": 500,
-                        "turnWindow": {"minMessages": 200, "minTurns": 2},
-                    }}),
-                )
-                .await;
+                let result = fetch_page(&session, before.unwrap_or_default(), 200).await;
                 let stale = owner
                     .read_with(cx, |hero, _| {
                         hero.turn.jump_generation != generation
@@ -502,19 +525,10 @@ impl Hero {
                 if stale {
                     return;
                 }
-                let Ok(page) = result else {
+                let Ok((events, has_more)) = result else {
                     break;
                 };
-                let events: Vec<Value> = page
-                    .records
-                    .into_iter()
-                    .map(|record| record.get("event").cloned().unwrap_or(record))
-                    .filter(|event| {
-                        event_seq(event)
-                            .is_some_and(|event| before.is_none_or(|before| event < before))
-                    })
-                    .collect();
-                more = page.has_more;
+                more = has_more;
                 // An empty page that still claims more history ends the
                 // loop instead of spinning it.
                 let Some(first) = events.first().and_then(event_seq) else {
@@ -548,6 +562,62 @@ impl Hero {
                     hero.land_on_line(line);
                 }
                 hero.sync_composer(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Load one older page when the reader nears the top of the loaded
+    /// window (oracle `loadOlder` with its 50-message, two-Turn window),
+    /// keeping the rows under the reader in place.
+    pub(super) fn load_older_near_top(&mut self, window: &Window, cx: &mut gpui::Context<Self>) {
+        if !self.turn.has_more
+            || !self.turn.rail.reader_scrolled
+            || self.turn.rail.loading_older || self.turn.rail.busy.is_some() {
+            return;
+        }
+        let list = &self.turn.list;
+        let height = f32::from(list.viewport_bounds().size.height);
+        let offset = -f32::from(list.scroll_px_offset_for_scrollbar().y);
+        let max = f32::from(list.max_offset_for_scrollbar().height);
+        // Near the floor the reader follows the tail; it never pages.
+        if height <= 0.0 || offset > height || (max - offset).abs() <= 25.0 {
+            return;
+        }
+        let (Some(session), Some(before)) = (self.turn.session.clone(), self.window_first_seq())
+        else {
+            return;
+        };
+        self.turn.rail.loading_older = true;
+        let follow = self.turn.follow_generation;
+        let jump = self.turn.jump_generation;
+        cx.spawn_in(window, async move |owner, cx| {
+            let result = fetch_page(&session, before, 50).await;
+            let _ = owner.update_in(cx, |hero, _, cx| {
+                if hero.turn.follow_generation != follow {
+                    return;
+                }
+                hero.turn.rail.loading_older = false;
+                // A jump started meanwhile owns the next prepend.
+                if hero.turn.jump_generation != jump {
+                    return;
+                }
+                let Ok((events, has_more)) = result else {
+                    return;
+                };
+                let anchor = hero.turn.list.logical_scroll_top();
+                let before_lines = hero.turn.lines.borrow().len();
+                if events.is_empty() {
+                    hero.turn.has_more = false;
+                } else {
+                    hero.prepend_history(events, has_more);
+                }
+                let added = hero.turn.lines.borrow().len().saturating_sub(before_lines);
+                hero.turn.list.scroll_to(gpui::ListOffset {
+                    item_ix: anchor.item_ix + added,
+                    offset_in_item: anchor.offset_in_item,
+                });
                 cx.notify();
             });
         })
@@ -606,6 +676,7 @@ impl Hero {
         window: &Window,
         cx: &mut gpui::Context<Self>,
     ) -> Option<AnyElement> {
+        self.load_older_near_top(window, cx);
         let band = f32::from(self.turn.list.viewport_bounds().size.height);
         if self.turn.rail.items.len() < 2 || !fits(area_width) || band <= 0.0 {
             crate::diagnostics::set_turn_rail(serde_json::json!({
@@ -736,6 +807,9 @@ impl Hero {
         crate::diagnostics::set_turn_rail(serde_json::json!({
             "frame": [origin_x + FRAME_LEFT, origin_y + frame_top, FRAME_WIDTH, height],
             "scrollTop": scroll_top,
+            "hasMore": self.turn.has_more,
+            "firstSeq": self.window_first_seq(),
+            "outline": self.turn.projections.borrow().turn_outline.as_ref().and_then(Value::as_array).map(Vec::len),
             "active": active,
             "preview": preview_turn,
             "busy": busy_turn,
@@ -756,6 +830,9 @@ impl Hero {
                 .left(px(FRAME_LEFT))
                 .w(px(FRAME_WIDTH))
                 .h(px(height))
+                // The frame owns pointer input over its box: wheel events
+                // scroll the rail, never the transcript beneath it.
+                .occlude()
                 .cursor_pointer()
                 .on_hover(move |hovered, _, cx| {
                     let hovered = *hovered;

@@ -909,6 +909,14 @@ impl Hero {
             self.refresh_sessions(window, cx);
         }
         if opened {
+            // A newly opened session starts at its floor, on the latest Turn.
+            if !self.turn.snapshot_ready {
+                self.turn.rail.reader_scrolled = false;
+                let count = self.turn.lines.borrow().len();
+                if count > 0 {
+                    self.turn.list.scroll_to_reveal_item(count - 1);
+                }
+            }
             self.turn.snapshot_ready = true;
             self.dispatch_permission(window, cx);
             let plus = std::mem::take(&mut self.turn.pending_plus_menu);
@@ -1156,6 +1164,7 @@ impl Hero {
                 this.turn.projections_pending = false;
                 match result {
                     Ok(projections) => {
+                        crate::diagnostics::note_projection_refresh(Ok(()));
                         *this.turn.projections.borrow_mut() = projections.values;
                         this.turn.sync_rail();
                         this.sync_goal_activation(window, cx);
@@ -1163,7 +1172,10 @@ impl Hero {
                         this.sync_composer(window, cx);
                         cx.notify();
                     }
-                    Err(error) => log::warn!("{error}"),
+                    Err(error) => {
+                        crate::diagnostics::note_projection_refresh(Err(&error));
+                        log::warn!("{error}");
+                    }
                 }
                 if std::mem::take(&mut this.turn.projections_dirty) {
                     this.refresh_projections(window, cx);
@@ -1452,6 +1464,9 @@ impl Hero {
                         .flex_1()
                         .min_h_0()
                         .pr(px(inset))
+                        .on_scroll_wheel(cx.listener(|hero, _, _, _| {
+                            hero.turn.rail.reader_scrolled = true;
+                        }))
                         .child(
                             list(self.turn.list.clone(), move |ix, _, cx| {
                                 let lines = lines.borrow();

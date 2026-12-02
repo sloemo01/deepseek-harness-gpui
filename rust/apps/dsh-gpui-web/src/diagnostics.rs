@@ -522,8 +522,21 @@ pub(crate) fn report() -> String {
     json
 }
 
+thread_local! {
+    static PROJECTION_REFRESHES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+pub(crate) fn note_projection_refresh(result: Result<(), &str>) {
+    PROJECTION_REFRESHES.with_borrow_mut(|log| log.push(match result {
+        Ok(()) => "ok".to_owned(),
+        Err(error) => error.chars().take(300).collect(),
+    }));
+}
+
 /// Publish the turn rail's state for `window.dshGpui.turnRail()`.
 pub(crate) fn set_turn_rail(state: serde_json::Value) {
+    let mut state = state;
+    state["refreshes"] = PROJECTION_REFRESHES.with_borrow(|log| serde_json::json!(log));
     TURN_RAIL.set(state.to_string());
 }
 
