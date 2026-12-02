@@ -27,6 +27,8 @@ use super::tool_call::{Link, View};
 
 /// `.body`: `min(400px, 50vh)`.
 const BODY_MAX: f32 = 400.0;
+/// Part of the remaining distance covered per frame while following.
+const GLIDE: f32 = 0.22;
 const FADE: f32 = 24.0;
 /// `PROCESS_TITLE_MINIMUM_MS`.
 const TITLE_HOLD_MS: f64 = 150.0;
@@ -65,8 +67,39 @@ impl Type {
 struct Scroller {
     handle: ScrollHandle,
     bar: Scrollbar,
-    /// Keep the newest row in view while the group runs.
+    /// Keep the newest row in view as the content grows.
     following: bool,
+    /// Position and floor of the last frame; any other position is the reader's.
+    seen: Option<(Pixels, Pixels)>,
+}
+
+impl Scroller {
+    /// `ScrollFollow.sample`: adopt the painted position, then glide toward
+    /// the floor. Returns whether another frame is due.
+    fn follow(&mut self) -> bool {
+        let floor = self.handle.max_offset().height;
+        let offset = self.handle.offset();
+        let top = -offset.y;
+        let left = floor - top;
+        match self.seen {
+            Some((seen, _)) if (seen - top).abs() <= px(0.5) => {}
+            // The reader aims at the floor on screen, which may have grown since.
+            Some((_, seen_floor)) => self.following = floor.min(seen_floor) - top <= px(1.0),
+            None => self.following = left <= px(1.0),
+        }
+        self.seen = Some((top, floor));
+        if !self.following || left <= px(0.5) {
+            return false;
+        }
+        let step = if left <= px(1.0) || super::motion::reduced() {
+            left
+        } else {
+            (left * GLIDE).max(px(1.0))
+        };
+        self.handle.set_offset(point(offset.x, -(top + step)));
+        self.seen = Some((top + step, floor));
+        true
+    }
 }
 
 thread_local! {
@@ -86,9 +119,12 @@ pub(super) fn reset() {
 /// Place a group the reader just opened: a running one at its newest row.
 pub(super) fn opened(key: &str, running: bool) {
     let scroller = Scroller {
-        following: running,
+        seen: (!running).then_some((px(0.0), px(0.0))),
         ..Scroller::default()
     };
+    if running {
+        scroller.handle.scroll_to_bottom();
+    }
     SCROLLERS.with_borrow_mut(|all| all.insert(key.to_owned(), scroller));
 }
 
@@ -505,7 +541,7 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
                 let background = Hsla::from(p.alias_bg_base);
                 div()
                     .relative()
-                    .flex_1()
+                    .flex_initial()
                     .flex()
                     .min_w_0()
                     .overflow_hidden()
@@ -563,12 +599,15 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
                 .into_any_element()
         })
     };
-    let row = div()
-        .group(group)
-        .flex()
-        .flex_col()
-        .child(header)
-        .children(body);
+    let row = div().group(group).flex().flex_col();
+    let row = match body {
+        // Think text is uncapped; its header stays reachable.
+        Some(body) if thinking => row.child(super::sticky::sticky(
+            header.bg(p.alias_bg_base).block_mouse_except_scroll(),
+            body,
+        )),
+        body => row.child(header).children(body),
+    };
     if *depth == 0 {
         return row.into_any_element();
     }
@@ -712,9 +751,6 @@ fn scroll_box(
     let theme = cx.theme();
     let scroller =
         SCROLLERS.with_borrow_mut(|all| all.entry(group.key.to_owned()).or_default().clone());
-    if scroller.following && group.live.is_some() {
-        scroller.handle.scroll_to_bottom();
-    }
     let handle = scroller.handle.clone();
     let key = group.key.to_owned();
     let cap = px(BODY_MAX).min(viewport_height / 2.0);
@@ -735,25 +771,8 @@ fn scroll_box(
         .overflow_hidden()
         .track_scroll(&handle)
         .on_scroll_wheel({
-            let handle = handle.clone();
-            move |event, window, cx| {
-                let delta = event.delta.pixel_delta(window.line_height()).y;
-                let max = handle.max_offset().height;
-                let offset = handle.offset();
-                let next = (offset.y + delta).clamp(-max, px(0.0));
-                if next == offset.y {
-                    // At the edge the wheel moves the transcript.
-                    return;
-                }
-                handle.set_offset(point(offset.x, next));
-                SCROLLERS.with_borrow_mut(|all| {
-                    if let Some(scroller) = all.get_mut(&key) {
-                        scroller.following = next <= -max + px(1.0);
-                    }
-                });
-                window.refresh();
-                cx.stop_propagation();
-            }
+            let (key, handle) = (key.clone(), handle.clone());
+            move |event, window, cx| super::wheel::scroll(&key, &handle, event, window, cx)
         })
         .child(content);
     let background = Hsla::from(theme.palette.alias_bg_base);
@@ -780,6 +799,11 @@ fn scroll_box(
             }
             if top < max - px(1.0) {
                 edge(bounds.bottom() - px(FADE), 0.0);
+            }
+            let moving =
+                SCROLLERS.with_borrow_mut(|all| all.get_mut(&key).is_some_and(Scroller::follow));
+            if moving {
+                window.request_animation_frame();
             }
         },
     )

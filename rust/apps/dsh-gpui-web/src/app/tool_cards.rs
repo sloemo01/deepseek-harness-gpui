@@ -92,13 +92,13 @@ fn surface(bordered: bool, cx: &App) -> Div {
         })
 }
 
-/// `content` in a box of at most `max` px that scrolls on its own and hands
-/// the wheel to the transcript at either end.
+/// `content` in a box of at most `max` px that scrolls on its own and leaves
+/// a gesture begun at its end to the transcript.
 pub(super) fn capped(key: String, max: f32, content: impl IntoElement, cx: &App) -> Div {
     let theme = cx.theme();
     let (handle, bar) =
         SCROLLERS.with_borrow_mut(|all| all.entry(key.clone()).or_default().clone());
-    let scrolled = handle.clone();
+    let (scrolled, scroll_key) = (handle.clone(), key.clone());
     div()
         .relative()
         .min_w_0()
@@ -109,14 +109,7 @@ pub(super) fn capped(key: String, max: f32, content: impl IntoElement, cx: &App)
                 .overflow_hidden()
                 .track_scroll(&handle)
                 .on_scroll_wheel(move |event, window, cx| {
-                    let delta = event.delta.pixel_delta(window.line_height()).y;
-                    let offset = scrolled.offset();
-                    let next = (offset.y + delta).clamp(-scrolled.max_offset().height, px(0.0));
-                    if next != offset.y {
-                        scrolled.set_offset(point(offset.x, next));
-                        window.refresh();
-                        cx.stop_propagation();
-                    }
+                    super::wheel::scroll(&scroll_key, &scrolled, event, window, cx);
                 })
                 .child(div().flex_none().child(content)),
         )

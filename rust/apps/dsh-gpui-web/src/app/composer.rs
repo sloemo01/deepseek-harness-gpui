@@ -1646,6 +1646,7 @@ impl Hero {
                         .on_scroll_wheel(cx.listener(
                             |hero, event: &gpui::ScrollWheelEvent, window, cx| {
                                 let delta = event.delta.pixel_delta(window.line_height()).y;
+                                super::wheel::reached_transcript();
                                 hero.transcript_wheeled(delta, window, cx);
                             },
                         ))

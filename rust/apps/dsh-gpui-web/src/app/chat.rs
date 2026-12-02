@@ -1247,13 +1247,8 @@ pub(super) fn render_line(
                 |root, details| {
                     root.child(
                         div()
-                            .id("command-details")
-                            .max_h(px(260.0))
-                            .overflow_y_scroll()
                             .my(px(4.0))
                             .ml(px(4.0))
-                            .px(px(16.0))
-                            .py(px(12.0))
                             .border(px(0.5))
                             .border_color(p.alias_border_l1)
                             .rounded(px(radius::LG))
@@ -1262,7 +1257,12 @@ pub(super) fn render_line(
                             .text_size(px(cx.theme().typography.code_font_size))
                             .line_height(px(cx.theme().typography.code_font_size + 5.0))
                             .text_color(if error { color } else { p.alias_label_primary })
-                            .child(details.to_owned()),
+                            .child(super::tool_cards::capped(
+                                format!("{key}:details"),
+                                260.0,
+                                div().px(px(16.0)).py(px(12.0)).child(details.to_owned()),
+                                cx,
+                            )),
                     )
                 },
             );

@@ -75,6 +75,7 @@ mod shell_keys;
 mod shortcuts_web;
 mod sidebar_view;
 mod steps;
+mod sticky;
 mod subagents;
 mod terminal;
 mod toast;
@@ -85,6 +86,7 @@ mod trigger;
 mod turn_rail;
 mod voice;
 mod voice_settings;
+mod wheel;
 
 use self::{composer::Turn, panels::Panels, sessions::Sessions, settings::Settings};
 use dsh_client_ui_conversation::units::u119c::InputBarEvent;

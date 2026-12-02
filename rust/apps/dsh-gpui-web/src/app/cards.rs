@@ -20,12 +20,12 @@ use dsh_ui_prelude::scrollbar::Scrollbar;
 use dsh_ui_prelude::{ActiveTheme, Elevation, Localize, icon, locale::ns};
 use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, Focusable, FontWeight, Hsla, IntoElement,
-    KeyDownEvent, ParentElement, ScrollHandle, ScrollWheelEvent, SharedString, Stateful, Styled,
-    Subscription, TextStyle, Window, div, point, prelude::*, px,
+    KeyDownEvent, ParentElement, ScrollHandle, SharedString, Stateful, Styled, Subscription,
+    TextStyle, Window, div, point, prelude::*, px,
 };
 use serde_json::Value;
 
-use super::Hero;
+use super::{Hero, wheel};
 use crate::transport;
 
 const NS: &str = "question";
@@ -854,7 +854,7 @@ impl Hero {
                     .overflow_hidden()
                     .track_scroll(&row.field.handle)
                     .on_scroll_wheel(move |event, window, cx| {
-                        wheel(&scrolled, event, window, cx);
+                        wheel::scroll("question-field", &scrolled, event, window, cx);
                     })
                     .child(div().flex_none().child(row.input.clone())),
             )
@@ -938,7 +938,7 @@ impl Hero {
             .overflow_hidden()
             .track_scroll(&row.body.handle)
             .on_scroll_wheel(move |event, window, cx| {
-                wheel(&scrolled, event, window, cx);
+                wheel::scroll("question-body", &scrolled, event, window, cx);
             })
             .child(
                 div()
@@ -1453,18 +1453,6 @@ fn clipped(
                 .child(cover(div(), fade(surface), over.map(fade)))
                 .child(cover(div(), surface.into(), over.map(Into::into))),
         )
-}
-
-/// Scroll `handle` and keep the event while it can move.
-fn wheel(handle: &ScrollHandle, event: &ScrollWheelEvent, window: &mut Window, cx: &mut App) {
-    let delta = event.delta.pixel_delta(window.line_height()).y;
-    let offset = handle.offset();
-    let next = (offset.y + delta).clamp(-handle.max_offset().height, px(0.0));
-    if next != offset.y {
-        handle.set_offset(point(offset.x, next));
-        window.refresh();
-        cx.stop_propagation();
-    }
 }
 
 /// Oracle `.number` indicator seat: 20px radius-xs chip.
