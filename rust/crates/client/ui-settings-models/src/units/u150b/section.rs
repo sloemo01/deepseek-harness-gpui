@@ -169,6 +169,7 @@ impl ModelsSection {
                     })
                     .cloned();
                 if let Some(row) = picked {
+                    view.editors.retain(|(seat, _), _| *seat != Seat::Catalog);
                     view.editing = Some(target_of(&row));
                     cx.notify();
                 }
@@ -245,6 +246,8 @@ impl ModelsSection {
         self.add_open = false;
         self.catalog_busy = false;
         self.custom_busy = false;
+        self.editors.retain(|(seat, _), _| *seat == Seat::Setup);
+        self.custom_card = None;
         cx.notify();
     }
 
@@ -258,6 +261,7 @@ impl ModelsSection {
     /// Close a setup card: dismissal is this card's own, and the provider falls
     /// back to an ordinary row for the rest of the session.
     fn close_setup(&mut self, changed: bool, target: ProviderIdentity, cx: &mut Context<Self>) {
+        self.editors.remove(&(Seat::Setup, target.provider.clone()));
         self.dismissed_setup.insert(target.provider.clone());
         if changed {
             self.announce_saved(target, cx);
@@ -400,7 +404,8 @@ fn segmented_control(
     let p = cx.theme().palette;
     let choose = Rc::new(choose);
     let mut strip = div()
-        .flex()
+        .grid()
+        .grid_cols(2)
         .gap(px(2.))
         .p(px(4.))
         .rounded(px(radius::MD))
@@ -559,27 +564,30 @@ fn delete_modal(
     let p = cx.theme().palette;
     let on_close = Rc::new(on_close);
     let backdrop = on_close.clone();
-    let close_x = control("modal-close-x", &focuses[2], deleting, cx, {
+    let close_x = control(close_label, &focuses[2], deleting, cx, {
         let close = on_close.clone();
         move |window, cx| close(window, cx)
     })
     .w(px(28.))
     .h(px(28.))
     .rounded(px(radius::SM))
-    .text_color(p.alias_label_tertiary)
-    .text_size(px(16.))
     .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-    .child("\u{00d7}");
-    let _ = close_label;
-    let mut content = div().flex().flex_col().gap(px(12.)).child(
+    .child(
+        icon("close-outline")
+            .size(14.)
+            .color(p.alias_label_secondary),
+    );
+    let mut content = div().flex().flex_col().child(
         div()
             .flex()
             .items_center()
             .justify_between()
+            .gap(px(8.))
+            .pb(px(12.))
             .child(
                 div()
-                    .text_size(px(20.))
-                    .line_height(px(28.))
+                    .text_size(px(16.))
+                    .line_height(px(24.))
                     .font_weight(FontWeight::MEDIUM)
                     .child(title),
             )
@@ -590,19 +598,20 @@ fn delete_modal(
             div()
                 .text_size(px(14.))
                 .line_height(px(22.))
-                .text_color(p.alias_label_secondary)
+                .text_color(p.alias_label_primary)
                 .child(description),
         );
     }
     if let Some(failure) = failure {
-        content = content.child(crate::units::u150c::controls::error(failure.clone(), cx));
+        content =
+            content.child(crate::units::u150c::controls::error(failure.clone(), cx).mt(px(20.)));
     }
     content = content.child(
         div()
             .flex()
             .justify_end()
             .gap(px(8.))
-            .mt(px(4.))
+            .mt(px(20.))
             .child(
                 control("cancel-delete", &focuses[0], deleting, cx, {
                     let close = on_close.clone();
@@ -633,15 +642,16 @@ fn delete_modal(
                     .child(confirm),
             ),
     );
-    let _ = close_label;
-    let width = px(480.).min((viewport.width - px(32.)).max(px(0.)));
+    let width = px(480.).min((viewport.width - px(48.)).max(px(0.)));
     let panel = div()
         .id("models-delete-panel")
         .w(width)
-        .max_h((viewport.height - px(32.)).max(px(0.)))
+        .max_h((viewport.height - px(48.)).max(px(0.)))
         .overflow_y_scroll()
         .rounded(px(radius::PANEL))
-        .p(px(24.))
+        .pt(px(22.))
+        .px(px(24.))
+        .pb(px(24.))
         .bg(p.alias_bg_layer_2)
         .shadow(cx.theme().elevation_prominent(p.alias_border_l3))
         .text_color(p.alias_label_primary)
@@ -770,14 +780,20 @@ impl ModelsSection {
             && row.credential.as_ref().is_some_and(|c| !c.configured);
         let is_account = provider == "deepseek-account";
 
-        let mut identity = div().flex().items_center().gap(px(6.)).min_w(px(0.)).child(
-            div()
-                .text_size(px(14.))
-                .line_height(px(22.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(p.alias_label_primary)
-                .child(row.entry.declaration.display_name.clone()),
-        );
+        let mut identity = div()
+            .flex()
+            .flex_1()
+            .items_center()
+            .gap(px(6.))
+            .min_w(px(0.))
+            .child(
+                div()
+                    .text_size(px(14.))
+                    .line_height(px(22.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(p.alias_label_primary)
+                    .child(row.entry.declaration.display_name.clone()),
+            );
         if row.entry.declaration.declared == Some(true) {
             identity = identity.child(
                 div()
@@ -812,7 +828,7 @@ impl ModelsSection {
             identity = identity.child(credential_dot(false, cx));
         }
 
-        let mut actions = div().flex().items_center().gap(px(4.)).ml_auto();
+        let mut actions = div().flex().flex_none().items_center().gap(px(4.));
         if !is_account {
             let edit_label = copy.text("edit");
             let edit_aria = provider_copy(&copy.text("editProvider"), &target.identity);
@@ -833,15 +849,10 @@ impl ModelsSection {
                             return;
                         }
                         view.saved_target = None;
-                        view.add_open = false;
-                        if open {
-                            view.editing = None;
-                            view.editors
-                                .remove(&(Seat::Row, edit_target.identity.provider.clone()));
-                        } else {
+                        view.close_add(cx);
+                        if !open {
                             view.editing = Some(edit_target.clone());
                         }
-                        cx.notify();
                     });
                 },
             ));
@@ -961,6 +972,7 @@ impl ModelsSection {
                         AddMode::Custom
                     };
                     view.saved_target = None;
+                    view.close_add(cx);
                     view.editing = first.as_ref().map(target_of);
                     view.add_mode = initial;
                     view.visited = std::collections::HashSet::from([initial]);
@@ -973,6 +985,7 @@ impl ModelsSection {
             .gap(px(6.))
             .h(px(44.))
             .border(px(1.))
+            .border_dashed()
             .border_color(p.alias_border_l3)
             .rounded(px(radius::LG))
             .text_size(px(14.))
@@ -991,10 +1004,10 @@ impl ModelsSection {
 
         // ---- The open add card ----
         let switch_locked = self.catalog_busy || self.custom_busy;
-        let mut modes = div().flex().flex_col().items_start().gap(px(8.));
+        let mut modes = div().flex().flex_col().gap(px(8.));
         if both_offered {
             let weak = cx.weak_entity();
-            modes = modes.child(segmented_control(
+            modes = modes.child(div().flex().child(segmented_control(
                 [
                     (
                         AddMode::Catalog,
@@ -1028,7 +1041,7 @@ impl ModelsSection {
                         cx.notify();
                     });
                 },
-            ));
+            )));
         } else {
             // One mode alone has no switch to name it, so the card carries the
             // mode as its title instead.
@@ -1170,10 +1183,10 @@ impl ModelsSection {
                 custom.update(cx, |custom, cx| {
                     custom.set_read_only(!self.snapshot.writable, cx)
                 });
-                card = card.child(div().flex().flex_col().gap(px(14.)).child(custom.clone()));
+                card = card.child(div().flex().flex_col().child(custom.clone()));
             }
         }
-        Some(div().flex().flex_col().gap(px(12.)).child(card))
+        Some(div().flex().flex_col().child(card))
     }
 }
 
@@ -1202,9 +1215,8 @@ impl Render for ModelsSection {
                 ));
             let retry_button = control("retry-load", &focus, false, cx, move |_, cx| {
                 let _ = weak.update(cx, |view, cx| {
-                    view.load_driven = false;
-                    view.drive_load(cx);
-                    cx.notify();
+                    let load = view.controller.load();
+                    cx.spawn(async move |_, _| load.refresh.await).detach();
                 });
             })
             .h(px(36.))

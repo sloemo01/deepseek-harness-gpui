@@ -750,19 +750,17 @@ impl Render for CustomProviderCard {
                     reasoning_levels,
                     reasoning_levels_only,
                     disabled: profile_disabled,
+                    header_action: true,
                     ..CatalogOptions::default()
                 },
                 cx,
             )
         });
+        // The add card this form sits in supplies the surface and padding.
         let mut card = div()
             .flex()
             .flex_col()
             .gap(px(14.))
-            .rounded(px(radius::LG))
-            .py(px(14.))
-            .px(px(16.))
-            .bg(p.alias_bg_module_platform)
             .child(field(copy.text("customRoute"), self.inputs[0].clone(), cx))
             .child(if let Some(key) = gates.route {
                 error(copy.text(key), cx)
@@ -807,12 +805,13 @@ impl Render for CustomProviderCard {
             },
         )
         .absolute()
-        .top(px(12.))
+        .top(px(16.))
         .right(px(0.))
         .rounded(px(radius::SM))
-        .h(px(26.))
-        .px(px(8.))
-        .text_color(p.alias_label_primary)
+        .h(px(28.))
+        .px(px(10.))
+        .text_color(p.alias_label_tertiary)
+        .hover(move |style| style.text_color(p.alias_label_primary))
         .text_size(px(12.))
         .line_height(px(18.))
         .child(copy.text(if self.list_busy {
@@ -823,7 +822,14 @@ impl Render for CustomProviderCard {
         if let Some(key) = blocked {
             fetch = tooltip(fetch, copy.text(key));
         }
-        card = card.child(div().relative().child(self.catalog.clone()).child(fetch));
+        card = card.child(
+            div()
+                .relative()
+                .flex()
+                .flex_col()
+                .child(self.catalog.clone())
+                .child(fetch),
+        );
         if let Some(message) = &self.fetch_failure {
             card = card.child(error(message.clone(), cx));
         }

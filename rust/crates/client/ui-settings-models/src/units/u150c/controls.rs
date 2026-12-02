@@ -9,8 +9,8 @@ use dsh_ui_prelude::{
     ActiveTheme, FocusRing, div,
     gpui::prelude::*,
     gpui::{
-        self, App, Context, Div, EventEmitter, FocusHandle, KeyDownEvent, MouseButton, Render,
-        Stateful, Window,
+        self, App, ClickEvent, Context, Div, EventEmitter, FocusHandle, KeyDownEvent, MouseButton,
+        Pixels, Point, Render, Stateful, Window,
     },
     icon,
     metrics::radius,
@@ -120,6 +120,9 @@ pub(crate) struct SelectInput {
     value: String,
     disabled: bool,
     active: Option<usize>,
+    /// Where the press that dismissed the menu landed; the click completing
+    /// that press on the trigger closes the menu instead of reopening it.
+    dismissed_at: Option<Point<Pixels>>,
     _blur: gpui::Subscription,
 }
 
@@ -142,6 +145,7 @@ impl SelectInput {
             value: String::new(),
             disabled: false,
             active: None,
+            dismissed_at: None,
             _blur: blur,
         }
     }
@@ -199,7 +203,6 @@ impl Render for SelectInput {
             .items_center()
             .justify_between()
             .gap(px(8.))
-            .w_full()
             .max_w(px(240.))
             .h(px(32.))
             .px(px(10.))
@@ -213,6 +216,7 @@ impl Render for SelectInput {
             .child(div().min_w(px(0.)).truncate().child(title))
             .child(
                 icon("chevron-down-outline")
+                    .medium()
                     .size(12.)
                     .color(gpui::rgb(0x81858c)),
             );
@@ -223,9 +227,12 @@ impl Render for SelectInput {
                 .track_focus(&self.focus)
                 .cursor_pointer()
                 .focus(move |s| s.border_color(p.alias_state_business_primary))
-                .on_click(cx.listener(move |this, _, window, cx| {
+                .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                     this.focus.focus(window);
-                    this.active = if this.active.is_some() {
+                    let dismissed = this.dismissed_at.take();
+                    let same_press = matches!(event, ClickEvent::Mouse(click)
+                        if dismissed == Some(click.down.position));
+                    this.active = if this.active.is_some() || same_press {
                         None
                     } else {
                         Some(current)
@@ -316,8 +323,9 @@ impl Render for SelectInput {
                 .text_size(px(14.))
                 .text_color(p.alias_label_primary)
                 .children(options)
-                .on_mouse_down_out(cx.listener(|view, _: &gpui::MouseDownEvent, _, cx| {
+                .on_mouse_down_out(cx.listener(|view, event: &gpui::MouseDownEvent, _, cx| {
                     view.active = None;
+                    view.dismissed_at = Some(event.position);
                     cx.notify();
                 }));
             div().absolute().top(px(34.)).left(px(0.)).child(
@@ -331,8 +339,9 @@ impl Render for SelectInput {
         });
         div()
             .relative()
+            .flex()
+            .flex_col()
             .min_w(px(0.))
-            .w_full()
             .child(trigger)
             .children(menu)
     }

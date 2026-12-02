@@ -3338,6 +3338,7 @@ dependencies = [
  "dsh-prelude",
  "dsh-ui-prelude",
  "ryu-js",
+ "url",
 ]
 
 [[package]]
@@ -5030,6 +5031,7 @@ dependencies = [
  "dsh-client-ui-settings-account",
  "dsh-client-ui-settings-agent-loop",
  "dsh-client-ui-settings-general",
+ "dsh-client-ui-settings-models",
  "dsh-client-ui-settings-shell",
  "dsh-client-ui-settings-subagent",
  "dsh-client-ui-settings-web-search",
@@ -8330,6 +8332,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tiny-skia",
  "ttf-parser 0.25.1",
+ "unicode-segmentation",
  "usvg",
  "uuid",
  "waker-fn",

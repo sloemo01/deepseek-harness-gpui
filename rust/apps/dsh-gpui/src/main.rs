@@ -2,7 +2,6 @@
 
 mod launch;
 mod model_picker;
-mod models_settings;
 mod plugin_manager;
 mod qr;
 mod questions;
@@ -234,6 +233,7 @@ use dsh_client_ui_settings_general::units::u158b::{
     composition as settings_composition,
     views::{SettingsPanelFocus, render_settings_panel},
 };
+use dsh_client_ui_settings_models::section::{HostRpc, HostRpcFailure, NativeModelsSection};
 use dsh_client_ui_settings_models::units::u155b::{
     CredentialOnboardingHost, DeepSeekOnboardingDialog, ModelsCopy, ModelsReply,
     OfficialCredentialTarget, OnboardingComplete,
@@ -370,7 +370,6 @@ use dsh_util_workspace_path::units::u076c::{FileAddress, file_address_for, parse
 use futures::future::{FutureExt, LocalBoxFuture};
 use futures::{SinkExt, StreamExt};
 use model_picker::{ModelPicker, ModelPickerEvent};
-use models_settings::NativeModelsSection;
 use resilience::ResidencyLimits;
 use serde_json::{Value, json};
 use settings_integrations::{
@@ -5708,7 +5707,18 @@ impl HarnessShell {
         let settings_sections = SettingsSectionRegistry::new();
         let settings_section_registrations = register_product_settings_sections(&settings_sections);
 
-        let models_section = cx.new(|cx| NativeModelsSection::new(host_bridge.clone(), window, cx));
+        let models_bridge = host_bridge.clone();
+        let models_rpc: HostRpc = Rc::new(move |method, args| {
+            let call = models_bridge.rpc_local_object(method, args);
+            async move {
+                call.await.map_err(|error| HostRpcFailure {
+                    code: error.code,
+                    message: error.message,
+                })
+            }
+            .boxed_local()
+        });
+        let models_section = cx.new(|cx| NativeModelsSection::new(models_rpc, window, cx));
         let browser_settings_report = activate_static_settings_manifest();
         let manual_workspace = WorkspaceBackend::current();
         let (workspace, workspace_error) = match &manual_workspace {
@@ -8992,7 +9002,7 @@ impl HarnessShell {
             "models" => {
                 self.ensure_models_loaded(cx);
                 self.models_section
-                    .update(cx, |section, cx| section.ensure_loaded(cx));
+                    .update(cx, |section, cx| section.refresh_if_loaded(cx));
             }
             "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
                 "agentPresets/list",

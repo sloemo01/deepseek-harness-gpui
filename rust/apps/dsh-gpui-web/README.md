@@ -218,7 +218,7 @@ Calling `session/selectModel` once with `provider: nvidia` saves it as the defau
 
 ### Known gaps
 
-- Models: the Edit and Add provider and credential dialogs are not ported. The native editor in `apps/dsh-gpui/src/models_settings.rs` depends on settings-schema operations and host traits that the web client does not have.
+- Models: the page is the shared `dsh-client-ui-settings-models` section. OAuth sign-in cards appear only for providers that the Host reports as OAuth-capable.
 - Remote connection: only the access address and the one-time login QR code are shown. Pairing requests, cancelling a ticket and ticket expiry are not ported.
 - Shortcuts: the dialog lists three editable commands (`shortcuts.open`, `settings.open`, `session.fork`) because `dsh-client-shortcuts` does not build for wasm.
 

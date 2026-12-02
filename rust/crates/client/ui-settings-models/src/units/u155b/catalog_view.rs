@@ -29,6 +29,8 @@ pub struct CatalogOptions {
     pub reasoning_levels: Vec<String>,
     pub reasoning_levels_only: bool,
     pub disabled: bool,
+    /// The owner overlays an action on the heading row, which makes room for it.
+    pub header_action: bool,
 }
 
 impl Default for CatalogOptions {
@@ -40,6 +42,7 @@ impl Default for CatalogOptions {
             reasoning_levels: Vec::new(),
             reasoning_levels_only: false,
             disabled: false,
+            header_action: false,
         }
     }
 }
@@ -605,6 +608,8 @@ impl DeepSeekModelsEditor {
         );
         let mut line = div().flex().items_center().gap(px(6.)).child(drag).child(
             div()
+                .flex()
+                .flex_col()
                 .min_w(px(0.))
                 .flex_grow()
                 .flex_basis(px(0.))
@@ -613,6 +618,8 @@ impl DeepSeekModelsEditor {
         if !narrow {
             line = line.child(
                 div()
+                    .flex()
+                    .flex_col()
                     .min_w(px(0.))
                     .flex_basis(px(0.))
                     .flex_grow()
@@ -908,8 +915,22 @@ impl DeepSeekModelsEditor {
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .child(div().flex_1().min_w(px(0.)).child(input.select.clone()))
-                    .child(div().flex_1().min_w(px(0.)).child(input.value.clone()))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .child(input.select.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .child(input.value.clone()),
+                    )
                     .child(remove),
             );
         }
@@ -999,7 +1020,12 @@ impl Render for DeepSeekModelsEditor {
                 cx,
             ));
         }
-        let mut header = div().flex().justify_between().gap(px(12.)).child(heading);
+        let mut header = div()
+            .flex()
+            .justify_between()
+            .gap(px(12.))
+            .when(self.options.header_action, |header| header.min_h(px(28.)))
+            .child(heading);
         if self.show_layer && self.overridden {
             let weak = cx.weak_entity();
             header = header.child(
@@ -1037,8 +1063,10 @@ impl Render for DeepSeekModelsEditor {
         if self.rows.is_empty() {
             catalog = catalog.child(
                 label(copy.text("modelsEmpty"), cx)
-                    .text_center()
+                    .flex()
+                    .justify_center()
                     .border(px(1.))
+                    .border_dashed()
                     .border_color(p.alias_border_l3)
                     .rounded(px(radius::LG))
                     .p(px(12.)),

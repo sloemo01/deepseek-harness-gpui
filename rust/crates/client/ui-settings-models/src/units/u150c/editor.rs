@@ -1376,7 +1376,7 @@ impl ProviderEditor {
         .font_weight(FontWeight::MEDIUM)
         .text_color(p.alias_label_secondary)
         .hover(move |s| s.text_color(p.alias_label_primary))
-        .child(chevron.size(12.).color(p.alias_label_secondary))
+        .child(chevron.medium().size(12.).color(p.alias_label_secondary))
         .child(copy.text("customized"));
         customized = customized.child(div().flex().child(summary));
 
@@ -1493,6 +1493,7 @@ impl ProviderEditor {
                                 reasoning_levels: Vec::new(),
                                 reasoning_levels_only: false,
                                 disabled,
+                                ..CatalogOptions::default()
                             },
                             cx,
                         )
