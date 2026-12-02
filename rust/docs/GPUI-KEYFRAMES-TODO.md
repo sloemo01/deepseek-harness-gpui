@@ -457,7 +457,7 @@ Keyframes:
 
 ## [ ] `dsh-marquee-arrive` — `packages/client/ui-primitives/src/Marquee.module.css:22`
 
-The session title in the GPUI Web workspace tree drops the 12 px trailing fade when travel ends; under reduced motion it shows the far edge immediately. Paired captures in the selected `Parity workspace` show both states: `phase8-fresh-{OipxgQ/dark,rsFoMS/light,RoAnQu/dark}/marquee-{mid,arrived}-paired.png` under the GPUI worker evidence directory. The last pair uses reduced motion. Background-job rows still need the same renderer behavior.
+The session title in the GPUI Web workspace tree drops the 12 px trailing fade when travel ends; under reduced motion it shows the far edge immediately. Paired captures in the selected `Parity workspace` show both states: `phase8-fresh-{OipxgQ/dark,rsFoMS/light,RoAnQu/dark}/marquee-{mid,arrived}-paired.png` under the GPUI worker evidence directory. The last pair uses reduced motion. The Rust background-job view now uses the same marquee label, but GPUI Web does not mount the job roster, so the job row still needs assembled verification.
 
 Used by:
 ```css
@@ -472,7 +472,7 @@ Keyframes:
 
 ## [ ] `dsh-marquee-travel` — `packages/client/ui-primitives/src/Marquee.module.css:32`
 
-The GPUI Web workspace tree animates a session title once at 30 px/s, with no delay, when it overflows by more than 8 px. Leaving resets the title unless the session context menu holds it. The paired sidebar captures above show resting, travelling and arrived text, including reset on pointer leave. The title cell widths differ slightly, so the travel distances are not pixel-identical. Context-menu hold and touch input still need paired verification.
+The GPUI Web workspace tree animates a session title once at 30 px/s, with no delay, when it overflows by more than 8 px. Leaving resets the title unless the session context menu holds it. The paired sidebar captures above show resting, travelling and arrived text, including reset on pointer leave. A dark recheck after adjusting title margins and action-strip spacing is in `phase8-fresh-gRyA2K/dark/marquee-{rest,arrived}-sidebar.png`. Exact cell width, context-menu hold, and touch input still need paired verification.
 
 Used by:
 ```css

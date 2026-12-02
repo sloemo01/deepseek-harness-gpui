@@ -707,6 +707,8 @@ impl NavigationList {
                 .flex_none()
                 .items_center()
                 .gap(px(4.0))
+                .ml(px(-3.0))
+                .mr(px(-4.0))
                 .flex()
                 .child(
                     button("row-menu", "ellipsis-outline", labels.menu.clone()).on_click(
@@ -954,6 +956,7 @@ fn row_element(
             )
             .child(leading_slot().children(selected.then(|| icon("check-outline").size(14.0)))),
         NavigationRow::Session { title, row, .. } => root
+            .gap(px(0.0))
             .child(
                 leading_slot().children(
                     (!row.blank && !row.archived)
@@ -964,8 +967,8 @@ fn row_element(
             .child(
                 marquee_label(title.clone(), marquee)
                     .flex_auto()
-                    .text_ellipsis()
-                    .mr(px(6.0))
+                    .ml(px(sidebar::LABEL_GAP))
+                    .mr(px(if hover_actions { 12.0 } else { 4.0 }))
                     .text_color(if row.archived {
                         p.alias_label_caption
                     } else {
@@ -989,6 +992,7 @@ fn row_element(
                 .children((row.pinned && !row.archived).then(|| {
                     hide(
                         leading_slot()
+                            .ml(px(sidebar::LABEL_GAP))
                             .child(icon("pin-fill").size(14.0).color(p.alias_label_caption)),
                     )
                 }))

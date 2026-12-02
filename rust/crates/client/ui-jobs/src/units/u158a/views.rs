@@ -9,11 +9,12 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use dsh_ui_prelude::components::marquee_label;
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
-    self, Animation, AnimationExt, AnyElement, App, Context, Hsla, Rgba, ScrollHandle,
+    self, Animation, AnimationExt, AnyElement, App, Context, Hsla, Instant, Rgba, ScrollHandle,
     SharedString, Transformation, Window, canvas, div, point, px, radians,
 };
 use dsh_ui_prelude::metrics::{motion, radius};
@@ -59,10 +60,6 @@ fn now_millis() -> u64 {
         .unwrap_or(0)
 }
 
-/// Marquee travel speed (`PX_PER_MS`): slow enough to read the text as it passes.
-const MARQUEE_PX_PER_MS: f32 = 0.03;
-/// Overflow this small hides no meaningful tail (`MIN_REVEAL_PX`).
-const MARQUEE_MIN_REVEAL: f32 = 8.0;
 /// Copy feedback window (`useClipboardCopy`'s one second).
 const COPIED_HOLD: Duration = Duration::from_millis(1_000);
 
@@ -297,8 +294,8 @@ pub struct JobsSectionView {
     copied_generation: u64,
     copy_confirmed: Option<u64>,
     terminal_scroll: ScrollHandle,
-    marquee_scrolls: HashMap<String, ScrollHandle>,
-    marquee_row: Option<String>,
+    marquee_row: Option<(String, Instant)>,
+    reduced_motion: fn() -> bool,
 }
 
 impl JobsSectionView {
@@ -328,11 +325,15 @@ impl JobsSectionView {
             copied_generation: 0,
             copy_confirmed: None,
             terminal_scroll: ScrollHandle::new(),
-            marquee_scrolls: HashMap::new(),
             marquee_row: None,
+            reduced_motion: || false,
         };
         view.ensure_clock(cx);
         view
+    }
+
+    pub fn set_reduced_motion(&mut self, preference: fn() -> bool) {
+        self.reduced_motion = preference;
     }
 
     /// Publish a new snapshot (the renderer's `useJobs` re-render in the oracle).
@@ -577,69 +578,6 @@ impl JobsSectionView {
         cx.notify();
     }
 
-    /// Row hover marquees the clipped command into view; leaving returns it in
-    /// one step (`useHoverMarquee`). Travel speed and the 8px reveal threshold
-    /// match the oracle; the edge-fade masks have no GPUI equivalent and are
-    /// approximated by the clip itself.
-    fn start_marquee(&mut self, key: &str, cx: &mut Context<Self>) {
-        if self.marquee_row.as_deref() == Some(key) {
-            return;
-        }
-        self.rest_marquee();
-        self.marquee_row = Some(key.to_string());
-        let scroll = self
-            .marquee_scrolls
-            .entry(key.to_string())
-            .or_insert_with(ScrollHandle::new)
-            .clone();
-        let key = key.to_string();
-        cx.spawn(async move |this, cx| {
-            // Let the layout settle so `max_offset` reflects the current row width.
-            cx.background_executor()
-                .timer(Duration::from_millis(50))
-                .await;
-            let mut travelled = 0.0_f32;
-            loop {
-                cx.background_executor()
-                    .timer(Duration::from_millis(33))
-                    .await;
-                let alive = this
-                    .update(cx, |this, cx| {
-                        if this.marquee_row.as_deref() != Some(key.as_str()) {
-                            return false;
-                        }
-                        let range: f32 = scroll.max_offset().width.into();
-                        if range <= MARQUEE_MIN_REVEAL {
-                            return true;
-                        }
-                        if travelled < range {
-                            travelled = (travelled + MARQUEE_PX_PER_MS * 33.0).min(range);
-                            let mut offset = scroll.offset();
-                            offset.x = px(-travelled);
-                            scroll.set_offset(offset);
-                            cx.notify();
-                        }
-                        true
-                    })
-                    .unwrap_or(false);
-                if !alive {
-                    break;
-                }
-            }
-        })
-        .detach();
-    }
-
-    fn rest_marquee(&mut self) {
-        if let Some(key) = self.marquee_row.take() {
-            if let Some(scroll) = self.marquee_scrolls.get(&key) {
-                let mut offset = scroll.offset();
-                offset.x = px(0.0);
-                scroll.set_offset(offset);
-            }
-        }
-    }
-
     fn job_row(&mut self, job: &JobView, cx: &mut Context<Self>) -> AnyElement {
         let p = cx.theme().palette;
         let live = model::is_live(job);
@@ -659,42 +597,15 @@ impl JobsSectionView {
         let key = job.id.clone();
         let dot = model::dot_state(job);
 
-        // The row body: dot, marqueeing label, duration. At rest the command
-        // clips with an ellipsis; while the row hovers, it travels inside a
-        // horizontal scroller (`useHoverMarquee`).
-        let marquee_scroll = self
-            .marquee_scrolls
-            .entry(key.clone())
-            .or_insert_with(ScrollHandle::new)
-            .clone();
-        let marqueeing = self.marquee_row.as_deref() == Some(key.as_str());
-        let label: AnyElement = if marqueeing {
-            div()
-                .id(SharedString::from(format!("label-{key}")))
-                .flex_1()
-                .min_w_0()
-                .overflow_x_scroll()
-                .track_scroll(&marquee_scroll)
-                .child(
-                    div()
-                        .whitespace_nowrap()
-                        .text_size(px(row_style::LABEL_SIZE))
-                        .line_height(px(row_style::LABEL_LINE))
-                        .child(job.label.clone()),
-                )
-                .into_any_element()
-        } else {
-            div()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .text_size(px(row_style::LABEL_SIZE))
-                .line_height(px(row_style::LABEL_LINE))
-                .child(job.label.clone())
-                .into_any_element()
-        };
+        let marquee = self
+            .marquee_row
+            .as_ref()
+            .filter(|(row, _)| row == &key)
+            .map(|(_, started)| (*started, (self.reduced_motion)()));
+        let label = marquee_label(job.label.clone().into(), marquee)
+            .flex_1()
+            .text_size(px(row_style::LABEL_SIZE))
+            .line_height(px(row_style::LABEL_LINE));
 
         let body = div()
             .flex()
@@ -769,9 +680,14 @@ impl JobsSectionView {
             let key = job.id.clone();
             move |this, hovered: &bool, _, cx| {
                 if *hovered {
-                    this.start_marquee(&key, cx);
-                } else if this.marquee_row.as_deref() == Some(key.as_str()) {
-                    this.rest_marquee();
+                    this.marquee_row = Some((key.clone(), Instant::now()));
+                    cx.notify();
+                } else if this
+                    .marquee_row
+                    .as_ref()
+                    .is_some_and(|(row, _)| row == &key)
+                {
+                    this.marquee_row = None;
                     cx.notify();
                 }
             }
