@@ -199,6 +199,30 @@ impl Mux {
         on_item: impl Fn(&'static str, Value) + 'static,
         on_error: impl Fn(String) + 'static,
     ) -> Result<Self, String> {
+        Self::open_inner(endpoints, on_item, on_error, None::<fn()>)
+    }
+
+    pub fn open_finite(
+        endpoint: &'static str,
+        args: Value,
+        on_item: impl Fn(Value) + 'static,
+        on_error: impl Fn(String) + 'static,
+        on_end: impl Fn() + 'static,
+    ) -> Result<Self, String> {
+        Self::open_inner(
+            &[(endpoint, args)],
+            move |_, value| on_item(value),
+            on_error,
+            Some(on_end),
+        )
+    }
+
+    fn open_inner(
+        endpoints: &[(&'static str, Value)],
+        on_item: impl Fn(&'static str, Value) + 'static,
+        on_error: impl Fn(String) + 'static,
+        on_end: Option<impl Fn() + 'static>,
+    ) -> Result<Self, String> {
         let location = web_sys::window()
             .ok_or("browser window is unavailable")?
             .location();
@@ -232,6 +256,7 @@ impl Mux {
             .collect();
 
         let failed = Rc::new(Cell::new(false));
+        let failed_on_end = failed.clone();
         let on_error = Rc::new(on_error);
         let fail = Rc::new(move |message| {
             if !failed.replace(true) {
@@ -284,7 +309,12 @@ impl Mux {
                 }
                 Ok(Frame::End { stream_id }) => {
                     if let Some((endpoint, _)) = streams.iter().find(|(_, id)| *id == stream_id) {
-                        message_failed(format!("{endpoint} stream ended"));
+                        if let Some(on_end) = &on_end {
+                            failed_on_end.set(true);
+                            on_end();
+                        } else {
+                            message_failed(format!("{endpoint} stream ended"));
+                        }
                         let _ = message_socket.close();
                     }
                 }

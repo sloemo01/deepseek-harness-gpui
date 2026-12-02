@@ -10,6 +10,8 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use dsh_prelude::serde::Deserialize;
+
 use super::copy::JobsCopy;
 
 /// Rows a group shows before its fold control holds the rest back.
@@ -26,7 +28,8 @@ pub const KILL_FAILED: Duration = Duration::from_millis(4_000);
 pub const RENDER_TAIL_LIMIT: usize = 128 * 1024;
 
 /// `JobStatus` — the closed wire union `'running' | 'stopping' | 'completed' | 'killed' | 'failed'`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(crate = "dsh_prelude::serde", rename_all = "lowercase")]
 pub enum JobStatus {
     #[default]
     Running,
@@ -73,7 +76,8 @@ impl JobStatus {
 }
 
 /// `JobView` — one roster row as the `job.list` frames deliver it.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
 pub struct JobView {
     /// The registry-issued id (`<kind>-<short-uuid>`); the row key is `String(job.id)`.
     pub id: String,
@@ -101,7 +105,8 @@ pub struct JobView {
 
 /// `JobView['output']`: `total` is the offset the next chunk starts at;
 /// `earliest` is the oldest retained byte.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
 pub struct JobOutputCoords {
     pub total: u64,
     pub earliest: u64,

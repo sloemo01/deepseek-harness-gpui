@@ -1357,6 +1357,10 @@ impl Hero {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let panel = self.session_panel_frame(window);
+        let jobs_visible = self.trajectory.is_none()
+            && (panel.is_some()
+                || self.header_menu == Some(super::header_menus::HeaderMenu::Panel));
+        self.sync_jobs(jobs_visible, window, cx);
         let environment_overlay = self.environment_overlay(window, cx);
         let (inset, opacity) = panel.map_or((0.0, 0.0), |(inset, _, opacity)| (inset, opacity));
         crate::diagnostics::set_session_panel_frame(inset, opacity);

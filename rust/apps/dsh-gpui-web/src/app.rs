@@ -44,6 +44,7 @@ mod fixture;
 mod fish;
 mod header_menus;
 mod highlight;
+mod jobs;
 mod md;
 mod more_menu;
 mod motion;
@@ -187,6 +188,7 @@ struct Hero {
     session_panel_pinned: bool,
     session_panel_motion: Option<(f64, f32)>,
     session_panel_overlay_motion: Option<(f64, f32)>,
+    jobs: Option<jobs::Jobs>,
     /// Global panels the sidebar selects, and the sidebar's More menus.
     pages: pages::Pages,
     toast: Option<toast::Toast>,
@@ -401,6 +403,7 @@ impl Hero {
             session_panel_pinned: true,
             session_panel_motion: None,
             session_panel_overlay_motion: None,
+            jobs: None,
             pages: pages::Pages::default(),
             toast: None,
             toast_seq: 0,
