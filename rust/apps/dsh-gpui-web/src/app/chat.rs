@@ -4,8 +4,12 @@
 //! row, and the stats pills below the docked composer.
 
 use std::{
-    cell::OnceCell,
+    cell::{OnceCell, RefCell},
     collections::{HashMap, HashSet},
+    io::Cursor,
+    rc::Rc,
+    sync::Arc,
+    time::Duration,
 };
 
 use dsh_client_ui_core::chat::format::{
@@ -28,6 +32,7 @@ use gpui::{
     AnimationExt, AnyElement, App, ClickEvent, FontWeight, Hsla, IntoElement, ParentElement,
     SharedString, Styled, WeakEntity, Window, div, prelude::*, px,
 };
+use image::AnimationDecoder as _;
 use serde::Deserialize;
 use wasm_bindgen::JsCast;
 
@@ -2210,7 +2215,7 @@ pub(super) fn render_line(
                     .text_size(px(font_size - 2.0))
                     .line_height(px(bubble_line))
                     .text_color(color)
-                    .child(whale_tail(color))
+                    .child(whale_tail(color, font_size, key))
                     .child(shimmer_text(
                         label.into(),
                         p.alias_label_deep_diving_shimmer.into(),
@@ -4157,20 +4162,139 @@ fn failure_text(code: Option<&str>, message: &str, cx: &App) -> SharedString {
     }
 }
 
-/// The running status glyph: the static whale tail of `RunningWhaleTail`.
-fn whale_tail(color: gpui::Rgba) -> gpui::Img {
-    let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+fn whale_channel(value: f32) -> u8 {
+    (value.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+struct WhaleFrames {
+    image: Arc<gpui::RenderImage>,
+    ends: Vec<Duration>,
+}
+
+fn load_whale_frames(color: [u8; 4]) -> image::ImageResult<WhaleFrames> {
+    let (_, bytes) = dsh_ui_prelude::assets::STATIC_ASSETS
+        .iter()
+        .find(|(key, _)| *key == dsh_client_ui_core::theme::assets::STATIC_ASSET_RUNNING_WHALE_2X)
+        .expect("the running whale is embedded in DshAssets");
+    let decoder = image::codecs::png::PngDecoder::new(Cursor::new(*bytes))?.apng()?;
+    let mut elapsed = Duration::ZERO;
+    let mut ends = Vec::new();
+    let mut frames = Vec::new();
+    for frame in decoder.into_frames() {
+        let mut frame = frame?;
+        elapsed += Duration::from(frame.delay());
+        ends.push(elapsed);
+        let [r, g, b, alpha] = color;
+        for pixel in frame.buffer_mut().chunks_exact_mut(4) {
+            pixel.copy_from_slice(&[
+                b,
+                g,
+                r,
+                ((u16::from(pixel[3]) * u16::from(alpha) + 127) / 255) as u8,
+            ]);
+        }
+        frames.push(frame);
+    }
+    Ok(WhaleFrames {
+        image: Arc::new(gpui::RenderImage::new(frames)),
+        ends,
+    })
+}
+
+fn whale_tail(color: gpui::Rgba, font_size: f32, key: &str) -> AnyElement {
+    let size = px(font_size);
+    let forced_colors = web_sys::window()
+        .and_then(|window| window.match_media("(forced-colors: active)").ok().flatten())
+        .is_some_and(|query| query.matches());
+    if !super::motion::reduced() && !forced_colors {
+        thread_local! {
+            static WHALE: RefCell<HashMap<[u8; 4], Option<Rc<WhaleFrames>>>> = RefCell::default();
+        }
+        let channels = [color.r, color.g, color.b, color.a].map(whale_channel);
+        let frames = WHALE.with_borrow_mut(|cache| {
+            cache
+                .entry(channels)
+                .or_insert_with(|| load_whale_frames(channels).map(Rc::new).ok())
+                .clone()
+        });
+        if let Some(frames) = frames
+            && let Some(&duration) = frames.ends.last()
+        {
+            return div()
+                .flex_none()
+                .size(size)
+                .overflow_hidden()
+                .with_animation(
+                    SharedString::from(format!("{key}-whale")),
+                    gpui::Animation::new(duration).repeat(),
+                    move |seat, progress| {
+                        let frame = frames
+                            .ends
+                            .partition_point(|end| *end <= duration.mul_f32(progress))
+                            .min(frames.ends.len() - 1);
+                        let image = frames.image.clone();
+                        seat.child(
+                            gpui::canvas(
+                                |_, _, _| (),
+                                move |bounds, (), window, _| {
+                                    if window
+                                        .paint_image(
+                                            bounds,
+                                            gpui::Corners::default(),
+                                            image,
+                                            frame,
+                                            false,
+                                        )
+                                        .is_ok()
+                                    {
+                                        crate::diagnostics::set_running_whale_frame(frame);
+                                    }
+                                },
+                            )
+                            .size(size),
+                        )
+                    },
+                )
+                .into_any_element();
+        }
+    }
     let svg = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\"><path d=\"M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742\" stroke=\"#{:02x}{:02x}{:02x}\" stroke-width=\"1\"/></svg>",
-        channel(color.r),
-        channel(color.g),
-        channel(color.b)
+        whale_channel(color.r),
+        whale_channel(color.g),
+        whale_channel(color.b)
     );
     let image = std::sync::Arc::new(gpui::Image::from_bytes(
         gpui::ImageFormat::Svg,
         svg.into_bytes(),
     ));
-    gpui::img(image).size(px(14.0))
+    gpui::img(image).flex_none().size(size).into_any_element()
+}
+
+#[cfg(test)]
+#[test]
+fn running_whale_uses_embedded_alpha_and_frame_timing() {
+    let frames = load_whale_frames([33, 79, 142, 255]).unwrap();
+    assert_eq!(frames.image.frame_count(), 60);
+    assert!(
+        frames
+            .ends
+            .iter()
+            .enumerate()
+            .all(|(index, &end)| end.as_millis() == 50 * (index as u128 + 1))
+    );
+    let first = frames.image.as_bytes(0).unwrap();
+    assert!(
+        first
+            .chunks_exact(4)
+            .all(|pixel| pixel[..3] == [142, 79, 33])
+    );
+    assert!(
+        first
+            .chunks_exact(4)
+            .any(|pixel| (1..255).contains(&pixel[3]))
+    );
+    assert_ne!(first, frames.image.as_bytes(20).unwrap());
 }
 
 /// A semibold title followed by a message in one wrapping text flow, so wrapped
@@ -4212,7 +4336,6 @@ fn shimmer_text(
     if super::motion::reduced() {
         return div().child(text).into_any_element();
     }
-    use std::time::Duration;
     gpui::StyledText::new(text)
         .with_animation(
             id,

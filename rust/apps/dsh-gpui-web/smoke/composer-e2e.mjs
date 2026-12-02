@@ -621,6 +621,17 @@ smoke: try {
     await waitFor(() => JSON.parse(window.dshGpui.report()).pendingApprovals === 1);
     await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 1);
     await waitFor(() => /^Deep diving for [1-9]\d*s ···$/.test(JSON.parse(window.dshGpui.report()).runningStatusLabel));
+    if (reducedMotion) {
+      assert.equal((await report()).runningWhaleFrame, null);
+    } else {
+      await waitFor(() => JSON.parse(window.dshGpui.report()).runningWhaleFrame !== null);
+      const firstFrame = (await report()).runningWhaleFrame;
+      await waitFor((first) => {
+        const frame = JSON.parse(window.dshGpui.report()).runningWhaleFrame;
+        return Number.isInteger(frame) && frame !== first;
+      }, firstFrame);
+    }
+    console.log(`Running whale: ${reducedMotion ? "static fallback" : "animated frames painted"}`);
     await shot("approval");
     const answer = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/$events/result");
     await page.keyboard.press("Escape");
