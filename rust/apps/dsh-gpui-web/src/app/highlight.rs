@@ -396,6 +396,11 @@ thread_local! {
         const { RefCell::new(VecDeque::new()) };
 }
 
+/// Whether `lang` names a bundled grammar.
+pub(super) fn supports(lang: &str) -> bool {
+    syntax(&grammar().syntaxes, lang).is_some()
+}
+
 /// Token spans of `code` in `lang`, or `None` for an unknown language or an
 /// oversized fence. Results are memoized per fence text.
 pub(super) fn spans(code: &str, lang: &str) -> Option<Rc<Vec<Span>>> {

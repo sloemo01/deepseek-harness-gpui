@@ -37,7 +37,23 @@ pub(super) enum Kind {
 pub(super) struct Open {
     scope: Scope,
     at: gpui::Point<gpui::Pixels>,
+    field: &'static str,
     kind: Kind,
+}
+
+/// The trigger a popover gesture came from.
+fn field_of(gesture: &TaskEditorGesture) -> &'static str {
+    match gesture {
+        TaskEditorGesture::Target(_) => "editor-target",
+        TaskEditorGesture::Project(_) => "editor-project",
+        TaskEditorGesture::Frequency(_) => "editor-frequency",
+        TaskEditorGesture::Interval(_) => "editor-interval",
+        TaskEditorGesture::MonthDay(_) => "editor-month-day",
+        TaskEditorGesture::Zone(_) => "editor-zone",
+        TaskEditorGesture::OpenDate => "editor-date",
+        TaskEditorGesture::OpenClock => "editor-clock",
+        _ => "editor",
+    }
 }
 
 /// The three live inputs of one editor session.
@@ -241,7 +257,16 @@ impl AutomationPage {
         };
         match kind {
             Some(kind) => {
-                self.popover = Some(Open { scope, at, kind });
+                let field = field_of(&gesture);
+                if crate::app::press::closed_at(field, at) {
+                    return;
+                }
+                self.popover = Some(Open {
+                    scope,
+                    at,
+                    field,
+                    kind,
+                });
                 cx.notify();
             }
             None => self.apply_gesture(gesture, cx),
@@ -345,8 +370,10 @@ impl AutomationPage {
         let draft = self.editor_draft(cx)?;
         let t = copy(cx);
         let p = cx.theme().palette;
-        let close = cx.listener(|page, _, _, cx| {
-            page.popover = None;
+        let close = cx.listener(|page, event: &gpui::MouseDownEvent, _, cx| {
+            if let Some(open) = page.popover.take() {
+                crate::app::press::dismissed(open.field, event.position);
+            }
             cx.notify();
         });
         let at = open.at + gpui::point(px(0.0), px(18.0));

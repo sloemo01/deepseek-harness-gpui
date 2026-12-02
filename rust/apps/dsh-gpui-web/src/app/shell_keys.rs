@@ -65,6 +65,26 @@ impl Hero {
                         cx.stop_propagation();
                         return;
                     }
+                    if keystroke.key == "escape"
+                        && let Some(search) = &hero.sessions.search
+                        && search.focused(window, cx)
+                    {
+                        hero.close_search(cx);
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape" && hero.sessions.view_menu {
+                        hero.toggle_view_menu(cx);
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape"
+                        && !hero.settings.open
+                        && (hero.dismiss_launcher_menu(cx) || hero.dismiss_turn_usage(cx))
+                    {
+                        cx.stop_propagation();
+                        return;
+                    }
                     if hero.overlay_open() || hero.shortcuts.view.read(cx).is_open() {
                         return;
                     }

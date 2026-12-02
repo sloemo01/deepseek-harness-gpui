@@ -436,7 +436,11 @@ impl Hero {
                         .when(self.sessions.view_menu, |button| {
                             button.bg(p.alias_interactive_bg_hover)
                         })
-                        .on_click(cx.listener(|hero, _, _, cx| hero.toggle_view_menu(cx))),
+                        .on_click(cx.listener(|hero, event, _, cx| {
+                            if !super::press::closed_by(super::sidebar_view::VIEW_MENU, event) {
+                                hero.toggle_view_menu(cx);
+                            }
+                        })),
                 )
                 .child(
                     icon_button("add-workspace", "project-add-outline", 16.0, cx).on_click(

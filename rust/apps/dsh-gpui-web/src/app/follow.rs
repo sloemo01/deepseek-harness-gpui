@@ -1,0 +1,287 @@
+//! Transcript bottom-follow, reading positions and scrollbar.
+//!
+//! The oracle `ScrollFollow` keeps the latest content in view until the reader
+//! scrolls up, resumes within 25px of the floor, and restores the position a
+//! reader left in each session.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use dsh_ui_prelude::{ActiveTheme, icon};
+use gpui::{
+    AnyElement, Context, InteractiveElement, IntoElement, ListOffset, ListState, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
+    StatefulInteractiveElement, Styled, Window, div, point, px,
+};
+
+use super::Hero;
+
+/// Distance from the floor that still counts as following.
+const NEAR_FLOOR: f32 = 25.0;
+/// Portion of the remaining distance covered per frame by the return glide.
+const GLIDE: f32 = 0.22;
+const BAR_WIDTH: f32 = 5.0;
+const BAR_MIN: f32 = 24.0;
+
+/// Follow intent of the open transcript.
+pub(super) struct Follow {
+    active: bool,
+    /// The return button is easing toward the floor.
+    gliding: bool,
+    /// Position to restore once enough rows exist.
+    restore: Option<ListOffset>,
+    /// Pointer grip inside the dragged thumb.
+    drag: Rc<Cell<Option<Pixels>>>,
+}
+
+impl Default for Follow {
+    fn default() -> Self {
+        Self {
+            active: true,
+            gliding: false,
+            restore: None,
+            drag: Rc::default(),
+        }
+    }
+}
+
+impl Follow {
+    /// Follow from now on, dropping any pending restore.
+    pub(super) fn start(&mut self) {
+        self.active = true;
+        self.gliding = false;
+        self.restore = None;
+    }
+
+    /// The reader or a jump owns the position.
+    pub(super) fn release(&mut self) {
+        self.active = false;
+        self.gliding = false;
+        self.restore = None;
+    }
+
+    pub(super) fn restoring(position: Option<ListOffset>) -> Self {
+        Self {
+            active: position.is_none(),
+            restore: position,
+            ..Self::default()
+        }
+    }
+
+    /// Position worth restoring: none while following.
+    pub(super) fn position(&self, list: &ListState) -> Option<ListOffset> {
+        (!self.active).then(|| self.restore.unwrap_or_else(|| list.logical_scroll_top()))
+    }
+}
+
+/// Pixels left below the viewport.
+fn remaining(list: &ListState) -> f32 {
+    let max = f32::from(list.max_offset_for_scrollbar().height);
+    max + f32::from(list.scroll_px_offset_for_scrollbar().y)
+}
+
+impl Hero {
+    /// Adopt a wheel gesture over the transcript.
+    pub(super) fn transcript_wheeled(
+        &mut self,
+        delta: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if delta == px(0.0) {
+            return;
+        }
+        self.turn.rail.reader_scrolled = true;
+        self.turn.follow.gliding = false;
+        self.turn.follow.restore = None;
+        if delta > px(0.0) {
+            self.turn.follow.active = false;
+        }
+        // The list applies the same event; classify the position it lands on.
+        let up = delta > px(0.0);
+        cx.on_next_frame(window, move |hero, _, cx| {
+            let left = remaining(&hero.turn.list);
+            let fits = f32::from(hero.turn.list.max_offset_for_scrollbar().height) <= 0.5;
+            let active = fits || (!up && left <= NEAR_FLOOR);
+            if active && !hero.turn.follow.active {
+                hero.turn.follow.active = true;
+            }
+            cx.notify();
+        });
+    }
+
+    /// Apply follow intent before the transcript lays out.
+    pub(super) fn settle_transcript(&mut self, window: &Window) {
+        let count = self.turn.lines.borrow().len();
+        let list = &self.turn.list;
+        if let Some(position) = self.turn.follow.restore
+            && position.item_ix < count
+            && self.turn.snapshot_ready
+        {
+            list.scroll_to(position);
+            self.turn.follow.restore = None;
+        }
+        if self.turn.follow.gliding {
+            let left = remaining(list);
+            if left <= 1.0 || super::motion::reduced() {
+                self.turn.follow.start();
+            } else {
+                list.scroll_by(px((left * GLIDE).max(1.0)));
+                window.request_animation_frame();
+            }
+        }
+        if self.turn.follow.active {
+            // Past the end clamps to the floor once rows are measured.
+            list.scroll_to(ListOffset {
+                item_ix: count,
+                offset_in_item: px(0.0),
+            });
+        }
+    }
+
+    /// Oracle `toBottom` control, shown while the reader is away from the floor.
+    pub(super) fn to_bottom_button(
+        &self,
+        content_width: f32,
+        column: f32,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if self.turn.follow.active || self.turn.follow.gliding || remaining(&self.turn.list) <= 1.0
+        {
+            return None;
+        }
+        let theme = cx.theme();
+        let p = theme.palette;
+        let right = ((column - super::composer::SCROLL_GUTTER - content_width) / 2.0).max(32.0)
+            + super::composer::SCROLL_GUTTER;
+        Some(
+            div()
+                .id("transcript-to-bottom")
+                .absolute()
+                .bottom(px(16.0))
+                .right(px(right))
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(34.0))
+                .rounded_full()
+                .occlude()
+                .cursor_pointer()
+                .bg(p.alias_button_floating_fill)
+                .hover(|button| button.bg(p.alias_button_floating_hover))
+                .shadow(theme.elevation_panel(p.alias_border_l3))
+                .child(
+                    icon("chevron-down-outline")
+                        .size(16.0)
+                        .color(p.alias_label_primary),
+                )
+                .on_click(cx.listener(|hero, _, _, cx| {
+                    hero.turn.follow.restore = None;
+                    hero.turn.follow.gliding = true;
+                    cx.notify();
+                }))
+                .into_any_element(),
+        )
+    }
+
+    /// The scroll body's 5px bar. The oracle scrollport includes the composer,
+    /// so the track runs to the window's bottom edge.
+    pub(super) fn transcript_scrollbar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let p = cx.theme().palette;
+        let list = self.turn.list.clone();
+        let drag = self.turn.follow.drag.clone();
+        let hero = cx.weak_entity();
+        gpui::canvas(
+            |bounds, window, _| {
+                window.insert_hitbox(bounds, gpui::HitboxBehavior::BlockMouseExceptScroll)
+            },
+            move |track, hitbox, window, _| {
+                let viewport = f32::from(list.viewport_bounds().size.height);
+                let max = f32::from(list.max_offset_for_scrollbar().height);
+                if max <= 0.5 || viewport <= 0.0 {
+                    return;
+                }
+                let height = f32::from(track.size.height);
+                let thumb = (height * height / (height + max)).clamp(BAR_MIN.min(height), height);
+                let offset = -f32::from(list.scroll_px_offset_for_scrollbar().y);
+                let top = track.top() + px((height - thumb) * (offset / max).clamp(0.0, 1.0));
+                let bounds = gpui::Bounds::new(
+                    point(track.left(), top),
+                    gpui::size(track.size.width, px(thumb)),
+                );
+                let held = drag.get().is_some();
+                let hovered = held
+                    || (hitbox.is_hovered(window) && bounds.contains(&window.mouse_position()));
+                window.paint_quad(
+                    gpui::fill(
+                        bounds,
+                        if hovered {
+                            p.alias_scrollbar_hover_l1
+                        } else {
+                            p.alias_scrollbar_bg_l1
+                        },
+                    )
+                    .corner_radii(px(BAR_WIDTH / 2.0)),
+                );
+
+                let scroll_to = move |list: &ListState, pointer: Pixels, grip: Pixels| {
+                    let travel = (height - thumb).max(1.0);
+                    let at = (f32::from(pointer - grip - track.top()) / travel).clamp(0.0, 1.0);
+                    let now = -f32::from(list.scroll_px_offset_for_scrollbar().y);
+                    list.scroll_by(px(at * max - now));
+                    at >= 1.0
+                };
+                window.on_mouse_event({
+                    let (drag, list, hero, hitbox) =
+                        (drag.clone(), list.clone(), hero.clone(), hitbox.clone());
+                    move |event: &MouseDownEvent, phase, window, cx| {
+                        if phase != gpui::DispatchPhase::Bubble
+                            || event.button != MouseButton::Left
+                            || !hitbox.is_hovered(window)
+                        {
+                            return;
+                        }
+                        let grip = if bounds.contains(&event.position) {
+                            event.position.y - bounds.top()
+                        } else {
+                            px(thumb / 2.0)
+                        };
+                        drag.set(Some(grip));
+                        scroll_to(&list, event.position.y, grip);
+                        let _ = hero.update(cx, |hero, cx| {
+                            hero.turn.follow.release();
+                            hero.turn.rail.reader_scrolled = true;
+                            cx.notify();
+                        });
+                        cx.stop_propagation();
+                    }
+                });
+                window.on_mouse_event({
+                    let (drag, list, hero) = (drag.clone(), list.clone(), hero.clone());
+                    move |event: &MouseMoveEvent, phase, _, cx| {
+                        if phase == gpui::DispatchPhase::Capture
+                            && let Some(grip) = drag.get()
+                        {
+                            let floor = scroll_to(&list, event.position.y, grip);
+                            let _ = hero.update(cx, |hero, cx| {
+                                hero.turn.follow.active = floor;
+                                cx.notify();
+                            });
+                        }
+                    }
+                });
+                window.on_mouse_event(move |_: &MouseUpEvent, _, window, _| {
+                    if drag.take().is_some() {
+                        window.refresh();
+                    }
+                });
+            },
+        )
+        .absolute()
+        .top(px(super::chat::HEADER_HEIGHT))
+        .bottom_0()
+        .right(px(2.0))
+        .w(px(BAR_WIDTH))
+        .into_any_element()
+    }
+}

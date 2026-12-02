@@ -58,6 +58,7 @@ pub(super) struct Turn {
     pub(super) transcript: TranscriptProjection,
     pub(super) lines: Rc<RefCell<Vec<ChatLine>>>,
     pub(super) list: ListState,
+    pub(super) follow: super::follow::Follow,
     /// Turn keys whose "Completed in" disclosure is open.
     pub(super) expanded: HashSet<String>,
     pub(super) composer_stat: Option<ComposerStat>,
@@ -93,9 +94,10 @@ impl Turn {
     }
 
     pub(super) fn new() -> Self {
-        let list = ListState::new(0, ListAlignment::Top, px(TRANSCRIPT_OVERDRAW));
+        let list = ListState::new(0, ListAlignment::Top, px(TRANSCRIPT_OVERDRAW)).measure_all();
         crate::diagnostics::set_transcript_scroll(list.clone());
         Self {
+            follow: super::follow::Follow::default(),
             draft: String::new(),
             attachments: Vec::new(),
             submitting_files: false,
@@ -318,7 +320,18 @@ impl Hero {
             let previous_follow = self.turn.follow_generation;
             let previous_submission = self.turn.submission_generation;
             let next_draft = self.turn.draft_revision + 1;
+            let prefs = self.turn.prefs;
+            if let Some(previous) = self.turn.session.clone() {
+                match self.turn.follow.position(&self.turn.list) {
+                    Some(position) => self.reading_positions.insert(previous, position),
+                    None => self.reading_positions.remove(&previous),
+                };
+            }
             self.turn = Turn::new();
+            self.turn.follow = super::follow::Follow::restoring(
+                id.and_then(|id| self.reading_positions.get(id).copied()),
+            );
+            self.turn.prefs = prefs;
             self.turn.follow_generation = previous_follow + 1;
             self.turn.submission_generation = previous_submission + 1;
             self.turn.draft_revision = next_draft;
@@ -449,6 +462,11 @@ impl Hero {
         let voice = self.voice.view();
         let voice_expanded = self.voice.expanded();
         let composer_stat = self.turn.composer_stat;
+        let viewport = window.viewport_size();
+        let viewport = dsh_client_ui_conversation::units::u117c::PopoverViewport::new(
+            viewport.width.into(),
+            viewport.height.into(),
+        );
         props.facts.activity_expanded = voice_expanded;
         props.render_slot = Some(Box::new(move |slot, locked, _, cx| {
             use dsh_client_ui_conversation::units::u119c::InputBarSlot;
@@ -497,6 +515,7 @@ impl Hero {
                     compact_usage,
                     voice_expanded,
                     composer_stat,
+                    viewport,
                     &hero,
                     cx,
                 ),
@@ -535,6 +554,7 @@ impl Hero {
         if self.turn.busy() || !self.turn.activity.continuable() {
             return;
         }
+        self.turn.follow.start();
         self.turn.error = None;
         self.turn.submission_generation += 1;
         self.turn.queued = Some(String::new());
@@ -564,6 +584,7 @@ impl Hero {
             );
             return;
         }
+        self.turn.follow.start();
         self.turn.error = None;
         self.turn.submission_generation += 1;
         self.turn.queued = Some(draft.trim().to_owned());
@@ -912,12 +933,6 @@ impl Hero {
             // A newly opened session starts at its floor, on the latest Turn.
             if !self.turn.snapshot_ready {
                 self.turn.rail.reader_scrolled = false;
-                let count = self.turn.lines.borrow().len();
-                // Past the end clamps to the floor once rows are measured.
-                self.turn.list.scroll_to(gpui::ListOffset {
-                    item_ix: count,
-                    offset_in_item: px(0.0),
-                });
             }
             self.turn.snapshot_ready = true;
             self.dispatch_permission(window, cx);
@@ -1249,6 +1264,19 @@ impl Hero {
         cx.notify();
     }
 
+    /// Close the open turn usage dialog; whether one was open.
+    pub(super) fn dismiss_turn_usage(&mut self, cx: &mut Context<Self>) -> bool {
+        let open = self
+            .turn
+            .expanded
+            .iter()
+            .find(|key| key.ends_with(chat::USAGE_KEY_SUFFIX))
+            .cloned();
+        let Some(key) = open else { return false };
+        self.toggle_turn(key, cx);
+        true
+    }
+
     pub(super) fn set_feedback(&mut self, key: String, positive: bool, cx: &mut Context<Self>) {
         if self.turn.feedback.get(&key) == Some(&positive) {
             self.turn.feedback.remove(&key);
@@ -1412,6 +1440,7 @@ impl Hero {
             && (panel.is_some()
                 || self.header_menu == Some(super::header_menus::HeaderMenu::Panel));
         self.sync_jobs(jobs_visible, window, cx);
+        self.settle_transcript(window);
         let environment_overlay = self.environment_overlay(window, cx);
         let (inset, opacity) = panel.map_or((0.0, 0.0), |(inset, _, opacity)| (inset, opacity));
         crate::diagnostics::set_session_panel_frame(inset, opacity);
@@ -1420,11 +1449,16 @@ impl Hero {
             .is_none()
             .then(|| self.turn_rail(column_width(window) - inset, window, cx))
             .flatten();
-        let theme = cx.theme();
-        let p = theme.palette;
         let column = column_width(window);
         let width = cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE;
         let content_width = dsh_ui_prelude::metrics::conversation::chat_content_width(column);
+        let to_bottom = self.to_bottom_button(content_width, column - inset, cx);
+        let scrollbar = self
+            .trajectory
+            .is_none()
+            .then(|| self.transcript_scrollbar(cx));
+        let theme = cx.theme();
+        let p = theme.palette;
         crate::diagnostics::set_card_count("dockedEnvironment", usize::from(panel.is_some()));
         crate::diagnostics::set_assistant_bytes(
             self.turn
@@ -1441,6 +1475,7 @@ impl Hero {
         let title = self.session_title();
         let preset = self.preset_label(cx);
         div()
+            .relative()
             .size_full()
             .flex()
             .flex_col()
@@ -1466,9 +1501,12 @@ impl Hero {
                         .flex_1()
                         .min_h_0()
                         .pr(px(inset))
-                        .on_scroll_wheel(cx.listener(|hero, _, _, _| {
-                            hero.turn.rail.reader_scrolled = true;
-                        }))
+                        .on_scroll_wheel(cx.listener(
+                            |hero, event: &gpui::ScrollWheelEvent, window, cx| {
+                                let delta = event.delta.pixel_delta(window.line_height()).y;
+                                hero.transcript_wheeled(delta, window, cx);
+                            },
+                        ))
                         .child(
                             list(self.turn.list.clone(), move |ix, _, cx| {
                                 let lines = lines.borrow();
@@ -1493,6 +1531,7 @@ impl Hero {
                             .w_full(),
                         )
                         .children(rail)
+                        .children(to_bottom)
                         .when_some(panel, |body, (_, width, opacity)| {
                             body.child(self.docked_environment(width, opacity, cx))
                         })
@@ -1519,6 +1558,7 @@ impl Hero {
                         }),
                 ),
             )
+            .children(scrollbar)
     }
 }
 

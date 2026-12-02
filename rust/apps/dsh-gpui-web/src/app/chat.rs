@@ -40,6 +40,12 @@ use super::Hero;
 use super::activity::{
     self, Activity, ChangedFile, PresentedFile, Step, StepKind, SubmittedPlan, Trigger, TurnUsage,
 };
+use super::hint::{Side, hint, live_hint};
+use dsh_client_ui_conversation::units::u117c::context_meter::{
+    ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
+    ContextPressureProjection, render_context_meter,
+};
+use dsh_client_ui_conversation::units::u117c::PopoverViewport;
 use dsh_client_ui_settings_general::units::u158b::general_controls::TranscriptViewMode;
 
 /// Conversation-facing General settings.
@@ -75,14 +81,6 @@ impl ChatPrefs {
             TranscriptViewMode::Verbose => false,
         }
     }
-
-    fn shows(self, step: &Step) -> bool {
-        match self.detail {
-            TranscriptViewMode::Compact => false,
-            TranscriptViewMode::Standard => step.kind != StepKind::Context,
-            TranscriptViewMode::Detailed | TranscriptViewMode::Verbose => true,
-        }
-    }
 }
 
 /// Oracle `.header` height: 10px top padding, a 30px title row, and the tabs.
@@ -115,6 +113,8 @@ pub(super) enum ChatLine {
         key: String,
         duration_ms: u64,
         expanded: bool,
+        /// Folding changes what is shown; otherwise the row is a plain label.
+        foldable: bool,
         /// The turn ended in an error: "Failed", always open, no chevron.
         failed: bool,
         stopped: bool,
@@ -439,11 +439,9 @@ pub(super) fn derive_lines(
     for (ix, group) in groups.into_iter().enumerate() {
         let steps = group.turn.map_or(&[][..], |turn| activity.steps(turn));
         let visible_step = |step: &Step| {
-            (prefs.shows(step)
-                || (step.kind == StepKind::Context && prefs.detail != TranscriptViewMode::Compact))
-                && !group
-                    .turn
-                    .is_some_and(|turn| activity.is_trigger_step(turn, step))
+            !group
+                .turn
+                .is_some_and(|turn| activity.is_trigger_step(turn, step))
                 && !matches!(step.notice, Some(activity::Notice::Retry { .. }))
         };
         let step_lines = |turn_key: &str| {
@@ -598,6 +596,8 @@ pub(super) fn derive_lines(
                 key: format!("{turn_key}:process"),
                 duration_ms,
                 expanded: open,
+                foldable: steps.iter().any(visible_step)
+                    || (prefs.final_reply_only && group.replies.len() > 1),
                 failed: failed_turn,
                 stopped,
             });
@@ -1006,6 +1006,25 @@ fn action_button(
         .child(icon(glyph).size(16.0).color(color))
 }
 
+/// Copy control with the oracle's one-second "Copied" state.
+fn copy_button(
+    key: String,
+    text: impl Into<SharedString>,
+    color: impl Into<Hsla>,
+    hover: impl Into<Hsla>,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
+    let text = text.into();
+    let label = cx.t(
+        "common",
+        if super::clip::copied(&key) { "copied" } else { "copy" },
+    );
+    action_button(key.clone().into(), super::clip::glyph(&key), color, hover)
+        .relative()
+        .child(live_hint(key.clone(), label, Side::Bottom))
+        .on_click(move |_, window, cx| super::clip::copy(&key, text.to_string(), window, cx))
+}
+
 fn running_slot_frame(slot: f32, t: f32) -> (f32, f32) {
     let curve = (0.2, 0.8, 0.2, 1.0);
     let bezier = dsh_client_ui_core::layout::metrics::motion::cubic_bezier;
@@ -1346,17 +1365,7 @@ pub(super) fn render_line(
                             )
                         })
                         .child(
-                            action_button(
-                                format!("{key}-copy").into(),
-                                "copy-outline",
-                                tertiary,
-                                hover,
-                            )
-                            .on_click(move |_, _, cx| {
-                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                    copy.to_string(),
-                                ));
-                            }),
+                            copy_button(format!("{key}-copy"), copy, tertiary, hover, cx),
                         ),
                 )
                 .into_any_element();
@@ -2101,6 +2110,7 @@ pub(super) fn render_line(
             key,
             duration_ms,
             expanded,
+            foldable,
             stopped,
             ..
         } => {
@@ -2120,13 +2130,16 @@ pub(super) fn render_line(
                 .border_r_0()
                 .border_color(p.alias_border_l2)
                 .when(!stopped, |row| {
+                    row.child(cx.t("chat", "message.turnProcess.took"))
+                        .child(duration_label(*duration_ms))
+                })
+                .when(!stopped && *foldable, |row| {
                     row.cursor_pointer()
+                        .hover(|row| row.text_color(p.alias_label_secondary))
                         .on_click(move |_, _, cx| {
                             let toggle = toggle.clone();
                             let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                         })
-                        .child(cx.t("chat", "message.turnProcess.took"))
-                        .child(duration_label(*duration_ms))
                         .child(
                             div().ml(px(4.0)).child(
                                 icon(if *expanded {
@@ -2807,7 +2820,7 @@ pub(super) fn render_line(
             usage_open,
             hover_only,
         } => {
-            let usage_key = format!("{}:usage", key.trim_end_matches(":actions"));
+            let usage_key = format!("{}{USAGE_KEY_SUFFIX}", key.trim_end_matches(":actions"));
             let usage_hero = hero.clone();
             let panel_hero = hero.clone();
             let copy_text = copy_text.clone();
@@ -2845,23 +2858,13 @@ pub(super) fn render_line(
                     })
                 })
                 .child(
-                    action_button(
-                        format!("{key}-copy").into(),
-                        "copy-outline",
-                        tertiary,
-                        hover,
-                    )
-                    .relative()
-                    .child(
+                    copy_button(format!("{key}-copy"), copy_text, tertiary, hover, cx).child(
                         gpui::canvas(|_, _, _| (), |bounds, (), _, _| {
                             crate::diagnostics::set_footer_copy_bounds(bounds);
                         })
                         .absolute()
                         .inset_0(),
-                    )
-                    .on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_text.to_string()));
-                    }),
+                    ),
                 )
                 .child(
                     action_button(
@@ -2907,6 +2910,20 @@ pub(super) fn render_line(
                             gpui::transparent_black()
                         },
                     )
+                    .relative()
+                    .child(hint(
+                        format!("{key}-branch"),
+                        cx.t(
+                            "chat",
+                            if fork_seq.is_some() {
+                                "message.branch"
+                            } else {
+                                "message.branchUnavailable"
+                            },
+                        ),
+                        Side::Bottom,
+                        0,
+                    ))
                     .when_some(fork_seq, |button, fork_seq| {
                         button
                             .relative()
@@ -2949,7 +2966,10 @@ pub(super) fn render_line(
                                     pill.cursor_pointer()
                                         .hover(move |style| style.bg(hover))
                                         .when(*usage_open, |pill| pill.bg(hover))
-                                        .on_click(move |_, _, cx| {
+                                        .on_click(move |event, _, cx| {
+                                            if super::press::closed_by(TURN_USAGE, event) {
+                                                return;
+                                            }
                                             let toggle_key = toggle_key.clone();
                                             let _ = usage_hero.update(cx, |hero, cx| {
                                                 hero.toggle_turn(toggle_key, cx)
@@ -3008,7 +3028,7 @@ pub(super) fn render_line(
         .pl(px(side))
         .pr(px(side + super::composer::SCROLL_GUTTER))
         .pt(px(top))
-        .pb(px(if last { 32.0 } else { 0.0 }))
+        .pb(px(if last { 16.0 } else { 0.0 }))
         .child(div().w(px(content_width)).max_w_full().child(body))
         .into_any_element()
 }
@@ -3066,17 +3086,6 @@ pub(super) struct TokenUsage {
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct ContextPressure {
-    #[serde(default)]
-    context_window: Option<u64>,
-    #[serde(default)]
-    pressure_tokens: Option<u64>,
-    #[serde(default)]
-    projected_tokens: Option<u64>,
-}
-
-#[derive(Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub(super) struct ModelRef {
     pub(super) provider: String,
     pub(super) model: String,
@@ -3111,7 +3120,9 @@ pub(super) struct ProjectionValues {
     #[serde(default)]
     token_usage: Option<TokenUsage>,
     #[serde(default)]
-    context_pressure: Option<ContextPressure>,
+    context_pressure: Option<ContextPressureProjection>,
+    #[serde(default)]
+    context_breakdown: Option<ContextBreakdown>,
     #[serde(default)]
     pub(super) model_selection: Option<ModelSelection>,
     #[serde(default)]
@@ -3140,6 +3151,46 @@ impl ProjectionValues {
 pub(super) enum ComposerStat {
     Activity,
     Usage,
+    Context,
+}
+
+const CONTEXT_METER: &str = "composer-context";
+
+/// The shared occupancy ring and its click-open breakdown panel.
+fn context_meter(
+    values: &ProjectionValues,
+    open: bool,
+    viewport: PopoverViewport,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let pressure = values
+        .context_pressure
+        .filter(|pressure| pressure.context_window.is_some_and(|window| window > 0))?;
+    let state = ContextMeterState {
+        pressure: Some(pressure),
+        breakdown: values.context_breakdown,
+        open,
+    };
+    let owner = hero.clone();
+    let dispatch: ContextMeterDispatch = std::rc::Rc::new(move |gesture, window, cx| {
+        let at = window.mouse_position();
+        let next = match gesture {
+            ContextMeterGesture::Close => {
+                super::press::dismissed(CONTEXT_METER, at);
+                None
+            }
+            ContextMeterGesture::Toggle if super::press::closed_at(CONTEXT_METER, at) => return,
+            ContextMeterGesture::Toggle => (!open).then_some(ComposerStat::Context),
+        };
+        let _ = owner.update(cx, |hero, cx| {
+            if next.is_some() || hero.turn.composer_stat == Some(ComposerStat::Context) {
+                hero.set_composer_stat(next, window, cx);
+            }
+        });
+    });
+    let locale = cx.global::<dsh_ui_prelude::locale::Catalog>().locale();
+    render_context_meter(&state, locale.as_tag(), &dispatch, viewport, cx)
 }
 
 fn pill(
@@ -3191,6 +3242,7 @@ fn pill(
         .id(match stat {
             ComposerStat::Activity => "composer-stat-activity",
             ComposerStat::Usage => "composer-stat-usage",
+            ComposerStat::Context => CONTEXT_METER,
         })
         .focusable()
         .tab_index(0)
@@ -3261,6 +3313,7 @@ pub(super) fn stats_pills(
     compact: bool,
     voice_expanded: bool,
     open: Option<ComposerStat>,
+    viewport: PopoverViewport,
     hero: &WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
@@ -3405,19 +3458,15 @@ pub(super) fn stats_pills(
         }
     }
     let stat_count = pills.len();
-    let context = if !voice_expanded
-        && let Some(pressure) = &values.context_pressure
-        && let Some(window) = pressure.context_window.filter(|window| *window > 0)
-        && let Some(used) = pressure.projected_tokens.or(pressure.pressure_tokens)
-    {
-        let percent = (used as f64 / window as f64 * 100.0).round().min(100.0);
-        pills.push(pill(None, format!("{percent}%"), None, open, hero, cx));
-        1
+    let context = if voice_expanded {
+        None
     } else {
-        0
+        context_meter(values, open == Some(ComposerStat::Context), viewport, hero, cx)
     };
+    let context_count = usize::from(context.is_some());
+    pills.extend(context);
     crate::diagnostics::set_card_count("composerStats", stat_count);
-    crate::diagnostics::set_card_count("composerContext", context);
+    crate::diagnostics::set_card_count("composerContext", context_count);
     crate::diagnostics::set_card_count(
         "composerStatDialogs",
         usize::from(activity_dialog) + usize::from(usage_dialog),
@@ -3852,6 +3901,12 @@ pub(super) enum ModelMenuPane {
     Effort,
 }
 
+/// Press-guard ids of the model menu and the turn usage dialog.
+const MODEL_MENU: &str = "model-menu";
+const TURN_USAGE: &str = "turn-usage";
+/// Suffix of the expansion key that opens a turn's usage dialog.
+pub(super) const USAGE_KEY_SUFFIX: &str = ":usage";
+
 /// Composer `Model` slot: catalog display name, reasoning effort, and the
 /// oracle model menu grouped by provider.
 pub(super) fn model_chip(
@@ -3903,7 +3958,10 @@ pub(super) fn model_chip(
         .text_color(p.alias_label_secondary)
         .hover(move |style| style.bg(p.alias_interactive_bg_hover))
         .when(open, |chip| chip.bg(p.alias_interactive_bg_hover))
-        .on_click(move |_, window, cx| {
+        .on_click(move |event, window, cx| {
+            if super::press::closed_by(MODEL_MENU, event) {
+                return;
+            }
             let _ = toggle.update(cx, |hero, cx| {
                 hero.set_model_menu((!open).then_some(ModelMenuPane::Root), window, cx);
             });
@@ -3944,7 +4002,14 @@ pub(super) fn model_chip(
             .rounded(px(16.0))
             .bg(p.alias_bg_base)
             .shadow_lg()
-            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation());
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down_out({
+                let owner = hero.clone();
+                move |event, window, cx| {
+                    super::press::dismissed(MODEL_MENU, event.position);
+                    let _ = owner.update(cx, |hero, cx| hero.set_model_menu(None, window, cx));
+                }
+            });
         if pane == ModelMenuPane::Root {
             let items = [(ModelMenuPane::Models, "menu.model", Some(name.clone().into())),
                          (ModelMenuPane::Effort, "menu.effort", effort_label)];
@@ -4202,7 +4267,8 @@ fn usage_panel(usage: &TurnUsage, key: String, hero: WeakEntity<Hero>, cx: &App)
         rows,
         cx,
     )
-    .on_mouse_down_out(move |_, _, cx| {
+    .on_mouse_down_out(move |event, _, cx| {
+        super::press::dismissed(TURN_USAGE, event.position);
         let key = key.clone();
         let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
     })

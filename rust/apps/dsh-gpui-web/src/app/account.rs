@@ -116,7 +116,7 @@ fn attempt_open(state: &Value) -> bool {
     )
 }
 
-fn open_url(url: &str) {
+pub(super) fn open_url(url: &str) {
     if let Some(window) = web_sys::window() {
         let _ = window.open_with_url_and_target_and_features(url, "_blank", "noopener,noreferrer");
     }

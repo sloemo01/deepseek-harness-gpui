@@ -1,23 +1,45 @@
 //! Assistant reply markdown from the oracle `MarkdownText` stylesheet: 16px
 //! block rhythm, 32/16px heading margins, 18px list indentation with 6px item
 //! gaps, linked text in the link alias, inline-code chips, file-link chips for
-//! the turn's produced files, and syntax-highlighted fences.
+//! the turn's produced files, measured tables, and syntax-highlighted fences
+//! with wrap and copy controls.
 
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
 
+use dsh_client_ui_primitives::units::u130a::{LinkIconKind, classify_link_path};
 use dsh_client_ui_primitives::units::u146c::file_link::{FileLink, parse_file_link};
 use dsh_ui_prelude::{
-    ActiveTheme,
-    markdown::{self, HeadingLevel, MarkdownKind, MarkdownNode, Tag},
+    ActiveTheme, Localize,
+    components::hairline,
+    markdown::{self, Alignment, HeadingLevel, MarkdownKind, MarkdownNode, Tag},
 };
 use gpui::{
-    AnyElement, App, FontStyle, FontWeight, HighlightStyle, Hsla, InteractiveElement,
+    AnyElement, App, FontFeatures, FontStyle, FontWeight, HighlightStyle, Hsla, InteractiveElement,
     InteractiveText, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
-    StrikethroughStyle, Styled, StyledText, TextStyle, Window, div, px,
+    StrikethroughStyle, Styled, StyledText, TextStyle, Window, div, prelude::FluentBuilder, px,
 };
 
-use super::highlight;
+use super::{
+    clip, highlight,
+    hint::{Side, live_hint},
+};
+
+thread_local! {
+    /// Link under the pointer: its paragraph and index there.
+    static HOVERED_LINK: RefCell<Option<(SharedString, usize)>> = const { RefCell::new(None) };
+    /// Fences switched to horizontal scrolling. Wrapping is the default.
+    static UNWRAPPED: RefCell<HashSet<String>> = RefCell::default();
+}
+
+/// Destination of one clickable range.
+#[derive(Clone)]
+enum Target {
+    File(FileLink),
+    Url(String),
+}
 
 /// Opens a workspace path from a file chip.
 pub(super) type OpenPath = Rc<dyn Fn(FileLink, &mut Window, &mut App)>;
@@ -41,11 +63,15 @@ impl Mentions {
     }
 }
 
-/// Six-per-em spaces standing in for the chip's 5px inline padding.
-const CHIP_PAD: &str = "\u{2006}\u{2006}";
+/// Spaces standing in for the chip's 5px inline padding and its border.
+const CHIP_PAD: &str = "\u{2005}\u{2009}";
+/// Inline code size in thousandths of the surrounding text.
+const CODE_SIZE: u32 = 875;
+/// Chip box: a 19px line and its border.
+const CHIP_HEIGHT: f32 = 20.0;
 /// Space reserved for the oracle's inline `LinkIconMedium` (1.1em box with a
 /// 0.25em lead and 0.125em trail); `GlyphOverlay` paints the SVG over it.
-const ICON_SLOT: &str = "\u{2003}\u{2005}\u{2006}";
+const ICON_SLOT: &str = "\u{2003}\u{2009}\u{2009}\u{2006}";
 
 const BLOCK_GAP: f32 = 16.0;
 const LIST_INDENT: f32 = 18.0;
@@ -56,10 +82,10 @@ struct Inline<'m> {
     highlights: Vec<(Range<usize>, HighlightStyle)>,
     /// Ranges set in the code family.
     code: Vec<Range<usize>>,
-    /// Clickable file chips and the path each opens.
-    files: Vec<(Range<usize>, FileLink)>,
-    /// Byte offsets of reserved icon slots and the path each icon classifies.
-    glyphs: Vec<(usize, String)>,
+    /// Clickable file chips and links, and what each opens.
+    files: Vec<(Range<usize>, Target)>,
+    /// Byte offsets of reserved icon slots and each icon's category.
+    glyphs: Vec<(usize, LinkIconKind)>,
     mentions: &'m Mentions,
     in_link: bool,
 }
@@ -138,10 +164,7 @@ fn push_chip(
     cx: &App,
 ) {
     let p = cx.theme().palette;
-    let chip = HighlightStyle {
-        background_color: Some(p.alias_markdown_inline_code.into()),
-        ..style
-    };
+    let chip = style;
     let start = out.text.len();
     push(out, CHIP_PAD, chip);
     let body = out.text.len();
@@ -153,11 +176,11 @@ fn push_chip(
                 ..chip
             };
             if is_code_path(&path) {
-                push_slot(out, &path, link);
+                push_slot(out, classify_link_path(&path), link);
             }
             push(out, value, link);
             out.files
-                .push((body..out.text.len(), FileLink { path, line: None }));
+                .push((body..out.text.len(), Target::File(FileLink { path, line: None })));
         }
         None => push(out, value, chip),
     }
@@ -208,19 +231,23 @@ fn collect_inline(nodes: &[MarkdownNode], style: HighlightStyle, out: &mut Inlin
                     },
                     _ => style,
                 };
-                let file = match tag {
-                    Tag::Link { dest_url, .. } => parse_file_link(dest_url),
+                let target = match tag {
+                    Tag::Link { dest_url, .. } => match parse_file_link(dest_url) {
+                        Some(file) => Some((classify_link_path(&file.path), Target::File(file))),
+                        None => is_safe_url(dest_url)
+                            .then(|| (LinkIconKind::Url, Target::Url(dest_url.to_string()))),
+                    },
                     _ => None,
                 };
                 let was_link = out.in_link;
                 out.in_link |= matches!(tag, Tag::Link { .. });
                 let start = out.text.len();
-                if let Some(file) = &file {
-                    push_slot(out, &file.path, nested);
+                if let Some((kind, _)) = &target {
+                    push_slot(out, *kind, nested);
                 }
                 collect_inline(&node.children, nested, out, cx);
-                if let Some(file) = file {
-                    out.files.push((start..out.text.len(), file));
+                if let Some((_, target)) = target {
+                    out.files.push((start..out.text.len(), target));
                 }
                 out.in_link = was_link;
             }
@@ -230,9 +257,17 @@ fn collect_inline(nodes: &[MarkdownNode], style: HighlightStyle, out: &mut Inlin
     }
 }
 
-/// Reserves icon space before a file link and records where to paint it.
-fn push_slot(out: &mut Inline<'_>, path: &str, style: HighlightStyle) {
-    out.glyphs.push((out.text.len(), path.to_owned()));
+/// Oracle `renderSafeLink` protocols.
+fn is_safe_url(url: &str) -> bool {
+    let url = url.trim_start().to_ascii_lowercase();
+    ["http://", "https://", "mailto:"]
+        .iter()
+        .any(|scheme| url.starts_with(scheme))
+}
+
+/// Reserves icon space before a link and records where to paint it.
+fn push_slot(out: &mut Inline<'_>, kind: LinkIconKind, style: HighlightStyle) {
+    out.glyphs.push((out.text.len(), kind));
     push(out, ICON_SLOT, style);
 }
 
@@ -264,8 +299,19 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         let base = TextStyle {
             color: ctx.color,
             font_family: typography.text_family.clone(),
+            font_weight: if ctx.heading {
+                FontWeight::SEMIBOLD
+            } else {
+                FontWeight::default()
+            },
             ..TextStyle::default()
         };
+        // Ligatures stay off, and code outside headings is set smaller.
+        let mut features = vec![("calt".to_string(), 0)];
+        if !ctx.heading {
+            features.push(("DSsz".to_string(), CODE_SIZE));
+        }
+        let features = FontFeatures(std::sync::Arc::new(features));
         let mut runs = Vec::new();
         let mut ix = 0;
         for (range, style) in inline.highlights {
@@ -278,68 +324,153 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         if ix < text.len() {
             runs.push(base.to_run(text.len() - ix));
         }
+        // Chips without a highlight of their own share the prose run.
+        let mut split = Vec::with_capacity(runs.len() + inline.code.len() * 2);
         let mut offset = 0;
-        for run in &mut runs {
-            if inline.code.iter().any(|code| code.contains(&offset)) {
-                run.font.family = typography.code_family.clone();
+        for run in runs {
+            let end = offset + run.len;
+            while offset < end {
+                let chip = inline.code.iter().find(|code| code.end > offset);
+                let (stop, code) = match chip {
+                    Some(chip) if chip.start <= offset => (chip.end.min(end), true),
+                    Some(chip) => (chip.start.min(end), false),
+                    None => (end, false),
+                };
+                let mut part = run.clone();
+                part.len = stop - offset;
+                if code {
+                    part.font.family = typography.code_family.clone();
+                    part.font.features = features.clone();
+                }
+                split.push(part);
+                offset = stop;
             }
-            offset += run.len;
         }
-        StyledText::new(text).with_runs(runs)
+        StyledText::new(text).with_runs(split)
     };
-    let glyphs = std::mem::take(&mut inline.glyphs);
+    let glyphs = inline.glyphs;
+    let chips = inline.code;
     let layout = styled.layout().clone();
-    let text_element = match (&ctx.mentions.open, inline.files.is_empty()) {
-        (Some(open), false) => {
-            let open = open.clone();
-            let (ranges, paths): (Vec<_>, Vec<_>) = inline.files.into_iter().unzip();
-            let id = SharedString::from(format!(
-                "{}:{}",
-                ctx.id,
-                nodes.first().map_or(0, |node| node.source.start)
-            ));
-            InteractiveText::new(id, styled)
-                .on_click(ranges, move |ix, window, cx| {
-                    if let Some(path) = paths.get(ix) {
-                        open(path.clone(), window, cx);
+    let id = SharedString::from(format!(
+        "{}:{}",
+        ctx.id,
+        nodes.first().map_or(0, |node| node.source.start)
+    ));
+    let ranges: Vec<Range<usize>> = inline.files.iter().map(|(range, _)| range.clone()).collect();
+    let text_element = if inline.files.is_empty() {
+        styled.into_any_element()
+    } else {
+        let open = ctx.mentions.open.clone();
+        let targets: Vec<_> = inline.files.into_iter().map(|(_, target)| target).collect();
+        let (hover_id, hover_ranges) = (id.clone(), ranges.clone());
+        InteractiveText::new(id.clone(), styled)
+            .on_click(ranges.clone(), move |ix, window, cx| match targets.get(ix) {
+                Some(Target::File(file)) => {
+                    if let Some(open) = &open {
+                        open(file.clone(), window, cx);
                     }
-                })
-                .into_any_element()
-        }
-        _ => styled.into_any_element(),
+                }
+                Some(Target::Url(url)) => super::account::open_url(url),
+                None => {}
+            })
+            .on_hover(move |index, _, window, _| {
+                let link = index
+                    .and_then(|index| hover_ranges.iter().position(|range| range.contains(&index)))
+                    .map(|ix| (hover_id.clone(), ix));
+                HOVERED_LINK.with_borrow_mut(|hovered| {
+                    // Another paragraph may already own the hover.
+                    let ours = hovered.as_ref().is_some_and(|(id, _)| *id == hover_id);
+                    if *hovered != link && (link.is_some() || ours) {
+                        *hovered = link;
+                        window.refresh();
+                    }
+                });
+            })
+            .into_any_element()
     };
-    if glyphs.is_empty() {
+    if glyphs.is_empty() && chips.is_empty() && ranges.is_empty() {
         return text_element;
     }
-    let color: Hsla = cx.theme().palette.alias_link.into();
+    let p = cx.theme().palette;
+    let link_color: Hsla = p.alias_link.into();
+    let (chip_fill, chip_border) = (p.alias_markdown_inline_code, p.alias_border_l1);
+    let heading = ctx.heading;
+    let behind = layout.clone();
     div()
         .relative()
+        .child(
+            gpui::canvas(
+                |_, _, _| (),
+                move |_, (), window, _| {
+                    let line = behind.line_height();
+                    let height = if heading { line } else { px(CHIP_HEIGHT) };
+                    for chip in &chips {
+                        for mut bounds in spans(&behind, chip) {
+                            bounds.origin.y += (line - height) / 2.0;
+                            bounds.size.height = height;
+                            window.paint_quad(gpui::quad(
+                                bounds,
+                                px(dsh_ui_prelude::metrics::radius::SM),
+                                chip_fill,
+                                hairline(),
+                                chip_border,
+                                gpui::BorderStyle::Solid,
+                            ));
+                        }
+                    }
+                },
+            )
+            .absolute()
+            .size_full(),
+        )
         .child(text_element)
         .child(
             gpui::canvas(
                 |_, _, _| (),
                 move |_, (), window, cx| {
                     let line = layout.line_height();
-                    let size = window.text_style().font_size.to_pixels(window.rem_size()) * 1.1;
-                    for (index, path) in &glyphs {
+                    let font = window.text_style().font_size.to_pixels(window.rem_size());
+                    let size = font * 1.1;
+                    for (index, kind) in &glyphs {
                         let Some(origin) = layout.position_for_index(*index) else {
                             continue;
                         };
-                        let kind = dsh_client_ui_primitives::units::u130a::classify_link_path(path);
                         let bounds = gpui::Bounds {
-                            origin: gpui::point(origin.x + size * (0.25 / 1.1), origin.y + (line - size) / 2.0),
+                            origin: gpui::point(origin.x + font * 0.18, origin.y + (line - size) / 2.0),
                             size: gpui::size(size, size),
                         };
                         let _ = window.paint_svg(
                             bounds,
                             dsh_ui_prelude::icons::icon_asset_path(
-                                link_glyph(kind),
+                                link_glyph(*kind),
                                 dsh_ui_prelude::icons::IconWeight::Medium,
                             ),
                             gpui::TransformationMatrix::default(),
-                            color,
+                            link_color,
                             cx,
                         );
+                    }
+                    let hovered = HOVERED_LINK.with_borrow(|hovered| {
+                        hovered.as_ref().filter(|(hovered, _)| *hovered == id).map(|(_, ix)| *ix)
+                    });
+                    let Some(mut range) = hovered.and_then(|ix| ranges.get(ix)).cloned() else {
+                        return;
+                    };
+                    if glyphs.iter().any(|(index, _)| *index == range.start) {
+                        range.start += ICON_SLOT.len();
+                    }
+                    for span in spans(&layout, &range) {
+                        // A dotted line 3px under the baseline.
+                        let y = span.origin.y + line / 2.0 + font * 0.36 + px(3.0);
+                        let mut x = span.left();
+                        while x < span.right() {
+                            let dot = gpui::Bounds {
+                                origin: gpui::point(x, y),
+                                size: gpui::size(px(1.0), px(1.0)),
+                            };
+                            window.paint_quad(gpui::fill(dot, link_color));
+                            x += px(2.0);
+                        }
                     }
                 },
             )
@@ -349,9 +480,35 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         .into_any_element()
 }
 
+/// Line boxes a text range covers, one per visual line.
+fn spans(layout: &gpui::TextLayout, range: &Range<usize>) -> Vec<gpui::Bounds<gpui::Pixels>> {
+    let (Some(start), Some(end)) = (
+        layout.position_for_index(range.start),
+        layout.position_for_index(range.end),
+    ) else {
+        return Vec::new();
+    };
+    let bounds = layout.bounds();
+    let line = layout.line_height();
+    let mut spans = Vec::new();
+    let mut y = start.y;
+    while y <= end.y {
+        let left = if y == start.y { start.x } else { bounds.left() };
+        let last = y + line > end.y;
+        let right = if last { end.x } else { bounds.right() };
+        if right > left {
+            spans.push(gpui::Bounds {
+                origin: gpui::point(left, y),
+                size: gpui::size(right - left, line),
+            });
+        }
+        y += line;
+    }
+    spans
+}
+
 /// Asset glyph of one link-icon category.
-fn link_glyph(kind: dsh_client_ui_primitives::units::u130a::LinkIconKind) -> &'static str {
-    use dsh_client_ui_primitives::units::u130a::LinkIconKind;
+fn link_glyph(kind: LinkIconKind) -> &'static str {
     match kind {
         LinkIconKind::Url => "globe-outline",
         LinkIconKind::Folder => "folder-close",
@@ -369,24 +526,68 @@ struct Ctx<'a> {
     mentions: &'a Mentions,
     /// Inherited text color, needed when runs are built eagerly.
     color: Hsla,
+    /// Inside a blockquote, where every table fills the column.
+    quoted: bool,
+    /// Enclosing lists, which pick the bullet.
+    depth: usize,
+    /// Inside a heading, where code keeps the heading's size.
+    heading: bool,
 }
 
-/// Margin above a block: none for the first block, 32px before headings.
-fn block_top(node: &MarkdownNode, first: bool) -> f32 {
-    if first {
+/// Disc, circle, then square, as CSS nests them. Drawn rather than typeset:
+/// the bundled faces have no circle or square.
+fn bullet(depth: usize, color: Hsla) -> AnyElement {
+    let mark = div().absolute().left(px(2.0)).top(px(10.0)).size(px(5.0));
+    match depth {
+        0 => mark.rounded_full().bg(color),
+        1 => mark.rounded_full().border_1().border_color(color),
+        _ => mark.bg(color),
+    }
+    .into_any_element()
+}
+
+fn is_list(node: &MarkdownNode) -> bool {
+    matches!(node.kind, MarkdownKind::Container(Tag::List(_)))
+}
+
+fn heading_level(node: &MarkdownNode) -> Option<HeadingLevel> {
+    match node.kind {
+        MarkdownKind::Container(Tag::Heading { level, .. }) => Some(level),
+        _ => None,
+    }
+}
+
+/// Top and bottom margins of one block between `previous` and `next`.
+fn margins(node: &MarkdownNode, previous: Option<&MarkdownNode>, next: Option<&MarkdownNode>) -> (f32, f32) {
+    let minor = |node: &MarkdownNode| {
+        heading_level(node).is_some_and(|level| {
+            matches!(level, HeadingLevel::H4 | HeadingLevel::H5 | HeadingLevel::H6)
+        })
+    };
+    match &node.kind {
+        // h4-h6 sit 8px above a following list.
+        _ if minor(node) => (BLOCK_GAP, if next.is_some_and(is_list) { 8.0 } else { BLOCK_GAP }),
+        MarkdownKind::Container(Tag::Heading { .. }) => (32.0, BLOCK_GAP),
+        MarkdownKind::Container(Tag::List(_)) => {
+            (if previous.is_some_and(minor) { 8.0 } else { BLOCK_GAP }, BLOCK_GAP)
+        }
+        MarkdownKind::Container(Tag::BlockQuote(_)) => (BLOCK_GAP, 0.0),
+        MarkdownKind::Container(Tag::Table(_)) => (0.0, 0.0),
+        MarkdownKind::CodeBlock { .. } => (BLOCK_GAP, 11.0),
+        MarkdownKind::Rule => (32.0, 32.0),
+        _ => (BLOCK_GAP, BLOCK_GAP),
+    }
+}
+
+/// Collapsed margin above block `ix`; none for the first block.
+fn block_top(nodes: &[MarkdownNode], ix: usize) -> f32 {
+    if ix == 0 {
         return 0.0;
     }
-    match &node.kind {
-        MarkdownKind::Container(Tag::Heading { level, .. })
-            if matches!(
-                level,
-                HeadingLevel::H1 | HeadingLevel::H2 | HeadingLevel::H3
-            ) =>
-        {
-            32.0
-        }
-        _ => BLOCK_GAP,
-    }
+    let before = (ix >= 2).then(|| &nodes[ix - 2]);
+    let (_, bottom) = margins(&nodes[ix - 1], before, nodes.get(ix));
+    let (top, _) = margins(&nodes[ix], nodes.get(ix - 1), nodes.get(ix + 1));
+    top.max(bottom)
 }
 
 fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
@@ -404,32 +605,34 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
                 _ => (14.0, 24.0),
             };
             div()
-                .mb(px(
-                    if matches!(
-                        level,
-                        HeadingLevel::H1 | HeadingLevel::H2 | HeadingLevel::H3
-                    ) {
-                        16.0 - BLOCK_GAP
-                    } else {
-                        0.0
-                    },
-                ))
                 .text_size(px(size))
                 .line_height(px(line))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(inline_element(&node.children, ctx, cx))
+                .child(inline_element(
+                    &node.children,
+                    &Ctx {
+                        heading: true,
+                        ..*ctx
+                    },
+                    cx,
+                ))
                 .into_any_element()
         }
         MarkdownKind::Container(Tag::List(start)) => {
             let start = *start;
+            let depth = ctx.depth;
+            let ctx = &Ctx {
+                depth: ctx.depth + 1,
+                ..*ctx
+            };
             div()
                 .flex()
                 .flex_col()
                 .gap(px(ITEM_GAP))
                 .children(node.children.iter().enumerate().map(|(ix, item)| {
-                    let marker: SharedString = match start {
-                        Some(first) => format!("{}.", first + ix as u64).into(),
-                        None => "•".into(),
+                    let marker = match start {
+                        Some(first) => div().child(format!("{}.", first + ix as u64)).into_any_element(),
+                        None => bullet(depth, p.alias_label_secondary.into()),
                     };
                     div()
                         .flex()
@@ -437,6 +640,14 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
                             div()
                                 .flex_none()
                                 .w(px(LIST_INDENT))
+                                .map(|seat| match start {
+                                    // Numbers end just before the text, as CSS
+                                    // outside markers do.
+                                    Some(_) => {
+                                        seat.flex().justify_end().pr(px(4.0)).whitespace_nowrap()
+                                    }
+                                    None => seat.relative(),
+                                })
                                 .text_color(p.alias_label_secondary)
                                 .child(marker),
                         )
@@ -446,92 +657,20 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
                                 .flex_col()
                                 .flex_1()
                                 .min_w_0()
-                                .gap(px(4.0))
                                 .children(list_item(item, ctx, cx)),
                         )
                 }))
                 .into_any_element()
         }
         MarkdownKind::Container(Tag::BlockQuote(_)) => div()
-            .pl(px(12.0))
-            .border_l(px(3.0))
-            .border_color(p.alias_border_l3)
-            .text_color(p.alias_label_secondary)
-            .child(blocks(
-                &node.children,
-                &Ctx {
-                    color: p.alias_label_secondary.into(),
-                    ..*ctx
-                },
-                cx,
-            ))
+            .pl(px(14.0))
+            .border_l(px(2.0))
+            .border_color(p.alias_label_caption)
+            .child(blocks(&node.children, &Ctx { quoted: true, ..*ctx }, cx))
             .into_any_element(),
-        MarkdownKind::CodeBlock { info, text } => {
-            let code = text.trim_end_matches('\n').to_owned();
-            let lang = info
-                .as_deref()
-                .and_then(|info| info.split_whitespace().next())
-                .filter(|lang| !lang.is_empty())
-                .map(|lang| SharedString::from(lang.to_owned()));
-            let copy = code.clone();
-            let code_size = theme.typography.code_font_size;
-            let tool = |glyph: &'static str| {
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(24.0))
-                    .rounded(px(6.0))
-                    .child(
-                        dsh_ui_prelude::icon(glyph)
-                            .size(14.0)
-                            .color(p.alias_label_tertiary),
-                    )
-            };
-            div()
-                .flex()
-                .flex_col()
-                .rounded(px(16.0))
-                .bg(p.alias_markdown_code_block)
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .h(px(40.0))
-                        .pl(px(20.0))
-                        .pr(px(14.0))
-                        .text_size(px(11.0))
-                        .text_color(p.alias_label_tertiary)
-                        .font_family(theme.typography.code_family.clone())
-                        .child(div().flex_1().children(lang.clone()))
-                        .child(tool("wrap-lines-outline"))
-                        .child(
-                            tool("copy-outline")
-                                .id(SharedString::from(format!(
-                                    "code-copy-{}",
-                                    node.source.start
-                                )))
-                                .cursor_pointer()
-                                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                                .on_click(move |_, _, cx| {
-                                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                        copy.clone(),
-                                    ));
-                                }),
-                        ),
-                )
-                .child(
-                    div()
-                        .px(px(22.0))
-                        .pb(px(20.0))
-                        .font_family(theme.typography.code_family.clone())
-                        .text_size(px(code_size))
-                        .line_height(px(8.0 + code_size))
-                        .child(fence_text(code, lang.as_deref().map(|lang| &**lang), cx)),
-                )
-                .into_any_element()
-        }
-        MarkdownKind::Rule => div().h(px(1.0)).bg(p.alias_border_l2).into_any_element(),
+        MarkdownKind::CodeBlock { info, text } => fence(node, info.as_deref(), text, ctx, cx),
+        MarkdownKind::Container(Tag::Table(aligns)) => table(node, aligns, ctx, cx),
+        MarkdownKind::Rule => div().h(hairline()).bg(p.alias_border_l2).into_any_element(),
         MarkdownKind::Container(_) => blocks(&node.children, ctx, cx),
         _ => inline_element(std::slice::from_ref(node), ctx, cx),
     }
@@ -539,20 +678,43 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
 
 /// Tight list items hold bare inline nodes; loose items hold paragraphs.
 fn list_item(item: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> Vec<AnyElement> {
-    let mut out = Vec::new();
+    let mut out: Vec<AnyElement> = Vec::new();
     let mut run: Vec<MarkdownNode> = Vec::new();
+    // Oracle `li > p` margins are 8px and a nested list's top margin is 4px.
+    let mut above = 0.0_f32;
+    // `:first-child` skips text, so a block after plain text has no top margin.
+    let mut first_element = true;
     for child in &item.children {
         let is_block = matches!(
             &child.kind,
             MarkdownKind::Container(
-                Tag::Paragraph | Tag::List(_) | Tag::BlockQuote(_) | Tag::Heading { .. }
+                Tag::Paragraph
+                    | Tag::List(_)
+                    | Tag::BlockQuote(_)
+                    | Tag::Heading { .. }
+                    | Tag::Table(_)
             ) | MarkdownKind::CodeBlock { .. }
         );
         if is_block {
             if !run.is_empty() {
+                first_element &= run
+                    .iter()
+                    .all(|node| matches!(node.kind, MarkdownKind::Text(_) | MarkdownKind::SoftBreak));
                 out.push(inline_element(&std::mem::take(&mut run), ctx, cx));
+                above = 0.0;
             }
-            out.push(block(child, ctx, cx));
+            let (top, bottom) = match &child.kind {
+                MarkdownKind::Container(Tag::Paragraph) => (8.0, 8.0),
+                MarkdownKind::Container(Tag::List(_)) => (4.0, BLOCK_GAP),
+                _ => margins(child, None, None),
+            };
+            let gap = if std::mem::take(&mut first_element) {
+                0.0
+            } else {
+                above.max(top)
+            };
+            out.push(div().mt(px(gap)).child(block(child, ctx, cx)).into_any_element());
+            above = bottom;
         } else {
             run.push(child.clone());
         }
@@ -569,7 +731,7 @@ fn blocks(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement {
         .flex_col()
         .children(nodes.iter().enumerate().map(|(ix, node)| {
             div()
-                .mt(px(block_top(node, ix == 0)))
+                .mt(px(block_top(nodes, ix)))
                 .child(block(node, ctx, cx))
         }))
         .into_any_element()
@@ -582,6 +744,9 @@ pub(super) fn render(source: &str, id: &str, mentions: &Mentions, cx: &App) -> A
         id,
         mentions,
         color: cx.theme().palette.alias_label_primary.into(),
+        quoted: false,
+        depth: 0,
+        heading: false,
     };
     blocks(&markdown::parse(source), &ctx, cx)
 }
@@ -599,5 +764,273 @@ fn fence_text(code: String, lang: Option<&str>, cx: &App) -> StyledText {
                 .collect::<Vec<_>>(),
         ),
         None => text,
+    }
+}
+
+/// One fenced code card: language, wrap and copy controls, then the source.
+fn fence(
+    node: &MarkdownNode,
+    info: Option<&str>,
+    text: &str,
+    ctx: &Ctx<'_>,
+    cx: &App,
+) -> AnyElement {
+    let theme = cx.theme();
+    let p = theme.palette;
+    let code = text.strip_suffix('\n').unwrap_or(text).to_owned();
+    let lang = info.and_then(|info| info.split_whitespace().next());
+    let label = match lang.filter(|lang| highlight::supports(lang)) {
+        Some(lang) => SharedString::from(lang.to_owned()),
+        None => cx.t("common", "codeBlock.title"),
+    };
+    let key = format!("{}:fence:{}", ctx.id, node.source.start);
+    let wrapped = !UNWRAPPED.with_borrow(|fences| fences.contains(&key));
+    let copy_key = format!("{key}:copy");
+    let wrap_key = format!("{key}:wrap");
+    let hover = p.alias_interactive_bg_hover;
+    let tool = |id: &str, glyph: &'static str, tip: SharedString| {
+        div()
+            .id(SharedString::from(id.to_owned()))
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(24.0))
+            .rounded(px(dsh_ui_prelude::metrics::radius::SM))
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover))
+            .child(
+                dsh_ui_prelude::icon(glyph)
+                    .size(14.0)
+                    .color(p.alias_label_secondary),
+            )
+            .child(live_hint(id.to_owned(), tip, Side::Top))
+    };
+    let wrap = tool(
+        &wrap_key,
+        if wrapped { "nowrap-fill" } else { "wrap-fill" },
+        cx.t("common", if wrapped { "codeBlock.unwrap" } else { "codeBlock.wrap" }),
+    )
+    .on_click({
+        let key = key.clone();
+        move |_, window, _| {
+            UNWRAPPED.with_borrow_mut(|fences| {
+                if !fences.remove(&key) {
+                    fences.insert(key.clone());
+                }
+            });
+            window.refresh();
+        }
+    });
+    let copy = tool(
+        &copy_key,
+        clip::glyph(&copy_key),
+        cx.t("common", if clip::copied(&copy_key) { "copied" } else { "copy" }),
+    )
+    .on_click({
+        let copy_key = copy_key.clone();
+        let code = code.clone();
+        move |_, window, cx| clip::copy(&copy_key, code.clone(), window, cx)
+    });
+    let size = theme.typography.code_font_size;
+    let mut body = div()
+        .id(SharedString::from(key))
+        .px(px(22.0))
+        .pt(px(6.0))
+        .pb(px(20.0))
+        .font_family(theme.typography.code_family.clone())
+        .text_size(px(size))
+        .line_height(px(8.0 + size));
+    // The bundled code face joins operators such as `->`; the oracle's does not.
+    body.text_style()
+        .get_or_insert_with(Default::default)
+        .font_features = Some(FontFeatures::disable_ligatures());
+    let source = fence_text(code, lang, cx);
+    body = if wrapped {
+        body.child(source)
+    } else {
+        // A vertical wheel over the card keeps scrolling the transcript.
+        body.style().restrict_scroll_to_axis = Some(true);
+        body.flex()
+            .overflow_x_scroll()
+            .whitespace_nowrap()
+            .child(div().flex_none().pr(px(22.0)).child(source))
+    };
+    div()
+        .flex()
+        .flex_col()
+        .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+        .bg(p.alias_markdown_code_block)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .pt(px(10.0))
+                .pb(px(8.0))
+                .pl(px(22.0))
+                .pr(px(18.0))
+                .text_size(px(11.0))
+                .line_height(px(18.0))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_color(p.alias_label_tertiary)
+                        .font_family(theme.typography.code_family.clone())
+                        .child(label),
+                )
+                .child(div().flex().flex_none().gap(px(4.0)).child(wrap).child(copy)),
+        )
+        .child(body)
+        .into_any_element()
+}
+
+/// Cell text and wrapped-width limits of the oracle table sheet.
+const CELL_MIN: f32 = 100.0;
+const CELL_MAX: f32 = 320.0;
+const CELL_PAD: f32 = 16.0;
+const TABLE_TEXT: f32 = 13.0;
+
+fn plain_text(nodes: &[MarkdownNode], out: &mut String) {
+    for node in nodes {
+        match &node.kind {
+            MarkdownKind::Text(text) | MarkdownKind::InlineCode(text) => out.push_str(text),
+            MarkdownKind::SoftBreak | MarkdownKind::HardBreak => out.push(' '),
+            _ => plain_text(&node.children, out),
+        }
+    }
+}
+
+/// Unwrapped width of one cell's text.
+fn text_width(cell: &MarkdownNode, weight: FontWeight, cx: &App) -> f32 {
+    let mut text = String::new();
+    plain_text(&cell.children, &mut text);
+    let system = cx.text_system();
+    let mut font = gpui::font(cx.theme().typography.text_family.clone());
+    font.weight = weight;
+    let font = system.resolve_font(&font);
+    text.chars()
+        .map(|ch| {
+            system
+                .advance(font, px(TABLE_TEXT), ch)
+                .map_or(TABLE_TEXT, |size| f32::from(size.width))
+        })
+        .sum::<f32>()
+        .ceil()
+}
+
+/// Outer width of each column from its widest cell.
+fn column_widths(content: &[f32]) -> Vec<f32> {
+    content
+        .iter()
+        .enumerate()
+        .map(|(ix, width)| {
+            // A header keeps its end padding, so only the first column is narrower.
+            let pads = if ix == 0 { 1.0 } else { 2.0 };
+            width.clamp(CELL_MIN, CELL_MAX) + pads * CELL_PAD
+        })
+        .collect()
+}
+
+fn table(node: &MarkdownNode, aligns: &[Alignment], ctx: &Ctx<'_>, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    let columns = aligns.len();
+    let mut content = vec![0.0_f32; columns];
+    for row in &node.children {
+        let head = matches!(row.kind, MarkdownKind::Container(Tag::TableHead));
+        let weight = if head { FontWeight::MEDIUM } else { FontWeight::NORMAL };
+        for (ix, cell) in row.children.iter().take(columns).enumerate() {
+            content[ix] = content[ix].max(text_width(cell, weight, cx));
+        }
+    }
+    let widths = column_widths(&content);
+    // Four or more columns keep their natural width and scroll sideways.
+    let wide = columns >= 4 && !ctx.quoted;
+    let rows = node.children.iter().map(|row| {
+        let head = matches!(row.kind, MarkdownKind::Container(Tag::TableHead));
+        div()
+            .flex()
+            .border_b(hairline())
+            .border_color(if head { p.alias_border_l3 } else { p.alias_border_l2 })
+            .when(head, |row| row.font_weight(FontWeight::MEDIUM))
+            .children((0..columns).map(|ix| {
+                let pad = |inside: bool| px(if inside { CELL_PAD } else { 0.0 });
+                div()
+                    .when(wide, |cell| cell.flex_none().w(px(widths[ix])))
+                    .when(!wide, |cell| {
+                        cell.flex_basis(px(widths[ix]))
+                            .min_w(px(CELL_MIN.min(widths[ix])))
+                            .map(|mut cell| {
+                                cell.style().flex_grow = Some(widths[ix]);
+                                cell.style().flex_shrink = Some(1.0);
+                                cell
+                            })
+                    })
+                    .pl(pad(ix > 0))
+                    // Only body cells drop the last column's end padding.
+                    .pr(pad(head || ix + 1 < columns))
+                    .py(px(10.0))
+                    .map(|cell| match aligns[ix] {
+                        Alignment::Center => cell.text_center(),
+                        Alignment::Right => cell.text_right(),
+                        Alignment::Left | Alignment::None => cell,
+                    })
+                    .children(
+                        row.children
+                            .get(ix)
+                            .map(|cell| inline_element(&cell.children, ctx, cx)),
+                    )
+            }))
+    });
+    let body = div()
+        .flex()
+        .flex_col()
+        .text_size(px(TABLE_TEXT))
+        .line_height(px(22.0))
+        .children(rows);
+    if !wide {
+        return body.w_full().into_any_element();
+    }
+    let mut scroller = div().id(SharedString::from(format!(
+        "{}:table:{}",
+        ctx.id, node.source.start
+    )));
+    scroller.style().restrict_scroll_to_axis = Some(true);
+    scroller
+        .flex()
+        .w_full()
+        .pb(px(5.0))
+        .overflow_x_scroll()
+        .child(body.flex_none())
+        .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn columns_clamp_text_and_drop_the_outer_padding() {
+        assert_eq!(column_widths(&[10.0, 500.0, 150.0]), [116.0, 352.0, 182.0]);
+    }
+
+    #[test]
+    fn adjacent_margins_collapse() {
+        let tops = |source: &str| {
+            let nodes = markdown::parse(source);
+            (0..nodes.len()).map(|ix| block_top(&nodes, ix)).collect::<Vec<_>>()
+        };
+        assert_eq!(tops("a\n\n# b\n\nc"), [0.0, 32.0, 16.0]);
+        assert_eq!(tops("#### a\n\n- b"), [0.0, 8.0]);
+        assert_eq!(tops("a\n\n---\n\nb"), [0.0, 32.0, 32.0]);
+    }
+
+    #[test]
+    fn only_web_and_mail_links_open() {
+        assert!(is_safe_url("https://example.com"));
+        assert!(is_safe_url("mailto:a@example.com"));
+        assert!(!is_safe_url("javascript:alert(1)"));
     }
 }

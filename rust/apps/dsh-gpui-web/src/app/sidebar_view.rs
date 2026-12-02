@@ -61,6 +61,9 @@ pub(super) struct ViewOptions {
     pub(super) archived_filter: ArchiveFilter,
 }
 
+/// Press-guard id of the view options menu.
+pub(super) const VIEW_MENU: &str = "view-menu";
+
 fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok().flatten()
 }
@@ -108,6 +111,12 @@ pub(super) struct SessionSearch {
     pending: bool,
     hits: Vec<SearchHit>,
     _changes: Subscription,
+}
+
+impl SessionSearch {
+    pub(super) fn focused(&self, window: &gpui::Window, cx: &gpui::App) -> bool {
+        self.input.read(cx).focus_handle(cx).is_focused(window)
+    }
 }
 
 impl Hero {
@@ -267,7 +276,8 @@ impl Hero {
                     .id("view-menu-scrim")
                     .absolute()
                     .inset_0()
-                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    .on_mouse_down(MouseButton::Left, move |event, _, cx| {
+                        super::press::dismissed(VIEW_MENU, event.position);
                         let _ = dismiss.update(cx, |hero, cx| {
                             hero.sessions.view_menu = false;
                             cx.notify();
@@ -392,6 +402,16 @@ impl Hero {
                     if event.keystroke.key == "escape" {
                         cx.stop_propagation();
                         hero.close_search(cx);
+                    }
+                }))
+                .on_mouse_down_out(cx.listener(|hero, _, window, cx| {
+                    let Some(search) = &hero.sessions.search else {
+                        return;
+                    };
+                    if search.query.is_empty() {
+                        hero.close_search(cx);
+                    } else if search.focused(window, cx) {
+                        window.blur();
                     }
                 }))
                 .child(

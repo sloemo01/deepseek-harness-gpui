@@ -18,6 +18,9 @@ use gpui::{
 use super::Hero;
 use super::pages::{self, Panel};
 
+/// Press-guard ids of the sidebar launcher menus.
+const NAV_MENU: &str = "nav-menu";
+const ACCOUNT_MENU: &str = "account-menu";
 /// Oracle `.moreMenu` width.
 const NAV_MENU_WIDTH: f32 = 288.0;
 /// Oracle account menu width (`Menu` default list width).
@@ -161,7 +164,11 @@ impl Hero {
                     .line_height(px(22.0))
                     .when(open, |row| row.bg(p.alias_interactive_bg_hover))
                     .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                    .on_click(cx.listener(|hero, _, _, cx| hero.toggle_nav_menu(cx)))
+                    .on_click(cx.listener(|hero, event, _, cx| {
+                        if !super::press::closed_by(NAV_MENU, event) {
+                            hero.toggle_nav_menu(cx);
+                        }
+                    }))
                     .child(
                         icon("apps-add-outline")
                             .size(if wide { 16.0 } else { 18.0 })
@@ -209,12 +216,12 @@ impl Hero {
             .filter(|panel| !self.pages.pinned(*panel))
             .collect();
         pages::set_nav_menu_rows(unpinned.len() + 2);
-        let mut menu =
-            surface(NAV_MENU_WIDTH, cx).on_mouse_down_out(cx.listener(|hero, _, _, cx| {
-                hero.pages.nav_menu = false;
-                pages::set_nav_menu_rows(0);
-                cx.notify();
-            }));
+        let mut menu = surface(NAV_MENU_WIDTH, cx).on_mouse_down_out(cx.listener(
+            |hero, event: &gpui::MouseDownEvent, _, cx| {
+                super::press::dismissed(NAV_MENU, event.position);
+                hero.close_nav_menu(cx);
+            },
+        ));
         for panel in &unpinned {
             let panel = *panel;
             let active = self.pages.active == Some(panel);
@@ -328,7 +335,11 @@ impl Hero {
                     .line_height(px(20.0))
                     .when(open, |row| row.bg(p.alias_interactive_bg_hover))
                     .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                    .on_click(cx.listener(|hero, _, _, cx| hero.toggle_account_menu(cx)))
+                    .on_click(cx.listener(|hero, event, _, cx| {
+                        if !super::press::closed_by(ACCOUNT_MENU, event) {
+                            hero.toggle_account_menu(cx);
+                        }
+                    }))
                     .child(
                         icon("ellipsis-outline")
                             .medium()
@@ -365,6 +376,24 @@ impl Hero {
         cx.notify();
     }
 
+    fn close_nav_menu(&mut self, cx: &mut Context<Self>) {
+        self.pages.nav_menu = false;
+        pages::set_nav_menu_rows(0);
+        cx.notify();
+    }
+
+    /// Close whichever sidebar launcher menu is open; whether one was.
+    pub(super) fn dismiss_launcher_menu(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.pages.nav_menu {
+            self.close_nav_menu(cx);
+        } else if self.pages.account_menu {
+            self.close_account_menu(cx);
+        } else {
+            return false;
+        }
+        true
+    }
+
     fn close_account_menu(&mut self, cx: &mut Context<Self>) {
         self.pages.account_menu = false;
         pages::set_account_menu_rows(0);
@@ -376,7 +405,10 @@ impl Hero {
         surface(ACCOUNT_MENU_WIDTH, cx)
             .border_1()
             .border_color(cx.theme().palette.alias_border_l3)
-            .on_mouse_down_out(cx.listener(|hero, _, _, cx| hero.close_account_menu(cx)))
+            .on_mouse_down_out(cx.listener(|hero, event: &gpui::MouseDownEvent, _, cx| {
+                super::press::dismissed(ACCOUNT_MENU, event.position);
+                hero.close_account_menu(cx);
+            }))
             .child(item_sized(
                 "account-settings",
                 "settings-outline",

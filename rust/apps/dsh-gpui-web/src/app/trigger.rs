@@ -294,8 +294,8 @@ impl Hero {
             return;
         };
         if self.trigger.state.open {
-            self.trigger.close();
-            self.trigger.dismissed = Some(self.turn.draft.clone());
+            self.dismiss_trigger(window, cx);
+            return;
         } else {
             let end = self.turn.draft.len();
             let hit = TriggerHit {
@@ -312,6 +312,14 @@ impl Hero {
             self.trigger.plus = true;
             self.open_hit(Some(hit), session, window, cx);
         }
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    /// Close the menu; the same draft text does not reopen it.
+    fn dismiss_trigger(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.trigger.close();
+        self.trigger.dismissed = Some(self.turn.draft.clone());
         self.sync_composer(window, cx);
         cx.notify();
     }
@@ -1107,6 +1115,7 @@ pub(super) fn overlay(
         return None;
     }
     let pick_owner = hero.clone();
+    let dismiss_owner = hero.clone();
     let crumb_owner = hero.clone();
     let actions = TriggerMenuActions::new(
         move |source, index, action, window, cx| {
@@ -1141,19 +1150,29 @@ pub(super) fn overlay(
                 let origin = gpui::point(bounds.origin.x, bottom - size.height);
                 crate::diagnostics::set_trigger_menu_bounds(gpui::Bounds { origin, size });
                 menu.prepaint_at(origin, window, cx);
-                Some(menu)
+                Some((menu, gpui::Bounds { origin, size }))
             },
-            |_, menu, window, cx| {
-                if let Some(mut menu) = menu {
-                    menu.paint(window, cx);
-                }
+            move |card, menu, window, cx| {
+                let Some((mut menu, surface)) = menu else {
+                    return;
+                };
+                menu.paint(window, cx);
+                window.on_mouse_event(move |event: &gpui::MouseDownEvent, phase, window, cx| {
+                    if phase == gpui::DispatchPhase::Capture
+                        && !surface.contains(&event.position)
+                        && !card.contains(&event.position)
+                    {
+                        let _ =
+                            dismiss_owner.update(cx, |hero, cx| hero.dismiss_trigger(window, cx));
+                    }
+                });
             },
         )
         .absolute()
         .left(px(0.0))
         .right(px(0.0))
         .top(px(0.0))
-        .h(px(0.0))
+        .bottom(px(0.0))
         .into_any_element(),
     )
 }

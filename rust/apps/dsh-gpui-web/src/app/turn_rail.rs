@@ -486,6 +486,7 @@ impl Hero {
 
     /// Scroll a loaded Turn's first row 24 px below the transcript top.
     pub(super) fn land_on_line(&mut self, line: usize) {
+        self.turn.follow.release();
         self.turn.list.scroll_to(gpui::ListOffset {
             item_ix: line,
             offset_in_item: px(0.0),

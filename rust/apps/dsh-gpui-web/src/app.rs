@@ -36,14 +36,17 @@ mod attachments;
 mod automation_page;
 mod cards;
 mod chat;
+mod clip;
 mod connection;
 mod composer;
 mod dock;
 mod feedback;
 mod fixture;
 mod fish;
+mod follow;
 mod header_menus;
 mod highlight;
+mod hint;
 mod jobs;
 mod md;
 mod more_menu;
@@ -54,6 +57,7 @@ mod permission;
 mod plugins_page;
 mod plugin_document;
 mod plugin_market;
+mod press;
 mod presented;
 mod presets_section;
 mod qr;
@@ -154,6 +158,8 @@ struct Hero {
     account: account::Account,
     composer: Entity<InputBar>,
     voice: voice::Voice,
+    /// Where the reader left each session that was not following its floor.
+    reading_positions: std::collections::HashMap<String, gpui::ListOffset>,
     turn: Turn,
     sessions: Sessions,
     settings: Settings,
@@ -370,6 +376,7 @@ impl Hero {
             shortcuts,
             composer,
             voice,
+            reading_positions: Default::default(),
             turn: Turn::new(),
             sessions: Sessions::new(window, cx),
             settings: Settings::new(window, cx),
@@ -888,6 +895,7 @@ impl Render for Hero {
                 )
                 .with_priority(3),
             )
+            .child(hint::overlay())
             .into_any_element()
     }
 }

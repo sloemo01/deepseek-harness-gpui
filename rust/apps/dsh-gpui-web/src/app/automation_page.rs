@@ -77,6 +77,10 @@ struct Detail {
     retention_open: bool,
 }
 
+const CREATE_MENU: &str = "automation-create";
+const CLEAR_MENU: &str = "automation-clear";
+const DETAIL_MENU: &str = "automation-detail";
+
 pub(super) struct AutomationPage {
     records: Vec<ScheduleCatalogEntry>,
     state: CatalogState,
@@ -758,7 +762,10 @@ impl AutomationPage {
                             })),
                     )
                     .child(icon_button("detail-more", "ellipsis-outline", cx).on_click(
-                        cx.listener(|page, _, _, cx| {
+                        cx.listener(|page, event, _, cx| {
+                            if super::press::closed_by(DETAIL_MENU, event) {
+                                return;
+                            }
                             if let Some(detail) = &mut page.detail {
                                 detail.menu = !detail.menu;
                             }
@@ -784,12 +791,18 @@ impl AutomationPage {
                                         .snap_to_window_with_margin(px(8.0))
                                         .child(
                                             menu_surface(cx)
-                                                .on_mouse_down_out(cx.listener(|page, _, _, cx| {
-                                                    if let Some(detail) = &mut page.detail {
-                                                        detail.menu = false;
-                                                    }
-                                                    cx.notify();
-                                                }))
+                                                .on_mouse_down_out(cx.listener(
+                                                    |page, event: &gpui::MouseDownEvent, _, cx| {
+                                                        super::press::dismissed(
+                                                            DETAIL_MENU,
+                                                            event.position,
+                                                        );
+                                                        if let Some(detail) = &mut page.detail {
+                                                            detail.menu = false;
+                                                        }
+                                                        cx.notify();
+                                                    },
+                                                ))
                                                 .child(
                                                     menu_item(
                                                         "detail-run",
@@ -1291,7 +1304,15 @@ impl Render for AutomationPage {
         let p = cx.theme().palette;
         let entity = cx.entity();
         let dispatch: dsh_client_ui_schedule::units::u149a::TaskManagerDispatch =
-            Rc::new(move |gesture, _, cx| {
+            Rc::new(move |gesture, window, cx| {
+                let popover = match gesture {
+                    TaskManagerGesture::CreateMenu => Some(CREATE_MENU),
+                    TaskManagerGesture::ClearMenu => Some(CLEAR_MENU),
+                    _ => None,
+                };
+                if popover.is_some_and(|id| super::press::closed_at(id, window.mouse_position())) {
+                    return;
+                }
                 let _ = entity.update(cx, |page, cx| page.gesture(gesture, cx));
             });
         let selected = self.detail.as_ref().map(|detail| detail.id.clone());
@@ -1367,10 +1388,13 @@ impl Render for AutomationPage {
                         .child(
                             render_create_method_menu(&menu_dispatch, &t, cx)
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .on_mouse_down_out(cx.listener(|page, _, _, cx| {
-                                    page.create_menu = false;
-                                    cx.notify();
-                                })),
+                                .on_mouse_down_out(cx.listener(
+                                    |page, event: &gpui::MouseDownEvent, _, cx| {
+                                        super::press::dismissed(CREATE_MENU, event.position);
+                                        page.create_menu = false;
+                                        cx.notify();
+                                    },
+                                )),
                         ),
                 )
                 .with_priority(3),
@@ -1384,10 +1408,13 @@ impl Render for AutomationPage {
                         .snap_to_window_with_margin(px(8.0))
                         .child(
                             menu_surface(cx)
-                                .on_mouse_down_out(cx.listener(|page, _, _, cx| {
-                                    page.clear_menu = false;
-                                    cx.notify();
-                                }))
+                                .on_mouse_down_out(cx.listener(
+                                    |page, event: &gpui::MouseDownEvent, _, cx| {
+                                        super::press::dismissed(CLEAR_MENU, event.position);
+                                        page.clear_menu = false;
+                                        cx.notify();
+                                    },
+                                ))
                                 .child(
                                     menu_item(
                                         "clear-inactive",
