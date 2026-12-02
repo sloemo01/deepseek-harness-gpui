@@ -37,7 +37,12 @@ pub(super) struct Approvals {
 
 impl Hero {
     /// Fold one `$events` frame. Returns whether the stream just became ready.
-    pub(super) fn receive_remote_event(&mut self, value: &Value, cx: &mut Context<Self>) -> bool {
+    pub(super) fn receive_remote_event(
+        &mut self,
+        value: &Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         match parse_remote_event_downlink(value) {
             Ok(RemoteEventDownlink::Ready { client_id }) => {
                 self.approvals.client_id = Some(client_id);
@@ -48,7 +53,7 @@ impl Hero {
             Ok(RemoteEventDownlink::Waterfall(invocation))
                 if invocation.event == "user-questions/request" =>
             {
-                self.receive_question(invocation, cx);
+                self.receive_question(invocation, window, cx);
                 false
             }
             Ok(RemoteEventDownlink::Waterfall(invocation))
@@ -100,6 +105,10 @@ impl Hero {
 
     pub(super) fn approval_pending(&self) -> bool {
         self.approvals.pending.iter().any(|row| !row.answered)
+    }
+
+    pub(super) fn approval_pending_for(&self, session: &str) -> bool {
+        self.approvals.pending.iter().any(|row| row.agent_id == session && !row.answered)
     }
 
     /// Answer the oldest unanswered approval from the approval-area keys:
@@ -155,8 +164,8 @@ impl Hero {
         cx.notify();
         let args = remote_event_result_args(&client_id, &event_id, json!(decision.wire_value()));
         cx.spawn_in(window, async move |this, cx| {
-            let result = transport::unary::<Value>("$events/result", args).await;
-            let _ = this.update(cx, |this, cx| {
+            let result = transport::call("$events/result", args).await;
+            let _ = this.update_in(cx, |this, window, cx| {
                 match result {
                     Ok(_) => this
                         .approvals
@@ -174,7 +183,7 @@ impl Hero {
                         }
                     }
                 }
-                cx.notify();
+                this.publish_sessions(window, cx);
             });
         })
         .detach();
@@ -227,21 +236,14 @@ impl Hero {
         let reject = button(
             "approval-reject",
             cx.t("approval", "reject"),
-            ButtonVariant::Outline,
+            ButtonVariant::DangerOutline,
             answered,
             cx,
         )
         .when(!answered, |button| {
-            button
-                .hover(move |style| {
-                    style
-                        .bg(p.alias_interactive_bg_hover_danger)
-                        .text_color(p.alias_state_error_primary)
-                        .border_color(gpui::transparent_black())
-                })
-                .on_click(cx.listener(move |hero, _, window, cx| {
-                    hero.answer_approval(reject_id.clone(), ApprovalDecision::Rejected, window, cx)
-                }))
+            button.on_click(cx.listener(move |hero, _, window, cx| {
+                hero.answer_approval(reject_id.clone(), ApprovalDecision::Rejected, window, cx)
+            }))
         });
         let allow = button(
             "approval-allow",

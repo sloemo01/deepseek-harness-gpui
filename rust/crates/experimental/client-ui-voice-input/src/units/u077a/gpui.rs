@@ -60,6 +60,7 @@ struct VoiceSetupFocus {
 /// capture/transcription/feedback row.
 pub struct VoiceInputView {
     presentation: VoiceInputPresentation,
+    setup_details_bounds: Option<fn(Bounds<dsh_ui_prelude::gpui::Pixels>)>,
     setup_focus: VoiceSetupFocus,
     setup_focused: bool,
     /// Draws only the setup modal, for pages that do not show the composer.
@@ -70,6 +71,7 @@ impl VoiceInputView {
     pub fn new(presentation: VoiceInputPresentation, cx: &mut Context<Self>) -> Self {
         Self {
             presentation,
+            setup_details_bounds: None,
             setup_focus: VoiceSetupFocus {
                 close: cx.focus_handle().tab_stop(true),
                 later: cx.focus_handle().tab_stop(true),
@@ -90,6 +92,14 @@ impl VoiceInputView {
 
     pub fn presentation(&self) -> &VoiceInputPresentation {
         &self.presentation
+    }
+
+    pub fn with_setup_details_bounds(
+        mut self,
+        observe: fn(Bounds<dsh_ui_prelude::gpui::Pixels>),
+    ) -> Self {
+        self.setup_details_bounds = Some(observe);
+        self
     }
     pub fn replace_presentation(
         &mut self,
@@ -435,6 +445,7 @@ fn setup_dialog(
     dialog: &SetupDialogPresentation,
     focus: VoiceSetupFocus,
     viewport: dsh_ui_prelude::gpui::Size<dsh_ui_prelude::gpui::Pixels>,
+    details_bounds: Option<fn(Bounds<dsh_ui_prelude::gpui::Pixels>)>,
     cx: &mut Context<VoiceInputView>,
 ) -> AnyElement {
     let palette = cx.theme().palette;
@@ -452,14 +463,23 @@ fn setup_dialog(
             cx,
         ));
     if let Some(label) = &dialog.details_label {
-        footer = footer.child(dialog_button(
+        let button = dialog_button(
             "voice-setup-details",
             label.clone(),
             true,
             VoiceInputEvent::OpenSetupDetails,
             focus.details.clone(),
             cx,
-        ));
+        );
+        footer = footer.child(if let Some(observe) = details_bounds {
+            button.relative().child(
+                canvas(|_, _, _| (), move |bounds, (), _, _| observe(bounds))
+                    .absolute()
+                    .inset_0(),
+            )
+        } else {
+            button
+        });
     }
     let panel = div()
         .id("voice-setup-dialog")
@@ -567,6 +587,7 @@ impl Render for VoiceInputView {
                         &trigger.setup_dialog,
                         self.setup_focus.clone(),
                         window.viewport_size(),
+                        self.setup_details_bounds,
                         cx,
                     ));
                 }

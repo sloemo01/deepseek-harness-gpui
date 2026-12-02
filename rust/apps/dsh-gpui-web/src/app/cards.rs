@@ -30,6 +30,7 @@ const NS: &str = "question";
 pub(super) enum ButtonVariant {
     Primary,
     Outline,
+    DangerOutline,
 }
 
 /// Oracle `Button` at size `md` with a text label.
@@ -71,12 +72,18 @@ pub(super) fn button_frame(
                 .when(!disabled, |button| {
                     button.hover(move |style| style.bg(p.alias_button_primary_hover))
                 }),
-            ButtonVariant::Outline => button
+            ButtonVariant::Outline | ButtonVariant::DangerOutline => button
                 .border(dsh_ui_prelude::components::hairline())
                 .border_color(p.alias_border_l3)
                 .text_color(p.alias_label_primary)
                 .when(!disabled, |button| {
-                    button.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    button.hover(move |style| match variant {
+                        ButtonVariant::DangerOutline => style
+                            .bg(p.alias_interactive_bg_hover_danger)
+                            .text_color(p.alias_state_error_primary)
+                            .border_color(gpui::transparent_black()),
+                        _ => style.bg(p.alias_interactive_bg_hover),
+                    })
                 }),
         })
         .map(|button| {
@@ -142,11 +149,13 @@ pub(super) struct PendingQuestion {
     drafts: Vec<QuestionDraftAnswer>,
     index: usize,
     minimized: bool,
+    review_opened: bool,
     busy: Option<Busy>,
     feedback: Option<Feedback>,
     /// Free-text answer field for the shown question.
     input: Entity<ComposerInput>,
     _input_events: Subscription,
+    window: gpui::AsyncWindowContext,
 }
 
 #[derive(Default)]
@@ -167,6 +176,14 @@ impl Questions {
     pub(super) fn count(&self) -> usize {
         self.pending.len()
     }
+
+    pub(super) fn pending_review(&self, session: &str) -> Option<bool> {
+        self.pending
+            .iter()
+            .rev()
+            .find(|row| row.agent_id == session)
+            .map(|row| row.review.is_some())
+    }
 }
 
 impl Hero {
@@ -174,6 +191,7 @@ impl Hero {
     pub(super) fn receive_question(
         &mut self,
         invocation: RemoteEventInvocation,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(questions) =
@@ -200,9 +218,10 @@ impl Hero {
                 cx,
             );
         });
-        self.questions
-            .pending
-            .retain(|row| row.event_id != event_id);
+        let review_opened = self
+            .question_mut(&event_id)
+            .is_some_and(|row| row.review_opened);
+        self.questions.cancel(&event_id);
         if self.questions.pending.len() >= MAX_PENDING_INTERACTIONS {
             self.questions.pending.remove(0);
         }
@@ -214,10 +233,12 @@ impl Hero {
             questions,
             index: 0,
             minimized: false,
+            review_opened,
             busy: None,
             feedback: None,
             input,
             _input_events: input_events,
+            window: window.to_async(cx),
         });
         cx.notify();
     }
@@ -227,6 +248,31 @@ impl Hero {
             .pending
             .iter_mut()
             .find(|row| row.event_id == event_id)
+    }
+
+    pub(super) fn open_pending_plan_review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pages.active.is_some() || self.approval_pending() {
+            return;
+        }
+        let Some(session) = self.turn.session.as_deref() else {
+            return;
+        };
+        let Some(row) = self
+            .questions
+            .pending
+            .iter_mut()
+            .rev()
+            .find(|row| row.agent_id == session)
+        else {
+            return;
+        };
+        if let Some(review) = &row.review
+            && !row.review_opened
+        {
+            row.review_opened = true;
+            let plan = review.plan.clone().into();
+            self.open_plan_tab(plan, window, cx);
+        }
     }
 
     fn question_input(
@@ -370,6 +416,7 @@ impl Hero {
             Busy::Cancel
         });
         row.feedback = None;
+        let mut window = row.window.clone();
         let args = match outcome {
             Ok(answer) => remote_event_result_args(&client_id, &event_id, answer),
             Err(code) => remote_event_rejection_args(
@@ -380,20 +427,22 @@ impl Hero {
             ),
         };
         cx.notify();
-        cx.spawn(async move |this, cx| {
-            let result = transport::unary::<Value>("$events/result", args).await;
-            let _ = this.update(cx, |hero, cx| {
-                match result {
-                    Ok(_) => hero.questions.cancel(&event_id),
-                    Err(error) => {
-                        log::warn!("$events/result: {error}");
-                        if let Some(row) = hero.question_mut(&event_id) {
-                            row.busy = None;
-                            row.feedback = Some(Feedback::Text(error.into()));
+        cx.spawn(async move |this, _| {
+            let result = transport::call("$events/result", args).await;
+            let _ = window.update(|window, cx| {
+                let _ = this.update(cx, |hero, cx| {
+                    match result {
+                        Ok(_) => hero.questions.cancel(&event_id),
+                        Err(error) => {
+                            log::warn!("$events/result: {error}");
+                            if let Some(row) = hero.question_mut(&event_id) {
+                                row.busy = None;
+                                row.feedback = Some(Feedback::Text(error.into()));
+                            }
                         }
                     }
-                }
-                cx.notify();
+                    hero.publish_sessions(window, cx);
+                });
             });
         })
         .detach();
@@ -402,6 +451,7 @@ impl Hero {
     /// The oracle composer takeover for the current Session: an approval
     /// first, then the newest question request.
     pub(super) fn takeover(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        crate::diagnostics::clear_plan_review_bounds();
         crate::diagnostics::set_card_count("pendingQuestions", self.questions.count());
         if let Some(card) = self.approval_card(window, cx) {
             return Some(card.into_any_element());
@@ -891,6 +941,14 @@ impl Hero {
         let review_id = review.id.clone();
         let full_plan: SharedString = review.plan.clone().into();
         let approve_label = review.approve.label.clone();
+        let action_bounds = |approve| {
+            gpui::canvas(
+                |_, _, _| (),
+                move |bounds, (), _, _| crate::diagnostics::plan_review_bounds(approve, bounds),
+            )
+            .absolute()
+            .inset_0()
+        };
         div()
             .id("plan-review-card")
             .flex()
@@ -925,7 +983,23 @@ impl Hero {
                         "plan-review-dot",
                         cx,
                     ))
-                    .child(cx.t(NS, "plan.header")),
+                    .child(cx.t(NS, "plan.header"))
+                    .child(
+                        div()
+                            .id("plan-view-full")
+                            .ml_auto()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .text_color(p.alias_label_secondary)
+                            .hover(move |link| link.text_color(p.alias_label_primary))
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |hero, _, window, cx| {
+                                hero.open_plan_tab(full_plan.clone(), window, cx);
+                            }))
+                            .child(cx.t("plan", "preview.full"))
+                            .child(icon("chevron-right-outline").size(14.0)),
+                    ),
             )
             .child(
                 div()
@@ -951,24 +1025,7 @@ impl Hero {
                                 .line_clamp(2)
                                 .child(description),
                         )
-                    })
-                    .child(
-                        div()
-                            .id("plan-view-full")
-                            .flex()
-                            .items_center()
-                            .gap(px(2.0))
-                            .mt(px(8.0))
-                            .text_size(px(12.0))
-                            .line_height(px(18.0))
-                            .text_color(p.alias_label_secondary)
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |hero, _, window, cx| {
-                                hero.open_plan_tab(full_plan.clone(), window, cx);
-                            }))
-                            .child(cx.t("plan", "preview.full"))
-                            .child(icon("chevron-right-outline").size(14.0)),
-                    ),
+                    }),
             )
             .child(
                 div()
@@ -996,6 +1053,8 @@ impl Hero {
                             .gap(px(8.0))
                             .child(
                                 button_frame("plan-review-discuss", ButtonVariant::Outline, busy, cx)
+                                    .relative()
+                                    .child(action_bounds(false))
                                     .gap(px(6.0))
                                     .child(icon("edit-outline").size(14.0))
                                     .child(cx.t(NS, "plan.discuss"))
@@ -1017,6 +1076,8 @@ impl Hero {
                                     busy,
                                     cx,
                                 )
+                                .relative()
+                                .child(action_bounds(true))
                                 .when(!busy, |button| {
                                     button.on_click(cx.listener(move |hero, _, _, cx| {
                                         let answer = serde_json::json!({

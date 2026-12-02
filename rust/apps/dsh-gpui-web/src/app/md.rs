@@ -488,6 +488,7 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
                 .filter(|lang| !lang.is_empty())
                 .map(|lang| SharedString::from(lang.to_owned()));
             let copy = code.clone();
+            let code_size = theme.typography.code_font_size;
             let tool = |glyph: &'static str| {
                 div()
                     .flex()
@@ -513,7 +514,7 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
                         .h(px(40.0))
                         .pl(px(20.0))
                         .pr(px(14.0))
-                        .text_size(px(12.0))
+                        .text_size(px(11.0))
                         .text_color(p.alias_label_tertiary)
                         .font_family(theme.typography.code_family.clone())
                         .child(div().flex_1().children(lang.clone()))
@@ -535,11 +536,11 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
                 )
                 .child(
                     div()
-                        .px(px(20.0))
-                        .pb(px(18.0))
+                        .px(px(22.0))
+                        .pb(px(20.0))
                         .font_family(theme.typography.code_family.clone())
-                        .text_size(px(13.0))
-                        .line_height(px(20.0))
+                        .text_size(px(code_size))
+                        .line_height(px(8.0 + code_size))
                         .child(fence_text(code, lang.as_deref().map(|lang| &**lang), cx)),
                 )
                 .into_any_element()

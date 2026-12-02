@@ -3128,6 +3128,7 @@ pub struct BrowserBackend {
     session_content_hooks: Arc<crate::session_content::SessionContentHooks>,
     session_content_runtime: SyncMutex<Option<dsh_cordis::Runtime>>,
     plugin_management: Option<crate::plugin_management::PluginManagement>,
+    speech: Arc<crate::speech::SpeechHost>,
     host_event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
     schedule: Arc<dsh_schedule_schedule::units::u024b::ScheduleService>,
     schedule_host: Arc<crate::schedule::WebScheduleHostFacade>,
@@ -3325,10 +3326,16 @@ impl BrowserBackend {
         let (session_events, _) = broadcast::channel(1024);
         let (control_events, _) = broadcast::channel(256);
         let account = AccountBackend::open(state_root).await?;
-        let projections = SessionProjectionRuntime::new();
-        projections
-            .register_ready_units()
-            .map_err(|error| format!("projection unit registration failed: {error}"))?;
+        let projections = if let Some((profile, _)) = &profile {
+            profile.get::<SessionProjectionRuntime>("sessionProjectionRuntime")
+                .ok_or("web profile has no sessionProjectionRuntime service")?
+        } else {
+            let projections = SessionProjectionRuntime::new();
+            projections
+                .register_ready_units()
+                .map_err(|error| format!("projection unit registration failed: {error}"))?;
+            projections
+        };
         projections
             .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
             .map_err(|error| format!("continuation projection registration failed: {error}"))?;
@@ -3561,10 +3568,21 @@ impl BrowserBackend {
             ),
         };
         title_plane.set_model(turn_composition.model.clone());
+        if let Some(runtime) = &profile_llm {
+            title_plane.set_llm(runtime.clone());
+        }
         turn_composition =
             turn_composition.with_system_prompt(system_prompt_composition.system_prompt.clone());
         if let Some(changes) = &workspace_changes {
             turn_composition = turn_composition.with_workspace_changes(Arc::clone(changes));
+        }
+        if let Some(rounds) = profile.as_ref().and_then(|(profile, _)| {
+            profile.get::<dsh_goal_goal::units::u039b::rounds::GoalRounds>(
+                dsh_goal_goal::units::u039b::rounds::SERVICE,
+            )
+        }) {
+            rounds.bind_host_persistence(runtime.clone()).map_err(|error| error.to_string())?;
+            turn_composition = turn_composition.with_goal_rounds(rounds);
         }
         if let Some(compaction) = profile.as_ref().and_then(|(profile, _)| {
             profile.get::<dsh_api_session_controller::units::u002::compaction::CompactionSettings>(
@@ -3743,6 +3761,10 @@ impl BrowserBackend {
                     None
                 }
             },
+            speech: Arc::new(crate::speech::SpeechHost::new(crate::speech::sensevoice_config(
+                state_root,
+                &state_root.join("profile"),
+            )?)),
             host_event_bus: SyncMutex::new(None),
             schedule,
             schedule_host,
@@ -3816,7 +3838,7 @@ impl BrowserBackend {
         *self.plugin_manager.lock().expect("poisoned") = Some(manager);
     }
 
-    fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
+    pub(crate) fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
         self.plugin_manager.lock().expect("poisoned").clone()
     }
 
@@ -6482,8 +6504,76 @@ pub async fn compose_dispatcher_for_profile_host(
             }),
         );
     }
+    use dsh_goal_goal::units::u039b::runtime::{GoalRuntime, SERVICE as GOAL_SERVICE};
+    if let Some(goals) = profile.and_then(|profile| profile.get::<GoalRuntime>(GOAL_SERVICE)) {
+        register_goals(&mut dispatcher, &backend, goals);
+    }
     let dispatcher = finish_dispatcher(dispatcher, backend.clone());
     Ok((dispatcher, backend))
+}
+
+fn register_goals(
+    dispatcher: &mut TypertGatewayDispatcher,
+    backend: &Arc<BrowserBackend>,
+    runtime: Arc<dsh_goal_goal::units::u039b::runtime::GoalRuntime>,
+) {
+    use dsh_goal_goal::units::u039b::{GoalRef, runtime::now};
+    for (method, parameters) in [
+        ("get", vec!["agentId"]),
+        ("create", vec!["agentId", "request"]),
+        ("edit", vec!["agentId", "ref", "request"]),
+        ("pause", vec!["agentId", "ref"]),
+        ("resume", vec!["agentId", "ref"]),
+        ("complete", vec!["agentId", "ref"]),
+        ("clear", vec!["agentId", "ref"]),
+    ] {
+        let backend = backend.clone();
+        let runtime = runtime.clone();
+        register_unary(dispatcher, "goals", method, parameters, Arc::new(move |args, _| {
+            let backend = backend.clone();
+            let runtime = runtime.clone();
+            Box::pin(async move {
+                let id = args.first().and_then(Value::as_str)
+                    .ok_or_else(|| bad_request("expected agent id"))?;
+                backend.agent_host.resolve_agent(id).await
+                    .map_err(|error| failure_with_details(&error.code, error.message, error.details))?;
+                let agent = backend.agent_host.live_registry().get(&CoreSessionId::from(id))
+                    .ok_or_else(|| bad_request("goal agent is not live"))?;
+                let argument = |index: usize| args.get(index).cloned().unwrap_or(Value::Null);
+                let parse_error = |error: serde_json::Error| bad_request(error.to_string());
+                let result = match method {
+                    "get" => runtime.with_agent(agent, |service, facade| service.get(facade).map(|view| json!(view))),
+                    "create" => {
+                        let request = serde_json::from_value(argument(1)).map_err(parse_error)?;
+                        runtime.with_agent(agent, |service, facade| {
+                            service.create(facade, &request, now(), uuid::Uuid::new_v4().to_string())
+                                .map(|view| json!({ "ref": view.snapshot.goal_ref() }))
+                        })
+                    }
+                    _ => {
+                        let reference: GoalRef = serde_json::from_value(argument(1)).map_err(parse_error)?;
+                        let request = if method == "edit" {
+                            Some(serde_json::from_value(argument(2)).map_err(parse_error)?)
+                        } else {
+                            None
+                        };
+                        runtime.with_agent(agent, |service, facade| {
+                            let now = now();
+                            match method {
+                                "edit" => service.edit(facade, &reference, &request.expect("edit request"), now).map(|view| json!(view)),
+                                "pause" => service.pause(facade, &reference, now).map(|view| json!(view)),
+                                "resume" => service.resume(facade, &reference, now).map(|view| json!(view)),
+                                "complete" => service.complete(facade, &reference, now).map(|view| json!(view)),
+                                "clear" => service.clear(facade, &reference, now).map(|reference| json!(reference)),
+                                _ => unreachable!("registered goal method"),
+                            }
+                        })
+                    }
+                };
+                result.map_err(|error| failure(error.code, error.message))
+            })
+        }));
+    }
 }
 
 pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
@@ -11736,14 +11826,14 @@ mod tests {
             .await
             .expect("pluginInventory/list dispatches");
         assert_eq!(inventory["managementAvailable"], json!(true));
-        assert_eq!(inventory["entries"].as_array().unwrap().len(), 220);
+        assert_eq!(inventory["entries"].as_array().unwrap().len(), 218);
         assert_eq!(inventory["entries"][0]["entryId"], json!("include"));
         assert_eq!(
             inventory["entries"][0]["moduleName"],
             json!("cordis:include")
         );
         assert!(
-            inventory["entries"]
+            !inventory["entries"]
                 .as_array()
                 .unwrap()
                 .iter()
@@ -11763,7 +11853,7 @@ mod tests {
         let plugins = invoke(&dispatcher, "pluginManager", "listPlugins", json!({}))
             .await
             .expect("pluginManager/listPlugins dispatches");
-        assert_eq!(plugins.as_array().unwrap().len(), 220);
+        assert_eq!(plugins.as_array().unwrap().len(), 218);
         assert_eq!(plugins[0]["entryId"], json!("include"));
         assert_eq!(plugins[0]["fiberPhase"], json!("active"));
         let bundles = invoke(&dispatcher, "pluginManager", "listBundles", json!({}))
@@ -13286,7 +13376,7 @@ fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<Brows
     use dsh_experimental_client_ui_voice_input::units::u077a::types::{
         SpeechSelectionPatch, TranscriptionRequest,
     };
-    let host = Arc::new(crate::speech::SpeechHost::new());
+    let host = backend.speech.clone();
     let gate = {
         let backend = backend.clone();
         Arc::new(move || {
@@ -13333,7 +13423,12 @@ fn register_speech(dispatcher: &mut TypertGatewayDispatcher, backend: &Arc<Brows
             Box::pin(async move {
                 gate()?;
                 let request: TranscriptionRequest = decode(&args, 0, "speech/transcribe request")?;
-                Err(speech_failure(host.transcribe(&request)))
+                let transcript = host.transcribe(&request).await.map_err(speech_failure)?;
+                Ok(serde_json::json!({
+                    "text": transcript.text,
+                    "audioSeconds": transcript.audio_seconds,
+                    "inferenceSeconds": transcript.inference_seconds,
+                }))
             })
         })
     });

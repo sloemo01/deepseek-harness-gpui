@@ -11110,7 +11110,7 @@ fn live_browser_rows(rows: &[TranscriptRow]) -> Vec<BrowserChatRow> {
                     let name = match &row.content {
                         TranscriptRowContent::ToolCalling { name }
                         | TranscriptRowContent::ToolRunning { name }
-                        | TranscriptRowContent::CommandRunning { name } => name.clone(),
+                        | TranscriptRowContent::CommandRunning { name, .. } => name.clone(),
                         _ => "tool".to_owned(),
                     };
                     Some(BrowserChatRow::Tool(BrowserToolRow {

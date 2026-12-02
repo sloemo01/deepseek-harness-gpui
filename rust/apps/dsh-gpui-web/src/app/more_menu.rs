@@ -132,7 +132,7 @@ fn surface(width: f32, cx: &App) -> gpui::Div {
 
 impl Hero {
     /// The panel list's More launcher row with its menu.
-    pub(super) fn more_launcher(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn more_launcher(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let open = self.pages.nav_menu;
         div()
@@ -143,8 +143,8 @@ impl Hero {
                     .flex()
                     .items_center()
                     .gap(px(sb::LABEL_GAP))
-                    .h(px(32.0))
-                    .px(px(10.0))
+                    .when(wide, |row| row.h(px(32.0)).px(px(10.0)))
+                    .when(!wide, |row| row.size(px(sb::RAIL_BUTTON)).justify_center())
                     .rounded(px(radius::MD))
                     .cursor_pointer()
                     .line_height(px(22.0))
@@ -153,17 +153,21 @@ impl Hero {
                     .on_click(cx.listener(|hero, _, _, cx| hero.toggle_nav_menu(cx)))
                     .child(
                         icon("apps-add-outline")
-                            .size(16.0)
+                            .size(if wide { 16.0 } else { 18.0 })
                             .color(p.alias_label_primary),
                     )
-                    .child(truncated(Self::more_label(cx))),
+                    .when(wide, |row| row.child(truncated(Self::more_label(cx)))),
             )
             .when(open, |launcher| {
                 launcher.child(
                     div()
                         .absolute()
-                        .top(px(32.0 + MENU_GAP))
-                        .left(px(4.0))
+                        .top(px(if wide { 32.0 + MENU_GAP } else { 0.0 }))
+                        .left(px(if wide {
+                            4.0
+                        } else {
+                            sb::RAIL_BUTTON + MENU_GAP
+                        }))
                         .child(
                             gpui::deferred(
                                 gpui::anchored()

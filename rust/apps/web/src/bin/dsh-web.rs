@@ -20,8 +20,11 @@ use dsh_app_web::webhost::{
     WebHostConfig, WebHostState, init_tracing, load_web_assets, serve_until,
     validate_index_asset_links, validate_shell_html,
 };
+use dsh_boot_app_boot::units::u093a::agent_plane_bridge::{
+    install_agent_plane_bridge, install_tool_event_bridge, install_tool_result_bridge,
+};
 use dsh_boot_app_boot::units::u093a::{
-    Platform, Registry, agent_plane_bridge::{install_agent_plane_bridge, install_tool_result_bridge}, register_builtin_factories,
+    Platform, Registry, register_builtin_factories,
     required_startup_entry_ids, resolve_home, subagent_service::NativeSubagentService,
 };
 use dsh_boot_app_boot::units::u093d::{PluginPackagesConfig, PluginPackagesPlugin};
@@ -542,6 +545,13 @@ async fn serve_profile(
         .runtime
         .get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY)
         .ok_or_else(|| "web profile has no Cordis event plane".to_owned())?;
+    let runtime = &profile.booted.runtime;
+    if let (Some(tools), Some(agents)) = (
+        runtime.get::<dsh_core_tools::units::u022a::ToolRegistry>("tools"),
+        runtime.get::<dsh_core_agent::LiveAgentRegistry>("agents"),
+    ) {
+        install_tool_event_bridge(&tools, (*agents).clone(), event_plane.clone());
+    }
     backend.install_host_event_bus(Arc::new(
         dsh_app_web::backend::WebHostEventBus::forwarding_to_event_plane(event_plane),
     ));

@@ -2109,7 +2109,16 @@ impl Window {
                 size: self.viewport_size(),
             };
 
-            if tooltip_bounds.right() > window_bounds.right() {
+            if let Some((anchor, above)) = tooltip_request.tooltip.anchor {
+                tooltip_bounds.origin = anchor;
+                if above {
+                    tooltip_bounds.origin.y -= tooltip_size.height;
+                }
+                tooltip_bounds.origin.y = tooltip_bounds
+                    .origin.y
+                    .min(window_bounds.bottom() - tooltip_size.height - px(8.))
+                    .max(px(8.));
+            } else if tooltip_bounds.right() > window_bounds.right() {
                 let new_x = mouse_position.x - tooltip_bounds.size.width - px(1.);
                 if new_x >= Pixels::ZERO {
                     tooltip_bounds.origin.x = new_x;
@@ -2121,7 +2130,9 @@ impl Window {
                 }
             }
 
-            if tooltip_bounds.bottom() > window_bounds.bottom() {
+            if tooltip_request.tooltip.anchor.is_none()
+                && tooltip_bounds.bottom() > window_bounds.bottom()
+            {
                 let new_y = mouse_position.y - tooltip_bounds.size.height - px(1.);
                 if new_y >= Pixels::ZERO {
                     tooltip_bounds.origin.y = new_y;

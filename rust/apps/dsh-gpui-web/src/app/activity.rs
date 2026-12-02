@@ -41,14 +41,6 @@ pub(super) enum StepKind {
     Notice,
 }
 
-/// Tense of an activity label: running now, about to run, or finished.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Tense {
-    Live,
-    Prepare,
-    Done,
-}
-
 impl StepKind {
     /// Oracle `activity(name)`.
     pub(super) fn of_tool(name: &str) -> Self {
@@ -93,17 +85,8 @@ impl StepKind {
         }
     }
 
-    /// `chat` key of this activity's label in one tense. Thinking has no
-    /// prepare form and falls back to "Preparing tool calls".
-    pub(super) fn label_key(self, tense: Tense) -> String {
-        match (tense, self) {
-            (Tense::Live, _) => format!("message.stepProcess.{}", self.slug()),
-            (Tense::Prepare, Self::Thinking | Self::Context | Self::Notice) => {
-                "message.stepProcess.prepare.tools".to_owned()
-            }
-            (Tense::Prepare, _) => format!("message.stepProcess.prepare.{}", self.slug()),
-            (Tense::Done, _) => format!("message.stepProcess.done.{}", self.slug()),
-        }
+    pub(super) fn done_label_key(self) -> String {
+        format!("message.stepProcess.done.{}", self.slug())
     }
 
     /// Native catalog glyph, as `ui-chat` `process_activity_icon`.
@@ -150,6 +133,7 @@ pub(super) fn row_title(step: &Step) -> Option<(&'static str, &'static str)> {
             Some("create_goal") => conversation("tool.title.createGoal"),
             Some("get_goal") => conversation("tool.title.getGoal"),
             Some("update_goal") => conversation("tool.title.updateGoal"),
+            Some("ask_user_question" | "request_user_input") => conversation("ask.rowTitle"),
             Some("workflow") => conversation("tool.title.workflow"),
             Some("skill" | "use_skill") => Some(("skill", "row.title")),
             Some("job_list" | "job_output" | "job_kill") => Some(("job", "list.aria")),
@@ -265,6 +249,7 @@ pub(super) struct Step {
     pub(super) tool: Option<SharedString>,
     pub(super) summary: SharedString,
     pub(super) error: bool,
+    pub(super) awaiting_result: bool,
     call_id: Option<String>,
     /// Bash command line, shown on the approval card.
     command: Option<SharedString>,
@@ -330,6 +315,7 @@ fn patch_counts(patch: &str) -> (usize, usize) {
 #[derive(Clone, PartialEq, Debug)]
 pub(super) struct ChangedFile {
     pub(super) display: SharedString,
+    pub(super) path: SharedString,
     pub(super) added: u64,
     pub(super) deleted: u64,
 }
@@ -342,6 +328,7 @@ pub(super) enum TurnOutcome {
         message: String,
     },
     MaxTokens,
+    Stopped,
 }
 
 /// File a successful `present` call declared for the turn.
@@ -655,6 +642,7 @@ impl Activity {
                 if let Some(turn) = turn {
                     let outcome = match reason {
                         Some("max-tokens" | "length") => Some(TurnOutcome::MaxTokens),
+                        Some("aborted" | "interrupted") => Some(TurnOutcome::Stopped),
                         Some("error") => Some(TurnOutcome::Error {
                             code: data
                                 .pointer("/reason/error/code")
@@ -810,6 +798,7 @@ impl Activity {
                         tool: None,
                         summary: source.to_owned().into(),
                         error: false,
+                        awaiting_result: false,
                         call_id: None,
                         command: None,
                         produced: None,
@@ -906,6 +895,7 @@ impl Activity {
                     tool: Some(name.to_owned().into()),
                     summary: tool_summary(step_kind, &raw),
                     error: failed,
+                    awaiting_result: false,
                     call_id: Some(call_id.to_owned()),
                     command: None,
                     produced: None,
@@ -946,6 +936,7 @@ impl Activity {
                                 tool: None,
                                 summary: clip(text),
                                 error: false,
+                                awaiting_result: false,
                                 call_id: None,
                                 command: None,
                                 produced: None,
@@ -1004,6 +995,7 @@ impl Activity {
                                 detail: None,
                                 diff,
                                 error: false,
+                                awaiting_result: true,
                                 call_id: block.get("id").and_then(Value::as_str).map(Into::into),
                                 command: arg("command").map(clip),
                                 produced: matches!(kind, StepKind::Write | StepKind::Edit)
@@ -1050,6 +1042,7 @@ impl Activity {
                             step.detail = Some(preview(text.trim()));
                         }
                         step.error = failed;
+                        step.awaiting_result = false;
                         return;
                     }
                 }
@@ -1066,6 +1059,7 @@ impl Activity {
                 tool: None,
                 summary: SharedString::default(),
                 error: notice.is_error(),
+                awaiting_result: false,
                 call_id: None,
                 command: None,
                 produced: None,
@@ -1207,15 +1201,6 @@ impl Activity {
 
     pub(super) fn started_at(&self, turn: u64) -> Option<i64> {
         self.started_at.get(&turn).copied()
-    }
-
-    /// Activity of the newest step in the running turn, defaulting to thinking.
-    pub(super) fn live_kind(&self, turn: u64) -> StepKind {
-        self.steps(turn)
-            .iter()
-            .rev()
-            .find(|step| step.kind != StepKind::Context)
-            .map_or(StepKind::Thinking, |step| step.kind)
     }
 }
 

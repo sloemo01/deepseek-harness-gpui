@@ -986,6 +986,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
+name = "bzip2"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49ecfb22d906f800d4fe833b6282cf4dc1c298f5057ca0b5445e5c209735ca47"
+dependencies = [
+ "bzip2-sys",
+]
+
+[[package]]
+name = "bzip2-sys"
+version = "0.1.13+1.0.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "225bff33b2141874fe80d71e07d6eec4f85c5c216453dd96388240f96e1acc14"
+dependencies = [
+ "cc",
+ "pkg-config",
+]
+
+[[package]]
 name = "calendrical_calculations"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2029,9 +2048,11 @@ dependencies = [
  "dsh-core-tools",
  "dsh-deliverables-workspace-changes",
  "dsh-fs-fs",
+ "dsh-goal-goal",
  "dsh-llm-llm",
  "dsh-llm-llm-retry",
  "dsh-llm-token-meter",
+ "dsh-plan-plan-mode",
  "dsh-prelude",
  "dsh-preset-agent-preset-registry",
  "dsh-session-query-session-query",
@@ -2228,6 +2249,7 @@ dependencies = [
  "dsh-client-connection",
  "dsh-client-connection-trust",
  "dsh-client-file-upload",
+ "dsh-client-remote-connection",
  "dsh-client-shortcuts",
  "dsh-client-ui-model-selection",
  "dsh-client-ui-session-status",
@@ -2249,6 +2271,7 @@ dependencies = [
  "dsh-experimental-client-ui-voice-input",
  "dsh-experimental-speech-to-text-sensevoice",
  "dsh-feedback-message-feedback",
+ "dsh-goal-goal",
  "dsh-host",
  "dsh-host-authentication-token",
  "dsh-host-directory-picker-auto",
@@ -2381,6 +2404,9 @@ dependencies = [
  "dsh-credentials-credentials-local",
  "dsh-experimental-plugin-market-bundle",
  "dsh-extensions-tool-cordis",
+ "dsh-goal-command-goal",
+ "dsh-goal-goal",
+ "dsh-goal-tool-goal",
  "dsh-host",
  "dsh-host-authentication-token",
  "dsh-host-directory-picker",
@@ -2397,6 +2423,7 @@ dependencies = [
  "dsh-llm-llm-deepseek-account",
  "dsh-llm-llm-deepseek-api-key",
  "dsh-llm-llm-pi-ai",
+ "dsh-plan-plan-mode",
  "dsh-prelude",
  "dsh-preset-agent-preset",
  "dsh-preset-agent-preset-registry",
@@ -2425,6 +2452,7 @@ dependencies = [
  "dsh-subprocess-subprocess",
  "dsh-subprocess-subprocess-local",
  "dsh-telemetry-otel",
+ "dsh-todo-tool-todo",
  "dsh-util-launch-environment",
  "dsh-vendor-include",
  "dsh-vendor-loader",
@@ -2488,6 +2516,7 @@ dependencies = [
  "dsh-typert-protocol",
  "dsh-util-atomic-write",
  "dsh-util-official-bundles",
+ "dsh-util-plugin-detail",
  "dsh-vendor-loader",
  "libc",
  "regex",
@@ -4485,9 +4514,16 @@ name = "dsh-experimental-speech-to-text-sensevoice"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "bzip2",
  "dsh-prelude",
+ "futures",
+ "hex",
+ "libloading",
+ "reqwest",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
+ "tar",
  "thiserror 2.0.21",
  "tokio",
 ]
@@ -4847,7 +4883,12 @@ name = "dsh-goal-goal"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "dsh-core-agent",
+ "dsh-core-session",
+ "dsh-goal-goal-round-driver",
  "dsh-prelude",
+ "dsh-session-session-persistence",
+ "dsh-session-session-projection",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -4968,8 +5009,11 @@ dependencies = [
  "dsh-client-ui-commands",
  "dsh-client-ui-conversation",
  "dsh-client-ui-core",
+ "dsh-client-ui-deliverables",
  "dsh-client-ui-directory-picker-browse",
+ "dsh-client-ui-goal",
  "dsh-client-ui-input-trigger",
+ "dsh-client-ui-model-selection",
  "dsh-client-ui-plugin-manager",
  "dsh-client-ui-primitives",
  "dsh-client-ui-reference",
@@ -4988,6 +5032,7 @@ dependencies = [
  "dsh-ui-prelude",
  "futures",
  "gpui",
+ "image",
  "jiff",
  "js-sys",
  "log",
@@ -5602,9 +5647,11 @@ name = "dsh-plan-plan-mode"
 version = "0.0.0"
 dependencies = [
  "dsh-cordis",
+ "dsh-core-agent",
  "dsh-core-scope",
  "dsh-core-system-prompt",
  "dsh-prelude",
+ "dsh-session-session-projection",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -12947,6 +12994,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "55937e1799185b12863d447f42597ed69d9928686b8d88a1df17376a097d8369"
 
 [[package]]
+name = "tar"
+version = "0.4.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840"
+dependencies = [
+ "filetime",
+ "libc",
+ "xattr",
+]
+
+[[package]]
 name = "target-features"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -14782,6 +14840,16 @@ name = "x11rb-protocol"
 version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
+
+[[package]]
+name = "xattr"
+version = "1.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "963d6fab92d5504b971dc8bd90ca743c2575e590bc8071ea5bc571598667ae08"
+dependencies = [
+ "libc",
+ "rustix 1.1.6",
+]
 
 [[package]]
 name = "xcb"

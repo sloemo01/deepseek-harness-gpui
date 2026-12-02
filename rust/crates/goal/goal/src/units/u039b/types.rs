@@ -27,7 +27,8 @@ pub struct GoalRef {
 }
 
 /// Input whose omitted round cap is resolved by the service configuration.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CreateGoalRequest {
     pub objective: String,
     pub max_goal_rounds: Option<u64>,
@@ -40,7 +41,8 @@ pub struct CreateGoalResult {
 }
 
 /// Fields changed by an edit; at least one must be present.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EditGoalRequest {
     pub objective: Option<String>,
     pub max_goal_rounds: Option<u64>,
@@ -104,7 +106,8 @@ impl GoalSnapshot {
 }
 
 /// Whether this live process may automatically continue an active goal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum GoalActivation {
     Armed,
     Disarmed,
@@ -120,8 +123,10 @@ impl GoalActivation {
 }
 
 /// Current goal projection, including values derived from the session log.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GoalView {
+    #[serde(flatten)]
     pub snapshot: GoalSnapshot,
     /// Highest admitted round number for this goal.
     pub rounds_started: u64,
@@ -135,7 +140,8 @@ pub struct GoalView {
 
 /// The `goal` projection value: the current durable goal with replay
 /// counters.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GoalProjection {
     pub goal: GoalSnapshot,
     pub rounds_started: u64,
@@ -144,7 +150,8 @@ pub struct GoalProjection {
 }
 
 /// Strict checkpoint state used to derive the current goal client value.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GoalProjectionState {
     /// Latest valid current goal, or null before creation and after clear.
     pub current: Option<GoalProjection>,

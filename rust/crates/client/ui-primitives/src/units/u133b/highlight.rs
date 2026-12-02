@@ -1080,7 +1080,6 @@ fn escape_html(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 fn span_html(span: &HighlightSpan) -> String {
@@ -1093,7 +1092,7 @@ fn span_html(span: &HighlightSpan) -> String {
     } else {
         format!(
             "<span style=\"{}\">{}</span>",
-            escape_html(&span.style.css()),
+            escape_html(&span.style.css()).replace('"', "&quot;"),
             escape_html(&span.text)
         )
     }
@@ -1385,6 +1384,13 @@ mod tests {
         assert!(html.starts_with("<pre class=\"shiki css-variables\""));
         assert!(html.contains("tabindex=\"0\""));
         assert!(html.contains(&format!("<span>{long}</span>")));
+    }
+
+    #[test]
+    fn html_escapes_markup_but_not_quotes_in_code_text() {
+        let input = format!("\"<&>{}\"", "x".repeat(1000));
+        let html = highlight_to_html(&input, Some("javascript")).unwrap();
+        assert!(html.contains(&format!("<span>\"&lt;&amp;&gt;{}\"</span>", "x".repeat(1000))));
     }
 
     #[test]

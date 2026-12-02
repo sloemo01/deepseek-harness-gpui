@@ -108,7 +108,11 @@ async function openPage(entry, profile) {
     executablePath: args.chromium,
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
   });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme });
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    colorScheme,
+    reducedMotion: args["reduced-motion"] === "true" ? "reduce" : "no-preference",
+  });
   const login = await context.request.get(entry);
   assert.ok(login.ok(), `Host login returned HTTP ${login.status()}`);
   await login.dispose();
@@ -186,6 +190,8 @@ async function runReconnect() {
     await waitForReport(page, { connectionPill: 0 }, 10_000);
     await stop(host.child);
     await waitForReport(page, { connectionPill: 1 }, 10_000);
+    const { linearMemoryBytes, gpuPathTargetBytes } = await page.evaluate(() => JSON.parse(window.dshGpui.report()));
+    console.log(JSON.stringify({ colorScheme, linearMemoryBytes, gpuPathTargetBytes }));
     await shot(page, "reconnect-down");
     ({ host, entry } = await startHost(profile, baseURL, port));
     // The restarted Host issues a fresh launch token and cookie key.

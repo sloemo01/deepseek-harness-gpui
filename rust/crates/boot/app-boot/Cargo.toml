@@ -18,6 +18,10 @@ dsh-api-gateway = { path = "../../api/gateway" }
 dsh-api-remote-access = { path = "../../api/remote-access" }
 dsh-api-remotes = { path = "../../api/remotes" }
 dsh-api-session-controller = { path = "../../api/session-controller" }
+dsh-plan-plan-mode = { path = "../../plan/plan-mode" }
+dsh-goal-command-goal = { path = "../../goal/command-goal" }
+dsh-goal-goal = { path = "../../goal/goal" }
+dsh-goal-tool-goal = { path = "../../goal/tool-goal" }
 dsh-session-session-log-deepseek = { path = "../../session/session-log-deepseek" }
 dsh-compaction-command-compact = { path = "../../compaction/command-compact" }
 dsh-compaction-compaction-basic = { path = "../../compaction/compaction-basic" }
@@ -84,6 +88,7 @@ dsh-account-deepseek-auth = { path = "../../account/deepseek-auth" }
 dsh-session-session-checkpoint-policy = { path = "../../session/session-checkpoint-policy" }
 dsh-session-session-telemetry-otel = { path = "../../session/session-telemetry-otel" }
 dsh-session-session-turn-outline = { path = "../../session/session-turn-outline" }
+dsh-todo-tool-todo = { path = "../../todo/tool-todo" }
 dsh-subagent-subagent = { path = "../../subagent/subagent" }
 dsh-spill-spill = { path = "../../spill/spill" }
 dsh-spill-spill-local = { path = "../../spill/spill-local" }

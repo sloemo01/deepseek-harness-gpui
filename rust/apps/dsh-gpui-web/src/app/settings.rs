@@ -475,6 +475,7 @@ impl Hero {
 
     fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings.open = false;
+        self.settings.remote.stop_pairing_poll();
         self.settings.menu = None;
         crate::diagnostics::set_settings_open(false);
         self.settings.opener.focus(window);
@@ -490,6 +491,7 @@ impl Hero {
         let viewport = window.viewport_size();
         let height = (f32::from(viewport.height) - 48.0).clamp(320.0, 800.0);
         let width = (f32::from(viewport.width) - 32.0).min(824.0);
+        crate::diagnostics::clear_pairing_deny_bounds();
         let body = match self.settings.section {
             Section::General => self.general_section(cx).into_any_element(),
             Section::Models => self.models_section(cx).into_any_element(),
@@ -698,8 +700,10 @@ impl Hero {
                     .cursor_pointer()
                     .text_size(px(14.0))
                     .line_height(px(22.0))
-                    .when(active, |row| row.bg(p.alias_interactive_bg_active))
-                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .when(active, |row| row.bg(p.specific_sidebar_nav_item_active))
+                    .when(!active, |row| {
+                        row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    })
                     .on_click(cx.listener(move |hero, _, window, cx| {
                         // The oracle's Plugins entry is a link to the Plugins page.
                         if section == Section::Plugins {
@@ -707,12 +711,16 @@ impl Hero {
                             hero.open_panel(super::pages::Panel::Plugins, window, cx);
                             return;
                         }
+                        let changed = hero.settings.section != section;
+                        if changed {
+                            hero.settings.remote.stop_pairing_poll();
+                        }
                         hero.settings.section = section;
                         hero.settings.menu = None;
                         if section == Section::Models {
                             hero.load_providers(window, cx);
                         }
-                        if section == Section::RemoteConnection {
+                        if changed && section == Section::RemoteConnection {
                             hero.load_remote(window, cx);
                         }
                         cx.notify();
@@ -724,6 +732,12 @@ impl Hero {
                     )
                     .child(section.label(cx))
             }))
+    }
+
+    pub(super) fn refresh_selected_remote_settings(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.settings.section == Section::RemoteConnection {
+            self.load_remote(window, cx);
+        }
     }
 
     /// Oracle Models rows: DeepSeek API plus user-declared providers, each

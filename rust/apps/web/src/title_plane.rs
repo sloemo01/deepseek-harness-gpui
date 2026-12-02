@@ -175,9 +175,27 @@ struct FirstPromptTitleProvider {
     /// The composition's model adapter, set once the turn composition exists;
     /// titles then run over the same provider route as the conversation.
     model: Arc<std::sync::OnceLock<Arc<dyn dsh_core_agent_loop::ModelAdapter>>>,
+    /// The profile's LLM runtime, used to read the route's first supported
+    /// reasoning effort the way the oracle's `selectReasoningEffort` does.
+    llm: Arc<std::sync::OnceLock<Arc<dsh_llm_llm::units::u085c::runtime::LlmRuntime>>>,
 }
 
 impl FirstPromptTitleProvider {
+    /// The route's least-supported reasoning effort (`efforts[0]`), or `None`
+    /// when no runtime is attached or the model has no reasoning controls.
+    async fn first_reasoning_effort(&self, route: &(String, String)) -> Result<Option<String>, String> {
+        let Some(llm) = self.llm.get() else {
+            return Ok(None);
+        };
+        let info = llm
+            .resolve_model_info(&route.0, &route.1, None)
+            .await
+            .map_err(|error| format!("session-title-llm: {}", error.failure.message))?;
+        Ok(info
+            .reasoning
+            .and_then(|reasoning| reasoning.efforts.first().map(|effort| effort.id.clone())))
+    }
+
     /// Record the exact auxiliary request before dispatch, mirroring the
     /// oracle's log-only `session/title-llm-request` event. Append failure
     /// never retracts the generation: the oracle's append is durable-log
@@ -191,17 +209,18 @@ impl FirstPromptTitleProvider {
         route_model: &str,
         system: &str,
         input: &str,
+        reasoning_effort: Option<&str>,
     ) {
         let Some(agent) = self.registry.get(&SessionId::from(session_id.to_owned())) else {
             return;
         };
         let messages = json!([{
-            "id": format!("title-llm-{}", uuid::Uuid::new_v4()),
+            "id": uuid::Uuid::new_v4().to_string(),
             "role": "user",
             "source": { "kind": "dsh-session-title-llm" },
             "content": [{ "type": "text", "text": input }],
         }]);
-        let data = json!({
+        let mut data = json!({
             "titleProvider": TITLE_PROVIDER_ID,
             "messageSeqs": message_seqs,
             "route": { "provider": route_provider, "model": route_model },
@@ -209,6 +228,9 @@ impl FirstPromptTitleProvider {
             "messages": messages,
             "maxTokens": self.config.max_output_tokens,
         });
+        if let Some(effort) = reasoning_effort {
+            data["reasoningEffort"] = Value::from(effort);
+        }
         let _ = agent.append_event("session/title-llm-request", data);
     }
 
@@ -220,6 +242,7 @@ impl FirstPromptTitleProvider {
         system: &str,
         input: &str,
         session_id: &str,
+        reasoning_effort: Option<String>,
     ) -> Result<String, String> {
         use dsh_core_agent_loop::{
             FinishReason as LoopFinish, ModelMessage, ModelRequest, ModelRoute, RequestHeader,
@@ -228,7 +251,7 @@ impl FirstPromptTitleProvider {
         let route = ModelRoute {
             provider: route.0.clone(),
             model: route.1.clone(),
-            reasoning_effort: None,
+            reasoning_effort,
             max_tokens: Some(u64::from(self.config.max_output_tokens)),
         };
         let (_cancel_source, cancellation) = dsh_core_agent::CancelSource::new();
@@ -319,6 +342,7 @@ impl FirstPromptTitleProvider {
         };
         let system = system_prompt(&self.config);
         let seqs = message_seqs_of(first);
+        let reasoning_effort = self.first_reasoning_effort(&route).await?;
         self.record_request(
             &request.session.id(),
             &seqs,
@@ -326,13 +350,14 @@ impl FirstPromptTitleProvider {
             &route.1,
             &system,
             &input,
+            reasoning_effort.as_deref(),
         );
         request.signal.throw_if_aborted().map_err(|error| error.0)?;
 
         if let Some(model) = self.model.get().cloned() {
             let output = tokio::time::timeout(
                 Duration::from_millis(self.config.timeout_ms),
-                self.run_adapter(model, &route, &system, &input, &request.session.id()),
+                self.run_adapter(model, &route, &system, &input, &request.session.id(), reasoning_effort),
             )
             .await
             .map_err(|_| "session-title-llm: SESSION_TITLE_TIMEOUT".to_owned())??;
@@ -615,6 +640,7 @@ fn attach_title_driver(service: Arc<SessionTitleService>, agent: &Arc<Agent>) {
 pub struct TitlePlane {
     service: Arc<SessionTitleService>,
     model: Arc<std::sync::OnceLock<Arc<dyn dsh_core_agent_loop::ModelAdapter>>>,
+    llm: Arc<std::sync::OnceLock<Arc<dsh_llm_llm::units::u085c::runtime::LlmRuntime>>>,
     _registration: dsh_session_session_title::units::u037c::SessionTitleRegistrationDisposer,
 }
 
@@ -628,6 +654,12 @@ impl TitlePlane {
     /// conversation does; only the first call takes effect.
     pub fn set_model(&self, model: Arc<dyn dsh_core_agent_loop::ModelAdapter>) {
         let _ = self.model.set(model);
+    }
+
+    /// Attach the profile's LLM runtime so title requests carry the route's
+    /// first supported reasoning effort; only the first call takes effect.
+    pub fn set_llm(&self, llm: Arc<dsh_llm_llm::units::u085c::runtime::LlmRuntime>) {
+        let _ = self.llm.set(llm);
     }
 }
 
@@ -671,12 +703,14 @@ pub fn install_title_plane(
     })
     .map_err(|error| error.0)?;
     let model_slot = Arc::new(std::sync::OnceLock::new());
+    let llm_slot = Arc::new(std::sync::OnceLock::new());
     let registration = service
         .register(Arc::new(FirstPromptTitleProvider {
             registry: registry.clone(),
             api_keys,
             config: provider_config,
             model: model_slot.clone(),
+            llm: llm_slot.clone(),
         }))
         .map_err(|error| error.0)?;
 
@@ -696,6 +730,7 @@ pub fn install_title_plane(
     Ok(TitlePlane {
         service,
         model: model_slot,
+        llm: llm_slot,
         _registration: registration,
     })
 }

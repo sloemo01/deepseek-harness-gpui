@@ -143,9 +143,244 @@ fn session_log_text(cx: &App, key: &str) -> SharedString {
 }
 
 impl Hero {
-    pub(super) fn toggle_header_menu(&mut self, menu: HeaderMenu, cx: &mut Context<Self>) {
-        self.header_menu = (self.header_menu != Some(menu)).then_some(menu);
+    fn session_panel_opacity(&self, now: f64) -> (f32, bool) {
+        let target = if self.session_panel_pinned { 1.0 } else { 0.0 };
+        Self::environment_opacity(now, target, self.session_panel_motion)
+    }
+
+    fn environment_opacity(now: f64, target: f32, motion: Option<(f64, f32)>) -> (f32, bool) {
+        if let Some((started, from)) = motion {
+            let progress = ((now - started) / 160.0) as f32;
+            if progress < 1.0 && !super::motion::reduced() {
+                let eased = dsh_client_ui_core::layout::metrics::motion::ease_in_out(progress);
+                return (from + (target - from) * eased, true);
+            }
+        }
+        (target, false)
+    }
+
+    pub(super) fn close_environment_overlay(&mut self, cx: &mut Context<Self>) {
+        self.set_environment_overlay(false);
         cx.notify();
+    }
+
+    fn set_environment_overlay(&mut self, open: bool) {
+        let now = js_sys::Date::now();
+        let previous = self.header_menu == Some(HeaderMenu::Panel);
+        let (from, _) = Self::environment_opacity(
+            now,
+            f32::from(u8::from(previous)),
+            self.session_panel_overlay_motion,
+        );
+        self.set_header_menu(open.then_some(HeaderMenu::Panel));
+        self.session_panel_overlay_motion = (!super::motion::reduced()).then_some((now, from));
+    }
+
+    pub(super) fn toggle_header_menu(
+        &mut self,
+        menu: HeaderMenu,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if menu == HeaderMenu::Panel && self.session_panel_layout(window, true).is_some() {
+            let now = js_sys::Date::now();
+            let (from, _) = self.session_panel_opacity(now);
+            self.session_panel_pinned = !self.session_panel_pinned;
+            self.session_panel_motion = (!super::motion::reduced()).then_some((now, from));
+            self.set_header_menu(None);
+            self.session_panel_overlay_motion = None;
+            cx.notify();
+            return;
+        }
+        if menu == HeaderMenu::Panel {
+            self.set_environment_overlay(self.header_menu != Some(menu));
+            cx.notify();
+            return;
+        }
+        self.session_panel_overlay_motion = None;
+        self.set_header_menu((self.header_menu != Some(menu)).then_some(menu));
+        cx.notify();
+    }
+
+    pub(super) fn set_header_menu(&mut self, next: Option<HeaderMenu>) {
+        self.header_menu_exit = self.header_menu
+            .filter(|menu| *menu != HeaderMenu::Panel && Some(*menu) != next)
+            .filter(|_| !super::motion::reduced())
+            .map(|menu| (menu, js_sys::Date::now(), if next.is_some() { 10.0 } else { 80.0 }));
+        self.header_menu = next;
+    }
+
+    pub(super) fn session_panel_layout(&self, window: &Window, pinned: bool) -> Option<(f32, f32)> {
+        if self.turn.session.is_none() || self.trajectory.is_some() {
+            return None;
+        }
+        let column = super::column_width(window);
+        let viewport = column - super::composer::SCROLL_GUTTER;
+        let content = dsh_ui_prelude::metrics::conversation::chat_content_width(column);
+        let gutter = (viewport - content) / 2.0;
+        const RESERVE: f32 = 40.0 + 8.0 + 300.0;
+        let can_reserve = viewport - content - 32.0 >= RESERVE;
+        if gutter >= RESERVE || pinned && can_reserve {
+            let inset = 2.0 * (RESERVE - gutter).max(0.0);
+            Some((inset, (gutter - 48.0).clamp(300.0, 360.0)))
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn session_panel_frame(&mut self, window: &Window) -> Option<(f32, f32, f32)> {
+        let Some((inset, width)) = self.session_panel_layout(window, true) else {
+            self.session_panel_motion = None;
+            return None;
+        };
+        if self.header_menu == Some(HeaderMenu::Panel) {
+            self.header_menu = None;
+        }
+        self.session_panel_overlay_motion = None;
+        let (opacity, moving) = self.session_panel_opacity(js_sys::Date::now());
+        if moving {
+            window.request_animation_frame();
+        } else {
+            self.session_panel_motion = None;
+        }
+        (self.session_panel_pinned || moving).then_some((inset * opacity, width, opacity))
+    }
+
+    pub(super) fn environment_overlay(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if self.turn.session.is_none()
+            || self.trajectory.is_some()
+            || self.session_panel_layout(window, true).is_some()
+        {
+            if self.header_menu == Some(HeaderMenu::Panel) {
+                self.header_menu = None;
+            }
+            self.session_panel_overlay_motion = None;
+            crate::diagnostics::set_environment_overlay_opacity(0.0);
+            return None;
+        }
+        let open = self.header_menu == Some(HeaderMenu::Panel);
+        let (opacity, moving) = Self::environment_opacity(
+            js_sys::Date::now(),
+            f32::from(u8::from(open)),
+            self.session_panel_overlay_motion,
+        );
+        crate::diagnostics::set_environment_overlay_opacity(opacity);
+        if moving {
+            window.request_animation_frame();
+        } else {
+            self.session_panel_overlay_motion = None;
+        }
+        if !open && !moving {
+            return None;
+        }
+        let p = cx.theme().palette;
+        let panel = div()
+            .absolute()
+            .top(px(12.0))
+            .right(px(8.0 * opacity))
+            .opacity(opacity)
+            .w(px((super::column_width(window) - 16.0).clamp(0.0, 280.0)))
+            .rounded(px(12.0))
+            .bg(p.alias_bg_layer_1)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .px(px(8.0))
+            .py(px(6.0))
+            .child(self.environment_section(cx));
+        Some(if open {
+            panel
+                .id("environment-overlay")
+                .occlude()
+                .on_mouse_down_out(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                    if !crate::diagnostics::session_panel_toggle_contains(&event.position) {
+                        this.close_environment_overlay(cx);
+                    }
+                }))
+                .into_any_element()
+        } else {
+            panel.into_any_element()
+        })
+    }
+
+    pub(super) fn docked_environment(
+        &self,
+        width: f32,
+        opacity: f32,
+        cx: &App,
+    ) -> impl IntoElement {
+        let p = cx.theme().palette;
+        div()
+            .absolute()
+            .top(px(12.0))
+            .right(px(8.0 * opacity))
+            .opacity(opacity)
+            .w(px(width))
+            .rounded(px(12.0))
+            .bg(p.alias_bg_layer_1)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .p(px(8.0))
+            .child(self.environment_section(cx))
+    }
+
+    fn environment_section(&self, cx: &App) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let cwd = self
+            .turn
+            .session
+            .as_deref()
+            .and_then(|id| self.sessions.cwd_of(id))
+            .unwrap_or_default();
+        let path = std::path::Path::new(&cwd);
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(&cwd);
+        let parent = path
+            .parent()
+            .and_then(|path| path.to_str())
+            .unwrap_or_default();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(6.0))
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .line_height(px(18.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(cx.t("sessionPanel", "section.environment")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .min_w_0()
+                    .gap(px(8.0))
+                    .h(px(24.0))
+                    .text_size(px(13.0))
+                    .child(
+                        icon("folder-close")
+                            .size(14.0)
+                            .color(p.alias_label_secondary),
+                    )
+                    .child(
+                        div()
+                            .text_color(p.alias_label_primary)
+                            .child(name.to_owned()),
+                    )
+                    .when(!parent.is_empty(), |row| {
+                        row.child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_color(p.alias_label_tertiary)
+                                .child(format!("· {parent}")),
+                        )
+                    }),
+            )
     }
 
     /// Copy the oracle Session Markdown of the stored log.
@@ -192,7 +427,7 @@ impl Hero {
     }
 
     fn run_header_item(&mut self, item: &'static str, window: &mut Window, cx: &mut Context<Self>) {
-        self.header_menu = None;
+        self.set_header_menu(None);
         match item {
             "copy" => self.copy_markdown(window, cx),
             "download" => self.download_session_log(window, cx),
@@ -206,11 +441,37 @@ impl Hero {
 
     /// The open header popover anchored under its button.
     pub(super) fn header_popover(
-        &self,
+        &mut self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let menu = self.header_menu?;
+        let exiting = self.header_menu_exit.and_then(|(menu, start, duration)| {
+            let t = ((js_sys::Date::now() - start) / duration).clamp(0.0, 1.0) as f32;
+            (t < 1.0 && !super::motion::reduced()).then_some((menu, 1.0 - t.powi(3)))
+        });
+        if let Some((menu, opacity)) = exiting {
+            window.request_animation_frame();
+            crate::diagnostics::set_header_menu_frame("exit", opacity);
+            return self.header_popover_surface(menu, Some(opacity), window, cx);
+        }
+        self.header_menu_exit = None;
+        let menu = self.header_menu.filter(|menu| *menu != HeaderMenu::Panel);
+        let phase = match menu {
+            Some(HeaderMenu::More) => "open",
+            Some(HeaderMenu::Views) => "views",
+            _ => "closed",
+        };
+        crate::diagnostics::set_header_menu_frame(phase, f32::from(u8::from(menu.is_some())));
+        self.header_popover_surface(menu?, None, window, cx)
+    }
+
+    fn header_popover_surface(
+        &self,
+        menu: HeaderMenu,
+        exiting: Option<f32>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let p = cx.theme().palette;
         let owner = cx.weak_entity();
         let item = |id: &'static str, glyph: &'static str, label: SharedString| {
@@ -226,9 +487,11 @@ impl Hero {
                 .cursor_pointer()
                 .text_size(px(13.0))
                 .text_color(p.alias_label_primary)
-                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                .on_click(move |_, window, cx| {
-                    let _ = owner.update(cx, |hero, cx| hero.run_header_item(id, window, cx));
+                .when(exiting.is_none(), |row| {
+                    row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(move |_, window, cx| {
+                            let _ = owner.update(cx, |hero, cx| hero.run_header_item(id, window, cx));
+                        })
                 })
                 .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
                 .child(label)
@@ -241,7 +504,9 @@ impl Hero {
                 .rounded(px(12.0))
                 .bg(super::more_menu::flattened_menu_fill(&p))
                 .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .when(exiting.is_none(), |surface| {
+                    surface.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                })
         };
         let separator = || {
             div()
@@ -274,57 +539,7 @@ impl Hero {
                 gpui::point(px(width - 12.0), px(43.0)),
                 gpui::Corner::TopRight,
             ),
-            HeaderMenu::Panel => {
-                let cwd = self
-                    .turn
-                    .session
-                    .as_deref()
-                    .and_then(|id| self.sessions.cwd_of(id))
-                    .unwrap_or_default();
-                let (parent, name) = match cwd.rfind('/') {
-                    Some(at) if at > 0 => (cwd[..at].to_owned(), cwd[at + 1..].to_owned()),
-                    _ => (String::new(), cwd.clone()),
-                };
-                (
-                    surface()
-                        .border_1()
-                        .border_color(p.alias_border_l2)
-                        .w(px(282.0))
-                        .px(px(14.0))
-                        .py(px(10.0))
-                        .gap(px(6.0))
-                        .child(
-                            div()
-                                .text_size(px(12.0))
-                                .line_height(px(18.0))
-                                .text_color(p.alias_label_tertiary)
-                                .child(cx.t("sessionPanel", "section.environment")),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(8.0))
-                                .h(px(24.0))
-                                .text_size(px(13.0))
-                                .child(
-                                    icon("folder-close")
-                                        .size(14.0)
-                                        .color(p.alias_label_secondary),
-                                )
-                                .child(div().text_color(p.alias_label_primary).child(name))
-                                .when(!parent.is_empty(), |row| {
-                                    row.child(
-                                        div()
-                                            .text_color(p.alias_label_tertiary)
-                                            .child(format!("· {parent}")),
-                                    )
-                                }),
-                        ),
-                    gpui::point(px(width - 14.0), px(88.0)),
-                    gpui::Corner::TopRight,
-                )
-            }
+            HeaderMenu::Panel => return None,
             HeaderMenu::Views => (
                 surface()
                     .w(px(200.0))
@@ -349,18 +564,34 @@ impl Hero {
                     .id("header-menu-scrim")
                     .absolute()
                     .inset_0()
-                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                        let _ = dismiss.update(cx, |hero, cx| {
-                            hero.header_menu = None;
-                            cx.notify();
-                        });
+                    .when(exiting.is_none(), |scrim| {
+                        scrim.on_mouse_down(MouseButton::Left, move |event, _, cx| {
+                            if crate::diagnostics::header_menu_trigger_contains(&event.position)
+                                || crate::diagnostics::session_panel_toggle_contains(&event.position)
+                            {
+                                return;
+                            }
+                            let _ = dismiss.update(cx, |hero, cx| {
+                                hero.set_header_menu(None);
+                                cx.notify();
+                            });
+                        })
                     })
                     .child(
                         gpui::anchored()
                             .anchor(corner)
                             .position(position)
                             .snap_to_window_with_margin(px(8.0))
-                            .child(super::motion::menu_enter("header-menu-motion", body)),
+                            .child(if let Some(opacity) = exiting {
+                                body.opacity(opacity).into_any_element()
+                            } else {
+                                let id = match menu {
+                                    HeaderMenu::More => "header-more-motion",
+                                    HeaderMenu::Views => "header-views-motion",
+                                    HeaderMenu::Panel => unreachable!(),
+                                };
+                                super::motion::menu_enter(id, body)
+                            }),
                     ),
             )
             .with_priority(2)

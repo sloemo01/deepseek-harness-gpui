@@ -11,7 +11,7 @@ use dsh_client_ui_shortcuts::units::u142c::{
     Write, WriteEvent, gpui_key_identity,
 };
 use dsh_ui_prelude::Locale;
-use gpui::{AppContext, Context, Entity, Subscription, Window};
+use gpui::{AppContext, Context, Entity, Keystroke, Subscription, Window};
 use serde_json::{Value, json};
 
 use super::Hero;
@@ -24,30 +24,114 @@ struct Command {
     label: &'static str,
     aliases: &'static [&'static str],
     code: &'static str,
-    shift: bool,
+    extra: Option<Modifier>,
 }
 
-const COMMANDS: [Command; 3] = [
+const COMMANDS: &[Command] = &[
     Command {
         id: "shortcuts.open",
         label: "Show keyboard shortcuts",
         aliases: &["shortcuts", "keyboard shortcuts"],
         code: "Slash",
-        shift: false,
+        extra: None,
     },
     Command {
         id: "settings.open",
         label: "Open settings",
         aliases: &["settings", "preferences"],
         code: "Comma",
-        shift: false,
+        extra: Some(Modifier::Alt),
     },
     Command {
         id: "session.fork",
         label: "Fork session",
         aliases: &["fork session"],
         code: "KeyF",
-        shift: true,
+        extra: Some(Modifier::Shift),
+    },
+    Command {
+        id: "session.new",
+        label: "New session",
+        aliases: &["new chat"],
+        code: "KeyN",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: "session.search",
+        label: "Search sessions",
+        aliases: &[],
+        code: "KeyK",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: "workspace.add",
+        label: "Add workspace",
+        aliases: &["open folder"],
+        code: "KeyO",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: "session.rename",
+        label: "Rename session",
+        aliases: &[],
+        code: "KeyG",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: "session.archive",
+        label: "Archive session",
+        aliases: &[],
+        code: "KeyA",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: "session.toggleRead",
+        label: "Toggle unread",
+        aliases: &["mark as read", "mark as unread"],
+        code: "KeyU",
+        extra: Some(Modifier::Shift),
+    },
+    Command {
+        id: "sidebar.left.toggle",
+        label: "Toggle left sidebar",
+        aliases: &["sidebar"],
+        code: "KeyB",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: "sidebar.right.toggle",
+        label: "Toggle right sidebar",
+        aliases: &["right sidebar"],
+        code: "KeyB",
+        extra: Some(Modifier::Shift),
+    },
+    Command {
+        id: "pane.split",
+        label: "Split pane",
+        aliases: &["split", "panel"],
+        code: "Backslash",
+        extra: None,
+    },
+    Command {
+        id: "pane.fullscreen.toggle",
+        label: "Toggle pane fullscreen",
+        aliases: &["fullscreen", "panel"],
+        code: "Enter",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: "page.close",
+        label: "Close page",
+        aliases: &["close", "page"],
+        code: "KeyW",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
+        id: "page.refresh",
+        label: "Refresh page",
+        aliases: &["refresh", "page"],
+        code: "KeyR",
+        extra: Some(Modifier::Alt),
     },
 ];
 
@@ -98,8 +182,8 @@ fn primary(platform: Platform) -> Modifier {
 
 fn default_chord(command: &Command, platform: Platform) -> Chord {
     let mut modifiers = BTreeSet::from([primary(platform)]);
-    if command.shift {
-        modifiers.insert(Modifier::Shift);
+    if let Some(extra) = command.extra {
+        modifiers.insert(extra);
     }
     Chord {
         code: command.code.into(),
@@ -161,6 +245,8 @@ impl State {
         match self.document["profiles"][profile(self.platform)].get(command.id) {
             Some(Value::Null) => None,
             Some(value) => json_chord(value, self.platform),
+            None if self.platform == Platform::Linux && command.id != "shortcuts.open" => None,
+            None if self.platform == Platform::Mac && command.id == "page.refresh" => None,
             None => Some(default_chord(command, self.platform)),
         }
     }
@@ -222,7 +308,14 @@ impl State {
         let Some(chord) = ui::normalize_chord(chord) else {
             return (Some("unsupported-key"), Vec::new());
         };
-        if chord.modifiers.is_empty() && chord.second_code.is_none() {
+        if chord.second_code.is_some() {
+            return (Some("unsupported-key"), Vec::new());
+        }
+        if chord
+            .modifiers
+            .iter()
+            .all(|modifier| *modifier == Modifier::Shift)
+        {
             return (Some("modifier-required"), Vec::new());
         }
         let conflicts = COMMANDS
@@ -259,6 +352,114 @@ fn write_revision(write: &Write) -> u64 {
 }
 
 impl Hero {
+    pub(super) fn dispatch_shortcut(
+        &mut self,
+        key: &Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let identity = gpui_key_identity(key);
+        if identity.composition || identity.alt_graph {
+            return false;
+        }
+        let modifiers = [
+            (key.modifiers.control, Modifier::Control),
+            (key.modifiers.platform, Modifier::Meta),
+            (key.modifiers.alt, Modifier::Alt),
+            (key.modifiers.shift, Modifier::Shift),
+        ]
+        .into_iter()
+        .filter_map(|(held, modifier)| held.then_some(modifier))
+        .collect::<BTreeSet<_>>();
+        let command = {
+            let shortcuts = self.shortcuts.state.borrow();
+            COMMANDS
+                .iter()
+                .find(|command| {
+                    shortcuts.effective(command).is_some_and(|chord| {
+                        chord.second_code.is_none()
+                            && chord.code == identity.code
+                            && chord.modifiers == modifiers
+                    })
+                })
+                .map(|command| command.id)
+        };
+        let shortcuts = self.shortcuts.view.read(cx);
+        if shortcuts.is_open() {
+            if shortcuts.recording_active()
+                || !matches!(command, Some("page.close" | "shortcuts.open"))
+            {
+                return false;
+            }
+            self.shortcuts.view.update(cx, |view, cx| view.close_reference(window, cx));
+            return true;
+        }
+        if self.settings.open {
+            return match command {
+                Some("page.close") => {
+                    self.close_settings_from(window, cx);
+                    true
+                }
+                Some("shortcuts.open") => {
+                    self.open_shortcuts(window, cx);
+                    true
+                }
+                _ => false,
+            };
+        }
+        if self.overlay_open() {
+            return false;
+        }
+        let session = || {
+            self.turn
+                .session
+                .clone()
+                .filter(|_| self.pages.active.is_none())
+        };
+        match command {
+            Some("shortcuts.open") => self.open_shortcuts(window, cx),
+            Some("settings.open") => self.open_settings(window, cx),
+            Some("session.new") => self.open_session(None, window, cx),
+            Some("session.search") => self.open_search(window, cx),
+            Some("workspace.add") => self.open_add_workspace(window, cx),
+            Some("sidebar.left.toggle") => self.toggle_sidebar(window, cx),
+            Some("sidebar.right.toggle") if session().is_some() => self.toggle_right(window, cx),
+            Some(id @ ("pane.split" | "pane.fullscreen.toggle" | "page.close" | "page.refresh")) => {
+                return self.right_panel_shortcut(id, window, cx);
+            }
+            Some("session.fork") if session().is_some() && !self.turn_running() => {
+                self.fork_session(None, window, cx)
+            }
+            Some("session.rename") => {
+                let Some(session) = session() else {
+                    return false;
+                };
+                self.open_rename(session, window, cx);
+            }
+            Some("session.archive") if !self.turn_running() => {
+                let Some(session) =
+                    session().filter(|session| !self.sessions.archived.contains(session))
+                else {
+                    return false;
+                };
+                self.archive_session(session, window, cx);
+            }
+            Some("session.toggleRead") => {
+                let Some(session) =
+                    session().filter(|session| !self.sessions.archived.contains(session))
+                else {
+                    return false;
+                };
+                let Some(read) = self.sessions.reads.get(&session) else {
+                    return false;
+                };
+                self.mark_unread(session, !read.unread(), window, cx);
+            }
+            _ => return false,
+        }
+        true
+    }
+
     pub(super) fn new_shortcuts(window: &mut Window, cx: &mut Context<Self>) -> Shortcuts {
         let platform = detect_platform();
         let state = Rc::new(RefCell::new(State {

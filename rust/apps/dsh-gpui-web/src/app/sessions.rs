@@ -44,6 +44,15 @@ struct ProjectionValues {
     title: Option<SharedString>,
 }
 
+impl SessionSummary {
+    fn title(&self) -> Option<&SharedString> {
+        self.projections
+            .as_ref()
+            .and_then(|hints| hints.values.title.as_ref())
+            .filter(|title| !title.is_empty())
+    }
+}
+
 #[derive(Deserialize)]
 struct SessionList {
     items: Vec<SessionSummary>,
@@ -53,6 +62,7 @@ pub(super) struct Sessions {
     /// Whether the left sidebar is expanded; collapsed shows the rail.
     pub(super) open: bool,
     loading: bool,
+    pub(super) baseline_ready: bool,
     pub(super) failed: bool,
     /// Per-workspace group expansion, persisted like the oracle's
     /// `groupExpansion`; a group without an entry is collapsed unless it
@@ -177,6 +187,7 @@ impl Sessions {
         Self {
             open: true,
             loading: false,
+            baseline_ready: false,
             failed: false,
             expansion: load_expansion(),
             items: Vec::new(),
@@ -208,9 +219,8 @@ impl Sessions {
         self.items
             .iter()
             .find(|row| row.session_id.as_ref() == id)
-            .and_then(|row| row.projections.as_ref())
-            .and_then(|hints| hints.values.title.clone())
-            .filter(|title| !title.trim().is_empty())
+            .and_then(SessionSummary::title)
+            .cloned()
     }
 }
 
@@ -218,6 +228,9 @@ impl Hero {
     /// Running wins; then an unread completion, failed when it errored. The
     /// open session reads as seen.
     fn session_activity(&self, row: &SessionSummary) -> SessionActivity {
+        if self.session_pending(row.session_id.as_ref()).is_some() {
+            return SessionActivity::Waiting;
+        }
         if row.running {
             return SessionActivity::Running;
         }
@@ -229,6 +242,19 @@ impl Hero {
             Some(read) if read.unread() => SessionActivity::Unread,
             _ => SessionActivity::Idle,
         }
+    }
+
+    fn session_pending(&self, session: &str) -> Option<(&'static str, &'static str)> {
+        if self.approval_pending_for(session) {
+            return Some(("status.waitingApproval", "status.compact.approval"));
+        }
+        self.questions.pending_review(session).map(|review| {
+            if review {
+                ("status.planReview", "status.compact.planReview")
+            } else {
+                ("status.waitingAnswer", "status.compact.answer")
+            }
+        })
     }
 
     pub(super) fn refresh_sessions(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -243,6 +269,7 @@ impl Hero {
                 hero.sessions.failed = result.is_err();
                 match result {
                     Ok(mut list) => {
+                        hero.sessions.baseline_ready = true;
                         list.items.sort_unstable_by(|a, b| {
                             b.updated_at
                                 .cmp(&a.updated_at)
@@ -260,6 +287,7 @@ impl Hero {
                     Err(error) => log::warn!("{error}"),
                 }
                 hero.publish_sessions(window, cx);
+                hero.maybe_initialize_default_workspace(window, cx);
             });
         })
         .detach();
@@ -290,34 +318,30 @@ impl Hero {
                 save_expansion(&self.sessions.expansion);
             }
         }
-        let fallback = cx.t(ns::WORKSPACE, "actions.newSession");
         let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
         let session_row = |row: &SessionSummary, depth: usize, cx: &App| {
-            let title = row
-                .projections
-                .as_ref()
-                .and_then(|hints| hints.values.title.as_ref())
-                .filter(|title| !title.trim().is_empty())
-                .cloned()
-                .unwrap_or_else(|| {
-                    if row.blank {
-                        fallback.clone()
-                    } else {
-                        row.session_id.clone()
-                    }
-                });
+            let pending = self.session_pending(row.session_id.as_ref());
+            let blank = row.blank && pending.is_none();
+            let title = if blank {
+                cx.t(ns::WORKSPACE, "session.new")
+            } else {
+                row.title().cloned()
+                    .unwrap_or_else(|| cx.t(ns::WORKSPACE, "session.untitled"))
+            };
             NavigationRow::Session {
                 id: row.session_id.clone(),
                 title,
                 depth,
                 row: SessionRow {
                     selected: self.turn.session.as_deref() == Some(row.session_id.as_ref()),
-                    blank: row.blank,
+                    blank,
                     activity: self.session_activity(row),
                     pinned: self.sessions.pinned.contains(row.session_id.as_ref()),
-                    trailing: (row.updated_at > 0)
-                        .then(|| super::chat::relative_time(row.updated_at, cx)),
-                    card: (!row.blank).then(|| SessionCard {
+                    trailing: pending
+                        .map(|(_, compact)| cx.t(ns::WORKSPACE, compact))
+                        .or_else(|| (row.updated_at > 0)
+                            .then(|| super::chat::relative_time(row.updated_at, cx))),
+                    card: (!blank).then(|| SessionCard {
                         path: row.cwd.clone().map(SharedString::from),
                         age: (row.updated_at > 0).then(|| {
                             cx.t(ns::WORKSPACE, "time.ago")
@@ -326,7 +350,9 @@ impl Hero {
                         }),
                         status: Some(cx.t(
                             ns::WORKSPACE,
-                            if row.running {
+                            if let Some((label, _)) = pending {
+                                label
+                            } else if row.running {
                                 "status.running"
                             } else {
                                 "status.idle"
@@ -492,6 +518,9 @@ impl Hero {
             rows.extend(loose.into_iter().map(|row| session_row(row, 0, cx)));
         }
         crate::diagnostics::set_session_rows(sessions);
+        crate::diagnostics::set_card_count("sidebarPending", rows.iter().filter(|row|
+            matches!(row, NavigationRow::Session { row, .. } if !row.blank && row.activity == SessionActivity::Waiting)
+        ).count());
         self.sessions
             .list
             .update(cx, |list, cx| list.replace_rows(rows, window, cx));

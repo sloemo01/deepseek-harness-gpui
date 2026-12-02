@@ -92,6 +92,7 @@ pub struct SlotContent {
     pub bundle_activations: HashMap<String, Vec<AnyElement>>,
     pub settings_sections: HashMap<String, Vec<AnyElement>>,
     pub bundle_documents: HashMap<String, Vec<AnyElement>>,
+    pub package_switch_overlays: HashMap<String, AnyElement>,
 }
 
 /// Inputs normally assembled from the framework seats.
@@ -101,6 +102,7 @@ pub struct PageInput<'a> {
     pub ledger: &'a ConfigLedger,
     pub tabs: &'a [Tab],
     pub locale: Locale,
+    pub animate_loading: bool,
     /// Layout viewport width used by the stylesheet's clamp/media decisions.
     pub viewport_width: f32,
     pub slots: SlotContent,
@@ -314,15 +316,20 @@ pub(crate) fn text(
 fn tag(text: String, tone: Option<dsh_ui_prelude::gpui::Rgba>, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
     let color: Hsla = tone.unwrap_or(p.alias_label_secondary).into();
+    let fill = tone.map_or(p.alias_bg_module_platform.into(), |tone| {
+        Hsla::from(tone).opacity(0.1)
+    });
     div()
+        .flex()
         .flex_none()
+        .items_center()
         .h(px(style::cards::STATUS_TAG_HEIGHT))
         .px(px(style::cards::STATUS_TAG_PAD_X))
         .rounded_full()
-        .border(dsh_ui_prelude::components::hairline())
-        .border_color(color.opacity(0.35))
+        .bg(fill)
         .text_size(px(style::cards::STATUS_TAG_FONT))
-        .line_height(px(style::cards::STATUS_TAG_HEIGHT - 1.0))
+        .line_height(px(style::cards::STATUS_TAG_FONT))
+        .font_weight(FontWeight::MEDIUM)
         .text_color(color)
         .child(text)
         .into_any_element()
@@ -594,7 +601,7 @@ fn switch(
 ) -> AnyElement {
     let p = cx.theme().palette;
     let track = if checked {
-        p.alias_state_business_primary
+        p.alias_brand_primary
     } else {
         p.alias_border_l3
     };
@@ -608,13 +615,16 @@ fn switch(
         .rounded_full()
         .bg(track)
         .when(checked, |el| el.justify_end())
-        .child(
-            div()
-                .size(px(16.0))
-                .rounded_full()
-                .bg(p.alias_label_primary_foreground),
-        );
-    clickable(body, id.into(), enabled, gesture, dispatch, cx).into_any_element()
+        .child(div().size(px(16.0)).rounded_full().bg(if checked {
+            p.alias_label_primary_foreground
+        } else {
+            p.alias_switch_thumb
+        }));
+    if enabled {
+        clickable(body, id.into(), true, gesture, dispatch, cx).into_any_element()
+    } else {
+        body.opacity(0.5).into_any_element()
+    }
 }
 
 fn item_artwork_kind(id: &str) -> PluginArtworkKind {
@@ -711,6 +721,7 @@ fn enable_switch(
     _locale: Locale,
     dispatch: Dispatch,
     cx: &App,
+    overlay: Option<AnyElement>,
 ) -> AnyElement {
     let enabled = !(busy
         || pkg.read_only_reason.is_some()
@@ -742,17 +753,22 @@ fn enable_switch(
                     ))
                 }),
         )
-        .child(switch(
-            ElementId::Name(SharedString::from(format!("enable-{}", pkg.name))),
-            pkg.enabled,
-            enabled,
-            PageGesture::Manager(ManagerAction::SetEnabled {
-                package: name,
-                enabled: !pkg.enabled,
-            }),
-            dispatch,
-            cx,
-        ))
+        .child(
+            div()
+                .relative()
+                .child(switch(
+                    ElementId::Name(SharedString::from(format!("enable-{}", pkg.name))),
+                    pkg.enabled,
+                    enabled,
+                    PageGesture::Manager(ManagerAction::SetEnabled {
+                        package: name,
+                        enabled: !pkg.enabled,
+                    }),
+                    dispatch,
+                    cx,
+                ))
+                .children(overlay),
+        )
         .into_any_element()
 }
 
@@ -818,8 +834,7 @@ fn card_head(
                         style::cards::DESCRIPTION_LINE,
                         p.alias_label_tertiary,
                     )
-                    .line_clamp(1)
-                    .overflow_hidden()
+                    .truncate()
                     .into_any_element()
                 }))
                 .children(if description_elements.is_empty() {
@@ -850,6 +865,7 @@ fn package_card(
     in_more: bool,
     dispatch: Dispatch,
     cx: &App,
+    switch_overlay: Option<AnyElement>,
 ) -> AnyElement {
     let p = cx.theme().palette;
     let (title, description, beta) = display_package(pkg, |text| resolve_text(text, locale));
@@ -913,6 +929,7 @@ fn package_card(
                 locale,
                 dispatch.clone(),
                 cx,
+                switch_overlay,
             )),
             PageGesture::Navigate(View::Package {
                 name: pkg.name.clone(),
@@ -1524,6 +1541,7 @@ fn package_detail(
         locale,
         dispatch.clone(),
         cx,
+        None,
     ));
 
     let mut tags = Vec::new();
@@ -1832,7 +1850,7 @@ fn item_detail(
         .into_any_element()
 }
 
-fn skeleton(_locale: Locale, cx: &App) -> AnyElement {
+fn skeleton(animate: bool, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
     let bar = |width: f32| {
         div()
@@ -1842,7 +1860,7 @@ fn skeleton(_locale: Locale, cx: &App) -> AnyElement {
             .bg(p.alias_bg_skeleton)
             .into_any_element()
     };
-    div()
+    let body = div()
         .flex()
         .flex_col()
         .gap(px(style::cards::GROUP_GAP))
@@ -1874,8 +1892,24 @@ fn skeleton(_locale: Locale, cx: &App) -> AnyElement {
                         .h(px(style::cards::SKELETON_ACTIONS_HEIGHT)),
                 )
                 .into_any_element()
-        }))
-        .into_any_element()
+        }));
+    if !animate {
+        return body.into_any_element();
+    }
+    body.with_animation(
+        "plugin-loading-pulse",
+        Animation::new(Duration::from_secs(2)).repeat(),
+        |element, time| {
+            let delta = if time <= 0.4 {
+                time / 0.4
+            } else {
+                (0.8 - time) / 0.4
+            };
+            let eased = motion::cubic_bezier((0.36, 0.0, 0.64, 1.0), delta);
+            element.opacity(1.0 - 0.4 * eased)
+        },
+    )
+    .into_any_element()
 }
 
 fn add_existing_menu_item(
@@ -2480,7 +2514,7 @@ pub fn render_plugin_manager_page(
 
     if derived.installed_cards && !loaded {
         if snapshot.status == Status::Loading {
-            body = body.child(skeleton(input.locale, cx));
+            body = body.child(skeleton(input.animate_loading, cx));
         } else if snapshot.status == Status::Unavailable {
             body = body.child(
                 div()
@@ -2681,6 +2715,7 @@ pub fn render_plugin_manager_page(
                         true,
                         dispatch.clone(),
                         cx,
+                        input.slots.package_switch_overlays.remove(&pkg.name),
                     )
                 })
                 .collect::<Vec<_>>();
@@ -2723,6 +2758,7 @@ pub fn render_plugin_manager_page(
                         false,
                         dispatch.clone(),
                         cx,
+                        input.slots.package_switch_overlays.remove(&pkg.name),
                     )
                 })
                 .collect::<Vec<_>>();
@@ -2739,6 +2775,7 @@ pub fn render_plugin_manager_page(
                         false,
                         dispatch.clone(),
                         cx,
+                        input.slots.package_switch_overlays.remove(&pkg.name),
                     )
                 })
                 .collect::<Vec<_>>();

@@ -265,6 +265,17 @@ pub async fn handle(
                 .await
             {
                 Ok(peer) => peer,
+                Err(response)
+                    if response.status() == StatusCode::UNAUTHORIZED
+                        && parts.uri.path() == "/"
+                        && matches!(
+                            parts.method,
+                            axum::http::Method::GET | axum::http::Method::HEAD
+                        )
+                        && state.pairing().is_some() =>
+                {
+                    return super::pairing_page::document(&parts.method);
+                }
                 Err(response) => return response,
             }
         }
@@ -298,7 +309,7 @@ mod tests {
     use crate::webhost::admission::AdmissionController;
     use crate::webhost::{WebHostConfig, WebHostState, router};
     use axum::body::to_bytes;
-    use axum::http::header;
+    use axum::http::{Method as HttpMethod, header};
     use dsh_host_authentication_token::units::u010c::{
         AuthenticationTokenRuntime, Config as AuthConfig, CredentialProviderFacade,
         InMemoryCredentialProvider, ProcessOwner,
@@ -317,6 +328,8 @@ mod tests {
             ));
             std::fs::create_dir(&root).unwrap();
             std::fs::write(root.join("index.html"), "<head></head><body>shell</body>").unwrap();
+            std::fs::create_dir(root.join("gpui")).unwrap();
+            std::fs::write(root.join("gpui/index.html"), "<body>GPUI</body>").unwrap();
             std::fs::write(root.join("client-12345678_bg.wasm"), b"\0asm").unwrap();
             std::fs::write(root.join("large-12345678.wasm"), vec![b'x'; 300 * 1024]).unwrap();
             std::fs::write(root.join("app.js"), "export {}").unwrap();
@@ -362,6 +375,7 @@ mod tests {
         );
         let admission = AdmissionController::from_runtime(&config, runtime);
         let state = WebHostState::with_admission(config, None, Some(admission)).unwrap();
+        state.install_pairing(crate::pairing::PairingRequests::new(Default::default()));
         Fixture {
             router: router(state),
             launch_target,
@@ -379,6 +393,74 @@ mod tests {
 
     fn cookie_pair(set_cookie: &str) -> &str {
         set_cookie.split(';').next().unwrap()
+    }
+
+    #[tokio::test]
+    async fn anonymous_pairing_document_and_script_keep_the_trusted_host_fence() {
+        let Fixture {
+            mut router, _dist, ..
+        } = fixture().await;
+        let document = router.call(get("/")).await.unwrap();
+        assert_eq!(document.status(), StatusCode::UNAUTHORIZED);
+        assert!(
+            document.headers()["permissions-policy"]
+                .to_str()
+                .unwrap()
+                .contains("microphone=()")
+        );
+        assert_eq!(document.headers()[header::CACHE_CONTROL], "no-store");
+        assert_eq!(
+            document.headers()[header::CONTENT_SECURITY_POLICY],
+            super::super::pairing_page::CONTENT_SECURITY_POLICY
+        );
+        let body = to_bytes(document.into_body(), 4096).await.unwrap();
+        assert!(String::from_utf8_lossy(&body).contains("<dsh-device-pairing"));
+        assert!(String::from_utf8_lossy(&body).contains("id=\"token-form\""));
+        let script = router.call(get("/pairing/client.js")).await.unwrap();
+        assert_eq!(script.status(), StatusCode::OK);
+        assert!(
+            script.headers()["permissions-policy"]
+                .to_str()
+                .unwrap()
+                .contains("microphone=()")
+        );
+        assert_eq!(
+            script.headers()[header::CONTENT_TYPE],
+            "text/javascript; charset=utf-8"
+        );
+        assert_eq!(
+            script.headers()[header::CONTENT_SECURITY_POLICY],
+            super::super::security::WEB_SHELL_CSP
+        );
+
+        for path in ["/", "/pairing/client.js"] {
+            let mut head = get(path);
+            *head.method_mut() = HttpMethod::HEAD;
+            let response = router.call(head).await.unwrap();
+            assert_eq!(
+                response.status(),
+                if path == "/" {
+                    StatusCode::UNAUTHORIZED
+                } else {
+                    StatusCode::OK
+                }
+            );
+            assert!(
+                to_bytes(response.into_body(), 4096)
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+
+            let mut untrusted = get(path);
+            untrusted
+                .headers_mut()
+                .insert(header::HOST, HeaderValue::from_static("untrusted.example"));
+            assert_eq!(
+                router.call(untrusted).await.unwrap().status(),
+                StatusCode::FORBIDDEN
+            );
+        }
     }
 
     #[tokio::test]
@@ -429,6 +511,12 @@ mod tests {
         assert_eq!(index.headers()[header::CACHE_CONTROL], "no-cache");
         assert!(index.headers().contains_key("content-security-policy"));
         assert_eq!(index.headers()["x-content-type-options"], "nosniff");
+        assert!(
+            index.headers()["permissions-policy"]
+                .to_str()
+                .unwrap()
+                .contains("microphone=(self)")
+        );
         let html = to_bytes(index.into_body(), 4096).await.unwrap();
         let html = String::from_utf8_lossy(&html);
         assert!(html.contains("<base href=\"./\">"));
@@ -445,8 +533,34 @@ mod tests {
         let Fixture {
             mut router, _dist, ..
         } = fixture().await;
+        for path in ["/gpui/", "/gpui/index.html"] {
+            let app = router.call(get(path)).await.unwrap();
+            assert_eq!(app.status(), StatusCode::OK);
+            assert!(
+                app.headers()["permissions-policy"]
+                    .to_str()
+                    .unwrap()
+                    .contains("microphone=(self)")
+            );
+            let mut revalidate = get(path);
+            revalidate
+                .headers_mut()
+                .insert(header::IF_NONE_MATCH, app.headers()[header::ETAG].clone());
+            let cached = router.call(revalidate).await.unwrap();
+            assert_eq!(cached.status(), StatusCode::NOT_MODIFIED);
+            assert_eq!(
+                cached.headers()["permissions-policy"],
+                app.headers()["permissions-policy"]
+            );
+        }
         let wasm = router.call(get("/client-12345678_bg.wasm")).await.unwrap();
         assert_eq!(wasm.status(), StatusCode::OK);
+        assert!(
+            wasm.headers()["permissions-policy"]
+                .to_str()
+                .unwrap()
+                .contains("microphone=()")
+        );
         assert_eq!(wasm.headers()[header::CONTENT_TYPE], "application/wasm");
         assert_eq!(
             wasm.headers()[header::CACHE_CONTROL],

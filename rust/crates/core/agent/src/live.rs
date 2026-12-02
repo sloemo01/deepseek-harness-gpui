@@ -1358,6 +1358,15 @@ impl LiveAgentRegistry {
             .collect()
     }
 
+    pub fn get_by_scope(&self, scope: ScopeKey) -> Option<Arc<Agent>> {
+        self.agents
+            .read()
+            .expect("agent registry poisoned")
+            .values()
+            .find(|agent| agent.scope_key() == scope)
+            .cloned()
+    }
+
     /// Dispose and remove one live agent. The agent's scope is disposed
     /// before removal publishes the disposed edge, mirroring the oracle
     /// ordering (driver quiescence, scope unwind, then `agent/disposed`).

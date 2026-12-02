@@ -49,6 +49,7 @@ mod motion;
 mod pages;
 mod panels;
 mod plugins_page;
+mod plugin_document;
 mod presented;
 mod presets_section;
 mod qr;
@@ -150,10 +151,14 @@ struct Hero {
     settings: Settings,
     shortcuts: shortcuts_web::Shortcuts,
     panels: Panels,
+    panel_focus: [gpui::FocusHandle; 2],
+    floating_focus: gpui::FocusHandle,
     preset: Entity<AgentPresetSeatView>,
     presets: AgentPresetSeatState,
     preset_loading: bool,
     workspaces: Vec<Workspace>,
+    workspace_baseline_ready: bool,
+    default_workspace_checked: bool,
     selected_workspace: Option<String>,
     workspace_open: bool,
     more_open: bool,
@@ -169,6 +174,10 @@ struct Hero {
     /// Open Trajectory tab state; `None` shows the Chat tab.
     trajectory: Option<trajectory::Trajectory>,
     header_menu: Option<header_menus::HeaderMenu>,
+    header_menu_exit: Option<(header_menus::HeaderMenu, f64, f64)>,
+    session_panel_pinned: bool,
+    session_panel_motion: Option<(f64, f32)>,
+    session_panel_overlay_motion: Option<(f64, f32)>,
     /// Global panels the sidebar selects, and the sidebar's More menus.
     pages: pages::Pages,
     toast: Option<toast::Toast>,
@@ -178,11 +187,10 @@ struct Hero {
     /// First Escape of a pending double-Escape stop.
     stop_press: Option<shell_keys::StopPress>,
     _shell_keys: gpui::Subscription,
-    model_names: Rc<std::cell::RefCell<std::collections::HashMap<(String, String), SharedString>>>,
-    model_providers: std::collections::HashSet<String>,
-    model_catalog: Rc<std::cell::RefCell<Vec<chat::ModelOption>>>,
-    model_menu: bool,
-    sidebar_generation: u64,
+    model_catalog_pending: bool,
+    model_catalog: Rc<std::cell::RefCell<Option<chat::ModelCatalog>>>,
+    model_menu: Option<chat::ModelMenuPane>,
+    sidebar_slide: Option<shell::SidebarSlide>,
     text_fixture: bool,
     host_error: Option<SharedString>,
     link: connection::Link,
@@ -354,10 +362,14 @@ impl Hero {
             sessions: Sessions::new(window, cx),
             settings: Settings::new(window, cx),
             panels: Panels::default(),
+            panel_focus: [cx.focus_handle(), cx.focus_handle()],
+            floating_focus: cx.focus_handle(),
             preset,
             presets: AgentPresetSeatState::default(),
             preset_loading: false,
             workspaces: Vec::new(),
+            workspace_baseline_ready: false,
+            default_workspace_checked: false,
             selected_workspace: None,
             workspace_open: false,
             more_open: false,
@@ -372,17 +384,20 @@ impl Hero {
             workspace_search,
             trajectory: None,
             header_menu: None,
+            header_menu_exit: None,
+            session_panel_pinned: true,
+            session_panel_motion: None,
+            session_panel_overlay_motion: None,
             pages: pages::Pages::default(),
             toast: None,
             toast_seq: 0,
             fish_hover: false,
             stop_press: None,
             _shell_keys: shell_keys,
-            model_names: Rc::default(),
-            model_providers: std::collections::HashSet::new(),
+            model_catalog_pending: false,
             model_catalog: Rc::default(),
-            model_menu: false,
-            sidebar_generation: 0,
+            model_menu: None,
+            sidebar_slide: None,
             text_fixture: web_sys::window()
                 .and_then(|window| window.location().search().ok())
                 .is_some_and(|search| search == "?gpui-text-test"),
@@ -414,10 +429,12 @@ impl Hero {
                         SESSION_STATUS => this.update_reads(value, window, cx),
                         EVENTS => match value.get("type").and_then(Value::as_str) {
                             Some("waterfall" | "cancel") => {
-                                this.receive_remote_event(&value, cx);
+                                this.receive_remote_event(&value, window, cx);
+                                this.publish_sessions(window, cx);
                             }
                             Some("ready") => {
-                                this.receive_remote_event(&value, cx);
+                                this.receive_remote_event(&value, window, cx);
+                                this.publish_sessions(window, cx);
                                 crate::diagnostics::mark_backend_ready();
                                 this.mux_ready(window, cx);
                                 this.load_settings(window, cx);
@@ -707,6 +724,7 @@ impl Hero {
                 self.sessions.archived = value.archived_session_ids.into_iter().collect();
                 self.sessions.pinned = value.pinned_session_ids.into_iter().collect();
                 self.workspaces = value.items.into_iter().take(MAX_WORKSPACES).collect();
+                self.workspace_baseline_ready = true;
                 crate::diagnostics::mark_workspaces_loaded();
             }
             WorkspaceFrame::Upsert { workspace } => {
@@ -749,11 +767,34 @@ impl Hero {
         } else {
             self.publish_sessions(window, cx);
         }
+        self.maybe_initialize_default_workspace(window, cx);
         cx.notify();
     }
 }
 
 impl Hero {
+    fn maybe_initialize_default_workspace(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.default_workspace_checked
+            || !self.workspace_baseline_ready
+            || !self.sessions.baseline_ready
+        {
+            return;
+        }
+        self.default_workspace_checked = true;
+        if !self.workspaces.is_empty()
+            || !self.sessions.items.is_empty()
+            || self.turn.session.is_some()
+        {
+            return;
+        }
+        cx.spawn_in(window, async move |_, _| {
+            if let Err(error) = transport::call("workspace/initializeDefault", json!({})).await {
+                log::warn!("workspace/initializeDefault: {error}");
+            }
+        })
+        .detach();
+    }
+
     fn select_workspace(
         &mut self,
         id: Option<String>,
@@ -774,6 +815,9 @@ impl Render for Hero {
                 .into_any_element();
         }
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
+        self.open_pending_plan_review(window, cx);
+        let left = self.left_sidebar(window, cx);
+        let right = self.right_sidebar(window, cx);
         let body = if let Some(page) = self.panel_body(cx) {
             page
         } else if self.turn.has_rows() {
@@ -781,14 +825,12 @@ impl Render for Hero {
         } else {
             self.home(window, cx).into_any_element()
         };
-        self.sync_right_width(window);
-        let right = self.right_sidebar(window, cx);
         let main = div().relative().flex_1().min_w_0().h_full().child(body);
         div()
             .relative()
             .flex()
             .size_full()
-            .child(self.left_sidebar(cx))
+            .child(left)
             .child(main)
             .children(right)
             .children(self.session_menu(cx))
@@ -824,14 +866,6 @@ impl Render for Hero {
                 )
                 .with_priority(3),
             )
-            .on_key_down(cx.listener(|hero, event: &gpui::KeyDownEvent, window, cx| {
-                let keystroke = &event.keystroke;
-                let primary = keystroke.modifiers.control || keystroke.modifiers.platform;
-                if primary && !keystroke.modifiers.alt && keystroke.key == "/" {
-                    cx.stop_propagation();
-                    hero.open_shortcuts(window, cx);
-                }
-            }))
             .into_any_element()
     }
 }
@@ -973,7 +1007,12 @@ impl Hero {
                                 row.child(gpui::deferred(self.workspace_menu(cx)).with_priority(1))
                             }),
                     )
-                    .child(div().w_full().child(self.composer.clone()))
+                    .child(
+                        div()
+                            .w_full()
+                            .children(self.composer_dock(window, cx))
+                            .child(self.composer.clone()),
+                    )
                     .when_some(
                         self.turn.error.clone().or_else(|| self.host_error.clone()),
                         |root, error| {
