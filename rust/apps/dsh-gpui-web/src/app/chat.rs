@@ -766,6 +766,9 @@ pub(super) fn derive_lines(
         }
         let mut markers = group.compactions.into_iter().peekable();
         for (row, node) in group.commands {
+            if node.name.as_deref() == Some("permission") {
+                continue;
+            }
             while markers.peek().is_some_and(|(marker, _)| {
                 row.seq
                     .is_some_and(|seq| seq >= 0 && marker.seq < seq as u64)
@@ -3460,6 +3463,9 @@ pub(super) fn permission_chip(
     values: &ProjectionValues,
     compact: bool,
     fallback: Option<&str>,
+    picker: &super::permission::Picker,
+    locked: bool,
+    owner: WeakEntity<Hero>,
     cx: &App,
 ) -> Option<AnyElement> {
     let p = cx.theme().palette;
@@ -3467,15 +3473,17 @@ pub(super) fn permission_chip(
         .permissions
         .as_ref()
         .and_then(|permissions| permissions.current_value.as_deref())
-        .or(fallback)?;
-    let (glyph, key) = match value {
-        "read-only" => ("permission-read-only", "preset.readOnly"),
-        "full-access" => ("permission-full-access", "preset.fullAccess"),
-        "auto-review" => ("permission-auto-review", "preset.autoReview"),
-        _ => ("permission-workspace-write", "preset.workspaceWrite"),
-    };
+        .or(fallback)
+        .unwrap_or("workspace-write");
+    let value = picker.saving.as_deref().unwrap_or(value);
+    let glyph = super::permission::presentation(value).0;
+    let toggle = owner.clone();
+    let anchor = picker.anchor.clone();
+    let locked = locked || picker.saving.is_some();
     Some(
         div()
+            .id("composer-permission")
+            .relative()
             .flex()
             .items_center()
             .gap(px(4.0))
@@ -3486,10 +3494,21 @@ pub(super) fn permission_chip(
             .text_size(px(13.0))
             .line_height(px(20.0))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(p.alias_label_secondary)
-            .child(icon(glyph).size(16.0).color(p.alias_label_secondary))
-            .when(!compact, |chip| {
-                let label = cx.t("permission.access", key);
+            .text_color(if locked {
+                p.alias_label_dimmed
+            } else {
+                p.alias_label_secondary
+            })
+            .when(!locked, |chip| {
+                chip.cursor_pointer()
+                    .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+                    .on_click(move |_, window, cx| {
+                        let _ = toggle.update(cx, |hero, cx| hero.toggle_permission(window, cx));
+                    })
+            })
+            .when_some(glyph, |chip, glyph| chip.child(icon(glyph).size(16.0)))
+            .when(!compact || glyph.is_none(), |chip| {
+                let label = super::permission::label(picker, value, cx);
                 chip.child(
                     div()
                         .whitespace_nowrap()
@@ -3498,9 +3517,27 @@ pub(super) fn permission_chip(
                 )
             })
             .child(
-                icon("chevron-down-outline")
-                    .size(14.0)
-                    .color(p.alias_label_caption),
+                gpui::svg()
+                    .path(dsh_ui_prelude::icons::icon_asset_path(
+                        "chevron-down-outline",
+                        dsh_ui_prelude::IconWeight::Regular,
+                    ))
+                    .size(px(14.0))
+                    .text_color(p.alias_label_caption)
+                    .when(picker.open && !locked, |chevron| {
+                        chevron.with_transformation(gpui::Transformation::rotate(gpui::radians(
+                            std::f32::consts::PI,
+                        )))
+                    }),
+            )
+            .child(
+                gpui::canvas(|_, _, _| (), move |bounds, (), _, _| anchor.set(bounds))
+                    .absolute()
+                    .inset_0(),
+            )
+            .when_some(
+                (!locked).then(|| super::permission::menu(picker, value, owner, cx)).flatten(),
+                |chip, menu| chip.child(menu),
             )
             .into_any_element(),
     )

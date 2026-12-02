@@ -45,7 +45,7 @@ pub(super) struct Turn {
     pub(super) session: Option<String>,
     follow_generation: u64,
     carrier: Option<Mux>,
-    snapshot_ready: bool,
+    pub(super) snapshot_ready: bool,
     creating: bool,
     pub(super) pending_plus_menu: bool,
     queued: Option<String>,
@@ -266,6 +266,7 @@ impl Hero {
             }
             self.reset_dock();
             self.trigger.reset();
+            self.permission.reset();
             self.close_trajectory();
             crate::diagnostics::set_panel_data(0, 0);
             crate::diagnostics::reset_transcript();
@@ -361,6 +362,7 @@ impl Hero {
                 .clone()
                 .unwrap_or_else(|| "workspace-write".to_owned())
         });
+        let permission = self.permission.clone();
         let plan_seat = self.plan_seat_state();
         let plan_owner = cx.weak_entity();
         let voice = self.voice.view();
@@ -372,7 +374,10 @@ impl Hero {
             let values = projections.borrow();
             match slot {
                 InputBarSlot::Permission => {
-                    chat::permission_chip(&values, compact, default_permission.as_deref(), cx)
+                    chat::permission_chip(
+                        &values, compact, default_permission.as_deref(),
+                        &permission, locked, hero.clone(), cx,
+                    )
                 }
                 InputBarSlot::Plan => {
                     super::dock::plan_chip(&values, locked, plan_seat, plan_owner.clone(), cx)
@@ -635,6 +640,7 @@ impl Hero {
         }
         if opened {
             self.turn.snapshot_ready = true;
+            self.dispatch_permission(window, cx);
             let plus = std::mem::take(&mut self.turn.pending_plus_menu);
             if self.turn.queued.is_some() {
                 self.send_prompt(window, cx);
@@ -732,6 +738,7 @@ impl Hero {
         log::warn!("{error}");
         self.turn.queued = None;
         self.turn.pending_plus_menu = false;
+        self.permission.reset();
         self.turn.sending = false;
         self.turn.wait_for_end = false;
         self.turn.error = Some(cx.t(ns::COMMON, "load.failed"));

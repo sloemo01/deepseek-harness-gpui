@@ -50,6 +50,11 @@ impl Hero {
                         cx.stop_propagation();
                         return;
                     }
+                    if keystroke.key == "escape" && hero.permission.is_open() {
+                        hero.dismiss_permission(window, cx);
+                        cx.stop_propagation();
+                        return;
+                    }
                     if keystroke.key == "escape" && let Some(pane) = hero.model_menu {
                         hero.set_model_menu(
                             (pane != super::chat::ModelMenuPane::Root)
@@ -95,6 +100,7 @@ impl Hero {
     /// Whether a menu, popover or dialog owns Escape and Enter.
     pub(super) fn overlay_open(&self) -> bool {
         self.trigger.open()
+            || self.permission.is_open()
             || self.settings.open
             || self.model_menu.is_some()
             || self.header_menu.is_some()
