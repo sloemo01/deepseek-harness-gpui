@@ -7,6 +7,7 @@
 use std::env;
 use std::ffi::OsStr;
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
@@ -24,7 +25,9 @@ const CRATE: &str = "dsh-gpui-web";
 const ARTIFACT: &str = "dsh_gpui_web";
 const SUBDIRECTORY: &str = "gpui";
 
-const INDEX_HTML: &str = "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>DSH</title>\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"./favicon.svg\" />\n    <link rel=\"stylesheet\" href=\"./gpui.css\" />\n    <script type=\"module\" src=\"./dsh_gpui_web.js\"></script>\n  </head>\n  <body>\n    <canvas id=\"dsh-gpui\"></canvas>\n    <noscript>DeepSeek Harness requires WebAssembly.</noscript>\n  </body>\n</html>\n";
+/// `{version}` names the build: the Host serves these files as immutable, so an
+/// unversioned URL would keep a returning visitor on the first build they loaded.
+const INDEX_HTML: &str = "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>DSH</title>\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"./favicon.svg\" />\n    <link rel=\"stylesheet\" href=\"./gpui.css?v={version}\" />\n    <script type=\"module\" src=\"./dsh_gpui_web.js?v={version}\"></script>\n  </head>\n  <body>\n    <canvas id=\"dsh-gpui\"></canvas>\n    <noscript>DeepSeek Harness requires WebAssembly.</noscript>\n  </body>\n</html>\n";
 
 struct Options {
     dist: PathBuf,
@@ -125,23 +128,30 @@ fn build(options: &Options) -> Result<(), String> {
     let glue = output.join(format!("{ARTIFACT}.js"));
     let mut source = fs::read_to_string(&glue)
         .map_err(|error| format!("cannot read {}: {error}", glue.display()))?;
-    source.push_str("\n__wbg_init();\n");
+    let wasm_path = output.join(format!("{ARTIFACT}_bg.wasm"));
+    let wasm = fs::read(&wasm_path)
+        .map_err(|error| format!("cannot read {}: {error}", wasm_path.display()))?;
+    let css = include_bytes!("../../assets/gpui.css");
+    let mut hasher = DefaultHasher::new();
+    (&wasm, &source, css).hash(&mut hasher);
+    let version = format!("{:016x}", hasher.finish());
+    source.push_str(&format!(
+        "\n__wbg_init({{ module_or_path: new URL('{ARTIFACT}_bg.wasm?v={version}', import.meta.url) }});\n"
+    ));
     fs::write(&glue, source).map_err(|error| format!("cannot write glue: {error}"))?;
-    fs::write(
-        output.join("gpui.css"),
-        include_bytes!("../../assets/gpui.css"),
-    )
-    .map_err(|error| format!("cannot write gpui.css: {error}"))?;
+    fs::write(output.join("gpui.css"), css)
+        .map_err(|error| format!("cannot write gpui.css: {error}"))?;
     fs::write(
         output.join("favicon.svg"),
         include_bytes!("../../../web/assets/favicon.svg"),
     )
     .map_err(|error| format!("cannot write favicon.svg: {error}"))?;
-    fs::write(output.join("index.html"), INDEX_HTML)
-        .map_err(|error| format!("cannot write index.html: {error}"))?;
-    let wasm_size = fs::metadata(output.join(format!("{ARTIFACT}_bg.wasm")))
-        .map(|metadata| metadata.len())
-        .unwrap_or(0);
+    fs::write(
+        output.join("index.html"),
+        INDEX_HTML.replace("{version}", &version),
+    )
+    .map_err(|error| format!("cannot write index.html: {error}"))?;
+    let wasm_size = wasm.len();
     println!(
         "dsh-gpui-web: wrote {} ({wasm_size} wasm bytes)",
         output.display()
