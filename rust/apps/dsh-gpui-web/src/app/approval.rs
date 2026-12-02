@@ -240,6 +240,11 @@ impl Hero {
             answered,
             cx,
         )
+        .on_hover(super::steps::track_hover("approval-reject"))
+        .when(
+            !answered && super::steps::hot("approval-reject"),
+            |button| button.text_color(p.alias_state_error_primary),
+        )
         .when(!answered, |button| {
             button.on_click(cx.listener(move |hero, _, window, cx| {
                 hero.answer_approval(reject_id.clone(), ApprovalDecision::Rejected, window, cx)
@@ -303,14 +308,13 @@ impl Hero {
                                 ))
                                 .child(cx.t("approval", "waiting")),
                         )
-                        .child(
+                        .child(super::tool_cards::capped(
+                            format!("approval-{}", row.event_id),
+                            cm::TEXT_MAX_HEIGHT,
                             div()
-                                .id("approval-body")
                                 .flex()
                                 .flex_col()
                                 .gap(px(6.0))
-                                .max_h(px(cm::TEXT_MAX_HEIGHT))
-                                .overflow_y_scroll()
                                 .px(px(16.0))
                                 .pt(px(12.0))
                                 .child(
@@ -328,10 +332,11 @@ impl Hero {
                                             .text_size(px(13.0))
                                             .line_height(px(20.0))
                                             .text_color(p.alias_label_tertiary)
-                                            .child(command),
+                                            .child(break_anywhere(&command)),
                                     )
                                 }),
-                        )
+                            cx,
+                        ))
                         .child(
                             div()
                                 .flex()
@@ -345,4 +350,14 @@ impl Hero {
                 ),
         )
     }
+}
+
+/// `word-break: break-all`: lines fill up and break between any characters.
+fn break_anywhere(text: &str) -> SharedString {
+    let mut out = String::with_capacity(text.len() * 4);
+    for c in text.chars() {
+        out.push(c);
+        out.push('\u{200B}');
+    }
+    out.into()
 }

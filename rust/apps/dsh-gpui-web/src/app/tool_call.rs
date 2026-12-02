@@ -187,6 +187,24 @@ impl ToolCall {
         })
     }
 
+    /// The shell command of this call, or the text it types into a terminal.
+    pub(super) fn command(&self) -> Option<String> {
+        let raw = match &self.0.block {
+            ToolCallBlock::Running(call) => call.args_raw.as_deref()?,
+            _ => return None,
+        };
+        let args: Value = serde_json::from_str(raw).ok()?;
+        let key = if self.0.name == "terminal_send" {
+            "text"
+        } else {
+            "command"
+        };
+        args[key]
+            .as_str()
+            .filter(|command| !command.is_empty())
+            .map(str::to_owned)
+    }
+
     /// The list a successful `todo_write` left.
     pub(super) fn todos(&self) -> Option<Vec<TodoItem>> {
         if self.0.name != "todo_write" || self.0.block.result()?.is_error {

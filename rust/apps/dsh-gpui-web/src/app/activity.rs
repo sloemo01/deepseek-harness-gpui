@@ -248,8 +248,6 @@ pub(super) struct Step {
     /// One-line task a running group's title shows for this call.
     pub(super) live_detail: SharedString,
     call_id: Option<String>,
-    /// Bash command line, shown on the approval card.
-    command: Option<SharedString>,
     /// File a write or edit call produced, as the model spelled it.
     produced: Option<SharedString>,
     /// Session event sequence and block rank (reasoning < text < tool call)
@@ -281,7 +279,6 @@ impl Step {
             streaming: false,
             live_detail: SharedString::default(),
             call_id: None,
-            command: None,
             produced: None,
             seq: 0,
             rank: 0,
@@ -1351,7 +1348,6 @@ impl Activity {
                                 awaiting_result: true,
                                 live_detail: live_tool_detail(name, args.as_ref()),
                                 call_id: call_id.map(Into::into),
-                                command: arg("command").map(clip),
                                 produced: matches!(kind, StepKind::Write | StepKind::Edit)
                                     .then(|| arg("path").or_else(|| arg("file_path")))
                                     .flatten()
@@ -1433,8 +1429,9 @@ impl Activity {
             .values()
             .rev()
             .flat_map(|steps| steps.iter().rev())
-            .find(|step| step.call_id.as_deref() == Some(call_id))
-            .and_then(|step| step.command.clone())
+            .filter(|step| step.call_id.as_deref() == Some(call_id))
+            .find_map(|step| step.call.as_ref()?.command())
+            .map(Into::into)
     }
 
     /// Turns whose change summary is announced but not fetched yet.

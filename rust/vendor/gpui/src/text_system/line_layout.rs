@@ -231,6 +231,9 @@ fn can_break_between(before_prev: char, prev: char, ch: char) -> bool {
     if ch == ' ' {
         return false;
     }
+    if prev == '\u{200B}' {
+        return true;
+    }
     if prev == ' ' || prev == '—' || ch == '—' {
         return prev != '—' || ch != '—';
     }
