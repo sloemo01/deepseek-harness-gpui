@@ -1632,6 +1632,23 @@ smoke: try {
     const menuBefore = await clip(menuBox);
     await page.mouse.click(1216, 44);
     await changed(menuBox, menuBefore, "the create menu");
+    if (colorScheme === "light") {
+      const pixel = await clip({ x: 1100, y: 74, width: 1, height: 1 });
+      const fill = await page.evaluate(async (png) => {
+        const bytes = Uint8Array.from(atob(png), (byte) => byte.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+        try {
+          const context = new OffscreenCanvas(1, 1).getContext("2d");
+          context.drawImage(image, 0, 0);
+          return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+        } finally {
+          image.close();
+        }
+      }, pixel.toString("base64"));
+      assert.ok(fill.every((value) => value >= 252),
+        `The translucent create menu should not show its shadow inside; sampled RGB ${fill}`);
+      console.log(`Translucent create menu paints RGB (${fill.join(", ")})`);
+    }
     await shot(`create-menu-${colorScheme}`);
     await page.mouse.click(1148, 118);
     await settle();

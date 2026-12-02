@@ -635,15 +635,24 @@ impl Style {
         if let Some((blur, saturation)) = self.backdrop_filter {
             window.paint_backdrop_filter(bounds, corner_radii, blur, saturation, smooth_corners);
         }
+        let background_color = self.background.as_ref().and_then(Fill::color);
         window.paint_shadows_with_corners(
             bounds,
             corner_radii,
             &self.box_shadow,
             smooth_corners,
-            self.backdrop_filter.is_some(),
+            self.backdrop_filter.is_some()
+                || background_color.is_some_and(|color| match color.tag {
+                    BackgroundTag::Solid | BackgroundTag::PatternSlash => {
+                        color.solid.a > 0.0 && color.solid.a < 1.0
+                    }
+                    BackgroundTag::LinearGradient => {
+                        !color.is_transparent()
+                            && color.colors.iter().any(|stop| stop.color.a < 1.0)
+                    }
+                }),
         );
 
-        let background_color = self.background.as_ref().and_then(Fill::color);
         if background_color.is_some_and(|color| !color.is_transparent()) {
             let mut border_color = match background_color {
                 Some(color) => match color.tag {
