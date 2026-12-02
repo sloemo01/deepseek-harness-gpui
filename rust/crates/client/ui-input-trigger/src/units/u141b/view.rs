@@ -6,13 +6,14 @@
 //! localized labels carry their command-name alias, and source breadcrumbs
 //! stay outside the scrollable option list.
 
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::{
-    AnyElement, App, Bounds, FontWeight, Hsla, MouseButton, Pixels, ScrollHandle, SharedString,
-    Window, canvas, div, fill, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
-    size,
+    AnyElement, App, Bounds, FontWeight, HitboxBehavior, Hsla, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, ScrollHandle, SharedString, Window, canvas, div, fill,
+    linear_color_stop, linear_gradient, point, prelude::*, px, relative, size,
 };
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::theme::Appearance;
@@ -112,6 +113,46 @@ pub struct TriggerMenuViewModel {
     pub groups: Vec<TriggerMenuGroupView>,
     pub headers: Vec<TriggerMenuCrumbsView>,
     pub suggestions_aria: String,
+}
+
+impl TriggerMenuViewModel {
+    /// Index of the highlighted option among the scroll viewport's children.
+    pub fn active_scroll_item(&self) -> Option<usize> {
+        self.viewport_items()
+            .position(|item| matches!(item, ViewportItem::Row(row) if row.active))
+    }
+
+    fn viewport_items(&self) -> impl Iterator<Item = ViewportItem<'_>> {
+        self.groups.iter().flat_map(|group| {
+            group
+                .title
+                .as_deref()
+                .map(ViewportItem::Group)
+                .into_iter()
+                .chain(
+                    group
+                        .skeleton
+                        .then_some([0.32, 0.48])
+                        .into_iter()
+                        .flatten()
+                        .map(ViewportItem::Skeleton),
+                )
+                .chain(group.rows.iter().flat_map(|row| {
+                    row.section_start
+                        .as_deref()
+                        .map(|label| ViewportItem::Section(label, row.index > 0))
+                        .into_iter()
+                        .chain(std::iter::once(ViewportItem::Row(row)))
+                }))
+        })
+    }
+}
+
+enum ViewportItem<'a> {
+    Group(&'a str),
+    Section(&'a str, bool),
+    Skeleton(f32),
+    Row(&'a TriggerMenuRowView),
 }
 
 /// Project the reducer and header stores through the same rules as MenuView.
@@ -256,6 +297,49 @@ fn overflow_hint_bounds(
     })
 }
 
+#[derive(Clone, Default)]
+pub struct TriggerMenuScroll {
+    handle: ScrollHandle,
+    drag_offset: Rc<Cell<Option<Pixels>>>,
+    active_descendant: Rc<RefCell<Option<String>>>,
+}
+
+impl TriggerMenuScroll {
+    pub fn reveal_active(&self, model: &TriggerMenuViewModel) {
+        let mut previous = self.active_descendant.borrow_mut();
+        if *previous != model.active_descendant {
+            previous.clone_from(&model.active_descendant);
+            if let Some(index) = model.active_scroll_item() {
+                self.handle.scroll_to_item(index);
+            }
+        }
+    }
+}
+
+fn scrollbar_thumb(
+    viewport: Bounds<Pixels>,
+    max: Pixels,
+    offset: Pixels,
+) -> Option<(Bounds<Pixels>, Pixels, Pixels)> {
+    let track_top = viewport.top() + px(12.0);
+    let track_height = viewport.size.height - px(24.0);
+    if max <= px(1.0) || track_height <= px(8.0) {
+        return None;
+    }
+    let height = (track_height * (viewport.size.height / (viewport.size.height + max)))
+        .clamp(px(8.0), track_height);
+    let travel = track_height - height;
+    let top = track_top + travel * (-offset / max).clamp(0.0, 1.0);
+    Some((
+        Bounds {
+            origin: point(viewport.right() - px(6.0), top),
+            size: size(px(6.0), height),
+        },
+        track_top,
+        travel,
+    ))
+}
+
 /// Render the semantic menu projection with the oracle's native measurements.
 /// The caller owns anchoring; the returned element is the edge-to-edge menu
 /// surface normally installed in the composer overlay seat.
@@ -264,7 +348,7 @@ pub fn render_trigger_menu(
     copy: &TriggerMenuCopy,
     actions: TriggerMenuActions,
     max_height: f32,
-    scroll: ScrollHandle,
+    scroll: TriggerMenuScroll,
     cx: &App,
 ) -> Option<AnyElement> {
     if !model.open {
@@ -374,22 +458,23 @@ pub fn render_trigger_menu(
         .flex_col()
         .min_h_0()
         .overflow_y_scroll()
-        .track_scroll(&scroll);
+        .track_scroll(&scroll.handle);
 
-    for group in &model.groups {
-        if let Some(title) = &group.title {
-            viewport = viewport.child(
-                div()
-                    .px(px(8.0))
-                    .py(px(6.0))
-                    .text_size(px(11.0))
-                    .line_height(px(15.0))
-                    .text_color(p.alias_label_tertiary)
-                    .child(title.clone()),
-            );
-        }
-        if group.skeleton {
-            for width in [0.32_f32, 0.48] {
+    for item in model.viewport_items() {
+        let row = match item {
+            ViewportItem::Group(title) => {
+                viewport = viewport.child(
+                    div()
+                        .px(px(8.0))
+                        .py(px(6.0))
+                        .text_size(px(11.0))
+                        .line_height(px(15.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(title.to_owned()),
+                );
+                continue;
+            }
+            ViewportItem::Skeleton(width) => {
                 viewport = viewport.child(
                     div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(
                         div()
@@ -399,11 +484,9 @@ pub fn render_trigger_menu(
                             .bg(p.alias_bg_skeleton),
                     ),
                 );
+                continue;
             }
-            continue;
-        }
-        for row in &group.rows {
-            if let Some(section) = &row.section_start {
+            ViewportItem::Section(section, spaced) => {
                 viewport = viewport.child(
                     div()
                         .flex_none()
@@ -411,161 +494,165 @@ pub fn render_trigger_menu(
                         .px(px(8.0))
                         .pt(px(5.0))
                         .pb(px(2.0))
-                        .when(row.index > 0, |heading| heading.mt(px(3.0)))
+                        .when(spaced, |heading| heading.mt(px(3.0)))
                         .text_size(px(11.0))
                         .line_height(px(16.0))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(p.alias_label_tertiary)
-                        .child(section.clone()),
+                        .child(section.to_owned()),
                 );
+                continue;
             }
-            let active = row.active;
-            let pick = actions.pick.clone();
-            let hover = actions.hover.clone();
-            let drill_pick = actions.pick.clone();
-            let source = row.source.clone();
-            let hover_source = row.source.clone();
-            let drill_source = row.source.clone();
-            let index = row.index;
-            let mut element = div()
-                .id(SharedString::from(row.id.clone()))
-                .flex()
-                .items_center()
-                .gap(px(6.0))
-                .w_full()
-                .min_h(px(34.0))
-                .px(px(8.0))
-                .py(px(6.0))
-                .rounded(px(radius::MD))
-                .cursor_pointer()
-                .text_size(px(13.0))
-                .line_height(px(20.0))
-                .text_color(p.alias_label_primary)
-                .when(active, |element| element.bg(p.alias_interactive_bg_hover))
-                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                    cx.stop_propagation();
-                    pick(source.clone(), index, PickAction::Pick, window, cx);
-                })
-                .on_mouse_move(move |_, window, cx| {
-                    if !active {
-                        hover(hover_source.clone(), index, window, cx);
-                    }
-                });
+            ViewportItem::Row(row) => row,
+        };
+        let active = row.active;
+        let pick = actions.pick.clone();
+        let hover = actions.hover.clone();
+        let drill_pick = actions.pick.clone();
+        let source = row.source.clone();
+        let hover_source = row.source.clone();
+        let drill_source = row.source.clone();
+        let index = row.index;
+        let mut element = div()
+            .id(SharedString::from(row.id.clone()))
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .w_full()
+            .min_h(px(34.0))
+            .px(px(8.0))
+            .py(px(6.0))
+            .rounded(px(radius::MD))
+            .cursor_pointer()
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(p.alias_label_primary)
+            .when(active, |element| element.bg(p.alias_interactive_bg_hover))
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                cx.stop_propagation();
+                pick(source.clone(), index, PickAction::Pick, window, cx);
+            })
+            .on_mouse_move(move |_, window, cx| {
+                if !active {
+                    hover(hover_source.clone(), index, window, cx);
+                }
+            });
 
-            if let Some(row_icon) = row.icon {
-                element = element.child(
-                    div()
-                        .flex_none()
-                        .size(px(14.0))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_color(p.alias_menu_icon)
-                        .child(icon(glyph_name(row_icon)).size(14.0)),
-                );
-            }
+        if let Some(row_icon) = row.icon {
             element = element.child(
                 div()
                     .flex_none()
-                    .max_w(relative(0.4))
+                    .size(px(14.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(p.alias_menu_icon)
+                    .child(icon(glyph_name(row_icon)).size(14.0)),
+            );
+        }
+        element = element.child(
+            div()
+                .flex_none()
+                .max_w(relative(0.4))
+                .truncate()
+                .whitespace_nowrap()
+                .child(row.label.clone()),
+        );
+        if let Some(alias) = &row.alias {
+            element = element.child(
+                div()
+                    .flex_none()
+                    .max_w(relative(0.2))
                     .truncate()
                     .whitespace_nowrap()
-                    .child(row.label.clone()),
+                    .text_size(px(12.0))
+                    .line_height(px(18.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(alias.clone()),
             );
-            if let Some(alias) = &row.alias {
-                element = element.child(
+        }
+        if let Some(description) = &row.description {
+            // Right-aligned like the oracle, but an overflowing description
+            // keeps its start and ellipsizes its end.
+            element = element.child(
+                div().flex_1().min_w_0().flex().justify_end().child(
                     div()
-                        .flex_none()
-                        .max_w(relative(0.2))
+                        .min_w_0()
                         .truncate()
                         .whitespace_nowrap()
                         .text_size(px(12.0))
                         .line_height(px(18.0))
                         .text_color(p.alias_label_tertiary)
-                        .child(alias.clone()),
-                );
-            }
-            if let Some(description) = &row.description {
-                // Right-aligned like the oracle, but an overflowing description
-                // keeps its start and ellipsizes its end.
-                element = element.child(
-                    div().flex_1().min_w_0().flex().justify_end().child(
+                        .child(description.clone()),
+                ),
+            );
+        }
+        if row.drill {
+            let mut trailing = div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(px(3.0))
+                .ml_auto();
+            if active {
+                trailing = trailing
+                    .child(
                         div()
-                            .min_w_0()
-                            .truncate()
+                            .text_size(px(10.0))
+                            .line_height(px(16.0))
                             .whitespace_nowrap()
-                            .text_size(px(12.0))
-                            .line_height(px(18.0))
-                            .text_color(p.alias_label_tertiary)
-                            .child(description.clone()),
-                    ),
-                );
+                            .text_color(p.alias_label_caption)
+                            .child(copy.drill_hint.clone()),
+                    )
+                    .child(
+                        div()
+                            .px(px(4.0))
+                            .rounded(px(radius::XS))
+                            .bg(p.alias_interactive_bg_hover)
+                            .text_size(px(10.0))
+                            .line_height(px(16.0))
+                            .text_color(p.alias_label_caption)
+                            .child(copy.drill_key.clone()),
+                    );
             }
-            if row.drill {
-                let mut trailing = div()
+            trailing = trailing.child(
+                div()
+                    .id(SharedString::from(format!(
+                        "trigger-drill-{}-{index}",
+                        row.source
+                    )))
                     .flex_none()
+                    .size(px(18.0))
                     .flex()
                     .items_center()
-                    .gap(px(3.0))
-                    .ml_auto();
-                if active {
-                    trailing = trailing
-                        .child(
-                            div()
-                                .text_size(px(10.0))
-                                .line_height(px(16.0))
-                                .whitespace_nowrap()
-                                .text_color(p.alias_label_caption)
-                                .child(copy.drill_hint.clone()),
-                        )
-                        .child(
-                            div()
-                                .px(px(4.0))
-                                .rounded(px(radius::XS))
-                                .bg(p.alias_interactive_bg_hover)
-                                .text_size(px(10.0))
-                                .line_height(px(16.0))
-                                .text_color(p.alias_label_caption)
-                                .child(copy.drill_key.clone()),
-                        );
-                }
-                trailing = trailing.child(
-                    div()
-                        .id(SharedString::from(format!(
-                            "trigger-drill-{}-{index}",
-                            row.source
-                        )))
-                        .flex_none()
-                        .size(px(18.0))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(radius::XS))
-                        .text_color(p.alias_menu_icon)
-                        .hover(move |style| {
-                            style
-                                .bg(p.alias_interactive_bg_hover)
-                                .text_color(p.alias_label_primary)
-                        })
-                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                            cx.stop_propagation();
-                            drill_pick(drill_source.clone(), index, PickAction::Drill, window, cx);
-                        })
-                        .child(icon("chevron-right-outline").size(12.0)),
-                );
-                element = element.child(trailing);
-            }
-            viewport = viewport.child(element);
+                    .justify_center()
+                    .rounded(px(radius::XS))
+                    .text_color(p.alias_menu_icon)
+                    .hover(move |style| {
+                        style
+                            .bg(p.alias_interactive_bg_hover)
+                            .text_color(p.alias_label_primary)
+                    })
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        cx.stop_propagation();
+                        drill_pick(drill_source.clone(), index, PickAction::Drill, window, cx);
+                    })
+                    .child(icon("chevron-right-outline").size(12.0)),
+            );
+            element = element.child(trailing);
         }
+        viewport = viewport.child(element);
     }
 
     let color = Hsla::from(p.specific_menu);
+    let hint_scroll = scroll.handle.clone();
     let overflow_hint = canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {
-            if let Some(bounds) =
-                overflow_hint_bounds(bounds, scroll.max_offset().height + scroll.offset().y)
-            {
+            if let Some(bounds) = overflow_hint_bounds(
+                bounds,
+                hint_scroll.max_offset().height + hint_scroll.offset().y,
+            ) {
                 window.paint_quad(fill(
                     bounds,
                     linear_gradient(
@@ -579,10 +666,91 @@ pub fn render_trigger_menu(
     )
     .absolute()
     .inset_0();
+    let scrollbar = canvas(
+        {
+            let handle = scroll.handle.clone();
+            move |_, window, _| {
+                let max = handle.max_offset().height;
+                let (thumb, track_top, travel) =
+                    scrollbar_thumb(handle.bounds(), max, handle.offset().y)?;
+                let hitbox = window.insert_hitbox(thumb, HitboxBehavior::BlockMouseExceptScroll);
+                Some((hitbox, track_top, travel, max))
+            }
+        },
+        move |_, rail, window, _| {
+            let Some((hitbox, track_top, travel, max)) = rail else {
+                return;
+            };
+            let hovered = hitbox.is_hovered(window);
+            let drag_offset = scroll.drag_offset.clone();
+            let active = drag_offset.get().is_some();
+            let color = if active || hovered {
+                p.alias_scrollbar_hover_l2
+            } else {
+                p.alias_scrollbar_bg_l2
+            };
+            let thumb = hitbox.bounds;
+            window.paint_quad(
+                fill(
+                    Bounds {
+                        origin: point(thumb.left() + px(2.0), thumb.top() + px(2.0)),
+                        size: size(px(2.0), thumb.size.height - px(4.0)),
+                    },
+                    color,
+                )
+                .corner_radii(px(1.0)),
+            );
+            let press_drag = drag_offset.clone();
+            let press_hitbox = hitbox.clone();
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase.bubble()
+                    && event.button == MouseButton::Left
+                    && press_hitbox.is_hovered(window)
+                {
+                    press_drag.set(Some(event.position.y - thumb.top()));
+                    cx.stop_propagation();
+                    window.refresh();
+                }
+            });
+            let move_drag = drag_offset.clone();
+            let handle = scroll.handle;
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                if !phase.bubble() {
+                    return;
+                }
+                if let Some(grab) = move_drag.get() {
+                    if event.dragging() && travel > px(0.0) {
+                        let progress =
+                            ((event.position.y - grab - track_top) / travel).clamp(0.0, 1.0);
+                        handle.set_offset(point(px(0.0), -(max * progress)));
+                        cx.stop_propagation();
+                        window.refresh();
+                    } else if !event.dragging() {
+                        move_drag.set(None);
+                        window.refresh();
+                    }
+                } else if hovered != hitbox.is_hovered(window) {
+                    window.refresh();
+                }
+            });
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                if phase.bubble()
+                    && event.button == MouseButton::Left
+                    && drag_offset.take().is_some()
+                {
+                    cx.stop_propagation();
+                    window.refresh();
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0();
     Some(
         surface
             .child(viewport)
             .child(overflow_hint)
+            .child(scrollbar)
             .into_any_element(),
     )
 }
@@ -606,6 +774,21 @@ mod tests {
         assert_eq!(hint.size, size(px(694.0), px(16.0)));
         assert_eq!(overflow_hint_bounds(menu, px(1.0)), None);
         assert_eq!(overflow_hint_bounds(menu, px(0.0)), None);
+    }
+
+    #[test]
+    fn scrollbar_thumb_uses_the_inset_track_and_reaches_both_ends() {
+        let viewport = Bounds {
+            origin: point(px(425.0), px(88.0)),
+            size: size(px(704.0), px(296.0)),
+        };
+        let (start, track_top, travel) = scrollbar_thumb(viewport, px(39.0), px(0.0)).unwrap();
+        let (end, _, _) = scrollbar_thumb(viewport, px(39.0), px(-39.0)).unwrap();
+        assert_eq!(track_top, px(100.0));
+        assert_eq!(start.origin, point(px(1123.0), px(100.0)));
+        assert_eq!(start.size.width, px(6.0));
+        assert_eq!(end.top(), start.top() + travel);
+        assert_eq!(scrollbar_thumb(viewport, px(0.0), px(0.0)), None);
     }
 
     fn copy() -> TriggerMenuCopy {
@@ -672,6 +855,7 @@ mod tests {
             Some("dsh-slash-option-reference-0")
         );
         assert_eq!(model.groups.len(), 1);
+        assert_eq!(model.active_scroll_item(), Some(1));
         assert_eq!(model.groups[0].title, None);
         assert_eq!(model.groups[0].rows.len(), 2);
         assert_eq!(model.groups[0].rows[0].label, "Design notes");

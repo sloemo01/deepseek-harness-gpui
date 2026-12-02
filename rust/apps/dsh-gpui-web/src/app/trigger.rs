@@ -24,7 +24,7 @@ use dsh_client_ui_input_trigger::units::u141b::{
     TokenSpan, TriggerChar, TriggerGuard, TriggerHit, TriggerPosition, detect_trigger, menu_reduce,
     seed_groups,
     view::{
-        MENU_MAX_HEIGHT, MENU_TOP_MARGIN, TriggerMenuActions, TriggerMenuCopy,
+        MENU_MAX_HEIGHT, MENU_TOP_MARGIN, TriggerMenuActions, TriggerMenuCopy, TriggerMenuScroll,
         TriggerMenuViewModel, anchored_max_height, project_trigger_menu, render_trigger_menu,
     },
 };
@@ -106,7 +106,7 @@ struct WireDirectory {
 /// Composer trigger state owned by the hero.
 pub(super) struct Trigger {
     state: MenuState,
-    pub(super) menu_scroll: gpui::ScrollHandle,
+    pub(super) menu_scroll: TriggerMenuScroll,
     /// `+` opened the menu without a typed token; skills stay hidden.
     plus: bool,
     /// Draft text whose menu the user dismissed with Escape.
@@ -167,7 +167,7 @@ impl Trigger {
         ));
         Self {
             state: MENU_CLOSED,
-            menu_scroll: gpui::ScrollHandle::new(),
+            menu_scroll: TriggerMenuScroll::default(),
             plus: false,
             dismissed: None,
             catalog_session: None,
@@ -329,7 +329,7 @@ impl Hero {
         };
         let previous = self.trigger.state.hit.as_ref().map(|hit| hit.trigger);
         if !self.trigger.state.open || previous != Some(hit.trigger) {
-            self.trigger.menu_scroll = gpui::ScrollHandle::new();
+            self.trigger.menu_scroll = TriggerMenuScroll::default();
             let sources: Vec<(String, bool)> = match hit.trigger {
                 TriggerChar::Slash if self.trigger.plus => vec![(COMMAND_SOURCE_NAME.into(), true)],
                 TriggerChar::Slash => vec![
@@ -1091,7 +1091,7 @@ pub(super) fn overlay(
     model: &TriggerMenuViewModel,
     copy: &TriggerMenuCopy,
     hero: gpui::WeakEntity<Hero>,
-    scroll: gpui::ScrollHandle,
+    scroll: TriggerMenuScroll,
 ) -> Option<AnyElement> {
     if !model.open {
         return None;
