@@ -1505,6 +1505,26 @@ smoke: try {
       const decision = await decided;
       assert.deepEqual(decision.request().postDataJSON().payload.args, { id: ticket.id, decision: "deny" });
       assert.equal((await decision.json()).result.value, "denied");
+      await settle();
+      const toast = await page.screenshot({ clip: { x: 480, y: 40, width: 320, height: 46 } });
+      const iconPixels = await page.evaluate(async (png) => {
+        const bytes = Uint8Array.from(atob(png), (byte) => byte.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+        try {
+          const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
+          context.drawImage(image, 0, 0);
+          const { data } = context.getImageData(0, 0, image.width / 2, image.height);
+          let count = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 1] > data[i] + 40 && data[i + 1] > data[i + 2] + 40) count++;
+          }
+          return count;
+        } finally {
+          image.close();
+        }
+      }, toast.toString("base64"));
+      assert.ok(iconPixels >= 20, "the pairing toast paints its leading green success check");
+      console.log(`Pairing toast paints its leading success check (${iconPixels} pixels)`);
       assert.deepEqual((await (await reconciled).json()).result.value.requests, []);
       await applicantPage.getByText("The request was denied. You can request again.").waitFor();
       if (args["debug-shots"]) {
