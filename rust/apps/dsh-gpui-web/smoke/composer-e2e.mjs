@@ -955,6 +955,25 @@ smoke: try {
     assert.ok(!(await page.screenshot()).equals(views), "dismissed menu must repaint");
     await shot("conversation-menu-dismiss");
     console.log(`Header menu replaced and dismissed (${reducedMotion ? "reduced motion" : "animated"})`);
+    const toastClip = { x: 490, y: 35, width: 300, height: 55 };
+    const withoutToast = await page.screenshot({ clip: toastClip });
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    await select(0);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).headerMenuFrame[0] === "open");
+    await page.mouse.click(1090, 62);
+    await waitFor(async () => (await navigator.clipboard.readText()).length > 0);
+    const toastStart = Date.now();
+    await page.waitForTimeout(400);
+    const heldToast = await page.screenshot({ clip: toastClip });
+    assert.ok(!heldToast.equals(withoutToast), "copy displays a toast");
+    await page.waitForTimeout(Math.max(0, 2600 - (Date.now() - toastStart)));
+    assert.ok((await page.screenshot({ clip: toastClip })).equals(heldToast), "the toast has not begun fading during its hold");
+    await page.waitForTimeout(Math.max(0, 3350 - (Date.now() - toastStart)));
+    const fadingToast = await page.screenshot({ clip: toastClip });
+    assert.ok(!fadingToast.equals(heldToast) && !fadingToast.equals(withoutToast), "the toast fades after the hold");
+    await page.waitForTimeout(Math.max(0, 4200 - (Date.now() - toastStart)));
+    assert.ok((await page.screenshot({ clip: toastClip })).equals(withoutToast), "the toast clears after the fade");
+    console.log("Copy toast holds, fades, and clears");
   }
   if (!question && !approval && !todos && !floating) {
     assert.equal(after.cards.hoverFooters, 0, "the latest plain reply keeps its footer visible");

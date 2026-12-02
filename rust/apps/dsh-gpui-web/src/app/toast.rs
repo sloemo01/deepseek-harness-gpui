@@ -8,7 +8,7 @@ use super::Hero;
 use super::sidebar_view::ArchiveFilter;
 
 /// Default oracle toast hold.
-const HOLD_MS: u64 = 2_400;
+const HOLD_MS: u64 = 3_000;
 /// Archive notices hold longer so their undo stays reachable.
 const ARCHIVE_HOLD_MS: u64 = 6_000;
 /// Oracle toast link color.
@@ -70,7 +70,6 @@ impl Hero {
                 hold_ms: HOLD_MS,
                 seq: 0,
             },
-            HOLD_MS,
             window,
             cx,
         );
@@ -105,27 +104,21 @@ impl Hero {
                 hold_ms: ARCHIVE_HOLD_MS,
                 seq: 0,
             },
-            ARCHIVE_HOLD_MS,
             window,
             cx,
         );
     }
 
-    fn present_toast(
-        &mut self,
-        mut toast: Toast,
-        hold_ms: u64,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn present_toast(&mut self, mut toast: Toast, window: &mut Window, cx: &mut Context<Self>) {
         self.toast_seq += 1;
         let seq = self.toast_seq;
+        let lifetime_ms = toast.hold_ms + super::motion::TOAST_FADE_MS;
         toast.seq = seq;
         self.toast = Some(toast);
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
             cx.background_executor()
-                .timer(std::time::Duration::from_millis(hold_ms))
+                .timer(std::time::Duration::from_millis(lifetime_ms))
                 .await;
             let _ = owner.update(cx, |hero, cx| {
                 if hero.toast_seq == seq {
