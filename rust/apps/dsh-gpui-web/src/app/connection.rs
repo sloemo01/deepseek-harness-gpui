@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use dsh_client_ui_core::layout::metrics::motion::cubic_bezier;
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, Localize, icons::icon};
 use gpui::{
@@ -20,6 +21,10 @@ const MAX_MS: u64 = 10_000;
 const RECOVERED_MS: u64 = 2_000;
 /// Minimum time the reconnecting pill stays visible.
 const CONNECTING_MIN_MS: f64 = 800.0;
+
+fn opacity_ease(t: f32) -> f32 {
+    cubic_bezier((0.0, 0.0, 0.58, 1.0), t)
+}
 
 /// Visible connection phase of the main Host event stream.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -199,9 +204,7 @@ impl Hero {
                 div()
                     .flex()
                     .child(label)
-                    .when(self.link == Link::Connecting, |text| {
-                        text.child(dots(ink.into()))
-                    }),
+                    .when(self.link == Link::Connecting, |text| text.child(dots())),
             );
         let pill = if matches!(self.link, Link::Recovered | Link::Fading) {
             pill
@@ -214,15 +217,19 @@ impl Hero {
         } else if self.link == Link::Fading {
             pill.with_animation(
                 "connection-fade-out",
-                gpui::Animation::new(FADE),
-                |pill, t| pill.opacity((1.0 - t).powi(3)),
+                gpui::Animation::new(FADE).with_easing(opacity_ease),
+                |pill, t| pill.opacity(1.0 - t),
             )
             .into_any_element()
         } else {
             pill.with_animation(
-                "connection-fade-in",
-                gpui::Animation::new(FADE),
-                |pill, t| pill.opacity(1.0 - (1.0 - t).powi(3)),
+                if self.link == Link::Recovered {
+                    "connection-recovered-enter"
+                } else {
+                    "connection-warning-enter"
+                },
+                gpui::Animation::new(FADE).with_easing(opacity_ease),
+                |pill, t| pill.opacity(t),
             )
             .into_any_element()
         })
@@ -231,7 +238,7 @@ impl Hero {
 
 /// The trailing "..." in a 1em box: the second and third dots appear at one
 /// third and two thirds of a 1.5 s step cycle.
-fn dots(ink: gpui::Hsla) -> gpui::AnyElement {
+fn dots() -> gpui::AnyElement {
     let dots = div().flex().w(px(12.0));
     if super::motion::reduced() {
         return dots.child("...").into_any_element();
@@ -240,16 +247,17 @@ fn dots(ink: gpui::Hsla) -> gpui::AnyElement {
         "connection-dots",
         gpui::Animation::new(Duration::from_millis(1500)).repeat(),
         move |box_, delta| {
-            let shown = 1 + usize::from(delta >= 0.3333) + usize::from(delta >= 0.6667);
-            let mut hidden = ink;
-            hidden.a = 0.0;
-            box_.child(gpui::StyledText::new("...").with_highlights([(
-                shown..3,
-                gpui::HighlightStyle {
-                    color: Some(hidden),
-                    ..Default::default()
-                },
-            )]))
+            box_.child(".")
+                .child(
+                    div()
+                        .opacity(if delta >= 0.3333 { 1.0 } else { 0.0 })
+                        .child("."),
+                )
+                .child(
+                    div()
+                        .opacity(if delta >= 0.6666 { 1.0 } else { 0.0 })
+                        .child("."),
+                )
         },
     )
     .into_any_element()
