@@ -777,7 +777,9 @@ Keyframes:
 @keyframes spin { to { transform: rotate(360deg); } }
 ```
 
-## [ ] `line-mark-fade` — `packages/client/ui-sidebar-documentpreview/src/client/TextPreview.module.css:158`
+## [x] `line-mark-fade` — `packages/client/ui-sidebar-documentpreview/src/client/TextPreview.module.css:158`
+
+Opening a Markdown file link with a line target reveals the row and paints one 2,000 ms `ease-in` highlight with no delay. It holds at full opacity for 600 ms, then fades to zero and clears. The fade also runs under reduced motion, as in TypeScript. TypeScript-left and GPUI-right captures in Parity workspace: `phase8-fresh-dkQUGp/dark/`, `phase8-fresh-XYIlF1/light/`, and reduced motion `phase8-fresh-tbO9Gw/dark/` (each contains `line-mark-{full,mid,cleared}-paired.png`). The frames are not phase-locked.
 
 Used by:
 ```css
