@@ -9,13 +9,15 @@
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::time::Duration;
 
+use dsh_ui_prelude::gpui::AnimationExt;
 use dsh_ui_prelude::gpui::{
-    AnyElement, App, Bounds, FontWeight, HitboxBehavior, Hsla, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, ScrollHandle, SharedString, Window, canvas, div, fill,
-    linear_color_stop, linear_gradient, point, prelude::*, px, relative, size,
+    Animation, AnyElement, App, Bounds, FontWeight, HitboxBehavior, Hsla, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollHandle, SharedString, Window,
+    canvas, div, fill, linear_color_stop, linear_gradient, point, prelude::*, px, relative, size,
 };
-use dsh_ui_prelude::metrics::radius;
+use dsh_ui_prelude::metrics::{motion::cubic_bezier, radius};
 use dsh_ui_prelude::theme::Appearance;
 use dsh_ui_prelude::{ActiveTheme, Localize, icon};
 
@@ -135,7 +137,8 @@ impl TriggerMenuViewModel {
                         .then_some([0.32, 0.48])
                         .into_iter()
                         .flatten()
-                        .map(ViewportItem::Skeleton),
+                        .enumerate()
+                        .map(|(index, width)| ViewportItem::Skeleton(&group.source, index, width)),
                 )
                 .chain(group.rows.iter().flat_map(|row| {
                     row.section_start
@@ -151,8 +154,17 @@ impl TriggerMenuViewModel {
 enum ViewportItem<'a> {
     Group(&'a str),
     Section(&'a str, bool),
-    Skeleton(f32),
+    Skeleton(&'a str, usize, f32),
     Row(&'a TriggerMenuRowView),
+}
+
+fn skeleton_opacity(progress: f32) -> f32 {
+    let ease = |t| cubic_bezier((0.36, 0.0, 0.64, 1.0), t);
+    if progress < 0.4 {
+        1.0 - 0.4 * ease(progress / 0.4)
+    } else {
+        0.6 + 0.4 * ease((progress - 0.4) / 0.4)
+    }
 }
 
 /// Project the reducer and header stores through the same rules as MenuView.
@@ -474,16 +486,21 @@ pub fn render_trigger_menu(
                 );
                 continue;
             }
-            ViewportItem::Skeleton(width) => {
-                viewport = viewport.child(
-                    div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(
-                        div()
-                            .h(px(18.0))
-                            .w(relative(width))
-                            .rounded(px(radius::XS))
-                            .bg(p.alias_bg_skeleton),
-                    ),
-                );
+            ViewportItem::Skeleton(source, index, width) => {
+                let bar = div()
+                    .h(px(18.0))
+                    .w(relative(width))
+                    .rounded(px(radius::XS))
+                    .bg(p.alias_bg_skeleton)
+                    .with_animation(
+                        (
+                            SharedString::from(format!("trigger-skeleton-{source}")),
+                            index,
+                        ),
+                        Animation::new(Duration::from_secs(2)).repeat(),
+                        |bar, progress| bar.opacity(skeleton_opacity(progress)),
+                    );
+                viewport = viewport.child(div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(bar));
                 continue;
             }
             ViewportItem::Section(section, spaced) => {
@@ -762,6 +779,20 @@ mod tests {
         InputTriggerCandidate, InputTriggerCandidateIcon, MENU_CLOSED, MenuEvent, TokenSpan,
         TriggerChar, TriggerHit, TriggerPosition, menu_reduce, seed_groups,
     };
+
+    #[test]
+    fn skeleton_fades_out_then_in_and_holds_at_full_opacity() {
+        for (progress, opacity) in [
+            (0.0, 1.0),
+            (0.2, 0.8),
+            (0.4, 0.6),
+            (0.6, 0.8),
+            (0.8, 1.0),
+            (1.0, 1.0),
+        ] {
+            assert!((skeleton_opacity(progress) - opacity).abs() < 1e-6);
+        }
+    }
 
     #[test]
     fn overflow_hint_reserves_the_scrollbar_rail_and_hides_at_the_end() {

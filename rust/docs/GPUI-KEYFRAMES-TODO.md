@@ -302,7 +302,9 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-menu-skeleton` — `packages/client/ui-input-trigger/src/client/MenuView.module.css:222`
+## [x] `dsh-menu-skeleton` — `packages/client/ui-input-trigger/src/client/MenuView.module.css:222`
+
+The pending file-reference group pulses both skeleton bars; populated groups retain their rows instead. Paired light and dark captures are `phase8-fresh-UdNbCz/{light,dark}/reference-skeleton-{0,1,2,3}-paired.png` in the worker evidence directory. The snapshots show the pulse but are not phase-aligned.
 
 Used by:
 ```css
