@@ -167,6 +167,7 @@ impl Hero {
             .w(px(width))
             .overflow_hidden()
             .rounded(px(radius::LG))
+            .backdrop_filter(px(40.0), 1.5)
             .bg(p.specific_menu)
             .shadow(shadow)
             .child(
@@ -297,6 +298,7 @@ impl Hero {
             .flex_none()
             .w(px(width))
             .rounded(px(radius::MD))
+            .backdrop_filter(px(40.0), 1.5)
             .bg(p.specific_menu)
             .shadow(shadow);
         if let Some((input, _)) = &self.dock.goal_edit {
