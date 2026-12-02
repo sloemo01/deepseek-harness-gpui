@@ -1,12 +1,13 @@
 //! Context-occupancy state, formatting, and native GPUI presentation.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::{
-    AnyElement, App, AppContext, Context, Hsla, InteractiveElement, IntoElement, ParentElement,
-    PathBuilder, Render, SharedString, StatefulInteractiveElement, Styled, Window, canvas,
-    deferred, div, point, px, relative,
+    AnyElement, App, Hsla, InteractiveElement, IntoElement, ParentElement, PathBuilder,
+    StatefulInteractiveElement, Styled, Window, canvas, deferred, div, point, px, relative,
 };
+use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::{ActiveTheme, FluentBuilder, FocusRing};
 
 use crate::units::u117a::l10n::t as translate;
@@ -251,6 +252,16 @@ fn arc_path(
 type GpuiPoint = dsh_ui_prelude::gpui::Point<dsh_ui_prelude::gpui::Pixels>;
 type GpuiPath = dsh_ui_prelude::gpui::Path<dsh_ui_prelude::gpui::Pixels>;
 
+/// A filled circle.
+fn fill_quad(center: GpuiPoint, radius: f32, color: Hsla) -> dsh_ui_prelude::gpui::PaintQuad {
+    let edge = px(2.0 * radius);
+    dsh_ui_prelude::gpui::fill(
+        dsh_ui_prelude::gpui::Bounds::centered_at(center, dsh_ui_prelude::gpui::size(edge, edge)),
+        color,
+    )
+    .corner_radii(px(radius))
+}
+
 fn occupancy_ring(percent: u64, track: Hsla, fill: Hsla) -> AnyElement {
     canvas(
         |_, _, _| (),
@@ -262,14 +273,26 @@ fn occupancy_ring(percent: u64, track: Hsla, fill: Hsla) -> AnyElement {
                 bounds.origin.x + px(edge / 2.0),
                 bounds.origin.y + px(edge / 2.0),
             );
-            if let Some(path) = arc_path(center, radius, 0.0, 360.0, stroke) {
-                window.paint_path(path, track);
-            }
+            let outer = radius + stroke / 2.0;
+            window.paint_quad(
+                fill_quad(center, outer, dsh_ui_prelude::gpui::transparent_black())
+                    .border_widths(px(stroke))
+                    .border_color(track),
+            );
             let degrees = percent as f32 * 3.6;
             if degrees > 0.0
                 && let Some(path) = arc_path(center, radius, -90.0, -90.0 + degrees, stroke)
             {
                 window.paint_path(path, fill);
+                // Round line caps.
+                for degrees in [-90.0, -90.0 + degrees] {
+                    let radians = f32::to_radians(degrees);
+                    let end = point(
+                        center.x + px(radius * radians.cos()),
+                        center.y + px(radius * radians.sin()),
+                    );
+                    window.paint_quad(fill_quad(end, stroke / 2.0, fill));
+                }
             }
         },
     )
@@ -289,21 +312,10 @@ fn row_color(color: Option<ContextBreakdownColor>, cx: &App) -> Hsla {
     }
 }
 
-struct ContextMeterTooltip(SharedString);
-
-impl Render for ContextMeterTooltip {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = cx.theme().palette;
-        div()
-            .px(px(7.0))
-            .py(px(3.0))
-            .rounded(px(6.0))
-            .bg(palette.alias_tooltip_bg)
-            .text_color(palette.alias_tooltip_label)
-            .text_size(px(13.0))
-            .line_height(px(20.0))
-            .child(self.0.clone())
-    }
+thread_local! {
+    /// Text runs take their color at layout, so the trigger's hover is tracked
+    /// here rather than through a hover style.
+    static HOVERED: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Render the compact occupancy trigger and, while open, its trigger-anchored
@@ -322,11 +334,10 @@ pub fn render_context_meter(
     let palette = &cx.theme().palette;
     let toggle = dispatch.clone();
     let close = dispatch.clone();
-    let tooltip_label = SharedString::from(aria.clone());
     let hover_bg = palette.alias_interactive_bg_hover;
-    let hover_label = palette.alias_label_secondary;
     let trigger = div()
         .id("context-meter-trigger")
+        .relative()
         .flex()
         .items_center()
         .gap(px(metrics::TRIGGER_GAP))
@@ -334,11 +345,16 @@ pub fn render_context_meter(
         .py(px(metrics::TRIGGER_PADDING_Y))
         .rounded(px(dsh_ui_prelude::metrics::radius::SM))
         .cursor_pointer()
-        .hover(move |style| style.bg(hover_bg).text_color(hover_label))
+        .hover(move |style| style.bg(hover_bg))
+        .on_hover(|hovered, window, _| {
+            if HOVERED.replace(*hovered) != *hovered {
+                window.refresh();
+            }
+        })
         .focusable()
         .tab_index(0)
         .focus_ring(cx)
-        .text_color(if state.open {
+        .text_color(if state.open || HOVERED.get() {
             palette.alias_label_secondary
         } else {
             palette.alias_label_tertiary
@@ -361,14 +377,9 @@ pub fn render_context_meter(
             palette.alias_label_tertiary.into(),
         ))
         .child(reading.clone());
-    let trigger = if state.open {
-        trigger
-    } else {
-        trigger.tooltip(move |_, cx| {
-            cx.new(|_| ContextMeterTooltip(tooltip_label.clone()))
-                .into()
-        })
-    };
+    let trigger = trigger.when(!state.open, |trigger| {
+        trigger.child(hint("context-meter", aria, Side::Top).delay(200))
+    });
 
     let mut root = div().relative().flex().flex_none().child(trigger);
     if state.open {
@@ -384,20 +395,36 @@ pub fn render_context_meter(
             .gap(px(metrics::HEADER_GAP))
             .text_size(px(metrics::PANEL_FONT_SIZE));
         if !before.is_empty() {
-            header = header.child(div().text_color(palette.alias_label_tertiary).child(before));
+            header = header.child(
+                div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .text_color(palette.alias_label_tertiary)
+                    .child(before),
+            );
         }
         header = header.child(
             div()
+                .flex_none()
+                .whitespace_nowrap()
                 .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
                 .text_color(palette.alias_label_primary)
                 .child(percent),
         );
         if !after.is_empty() {
-            header = header.child(div().text_color(palette.alias_label_tertiary).child(after));
+            header = header.child(
+                div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .text_color(palette.alias_label_tertiary)
+                    .child(after),
+            );
         }
-        header = header.child(
+        // A spacer rather than an auto margin, which would drop the gaps.
+        header = header.child(div().flex_1()).child(
             div()
-                .ml_auto()
+                .flex_none()
+                .whitespace_nowrap()
                 .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
                 .text_color(palette.alias_label_primary)
                 .child(figures),
@@ -479,10 +506,12 @@ pub fn render_context_meter(
         let close = dispatch.clone();
         let panel = div()
             .id("context-meter-panel")
+            .occlude()
+            .cursor_default()
             .absolute()
             .bottom(relative(1.0))
             .left_0()
-            .mb(px(10.0))
+            .mb(px(metrics::PANEL_GAP))
             .w(px(popover::clamped_width(
                 metrics::PANEL_WIDTH,
                 viewport.width,
@@ -496,9 +525,8 @@ pub fn render_context_meter(
             .overflow_y_scroll()
             .p(px(metrics::PANEL_PADDING))
             .rounded(px(metrics::PANEL_RADIUS))
-            .border(dsh_ui_prelude::components::hairline())
-            .border_color(palette.alias_border_l2)
-            .bg(palette.specific_menu)
+            .backdrop_filter(px(40.0), 1.5)
+            .bg(palette.menu_surface_fill)
             .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
             .text_size(px(metrics::PANEL_FONT_SIZE))
             .line_height(px(metrics::PANEL_LINE_HEIGHT))

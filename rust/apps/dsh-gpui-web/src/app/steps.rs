@@ -158,13 +158,13 @@ fn leading(
         .child(fade("chevron-down-outline", hot))
 }
 
-fn hot(key: &str) -> bool {
+pub(super) fn hot(key: &str) -> bool {
     HOVERED.with_borrow(|hovered| hovered.as_deref() == Some(key))
 }
 
 /// Text runs take their color at layout, so the row hover is tracked here
 /// rather than through a hover style.
-fn track_hover(key: &str) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+pub(super) fn track_hover(key: &str) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
     let key = key.to_owned();
     move |hovering, window, _| {
         let changed = HOVERED.with_borrow_mut(|hovered| {

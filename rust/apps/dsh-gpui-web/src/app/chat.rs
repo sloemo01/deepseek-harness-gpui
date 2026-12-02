@@ -3091,6 +3091,14 @@ fn context_meter(
     render_context_meter(&state, locale.as_tag(), &dispatch, viewport, cx)
 }
 
+fn stat_key(stat: ComposerStat) -> &'static str {
+    match stat {
+        ComposerStat::Activity => "composer-stat-activity",
+        ComposerStat::Usage => "composer-stat-usage",
+        ComposerStat::Context => CONTEXT_METER,
+    }
+}
+
 fn pill(
     glyph: Option<&'static str>,
     label: String,
@@ -3104,8 +3112,18 @@ fn pill(
     hero: &WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
-    let tertiary = cx.theme().palette.alias_label_tertiary;
-    let hover = cx.theme().palette.alias_interactive_bg_hover;
+    let p = cx.theme().palette;
+    let hover = p.alias_interactive_bg_hover;
+    let key = dialog.as_ref().map(|(stat, ..)| stat_key(*stat));
+    let active = dialog
+        .as_ref()
+        .is_some_and(|(stat, ..)| open == Some(*stat))
+        || key.is_some_and(super::steps::hot);
+    let ink = if active {
+        p.alias_label_secondary
+    } else {
+        p.alias_label_tertiary
+    };
     let pill = div()
         .flex()
         .items_center()
@@ -3116,19 +3134,20 @@ fn pill(
         .max_w_full()
         .text_size(px(12.0))
         .line_height(px(20.0))
-        .text_color(tertiary)
+        .text_color(ink)
         .whitespace_nowrap()
-        .map(|pill| match glyph {
-            Some(glyph) => pill.child(icon(glyph).size(14.0).color(tertiary)),
-            None => pill.child(
-                div()
-                    .size(px(12.0))
-                    .rounded_full()
-                    .border(px(1.5))
-                    .border_color(tertiary),
-            ),
+        .when_some(glyph, |pill, glyph| {
+            pill.child(icon(glyph).size(14.0).color(ink))
         })
-        .child(truncated(label));
+        .child(match label.split_once(" · ") {
+            Some((first, second)) => div()
+                .flex()
+                .min_w_0()
+                .child(div().flex_none().child(first.to_owned()))
+                .child(div().flex_none().mx(px(6.0)).child("·"))
+                .child(truncated(second.to_owned())),
+            None => truncated(label),
+        });
     let Some((stat, title, value, rows)) = dialog else {
         return pill.into_any_element();
     };
@@ -3137,11 +3156,8 @@ fn pill(
     let trigger_bounds = std::rc::Rc::new(std::cell::Cell::new(None));
     let bounds = trigger_bounds.clone();
     let pill = pill
-        .id(match stat {
-            ComposerStat::Activity => "composer-stat-activity",
-            ComposerStat::Usage => "composer-stat-usage",
-            ComposerStat::Context => CONTEXT_METER,
-        })
+        .id(stat_key(stat))
+        .on_hover(super::steps::track_hover(stat_key(stat)))
         .focusable()
         .tab_index(0)
         .relative()
@@ -3175,7 +3191,7 @@ fn pill(
                     .absolute()
                     .bottom(gpui::relative(1.0))
                     .left_0()
-                    .mb(px(10.0))
+                    .mb(px(8.0))
                     .child(
                         gpui::deferred(
                             gpui::anchored()
@@ -4322,7 +4338,8 @@ fn stat_dialog(
                         .flex_1()
                         .min_w_0()
                         .gap(px(6.0))
-                        .text_color(p.alias_label_tertiary)
+                        .text_right()
+                        .text_color(p.alias_label_secondary)
                         .whitespace_nowrap()
                         .children(values),
                 )
