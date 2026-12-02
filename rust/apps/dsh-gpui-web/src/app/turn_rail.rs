@@ -291,6 +291,8 @@ pub(super) struct TurnRail {
     /// Frames still to draw after a landing, so the active Turn is read from
     /// the list's laid-out position rather than the previous frame's.
     settle: u8,
+    /// Last landing line, for diagnostics.
+    landed: Option<usize>,
 }
 
 impl TurnRail {
@@ -488,6 +490,7 @@ impl Hero {
         });
         self.turn.list.scroll_by(px(-24.0));
         self.turn.rail.settle = 3;
+        self.turn.rail.landed = Some(line);
     }
 
     /// Release a running jump and its pulse; a late page is then ignored.
@@ -816,6 +819,8 @@ impl Hero {
             "frame": [origin_x + FRAME_LEFT, origin_y + frame_top, FRAME_WIDTH, height],
             "scrollTop": scroll_top,
             "topLine": self.turn.list.logical_scroll_top().item_ix,
+            "lines": self.turn.lines.borrow().len(),
+            "landed": self.turn.rail.landed,
             "hasMore": self.turn.has_more,
             "firstSeq": self.window_first_seq(),
             "outline": self.turn.projections.borrow().turn_outline.as_ref().and_then(Value::as_array).map(Vec::len),
@@ -825,6 +830,7 @@ impl Hero {
             "marks": self.turn.rail.items.iter().enumerate().map(|(index, item)| serde_json::json!({
                 "turn": item.turn,
                 "loaded": matches!(item.anchor, Anchor::Loaded { .. }),
+                "line": match item.anchor { Anchor::Loaded { line } => Some(line), Anchor::Unloaded { .. } => None },
                 "y": origin_y + frame_top + mark_center(index) - scroll_top,
             })).collect::<Vec<_>>(),
         }));

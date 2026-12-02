@@ -164,7 +164,7 @@ try {
       const state = await page.evaluate(() => window.dshGpui?.turnRail()).catch(() => null);
       const { marks, ...rest } = JSON.parse(state ?? "{}");
       console.error(`waitFor failed: ${predicate.toString().slice(0, 160)} arg=${arg}`);
-      console.error(`rail: ${JSON.stringify(rest)} loaded=${marks?.filter((mark) => mark.loaded).map((mark) => mark.turn).slice(0, 8)}`);
+      console.error(`rail: ${JSON.stringify(rest)} marks=${JSON.stringify(marks?.filter((mark) => mark.loaded).map((mark) => [mark.turn, mark.line]))}`);
       throw error;
     }
   };
@@ -199,6 +199,7 @@ try {
   await page.waitForTimeout(200);
   await shot("preview-settled");
   await page.mouse.click(markX, loadedMark.y);
+  console.log("before click:", JSON.stringify({...JSON.parse(await page.evaluate(() => window.dshGpui.turnRail())), marks: undefined}));
   await waitFor((turn) => JSON.parse(window.dshGpui.turnRail()).active === turn, loadedMark.turn);
   console.log(`Landed on loaded turn ${loadedMark.turn}`);
   await page.mouse.move(frameX + frameW + 400, 400);
