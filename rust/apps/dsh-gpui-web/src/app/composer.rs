@@ -273,7 +273,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.turn.locked() {
+        if self.turn.busy() {
             return;
         }
         self.close_panel(cx);
@@ -302,6 +302,7 @@ impl Hero {
             self.close_trajectory();
             crate::diagnostics::set_panel_data(0, 0);
             crate::diagnostics::reset_transcript();
+            crate::diagnostics::set_running_status_label("");
             self.sync_composer(window, cx);
             self.publish_sessions(window, cx);
         }

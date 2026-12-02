@@ -483,6 +483,18 @@ smoke: try {
       return cards.contextInjectionRows === 3 && cards.injectedContextGroups === 0;
     });
     await shot("native-goal-context-running");
+    await page.mouse.click(NEW_SESSION.x, NEW_SESSION.y);
+    await waitFor(() => {
+      const { assistantBytes, completedTurns, runningStatusLabel, sessionRows, goalToggle } =
+        JSON.parse(window.dshGpui.report());
+      return assistantBytes === 0 && completedTurns === 0 && runningStatusLabel === "" &&
+        sessionRows === 1 && goalToggle === null;
+    });
+    const background = await goalRpc("get");
+    assert.equal(background.phase, "active");
+    assert.equal(background.activation, "armed");
+    await page.mouse.click(FIRST_SESSION.x, FIRST_SESSION.y);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).goalToggle?.[1] === false);
     const edited = await goalRpc("edit", { ref: target(created), request: { objective: "Add a regression test" } });
     assert.equal(edited.objective, "Add a regression test");
     await waitFor(revision => {
