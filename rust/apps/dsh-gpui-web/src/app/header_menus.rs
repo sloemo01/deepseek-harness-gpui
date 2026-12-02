@@ -1,6 +1,7 @@
 //! Conversation header popovers: the session `…` menu, the session panel's
 //! Environment popover and the view-tab overflow menu.
 
+use dsh_client_ui_primitives::units::u131a::MENU_TRANSITION_MS;
 use dsh_session_query_session_log_export::units::u030b::{
     format_session_markdown, serialize_session_log, session_log_zip_entries,
     session_log_zip_filename, write_zip,
@@ -211,7 +212,11 @@ impl Hero {
                 (
                     menu,
                     js_sys::Date::now(),
-                    if next.is_some() { 10.0 } else { 80.0 },
+                    if next.is_some() {
+                        MENU_TRANSITION_MS.replace
+                    } else {
+                        MENU_TRANSITION_MS.dismiss
+                    } as f64,
                 )
             });
         self.header_menu = next;
@@ -454,7 +459,8 @@ impl Hero {
     ) -> Option<AnyElement> {
         let exiting = self.header_menu_exit.and_then(|(menu, start, duration)| {
             let t = ((js_sys::Date::now() - start) / duration).clamp(0.0, 1.0) as f32;
-            (t < 1.0 && !super::motion::reduced()).then_some((menu, 1.0 - t.powi(3)))
+            (t < 1.0 && !super::motion::reduced())
+                .then(|| (menu, super::motion::menu_exit_opacity(t)))
         });
         if let Some((menu, opacity)) = exiting {
             window.request_animation_frame();

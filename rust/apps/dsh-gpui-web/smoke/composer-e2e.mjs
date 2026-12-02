@@ -946,7 +946,30 @@ smoke: try {
         requestAnimationFrame(sample);
       });
     });
-    await page.keyboard.press("Escape");
+    const simulatedTime = await page.evaluateHandle(() => {
+      const now = Date.now;
+      const start = now();
+      let elapsed = 0;
+      Date.now = () => start + elapsed;
+      return { advance: ms => { elapsed = ms; }, restore: () => { Date.now = now; } };
+    });
+    try {
+      await page.keyboard.press("Escape");
+      if (!reducedMotion) {
+        await waitFor(() => JSON.parse(window.dshGpui.report()).headerMenuFrame[0] === "exit");
+        await simulatedTime.evaluate(clock => clock.advance(40));
+        await waitFor(() => {
+          const [phase, opacity] = JSON.parse(window.dshGpui.report()).headerMenuFrame;
+          return phase === "exit" && opacity > 0.68 && opacity < 0.69;
+        });
+        await settle();
+      }
+      await simulatedTime.evaluate(clock => clock.advance(80));
+      await waitFor(() => JSON.parse(window.dshGpui.report()).headerMenuFrame[0] === "closed");
+    } finally {
+      await simulatedTime.evaluate(clock => clock.restore());
+      await simulatedTime.dispose();
+    }
     const samples = await page.evaluate(() => window.headerMenuSamples);
     const exit = samples.filter(([phase]) => phase === "exit");
     if (reducedMotion) assert.equal(exit.length, 0);
