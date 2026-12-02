@@ -150,6 +150,8 @@ pub struct StyledText {
     runs: Option<Vec<TextRun>>,
     delayed_highlights: Option<Vec<(Range<usize>, HighlightStyle)>>,
     layout: TextLayout,
+    #[cfg(target_family = "wasm")]
+    glyph_highlight: Option<(crate::Hsla, f32)>,
 }
 
 impl StyledText {
@@ -160,12 +162,21 @@ impl StyledText {
             runs: None,
             delayed_highlights: None,
             layout: TextLayout::default(),
+            #[cfg(target_family = "wasm")]
+            glyph_highlight: None,
         }
     }
 
     /// Get the layout for this element. This can be used to map indices to pixels and vice versa.
     pub fn layout(&self) -> &TextLayout {
         &self.layout
+    }
+
+    /// Overlay a diagonal sweep on the shaped glyphs, with an offset in text widths.
+    #[cfg(target_family = "wasm")]
+    pub fn with_glyph_highlight(mut self, tint: crate::Hsla, offset: f32) -> Self {
+        self.glyph_highlight = Some((tint, offset));
+        self
     }
 
     /// Set the styling attributes for the given text, as well as
@@ -295,6 +306,12 @@ impl Element for StyledText {
         window: &mut Window,
         cx: &mut App,
     ) {
+        #[cfg(target_family = "wasm")]
+        if let Some((tint, offset)) = self.glyph_highlight {
+            return window.with_glyph_highlight(_bounds, tint, offset, |window| {
+                self.layout.paint(&self.text, window, cx)
+            });
+        }
         self.layout.paint(&self.text, window, cx)
     }
 }

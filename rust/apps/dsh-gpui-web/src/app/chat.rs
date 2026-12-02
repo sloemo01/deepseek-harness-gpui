@@ -1710,9 +1710,9 @@ pub(super) fn render_line(
                                 .min_w_0()
                                 .child(shimmer_text(
                                     status.clone(),
-                                    tertiary.into(),
                                     p.alias_label_shimmer.into(),
                                     SharedString::from(format!("{key}-shimmer")),
+                                    false,
                                 ))
                                 .into_any_element()
                         } else {
@@ -2106,15 +2106,15 @@ pub(super) fn render_line(
                     .pt(px(11.0))
                     .border_t_1()
                     .border_color(p.alias_border_l2)
-                    .text_size(px(13.0))
-                    .line_height(px(20.0))
+                    .text_size(px(font_size - 2.0))
+                    .line_height(px(bubble_line))
                     .text_color(color)
                     .child(whale_tail(color))
                     .child(shimmer_text(
                         label.into(),
-                        color.into(),
-                        p.alias_label_shimmer.into(),
+                        p.alias_label_deep_diving_shimmer.into(),
                         SharedString::from(key.clone()),
+                        true,
                     ))
                     .into_any_element(),
             )
@@ -4068,65 +4068,33 @@ fn inline_title_message(
     ])
 }
 
-/// Text with the oracle's `TextShimmer` sweep: a 105-degree mask (transparent,
-/// opaque from 40% to 60%, transparent) crosses the text for the first two
-/// thirds of every 1.5 s cycle, tinting each glyph by the mask's alpha there.
 fn shimmer_text(
     text: SharedString,
-    base: gpui::Hsla,
     tint: gpui::Hsla,
     id: SharedString,
+    report_phase: bool,
 ) -> gpui::AnyElement {
     if super::motion::reduced() {
         return div().child(text).into_any_element();
     }
     use std::time::Duration;
-    let count = text.chars().count().max(1) as f32;
-    div()
-        .with_animations(
+    gpui::StyledText::new(text)
+        .with_animation(
             id,
-            vec![
-                gpui::Animation::new(Duration::from_millis(300)),
-                gpui::Animation::new(Duration::from_millis(1500)).repeat(),
-            ],
-            move |row, segment, delta| {
+            gpui::Animation::new(Duration::from_millis(1500)).repeat(),
+            move |text, delta| {
                 const SWEEP_END: f32 = 0.666_667;
-                if segment == 0 || delta >= SWEEP_END {
-                    return row.child(text.clone());
+                let step = (delta / SWEEP_END * 48.0).floor().min(48.0);
+                if report_phase {
+                    crate::diagnostics::set_running_shimmer_step(step as u8);
                 }
-                let progress = (delta / SWEEP_END * 48.0).floor() / 48.0;
-                let shift = -1.0 + 2.0 * progress;
-                let alpha = |position: f32| {
-                    let mask = position - shift;
-                    if !mask.is_finite() || mask <= 0.0 || mask >= 1.0 {
-                        0.0
-                    } else if mask < 0.4 {
-                        mask / 0.4
-                    } else if mask <= 0.6 {
-                        1.0
-                    } else {
-                        (1.0 - mask) / 0.4
-                    }
-                };
-                let runs: Vec<_> = text
-                    .char_indices()
-                    .enumerate()
-                    .map(|(ix, (start, ch))| {
-                        let mix = alpha((ix as f32 + 0.5) / count);
-                        (
-                            start..start + ch.len_utf8(),
-                            gpui::HighlightStyle {
-                                color: Some(base.blend(gpui::Hsla {
-                                    a: tint.a * mix,
-                                    ..tint
-                                })),
-                                ..Default::default()
-                            },
-                        )
-                    })
-                    .collect();
-                row.child(gpui::StyledText::new(text.clone()).with_highlights(runs))
+                if step > 0.0 && step < 48.0 {
+                    text.with_glyph_highlight(tint, -1.0 + step / 24.0)
+                } else {
+                    text
+                }
             },
         )
+        .with_delay(Duration::from_millis(300))
         .into_any_element()
 }

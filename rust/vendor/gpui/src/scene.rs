@@ -646,6 +646,12 @@ pub(crate) struct MonochromeSprite {
     pub color: Hsla,
     pub tile: AtlasTile,
     pub transformation: TransformationMatrix,
+    #[cfg(target_family = "wasm")]
+    pub glyph_highlight_bounds: Bounds<ScaledPixels>,
+    #[cfg(target_family = "wasm")]
+    pub glyph_highlight_color: Hsla,
+    #[cfg(target_family = "wasm")]
+    pub glyph_highlight_offset: f32,
 }
 
 impl From<MonochromeSprite> for Primitive {

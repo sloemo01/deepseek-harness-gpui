@@ -506,7 +506,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-row-shimmer-sweep` — `packages/client/ui-primitives/src/TextShimmer.module.css:69`
+## [x] `dsh-row-shimmer-sweep` — `packages/client/ui-primitives/src/TextShimmer.module.css:69`
 
 Used by:
 ```css
@@ -520,7 +520,7 @@ Keyframes:
 }
 ```
 
-## [ ] `dsh-row-shimmer-highlight` — `packages/client/ui-primitives/src/TextShimmer.module.css:74`
+## [x] `dsh-row-shimmer-highlight` — `packages/client/ui-primitives/src/TextShimmer.module.css:74`
 
 Used by:
 ```css

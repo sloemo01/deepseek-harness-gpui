@@ -419,6 +419,9 @@ impl WebRenderer {
                         offset_of!(MonochromeSprite, transformation.rotation_scale),
                     ),
                     float(5, 2, offset_of!(MonochromeSprite, transformation.translation)),
+                    float(6, 4, offset_of!(MonochromeSprite, glyph_highlight_bounds)),
+                    float(7, 4, offset_of!(MonochromeSprite, glyph_highlight_color)),
+                    float(8, 1, offset_of!(MonochromeSprite, glyph_highlight_offset)),
                 ],
                 true,
             );
