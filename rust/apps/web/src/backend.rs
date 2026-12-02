@@ -3586,7 +3586,6 @@ impl BrowserBackend {
             Arc::new(SyncMutex::new(String::new()));
         let system_prompt_composition = crate::session_content::compose_system_prompt(
             &cwd,
-            &default_model.model,
             &advertised_url,
             session_cwd_by_scope.clone(),
             session_web_url.clone(),

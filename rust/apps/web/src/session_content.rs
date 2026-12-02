@@ -104,7 +104,6 @@ pub struct SessionSystemPromptComposition {
 /// is process shutdown in the browser host, matching the oracle profile tree.
 pub async fn compose_system_prompt(
     cwd: &str,
-    model: &str,
     advertised_url: &str,
     cwd_by_scope: SessionCwdByScope,
     web_url: SessionWebUrl,
@@ -129,7 +128,8 @@ pub async fn compose_system_prompt(
             .map_err(|error| format!("oracle system section data is invalid: {error}"))?;
     for section in sections {
         let text = if section.name == "deployment:persona-prefix" {
-            format!("You are a coding agent powered by the {model} model.")
+            // Each turn fills the placeholder with the session's own model.
+            "You are a coding agent powered by the {{model}} model.".to_owned()
         } else {
             section.text
         };
@@ -808,7 +808,6 @@ mod tests {
             .insert(scope, "/tmp/v41-session-cwd".to_owned());
         let composition = compose_system_prompt(
             "/fallback-cwd",
-            "nvidia/nemotron-3.5-bolt-e4b",
             "http://127.0.0.1:3080",
             cwd_by_scope,
             Arc::new(SyncMutex::new(String::new())),
@@ -824,7 +823,7 @@ mod tests {
         assert_eq!(assembly.sections[1].name, "deployment:persona-prefix");
         assert_eq!(
             assembly.sections[1].text,
-            "You are a coding agent powered by the nvidia/nemotron-3.5-bolt-e4b model."
+            "You are a coding agent powered by the {{model}} model."
         );
         assert_eq!(
             assembly.sections.last().expect("last section").name,
