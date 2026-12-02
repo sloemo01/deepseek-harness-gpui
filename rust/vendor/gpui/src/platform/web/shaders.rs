@@ -545,7 +545,7 @@ flat out float v_blur_radius;
 
 void main() {
     vec2 unit = unit_vertex();
-    float margin = 3.0 * a_blur_radius;
+    float margin = max(0.5, 3.0 * a_blur_radius);
     vec4 bounds = vec4(a_bounds.xy - vec2(margin), a_bounds.zw + 2.0 * vec2(margin));
     vec2 position = unit * bounds.zw + bounds.xy;
     gl_Position = to_device_position_impl(position);
@@ -571,6 +571,11 @@ out vec4 frag_color;
 void main() {
     if (any(lessThan(v_clip_distances, vec4(0.0)))) {
         frag_color = vec4(0.0);
+        return;
+    }
+    if (v_blur_radius == 0.0) {
+        float distance = quad_sdf(v_position, v_bounds, v_corner_radii);
+        frag_color = blend_color(v_color, saturate(0.5 - distance));
         return;
     }
     vec2 half_size = v_bounds.zw / 2.0;
