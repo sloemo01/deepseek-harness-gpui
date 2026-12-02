@@ -3,7 +3,10 @@
 //! user bubbles, the per-turn disclosure, assistant replies with their action
 //! row, and the stats pills below the docked composer.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    cell::OnceCell,
+    collections::{HashMap, HashSet},
+};
 
 use dsh_client_ui_core::chat::format::{
     format_cache_hit_percent, format_message_clock, format_run_duration, format_tokens,
@@ -26,6 +29,7 @@ use gpui::{
     SharedString, Styled, WeakEntity, Window, div, prelude::*, px,
 };
 use serde::Deserialize;
+use wasm_bindgen::JsCast;
 
 use super::Hero;
 use super::activity::{
@@ -3330,6 +3334,29 @@ pub(super) const PERMISSION_LABEL_MIN_ROW: f32 = 460.0;
 /// Oracle `AgentPresetLabel` container query on the header title row.
 pub(super) const PRESET_LABEL_MIN_ROW: f32 = 540.0;
 
+fn permission_label_width(text: &str) -> Option<gpui::Pixels> {
+    thread_local! {
+        static CONTEXT: OnceCell<Option<web_sys::OffscreenCanvasRenderingContext2d>> =
+            const { OnceCell::new() };
+    }
+    CONTEXT.with(|context| {
+        let context = context.get_or_init(|| {
+            let canvas = web_sys::OffscreenCanvas::new(1, 1).ok()?;
+            let context = canvas
+                .get_context("2d")
+                .ok()??
+                .dyn_into::<web_sys::OffscreenCanvasRenderingContext2d>()
+                .ok()?;
+            context.set_font(
+                "500 13px -apple-system, system-ui, 'Segoe UI', 'PingFang SC', \
+                 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif",
+            );
+            Some(context)
+        });
+        Some(px(context.as_ref()?.measure_text(text).ok()?.width() as f32))
+    })
+}
+
 /// Composer `Permission` slot: the session's current access preset.
 pub(super) fn permission_chip(
     values: &ProjectionValues,
@@ -3363,7 +3390,15 @@ pub(super) fn permission_chip(
             .font_weight(FontWeight::MEDIUM)
             .text_color(p.alias_label_secondary)
             .child(icon(glyph).size(16.0).color(p.alias_label_secondary))
-            .when(!compact, |chip| chip.child(cx.t("permission.access", key)))
+            .when(!compact, |chip| {
+                let label = cx.t("permission.access", key);
+                chip.child(
+                    div()
+                        .whitespace_nowrap()
+                        .when_some(permission_label_width(&label), |seat, width| seat.w(width))
+                        .child(label),
+                )
+            })
             .child(
                 icon("chevron-down-outline")
                     .size(14.0)
