@@ -979,8 +979,17 @@ fn grouped(count: u64) -> String {
 /// around the process control, 12px around replies, 4px elsewhere.
 fn set_flow_gaps(lines: &mut [ChatLine], start: usize) {
     for ix in start..lines.len() {
-        let after_control =
-            ix == start || ix > 0 && matches!(lines[ix - 1], ChatLine::Disclosure { .. });
+        // A folded control keeps its hidden rows between itself and the reply.
+        let after_control = ix == start
+            || ix > 0
+                && matches!(
+                    lines[ix - 1],
+                    ChatLine::Disclosure {
+                        expanded,
+                        foldable,
+                        ..
+                    } if expanded || !foldable
+                );
         let reply = |line: &ChatLine| matches!(line, ChatLine::Assistant { .. });
         let gap = if ix == 0 || after_control {
             16.0
@@ -1023,12 +1032,19 @@ fn clock(time: Option<i64>) -> Option<SharedString> {
     time.map(|time| format_message_clock(time, now_ms(), Locale::En).into())
 }
 
-fn duration_label(ms: u64) -> SharedString {
+/// A run time with its digits in the code font.
+fn duration_parts(ms: u64, cx: &App) -> Vec<gpui::Div> {
+    let digits = cx.theme().typography.code_family.clone();
     format_run_duration(ms.try_into().unwrap_or(i64::MAX), Locale::En)
         .into_iter()
-        .map(|part| part.text)
-        .collect::<String>()
-        .into()
+        .map(|part| {
+            div()
+                .flex_none()
+                .whitespace_nowrap()
+                .when(part.numeric, |run| run.font_family(digits.clone()))
+                .child(part.text)
+        })
+        .collect()
 }
 
 fn action_button(
@@ -1366,7 +1382,7 @@ pub(super) fn render_line(
                 control = control
                     .cursor_pointer()
                     .hover(move |style| style.bg(hover).text_color(p.alias_label_secondary))
-                    .tooltip(move |_, cx| cx.new(|_| CompactTooltip(action.clone())).into())
+                    .child(hint(format!("compact-hint-{seq}"), action, Side::Top).delay(200))
                     .on_click(move |_, window, cx| {
                         let _ = hero.update(cx, |hero, cx| {
                             hero.open_compaction_summary(seq, summary_seq, window, cx)
@@ -1478,6 +1494,11 @@ pub(super) fn render_line(
             } else {
                 let toggle = key.clone();
                 let hover_fill = p.alias_turn_trigger_bg_hover;
+                let tone = if super::steps::hot(key) {
+                    p.alias_label_secondary
+                } else {
+                    tertiary
+                };
                 div()
                     .flex()
                     .flex_col()
@@ -1496,12 +1517,13 @@ pub(super) fn render_line(
                             .px(px(16.0))
                             .py(px(12.0))
                             .cursor_pointer()
-                            .text_color(tertiary)
+                            .text_color(tone)
+                            .on_hover(super::steps::track_hover(key))
                             .on_click(move |_, _, cx| {
                                 let toggle = toggle.clone();
                                 let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                             })
-                            .child(icon(trigger.glyph).size(14.0).color(tertiary))
+                            .child(icon(trigger.glyph).size(14.0).color(tone))
                             .child(
                                 div()
                                     .flex_1()
@@ -1521,7 +1543,7 @@ pub(super) fn render_line(
                                     "chevron-down-outline"
                                 })
                                 .size(12.0)
-                                .color(tertiary),
+                                .color(tone),
                             ),
                     )
                     .when(*expanded, |card| {
@@ -1991,11 +2013,15 @@ pub(super) fn render_line(
             let body = div()
                 .flex()
                 .items_center()
-                .pb(px(11.0))
-                .border_b_1()
+                .h(px(font_size + 19.0))
+                .pb(px(8.0))
+                .border(dsh_ui_prelude::components::hairline())
+                .border_t_0()
+                .border_l_0()
+                .border_r_0()
                 .border_color(p.alias_border_l2)
-                .text_size(px(14.0))
-                .line_height(px(24.0))
+                .text_size(px(font_size))
+                .line_height(px(font_size + 10.0))
                 .text_color(tertiary)
                 .child(cx.t("chat", "message.turnProcess.failed"))
                 .into_any_element();
@@ -2053,9 +2079,15 @@ pub(super) fn render_line(
             );
             let toggle = key.clone();
             let secondary = p.alias_label_secondary;
+            let tone = if super::steps::hot(key) {
+                secondary
+            } else {
+                tertiary
+            };
             let body = div()
                 .flex()
                 .flex_col()
+                .items_start()
                 .text_size(px(13.0))
                 .line_height(px(20.0))
                 .text_color(tertiary)
@@ -2066,9 +2098,10 @@ pub(super) fn render_line(
                         .items_center()
                         .gap(px(7.0))
                         .py(px(2.0))
-                        .w_auto()
+                        .max_w_full()
                         .cursor_pointer()
-                        .hover(move |style| style.text_color(secondary))
+                        .text_color(tone)
+                        .on_hover(super::steps::track_hover(key))
                         .on_click(move |_, _, cx| {
                             let toggle = toggle.clone();
                             let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
@@ -2087,18 +2120,15 @@ pub(super) fn render_line(
                             div().min_w_0().child(status).into_any_element()
                         })
                         .child(
-                            icon(if *expanded {
-                                "chevron-down-outline"
-                            } else {
-                                "chevron-right-outline"
-                            })
-                            .size(10.0)
-                            .color(tertiary),
+                            div()
+                                .mr(px(2.0))
+                                .child(super::motion::retry_mark(key, *expanded, tone)),
                         ),
                 )
                 .when(*expanded, |column| {
                     column.child(
                         div()
+                            .w_full()
                             .flex()
                             .flex_col()
                             .gap(px(2.0))
@@ -2119,16 +2149,11 @@ pub(super) fn render_line(
                                         &[("milliseconds", &delay_ms.round().to_string())],
                                     )),
                             )
-                            .child(
-                                div()
-                                    .flex()
-                                    .child(
-                                        div()
-                                            .text_color(secondary)
-                                            .child(cx.t("chat", "message.retry.failure")),
-                                    )
-                                    .child(failure_text(Some(code.as_str()), message, cx)),
-                            ),
+                            .child(div().w_full().min_w_0().child(labelled(
+                                &cx.t("chat", "message.retry.failure"),
+                                secondary.into(),
+                                &failure_text(Some(code.as_str()), message, cx),
+                            ))),
                     )
                 })
                 .into_any_element();
@@ -2148,7 +2173,7 @@ pub(super) fn render_line(
                         .flex_none()
                         .mt(px(5.0))
                         .size(px(10.0))
-                        .p(px(1.0))
+                        .p(px(2.0))
                         .child(
                             div()
                                 .size_full()
@@ -2176,7 +2201,8 @@ pub(super) fn render_line(
                             div()
                                 .flex_none()
                                 .font_family(cx.theme().typography.code_family.clone())
-                                .text_size(px(12.0))
+                                .text_size(px(11.0))
+                                .line_height(px(16.0))
                                 .text_color(tertiary)
                                 .child(code)
                         }),
@@ -2224,6 +2250,11 @@ pub(super) fn render_line(
             ..
         } => {
             let toggle = toggle.clone();
+            let tone = if super::steps::hot(key) && *foldable {
+                p.alias_label_secondary
+            } else {
+                tertiary
+            };
             let body = div()
                 .id(SharedString::from(key.clone()))
                 .flex()
@@ -2232,7 +2263,7 @@ pub(super) fn render_line(
                 .pb(px(8.0))
                 .text_size(px(font_size))
                 .line_height(px(font_size + 10.0))
-                .text_color(tertiary)
+                .text_color(tone)
                 .border(dsh_ui_prelude::components::hairline())
                 .border_t_0()
                 .border_l_0()
@@ -2240,25 +2271,19 @@ pub(super) fn render_line(
                 .border_color(p.alias_border_l2)
                 .when(!stopped, |row| {
                     row.child(cx.t("chat", "message.turnProcess.took"))
-                        .child(duration_label(*duration_ms))
+                        .children(duration_parts(*duration_ms, cx))
                 })
                 .when(!stopped && *foldable, |row| {
                     row.cursor_pointer()
-                        .hover(|row| row.text_color(p.alias_label_secondary))
+                        .on_hover(super::steps::track_hover(key))
                         .on_click(move |_, _, cx| {
                             let toggle = toggle.clone();
                             let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
                         })
                         .child(
-                            div().ml(px(4.0)).child(
-                                icon(if *expanded {
-                                    "chevron-up-outline"
-                                } else {
-                                    "chevron-down-outline"
-                                })
-                                .size(14.0)
-                                .color(tertiary),
-                            ),
+                            div()
+                                .ml(px(4.0))
+                                .child(super::motion::turning_chevron(key, *expanded, 14.0, tone)),
                         )
                 })
                 .when(*stopped, |row| row.child(cx.t("chat", "message.stopped")))
@@ -2929,23 +2954,6 @@ pub(super) fn render_line(
         .pb(px(if last { 16.0 } else { 0.0 }))
         .child(div().w(px(content_width)).max_w_full().child(body))
         .into_any_element()
-}
-
-struct CompactTooltip(SharedString);
-
-impl gpui::Render for CompactTooltip {
-    fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
-        let p = cx.theme().palette;
-        let bubble = div()
-            .rounded(px(radius::SM))
-            .px(px(8.0))
-            .py(px(4.0))
-            .text_size(px(12.0))
-            .bg(p.alias_tooltip_bg)
-            .text_color(p.alias_tooltip_label)
-            .child(self.0.clone());
-        tooltip_entrance(bubble, super::motion::reduced())
-    }
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -4623,6 +4631,17 @@ fn running_whale_uses_embedded_alpha_and_frame_timing() {
 
 /// A semibold title followed by a message in one wrapping text flow, so wrapped
 /// lines return to the title's left edge like the oracle's inline spans.
+/// `label` in its own colour with `text` wrapping after it.
+fn labelled(label: &str, label_color: gpui::Hsla, text: &str) -> gpui::StyledText {
+    gpui::StyledText::new(format!("{label}{text}")).with_highlights([(
+        0..label.len(),
+        gpui::HighlightStyle {
+            color: Some(label_color),
+            ..Default::default()
+        },
+    )])
+}
+
 fn inline_title_message(
     title: &str,
     title_color: gpui::Hsla,

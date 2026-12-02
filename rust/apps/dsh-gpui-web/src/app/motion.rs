@@ -7,7 +7,10 @@ use std::time::Duration;
 
 use dsh_client_ui_core::layout::metrics::motion::cubic_bezier;
 use dsh_client_ui_primitives::units::u131a::MENU_TRANSITION_MS;
-use gpui::{Animation, AnimationExt, AnyElement, ElementId, IntoElement, Styled};
+use gpui::{
+    Animation, AnimationExt, AnyElement, ElementId, Hsla, IntoElement, ParentElement, PathBuilder,
+    SharedString, Styled, Transformation, canvas, div, point, px, radians, svg,
+};
 
 /// `--ds-transition-duration` with `--ds-ease-in-out`: dialogs fade in.
 const MODAL_ENTER: Duration = Duration::from_millis(200);
@@ -102,4 +105,100 @@ pub(super) fn toast_motion<E: IntoElement + Styled + 'static>(
             },
         )
         .into_any_element()
+}
+
+thread_local! {
+    /// Last drawn state of each disclosure mark and when it last flipped.
+    static FLIPS: std::cell::RefCell<std::collections::HashMap<String, (bool, f64)>> =
+        std::cell::RefCell::default();
+}
+
+/// Whether `key` flipped to `open` within the last `ms`. A mark drawn for the
+/// first time has not flipped, so scrolling a row into view never animates it.
+fn flipping(key: &str, open: bool, ms: u64) -> bool {
+    let now = js_sys::Date::now();
+    FLIPS.with_borrow_mut(|flips| {
+        let (was, at) = flips.entry(key.to_owned()).or_insert((open, 0.0));
+        if *was != open {
+            (*was, *at) = (open, now);
+        }
+        now - *at < ms as f64
+    }) && !reduced()
+}
+
+/// `draw(turn)` with `turn` running 0 to 1 as the disclosure opens, over a CSS
+/// `ease` transition of `ms`.
+fn turning(
+    key: &str,
+    open: bool,
+    ms: u64,
+    draw: impl Fn(f32) -> AnyElement + 'static,
+) -> AnyElement {
+    let rest = if open { 1.0 } else { 0.0 };
+    if !flipping(key, open, ms) {
+        return draw(rest);
+    }
+    div()
+        .with_animation(
+            SharedString::from(format!("{key}:turn:{open}")),
+            Animation::new(Duration::from_millis(ms)),
+            move |seat, t| {
+                let t = cubic_bezier((0.25, 0.1, 0.25, 1.0), t);
+                seat.child(draw(if open { t } else { 1.0 - t }))
+            },
+        )
+        .into_any_element()
+}
+
+/// Down chevron that turns half a circle when its disclosure opens.
+pub(super) fn turning_chevron(
+    key: &str,
+    open: bool,
+    size: f32,
+    color: impl Into<Hsla>,
+) -> AnyElement {
+    let color = color.into();
+    turning(key, open, 100, move |turn| {
+        svg()
+            .path(dsh_ui_prelude::icons::icon_asset_path(
+                "chevron-down-outline",
+                dsh_ui_prelude::IconWeight::Regular,
+            ))
+            .flex_none()
+            .size(px(size))
+            .text_color(color)
+            .with_transformation(Transformation::rotate(radians(turn * std::f32::consts::PI)))
+            .into_any_element()
+    })
+}
+
+/// The retry row's mark: the right and bottom 1.5px borders around a 6px square,
+/// turned from pointing right to pointing down when the row opens.
+pub(super) fn retry_mark(key: &str, open: bool, color: impl Into<Hsla>) -> AnyElement {
+    let color = color.into();
+    turning(key, open, 120, move |turn| {
+        let angle = (-45.0 + 90.0 * turn).to_radians();
+        canvas(
+            |_, _, _| (),
+            move |bounds, (), window, _| {
+                let at = |x: f32, y: f32| {
+                    bounds.center()
+                        + point(
+                            px(x * angle.cos() - y * angle.sin()),
+                            px(x * angle.sin() + y * angle.cos()),
+                        )
+                };
+                let mut mark = PathBuilder::stroke(px(1.5));
+                mark.move_to(at(3.0, -3.75));
+                mark.line_to(at(3.0, 3.0));
+                mark.line_to(at(-3.75, 3.0));
+                if let Ok(mark) = mark.build() {
+                    window.paint_path(mark, color);
+                }
+            },
+        )
+        .flex_none()
+        .size(px(7.5))
+        .into_any_element()
+    })
 }

@@ -977,6 +977,11 @@ impl Hero {
         if let Some(title) = sidebar_title {
             self.note_sidebar_title(title, window, cx);
         }
+        // Before the rows are derived: a failed Turn has no finished reply to
+        // tell them that it is over.
+        if ended {
+            self.turn.wait_for_end = false;
+        }
         self.turn.sync_lines();
         if self.turn.activity.all_presented().next().is_some() {
             self.load_present_host(window, cx);
@@ -995,7 +1000,6 @@ impl Hero {
             self.load_changes(window, cx);
         }
         if ended {
-            self.turn.wait_for_end = false;
             crate::diagnostics::mark_turn_completed();
             self.refresh_sessions(window, cx);
         }
