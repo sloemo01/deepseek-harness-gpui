@@ -46,6 +46,8 @@ pub(super) struct Turn {
     follow_generation: u64,
     carrier: Option<Mux>,
     snapshot_ready: bool,
+    creating: bool,
+    pub(super) pending_plus_menu: bool,
     queued: Option<String>,
     sending: bool,
     wait_for_end: bool,
@@ -88,6 +90,8 @@ impl Turn {
             follow_generation: 0,
             carrier: None,
             snapshot_ready: false,
+            creating: false,
+            pending_plus_menu: false,
             queued: None,
             sending: false,
             wait_for_end: false,
@@ -459,11 +463,20 @@ impl Hero {
         if let Some(id) = self.turn.session.clone() {
             if self.turn.snapshot_ready {
                 self.send_prompt(window, cx);
-            } else {
+            } else if self.turn.carrier.is_none() {
                 self.follow_session(id, window, cx);
             }
             return;
         }
+        self.ensure_composer_session(window, cx);
+    }
+
+    pub(super) fn ensure_composer_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.turn.creating || self.turn.session.is_some() {
+            return;
+        }
+        self.turn.creating = true;
+        let generation = self.turn.follow_generation;
         let mut request = json!({});
         if let Some(workspace) = &self.selected_workspace {
             request["workspaceId"] = json!(workspace);
@@ -475,13 +488,19 @@ impl Hero {
             let result =
                 transport::unary::<CreatedSession>("session/create", json!({ "request": request }))
                     .await;
-            let _ = this.update_in(cx, |this, window, cx| match result {
-                Ok(session) => {
-                    this.turn.session = Some(session.session_id.clone());
-                    this.follow_session(session.session_id, window, cx);
-                    this.refresh_sessions(window, cx);
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.turn.follow_generation != generation {
+                    return;
                 }
-                Err(error) => this.turn_failed(error, window, cx),
+                this.turn.creating = false;
+                match result {
+                    Ok(session) => {
+                        this.turn.session = Some(session.session_id.clone());
+                        this.follow_session(session.session_id, window, cx);
+                        this.refresh_sessions(window, cx);
+                    }
+                    Err(error) => this.turn_failed(error, window, cx),
+                }
             });
         })
         .detach();
@@ -616,9 +635,16 @@ impl Hero {
         }
         if opened {
             self.turn.snapshot_ready = true;
-            self.send_prompt(window, cx);
+            let plus = std::mem::take(&mut self.turn.pending_plus_menu);
+            if self.turn.queued.is_some() {
+                self.send_prompt(window, cx);
+            } else if plus {
+                self.toggle_plus_menu(window, cx);
+            } else {
+                self.track_trigger(window, cx);
+            }
         }
-        if ended || self.turn.has_rows() != had_rows {
+        if opened || ended || self.turn.has_rows() != had_rows {
             self.sync_composer(window, cx);
         }
         cx.notify();
@@ -705,6 +731,7 @@ impl Hero {
     fn turn_failed(&mut self, error: String, window: &mut Window, cx: &mut Context<Self>) {
         log::warn!("{error}");
         self.turn.queued = None;
+        self.turn.pending_plus_menu = false;
         self.turn.sending = false;
         self.turn.wait_for_end = false;
         self.turn.error = Some(cx.t(ns::COMMON, "load.failed"));
