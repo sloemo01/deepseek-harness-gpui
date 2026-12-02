@@ -2817,6 +2817,31 @@ impl Window {
         result
     }
 
+    /// Scale painted contents about a point without changing their layout or hitboxes.
+    /// The existing outer clip still applies to the scaled contents.
+    pub(crate) fn with_paint_scale<R>(
+        &mut self,
+        center: Point<Pixels>,
+        factor: f32,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        if factor == 1.0 {
+            return f(self);
+        }
+        let device_scale = self.scale_factor();
+        let clip = self.content_mask().bounds.scale(device_scale);
+        self.next_frame
+            .scene
+            .push_paint_scale(crate::scene::PaintScale {
+                center: center.scale(device_scale),
+                factor,
+                clip,
+            });
+        let result = f(self);
+        self.next_frame.scene.pop_paint_scale();
+        result
+    }
+
     /// Paint one or more drop shadows into the scene for the next frame at the current z-index.
     ///
     /// This method should only be called as part of the paint phase of element drawing.

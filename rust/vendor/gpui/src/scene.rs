@@ -25,6 +25,7 @@ pub(crate) struct Scene {
     pub(crate) paint_operations: Vec<PaintOperation>,
     primitive_bounds: BoundsTree<ScaledPixels>,
     layer_stack: Vec<DrawOrder>,
+    paint_scales: Vec<PaintScale>,
     pub(crate) shadows: Vec<Shadow>,
     pub(crate) quads: Vec<Quad>,
     pub(crate) paths: Vec<Path<ScaledPixels>>,
@@ -39,6 +40,7 @@ impl Scene {
         self.paint_operations.clear();
         self.primitive_bounds.clear();
         self.layer_stack.clear();
+        self.paint_scales.clear();
         self.paths.clear();
         self.shadows.clear();
         self.quads.clear();
@@ -53,7 +55,14 @@ impl Scene {
     }
 
     pub fn push_layer(&mut self, bounds: Bounds<ScaledPixels>) {
-        let order = self.primitive_bounds.insert(bounds);
+        let transformed = self
+            .paint_scales
+            .iter()
+            .rev()
+            .fold(bounds, |bounds, scale| {
+                scale.bounds(bounds).intersect(&scale.clip)
+            });
+        let order = self.primitive_bounds.insert(transformed);
         self.layer_stack.push(order);
         self.paint_operations
             .push(PaintOperation::StartLayer(bounds));
@@ -64,13 +73,32 @@ impl Scene {
         self.paint_operations.push(PaintOperation::EndLayer);
     }
 
+    pub fn push_paint_scale(&mut self, scale: PaintScale) {
+        self.paint_scales.push(scale);
+        self.paint_operations
+            .push(PaintOperation::StartScale(scale));
+    }
+
+    pub fn pop_paint_scale(&mut self) {
+        self.paint_scales.pop();
+        self.paint_operations.push(PaintOperation::EndScale);
+    }
+
     pub fn insert_primitive(&mut self, primitive: impl Into<Primitive>) {
         let mut primitive = primitive.into();
+        let original = (!self.paint_scales.is_empty()).then(|| primitive.clone());
+        for scale in self.paint_scales.iter().rev() {
+            scale.apply(&mut primitive);
+        }
         let clipped_bounds = primitive
             .bounds()
             .intersect(&primitive.content_mask().bounds);
 
         if clipped_bounds.is_empty() {
+            if let Some(original) = original {
+                self.paint_operations
+                    .push(PaintOperation::Primitive(original));
+            }
             return;
         }
 
@@ -111,7 +139,7 @@ impl Scene {
             }
         }
         self.paint_operations
-            .push(PaintOperation::Primitive(primitive));
+            .push(PaintOperation::Primitive(original.unwrap_or(primitive)));
     }
 
     pub fn replay(&mut self, range: Range<usize>, prev_scene: &Scene) {
@@ -120,6 +148,8 @@ impl Scene {
                 PaintOperation::Primitive(primitive) => self.insert_primitive(primitive.clone()),
                 PaintOperation::StartLayer(bounds) => self.push_layer(*bounds),
                 PaintOperation::EndLayer => self.pop_layer(),
+                PaintOperation::StartScale(scale) => self.push_paint_scale(*scale),
+                PaintOperation::EndScale => self.pop_paint_scale(),
             }
         }
     }
@@ -214,6 +244,93 @@ pub(crate) enum PaintOperation {
     Primitive(Primitive),
     StartLayer(Bounds<ScaledPixels>),
     EndLayer,
+    StartScale(PaintScale),
+    EndScale,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct PaintScale {
+    pub center: Point<ScaledPixels>,
+    pub factor: f32,
+    pub clip: Bounds<ScaledPixels>,
+}
+
+impl PaintScale {
+    fn point(self, point: Point<ScaledPixels>) -> Point<ScaledPixels> {
+        self.center + (point - self.center) * self.factor
+    }
+
+    fn bounds(self, bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
+        Bounds {
+            origin: self.point(bounds.origin),
+            size: bounds.size.map(|length| length * self.factor),
+        }
+    }
+
+    fn mask(self, mask: &mut ContentMask<ScaledPixels>) {
+        mask.bounds = self.bounds(mask.bounds).intersect(&self.clip);
+    }
+
+    fn apply(self, primitive: &mut Primitive) {
+        let factor = self.factor;
+        let (bounds, mask) = match primitive {
+            Primitive::Shadow(shadow) => {
+                shadow.blur_radius *= factor;
+                shadow.corner_radii *= factor;
+                #[cfg(target_arch = "wasm32")]
+                {
+                    shadow.interior = self.bounds(shadow.interior);
+                    shadow.inset_hole = self.bounds(shadow.inset_hole);
+                }
+                (&mut shadow.bounds, &mut shadow.content_mask)
+            }
+            Primitive::Quad(quad) => {
+                quad.corner_radii *= factor;
+                quad.border_widths *= factor;
+                #[cfg(target_arch = "wasm32")]
+                {
+                    quad.backdrop_filter[0] *= factor;
+                }
+                if quad.background.tag == crate::BackgroundTag::PatternSlash {
+                    quad.background.gradient_angle_or_pattern_height *= factor;
+                }
+                (&mut quad.bounds, &mut quad.content_mask)
+            }
+            Primitive::Path(path) => {
+                for vertex in &mut path.vertices {
+                    vertex.xy_position = self.point(vertex.xy_position);
+                }
+                (&mut path.bounds, &mut path.content_mask)
+            }
+            Primitive::Underline(line) => {
+                line.thickness *= factor;
+                (&mut line.bounds, &mut line.content_mask)
+            }
+            Primitive::MonochromeSprite(sprite) => {
+                let offset = self.center * (1.0 - factor);
+                let scale = TransformationMatrix::unit()
+                    .translate(offset)
+                    .scale(Size::new(factor, factor));
+                let inverse = TransformationMatrix::unit()
+                    .scale(Size::new(1.0 / factor, 1.0 / factor))
+                    .translate(offset * -1.0);
+                sprite.transformation = scale.compose(sprite.transformation).compose(inverse);
+                #[cfg(target_family = "wasm")]
+                {
+                    sprite.glyph_highlight_bounds = self.bounds(sprite.glyph_highlight_bounds);
+                    sprite.glyph_highlight_offset *= factor;
+                }
+                (&mut sprite.bounds, &mut sprite.content_mask)
+            }
+            Primitive::PolychromeSprite(sprite) => {
+                sprite.corner_radii *= factor;
+                (&mut sprite.bounds, &mut sprite.content_mask)
+            }
+            Primitive::Surface(surface) => (&mut surface.bounds, &mut surface.content_mask),
+        };
+        *bounds = self.bounds(*bounds);
+        self.mask(mask);
+    }
 }
 
 #[derive(Clone)]
@@ -867,6 +984,51 @@ impl PathVertex<Pixels> {
             xy_position: self.xy_position.scale(factor),
             st_position: self.st_position,
             content_mask: self.content_mask.scale(factor),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{px, size};
+
+    #[test]
+    fn paint_scale_replays_once_and_leaves_following_paint_unchanged() {
+        let bounds = Bounds {
+            origin: point(px(20.0), px(20.0)),
+            size: size(px(40.0), px(20.0)),
+        }
+        .scale(1.0);
+        let mut scene = Scene::default();
+        scene.push_paint_scale(PaintScale {
+            center: bounds.center(),
+            factor: 0.5,
+            clip: bounds,
+        });
+        let quad = Quad {
+            bounds,
+            content_mask: ContentMask { bounds },
+            border_widths: Edges::all(px(2.0).scale(1.0)),
+            ..Quad::default()
+        };
+        scene.insert_primitive(quad.clone());
+        scene.pop_paint_scale();
+        scene.insert_primitive(quad);
+
+        let mut replay = Scene::default();
+        replay.replay(0..scene.len(), &scene);
+
+        let scaled = Bounds {
+            origin: point(px(30.0), px(25.0)),
+            size: size(px(20.0), px(10.0)),
+        }
+        .scale(1.0);
+        for frame in [&scene, &replay] {
+            assert_eq!(frame.quads[0].bounds, scaled);
+            assert_eq!(frame.quads[0].content_mask.bounds, scaled);
+            assert_eq!(frame.quads[0].border_widths, Edges::all(px(1.0).scale(1.0)));
+            assert_eq!(frame.quads[1].bounds, bounds);
         }
     }
 }
