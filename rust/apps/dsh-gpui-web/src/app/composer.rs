@@ -569,6 +569,7 @@ impl Hero {
                         id: uuid::Uuid::new_v4(),
                         file,
                         state: Upload::Queued,
+                        thumbnail: None,
                     }));
                 hero.start_uploads(window, cx);
                 hero.sync_composer(window, cx);
@@ -611,6 +612,22 @@ impl Hero {
             }
             row.state = Upload::Uploading(None);
             let Attachment { id, file, .. } = row.clone();
+            if attachments::is_image(&file.type_()) && row.thumbnail.is_none() {
+                let file = file.clone();
+                cx.spawn_in(window, async move |owner, cx| {
+                    if let Some(thumbnail) = attachments::thumbnail(&file).await {
+                        let _ = owner.update_in(cx, |hero, window, cx| {
+                            if let Some(row) =
+                                hero.turn.attachments.iter_mut().find(|row| row.id == id)
+                            {
+                                row.thumbnail = Some(thumbnail);
+                                hero.sync_composer(window, cx);
+                            }
+                        });
+                    }
+                })
+                .detach();
+            }
             let session = session.clone();
             cx.spawn_in(window, async move |owner, cx| {
                 let progress_owner = owner.clone();
