@@ -42,6 +42,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::Hero;
+use super::browser::BrowserPane;
 use super::terminal::{PaneEvent, TerminalPane};
 use crate::transport::{self, Mux};
 
@@ -187,6 +188,7 @@ enum Tab {
         name: SharedString,
     },
     Terminal(Entity<TerminalPane>),
+    Browser(Entity<BrowserPane>),
 }
 
 /// The Start page menu that is open.
@@ -906,6 +908,9 @@ impl Hero {
             ("page.refresh", Some(Tab::File { path, .. })) => {
                 self.preview_file(path.clone(), window, cx);
             }
+            ("page.refresh", Some(Tab::Browser(pane))) => {
+                pane.clone().update(cx, |pane, cx| pane.reload(cx));
+            }
             _ => return false,
         }
         true
@@ -1041,6 +1046,23 @@ impl Hero {
         .detach();
         self.panels.open(Tab::Terminal(pane), true);
         self.panels.prune_previews();
+        cx.notify();
+    }
+
+    /// Open a Browser tab, replacing the active Start page.
+    pub(super) fn open_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.turn.session.is_none() {
+            return;
+        }
+        self.panels.guide_menu = None;
+        self.open_right();
+        let pane = cx.new(|cx| BrowserPane::new(window, cx));
+        // The tab chip shows the page's host name.
+        cx.observe(&pane, |_, _, cx| cx.notify()).detach();
+        self.panels.open(Tab::Browser(pane), true);
+        self.panels.prune_previews();
+        self.sync_right_width(window);
+        self.sync_composer(window, cx);
         cx.notify();
     }
 
@@ -2106,6 +2128,7 @@ impl Hero {
                 ))
                 .into_any_element(),
             Some(Tab::Terminal(pane)) => pane.into_any_element(),
+            Some(Tab::Browser(pane)) => pane.into_any_element(),
             _ => self.start_body(ix, cx).into_any_element(),
         };
         div()
@@ -2321,6 +2344,15 @@ impl Hero {
                         .title()
                         .unwrap_or_else(|| cx.t("sidebarTerminal", "title")),
                 ),
+                Tab::Browser(pane) => (
+                    div()
+                        .w(px(18.0))
+                        .child(icon("globe-outline").size(14.0))
+                        .into_any_element(),
+                    pane.read(cx)
+                        .title()
+                        .unwrap_or_else(|| cx.t("sidebarBrowser", "type.label")),
+                ),
                 Tab::File { name, .. } => (
                     FileTypeIcon::path(name.to_string())
                         .size(16.0)
@@ -2354,7 +2386,8 @@ impl Hero {
             let bounds = std::rc::Rc::new(std::cell::Cell::new(None));
             let measured = bounds.clone();
             let group = SharedString::from(format!("right-tab-{pane_ix}-{ix}"));
-            let content = f32::from(title_width) + 21.0 + badge_width;
+            let glyph_width = if matches!(tab, Tab::Browser(_)) { 18.0 } else { 16.0 };
+            let content = f32::from(title_width) + glyph_width + 5.0 + badge_width;
             let width = if rename.is_some() {
                 161.0 + badge_width
             } else {
@@ -2778,6 +2811,17 @@ impl Hero {
                         Some(shell_trigger),
                     ))
                     .child(shortcut_keys(super::shortcuts_web::keys("terminal.new"), cx)),
+            )
+            .child(
+                card("guide-browser")
+                    .on_click(cx.listener(|hero, _, window, cx| hero.open_browser(window, cx)))
+                    .child(seat(guide_artwork("guide-browser", 26.0).into_any_element()))
+                    .child(text(
+                        cx.t("sidebarBrowser", "guide.title"),
+                        Some(cx.t("sidebarBrowser", "guide.description")),
+                        None,
+                    ))
+                    .child(shortcut_keys(super::shortcuts_web::keys("browser.new"), cx)),
             )
             .child(
                 div()

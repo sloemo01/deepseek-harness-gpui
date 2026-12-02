@@ -1,0 +1,634 @@
+//! One sidebar Browser tab: the address toolbar drawn by GPUI and a sandboxed
+//! iframe laid over the canvas for the page. Port of the oracle `BrowserBody`
+//! and `IframePresentation`.
+//!
+//! The iframe is a DOM element above the whole canvas. Every frame the pane
+//! places it over its viewport and clips away whatever GPUI draws in front.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use dsh_client_ui_primitives::units::u146c::text_input::{
+    TextInput, TextInputEvent, text_input_mouse_handlers,
+};
+use dsh_client_ui_sidebar_browser::units::u169b::{
+    BrowserAddressState, BrowserController, BrowserRenderRequest, SharedBrowserStore,
+    WEB_BROWSER_SANDBOX, locales,
+};
+use dsh_ui_prelude::{
+    ActiveTheme, Catalog, Localize,
+    hint::{Side, bubble_bounds, hint},
+    icon,
+    metrics::radius,
+};
+use futures::{StreamExt, channel::mpsc};
+use gpui::{
+    AnyElement, App, Bounds, Context, Entity, HitboxBehavior, IntoElement, ParentElement, Pixels,
+    Render, SharedString, Styled, Subscription, Window, div, prelude::*, px,
+};
+use wasm_bindgen::{JsCast, closure::Closure};
+
+const NAMESPACE: &str = "sidebarBrowser";
+/// Corner radius left around a menu or dialog drawn over the page.
+const CUTOUT_RADIUS: f32 = 8.0;
+
+/// What an iframe can report without reading cross-origin content.
+enum FrameEvent {
+    Loaded(u64),
+    Failed(u64),
+}
+
+/// One iframe document. Dropping it removes the element.
+struct Frame {
+    element: web_sys::HtmlElement,
+    revision: u64,
+    placed: RefCell<String>,
+    _listeners: [Closure<dyn FnMut()>; 2],
+}
+
+impl Frame {
+    fn open(
+        request: &BrowserRenderRequest,
+        events: &mpsc::UnboundedSender<FrameEvent>,
+    ) -> Option<Self> {
+        let document = web_sys::window()?.document()?;
+        let element = document
+            .create_element("iframe")
+            .ok()?
+            .dyn_into::<web_sys::HtmlElement>()
+            .ok()?;
+        let revision = request.revision;
+        let report = |event: fn(u64) -> FrameEvent| {
+            let events = events.clone();
+            Closure::<dyn FnMut()>::new(move || {
+                let _ = events.unbounded_send(event(revision));
+            })
+        };
+        let listeners = [report(FrameEvent::Loaded), report(FrameEvent::Failed)];
+        for (name, listener) in ["load", "error"].into_iter().zip(&listeners) {
+            element
+                .add_event_listener_with_callback(name, listener.as_ref().unchecked_ref())
+                .ok()?;
+        }
+        for (name, value) in [
+            ("title", request.target.title.as_str()),
+            ("referrerpolicy", "no-referrer"),
+            ("data-sidebar-browser-frame", "iframe"),
+        ] {
+            element.set_attribute(name, value).ok()?;
+        }
+        if request.sandboxed {
+            element.set_attribute("sandbox", WEB_BROWSER_SANDBOX).ok()?;
+        }
+        element.set_attribute("src", &request.target.url).ok()?;
+        let style = element.style();
+        for (name, value) in [
+            ("position", "fixed"),
+            ("border", "0"),
+            ("visibility", "hidden"),
+        ] {
+            style.set_property(name, value).ok()?;
+        }
+        document.body()?.append_child(&element).ok()?;
+        Some(Self {
+            element,
+            revision,
+            placed: RefCell::default(),
+            _listeners: listeners,
+        })
+    }
+
+    /// Show the page in `bounds`, limited to `visible` minus `covers`.
+    fn place(&self, bounds: Bounds<Pixels>, visible: Bounds<Pixels>, covers: Vec<Bounds<Pixels>>) {
+        let clip = clip_path(bounds, visible, covers);
+        let key = format!("{bounds:?} {clip}");
+        if *self.placed.borrow() == key {
+            return;
+        }
+        let style = self.element.style();
+        for (name, value) in [
+            ("left", f32::from(bounds.left())),
+            ("top", f32::from(bounds.top())),
+            ("width", f32::from(bounds.size.width)),
+            ("height", f32::from(bounds.size.height)),
+        ] {
+            style.set_property(name, &format!("{value}px")).ok();
+        }
+        style.set_property("clip-path", &clip).ok();
+        style.set_property("visibility", "visible").ok();
+        *self.placed.borrow_mut() = key;
+    }
+
+    fn hide(&self) {
+        if !std::mem::take(&mut *self.placed.borrow_mut()).is_empty() {
+            self.element
+                .style()
+                .set_property("visibility", "hidden")
+                .ok();
+        }
+    }
+}
+
+impl Drop for Frame {
+    fn drop(&mut self) {
+        self.element.remove();
+    }
+}
+
+/// `clip-path` value, in the iframe's own coordinates, that keeps `visible` and
+/// cuts each cover out of it.
+fn clip_path(
+    bounds: Bounds<Pixels>,
+    visible: Bounds<Pixels>,
+    mut covers: Vec<Bounds<Pixels>>,
+) -> String {
+    // Holes that overlap would cancel out under the even-odd rule.
+    let mut ix = 0;
+    while ix < covers.len() {
+        match (ix + 1..covers.len()).find(|other| covers[ix].intersects(&covers[*other])) {
+            Some(other) => {
+                covers[ix] = covers[ix].union(&covers[other]);
+                covers.swap_remove(other);
+                ix = 0;
+            }
+            None => ix += 1,
+        }
+    }
+    let rect = |area: Bounds<Pixels>, radius: f32| {
+        let x = f32::from(area.left() - bounds.left());
+        let y = f32::from(area.top() - bounds.top());
+        let (w, h) = (f32::from(area.size.width), f32::from(area.size.height));
+        let r = radius.min(w / 2.0).min(h / 2.0);
+        let (across, down) = (w - 2.0 * r, h - 2.0 * r);
+        format!(
+            "M{} {y}h{across}a{r} {r} 0 0 1 {r} {r}v{down}a{r} {r} 0 0 1 -{r} {r}h-{across}a{r} {r} 0 0 1 -{r} -{r}v-{down}a{r} {r} 0 0 1 {r} -{r}z",
+            x + r
+        )
+    };
+    let mut path = rect(visible, 0.0);
+    for cover in covers {
+        path.push_str(&rect(cover, CUTOUT_RADIUS));
+    }
+    format!("path(evenodd, \"{path}\")")
+}
+
+thread_local! {
+    /// Live iframes, and whether the frame being painted has placed each.
+    static FRAMES: RefCell<Vec<(std::rc::Weak<Frame>, Rc<Cell<bool>>)>> = RefCell::default();
+}
+
+/// Hides the pages whose tab the frame did not paint. Must be painted after
+/// every browser pane.
+pub(super) fn sweep() -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| {
+            FRAMES.with_borrow_mut(|frames| {
+                frames.retain(|(frame, placed)| {
+                    placed.set(false);
+                    frame.strong_count() > 0
+                });
+            });
+        },
+        |_, (), _, _| {
+            FRAMES.with_borrow(|frames| {
+                for (frame, placed) in frames {
+                    if let Some(frame) = frame.upgrade().filter(|_| !placed.get()) {
+                        frame.hide();
+                    }
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_0()
+}
+
+/// A Browser tab of the right sidebar.
+pub(super) struct BrowserPane {
+    controller: BrowserController,
+    address: Entity<TextInput>,
+    address_revision: u64,
+    frame: Option<(Rc<Frame>, Rc<Cell<bool>>)>,
+    events: mpsc::UnboundedSender<FrameEvent>,
+    _address_events: Subscription,
+}
+
+impl BrowserPane {
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let origin = web_sys::window()
+            .and_then(|window| window.location().origin().ok())
+            .unwrap_or_default();
+        let placeholder = cx.t(NAMESPACE, "address.placeholder").to_string();
+        let address = cx.new(|cx| {
+            let mut input = TextInput::new("", 12.0, window, cx);
+            input.configure(placeholder, false, cx);
+            input
+        });
+        let address_events = cx.subscribe(&address, |pane: &mut Self, _, event, cx| match event {
+            TextInputEvent::Enter => pane.submit(cx),
+            // The Go button and the focus ring follow the field's focus.
+            TextInputEvent::Focus | TextInputEvent::Blur => cx.notify(),
+            TextInputEvent::Changed => {}
+        });
+        let (events, mut reports) = mpsc::unbounded();
+        cx.spawn(async move |pane, cx| {
+            while let Some(event) = reports.next().await {
+                let handled = pane.update(cx, |pane: &mut Self, cx| {
+                    match event {
+                        FrameEvent::Loaded(revision) => pane.controller.handle_loaded(revision),
+                        FrameEvent::Failed(revision) => {
+                            pane.controller.handle_load_failed(revision, None, None);
+                        }
+                    }
+                    cx.notify();
+                });
+                if handled.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        let store = SharedBrowserStore::default();
+        Self {
+            controller: BrowserController::new("browser", origin, None, store),
+            address,
+            address_revision: 0,
+            frame: None,
+            events,
+            _address_events: address_events,
+        }
+    }
+
+    /// Host name of the requested page, once there is one.
+    pub(super) fn title(&self) -> Option<SharedString> {
+        let target = self.controller.state().frame.target?;
+        Some(target.title.into())
+    }
+
+    pub(super) fn reload(&mut self, cx: &mut Context<Self>) {
+        self.navigate(BrowserController::reload, cx);
+    }
+
+    fn submit(&mut self, cx: &mut Context<Self>) {
+        let value = self.address.read(cx).value().to_owned();
+        self.navigate(|controller| controller.load_url(&value), cx);
+    }
+
+    /// Run a command, then render the document and address it asked for.
+    fn navigate(&mut self, command: impl FnOnce(&mut BrowserController), cx: &mut Context<Self>) {
+        command(&mut self.controller);
+        if let Some(request) = self.controller.frame().pending_requests().last()
+            && self
+                .frame
+                .as_ref()
+                .is_none_or(|(frame, _)| frame.revision != request.revision)
+        {
+            self.frame = Frame::open(request, &self.events).map(|frame| {
+                let (frame, placed) = (Rc::new(frame), Rc::new(Cell::new(false)));
+                FRAMES.with_borrow_mut(|frames| {
+                    frames.push((Rc::downgrade(&frame), placed.clone()));
+                });
+                (frame, placed)
+            });
+        }
+        let state = self.controller.state();
+        if self.address_revision != state.address_revision {
+            self.address_revision = state.address_revision;
+            let url = state
+                .frame
+                .target
+                .map_or_else(String::new, |target| target.url);
+            self.address
+                .update(cx, |address, cx| address.set_value(&url, cx));
+        }
+        cx.notify();
+    }
+
+    fn tool(
+        id: &'static str,
+        glyph: &'static str,
+        size: f32,
+        label: SharedString,
+        enabled: bool,
+        cx: &App,
+    ) -> gpui::Stateful<gpui::Div> {
+        let p = cx.theme().palette;
+        div()
+            .id(id)
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(28.0))
+            .rounded(px(radius::SM))
+            .text_color(if enabled {
+                p.alias_label_secondary
+            } else {
+                // The oracle's disabled token is undefined, so it inherits.
+                p.alias_label_primary
+            })
+            .when(enabled, |tool| {
+                tool.cursor_pointer().hover(move |style| {
+                    style
+                        .text_color(p.alias_label_primary)
+                        .bg(p.alias_interactive_bg_hover)
+                })
+            })
+            .child(icon(glyph).size(size))
+            .child(hint(id, label, Side::Bottom).delay(500))
+    }
+
+    fn toolbar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let p = cx.theme().palette;
+        let state = self.controller.state().frame;
+        let unknown = state.address == BrowserAddressState::Unknown;
+        let focused = self.address.read(cx).focus.is_focused(window);
+        let external = state.target.as_ref().filter(|_| !unknown);
+        let external = external.map(|target| target.url.clone());
+        let loaded = state.target.is_some();
+        let (text, fill) = if unknown && !focused {
+            (p.alias_label_tertiary, p.alias_bg_layer_2)
+        } else {
+            (p.alias_label_primary, p.alias_bg_layer_1)
+        };
+        let field = text_input_mouse_handlers(div(), self.address.clone())
+            .relative()
+            .flex()
+            .items_center()
+            .flex_1()
+            .min_w_0()
+            .h(px(28.0))
+            .pl(px(9.0))
+            .pr(px(34.0))
+            .overflow_hidden()
+            .rounded(px(radius::SM))
+            .bg(fill)
+            .text_color(text)
+            .cursor_text()
+            .map(|field| {
+                if focused {
+                    field
+                        .border_1()
+                        .border_color(p.alias_state_business_primary)
+                } else {
+                    field
+                        .border(dsh_ui_prelude::components::hairline())
+                        .border_color(p.alias_border_l2)
+                }
+            })
+            .child(self.address.clone())
+            .when(unknown && !focused, |field| {
+                field.child(
+                    div()
+                        .absolute()
+                        .top(px(6.0))
+                        .right(px(8.0))
+                        .pl(px(8.0))
+                        .text_size(px(11.0))
+                        .line_height(px(16.0))
+                        .bg(p.alias_bg_layer_2)
+                        .child(cx.t(NAMESPACE, "address.changed")),
+                )
+            });
+        let go = Self::tool(
+            "browser-go",
+            "link-outline",
+            16.0,
+            cx.t(NAMESPACE, "go"),
+            true,
+            cx,
+        )
+        .absolute()
+        .top_0()
+        .right_0()
+        // Keep the field focused so the button survives its own press.
+        .on_mouse_down(gpui::MouseButton::Left, |_, window, cx| {
+            window.prevent_default();
+            cx.stop_propagation();
+        })
+        .on_click(cx.listener(|pane, _, _, cx| pane.submit(cx)));
+        let reload = cx.t(NAMESPACE, "reload");
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(4.0))
+            .h(px(38.0))
+            .px(px(6.0))
+            .border_b(dsh_ui_prelude::components::hairline())
+            .border_color(p.alias_border_l3)
+            .child(
+                Self::tool(
+                    "browser-back",
+                    "chevron-left-outline",
+                    14.0,
+                    cx.t(NAMESPACE, "back"),
+                    state.can_go_back,
+                    cx,
+                )
+                .on_click(cx.listener(|pane, _, _, cx| {
+                    pane.navigate(BrowserController::go_back, cx);
+                })),
+            )
+            .child(
+                Self::tool(
+                    "browser-forward",
+                    "chevron-right-outline",
+                    14.0,
+                    cx.t(NAMESPACE, "forward"),
+                    state.can_go_forward,
+                    cx,
+                )
+                .on_click(cx.listener(|pane, _, _, cx| {
+                    pane.navigate(BrowserController::go_forward, cx);
+                })),
+            )
+            .child(
+                Self::tool(
+                    "browser-reload",
+                    "refresh-outline",
+                    16.0,
+                    reload,
+                    loaded,
+                    cx,
+                )
+                .when(loaded, |tool| {
+                    tool.on_click(cx.listener(|pane, _, _, cx| pane.reload(cx)))
+                }),
+            )
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(field)
+                    .when(focused, |field| field.child(go)),
+            )
+            .child(
+                Self::tool(
+                    "browser-external",
+                    "right-up-outline",
+                    14.0,
+                    cx.t(NAMESPACE, "external"),
+                    external.is_some(),
+                    cx,
+                )
+                .on_click(move |_, _, _| {
+                    if let (Some(url), Some(window)) = (&external, web_sys::window()) {
+                        let _ = window.open_with_url_and_target_and_features(
+                            url,
+                            "_blank",
+                            "noopener,noreferrer",
+                        );
+                    }
+                }),
+            )
+            .children(state.sandbox_enabled.map(|on| {
+                let (glyph, label) = if on {
+                    ("sandbox-on", "sandbox.disable")
+                } else {
+                    ("sandbox-off", "sandbox.enable")
+                };
+                let label = cx.t(NAMESPACE, label);
+                Self::tool("browser-sandbox", glyph, 15.0, label, true, cx)
+                    .when(!on, |tool| {
+                        tool.text_color(p.alias_state_error_primary)
+                            .bg(gpui::Hsla::from(p.alias_state_error_primary).opacity(0.1))
+                    })
+                    .on_click(cx.listener(move |pane, _, _, cx| {
+                        pane.navigate(|controller| controller.set_sandbox(!on), cx);
+                    }))
+            }))
+            .into_any_element()
+    }
+
+    /// The area the iframe covers.
+    fn viewport(&self) -> impl IntoElement {
+        let frame = self.frame.clone();
+        gpui::canvas(
+            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |bounds, hitbox, window, cx| {
+                let Some((frame, placed)) = frame else {
+                    return;
+                };
+                let visible = bounds.intersect(&hitbox.content_mask.bounds);
+                // Drop targets and the dragged tab cover the pane without
+                // blocking the mouse.
+                if visible.is_empty() || cx.has_active_drag() {
+                    return;
+                }
+                let mut covers = window.occlusions_above(&hitbox);
+                covers.extend(
+                    bubble_bounds().filter(|bubble| !bubble.intersect(&visible).is_empty()),
+                );
+                placed.set(true);
+                frame.place(bounds, visible, covers);
+            },
+        )
+        .absolute()
+        .inset_0()
+    }
+}
+
+impl Render for BrowserPane {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        let state = self.controller.state();
+        let frame = state.frame;
+        let locale = cx.global::<Catalog>().locale();
+        let failure = frame
+            .error
+            .as_ref()
+            .map(|error| match (error.code, &error.description) {
+                (Some(code), Some(description)) => locales::copy(
+                    locale,
+                    "load.failed.detail",
+                    &[("code", &code.to_string()), ("description", description)],
+                )
+                .into(),
+                _ => cx.t(NAMESPACE, "load.failed"),
+            })
+            .into_iter()
+            .chain(
+                state
+                    .address_failure
+                    .map(|reason| cx.t(NAMESPACE, reason.locale_key())),
+            );
+        let notice = |text: SharedString| {
+            div()
+                .flex_none()
+                .px(px(12.0))
+                .py(px(6.0))
+                .text_size(px(11.0))
+                .line_height(px(16.0))
+                .child(text)
+        };
+        let error = p.alias_state_error_primary;
+        let placeholder = if frame.target.is_none() {
+            Some("start")
+        } else if frame.loading && frame.error.is_none() {
+            Some("loading")
+        } else {
+            None
+        };
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .size_full()
+            .min_h_0()
+            .bg(p.alias_bg_base)
+            .text_color(p.alias_label_primary)
+            .child(self.toolbar(window, cx))
+            .when(frame.sandbox_enabled == Some(false), |body| {
+                body.child(
+                    notice(cx.t(NAMESPACE, "sandbox.warning"))
+                        .text_color(p.alias_label_secondary)
+                        .bg(p.alias_state_warn_tertiary),
+                )
+            })
+            .children(failure.map(|text| {
+                notice(text)
+                    .text_color(error)
+                    .bg(gpui::Hsla::from(error).opacity(0.08))
+            }))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .children(placeholder.map(|key| {
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .p(px(24.0))
+                            .text_center()
+                            .text_size(px(13.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(cx.t(NAMESPACE, key))
+                    }))
+                    .child(self.viewport()),
+            )
+            .when(frame.address == BrowserAddressState::Unknown, |body| {
+                body.child(
+                    div()
+                        .flex_none()
+                        .px(px(10.0))
+                        .py(px(4.0))
+                        .border_t(dsh_ui_prelude::components::hairline())
+                        .border_color(p.alias_border_l3)
+                        .text_size(px(11.0))
+                        .line_height(px(16.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(dsh_ui_prelude::components::truncated(
+                            cx.t(NAMESPACE, "address.unknown"),
+                        )),
+                )
+            })
+    }
+}

@@ -178,6 +178,10 @@ The Linux panel test opened a directory and a 40-byte text preview. The settled 
 
 The Start page's **New terminal** card and `Control+backtick` open a terminal tab (`src/app/terminal.rs`); the chevron beside the card title chooses the shell. The pane emulates the screen with the `TerminalEmulator` it shares with the native client and holds two `remote.mux` streams: `terminal/retain` keeps the process for this window and `terminal/attach` carries output down and numbered input up. After a lost connection it attaches again from a full snapshot and never replays earlier input. Closing the tab ends the process. Double-click a tab to rename its terminal.
 
+### Browser
+
+The Start page's **Browser** card and `Option+Command+T` open a Browser tab (`src/app/browser.rs`). Navigation, address validation and history come from `dsh-client-ui-sidebar-browser`; the page is a sandboxed iframe placed over the canvas. Each frame the pane moves the iframe to its viewport and cuts out, with `clip-path`, the mouse-blocking elements and the tooltip GPUI draws in front (`Window::occlusions_above`). Switching tabs or Sessions hides the iframe and keeps its document. The Host's `frame-src http: https:` policy admits the pages, and sites that forbid framing stay blank. Pages are not restored after a browser reload.
+
 ### Known gaps against the oracle
 
 - The approval, question, plan review, todo, goal, plan chip and feedback cards follow the oracle source but have not been compared against live oracle screenshots. `composer-e2e.mjs` only asserts that the `cards` counters stay idle after a plain turn.

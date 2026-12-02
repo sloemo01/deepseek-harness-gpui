@@ -123,6 +123,13 @@ const COMMANDS: &[Command] = &[
         extra: None,
     },
     Command {
+        id: "browser.new",
+        label: "Browser",
+        aliases: &["browser", "new browser tab"],
+        code: "KeyT",
+        extra: Some(Modifier::Alt),
+    },
+    Command {
         id: "pane.split",
         label: "Split pane",
         aliases: &["split", "panel"],
@@ -469,6 +476,7 @@ impl Hero {
             }
             Some("workspace.files") if session().is_some() => self.open_files_command(window, cx),
             Some(TERMINAL_NEW) if session().is_some() => self.open_terminal(None, window, cx),
+            Some("browser.new") if session().is_some() => self.open_browser(window, cx),
             Some("session.fork") if session().is_some() && !self.turn_running() => {
                 self.fork_session(None, window, cx)
             }

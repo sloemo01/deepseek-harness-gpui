@@ -254,6 +254,8 @@ def gen_icons():
         "permission-workspace-write": 16,
         "permission-full-access": 16,
         "permission-auto-review": 16,
+        "sandbox-on": 16,
+        "sandbox-off": 16,
         "link-code": 16,
         "link-image": 16,
         "link-document": 16,

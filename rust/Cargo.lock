@@ -5037,6 +5037,7 @@ dependencies = [
  "dsh-client-ui-settings-subagent",
  "dsh-client-ui-settings-web-search",
  "dsh-client-ui-shortcuts",
+ "dsh-client-ui-sidebar-browser",
  "dsh-client-ui-sidebar-documentpreview",
  "dsh-client-ui-sidebar-terminal",
  "dsh-client-ui-trajectory",

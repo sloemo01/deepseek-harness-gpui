@@ -51,6 +51,7 @@ struct Hover {
 struct Hints {
     hover: Option<Hover>,
     generation: u64,
+    bubble: Option<Bounds<Pixels>>,
 }
 
 thread_local! {
@@ -219,11 +220,17 @@ fn reveal_later(generation: u64, delay_ms: u64, window: &Window, cx: &mut App) {
     .detach();
 }
 
+/// Where this frame's bubble is. Known once prepaint has finished.
+pub fn bubble_bounds() -> Option<Bounds<Pixels>> {
+    HINTS.with_borrow(|hints| hints.bubble)
+}
+
 /// Paints the visible bubble above everything else in the window.
 pub fn overlay(reduced_motion: bool) -> AnyElement {
     gpui::deferred(
         gpui::canvas(
             move |_, window, cx| {
+                HINTS.with_borrow_mut(|hints| hints.bubble = None);
                 let (id, label, keys, side, align_end, anchor) = HINTS.with_borrow_mut(|hints| {
                     let hover = hints.hover.as_mut()?;
                     // The control scrolled or rendered away.
@@ -242,7 +249,9 @@ pub fn overlay(reduced_motion: bool) -> AnyElement {
                 let viewport = window.viewport_size();
                 let mut bubble = bubble(id, label, keys, viewport.width * 0.5, reduced_motion, cx);
                 let size = bubble.layout_as_root(AvailableSpace::min_size(), window, cx);
-                bubble.prepaint_at(place(anchor, size, viewport, side, align_end), window, cx);
+                let origin = place(anchor, size, viewport, side, align_end);
+                HINTS.with_borrow_mut(|hints| hints.bubble = Some(Bounds::new(origin, size)));
+                bubble.prepaint_at(origin, window, cx);
                 Some(bubble)
             },
             |_, bubble, window, cx| {

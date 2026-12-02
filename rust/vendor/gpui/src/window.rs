@@ -3539,6 +3539,25 @@ impl Window {
         hitbox
     }
 
+    /// Bounds of the mouse-blocking hitboxes in front of `hitbox` this frame.
+    ///
+    /// Lets a platform view layered over the window leave room for menus and dialogs that GPUI
+    /// draws above it. This method should only be called as part of the paint phase, when every
+    /// hitbox of the frame exists.
+    pub fn occlusions_above(&self, hitbox: &Hitbox) -> Vec<Bounds<Pixels>> {
+        self.invalidator.debug_assert_paint();
+        let area = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
+        self.next_frame
+            .hitboxes
+            .iter()
+            .rev()
+            .take_while(|other| other.id != hitbox.id)
+            .filter(|other| other.behavior != HitboxBehavior::Normal)
+            .map(|other| other.bounds.intersect(&other.content_mask.bounds))
+            .filter(|bounds| !bounds.intersect(&area).is_empty())
+            .collect()
+    }
+
     /// Set a hitbox which will act as a control area of the platform window.
     ///
     /// This method should only be called as part of the paint phase of element drawing.

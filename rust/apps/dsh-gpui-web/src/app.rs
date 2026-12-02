@@ -34,6 +34,7 @@ mod add_workspace;
 mod approval;
 mod attachments;
 mod automation_page;
+mod browser;
 mod cards;
 mod chat;
 mod clip;
@@ -906,6 +907,7 @@ impl Render for Hero {
                 .with_priority(3),
             )
             .child(dsh_ui_prelude::hint::overlay(motion::reduced()))
+            .child(browser::sweep())
             .into_any_element()
     }
 }

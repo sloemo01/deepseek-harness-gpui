@@ -2,7 +2,7 @@
   "format": 1,
   "iconFontFiles": [],
   "sprite": "oracle builds a runtime DOM sprite; these files are exact serialized symbol documents",
-  "count": 258,
+  "count": 262,
   "entries": [
     {
       "file": "mail-unread-outline-regular.svg",
@@ -2222,6 +2222,42 @@
       "size": 16,
       "aspect": null,
       "sha256": "be07f9b476832aa0e51c4cc05a49577031137e25581369f7d042c5d427f8b3fb",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "sandbox-on-regular.svg",
+      "glyph": "sandbox-on",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "40a5c3c8d4df1b6660c1a7cace1c445327d55395da009e5cdbd2a946093ecb70",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "sandbox-on-medium.svg",
+      "glyph": "sandbox-on",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "5314682b3ba7ad74f792b101b6e51a7e6e7ef33d78e890ee1daff512c57d3bc6",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "sandbox-off-regular.svg",
+      "glyph": "sandbox-off",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "bf35adc430bd4254dd95bb0fa7289e69e377e7ca5af9d95c0b1a3b666358e204",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "sandbox-off-medium.svg",
+      "glyph": "sandbox-off",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "0317824f2537703228f62da51478f454bc2fbea936ac03d67725aa84e46aa3f4",
       "provenance": "exact oracle inline artwork asset"
     },
     {

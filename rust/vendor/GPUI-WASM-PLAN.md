@@ -43,6 +43,7 @@ Re-apply or retire these when re-vendoring.
 | gpui | `Window::prepaint_deferred_draws` draws deferred elements created inside deferred elements in a later round, above the round that created them | a dropdown inside a modal panicked |
 | gpui | `build.rs` maps the wasm32 cfgs to a macro that the generated Metal header leaves undefined | cbindgen ignores `cfg`, so the wasm-only scene fields changed the native instance stride and macOS drew only the first glyph of each batch |
 | gpui | Enforce four 1024×1024 textures per atlas kind, reuse the shaping and coverage buffers | keep the texture and transient glyph memory bounded under varying sizes and atlas churn |
+| gpui | `Window::occlusions_above` lists the mouse-blocking hitboxes in front of a given one | the sidebar Browser clips its iframe around menus and dialogs, which the canvas draws below every DOM element |
 | gpui | Allow hoverable tooltips to supply a position derived from the trigger's layout bounds | anchor edited-file previews to the card; ordinary tooltips remain pointer-relative |
 | gpui | Web inset box shadows reuse the shadow pipeline and clip the inverted shadow to the element's corners and content mask. | The docked pane reveal glow stays inside the pane; native shadow rendering is unchanged. |
 | gpui | `Div::paint_scale` scales the subtree's paint primitives about the div center and retains the enclosing clip. | The dock drop card scales its border, text, and glyph together without changing layout or hitboxes. |
