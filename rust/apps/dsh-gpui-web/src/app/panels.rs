@@ -962,6 +962,7 @@ impl Hero {
         if self.panels.open {
             self.slide_right(false);
         } else {
+            self.sessions.narrow_open = false;
             self.open_right();
         }
         self.panels.publish();

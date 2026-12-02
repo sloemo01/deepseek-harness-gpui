@@ -165,6 +165,9 @@ struct Hero {
     voice: voice::Voice,
     /// Where the reader left each session that was not following its floor.
     reading_positions: std::collections::HashMap<String, gpui::ListOffset>,
+    /// Unsent messages of the conversations that are not open, by session;
+    /// the empty key is the next new conversation's.
+    drafts: std::collections::HashMap<String, (String, Vec<attachments::Attachment>)>,
     turn: Turn,
     sessions: Sessions,
     settings: Settings,
@@ -240,6 +243,8 @@ const HERO_HEADER_HEIGHT: f32 = 40.0;
 const HERO_SEAT_HEIGHT: f32 = 240.0;
 /// Oracle stack plus body gaps between the headline and the chip row.
 const HERO_HEADLINE_TO_CHIPS: f32 = 24.0;
+/// Oracle foot that floats the hero a little above the center.
+const HERO_SEAT_PADDING_BOTTOM: f32 = 32.0;
 /// Oracle body gap between the chip row and the composer card.
 const HERO_CHIPS_TO_CARD: f32 = 8.0;
 /// Oracle scroll body leaves this gutter beside the composer seat.
@@ -308,6 +313,7 @@ impl Hero {
         })
         .detach();
         cx.observe_window_bounds(window, |this, window, cx| {
+            this.sync_viewport(window);
             this.sync_composer(window, cx);
             cx.notify();
         })
@@ -360,7 +366,10 @@ impl Hero {
                 (None, Some(cx.t("settings", "connection.error")))
             }
         };
-        cx.defer_in(window, |this, window, cx| this.refresh_sessions(window, cx));
+        cx.defer_in(window, |this, window, cx| {
+            this.focus_composer(window, cx);
+            this.refresh_sessions(window, cx);
+        });
         if fixture::requested() {
             cx.defer_in(window, |this, window, cx| this.load_fixture(window, cx));
         }
@@ -388,6 +397,7 @@ impl Hero {
             composer,
             voice,
             reading_positions: Default::default(),
+            drafts: Default::default(),
             turn: Turn::new(),
             sessions: Sessions::new(window, cx),
             settings: Settings::new(window, cx),
@@ -888,13 +898,21 @@ impl Render for Hero {
             self.home(window, cx).into_any_element()
         };
         let main = div().relative().flex_1().min_w_0().h_full().child(body);
+        // A narrow window's sidebar covers the main column instead of sharing
+        // the row with it.
+        let (column, drawer) = if self.drawer() {
+            (None, Some(left))
+        } else {
+            (Some(left), None)
+        };
         div()
             .relative()
             .flex()
             .size_full()
-            .child(left)
+            .children(column)
             .child(main)
             .children(right)
+            .children(drawer)
             .children(self.voice_setup_over_page())
             .children(self.rename_dialog(cx))
             .children(self.view_menu(cx))
@@ -1003,21 +1021,21 @@ impl Hero {
                                     .update(cx, |hero, cx| hero.toggle_right(window, cx));
                             })
                             .child(
-                                dsh_ui_prelude::icons::icon("panel-left-outline")
+                                dsh_ui_prelude::icons::icon("panel-right-outline")
                                     .size(15.0)
                                     .color(p.alias_label_secondary),
                             ),
                     ),
                 )
             })
-            .pl(px(conv::HERO_PADDING_X))
-            .pr(px(conv::HERO_PADDING_X + HERO_SCROLL_GUTTER))
+            .pr(px(HERO_SCROLL_GUTTER))
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .items_center()
-                    .h(px(HERO_SEAT_HEIGHT))
+                    .min_h(px(HERO_SEAT_HEIGHT))
+                    .pb(px(HERO_SEAT_PADDING_BOTTOM))
                     .w_full()
                     .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
                     .child(

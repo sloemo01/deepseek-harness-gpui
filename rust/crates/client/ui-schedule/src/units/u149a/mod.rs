@@ -42,19 +42,19 @@ pub use delivery_history::{
     render_delivery_history,
 };
 pub use task_editor::{
-    DEFAULT_WORKSPACE_DIRECTORY, DraftTargetKind, ProjectChoice, ProjectChoices, TaskDraftIssue,
-    TaskEditorDraft, TaskEditorGesture, WorkspaceChoiceInput, apply_clock_pick, apply_date_pick,
-    change_frequency, change_target, draft_target, new_task_draft, project_choices,
-    reapply_task_draft, render_task_editor_fields, render_task_editor_fields_with, EditorInputs, task_draft, task_draft_issue, task_draft_patch,
-    toggle_weekday, workspace_display_title,
+    DEFAULT_WORKSPACE_DIRECTORY, DraftTargetKind, EditorInputs, ProjectChoice, ProjectChoices,
+    TaskDraftIssue, TaskEditorDraft, TaskEditorGesture, WorkspaceChoiceInput, apply_clock_pick,
+    apply_date_pick, change_frequency, change_target, draft_target, new_task_draft,
+    project_choices, reapply_task_draft, render_task_editor_fields, render_task_editor_fields_with,
+    task_draft, task_draft_issue, task_draft_patch, toggle_weekday, workspace_display_title,
 };
 pub use task_menu::catalog_menu;
 
 pub use task_manager::{
     ClearEndedEffect, ClearEndedEvent, ClearEndedState, StatusFilter, TaskManagerDispatch,
-    TaskManagerGesture, TaskSearchIndex, empty_title, ended_count, render_task_manager_list,
-    render_task_manager_list_with_search,
-    show_recommendations, task_name,
+    TaskManagerGesture, TaskSearchIndex, empty_title, ended_count, page_inline_inset,
+    render_task_manager_list, render_task_manager_list_with_search, show_recommendations,
+    task_name,
 };
 pub use wire::{
     RemoteResult, ScheduleCreateRequest, ScheduleDeliveryHistoryMiss,

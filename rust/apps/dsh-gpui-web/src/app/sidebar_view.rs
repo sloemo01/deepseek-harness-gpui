@@ -287,7 +287,7 @@ impl Hero {
     }
 
     pub(super) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.sessions.open {
+        if !self.sidebar_open() {
             self.toggle_sidebar(window, cx);
         }
         if let Some(search) = &self.sessions.search {

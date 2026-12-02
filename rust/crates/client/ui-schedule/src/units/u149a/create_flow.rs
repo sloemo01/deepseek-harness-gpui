@@ -22,8 +22,8 @@ use crate::units::u148a::text::Translate;
 use crate::units::u160b::vector::{VectorShape, paint_vector_shapes};
 
 use super::task_editor::{
-    ProjectChoices, TaskEditorDispatch, TaskEditorDraft, draft_target, render_task_editor_fields_with, EditorInputs,
-    task_draft_issue,
+    EditorInputs, ProjectChoices, TaskEditorDispatch, TaskEditorDraft, draft_target,
+    render_task_editor_fields_with, task_draft_issue,
 };
 use super::wire::ScheduleCreateRequest;
 
@@ -287,11 +287,11 @@ pub fn render_create_method_menu(
                 .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                 .child(match item.method {
                     CreateMethod::Session => {
-                        reference_session_icon(p.alias_label_secondary.into()).into_any_element()
+                        reference_session_icon(p.alias_label_primary.into()).into_any_element()
                     }
                     CreateMethod::Manual => icon(item.icon)
                         .size(14.)
-                        .color(p.alias_label_secondary)
+                        .color(p.alias_label_primary)
                         .into_any_element(),
                 })
                 .child(t.t0(item.label_key))

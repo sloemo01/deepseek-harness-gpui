@@ -3614,6 +3614,7 @@ pub(super) fn header(
     header_width: f32,
     trajectory: bool,
     panel_open: bool,
+    drawer: bool,
     hero: WeakEntity<Hero>,
     cx: &App,
 ) -> impl IntoElement {
@@ -3720,6 +3721,8 @@ pub(super) fn header(
                 .items_center()
                 .h(px(28.0))
                 .gap(px(10.0))
+                // Room for the button that opens the sidebar drawer.
+                .when(drawer, |row| row.pl(px(28.0)))
                 .child(
                     truncated(title)
                         .text_ellipsis()

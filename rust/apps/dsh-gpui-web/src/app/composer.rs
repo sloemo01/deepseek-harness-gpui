@@ -316,6 +316,7 @@ impl Hero {
             return;
         }
         self.close_panel(window, cx);
+        self.close_drawer(window, cx);
         if self.turn.session.as_deref() != id || id.is_none() {
             let previous_follow = self.turn.follow_generation;
             let previous_submission = self.turn.submission_generation;
@@ -328,6 +329,7 @@ impl Hero {
                     None => self.reading_positions.remove(&previous),
                 };
             }
+            self.store_draft();
             self.turn = Turn::new();
             self.turn.follow = super::follow::Follow::restoring(
                 id.and_then(|id| self.reading_positions.get(id).copied()),
@@ -336,6 +338,7 @@ impl Hero {
             self.turn.follow_generation = previous_follow + 1;
             self.turn.submission_generation = previous_submission + 1;
             self.turn.draft_revision = next_draft;
+            self.restore_draft(id);
             if let Some(id) = id {
                 self.turn.session = Some(id.to_owned());
                 self.follow_session(id.to_owned(), window, cx);
@@ -355,8 +358,55 @@ impl Hero {
             crate::diagnostics::set_running_status_label("");
             self.sync_composer(window, cx);
             self.publish_sessions(window, cx);
+            self.focus_composer(window, cx);
+            if self
+                .turn
+                .attachments
+                .iter()
+                .any(|file| matches!(file.state, Upload::Queued))
+            {
+                self.start_uploads(window, cx);
+            }
         }
         cx.notify();
+    }
+
+    /// The oracle editor takes the focus whenever it mounts.
+    pub(super) fn focus_composer(&self, window: &mut Window, cx: &App) {
+        let editor = self.composer.read(cx).editor();
+        window.focus(&gpui::Focusable::focus_handle(editor.read(cx), cx));
+    }
+
+    /// Keep the unsent message of the conversation being left. A conversation
+    /// that has not started shares its message with the next new one.
+    fn store_draft(&mut self) {
+        let key = self
+            .turn
+            .session
+            .clone()
+            .filter(|_| self.turn.has_rows())
+            .unwrap_or_default();
+        let draft = std::mem::take(&mut self.turn.draft);
+        let mut files = std::mem::take(&mut self.turn.attachments);
+        for file in &mut files {
+            // Receipts belong to one session, and progress reports only reach
+            // the open one.
+            if key.is_empty() || matches!(file.state, Upload::Uploading(_)) {
+                file.state = Upload::Queued;
+            }
+        }
+        if draft.is_empty() && files.is_empty() {
+            self.drafts.remove(&key);
+        } else {
+            self.drafts.insert(key, (draft, files));
+        }
+    }
+
+    fn restore_draft(&mut self, id: Option<&str>) {
+        if let Some((draft, files)) = self.drafts.remove(id.unwrap_or_default()) {
+            self.turn.draft = draft;
+            self.turn.attachments = files;
+        }
     }
 
     /// Whether the open session's turn is still running.
@@ -441,11 +491,7 @@ impl Hero {
         let attachment_rows = self.turn.attachments.clone();
         // Card inner row: the card shrinks inside the column's side insets.
         let column = column_width(window);
-        let card = cm::card_max_width(column).min(
-            column
-                - 2.0
-                    * (cm::SIDE_CLEARANCE + dsh_ui_prelude::metrics::conversation::HERO_PADDING_X),
-        );
+        let card = cm::card_max_width(column).min(column - 2.0 * cm::SIDE_CLEARANCE);
         let compact = card - 16.0 <= chat::PERMISSION_LABEL_MIN_ROW;
         let compact_usage = self.turn.prefs.compact_usage;
         let hero_defaults = self.turn.session.is_none();
@@ -1497,6 +1543,7 @@ impl Hero {
                 } else {
                     self.header_menu == Some(super::header_menus::HeaderMenu::Panel)
                 },
+                self.drawer(),
                 hero.clone(),
                 cx,
             ))

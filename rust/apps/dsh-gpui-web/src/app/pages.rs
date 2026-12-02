@@ -167,6 +167,7 @@ impl Hero {
         self.pages.account_menu = false;
         self.header_menu = None;
         self.session_panel_overlay_motion = None;
+        self.close_drawer(window, cx);
         self.pages.active = Some(panel);
         ACTIVE_PANEL.set(Some(panel));
         match panel {
@@ -233,6 +234,7 @@ impl Hero {
                 }
             }
             ACTIVE_PANEL.set(None);
+            self.focus_composer(window, cx);
             self.publish_sessions(window, cx);
         }
     }
@@ -261,6 +263,7 @@ impl Hero {
         Some(
             div()
                 .size_full()
+                .when(self.drawer(), |page| page.pt(px(48.0)))
                 .bg(p.alias_bg_base)
                 .font_family(cx.theme().typography.text_family.clone())
                 .text_color(p.alias_label_primary)
@@ -441,20 +444,17 @@ impl Hero {
     ) {
         self.pages.nav_menu = false;
         self.header_menu = None;
-        let existing = self.turn.draft.clone();
         self.close_panel(window, cx);
         if self.turn.session.is_some() || self.turn.has_rows() {
             self.open_session(None, window, cx);
         }
-        self.turn.draft = if existing.is_empty() || prompt.is_empty() {
-            if prompt.is_empty() {
-                existing
-            } else {
-                prompt.to_owned()
+        if !prompt.is_empty() {
+            if !self.turn.draft.is_empty() {
+                self.turn.draft.push('\n');
             }
-        } else {
-            format!("{existing}\n{prompt}")
-        };
+            self.turn.draft.push_str(prompt);
+            self.turn.draft_revision += 1;
+        }
         if let Some(preset) = preset
             && self
                 .presets

@@ -657,23 +657,8 @@ pub fn render_schedule_recommendations(
     t: &dyn Translate,
     cx: &App,
 ) -> AnyElement {
-    render_schedule_recommendations_for_width(on_use, t, f32::INFINITY, cx)
-}
-
-/// Width-aware form of the recommendation grid. The stylesheet's container query
-/// drops to one column at or below 600px.
-pub fn render_schedule_recommendations_for_width(
-    on_use: TextCallback,
-    t: &dyn Translate,
-    width: f32,
-    cx: &App,
-) -> AnyElement {
     let p = cx.theme().palette;
-    let mut grid = div()
-        .grid()
-        .grid_cols(if width <= 600.0 { 1 } else { 2 })
-        .gap_x(px(16.0))
-        .gap_y(px(4.0));
+    let mut grid = div().flex().flex_wrap().gap_x(px(16.0)).gap_y(px(4.0));
     for kind in RecommendationGlyphKind::ALL {
         let id = kind.id();
         let title = t.t0(&format!("recommend.{id}.title"));
@@ -687,7 +672,11 @@ pub fn render_schedule_recommendations_for_width(
                     "schedule-recommendation-{id}"
                 )))
                 .group("schedule-recommendation")
-                .w_full()
+                // Two columns that become one in a list narrower than 600px.
+                .flex_grow()
+                .flex_shrink()
+                .flex_basis(dsh_ui_prelude::gpui::relative(0.4))
+                .min_w(px(292.0))
                 .flex()
                 .items_start()
                 .gap(px(14.0))

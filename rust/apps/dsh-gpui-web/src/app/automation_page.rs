@@ -19,10 +19,10 @@ use dsh_client_ui_schedule::units::u149a::{
     ProjectChoices, RemoteResult, ScheduleDeliveryHistoryMiss, StatusFilter, TaskEditorDraft,
     TaskEditorGesture, TaskManagerGesture, WorkspaceChoiceInput, apply_clock_pick, apply_date_pick,
     change_frequency, change_target, create_request_from_draft, create_submission_ready,
-    ended_count, manual_create_dirty, new_task_draft, project_choices, render_create_method_menu,
-    render_delivery_history, render_manual_create_panel, render_task_editor_fields_with,
-    render_task_manager_list_with_search, task_draft, task_draft_issue, task_draft_patch,
-    task_name, toggle_weekday,
+    ended_count, manual_create_dirty, new_task_draft, page_inline_inset, project_choices,
+    render_create_method_menu, render_delivery_history, render_manual_create_panel,
+    render_task_editor_fields_with, render_task_manager_list_with_search, task_draft,
+    task_draft_issue, task_draft_patch, task_name, toggle_weekday,
 };
 use dsh_ui_prelude::{
     ActiveTheme,
@@ -32,9 +32,9 @@ use dsh_ui_prelude::{
     metrics::radius,
 };
 use gpui::{
-    AnyElement, App, Context, Entity, EventEmitter, FontWeight, IntoElement, MouseButton,
-    ParentElement, Render, SharedString, Styled, Subscription, Window, div, prelude::*, px,
-    relative,
+    AnyElement, App, Context, Entity, EventEmitter, Focusable as _, FontWeight, IntoElement,
+    MouseButton, ParentElement, Render, SharedString, Styled, Subscription, Window, div,
+    prelude::*, px, relative,
 };
 use serde_json::{Value, json};
 
@@ -77,6 +77,8 @@ struct Detail {
     retention_open: bool,
 }
 
+/// Oracle `.pageScroll` keeps its 9px scrollbar rail whether or not it scrolls.
+const SCROLL_GUTTER: f32 = 9.0;
 const CREATE_MENU: &str = "automation-create";
 const CLEAR_MENU: &str = "automation-clear";
 const DETAIL_MENU: &str = "automation-detail";
@@ -1307,6 +1309,7 @@ impl Render for AutomationPage {
         let selected = self.detail.as_ref().map(|detail| detail.id.clone());
         let locale = t.t_key("time.locale", None);
         let zone = system_zone();
+        let inset = page_inline_inset(f32::from(window.viewport_size().width));
         let list = render_task_manager_list_with_search(
             &self.records,
             self.filter,
@@ -1317,7 +1320,14 @@ impl Render for AutomationPage {
             js_sys::Date::now() as i64,
             &locale,
             &zone,
-            Some(self.search_input.clone().into_any_element()),
+            Some((
+                self.search_input.clone().into_any_element(),
+                self.search_input
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_focused(window),
+            )),
+            inset,
             &dispatch,
             &t,
             cx,
@@ -1330,6 +1340,7 @@ impl Render for AutomationPage {
             .flex_1()
             .min_w_0()
             .h_full()
+            .pr(px(SCROLL_GUTTER))
             .overflow_y_scroll()
             .child(list)
             .when(failed, |pane| {
@@ -1367,70 +1378,78 @@ impl Render for AutomationPage {
                         }
                     });
                 });
-            let width = f32::from(window.viewport_size().width);
-            let _ = width;
-            div().absolute().top(px(64.0)).right(px(48.0)).child(
-                gpui::deferred(
-                    gpui::anchored()
-                        .anchor(gpui::Corner::TopRight)
-                        .snap_to_window_with_margin(px(8.0))
-                        .child(
-                            render_create_method_menu(&menu_dispatch, &t, cx)
-                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .on_mouse_down_out(cx.listener(
-                                    |page, event: &gpui::MouseDownEvent, _, cx| {
-                                        super::press::dismissed(CREATE_MENU, event.position);
-                                        page.create_menu = false;
-                                        cx.notify();
-                                    },
-                                )),
-                        ),
-                )
-                .with_priority(3),
-            )
-        });
-        let clear_menu = (self.clear_menu && self.filter != StatusFilter::Active).then(|| {
-            div().absolute().top(px(170.0)).right(px(48.0)).child(
-                gpui::deferred(
-                    gpui::anchored()
-                        .anchor(gpui::Corner::TopRight)
-                        .snap_to_window_with_margin(px(8.0))
-                        .child(
-                            menu_surface(cx)
-                                .on_mouse_down_out(cx.listener(
-                                    |page, event: &gpui::MouseDownEvent, _, cx| {
-                                        super::press::dismissed(CLEAR_MENU, event.position);
-                                        page.clear_menu = false;
-                                        cx.notify();
-                                    },
-                                ))
-                                .child(
-                                    menu_item(
-                                        "clear-inactive",
-                                        t.t_key(
-                                            if self.clearing {
-                                                "clear.pending"
-                                            } else {
-                                                "clear.action"
-                                            },
-                                            None,
-                                        ),
-                                        !self.clearing,
-                                        cx,
-                                    )
-                                    .text_color(p.alias_state_error_primary)
-                                    .on_click(cx.listener(
-                                        |page, _, _, cx| {
-                                            page.clear_menu = false;
-                                            page.clear_confirm = true;
+            div()
+                .absolute()
+                .top(px(64.0))
+                .right(px(inset + SCROLL_GUTTER))
+                .child(
+                    gpui::deferred(
+                        gpui::anchored()
+                            .anchor(gpui::Corner::TopRight)
+                            .snap_to_window_with_margin(px(8.0))
+                            .child(
+                                render_create_method_menu(&menu_dispatch, &t, cx)
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation()
+                                    })
+                                    .on_mouse_down_out(cx.listener(
+                                        |page, event: &gpui::MouseDownEvent, _, cx| {
+                                            super::press::dismissed(CREATE_MENU, event.position);
+                                            page.create_menu = false;
                                             cx.notify();
                                         },
                                     )),
-                                ),
-                        ),
+                            ),
+                    )
+                    .with_priority(3),
                 )
-                .with_priority(3),
-            )
+        });
+        let clear_menu = (self.clear_menu && self.filter != StatusFilter::Active).then(|| {
+            div()
+                .absolute()
+                .top(px(170.0))
+                .right(px(inset + SCROLL_GUTTER))
+                .child(
+                    gpui::deferred(
+                        gpui::anchored()
+                            .anchor(gpui::Corner::TopRight)
+                            .snap_to_window_with_margin(px(8.0))
+                            .child(
+                                menu_surface(cx)
+                                    .on_mouse_down_out(cx.listener(
+                                        |page, event: &gpui::MouseDownEvent, _, cx| {
+                                            super::press::dismissed(CLEAR_MENU, event.position);
+                                            page.clear_menu = false;
+                                            cx.notify();
+                                        },
+                                    ))
+                                    .child(
+                                        menu_item(
+                                            "clear-inactive",
+                                            t.t_key(
+                                                if self.clearing {
+                                                    "clear.pending"
+                                                } else {
+                                                    "clear.action"
+                                                },
+                                                None,
+                                            ),
+                                            !self.clearing,
+                                            cx,
+                                        )
+                                        .text_color(p.alias_state_error_primary)
+                                        .on_click(
+                                            cx.listener(|page, _, _, cx| {
+                                                page.clear_menu = false;
+                                                page.clear_confirm = true;
+                                                cx.notify();
+                                            }),
+                                        ),
+                                    ),
+                            ),
+                    )
+                    .with_priority(3),
+                )
         });
         self.sync_fields(cx);
         let popover = self.render_popover(cx);

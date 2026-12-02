@@ -25,6 +25,11 @@ pub(super) const RAIL_WIDTH: f32 = sb::RAIL_BUTTON + 2.0 * sb::RAIL_PADDING_X;
 const NAV_MARGIN_TOP: f32 = 18.0;
 /// Oracle gap between the last navigation row and the Workspaces header.
 const WORKSPACES_MARGIN_TOP: f32 = 10.0;
+/// Oracle `SIDEBAR_AUTO_COLLAPSE`: narrower windows start with the rail.
+const AUTO_COLLAPSE_BELOW: f32 = 1024.0;
+/// Oracle `SIDEBAR_DRAWER_BREAKPOINT`: narrower windows have no rail, and the
+/// expanded sidebar covers the main column.
+const DRAWER_BELOW: f32 = 768.0;
 const RAIL_SETTLE_MS: f32 = 150.0;
 const RAIL_ENTER_OFFSET: f32 = 49.0;
 
@@ -47,7 +52,7 @@ impl SidebarSlide {
 impl Hero {
     /// Current sidebar width that the main column must leave free.
     pub(super) fn sidebar_width(&self) -> f32 {
-        self.sidebar_width_at(js_sys::Date::now())
+        self.sidebar_column(js_sys::Date::now())
     }
 
     fn sidebar_width_at(&self, now: f64) -> f32 {
@@ -58,20 +63,71 @@ impl Hero {
     }
 
     fn sidebar_target_width(&self) -> f32 {
-        if self.sessions.open {
+        if self.sidebar_open() {
             SIDEBAR_WIDTH
+        } else if self.drawer() {
+            0.0
         } else {
             RAIL_WIDTH
+        }
+    }
+
+    /// Whether the sidebar shows its full content.
+    pub(super) fn sidebar_open(&self) -> bool {
+        if self.sessions.viewport < AUTO_COLLAPSE_BELOW {
+            self.sessions.narrow_open
+        } else {
+            self.sessions.open
+        }
+    }
+
+    /// Whether the window is too narrow for the sidebar to have a column.
+    pub(super) fn drawer(&self) -> bool {
+        self.sessions.viewport < DRAWER_BELOW
+    }
+
+    /// Follow the window width; crossing a breakpoint drops the manual choice
+    /// made below it.
+    pub(super) fn sync_viewport(&mut self, window: &Window) {
+        let width = f32::from(window.viewport_size().width);
+        let before = std::mem::replace(&mut self.sessions.viewport, width);
+        if [AUTO_COLLAPSE_BELOW, DRAWER_BELOW]
+            .iter()
+            .any(|edge| (before < *edge) != (width < *edge))
+        {
+            self.sessions.narrow_open = false;
+            self.sidebar_slide = None;
+        }
+        super::set_sidebar_width(self.sidebar_column(js_sys::Date::now()));
+    }
+
+    /// Width the sidebar takes from the main column.
+    fn sidebar_column(&self, now: f64) -> f32 {
+        if self.drawer() {
+            0.0
+        } else {
+            self.sidebar_width_at(now)
+        }
+    }
+
+    /// Leave the drawer after its content opened something behind it.
+    pub(super) fn close_drawer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.drawer() && self.sidebar_open() {
+            self.toggle_sidebar(window, cx);
         }
     }
 
     pub(super) fn toggle_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let now = js_sys::Date::now();
         let from = self.sidebar_width_at(now);
-        self.sessions.open = !self.sessions.open;
+        if self.sessions.viewport < AUTO_COLLAPSE_BELOW {
+            self.sessions.narrow_open = !self.sessions.narrow_open;
+        } else {
+            self.sessions.open = !self.sessions.open;
+        }
         self.sidebar_slide =
             (!super::motion::reduced()).then_some(SidebarSlide { started: now, from });
-        if self.sessions.open {
+        if self.sidebar_open() {
             self.refresh_sessions(window, cx);
         }
         super::set_sidebar_width(self.sidebar_width());
@@ -92,6 +148,7 @@ impl Hero {
     }
 
     pub(super) fn left_sidebar(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        self.sync_viewport(window);
         let now = js_sys::Date::now();
         let was_sliding = self.sidebar_slide.is_some();
         if let Some(slide) = &self.sidebar_slide {
@@ -102,12 +159,15 @@ impl Hero {
             }
         }
         let width = self.sidebar_width_at(now);
-        super::set_sidebar_width(width);
+        super::set_sidebar_width(self.sidebar_column(now));
+        if self.drawer() {
+            return self.drawer_sidebar(width, cx);
+        }
         if was_sliding {
             self.sync_composer(window, cx);
         }
         let elapsed = self.sidebar_slide.as_ref().map(|slide| slide.elapsed(now));
-        let (wide, opacity) = if self.sessions.open {
+        let (wide, opacity) = if self.sidebar_open() {
             let opacity = elapsed.map_or(1.0, |ms| {
                 motion::ease_in_out(ms / motion::STANDARD.as_millis() as f32)
             });
@@ -126,7 +186,7 @@ impl Hero {
         };
         crate::diagnostics::set_sidebar_slide(width, wide, opacity);
         let p = cx.theme().palette;
-        let wide_enter = wide && self.sessions.open;
+        let wide_enter = wide && self.sidebar_open();
         let content = if wide {
             self.wide_sidebar(if wide_enter { opacity } else { 1.0 }, cx)
                 .into_any_element()
@@ -154,6 +214,61 @@ impl Hero {
                     .h_full()
                     .opacity(if wide_enter { 1.0 } else { opacity })
                     .child(content),
+            )
+            .into_any_element()
+    }
+
+    /// The sidebar over a masked main column, `shown` pixels of it on screen,
+    /// and the button that opens it.
+    fn drawer_sidebar(&self, shown: f32, cx: &mut Context<Self>) -> AnyElement {
+        let p = cx.theme().palette;
+        crate::diagnostics::set_sidebar_slide(shown, true, 1.0);
+        if shown <= 0.0 {
+            return icon_button("sidebar-opener", "panel-left-outline", 16.0, cx)
+                .absolute()
+                .top(px(11.0))
+                .left(px(12.0))
+                .child(
+                    hint(
+                        "sidebar-opener-hint",
+                        cx.t(ns::SIDEBAR, "toggle.open"),
+                        Side::Bottom,
+                    )
+                    .keys(super::shortcuts_web::keys("sidebar.left.toggle"))
+                    .delay(500),
+                )
+                .on_click(cx.listener(|hero, _, window, cx| hero.toggle_sidebar(window, cx)))
+                .into_any_element();
+        }
+        div()
+            .absolute()
+            .inset_0()
+            .child(
+                div()
+                    .id("sidebar-mask")
+                    .absolute()
+                    .inset_0()
+                    .occlude()
+                    .bg(p.alias_bg_mask_1)
+                    .opacity((shown / SIDEBAR_WIDTH).min(1.0))
+                    .on_click(cx.listener(|hero, _, window, cx| {
+                        if hero.sidebar_open() {
+                            hero.toggle_sidebar(window, cx);
+                        }
+                    })),
+            )
+            .child(
+                div()
+                    .id("left-sidebar")
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(px(shown - SIDEBAR_WIDTH))
+                    .w(px(SIDEBAR_WIDTH))
+                    .occlude()
+                    .bg(p.specific_sidebar_fill)
+                    .font_family(cx.theme().typography.text_family.clone())
+                    .child(self.wide_sidebar(1.0, cx)),
             )
             .into_any_element()
     }
@@ -215,19 +330,15 @@ impl Hero {
                                             .text_size(px(6.0))
                                             .line_height(px(10.0))
                                             .font_weight(FontWeight::MEDIUM)
-                                            .children(
-                                                version
-                                                    .chars()
-                                                    .map(|glyph| {
-                                                        // Text boxes round up to whole pixels; the
-                                                        // code font advances 0.6em.
-                                                        div()
-                                                            .flex_none()
-                                                            .w(px(3.6))
-                                                            .whitespace_nowrap()
-                                                            .child(SharedString::from(glyph.to_string()))
-                                                    }),
-                                            ),
+                                            .children(version.chars().map(|glyph| {
+                                                // Text boxes round up to whole pixels; the
+                                                // code font advances 0.6em.
+                                                div()
+                                                    .flex_none()
+                                                    .w(px(3.6))
+                                                    .whitespace_nowrap()
+                                                    .child(SharedString::from(glyph.to_string()))
+                                            })),
                                     ),
                             ),
                     )
@@ -301,10 +412,7 @@ impl Hero {
                     .justify_center()
                     .size(px(sb::RAIL_BUTTON))
                     .rounded(px(radius::MD))
-                    .border(px(sb::NEW_SESSION_BORDER))
-                    .border_color(p.alias_border_l3)
-                    .bg(p.alias_button_elevated_fill)
-                    .hover(move |s| s.bg(p.alias_button_floating_hover))
+                    .hover(move |s| s.bg(p.alias_interactive_bg_hover))
                     .cursor_pointer()
                     .on_click(
                         cx.listener(|hero, _, window, cx| hero.open_session(None, window, cx)),
@@ -342,6 +450,7 @@ impl Hero {
                             .child(
                                 icon_button("add-workspace", "project-add-outline", 18.0, cx)
                                     .size(px(sb::RAIL_BUTTON))
+                                    .text_color(p.alias_label_primary)
                                     .rounded(px(radius::MD))
                                     .relative()
                                     .child(
@@ -359,6 +468,7 @@ impl Hero {
                             .child(
                                 icon_button("search-sessions", "search-outline", 18.0, cx)
                                     .size(px(sb::RAIL_BUTTON))
+                                    .text_color(p.alias_label_primary)
                                     .rounded(px(radius::MD))
                                     .relative()
                                     .child(

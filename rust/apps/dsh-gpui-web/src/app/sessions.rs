@@ -80,8 +80,12 @@ struct SessionList {
 }
 
 pub(super) struct Sessions {
-    /// Whether the left sidebar is expanded; collapsed shows the rail.
+    /// Whether the left sidebar is expanded in a wide window.
     pub(super) open: bool,
+    /// Whether the user expanded the sidebar in a window too narrow for it.
+    pub(super) narrow_open: bool,
+    /// Window width the sidebar was last laid out for.
+    pub(super) viewport: f32,
     loading: bool,
     pub(super) baseline_ready: bool,
     pub(super) failed: bool,
@@ -212,6 +216,8 @@ impl Sessions {
         .detach();
         Self {
             open: true,
+            narrow_open: false,
+            viewport: f32::from(window.viewport_size().width),
             loading: false,
             baseline_ready: false,
             failed: false,

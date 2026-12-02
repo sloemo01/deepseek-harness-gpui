@@ -266,7 +266,7 @@ fn filter_tab(
             click(TaskManagerGesture::Status(filter), window, cx)
         });
     if active {
-        tab = tab.bg(p.alias_border_l2);
+        tab = tab.bg(p.alias_interactive_bg_hover);
     } else {
         tab = tab.hover(move |style| style.bg(p.alias_interactive_bg_hover));
     }
@@ -301,14 +301,26 @@ pub fn render_task_manager_list(
         locale,
         system_zone,
         None,
+        page_inline_inset(f32::INFINITY),
         dispatch,
         t,
         cx,
     )
 }
 
+/// Oracle `.pageContent` side inset for a window width.
+pub fn page_inline_inset(viewport: f32) -> f32 {
+    if viewport < 768. {
+        20.
+    } else {
+        (viewport * 0.04).clamp(24., 48.)
+    }
+}
+
 /// [`render_task_manager_list`] with an integration-owned text control in the
-/// search field; `None` draws the static placeholder or query text.
+/// search field and whether it has the focus, where `None` draws the static
+/// placeholder or query text, and
+/// the side inset from [`page_inline_inset`].
 #[allow(clippy::too_many_arguments)]
 pub fn render_task_manager_list_with_search(
     records: &[ScheduleCatalogEntry],
@@ -320,7 +332,8 @@ pub fn render_task_manager_list_with_search(
     now_ms: i64,
     locale: &str,
     system_zone: &str,
-    search_input: Option<dsh_ui_prelude::gpui::AnyElement>,
+    search_input: Option<(dsh_ui_prelude::gpui::AnyElement, bool)>,
+    inset: f32,
     dispatch: &TaskManagerDispatch,
     t: &dyn Translate,
     cx: &App,
@@ -336,9 +349,9 @@ pub fn render_task_manager_list_with_search(
         .flex()
         .flex_col()
         .w_full()
-        .max_w(px(1056.))
+        .max_w(px(960. + 2. * inset))
         .mx_auto()
-        .px(px(48.))
+        .px(px(inset))
         .pb(px(48.))
         .child(
             dsh_ui_prelude::div()
@@ -461,15 +474,32 @@ pub fn render_task_manager_list_with_search(
                 .gap(px(6.))
                 .rounded(px(radius::MD))
                 .border(dsh_ui_prelude::components::hairline())
-                .border_color(p.alias_border_l3)
+                .map(|field| {
+                    if search_input.as_ref().is_some_and(|(_, focused)| *focused) {
+                        field.border_color(p.alias_state_business_primary)
+                    } else {
+                        field
+                            .border_color(p.alias_border_l3)
+                            .hover(move |style| style.border_color(p.alias_border_l2))
+                    }
+                })
                 .child(
-                    icon("search-outline")
-                        .size(14.)
-                        .color(p.alias_label_tertiary),
+                    dsh_ui_prelude::div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(16.))
+                        .child(
+                            icon("search-outline")
+                                .size(14.)
+                                .color(p.alias_label_tertiary),
+                        ),
                 )
                 .child(match search_input {
-                    Some(input) => dsh_ui_prelude::div()
+                    Some((input, _)) => dsh_ui_prelude::div()
                         .flex_1()
+                        .pl(px(2.))
                         .min_w_0()
                         .text_size(px(14.))
                         .line_height(px(22.))
