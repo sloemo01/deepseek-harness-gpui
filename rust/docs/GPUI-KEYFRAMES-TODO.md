@@ -972,7 +972,9 @@ Keyframes:
 }
 ```
 
-## [ ] `search-skeleton` — `packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:456`
+## [x] `search-skeleton` — `packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:456`
+
+Pending content search shows two skeleton rows without local matches and one beneath local matches. The 2000 ms loop begins without delay, dims to 0.6 at 40%, and recovers to 1 at 80%; reduced motion keeps the rows static. Paired two-row captures in the selected Parity workspace: `phase8-fresh-9fBo2l/{light,dark}/search-skeleton-{a,b,cleared}-paired.png`; reduced motion: `phase8-fresh-YQH6FR/dark/search-skeleton-{a,b,cleared}-paired.png`. The one-row count has a Rust unit test but was not captured.
 
 Used by:
 ```css

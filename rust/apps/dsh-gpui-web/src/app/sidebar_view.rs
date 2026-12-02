@@ -4,11 +4,14 @@
 //! `dsh.workspace.view.v5`. Search swaps the Workspaces header for a field
 //! and lists `session/search` matches until the field is cleared or closed.
 
+use dsh_client_ui_core::states::{normalized_workspace_search_query, search_skeleton_rows};
+use dsh_client_ui_core::workspace::text_search::{SearchKeys, TextSearchIndex};
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+use dsh_ui_prelude::metrics::{motion::cubic_bezier, radius, sidebar, states as metrics};
 use dsh_ui_prelude::{ActiveTheme, Localize, icon, locale::ns};
 use gpui::{
-    AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton, SharedString, Subscription,
-    Window, div, prelude::*, px,
+    Animation, AnimationExt, AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton,
+    SharedString, Subscription, Window, div, prelude::*, px,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -18,6 +21,7 @@ use crate::transport;
 
 const VIEW_STORAGE_KEY: &str = "dsh.workspace.view.v5";
 const MAX_RESULTS: usize = 50;
+const SEARCH_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(250);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -101,6 +105,7 @@ pub(super) struct SessionSearch {
     input: Entity<ComposerInput>,
     query: String,
     generation: u64,
+    pending: bool,
     hits: Vec<SearchHit>,
     _changes: Subscription,
 }
@@ -291,7 +296,7 @@ impl Hero {
         let input = cx.new(|cx| ComposerInput::new(Draft::new(""), "", cx));
         let changes = cx.subscribe_in(&input, window, |hero, input, event, window, cx| {
             if let ComposerInputEvent::DraftChanged = event {
-                let query = input.read(cx).draft().text().trim().to_owned();
+                let query = normalized_workspace_search_query(input.read(cx).draft().text());
                 hero.run_search(query, window, cx);
             }
         });
@@ -300,6 +305,7 @@ impl Hero {
             input,
             query: String::new(),
             generation: 0,
+            pending: false,
             hits: Vec::new(),
             _changes: changes,
         });
@@ -321,12 +327,25 @@ impl Hero {
         search.query.clone_from(&query);
         search.generation += 1;
         let generation = search.generation;
+        let input_id = search.input.entity_id();
+        search.hits.clear();
+        search.pending = !query.is_empty();
+        cx.notify();
         if query.is_empty() {
-            search.hits.clear();
-            cx.notify();
             return;
         }
         cx.spawn_in(window, async move |owner, cx| {
+            cx.background_executor().timer(SEARCH_DEBOUNCE).await;
+            if !owner
+                .update(cx, |hero, _| {
+                    hero.sessions.search.as_ref().is_some_and(|search| {
+                        search.input.entity_id() == input_id && search.generation == generation
+                    })
+                })
+                .unwrap_or(false)
+            {
+                return;
+            }
             let result = transport::unary::<SearchPage>(
                 "session/search",
                 json!({ "request": { "query": query } }),
@@ -336,9 +355,10 @@ impl Hero {
                 let Some(search) = hero.sessions.search.as_mut() else {
                     return;
                 };
-                if search.generation != generation {
+                if search.input.entity_id() != input_id || search.generation != generation {
                     return;
                 }
+                search.pending = false;
                 match result {
                     Ok(page) => {
                         search.hits = page.items.into_iter().take(MAX_RESULTS).collect();
@@ -420,6 +440,48 @@ impl Hero {
         }
         let p = cx.theme().palette;
         let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
+        let workspace_label = |cwd: &str| {
+            self.workspaces
+                .iter()
+                .find(|workspace| workspace.path == cwd)
+                .map(|workspace| workspace.display_title(&localized_default))
+                .unwrap_or_else(|| cwd.to_owned())
+        };
+        let visible = |id: &str| {
+            let archived = self.sessions.archived.contains(id);
+            match self.sessions.view.archived_filter {
+                ArchiveFilter::Hide => !archived,
+                ArchiveFilter::All => true,
+                ArchiveFilter::Only => archived,
+            }
+        };
+        let mut sessions: Vec<_> = self
+            .sessions
+            .items
+            .iter()
+            .filter(|row| !row.blank && visible(&row.session_id))
+            .collect();
+        sessions.sort_by_key(|row| std::cmp::Reverse(row.updated_at));
+        let index = TextSearchIndex::new(sessions, |row| SearchKeys {
+            fuzzy: vec![
+                row.title()
+                    .map(ToString::to_string)
+                    .unwrap_or_else(|| cx.t(ns::WORKSPACE, "session.untitled").to_string()),
+                row.cwd.as_deref().map(workspace_label).unwrap_or_default(),
+            ],
+            substring: vec![row.session_id.to_string()],
+        });
+        let mut ids: Vec<_> = index
+            .search(&search.query)
+            .into_iter()
+            .map(|row| row.session_id.clone())
+            .collect();
+        for hit in &search.hits {
+            if visible(&hit.session_id) && !ids.contains(&hit.session_id) {
+                ids.push(hit.session_id.clone());
+            }
+        }
+        ids.truncate(MAX_RESULTS);
         let mut column = div()
             .id("session-search-results")
             .flex()
@@ -430,7 +492,7 @@ impl Hero {
             .px(px(8.0))
             .pt(px(4.0))
             .gap(px(2.0));
-        if search.hits.is_empty() {
+        if ids.is_empty() && !search.pending {
             return Some(
                 column
                     .child(
@@ -444,17 +506,13 @@ impl Hero {
                     .into_any_element(),
             );
         }
-        for (index, hit) in search.hits.iter().enumerate() {
-            let id = hit.session_id.clone();
+        let count = search_skeleton_rows(search.pending, ids.len());
+        for (index, id) in ids.into_iter().enumerate() {
             let title = self.sessions.title_of(&id).unwrap_or_else(|| id.clone());
-            let workspace: Option<SharedString> = self.sessions.cwd_of(&id).map(|cwd| {
-                self.workspaces
-                    .iter()
-                    .find(|workspace| workspace.path == cwd)
-                    .map(|workspace| workspace.display_title(&localized_default))
-                    .unwrap_or(cwd)
-                    .into()
-            });
+            let workspace: Option<SharedString> = self
+                .sessions
+                .cwd_of(&id)
+                .map(|cwd| workspace_label(&cwd).into());
             let unread = self
                 .sessions
                 .reads
@@ -481,9 +539,15 @@ impl Hero {
                     }))
                     .when(index == 0, |row| {
                         row.relative().child(
-                            gpui::canvas(|_, _, _| (), move |bounds, (), _, _| {
-                                crate::diagnostics::search_hit_bounds(Some((id.to_string(), bounds)));
-                            })
+                            gpui::canvas(
+                                |_, _, _| (),
+                                move |bounds, (), _, _| {
+                                    crate::diagnostics::search_hit_bounds(Some((
+                                        id.to_string(),
+                                        bounds,
+                                    )));
+                                },
+                            )
                             .absolute()
                             .inset_0(),
                         )
@@ -516,6 +580,75 @@ impl Hero {
                             .child(dsh_ui_prelude::components::truncated(workspace))
                     })),
             );
+        }
+        if count > 0 {
+            let rows = div().flex().flex_col().children((0..count).map(|_| {
+                let bar = |width, height| {
+                    div()
+                        .w(gpui::relative(width))
+                        .h(px(height))
+                        .rounded(px(radius::XS))
+                        .bg(p.alias_bg_skeleton)
+                };
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(sidebar::LABEL_GAP))
+                    .min_h(px(metrics::SEARCH_SKELETON_ROW_MIN_HEIGHT))
+                    .px(px(sidebar::ROW_PADDING - sidebar::INLINE_PADDING))
+                    .pt(px(metrics::SEARCH_SKELETON_ROW_PADDING_TOP))
+                    .pb(px(metrics::SEARCH_SKELETON_ROW_PADDING_BOTTOM))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(metrics::SEARCH_SKELETON_DOT))
+                            .rounded_full()
+                            .bg(p.alias_bg_skeleton),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(metrics::SEARCH_SKELETON_BARS_GAP))
+                            .child(bar(
+                                metrics::SEARCH_SKELETON_TITLE_WIDTH,
+                                metrics::SEARCH_SKELETON_TITLE_HEIGHT,
+                            ))
+                            .child(bar(
+                                metrics::SEARCH_SKELETON_SNIPPET_WIDTH,
+                                metrics::SEARCH_SKELETON_SNIPPET_HEIGHT,
+                            )),
+                    )
+            }));
+            column = if super::motion::reduced() {
+                column.child(rows)
+            } else {
+                column.child(rows.with_animation(
+                    "workspace-search-skeleton",
+                    Animation::new(metrics::SKELETON_PULSE).repeat(),
+                    |rows, phase| {
+                        let low_at = metrics::SKELETON_LOW_AT;
+                        let recovery = metrics::SKELETON_RECOVERY_AT;
+                        let amount = 1.0 - metrics::SKELETON_OPACITY_LOW;
+                        let opacity = if phase < low_at {
+                            1.0 - amount
+                                * cubic_bezier(metrics::SKELETON_PULSE_EASE, phase / low_at)
+                        } else if phase < recovery {
+                            metrics::SKELETON_OPACITY_LOW
+                                + amount
+                                    * cubic_bezier(
+                                        metrics::SKELETON_PULSE_EASE,
+                                        (phase - low_at) / (recovery - low_at),
+                                    )
+                        } else {
+                            1.0
+                        };
+                        rows.opacity(opacity)
+                    },
+                ))
+            };
         }
         Some(column.into_any_element())
     }

@@ -1545,6 +1545,39 @@ smoke: try {
     await page.keyboard.press("Escape");
     console.log(`Workspace search list enters (${reducedMotion ? "reduced motion" : "animated"})`);
   }
+  if (args["search-skeleton"] === "true") {
+    await page.keyboard.press(`${primary}+Alt+k`);
+    const clip = { x: 16, y: 275, width: 245, height: 78 };
+    const before = await page.screenshot({ clip });
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    const pattern = "**/api/session/search";
+    const handler = async route => {
+      await held;
+      await route.continue();
+    };
+    await page.route(pattern, handler, { times: 1 });
+    try {
+      const request = page.waitForRequest(pattern);
+      await page.keyboard.insertText("zzqvkinexistent");
+      await request;
+      const pending = await page.screenshot({ clip });
+      assert.ok(!pending.equals(before), "pending search must paint skeleton rows");
+      await page.waitForTimeout(500);
+      const later = await page.screenshot({ clip });
+      assert.equal(later.equals(pending), reducedMotion, "only reduced motion holds the skeleton static");
+      const response = page.waitForResponse(pattern);
+      release();
+      assert.ok((await (await response).json()).result.ok);
+      await settle();
+      assert.ok(!(await page.screenshot({ clip })).equals(later), "settled search must remove skeleton rows");
+      console.log(`Workspace search skeleton paints and clears (${reducedMotion ? "reduced motion" : "animated"})`);
+    } finally {
+      release();
+      await page.unroute(pattern, handler);
+    }
+    await page.keyboard.press("Escape");
+  }
   if (args["sidebar-motion"] === "true") {
     const start = Date.now();
     await page.clock.install({ time: start });
