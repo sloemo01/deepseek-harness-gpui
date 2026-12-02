@@ -46,7 +46,10 @@ pub async fn handle(State(state): State<Arc<WebHostState>>, request: Request) ->
     else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let Some(manager) = state.backend().and_then(|backend| backend.plugin_manager()) else {
+    let Some(manager) = state
+        .backend()
+        .and_then(|backend| backend.plugin_detail_manager())
+    else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let read = tracing::debug_span!("image_read");

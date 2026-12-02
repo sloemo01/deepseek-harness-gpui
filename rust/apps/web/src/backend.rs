@@ -76,6 +76,7 @@ use dsh_api_workspace_controller::units::u005a::{
     default_workspace_directory,
 };
 use dsh_api_workspace_files::units::u008b::WorkspaceFileScope;
+use dsh_boot_app_boot::units::u093a::subagent_service::NativeSubagentService;
 use dsh_boot_plugin_manager::units::u094b::manager::{
     OfficialCatalogFacade, PluginManager, PluginManagerConfig, PluginManagerRemoteNamespace,
     RustOfficialCatalog,
@@ -1168,6 +1169,7 @@ pub(crate) struct SettingsBackend {
     file: Arc<PathBuf>,
     pub(crate) state: Arc<SyncMutex<Value>>,
     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    subagents: Arc<SyncMutex<Option<Arc<NativeSubagentService>>>>,
     io: Arc<AsyncMutex<()>>,
     _watch: Arc<SettingsFileWatch>,
 }
@@ -1195,6 +1197,83 @@ fn settings_defaults() -> Value {
         "web-search-deepseek": {},
         (SHORTCUTS_SETTINGS_NAMESPACE): null,
     })
+}
+
+/// Configuration of the plugin row a settings namespace edits, before any saved
+/// value: the plugin's own schema defaults and the base bundle's row config.
+fn plugin_row_defaults(ns: &str) -> Option<Value> {
+    Some(match ns {
+        "agent-loop" => json!({"maxParallelToolCalls": 10}),
+        "bash-sandbox" => json!({
+            "timeoutMs": 60_000, "maxTimeoutMs": 600_000, "maxOutputBytes": 64_000,
+            "maxSpillBytes": 67_108_864, "graceMs": 3_000
+        }),
+        "subagent" => json!({"maxDepth": 1, "maxActiveSubagents": 8}),
+        "subagent-model-selection-settings" => json!({"enabled": false, "allowedModels": []}),
+        "web" => json!({"fetchProvider": "http"}),
+        "web-deepseek-api" => json!({
+            "count": 10, "searchRequestsPerSecond": 5, "sendOriginalQuestion": true,
+            "searchBilling": "auto", "fetchBilling": "auto"
+        }),
+        "web-search-deepseek" => json!({
+            "apiKeyEnv": "DEEPSEEK_API_KEY", "model": "deepseek-v4-flash",
+            "apiVersion": "2023-06-01", "maxTokens": 4096, "maxUses": 5
+        }),
+        _ => return None,
+    })
+}
+
+/// A namespace's effective value and the base it overrides. Namespaces that
+/// edit no plugin row have no separate base.
+fn settings_layers(ns: &str, stored: &Value) -> (Value, Value) {
+    let Some(base) = plugin_row_defaults(ns) else {
+        return (stored.clone(), stored.clone());
+    };
+    let mut value = base.clone();
+    if stored.is_object() {
+        merge_json(&mut value, stored.clone());
+    }
+    (value, base)
+}
+
+/// Merge saved plugin settings into the profile rows they edit, before the
+/// profile boots. A later save reaches only the subagent limits without a
+/// restart.
+pub async fn apply_saved_plugin_settings(
+    state_root: &Path,
+    entries: &mut [Value],
+) -> Result<(), String> {
+    let Some(bytes) = read_settings_document_bytes(&state_root.join("settings.json")).await? else {
+        return Ok(());
+    };
+    let document: Value = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("invalid settings store: {error}"))?;
+    merge_saved_plugin_settings(&document, entries);
+    Ok(())
+}
+
+fn merge_saved_plugin_settings(document: &Value, entries: &mut [Value]) {
+    for entry in entries {
+        let Some(id) = entry.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        let saved = plugin_row_defaults(id)
+            .and_then(|_| document.get(id)?.get("value"))
+            .filter(|saved| saved.as_object().is_some_and(|saved| !saved.is_empty()))
+            .cloned();
+        let Some(row) = entry.as_object_mut() else {
+            continue;
+        };
+        if let Some(saved) = saved {
+            let config = row.entry("config").or_insert_with(|| json!({}));
+            if config.is_null() {
+                *config = json!({});
+            }
+            merge_json(config, saved);
+        } else if let Some(Value::Array(children)) = row.get_mut("config") {
+            merge_saved_plugin_settings(document, children);
+        }
+    }
 }
 
 fn merge_json(target: &mut Value, patch: Value) {
@@ -1430,6 +1509,7 @@ impl SettingsBackend {
             file,
             state,
             events,
+            subagents: Arc::default(),
             io,
             _watch: watch,
         };
@@ -1437,14 +1517,42 @@ impl SettingsBackend {
         Ok(backend)
     }
 
-    fn namespace_row(ns: &str, value: &Value, revision: u64) -> Value {
+    /// Apply saved subagent limits to the running service, now and on each write.
+    pub(crate) fn bind_subagents(&self, service: Arc<NativeSubagentService>) {
+        *self.subagents.lock().expect("subagent service poisoned") = Some(service);
+        self.apply_subagent_limits();
+    }
+
+    fn apply_subagent_limits(&self) {
+        let service = self.subagents.lock().expect("subagent service poisoned");
+        let Some(service) = service.as_ref() else {
+            return;
+        };
+        let stored = {
+            let rows = self.state.lock().expect("settings state poisoned");
+            rows.pointer("/subagent/value").cloned().unwrap_or_default()
+        };
+        let (value, _) = settings_layers("subagent", &stored);
+        let limit = |key| {
+            value
+                .get(key)
+                .and_then(Value::as_u64)
+                .and_then(|limit| usize::try_from(limit).ok())
+        };
+        if let (Some(depth), Some(active)) = (limit("maxDepth"), limit("maxActiveSubagents")) {
+            service.set_limits(depth, active);
+        }
+    }
+
+    fn namespace_row(ns: &str, stored: &Value, revision: u64) -> Value {
+        let (value, base) = settings_layers(ns, stored);
         json!({
             "ns": ns,
             "autoGenerate": false,
             "schema": {"type": "object"},
             "value": value,
-            "base": value,
-            "user": value,
+            "base": base,
+            "user": stored,
             "revision": revision,
             "applies": "live",
             "secrets": []
@@ -1556,6 +1664,9 @@ impl SettingsBackend {
             return Ok(Self::namespace_row(&namespace, &value, revision));
         }
         self.persist_unlocked().await?;
+        if namespace == "subagent" {
+            self.apply_subagent_limits();
+        }
         publish_settings_changes(&self.events, vec![(namespace.clone(), revision)]);
         Ok(Self::namespace_row(&namespace, &value, revision))
     }
@@ -1785,16 +1896,20 @@ impl settings_controller::SettingsFormsPort for SettingsBackend {
             .as_object()
             .map(|rows| {
                 rows.iter()
-                    .map(|(ns, row)| settings_controller::SettingsDescriptor {
-                        ns: ns.clone(),
-                        auto_generate: false,
-                        schema: json!({"type": "object"}),
-                        value: row.get("value").cloned().unwrap_or(Value::Null),
-                        base: row.get("value").cloned(),
-                        user: row.get("value").cloned(),
-                        revision: row.get("revision").and_then(Value::as_u64).unwrap_or(0),
-                        applies: settings_controller::SettingsApplies::Live,
-                        secrets: Some(Vec::new()),
+                    .map(|(ns, row)| {
+                        let stored = row.get("value").cloned().unwrap_or(Value::Null);
+                        let (value, base) = settings_layers(ns, &stored);
+                        settings_controller::SettingsDescriptor {
+                            ns: ns.clone(),
+                            auto_generate: false,
+                            schema: json!({"type": "object"}),
+                            value,
+                            base: Some(base),
+                            user: Some(stored),
+                            revision: row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+                            applies: settings_controller::SettingsApplies::Live,
+                            secrets: Some(Vec::new()),
+                        }
                     })
                     .collect::<Vec<_>>()
             })
@@ -3862,6 +3977,15 @@ impl BrowserBackend {
 
     pub(crate) fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
         self.plugin_manager.lock().expect("poisoned").clone()
+    }
+
+    /// The manager that answers `pluginManager` calls and owns the package
+    /// files their details come from.
+    pub(crate) fn plugin_detail_manager(&self) -> Option<Arc<PluginManager>> {
+        match &self.plugin_management {
+            Some(management) => Some(management.shared_manager()),
+            None => self.plugin_manager(),
+        }
     }
 
     fn inventory_picker(&self) -> crate::plugin_inventory::DirectoryPickerInventoryKind {
@@ -6417,6 +6541,12 @@ pub async fn compose_dispatcher_for_profile_host(
         profile.map(|profile| (profile, &mut dispatcher)),
     )
     .await?;
+    if let Some(profile) = profile {
+        if let Some(subagents) = profile.get::<NativeSubagentService>("subagents.runtime") {
+            backend.settings.bind_subagents(subagents);
+        }
+        register_web_providers(&mut dispatcher, profile);
+    }
     if let Some(file) = permissions {
         use dsh_cordis::js_bridge::JsServiceValue;
         use dsh_interaction_permission_presets::units::u006b::{
@@ -6545,6 +6675,35 @@ pub async fn compose_dispatcher_for_profile_host(
     }
     let dispatcher = finish_dispatcher(dispatcher, backend.clone());
     Ok((dispatcher, backend))
+}
+
+/// `web/listProviders`, answered by the `web` plugin in the JavaScript worker.
+fn register_web_providers(dispatcher: &mut TypertGatewayDispatcher, profile: &dsh_cordis::Runtime) {
+    use dsh_cordis::js_bridge::{EvalScope, JS_BRIDGE_SERVICE_KEY, JsCompatFacade};
+    let Some(bridge) = profile.get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY) else {
+        return;
+    };
+    register_unary(
+        dispatcher,
+        "web",
+        "listProviders",
+        vec![],
+        Arc::new(move |_, _| {
+            let bridge = bridge.clone();
+            Box::pin(async move {
+                let scope = EvalScope {
+                    service_names: vec!["web".to_owned()],
+                    ..EvalScope::default()
+                };
+                bridge
+                    .bridge()
+                    .eval_expression("ctx.web.listProviders()", &scope)
+                    .await
+                    .map(|providers| providers.into_json())
+                    .map_err(|error| internal(error.to_string()))
+            })
+        }),
+    );
 }
 
 fn register_goals(
@@ -8852,6 +9011,40 @@ mod tests {
             serde_json::json!({"ns":"ui-theme","expected":1,"actual":2})
         );
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn saved_plugin_settings_override_the_rows_they_edit() {
+        let (value, base) = settings_layers("subagent", &json!({"maxDepth": 3}));
+        assert_eq!(value, json!({"maxDepth": 3, "maxActiveSubagents": 8}));
+        assert_eq!(base, json!({"maxDepth": 1, "maxActiveSubagents": 8}));
+
+        let mut entries = vec![
+            json!({"id": "web", "name": "web", "config": {"fetchProvider": "http"}}),
+            json!({"id": "subagent", "name": "subagent"}),
+            json!({"id": "group", "name": "group", "config": [{"id": "bash-sandbox"}]}),
+            json!({"id": "locale", "name": "locale"}),
+        ];
+        let document = json!({
+            "web": {"value": {"searchProvider": "deepseek-official"}, "revision": 1},
+            "subagent": {"value": {}, "revision": 0},
+            "bash-sandbox": {"value": {"timeoutMs": 5}, "revision": 1},
+            "locale": {"value": {"preference": "en"}, "revision": 1},
+        });
+        merge_saved_plugin_settings(&document, &mut entries);
+        assert_eq!(
+            entries,
+            [
+                json!({"id": "web", "name": "web", "config": {
+                    "fetchProvider": "http", "searchProvider": "deepseek-official"
+                }}),
+                json!({"id": "subagent", "name": "subagent"}),
+                json!({"id": "group", "name": "group", "config": [
+                    {"id": "bash-sandbox", "config": {"timeoutMs": 5}}
+                ]}),
+                json!({"id": "locale", "name": "locale"}),
+            ]
+        );
     }
 
     async fn await_settings_event(

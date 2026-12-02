@@ -365,10 +365,15 @@ async fn open_profile(
         ],
         dump: None,
     };
-    let profile = prepare_profile(&invocation, &location, |warning| {
+    let mut profile = prepare_profile(&invocation, &location, |warning| {
         tracing::warn!("{warning}")
     })
     .map_err(|error| error.to_string())?;
+    dsh_app_web::backend::apply_saved_plugin_settings(
+        &dsh_app_web::backend::state_root(),
+        &mut profile.tree.entries,
+    )
+    .await?;
     let environment = launch_environment(&location, &invocation.profile, env::vars(), |warning| {
         tracing::warn!("{warning}");
     })

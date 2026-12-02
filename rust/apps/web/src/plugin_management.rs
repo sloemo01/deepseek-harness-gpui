@@ -346,6 +346,10 @@ pub fn compose_plugin_management(state_root: &Path) -> Result<PluginManagement, 
 }
 
 impl PluginManagement {
+    pub(crate) fn shared_manager(&self) -> Arc<PluginManager> {
+        self.manager.clone()
+    }
+
     pub(crate) fn manager(&self) -> &PluginManager {
         &self.manager
     }

@@ -1,7 +1,7 @@
 //! Production subagent service composition over the canonical live Agent plane.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use dsh_api_session_controller::units::u002::composer::{
@@ -88,8 +88,8 @@ pub struct NativeSubagentService {
     agents: LiveAgentRegistry,
     persistence: SessionPersistenceRuntime,
     turn_composition: TurnCompositionServices,
-    max_depth: usize,
-    max_active: usize,
+    max_depth: AtomicUsize,
+    max_active: AtomicUsize,
     providers: Mutex<HashMap<String, SubagentProviderDescriptor>>,
     children: Mutex<HashMap<String, Arc<ChildRecord>>>,
     names: SiblingNameReservations<String>,
@@ -124,8 +124,8 @@ impl NativeSubagentService {
             agents,
             persistence,
             turn_composition,
-            max_depth,
-            max_active,
+            max_depth: AtomicUsize::new(max_depth),
+            max_active: AtomicUsize::new(max_active),
             providers: Mutex::new(HashMap::new()),
             children: Mutex::new(HashMap::new()),
             names: SiblingNameReservations::default(),
@@ -133,6 +133,12 @@ impl NativeSubagentService {
             observers: Mutex::new(Vec::new()),
             approval_pinned: AtomicBool::new(false),
         })
+    }
+
+    /// Change the limits that later delegations are checked against.
+    pub fn set_limits(&self, max_depth: usize, max_active: usize) {
+        self.max_depth.store(max_depth, Ordering::Relaxed);
+        self.max_active.store(max_active, Ordering::Relaxed);
     }
 
     /// Record whether the approval capability is composed, so delegated
@@ -253,8 +259,8 @@ impl NativeSubagentService {
         json!({
             "children": children,
             "providers": providers,
-            "maxActive": self.max_active,
-            "maxDepth": self.max_depth,
+            "maxActive": self.max_active.load(Ordering::Relaxed),
+            "maxDepth": self.max_depth.load(Ordering::Relaxed),
         })
     }
 
@@ -607,17 +613,18 @@ impl NativeSubagentService {
             .get("maxDepth")
             .and_then(Value::as_u64)
             .map(|value| value as usize)
-            .unwrap_or(self.max_depth);
+            .unwrap_or_else(|| self.max_depth.load(Ordering::Relaxed));
         if provider.capabilities.depth_limit && depth > max_depth {
             return Err(format!(
                 "subagent maximum depth {max_depth} reached; complete this work with the current agents"
             ));
         }
         let root_id = self.root_id_for(&parent);
-        if self.active_in_tree(&root_id) >= self.max_active {
+        let max_active = self.max_active.load(Ordering::Relaxed);
+        if self.active_in_tree(&root_id) >= max_active {
             return Err(format!(
                 "subagent limit reached (active child limit: {}); wait for an existing child to finish or complete this work with the current agents",
-                self.max_active
+                max_active
             ));
         }
         let child_id = request
