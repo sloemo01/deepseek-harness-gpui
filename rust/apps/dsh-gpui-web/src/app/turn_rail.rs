@@ -288,6 +288,9 @@ pub(super) struct TurnRail {
     /// The reader wheeled the transcript since the session opened; only then
     /// does nearing the top page older history.
     pub(super) reader_scrolled: bool,
+    /// Frames still to draw after a landing, so the active Turn is read from
+    /// the list's laid-out position rather than the previous frame's.
+    settle: u8,
 }
 
 impl TurnRail {
@@ -484,6 +487,7 @@ impl Hero {
             offset_in_item: px(0.0),
         });
         self.turn.list.scroll_by(px(-24.0));
+        self.turn.rail.settle = 3;
     }
 
     /// Release a running jump and its pulse; a late page is then ignored.
@@ -695,6 +699,10 @@ impl Hero {
             return None;
         }
         self.turn.rail.height = height;
+        if self.turn.rail.settle > 0 {
+            self.turn.rail.settle -= 1;
+            window.request_animation_frame();
+        }
         let active = self.active_turn();
         self.turn.rail.follow_active(active, now);
         let (scroll_top, mut moving) = self.turn.rail.scroll_at(now);
@@ -807,6 +815,7 @@ impl Hero {
         crate::diagnostics::set_turn_rail(serde_json::json!({
             "frame": [origin_x + FRAME_LEFT, origin_y + frame_top, FRAME_WIDTH, height],
             "scrollTop": scroll_top,
+            "topLine": self.turn.list.logical_scroll_top().item_ix,
             "hasMore": self.turn.has_more,
             "firstSeq": self.window_first_seq(),
             "outline": self.turn.projections.borrow().turn_outline.as_ref().and_then(Value::as_array).map(Vec::len),
