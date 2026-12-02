@@ -12,7 +12,7 @@ use std::time::Duration;
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
     Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle, Focusable,
-    KeyDownEvent, Render, ScrollHandle, SharedString, Stateful, Subscription, Transformation,
+    KeyDownEvent, Render, Rgba, ScrollHandle, SharedString, Stateful, Subscription, Transformation,
     Window, div, prelude::*, px, radians, svg,
 };
 use dsh_ui_prelude::hint::{Side, hint};
@@ -30,6 +30,9 @@ use crate::units::u117c::PopoverViewport;
 use crate::units::u117c::context_meter::{
     ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
 };
+
+/// `.primary:disabled`.
+const PRIMARY_DISABLED_OPACITY: f32 = 0.4;
 
 /// Composer bar presentation variant.
 pub type InputBarVariant = ConversationPresentation;
@@ -734,7 +737,15 @@ impl InputBar {
             .justify_center()
             .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
             .bg(if primary {
-                palette.alias_button_info_fill
+                let fill = palette.alias_button_info_fill;
+                if disabled && !sending {
+                    Rgba {
+                        a: fill.a * PRIMARY_DISABLED_OPACITY,
+                        ..fill
+                    }
+                } else {
+                    fill
+                }
             } else {
                 palette.specific_selector
             })
@@ -743,13 +754,7 @@ impl InputBar {
             } else {
                 palette.alias_label_primary
             })
-            .when(disabled, |button| {
-                button.opacity(if primary {
-                    if sending { 1.0 } else { 0.4 }
-                } else {
-                    0.5
-                })
-            })
+            .when(disabled && !primary, |button| button.opacity(0.5))
             .when(!disabled, |button| {
                 button.cursor_pointer().hover(move |style| {
                     style.bg(if primary {
@@ -1236,9 +1241,19 @@ impl Render for InputBar {
                     )))
                     .into_any_element()
             } else {
+                let label = palette.alias_label_on_color;
                 icon("composer-send-exact")
                     .size(16.0)
-                    .color(cx.theme().palette.alias_label_on_color)
+                    .color(if decision.primary_disabled {
+                        // CSS fades the finished button, so the arrow blends
+                        // with the card behind it and not with the fill.
+                        palette.specific_input_major.blend(Rgba {
+                            a: label.a * PRIMARY_DISABLED_OPACITY,
+                            ..label
+                        })
+                    } else {
+                        label
+                    })
                     .into_any_element()
             };
             let mut primary = Self::circular_button(
