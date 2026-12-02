@@ -69,6 +69,7 @@ mod sidebar_view;
 mod toast;
 mod trajectory;
 mod trigger;
+mod turn_rail;
 mod mic;
 mod voice;
 mod voice_settings;

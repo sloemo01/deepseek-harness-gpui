@@ -262,7 +262,7 @@ pub(super) fn derive_lines(
     prefs: ChatPrefs,
     session: Option<&str>,
     presented: &super::presented::PresentedUi,
-) -> Vec<ChatLine> {
+) -> (Vec<ChatLine>, Vec<super::turn_rail::LoadedTurn>) {
     // Reuse the shared text of an unchanged row instead of copying the whole
     // transcript on every streamed chunk; keep only rows still projected.
     let mut kept: HashMap<String, SharedString> = HashMap::with_capacity(texts.len());
@@ -433,6 +433,7 @@ pub(super) fn derive_lines(
             .get_or_insert(turn);
     }
     let mut lines = Vec::new();
+    let mut turns: Vec<super::turn_rail::LoadedTurn> = Vec::new();
     let mut divider_done = false;
     let last = groups.len() - 1;
     for (ix, group) in groups.into_iter().enumerate() {
@@ -515,6 +516,24 @@ pub(super) fn derive_lines(
                     key: "inherited-history".to_owned(),
                 });
             }
+        }
+        if let Some(turn) = group.turn.and_then(|turn| u32::try_from(turn).ok())
+            && turns.last().is_none_or(|last| last.turn != turn)
+        {
+            let prompt = group.user.and_then(|user| match &user.content {
+                TranscriptRowContent::UserMessage { text, .. } => Some(text.as_str()),
+                _ => None,
+            });
+            let response = group.replies.iter().rev().find_map(|reply| match &reply.content {
+                TranscriptRowContent::Raw(text) if !text.trim().is_empty() => Some(text.as_str()),
+                _ => None,
+            });
+            turns.push(super::turn_rail::LoadedTurn::new(
+                turn,
+                lines.len(),
+                prompt,
+                response,
+            ));
         }
         if let Some(user) = group.user
             && let TranscriptRowContent::UserMessage { text, .. } = &user.content
@@ -910,7 +929,20 @@ pub(super) fn derive_lines(
         }
     }
     *texts = kept;
-    lines
+    // A Turn whose group rendered no row has no anchor of its own.
+    let ends: Vec<usize> = turns
+        .iter()
+        .skip(1)
+        .map(|next| next.line)
+        .chain(std::iter::once(lines.len()))
+        .collect();
+    let turns = turns
+        .into_iter()
+        .zip(ends)
+        .filter(|(turn, end)| turn.line < *end)
+        .map(|(turn, _)| turn)
+        .collect();
+    (lines, turns)
 }
 
 /// Nesting depth of `step` under the tool calls that dispatched it.
@@ -3092,6 +3124,9 @@ pub(super) struct ProjectionValues {
     pub(super) plan: Option<super::dock::PlanProjection>,
     #[serde(default)]
     pub(super) goal: Option<super::dock::GoalProjection>,
+    /// Every Turn of the session, as wire data the rail validates.
+    #[serde(default)]
+    pub(super) turn_outline: Option<serde_json::Value>,
 }
 
 impl ProjectionValues {

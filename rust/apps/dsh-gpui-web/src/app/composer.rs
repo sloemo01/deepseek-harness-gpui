@@ -47,7 +47,7 @@ pub(super) struct Turn {
     pub(super) draft_revision: u64,
     submission_generation: u64,
     pub(super) session: Option<String>,
-    follow_generation: u64,
+    pub(super) follow_generation: u64,
     carrier: Option<Mux>,
     pub(super) snapshot_ready: bool,
     creating: bool,
@@ -55,9 +55,9 @@ pub(super) struct Turn {
     queued: Option<String>,
     submission_phase: InputPhase,
     wait_for_end: bool,
-    transcript: TranscriptProjection,
+    pub(super) transcript: TranscriptProjection,
     pub(super) lines: Rc<RefCell<Vec<ChatLine>>>,
-    list: ListState,
+    pub(super) list: ListState,
     /// Turn keys whose "Completed in" disclosure is open.
     pub(super) expanded: HashSet<String>,
     pub(super) composer_stat: Option<ComposerStat>,
@@ -75,6 +75,16 @@ pub(super) struct Turn {
     steer: bool,
     /// Native-action state of presented-file cards.
     pub(super) presented: super::presented::PresentedUi,
+    /// Raw events of the loaded window, oldest first; an older history page
+    /// refolds the activity from them.
+    pub(super) events: Vec<Value>,
+    /// The Host holds history before the loaded window.
+    pub(super) has_more: bool,
+    /// Loaded Turns and the line each one starts at.
+    loaded_turns: Vec<super::turn_rail::LoadedTurn>,
+    pub(super) rail: super::turn_rail::TurnRail,
+    /// Generation of the running turn jump; a newer jump or session drops it.
+    pub(super) jump_generation: u64,
 }
 
 impl Turn {
@@ -116,6 +126,11 @@ impl Turn {
             prefs: chat::ChatPrefs::default(),
             steer: false,
             presented: super::presented::PresentedUi::default(),
+            events: Vec::new(),
+            has_more: false,
+            loaded_turns: Vec::new(),
+            rail: super::turn_rail::TurnRail::default(),
+            jump_generation: 0,
         }
     }
 
@@ -145,6 +160,13 @@ impl Turn {
             .collect()
     }
 
+    /// Merge the loaded Turns with the `turnOutline` projection.
+    pub(super) fn sync_rail(&mut self) {
+        let projections = self.projections.borrow();
+        self.rail.items =
+            super::turn_rail::merge(&self.loaded_turns, projections.turn_outline.as_ref());
+    }
+
     pub(super) fn has_rows(&self) -> bool {
         !self.lines.borrow().is_empty()
     }
@@ -152,7 +174,7 @@ impl Turn {
     /// Re-derives the oracle turn layout and invalidates only the list rows
     /// whose content changed, so the list re-measures those rows.
     pub(super) fn sync_lines(&mut self) {
-        let next = chat::derive_lines(
+        let (next, loaded_turns) = chat::derive_lines(
             &self.transcript.rows,
             &self.expanded,
             &self.feedback,
@@ -252,6 +274,8 @@ impl Turn {
                 })
                 .sum(),
         );
+        self.loaded_turns = loaded_turns;
+        self.sync_rail();
         let anchor = self.list.logical_scroll_top();
         if !next
             .iter()
@@ -778,6 +802,17 @@ impl Hero {
         }
         match value.get("type").and_then(Value::as_str) {
             Some("snapshot") => {
+                self.turn.has_more = value
+                    .get("hasMore")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                self.turn.events = value
+                    .get("records")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .map(|record| record.get("event").unwrap_or(record).clone())
+                    .collect();
                 self.turn.activity.clear();
                 let cwd = self
                     .turn
@@ -799,6 +834,7 @@ impl Hero {
             Some("event") => {
                 if let Some(event) = value.get("event") {
                     self.turn.activity.apply(event);
+                    self.turn.events.push(event.clone());
                 }
             }
             _ => {}
@@ -1121,6 +1157,7 @@ impl Hero {
                 match result {
                     Ok(projections) => {
                         *this.turn.projections.borrow_mut() = projections.values;
+                        this.turn.sync_rail();
                         this.sync_goal_activation(window, cx);
                         this.load_model_names(window, cx);
                         this.sync_composer(window, cx);
@@ -1364,6 +1401,11 @@ impl Hero {
         let environment_overlay = self.environment_overlay(window, cx);
         let (inset, opacity) = panel.map_or((0.0, 0.0), |(inset, _, opacity)| (inset, opacity));
         crate::diagnostics::set_session_panel_frame(inset, opacity);
+        let rail = self
+            .trajectory
+            .is_none()
+            .then(|| self.turn_rail(column_width(window) - inset, window, cx))
+            .flatten();
         let theme = cx.theme();
         let p = theme.palette;
         let column = column_width(window);
@@ -1433,6 +1475,7 @@ impl Hero {
                             .min_h_0()
                             .w_full(),
                         )
+                        .children(rail)
                         .when_some(panel, |body, (_, width, opacity)| {
                             body.child(self.docked_environment(width, opacity, cx))
                         })

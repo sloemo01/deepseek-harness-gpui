@@ -288,6 +288,7 @@ pub struct TranscriptProjection {
     pub budget: TranscriptMemoryBudget,
     seen_sequences: HashSet<i64>,
     turn_starts: BTreeMap<u64, i64>,
+    turn_ends: BTreeMap<u64, i64>,
     live_attempt_id: Option<String>,
     live_blocks: BTreeMap<usize, LiveStreamBlock>,
     dropped_rows: usize,
@@ -301,6 +302,7 @@ impl Default for TranscriptProjection {
             budget: TranscriptMemoryBudget::default(),
             seen_sequences: HashSet::new(),
             turn_starts: BTreeMap::new(),
+            turn_ends: BTreeMap::new(),
             live_attempt_id: None,
             live_blocks: BTreeMap::new(),
             dropped_rows: 0,
@@ -320,6 +322,7 @@ impl TranscriptProjection {
                 self.rows.clear();
                 self.seen_sequences.clear();
                 self.turn_starts.clear();
+                self.turn_ends.clear();
                 self.live_attempt_id = None;
                 self.live_blocks.clear();
                 for record in records {
@@ -357,15 +360,55 @@ impl TranscriptProjection {
         self.enforce_memory_budget();
     }
 
+    /// Insert an older history page ahead of the projected window. `events`
+    /// ascend by sequence and end before the window's first event; already
+    /// projected sequences are skipped. The memory budget still drops the
+    /// oldest rows, so a page past the budget keeps only its newest rows.
+    pub fn prepend_events(&mut self, events: &[SessionWireEvent]) {
+        let mut older = Self {
+            budget: TranscriptMemoryBudget {
+                max_rows: usize::MAX,
+                max_bytes: usize::MAX,
+                ..self.budget
+            },
+            ..Self::default()
+        };
+        for event in events {
+            if event.seq >= 0 && self.seen_sequences.contains(&event.seq) {
+                continue;
+            }
+            older.append_event(event);
+        }
+        // A turn that began in the older page and ended in the window gets
+        // its duration once both ends are known.
+        let mut rows = std::mem::take(&mut older.rows);
+        rows.append(&mut self.rows);
+        self.rows = rows;
+        self.seen_sequences.extend(older.seen_sequences);
+        self.turn_ends.extend(older.turn_ends);
+        for (turn, start) in older.turn_starts {
+            if self.turn_starts.insert(turn, start).is_none()
+                && let Some(end) = self.turn_ends.get(&turn).copied()
+            {
+                self.set_turn_duration(turn, start, end);
+            }
+        }
+        self.enforce_memory_budget();
+    }
+
     fn complete_turn_stats(&mut self, event: &SessionWireEvent) {
         let Some(turn) = event.data.get("turn").and_then(Value::as_u64) else {
             return;
         };
+        self.turn_ends.insert(turn, event.time);
         let Some(start) = self.turn_starts.get(&turn).copied() else {
             return;
         };
-        let duration_ms = event
-            .time
+        self.set_turn_duration(turn, start, event.time);
+    }
+
+    fn set_turn_duration(&mut self, turn: u64, start: i64, end: i64) {
+        let duration_ms = end
             .saturating_sub(start)
             .max(1000)
             .try_into()
@@ -1248,6 +1291,57 @@ mod tests {
         assert_eq!(stats.output_tokens, 5);
         assert_eq!(stats.total_tokens, 8);
         assert_eq!(stats.duration_ms, Some(3_500));
+    }
+
+    #[test]
+    fn prepended_history_precedes_the_window_and_completes_its_turn() {
+        let wire = |event_type: &str, seq, time, data| SessionWireEvent {
+            event_type: event_type.into(),
+            seq,
+            time,
+            data,
+            ignorable: None,
+        };
+        let reply = |seq, text: &str| {
+            wire(
+                "assistant/message",
+                seq,
+                2_500,
+                json!({
+                    "turn": 1,
+                    "step": 1,
+                    "message": {"content": [{"type": "text", "text": text}]},
+                    "usage": {"inputTokens": 1, "outputTokens": 1, "totalTokens": 2}
+                }),
+            )
+        };
+        let mut projection = TranscriptProjection::default();
+        projection.append_event(&reply(3, "window"));
+        projection.append_event(&wire("turn/end", 4, 4_500, json!({"turn": 1})));
+        assert_eq!(projection.rows[0].stats.as_ref().unwrap().duration_ms, None);
+
+        projection.prepend_events(&[
+            wire("turn/start", 1, 1_000, json!({"turn": 1})),
+            reply(2, "older"),
+            // Already projected: skipped rather than duplicated.
+            reply(3, "window"),
+        ]);
+        let texts: Vec<_> = projection
+            .rows
+            .iter()
+            .filter_map(|row| match &row.content {
+                TranscriptRowContent::Raw(text) => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts, ["older", "window"]);
+        let window = projection
+            .rows
+            .iter()
+            .rfind(|row| row.stats.is_some())
+            .and_then(|row| row.stats.as_ref())
+            .unwrap();
+        assert_eq!(window.duration_ms, Some(3_500));
     }
 
     #[test]

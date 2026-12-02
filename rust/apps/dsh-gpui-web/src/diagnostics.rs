@@ -13,6 +13,7 @@ pub(crate) fn linear_memory_bytes() -> usize {
 }
 
 thread_local! {
+    static TURN_RAIL: RefCell<String> = const { RefCell::new(String::new()) };
     static BACKEND_READY: Cell<bool> = const { Cell::new(false) };
     static PRESETS_LOADED: Cell<bool> = const { Cell::new(false) };
     pub(crate) static TEXT_PAGE: Cell<u32> = const { Cell::new(0) };
@@ -521,6 +522,11 @@ pub(crate) fn report() -> String {
     json
 }
 
+/// Publish the turn rail's state for `window.dshGpui.turnRail()`.
+pub(crate) fn set_turn_rail(state: serde_json::Value) {
+    TURN_RAIL.set(state.to_string());
+}
+
 /// Installs `window.dshGpui.report()`, which smoke tests poll.
 pub(crate) fn install_global_hook(window_handle: gpui::AsyncWindowContext) {
     let Some(window) = web_sys::window() else {
@@ -542,6 +548,12 @@ pub(crate) fn install_global_hook(window_handle: gpui::AsyncWindowContext) {
         text_page.as_ref().unchecked_ref(),
     )
     .expect("setting a property on a fresh object cannot fail");
+    let turn_rail = Closure::<dyn Fn() -> String>::new(|| {
+        TURN_RAIL.with_borrow(|state| if state.is_empty() { "null".to_owned() } else { state.clone() })
+    });
+    js_sys::Reflect::set(&hook, &"turnRail".into(), turn_rail.as_ref().unchecked_ref())
+        .expect("setting a property on a fresh object cannot fail");
+    turn_rail.forget();
     // The diagnostics hooks live for the page.
     report.forget();
     repaint.forget();
