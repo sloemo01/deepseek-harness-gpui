@@ -1,5 +1,6 @@
 #[cfg(any(feature = "inspector", debug_assertions))]
 use crate::Inspector;
+use crate::Instant;
 use crate::{
     Action, AnyDrag, AnyElement, AnyImageCache, AnyTooltip, AnyView, App, AppContext, Arena, Asset,
     AsyncWindowContext, AvailableSpace, Background, BorderStyle, Bounds, BoxShadow, Capslock,
@@ -32,7 +33,6 @@ use raw_window_handle::{HandleError, HasDisplayHandle, HasWindowHandle};
 use refineable::Refineable;
 use slotmap::SlotMap;
 use smallvec::SmallVec;
-use crate::Instant;
 use std::{
     any::{Any, TypeId},
     borrow::Cow,
@@ -2119,7 +2119,8 @@ impl Window {
                     tooltip_bounds.origin.y -= tooltip_size.height;
                 }
                 tooltip_bounds.origin.y = tooltip_bounds
-                    .origin.y
+                    .origin
+                    .y
                     .min(window_bounds.bottom() - tooltip_size.height - px(8.))
                     .max(px(8.));
             } else if tooltip_bounds.right() > window_bounds.right() {
@@ -2825,7 +2826,7 @@ impl Window {
         corner_radii: Corners<Pixels>,
         shadows: &[BoxShadow],
     ) {
-        self.paint_shadows_with_corners(bounds, corner_radii, shadows, false);
+        self.paint_shadows_with_corners(bounds, corner_radii, shadows, false, false);
     }
 
     pub(crate) fn supports_smooth_corners(&self) -> bool {
@@ -2845,6 +2846,7 @@ impl Window {
         corner_radii: Corners<Pixels>,
         shadows: &[BoxShadow],
         _smooth_corners: bool,
+        _clip_interior: bool,
     ) {
         self.invalidator.debug_assert_paint();
 
@@ -2862,6 +2864,12 @@ impl Window {
                 color: shadow.color.opacity(opacity),
                 #[cfg(target_arch = "wasm32")]
                 smooth_corners: u32::from(_smooth_corners),
+                #[cfg(target_arch = "wasm32")]
+                interior: if _clip_interior {
+                    bounds.scale(scale_factor)
+                } else {
+                    Bounds::default()
+                },
             });
         }
     }
@@ -2896,6 +2904,33 @@ impl Window {
             border_style: quad.border_style,
             #[cfg(target_arch = "wasm32")]
             smooth_corners: u32::from(_smooth_corners),
+            #[cfg(target_arch = "wasm32")]
+            backdrop_filter: [0.; 3],
+        });
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn paint_backdrop_filter(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corners: Corners<Pixels>,
+        blur: Pixels,
+        saturation: f32,
+        smooth_corners: bool,
+    ) {
+        self.invalidator.debug_assert_paint();
+        let scale = self.scale_factor();
+        let opacity = self.element_opacity();
+        if opacity <= 0.0 {
+            return;
+        }
+        self.next_frame.scene.insert_primitive(Quad {
+            bounds: bounds.scale(scale),
+            content_mask: self.content_mask().scale(scale),
+            corner_radii: corners.scale(scale),
+            smooth_corners: u32::from(smooth_corners),
+            backdrop_filter: [f32::from(blur).max(0.0) * scale, saturation, opacity],
+            ..Quad::default()
         });
     }
 
@@ -3032,9 +3067,14 @@ impl Window {
             };
             let content_mask = self.content_mask().scale(scale_factor);
             #[cfg(target_family = "wasm")]
-            let (glyph_highlight_bounds, glyph_highlight_color, glyph_highlight_offset) =
-                self.glyph_highlight.map_or_else(Default::default, |(bounds, color, offset)| {
-                    (bounds.scale(scale_factor), color.opacity(element_opacity), offset)
+            let (glyph_highlight_bounds, glyph_highlight_color, glyph_highlight_offset) = self
+                .glyph_highlight
+                .map_or_else(Default::default, |(bounds, color, offset)| {
+                    (
+                        bounds.scale(scale_factor),
+                        color.opacity(element_opacity),
+                        offset,
+                    )
                 });
             self.next_frame.scene.insert_primitive(MonochromeSprite {
                 order: 0,

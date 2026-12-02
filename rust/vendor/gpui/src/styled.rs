@@ -1,8 +1,9 @@
 use crate::{
     self as gpui, AbsoluteLength, AlignContent, AlignItems, BorderStyle, CursorStyle,
     DefiniteLength, Display, Fill, FlexDirection, FlexWrap, Font, FontStyle, FontWeight,
-    GridPlacement, Hsla, JustifyContent, Length, SharedString, StrikethroughStyle, StyleRefinement,
-    TextAlign, TextOverflow, TextStyleRefinement, UnderlineStyle, WhiteSpace, px, relative, rems,
+    GridPlacement, Hsla, JustifyContent, Length, Pixels, SharedString, StrikethroughStyle,
+    StyleRefinement, TextAlign, TextOverflow, TextStyleRefinement, UnderlineStyle, WhiteSpace, px,
+    relative, rems,
 };
 pub use gpui_macros::{
     border_style_methods, box_shadow_style_methods, cursor_style_methods, margin_style_methods,
@@ -35,6 +36,12 @@ pub trait Styled: Sized {
     /// Uses smooth, superelliptic corners on supporting browsers.
     fn smooth_corners(mut self) -> Self {
         self.style().smooth_corners = Some(true);
+        self
+    }
+
+    /// Blurs and saturates the content behind this element on Web.
+    fn backdrop_filter(mut self, blur: Pixels, saturation: f32) -> Self {
+        self.style().backdrop_filter = Some((blur, saturation));
         self
     }
 
