@@ -45,6 +45,7 @@ dsh-client-ui-sidebar-documentpreview = { path = "../../crates/client/ui-sidebar
 dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset", default-features = false, features = ["gpui-wasm"] }
 dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
 dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
+dsh-client-ui-jobs = { path = "../../crates/client/ui-jobs" }
 dsh-client-ui-goal = { path = "../../crates/client/ui-goal" }
 dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
 dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }

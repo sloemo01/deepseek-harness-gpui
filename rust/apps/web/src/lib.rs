@@ -6,6 +6,7 @@
 
 pub mod account_backend;
 pub mod backend;
+mod background_jobs;
 pub mod command_plane;
 mod permission_plane;
 pub mod plugin_inventory;

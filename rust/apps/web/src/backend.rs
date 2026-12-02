@@ -1074,6 +1074,16 @@ fn register_stream(
     });
 }
 
+fn job_frames<T: Serialize + Send + 'static>(
+    frames: impl futures::Stream<Item = Result<T, String>> + Send + 'static,
+    signal: dsh_api_gateway::units::u001::types::CancelToken,
+) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
+    frames
+        .take_until(async move { signal.wait().await })
+        .map(|frame| encode(frame.map_err(bad_request)?).map(Some))
+        .boxed()
+}
+
 fn decode<T: DeserializeOwned>(
     args: &[Value],
     index: usize,
@@ -3081,6 +3091,7 @@ pub struct BrowserBackend {
     catalog: Arc<MemorySessionCatalog>,
     session_cwds: TerminalSessionCwdMap,
     terminals: Arc<TerminalController<LocalTerminalRuntime>>,
+    background_jobs: Option<Arc<crate::background_jobs::Registry>>,
     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
     session_events: broadcast::Sender<(String, SessionWireEvent)>,
     control_events: broadcast::Sender<SessionControlFrame>,
@@ -3414,6 +3425,12 @@ impl BrowserBackend {
         } else {
             SessionPersistenceRuntime::new(Arc::new(persistence.clone()))
         };
+        let background_jobs = profile
+            .as_ref()
+            .and_then(|(runtime, _)| {
+                runtime.get::<dsh_boot_app_boot::units::u093a::jobs_factories::JobsService>("jobs")
+            })
+            .map(|service| crate::background_jobs::Registry::new(service.registry().clone()));
         let terminals = TerminalController::new(
             LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
             TerminalControllerConfig::default(),
@@ -3713,6 +3730,7 @@ impl BrowserBackend {
             catalog,
             session_cwds,
             terminals,
+            background_jobs,
             workspace_events,
             session_events,
             control_events,
@@ -7912,6 +7930,83 @@ fn finish_dispatcher(
             })
         },
     );
+
+    if let Some(jobs) = backend.background_jobs.clone() {
+        use dsh_api_gateway::units::u001::access::{
+            ResourceArgument, ResourceReaders, ResourceValue,
+        };
+        use dsh_api_job_controller::units::u008a as job;
+        let resources = || -> ResourceReaders {
+            vec![(
+                "session".into(),
+                Arc::new(|args| {
+                    let Some(ResourceArgument::Value(request)) = args.first() else {
+                        return Err("missing job request".into());
+                    };
+                    Ok(request
+                        .get("sessionId")
+                        .cloned()
+                        .map_or(ResourceValue::Absent, ResourceValue::Value))
+                }),
+            )]
+        };
+        let list: StreamHandlerFn = {
+            let jobs = jobs.clone();
+            Arc::new(move |args, invocation| {
+                let jobs = jobs.clone();
+                Box::pin(async move {
+                    let request: job::JobListRequest = decode(&args, 0, "job/list request")?;
+                    let frames = job::stream_job_rows(
+                        jobs,
+                        request,
+                        job::RowsOptions { flush_ms: 100 },
+                        tokio_util::sync::CancellationToken::new(),
+                    );
+                    Ok(job_frames(frames.map(Ok), invocation.signal.clone()))
+                })
+            })
+        };
+        let follow: StreamHandlerFn = {
+            let jobs = jobs.clone();
+            Arc::new(move |args, invocation| {
+                let jobs = jobs.clone();
+                Box::pin(async move {
+                    let request: job::JobFollowRequest = decode(&args, 0, "job/follow request")?;
+                    let frames = job::observe_job_output(
+                        jobs,
+                        request,
+                        job::ObserveJobOptions {
+                            flush_ms: 100,
+                            max_frame_bytes: 64 * 1024,
+                        },
+                        tokio_util::sync::CancellationToken::new(),
+                    );
+                    Ok(job_frames(frames, invocation.signal.clone()))
+                })
+            })
+        };
+        let kill: UnitHandlerFn = {
+            Arc::new(move |args, _| {
+                let jobs = jobs.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "job/kill request")?;
+                    encode(job::kill_job(jobs, request).await.map_err(bad_request)?)
+                })
+            })
+        };
+        for (method, function) in [("list", list), ("follow", follow)] {
+            dispatcher.register(RegisteredRemoteMethod {
+                descriptor: descriptor("job", method, vec!["request"], true),
+                resources: resources(),
+                handler: Arc::new(StreamHandler { function }),
+            });
+        }
+        dispatcher.register(RegisteredRemoteMethod {
+            descriptor: descriptor("job", "kill", vec!["request"], false),
+            resources: resources(),
+            handler: Arc::new(UnaryHandler { function: kill }),
+        });
+    }
 
     let settings_llm = backend.profile_llm.clone();
     register_unary(&mut dispatcher, "llm", "listProviders", vec![], {

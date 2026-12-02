@@ -3,13 +3,13 @@
 //! The view is a pure presentation entity: the integrator pushes roster and
 //! observation snapshots through [`JobsSectionView::update`] and supplies the
 //! [`JobsSectionActions`] facade (the `jobs` client service: `watchRows`,
-//! `observe`, `kill`), which has no Rust lane yet.
+//! `observe`, `kill`).
 
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use dsh_ui_prelude::components::marquee_label;
 use dsh_ui_prelude::gpui::prelude::*;
@@ -19,6 +19,7 @@ use dsh_ui_prelude::gpui::{
 };
 use dsh_ui_prelude::metrics::{motion, radius};
 use dsh_ui_prelude::{ActiveTheme, icon};
+use web_time::{SystemTime, UNIX_EPOCH};
 
 use super::copy::JobsCopy;
 use super::model::{
@@ -961,7 +962,14 @@ impl Render for JobsSectionView {
             return div().into_any_element();
         }
 
-        let mut list = div().flex().flex_col();
+        let mut list = div().mt(px(12.0)).flex().flex_col().child(
+            div()
+                .mb(px(6.0))
+                .text_size(px(12.0))
+                .line_height(px(18.0))
+                .text_color(p.alias_label_tertiary)
+                .child(self.copy.t("list.aria")),
+        );
         for job in layout.shown_live.clone() {
             list = list.child(self.job_row(&job, cx));
         }
