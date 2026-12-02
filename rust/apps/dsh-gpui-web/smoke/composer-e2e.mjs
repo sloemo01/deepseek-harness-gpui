@@ -432,6 +432,11 @@ smoke: try {
     await expectGoalEvent(event => event.type === "user/message" &&
       event.data.source?.kind === "goal" && event.data.source.goalId === created.id &&
       event.data.source.round === 1, "first automatic goal round");
+    await waitFor(() => {
+      const { cards } = JSON.parse(window.dshGpui.report());
+      return cards.contextInjectionRows === 3 && cards.injectedContextGroups === 0;
+    });
+    await shot("native-goal-context-running");
     const edited = await goalRpc("edit", { ref: target(created), request: { objective: "Add a regression test" } });
     assert.equal(edited.objective, "Add a regression test");
     await waitFor(revision => {
@@ -456,7 +461,7 @@ smoke: try {
     await waitFor(() => {
       const { cards } = JSON.parse(window.dshGpui.report());
       return cards.stoppedTurnRows === 1 && cards.stoppedReplyBadges === 1 &&
-        cards.injectedContextGroups === 1 && cards.composerStats > 0;
+        cards.injectedContextGroups === 1 && cards.contextInjectionRows === 0 && cards.composerStats > 0;
     }).catch(async error => {
       const { cards, assistantBytes } = await report();
       const { result } = await exportLog(agentId);

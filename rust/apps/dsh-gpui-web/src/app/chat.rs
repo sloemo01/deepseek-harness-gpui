@@ -56,6 +56,14 @@ impl Default for ChatPrefs {
 }
 
 impl ChatPrefs {
+    fn group_steps(self, closed: bool, latest: bool) -> bool {
+        match self.detail {
+            TranscriptViewMode::Compact | TranscriptViewMode::Standard => true,
+            TranscriptViewMode::Detailed => closed && !(self.collapse_on_next_input && latest),
+            TranscriptViewMode::Verbose => false,
+        }
+    }
+
     fn shows(self, step: &Step) -> bool {
         match self.detail {
             TranscriptViewMode::Compact => false,
@@ -358,7 +366,7 @@ pub(super) fn derive_lines(
                 .enumerate()
                 .filter(|(_, step)| visible_step(step))
             {
-                if step.kind == StepKind::Context {
+                if step.kind == StepKind::Context && prefs.group_steps(false, ix == last) {
                     let key = context_key.get_or_insert_with(|| {
                         let key = format!("{turn_key}:context:{}", step.seq);
                         lines.push(ChatLine::Summary {
@@ -490,6 +498,20 @@ pub(super) fn derive_lines(
                 let mut members: Vec<&Step> = Vec::new();
                 let flush = |members: &mut Vec<&Step>, lines: &mut Vec<ChatLine>| {
                     if members.is_empty() {
+                        return;
+                    }
+                    if !prefs.group_steps(true, ix == last) {
+                        let seq = members[0].seq;
+                        let rank = members[0].rank;
+                        for (ordinal, step) in members.drain(..).enumerate() {
+                            let key = format!("{turn_key}:flat:{seq}:{rank}:{ordinal}");
+                            lines.push(ChatLine::Step {
+                                expanded: expanded.contains(&key),
+                                key,
+                                depth: step_depth(step, steps),
+                                step: step.clone(),
+                            });
+                        }
                         return;
                     }
                     let kinds = activity::group_kinds(members);
