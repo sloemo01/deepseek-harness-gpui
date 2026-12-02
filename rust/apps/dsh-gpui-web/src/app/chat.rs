@@ -38,8 +38,10 @@ use wasm_bindgen::JsCast;
 
 use super::Hero;
 use super::activity::{
-    self, Activity, ChangedFile, PresentedFile, Step, StepKind, SubmittedPlan, Trigger, TurnUsage,
+    self, Activity, ChangedFile, LiveTitle, PresentedFile, Step, StepKind, SubmittedPlan, Trigger,
+    TurnUsage,
 };
+use super::steps::Member;
 use dsh_client_ui_conversation::units::u117c::PopoverViewport;
 use dsh_client_ui_conversation::units::u117c::context_meter::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
@@ -74,6 +76,19 @@ impl Default for ChatPrefs {
 }
 
 impl ChatPrefs {
+    /// A finished turn folds its work behind "Completed in".
+    fn folds_turns(self) -> bool {
+        self.detail != TranscriptViewMode::Verbose
+    }
+
+    /// Running group titles name the command, path or thought.
+    fn live_detail(self) -> bool {
+        matches!(
+            self.detail,
+            TranscriptViewMode::Standard | TranscriptViewMode::Detailed
+        )
+    }
+
     fn group_steps(self, closed: bool, latest: bool) -> bool {
         match self.detail {
             TranscriptViewMode::Compact | TranscriptViewMode::Standard => true,
@@ -111,6 +126,8 @@ pub(super) enum ChatLine {
     },
     Disclosure {
         key: String,
+        /// `expanded` entry a click flips.
+        toggle: String,
         duration_ms: u64,
         expanded: bool,
         /// Folding changes what is shown; otherwise the row is a plain label.
@@ -119,9 +136,10 @@ pub(super) enum ChatLine {
         failed: bool,
         stopped: bool,
     },
-    /// Latest `llm/retry` of the turn (`ModelRetryItem`).
+    /// One `llm/retry` chain (`ModelRetryItem`).
     Retry {
         key: String,
+        top: f32,
         notice: activity::Notice,
         expanded: bool,
     },
@@ -137,11 +155,8 @@ pub(super) enum ChatLine {
     },
     /// One process step (Think, Bash, Read, …) from the turn activity.
     Step {
-        key: String,
-        step: Step,
-        expanded: bool,
-        /// Nesting under dispatching tool calls.
-        depth: usize,
+        top: f32,
+        member: Member,
     },
     /// Recorded non-human message that began the turn.
     Trigger {
@@ -165,21 +180,28 @@ pub(super) enum ChatLine {
     Plans {
         plans: Vec<SubmittedPlan>,
     },
-    /// Completed-turn summary ("Ran commands, read files, edited files").
+    /// Consecutive steps under one title ("Ran commands, read files").
     Summary {
         key: String,
+        top: f32,
         kinds: Vec<StepKind>,
-        glyph: &'static str,
+        /// Present while the group may still grow.
+        live: Option<LiveTitle>,
         expanded: bool,
+        /// Rows of an open group.
+        members: Vec<Member>,
     },
     /// Running-turn indicator ("Deep diving for 3s ···").
     Live {
         key: String,
         started_at: i64,
         after_steering: bool,
+        /// Something other than a user message stands above it.
+        divider: bool,
     },
     Assistant {
         key: String,
+        top: f32,
         text: SharedString,
         stopped: bool,
         /// Produced paths whose inline-code mentions render as file chips.
@@ -241,7 +263,8 @@ struct Group<'a> {
     steering: Vec<(&'a TranscriptRow, activity::Steering)>,
     turn: Option<u64>,
     replies: Vec<&'a TranscriptRow>,
-    live_reasoning: Vec<(&'a str, &'a str)>,
+    /// Streaming reasoning and call rows, in block order.
+    live_steps: Vec<&'a TranscriptRow>,
     errors: Vec<(&'a str, SharedString)>,
     end: Option<&'a TranscriptRow>,
     finished: Option<&'a TranscriptRow>,
@@ -381,12 +404,15 @@ pub(super) fn derive_lines(
                     group.end = Some(row);
                 }
             }
-            (TranscriptRowKind::Reasoning, TranscriptRowContent::Raw(text)) if row.streaming => {
+            (TranscriptRowKind::Reasoning, TranscriptRowContent::Raw(_))
+            | (TranscriptRowKind::Process, TranscriptRowContent::ToolCalling { .. })
+                if row.streaming =>
+            {
                 groups
                     .last_mut()
                     .expect("one group exists")
-                    .live_reasoning
-                    .push((&row.key, text));
+                    .live_steps
+                    .push(row);
             }
             (TranscriptRowKind::Error, TranscriptRowContent::AgentError { message }) => {
                 if let Some(message) = message {
@@ -442,59 +468,6 @@ pub(super) fn derive_lines(
             !group
                 .turn
                 .is_some_and(|turn| activity.is_trigger_step(turn, step))
-                && !matches!(step.notice, Some(activity::Notice::Retry { .. }))
-        };
-        let step_lines = |turn_key: &str| {
-            let mut lines = Vec::new();
-            let mut context_key = None;
-            for (ordinal, step) in steps
-                .iter()
-                .enumerate()
-                .filter(|(_, step)| visible_step(step))
-            {
-                if step.kind == StepKind::Context && prefs.group_steps(false, ix == last) {
-                    let key = context_key.get_or_insert_with(|| {
-                        let key = format!("{turn_key}:context:{}", step.seq);
-                        lines.push(ChatLine::Summary {
-                            key: key.clone(),
-                            kinds: vec![StepKind::Context],
-                            glyph: StepKind::Context.glyph(),
-                            expanded: expanded.contains(&key),
-                        });
-                        key
-                    });
-                    if !expanded.contains(key) {
-                        continue;
-                    }
-                } else {
-                    context_key = None;
-                }
-                let key = format!("{turn_key}:step:{ordinal}");
-                lines.push(ChatLine::Step {
-                    expanded: expanded.contains(&key),
-                    key,
-                    depth: step_depth(step, steps),
-                    step: step.clone(),
-                });
-            }
-            lines
-        };
-        let retry_line = |turn_key: &str| -> Option<ChatLine> {
-            let turn = group.turn?;
-            let notice = activity
-                .steps(turn)
-                .iter()
-                .rev()
-                .find_map(|step| match &step.notice {
-                    Some(notice @ activity::Notice::Retry { .. }) => Some(notice.clone()),
-                    _ => None,
-                })?;
-            let key = format!("{turn_key}:retry");
-            Some(ChatLine::Retry {
-                expanded: expanded.contains(&key),
-                key,
-                notice,
-            })
         };
         let turn_key = match (group.user, group.turn) {
             (Some(user), _) => user.key.clone(),
@@ -582,215 +555,264 @@ pub(super) fn derive_lines(
         let stopped = group.turn.is_some_and(|turn| {
             matches!(activity.outcome(turn), Some(activity::TurnOutcome::Stopped))
         });
-        let failed_turn = group.end.is_none()
-            && group.turn.is_some_and(|turn| {
-                matches!(
-                    activity.outcome(turn),
-                    Some(activity::TurnOutcome::Error { .. })
-                )
-            });
-        let mut interleaved = false;
-        if let Some(duration_ms) = stats
-            .and_then(|stats| stats.duration_ms)
-            .or((failed_turn || stopped).then_some(0))
-            .or_else(|| {
-                group
-                    .turn
-                    .and_then(|turn| activity.plan_turn_duration(turn))
-            })
-        {
-            // "On next message" keeps the newest finished turn open; a click
-            // then toggles against that default.
-            let auto_open = prefs.collapse_on_next_input && ix == last;
-            let open = failed_turn || stopped || expanded.contains(&turn_key) != auto_open;
-            lines.push(ChatLine::Disclosure {
-                key: format!("{turn_key}:process"),
-                duration_ms,
-                expanded: open,
-                foldable: steps.iter().any(visible_step)
-                    || (prefs.final_reply_only && group.replies.len() > 1),
-                failed: failed_turn,
-                stopped,
-            });
-            if open {
-                interleaved = true;
-                let shown: Vec<&Step> = steps.iter().filter(|step| visible_step(step)).collect();
-                let mut events: Vec<(i64, u8, Option<&TranscriptRow>, Option<&Step>)> = shown
-                    .iter()
-                    .map(|step| (step.seq, step.rank, None, Some(*step)))
-                    .collect();
-                let shown_replies = if prefs.final_reply_only {
-                    &group.replies[group.replies.len().saturating_sub(1)..]
-                } else {
-                    &group.replies[..]
-                };
-                events.extend(
-                    shown_replies
-                        .iter()
-                        .map(|reply| (reply.seq.unwrap_or(i64::MAX), 1, Some(*reply), None)),
-                );
-                events.extend(
-                    group
-                        .steering
-                        .iter()
-                        .filter(|(_, steering)| steering.after_process)
-                        .map(|(row, _)| (row.seq.unwrap_or(i64::MAX), 1, Some(*row), None)),
-                );
-                events.sort_by_key(|(seq, rank, ..)| (*seq, *rank));
-                let files = group
-                    .turn
-                    .map(|turn| activity.produced(turn))
-                    .unwrap_or_default();
-                let mut members: Vec<&Step> = Vec::new();
-                let flush = |members: &mut Vec<&Step>, lines: &mut Vec<ChatLine>| {
-                    if members.is_empty() {
-                        return;
-                    }
-                    if !prefs.group_steps(true, ix == last) {
-                        let seq = members[0].seq;
-                        let rank = members[0].rank;
-                        for (ordinal, step) in members.drain(..).enumerate() {
-                            let key = format!("{turn_key}:flat:{seq}:{rank}:{ordinal}");
-                            lines.push(ChatLine::Step {
-                                expanded: expanded.contains(&key),
-                                key,
-                                depth: step_depth(step, steps),
-                                step: step.clone(),
-                            });
-                        }
-                        return;
-                    }
-                    let kinds = activity::group_kinds(members);
-                    let key = if kinds == [StepKind::Context] {
-                        format!("{turn_key}:context:{}", members[0].seq)
-                    } else {
-                        format!("{turn_key}:steps:{}", members[0].seq)
-                    };
-                    let is_open = expanded.contains(&key);
-                    let glyph = members
-                        .iter()
-                        .find(|step| !matches!(step.kind, StepKind::Thinking | StepKind::Context))
-                        .or(members.first())
-                        .map_or("sparkle", |step| step.kind.glyph());
-                    lines.push(ChatLine::Summary {
-                        key: key.clone(),
-                        kinds,
-                        glyph,
-                        expanded: is_open,
-                    });
-                    if is_open {
-                        for (ordinal, step) in members.iter().enumerate() {
-                            let step_key = format!("{key}:{ordinal}");
-                            lines.push(ChatLine::Step {
-                                expanded: expanded.contains(&step_key),
-                                key: step_key,
-                                depth: step_depth(step, steps),
-                                step: (*step).clone(),
-                            });
-                        }
-                    }
-                    members.clear();
-                };
-                for (_, _, reply, step) in events {
-                    if let Some(step) = step {
-                        members.push(step);
-                    } else if let Some(reply) = reply {
-                        flush(&mut members, &mut lines);
-                        if let TranscriptRowContent::Raw(text) = &reply.content {
-                            lines.push(ChatLine::Assistant {
-                                key: reply.key.clone(),
-                                text: shared(&reply.key, text),
-                                stopped: stopped
-                                    && group
-                                        .replies
-                                        .last()
-                                        .is_some_and(|last| last.key == reply.key),
-                                files: files.clone(),
-                            });
-                        } else if let Some(steering) =
-                            reply.seq.and_then(|seq| activity.steering(seq))
-                        {
-                            lines.push(steering_line(reply, steering, &mut shared));
-                        }
-                    }
-                }
-                flush(&mut members, &mut lines);
-                lines.extend(retry_line(&turn_key));
-            }
-        } else if running
+        let failed_turn = group.turn.is_some_and(|turn| {
+            matches!(
+                activity.outcome(turn),
+                Some(activity::TurnOutcome::Error { .. })
+            )
+        });
+        let latest = ix == last;
+        let running_turn = running
             && group.finished.is_none()
-            && ix == last
-            && (group.user.is_some() || group.turn.is_some())
-        {
-            lines.extend(step_lines(&turn_key));
-            for (key, text) in &group.live_reasoning {
-                if let Some(step) = Step::live_reasoning(text).filter(visible_step) {
-                    lines.push(ChatLine::Step {
-                        key: (*key).to_owned(),
-                        expanded: expanded.contains(*key),
-                        depth: 0,
-                        step,
-                    });
-                }
-            }
-            lines.extend(retry_line(&turn_key));
-        }
-        let collapsed = group.end.is_some()
-            && !(expanded.contains(&turn_key) != (prefs.collapse_on_next_input && ix == last));
-        let shown_replies = if collapsed && prefs.final_reply_only {
-            &group.replies[group.replies.len().saturating_sub(1)..]
-        } else {
-            &group.replies[..]
-        };
+            && latest
+            && (group.user.is_some() || group.turn.is_some());
+        let duration_ms = group
+            .turn
+            .and_then(|turn| activity.duration(turn))
+            .or_else(|| stats.and_then(|stats| stats.duration_ms))
+            .or((failed_turn || stopped).then_some(0))
+            .filter(|_| !running_turn);
         let files = group
             .turn
             .map(|turn| activity.produced(turn))
             .unwrap_or_default();
-        let mut visible_messages: Vec<_> = shown_replies.iter().copied().collect();
-        visible_messages.extend(
-            group
-                .steering
-                .iter()
-                .filter(|(_, steering)| steering.after_process)
-                .map(|(row, _)| *row),
-        );
-        visible_messages.sort_by_key(|row| row.seq.unwrap_or(i64::MAX));
-        for reply in visible_messages.into_iter().filter(|_| !interleaved) {
-            if let TranscriptRowContent::Raw(text) = &reply.content {
-                lines.push(ChatLine::Assistant {
+        let final_reply = group.replies.last().map(|reply| reply.key.as_str());
+        let mut reply_line =
+            |reply: &TranscriptRow, shared: &mut dyn FnMut(&str, &str) -> SharedString| {
+                let TranscriptRowContent::Raw(text) = &reply.content else {
+                    unreachable!()
+                };
+                ChatLine::Assistant {
                     key: reply.key.clone(),
+                    top: 0.0,
                     text: shared(&reply.key, text),
-                    stopped: stopped
-                        && group
-                            .replies
-                            .last()
-                            .is_some_and(|last| last.key == reply.key),
+                    stopped: stopped && final_reply == Some(reply.key.as_str()),
                     files: files.clone(),
+                }
+            };
+        // Input the model took mid-turn keeps the whole turn open.
+        let interleaved_input = group
+            .steering
+            .iter()
+            .any(|(_, steering)| steering.after_process);
+        let always_open = running_turn
+            || interleaved_input
+            || stopped
+            || failed_turn
+            || !prefs.folds_turns()
+            || duration_ms.is_none();
+        // "On next message" keeps the newest finished turn open; a click there
+        // records a collapse, which outlives the next message.
+        let closed_key = format!("{turn_key}:closed");
+        let auto_open = prefs.collapse_on_next_input && latest;
+        let stored_closed = expanded.contains(&closed_key);
+        let stored_open = expanded.contains(&turn_key);
+        let open = always_open || !stored_closed && (auto_open || stored_open);
+        let foldable = !always_open
+            && (steps.iter().any(visible_step)
+                || (prefs.final_reply_only && group.replies.len() > 1));
+        let disclosure = duration_ms.map(|duration_ms| ChatLine::Disclosure {
+            key: format!("{turn_key}:process"),
+            toggle: if open && !stored_open || stored_closed {
+                closed_key
+            } else {
+                turn_key.clone()
+            },
+            duration_ms,
+            expanded: open,
+            foldable,
+            failed: failed_turn,
+            stopped,
+        });
+        let flow_start = lines.len();
+        // Where the process control stands, which a running turn leaves empty.
+        let control;
+        if open {
+            enum Row<'a> {
+                Step(String, Step),
+                Reply(&'a TranscriptRow),
+                Steering(&'a TranscriptRow, activity::Steering),
+            }
+            let live_index = |row: &TranscriptRow| {
+                row.key
+                    .rsplit(':')
+                    .next()
+                    .and_then(|index| index.parse::<u32>().ok())
+                    .unwrap_or_default()
+            };
+            let mut rows: Vec<((i64, u32), Row<'_>)> = Vec::new();
+            for (ordinal, step) in steps
+                .iter()
+                .enumerate()
+                .filter(|(_, step)| visible_step(step))
+            {
+                let mut step = step.clone();
+                if step.kind == StepKind::Thinking && prefs.detail == TranscriptViewMode::Compact {
+                    step.summary = SharedString::default();
+                }
+                rows.push((
+                    (step.seq, u32::from(step.rank)),
+                    Row::Step(format!("{turn_key}:step:{ordinal}"), step),
+                ));
+            }
+            if running_turn {
+                // A settled message pushes its steps in block order, so a live
+                // row keeps its key, and its open state, when it settles.
+                let mut ordinal = steps.len();
+                for row in &group.live_steps {
+                    let step = match &row.content {
+                        TranscriptRowContent::Raw(text) => Step::live_reasoning(text),
+                        TranscriptRowContent::ToolCalling { name } => Some(Step::preparing(name)),
+                        _ => None,
+                    };
+                    if let Some(step) = step {
+                        rows.push((
+                            (i64::MAX, live_index(row)),
+                            Row::Step(format!("{turn_key}:step:{ordinal}"), step),
+                        ));
+                        ordinal += 1;
+                    }
+                }
+            }
+            rows.extend(group.replies.iter().map(|reply| {
+                let at = match reply.seq {
+                    Some(seq) => (seq, 1),
+                    None => (i64::MAX, live_index(reply)),
+                };
+                (at, Row::Reply(reply))
+            }));
+            rows.extend(
+                group
+                    .steering
+                    .iter()
+                    .filter(|(_, steering)| steering.after_process)
+                    .map(|(row, steering)| {
+                        (
+                            (row.seq.unwrap_or(i64::MAX), 1),
+                            Row::Steering(row, *steering),
+                        )
+                    }),
+            );
+            rows.sort_by_key(|(at, _)| *at);
+            // The control stands before the turn's first evidence of work, so
+            // context injected ahead of it forms a group above the control.
+            let ahead = rows
+                .iter()
+                .position(
+                    |(_, row)| !matches!(row, Row::Step(_, step) if step.kind == StepKind::Context),
+                )
+                .unwrap_or(0);
+            let grouped = prefs.group_steps(!running_turn, latest);
+            let mut members: Vec<Member> = Vec::new();
+            let flush = |members: &mut Vec<Member>, closed: bool, lines: &mut Vec<ChatLine>| {
+                if members.is_empty() {
+                    return;
+                }
+                if !grouped {
+                    lines.extend(
+                        members
+                            .drain(..)
+                            .map(|member| ChatLine::Step { top: 0.0, member }),
+                    );
+                    return;
+                }
+                let group_steps: Vec<&Step> = members.iter().map(|member| &member.step).collect();
+                let kinds = activity::group_kinds(&group_steps);
+                let live = (!closed).then(|| {
+                    let mut title = activity::live_title(&group_steps);
+                    if !prefs.live_detail() {
+                        title.detail = SharedString::default();
+                    }
+                    title
                 });
-            } else if let Some(steering) = reply.seq.and_then(|seq| activity.steering(seq)) {
-                lines.push(steering_line(reply, steering, &mut shared));
+                let key = format!("{}:group", members[0].key);
+                let is_open = expanded.contains(&key);
+                let mut members = std::mem::take(members);
+                if !is_open {
+                    members.clear();
+                }
+                lines.push(ChatLine::Summary {
+                    key,
+                    top: 0.0,
+                    kinds,
+                    live,
+                    expanded: is_open,
+                    members,
+                });
+            };
+            let mut control_at = flow_start;
+            let mut disclosure = disclosure;
+            for (position, (_, row)) in rows.into_iter().enumerate() {
+                if position == ahead {
+                    flush(&mut members, true, &mut lines);
+                    control_at = lines.len();
+                    lines.extend(disclosure.take());
+                }
+                match row {
+                    Row::Step(key, step) => {
+                        if let Some(notice @ activity::Notice::Retry { .. }) = step.notice {
+                            flush(&mut members, true, &mut lines);
+                            let key = format!("{key}:retry");
+                            lines.push(ChatLine::Retry {
+                                expanded: expanded.contains(&key),
+                                key,
+                                top: 0.0,
+                                notice,
+                            });
+                        } else {
+                            members.push(Member {
+                                expanded: expanded.contains(&key),
+                                key,
+                                depth: step_depth(&step, steps),
+                                step,
+                            });
+                        }
+                    }
+                    Row::Reply(reply) => {
+                        flush(&mut members, true, &mut lines);
+                        lines.push(reply_line(reply, &mut shared));
+                    }
+                    Row::Steering(row, steering) => {
+                        flush(&mut members, true, &mut lines);
+                        lines.push(steering_line(row, steering, &mut shared));
+                    }
+                }
+            }
+            flush(&mut members, !running_turn, &mut lines);
+            lines.extend(disclosure);
+            control = control_at;
+        } else {
+            control = flow_start;
+            lines.extend(disclosure);
+            let first = if prefs.final_reply_only {
+                group.replies.len().saturating_sub(1)
+            } else {
+                0
+            };
+            for reply in &group.replies[first..] {
+                lines.push(reply_line(reply, &mut shared));
             }
         }
-        if running
-            && group.finished.is_none()
-            && ix == last
+        set_flow_gaps(&mut lines, flow_start, control);
+        if running_turn
             && let Some(turn) = group.turn
             && let Some(started_at) = activity.started_at(turn)
         {
-            let after_steering = matches!(
-                lines.last(),
-                Some(ChatLine::User {
-                    steering: Some(steering),
-                    ..
-                }) if steering.turn == turn
-            );
-            if group.end.is_none() || after_steering {
-                lines.push(ChatLine::Live {
-                    key: format!("{turn_key}:live"),
-                    started_at,
-                    after_steering,
-                });
-            }
+            lines.push(ChatLine::Live {
+                key: format!("{turn_key}:live"),
+                started_at,
+                after_steering: matches!(
+                    lines.last(),
+                    Some(ChatLine::User {
+                        steering: Some(steering),
+                        ..
+                    }) if steering.turn == turn
+                ),
+                divider: !matches!(
+                    lines.last(),
+                    None | Some(ChatLine::User { .. } | ChatLine::Trigger { .. })
+                ),
+            });
         }
         let outcome = group.turn.and_then(|turn| activity.outcome(turn));
         match outcome {
@@ -973,6 +995,30 @@ fn grouped(count: u64) -> String {
     text
 }
 
+/// Vertical gaps of one turn's process rows (`--dsh-chat-flow-gap`): 16px
+/// around the process control, 12px around replies, 4px elsewhere.
+fn set_flow_gaps(lines: &mut [ChatLine], start: usize, control: usize) {
+    for ix in start..lines.len() {
+        let after_control =
+            ix == control || ix > 0 && matches!(lines[ix - 1], ChatLine::Disclosure { .. });
+        let reply = |line: &ChatLine| matches!(line, ChatLine::Assistant { .. });
+        let gap = if ix == 0 || after_control {
+            16.0
+        } else if reply(&lines[ix]) || reply(&lines[ix - 1]) {
+            12.0
+        } else {
+            4.0
+        };
+        match &mut lines[ix] {
+            ChatLine::Step { top, member } => *top = if member.depth > 0 { 0.0 } else { gap },
+            ChatLine::Summary { top, .. }
+            | ChatLine::Retry { top, .. }
+            | ChatLine::Assistant { top, .. } => *top = gap,
+            _ => {}
+        }
+    }
+}
+
 /// Nesting depth of `step` under the tool calls that dispatched it.
 fn step_depth(step: &Step, steps: &[Step]) -> usize {
     let mut depth = 0;
@@ -987,14 +1033,6 @@ fn step_depth(step: &Step, steps: &[Step]) -> usize {
             .and_then(|candidate| candidate.parent.as_deref());
     }
     depth
-}
-
-fn format_bytes(bytes: usize) -> String {
-    if bytes < 1024 {
-        format!("{bytes} B")
-    } else {
-        format!("{:.1} KB", bytes as f64 / 1024.0)
-    }
 }
 
 fn now_ms() -> i64 {
@@ -1080,7 +1118,7 @@ pub(super) fn render_line(
     line: &ChatLine,
     first: bool,
     last: bool,
-    after_step: bool,
+    viewport_height: gpui::Pixels,
     content_width: f32,
     column: f32,
     font_size: f32,
@@ -1984,6 +2022,7 @@ pub(super) fn render_line(
         }
         ChatLine::Retry {
             key,
+            top,
             notice,
             expanded,
         } => {
@@ -2112,7 +2151,7 @@ pub(super) fn render_line(
                     )
                 })
                 .into_any_element();
-            (if first { 16.0 } else { 4.0 }, body)
+            (*top, body)
         }
         ChatLine::TurnError { code, message, .. } => {
             let stopped = matches!(code.as_deref(), Some("ACCOUNT_SIGNED_OUT" | "INTERRUPTED"));
@@ -2196,13 +2235,14 @@ pub(super) fn render_line(
         }
         ChatLine::Disclosure {
             key,
+            toggle,
             duration_ms,
             expanded,
             foldable,
             stopped,
             ..
         } => {
-            let toggle = key.trim_end_matches(":process").to_owned();
+            let toggle = toggle.clone();
             let body = div()
                 .id(SharedString::from(key.clone()))
                 .flex()
@@ -2244,296 +2284,38 @@ pub(super) fn render_line(
                 .into_any_element();
             (if *stopped { 14.0 } else { 15.0 }, body)
         }
-        ChatLine::Step {
-            key,
-            step,
-            expanded,
-            depth,
-        } => {
-            let title = match activity::row_title(step) {
-                Some((ns, tkey)) => cx.t(ns, tkey),
-                None => step.tool.clone().unwrap_or_default(),
-            };
-            let (glyph, summary) = match &step.notice {
-                Some(notice) => (notice.glyph(), notice_summary(notice, cx)),
-                None if step.kind == StepKind::Questions && step.awaiting_result => {
-                    (step.kind.glyph(), cx.t("conversation", "ask.waiting"))
-                }
-                None => (step.kind.glyph(), step.summary.clone()),
-            };
-            let indent = *depth;
-            let expandable = step.detail.is_some();
-            let toggle = key.clone();
-            let thinking = step.kind == StepKind::Thinking;
-            let live_thinking = thinking && key.starts_with("live:");
-            let hover_group = SharedString::from(format!("{key}:think"));
-            let row = div()
-                .id(SharedString::from(key.clone()))
-                .flex()
-                .items_center()
-                .gap(px(if live_thinking { 0.0 } else { 6.0 }))
-                .h(px(24.0))
-                .text_size(px(13.0))
-                .line_height(px(24.0))
-                .text_color(tertiary)
-                .when(live_thinking, |row| row.group(hover_group.clone()))
-                .when(expandable, |row| {
-                    row.cursor_pointer().on_click(move |_, _, cx| {
-                        let toggle = toggle.clone();
-                        let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
-                    })
-                })
-                .child(if live_thinking {
-                    let leading = |name| {
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(icon(name).size(14.0).color(tertiary))
-                    };
-                    div()
-                        .relative()
-                        .flex_none()
-                        .size(px(16.0))
-                        .mr(px(6.0))
-                        .child(if *expanded {
-                            leading("chevron-up-outline")
-                        } else {
-                            leading(glyph).group_hover(hover_group.clone(), |s| s.opacity(0.0))
-                        })
-                        .when(!*expanded, |leading_box| {
-                            leading_box.child(
-                                leading("chevron-down-outline")
-                                    .opacity(0.0)
-                                    .group_hover(hover_group, |s| s.opacity(1.0)),
-                            )
-                        })
-                        .into_any_element()
-                } else {
-                    icon(glyph).size(14.0).color(tertiary).into_any_element()
-                })
-                .child(div().flex_none().child(if live_thinking {
-                    shimmer_text(
-                        title,
-                        p.alias_label_shimmer.into(),
-                        SharedString::from(format!("{key}:title")),
-                        false,
-                    )
-                    .into_any_element()
-                } else {
-                    title.into_any_element()
-                }))
-                .when(
-                    !summary.is_empty() && !(live_thinking && *expanded),
-                    |row| {
-                        row.child(
-                            div()
-                                .flex_none()
-                                .size(px(2.0))
-                                .rounded_full()
-                                .when(live_thinking, |dot| dot.mx(px(8.0)))
-                                .bg(if live_thinking {
-                                    p.alias_label_caption.into()
-                                } else {
-                                    gpui::rgb(0x00AD_B2B8)
-                                }),
-                        )
-                    },
-                )
-                .child(if live_thinking {
-                    let preview = (!*expanded && !summary.is_empty()).then(|| {
-                        let background = Hsla::from(p.alias_bg_base);
-                        div()
-                            .relative()
-                            .flex()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .child(div().flex_none().child(shimmer_text(
-                                summary,
-                                p.alias_label_shimmer.into(),
-                                SharedString::from(format!("{key}:summary")),
-                                false,
-                            )))
-                            .child(
-                                div()
-                                    .absolute()
-                                    .right_0()
-                                    .top_0()
-                                    .bottom_0()
-                                    .w(px(48.0))
-                                    .bg(gpui::linear_gradient(
-                                        90.0,
-                                        gpui::linear_color_stop(background.alpha(0.0), 0.0),
-                                        gpui::linear_color_stop(background, 1.0),
-                                    )),
-                            )
-                    });
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .children(preview)
-                        .into_any_element()
-                } else {
-                    truncated(summary)
-                        .flex_1()
-                        .text_size(px(13.0))
-                        .line_height(px(24.0))
-                        .when(
-                            matches!(step.kind, StepKind::Read | StepKind::Edit | StepKind::Write),
-                            |summary| summary.underline(),
-                        )
-                        .when(step.error, |summary| {
-                            summary.text_color(p.alias_state_error_primary)
-                        })
-                        .into_any_element()
-                })
-                .when_some(step.diff, |row, diff| {
-                    row.child(
-                        div()
-                            .flex_none()
-                            .text_size(px(13.0))
-                            .text_color(p.alias_label_caption)
-                            .child(format!(
-                                "{}  +{} -{}",
-                                format_bytes(diff.bytes),
-                                diff.added,
-                                diff.deleted
-                            )),
-                    )
-                })
-                .when(expandable && !live_thinking, |row| {
-                    row.child(
-                        icon(if *expanded {
-                            "chevron-up-outline"
-                        } else {
-                            "chevron-down-outline"
-                        })
-                        .size(14.0)
-                        .color(tertiary),
-                    )
-                });
-            let body = div()
-                .flex()
-                .flex_col()
-                .child(row)
-                .when(*expanded, |col| {
-                    col.when_some(step.detail.clone(), |col, detail| {
-                        col.child(
-                            div()
-                                .pl(px(21.0))
-                                .py(px(4.0))
-                                .text_size(px(if thinking { 13.0 } else { 12.0 }))
-                                .line_height(px(if thinking { 20.0 } else { 18.0 }))
-                                .when(!thinking, |body| body.font_family("monospace"))
-                                .text_color(if step.error {
-                                    p.alias_state_error_primary
-                                } else {
-                                    p.alias_label_secondary
-                                })
-                                .whitespace_normal()
-                                .child(detail),
-                        )
-                    })
-                })
-                .into_any_element();
-            // Nested rows carry their 4px gap inside the guide border so the
-            // line stays continuous across the separate list rows.
-            let body = div()
-                .when(indent > 0, |nested| {
-                    nested
-                        .ml(px(22.0 * indent as f32))
-                        .pl(px(8.0))
-                        .pt(px(4.0))
-                        .border_l(dsh_ui_prelude::components::hairline())
-                        .border_color(p.alias_border_l2)
-                })
-                .child(body)
-                .into_any_element();
-            (
-                if indent > 0 {
-                    0.0
-                } else if first || key.ends_with(":step:0") {
-                    // The running turn's first activity row sits 16px under the
-                    // user message's time row.
-                    16.0
-                } else {
-                    4.0
-                },
-                body,
-            )
-        }
+        ChatLine::Step { top, member } => (
+            *top,
+            super::steps::row(member, super::steps::Type { body: font_size }, &hero, cx),
+        ),
         ChatLine::Summary {
             key,
+            top,
             kinds,
-            glyph,
+            live,
             expanded,
-        } => {
-            let labels: Vec<String> = kinds
-                .iter()
-                .map(|kind| cx.t("chat", &kind.done_label_key()).to_string())
-                .collect();
-            let label = activity::compose_labels(&labels, |key, args| {
-                cx.t_with("chat", key, args).to_string()
-            });
-            let toggle = key.clone();
-            (
-                16.0,
-                div()
-                    .id(SharedString::from(key.clone()))
-                    .group("process-group")
-                    .relative()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .when(*expanded, |row| row.pb(px(8.0)))
-                    .text_size(px(14.0))
-                    .line_height(px(24.0))
-                    .text_color(tertiary)
-                    .cursor_pointer()
-                    .on_click(move |_, _, cx| {
-                        let toggle = toggle.clone();
-                        let _ = hero.update(cx, |hero, cx| hero.toggle_turn(toggle, cx));
-                    })
-                    .child(
-                        div()
-                            .flex_none()
-                            .size(px(16.0))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(
-                                icon(if *expanded {
-                                    "chevron-up-outline"
-                                } else {
-                                    glyph
-                                })
-                                .size(14.0)
-                                .color(tertiary),
-                            ),
-                    )
-                    .child(label)
-                    .when(kinds == &[StepKind::Context], |row| {
-                        row.child(
-                            gpui::canvas(
-                                |bounds, _, _| bounds,
-                                |_, bounds, _, _| {
-                                    crate::diagnostics::set_injected_context_bounds(bounds);
-                                },
-                            )
-                            .absolute()
-                            .inset_0(),
-                        )
-                    })
-                    .into_any_element(),
-            )
-        }
+            members,
+        } => (
+            *top,
+            super::steps::group(
+                &super::steps::Group {
+                    key,
+                    kinds,
+                    live: live.as_ref(),
+                    expanded: *expanded,
+                    members,
+                },
+                super::steps::Type { body: font_size },
+                viewport_height,
+                &hero,
+                cx,
+            ),
+        ),
         ChatLine::Live {
             key,
             started_at,
             after_steering,
+            divider,
         } => {
             let label = dsh_client_ui_core::chat::browser_transcript::browser_running_status_label(
                 Some(*started_at),
@@ -2546,9 +2328,19 @@ pub(super) fn render_line(
                 .flex()
                 .items_center()
                 .gap(px(6.0))
-                .pt(px(11.0))
-                .when(!*after_steering, |row| {
-                    row.border_t_1().border_color(p.alias_border_l2)
+                .relative()
+                .h(px(32.0 + font_size - ChatPrefs::default().font_size))
+                .pt(px(4.0))
+                .when(*divider, |row| {
+                    row.child(
+                        div()
+                            .absolute()
+                            .top(px(-4.0))
+                            .left_0()
+                            .right_0()
+                            .h(dsh_ui_prelude::components::hairline())
+                            .bg(p.alias_border_l2),
+                    )
                 })
                 .text_size(px(font_size - 2.0))
                 .line_height(px(bubble_line))
@@ -2574,10 +2366,11 @@ pub(super) fn render_line(
             } else {
                 row.into_any_element()
             };
-            (8.0, row)
+            (12.0, row)
         }
         ChatLine::Assistant {
             key,
+            top,
             text,
             files,
             stopped,
@@ -2591,8 +2384,7 @@ pub(super) fn render_line(
                 })),
             };
             (
-                // Oracle: a reply directly under an activity row sits 1px closer.
-                if after_step { 11.0 } else { 12.0 },
+                *top,
                 div()
                     .text_size(px(font_size))
                     .line_height(px(reply_line))
@@ -4389,7 +4181,7 @@ fn strip_trailing_parenthetical(text: &str) -> &str {
     trimmed.trim()
 }
 
-fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
+pub(super) fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
     use activity::Notice;
     match notice {
         Notice::CompactionRunning => cx.t("chat", "message.compaction.running"),
@@ -4410,14 +4202,6 @@ fn notice_summary(notice: &activity::Notice, cx: &App) -> SharedString {
         }
         Notice::CompactionFailed(text) => text.clone().into(),
         Notice::Retry { message, .. } => message.clone().into(),
-        Notice::JobStarted(label) => label.clone().into(),
-        Notice::JobSettled { status, label, .. } => {
-            let status = match status.as_str() {
-                "completed" | "running" | "stopping" => cx.t("job", &format!("status.{status}")),
-                other => other.to_owned().into(),
-            };
-            format!("{status} · {label}").into()
-        }
     }
 }
 
@@ -4869,7 +4653,7 @@ fn inline_title_message(
     ])
 }
 
-fn shimmer_text(
+pub(super) fn shimmer_text(
     text: SharedString,
     tint: gpui::Hsla,
     id: SharedString,

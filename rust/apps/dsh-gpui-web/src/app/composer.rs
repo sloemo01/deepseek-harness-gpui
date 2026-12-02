@@ -231,9 +231,14 @@ impl Turn {
         );
         crate::diagnostics::set_card_count(
             "contextInjectionRows",
-            count_of(
-                |line| matches!(line, ChatLine::Step { step, .. } if step.kind == super::activity::StepKind::Context),
-            ),
+            next.iter()
+                .flat_map(|line| match line {
+                    ChatLine::Step { member, .. } => std::slice::from_ref(member),
+                    ChatLine::Summary { members, .. } => members,
+                    _ => &[],
+                })
+                .filter(|member| member.step.kind == super::activity::StepKind::Context)
+                .count(),
         );
         crate::diagnostics::set_card_count(
             "retryRows",
@@ -333,6 +338,7 @@ impl Hero {
             self.store_draft();
             self.subagents.enter(id);
             self.turn = Turn::new();
+            super::steps::reset();
             self.turn.follow = super::follow::Follow::restoring(
                 id.and_then(|id| self.reading_positions.get(id).copied()),
             );
@@ -1632,7 +1638,7 @@ impl Hero {
                             },
                         ))
                         .child(
-                            list(self.turn.list.clone(), move |ix, _, cx| {
+                            list(self.turn.list.clone(), move |ix, window, cx| {
                                 let lines = lines.borrow();
                                 let Some(line) = lines.get(ix) else {
                                     return div().into_any_element();
@@ -1641,7 +1647,7 @@ impl Hero {
                                     line,
                                     ix == 0,
                                     ix + 1 == lines.len(),
-                                    ix > 0 && matches!(lines[ix - 1], ChatLine::Step { .. }),
+                                    window.viewport_size().height,
                                     content_width,
                                     column - inset,
                                     font_size,

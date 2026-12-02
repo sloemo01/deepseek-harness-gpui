@@ -5,9 +5,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    Bounds, DispatchPhase, HitboxBehavior, Instant, MouseButton,
-    MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, Pixels, Rgba, ScrollHandle,
-    Styled, Window, canvas, fill, point, px, size,
+    Bounds, DispatchPhase, HitboxBehavior, Instant, MouseButton, MouseDownEvent, MouseExitEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, Rgba, ScrollHandle, Styled, Window, canvas, fill, point,
+    px, size,
 };
 
 use crate::metrics::scrollbar::WIDTH;
@@ -40,12 +40,37 @@ impl Scrollbar {
         hover_color: Rgba,
         column_gap: Pixels,
     ) -> gpui::Canvas<gpui::Hitbox> {
+        self.bar(handle, thumb_color, hover_color, Some(column_gap))
+    }
+
+    /// A bar that shows whenever `handle` can scroll, placed like
+    /// [`Self::in_left_column`].
+    pub fn always(
+        &self,
+        handle: &ScrollHandle,
+        thumb_color: Rgba,
+        hover_color: Rgba,
+    ) -> gpui::Canvas<gpui::Hitbox> {
+        self.bar(handle, thumb_color, hover_color, None)
+    }
+
+    fn bar(
+        &self,
+        handle: &ScrollHandle,
+        thumb_color: Rgba,
+        hover_color: Rgba,
+        column_gap: Option<Pixels>,
+    ) -> gpui::Canvas<gpui::Hitbox> {
         let bar = self.clone();
         let handle = handle.clone();
         canvas(
-            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::BlockMouseExceptScroll),
+            |bounds, window, _| {
+                window.insert_hitbox(bounds, HitboxBehavior::BlockMouseExceptScroll)
+            },
             move |track, hitbox, window, _| {
-                bar.follow_pointer(track.right() + column_gap, window);
+                if let Some(gap) = column_gap {
+                    bar.follow_pointer(track.right() + gap, window);
+                }
                 let max = f32::from(handle.max_offset().height);
                 let height = f32::from(track.size.height);
                 if max <= 0.5 || height <= 0.0 {
@@ -61,20 +86,20 @@ impl Scrollbar {
                 let over = bar.drag.get().is_some()
                     || (hitbox.is_hovered(window) && thumb.contains(&window.mouse_position()));
                 bar.hovered.set(over);
-                let visible = if bar.drag.get().is_some() || bar.inside.get() {
-                    1.0
-                } else {
-                    let left = bar.left_at.get().map(|at| at.elapsed());
-                    if left.is_some_and(|left| left < LINGER + FADE) {
-                        window.request_animation_frame();
-                    }
-                    quiet_opacity(left)
-                };
+                let visible =
+                    if column_gap.is_none() || bar.drag.get().is_some() || bar.inside.get() {
+                        1.0
+                    } else {
+                        let left = bar.left_at.get().map(|at| at.elapsed());
+                        if left.is_some_and(|left| left < LINGER + FADE) {
+                            window.request_animation_frame();
+                        }
+                        quiet_opacity(left)
+                    };
                 if visible > 0.0 {
                     let mut color = if over { hover_color } else { thumb_color };
                     color.a *= visible;
-                    window
-                        .paint_quad(fill(thumb, color).corner_radii(track.size.width / 2.0));
+                    window.paint_quad(fill(thumb, color).corner_radii(track.size.width / 2.0));
                 }
 
                 let scroll_to = move |handle: &ScrollHandle, pointer: Pixels, grip: Pixels| {

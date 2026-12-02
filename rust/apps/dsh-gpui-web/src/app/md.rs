@@ -530,12 +530,14 @@ struct Ctx<'a> {
     depth: usize,
     /// Inside a heading, where code keeps the heading's size.
     heading: bool,
+    /// Oracle `compact` variant (Think bodies): one text size, tight margins.
+    compact: bool,
 }
 
 /// Disc, circle, then square, as CSS nests them. Drawn rather than typeset:
 /// the bundled faces have no circle or square.
-fn bullet(depth: usize, color: Hsla) -> AnyElement {
-    let mark = div().absolute().left(px(2.0)).top(px(10.0)).size(px(5.0));
+fn bullet(depth: usize, top: f32, color: Hsla) -> AnyElement {
+    let mark = div().absolute().left(px(2.0)).top(px(top)).size(px(5.0));
     match depth {
         0 => mark.rounded_full().bg(color),
         1 => mark.rounded_full().border_1().border_color(color),
@@ -556,7 +558,19 @@ fn heading_level(node: &MarkdownNode) -> Option<HeadingLevel> {
 }
 
 /// Top and bottom margins of one block between `previous` and `next`.
-fn margins(node: &MarkdownNode, previous: Option<&MarkdownNode>, next: Option<&MarkdownNode>) -> (f32, f32) {
+fn margins(
+    node: &MarkdownNode,
+    previous: Option<&MarkdownNode>,
+    next: Option<&MarkdownNode>,
+    compact: bool,
+) -> (f32, f32) {
+    if compact {
+        return match &node.kind {
+            MarkdownKind::Container(Tag::Heading { .. }) => (8.0, 4.0),
+            MarkdownKind::Rule => (8.0, 8.0),
+            _ => (4.0, 4.0),
+        };
+    }
     let minor = |node: &MarkdownNode| {
         heading_level(node).is_some_and(|level| {
             matches!(level, HeadingLevel::H4 | HeadingLevel::H5 | HeadingLevel::H6)
@@ -578,13 +592,13 @@ fn margins(node: &MarkdownNode, previous: Option<&MarkdownNode>, next: Option<&M
 }
 
 /// Collapsed margin above block `ix`; none for the first block.
-fn block_top(nodes: &[MarkdownNode], ix: usize) -> f32 {
+fn block_top(nodes: &[MarkdownNode], ix: usize, compact: bool) -> f32 {
     if ix == 0 {
         return 0.0;
     }
     let before = (ix >= 2).then(|| &nodes[ix - 2]);
-    let (_, bottom) = margins(&nodes[ix - 1], before, nodes.get(ix));
-    let (top, _) = margins(&nodes[ix], nodes.get(ix - 1), nodes.get(ix + 1));
+    let (_, bottom) = margins(&nodes[ix - 1], before, nodes.get(ix), compact);
+    let (top, _) = margins(&nodes[ix], nodes.get(ix - 1), nodes.get(ix + 1), compact);
     top.max(bottom)
 }
 
@@ -603,8 +617,9 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
                 _ => (14.0, 24.0),
             };
             div()
-                .text_size(px(size))
-                .line_height(px(line))
+                .when(!ctx.compact, |heading| {
+                    heading.text_size(px(size)).line_height(px(line))
+                })
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(inline_element(
                     &node.children,
@@ -626,11 +641,15 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
             div()
                 .flex()
                 .flex_col()
-                .gap(px(ITEM_GAP))
+                .gap(px(if ctx.compact { 2.0 } else { ITEM_GAP }))
                 .children(node.children.iter().enumerate().map(|(ix, item)| {
                     let marker = match start {
                         Some(first) => div().child(format!("{}.", first + ix as u64)).into_any_element(),
-                        None => bullet(depth, p.alias_label_secondary.into()),
+                        None => bullet(
+                            depth,
+                            if ctx.compact { 7.5 } else { 10.0 },
+                            if ctx.compact { ctx.color } else { p.alias_label_secondary.into() },
+                        ),
                     };
                     div()
                         .flex()
@@ -646,7 +665,7 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
                                     }
                                     None => seat.relative(),
                                 })
-                                .text_color(p.alias_label_secondary)
+                                .when(!ctx.compact, |seat| seat.text_color(p.alias_label_secondary))
                                 .child(marker),
                         )
                         .child(
@@ -661,7 +680,7 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
                 .into_any_element()
         }
         MarkdownKind::Container(Tag::BlockQuote(_)) => div()
-            .pl(px(14.0))
+            .pl(px(if ctx.compact { 8.0 } else { 14.0 }))
             .border_l(px(2.0))
             .border_color(p.alias_label_caption)
             .child(blocks(&node.children, &Ctx { quoted: true, ..*ctx }, cx))
@@ -702,9 +721,10 @@ fn list_item(item: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> Vec<AnyElement> {
                 above = 0.0;
             }
             let (top, bottom) = match &child.kind {
+                _ if ctx.compact => margins(child, None, None, true),
                 MarkdownKind::Container(Tag::Paragraph) => (8.0, 8.0),
                 MarkdownKind::Container(Tag::List(_)) => (4.0, BLOCK_GAP),
-                _ => margins(child, None, None),
+                _ => margins(child, None, None, ctx.compact),
             };
             let gap = if std::mem::take(&mut first_element) {
                 0.0
@@ -729,7 +749,7 @@ fn blocks(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement {
         .flex_col()
         .children(nodes.iter().enumerate().map(|(ix, node)| {
             div()
-                .mt(px(block_top(nodes, ix)))
+                .mt(px(block_top(nodes, ix, ctx.compact)))
                 .child(block(node, ctx, cx))
         }))
         .into_any_element()
@@ -745,6 +765,21 @@ pub(super) fn render(source: &str, id: &str, mentions: &Mentions, cx: &App) -> A
         quoted: false,
         depth: 0,
         heading: false,
+        compact: false,
+    };
+    blocks(&markdown::parse(source), &ctx, cx)
+}
+
+/// Render a Think body: every block in the surrounding 13px tertiary text.
+pub(super) fn render_compact(source: &str, id: &str, cx: &App) -> AnyElement {
+    let ctx = Ctx {
+        id,
+        mentions: &Mentions::default(),
+        color: cx.theme().palette.alias_label_tertiary.into(),
+        quoted: false,
+        depth: 0,
+        heading: false,
+        compact: true,
     };
     blocks(&markdown::parse(source), &ctx, cx)
 }
@@ -844,7 +879,7 @@ fn fence(
     body.text_style()
         .get_or_insert_with(Default::default)
         .font_features = Some(FontFeatures::disable_ligatures());
-    let source = fence_text(code, lang, cx);
+    let source = fence_text(code, lang.filter(|_| !ctx.compact), cx);
     body = if wrapped {
         body.child(source)
     } else {
@@ -969,7 +1004,7 @@ fn table(node: &MarkdownNode, aligns: &[Alignment], ctx: &Ctx<'_>, cx: &App) -> 
                     .pl(pad(ix > 0))
                     // Only body cells drop the last column's end padding.
                     .pr(pad(head || ix + 1 < columns))
-                    .py(px(10.0))
+                    .py(px(if ctx.compact { 4.0 } else { 10.0 }))
                     .map(|cell| match aligns[ix] {
                         Alignment::Center => cell.text_center(),
                         Alignment::Right => cell.text_right(),
@@ -986,7 +1021,7 @@ fn table(node: &MarkdownNode, aligns: &[Alignment], ctx: &Ctx<'_>, cx: &App) -> 
         .flex()
         .flex_col()
         .text_size(px(TABLE_TEXT))
-        .line_height(px(22.0))
+        .line_height(px(if ctx.compact { 20.0 } else { 22.0 }))
         .children(rows);
     if !wide {
         return body.w_full().into_any_element();
@@ -1018,7 +1053,7 @@ mod tests {
     fn adjacent_margins_collapse() {
         let tops = |source: &str| {
             let nodes = markdown::parse(source);
-            (0..nodes.len()).map(|ix| block_top(&nodes, ix)).collect::<Vec<_>>()
+            (0..nodes.len()).map(|ix| block_top(&nodes, ix, false)).collect::<Vec<_>>()
         };
         assert_eq!(tops("a\n\n# b\n\nc"), [0.0, 32.0, 16.0]);
         assert_eq!(tops("#### a\n\n- b"), [0.0, 8.0]);
