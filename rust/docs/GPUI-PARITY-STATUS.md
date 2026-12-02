@@ -72,6 +72,7 @@ Integration branch: `gpui-rust-rewrite`.
 - **Paused-goal divider:** The fresh paused-goal comparison at `phase8-fresh-ZkKS98/{light,dark}/15b-goal-paused-paired.png` shows the faint line below Stopped on both sides. The TypeScript stopped group and its descendants report one visible border: a 1 px computed bottom border on the 680 × 33 px process button, black at 10% alpha in light and white at 12% alpha in dark. The extraction found no text decoration or additional border in that group.
 - **Paired command outcomes:** The goal fixture holds the first two model streams after the same fixed reply and checks delivered round counts on both hosts. See `phase8-fresh-WVMIcY/{light,dark}/16{a,b,c,d}-*-paired.png`. All three plan outcomes (approve, request changes, cancel) dismissed the review on both clients in both themes; see `phase8-fresh-57P9mH/{light,dark}/18-plan-*-paired.png`. The settled plan transcript is not yet visually matched: for example, TypeScript shows the submitted-plan card after request changes, and GPUI does not. Standalone `/clear` was absent from both command registries and both direct calls returned success with no command result; the browser entry path was not verified.
 - **Manual compaction checkpoint:** Keyless Chrome opened the same recorded `/compact` transcript on both hosts, showed “Compacted 2 history items (~356 tokens)”, and opened the Context summary sidebar from that row. See `phase8-fresh-m8LO8v/dark/17-compact-{checkpoint,preview}-paired.png` and `phase8-fresh-9RWuhk/light/17-compact-{checkpoint,preview}-paired.png`. The two clients scrolled to different positions when reopening the transcript. The paired run did not exercise a no-history or failed command.
+- **Running-row shimmer:** The GPUI running label uses a text-only sweep after a 300 ms delay, with a 1.5 s cycle and 48 steps over the moving portion. Reduced motion keeps the base label without the sweep. Dark keyless samples in `phase8-fresh-Q7olEz/dark/19-shimmer-*-detail.png` show the highlight moving across the text. The GPUI tint is sampled per character; it does not reproduce the oracle's continuous diagonal mask within each glyph. The capture phases are not aligned, so the two shimmer entries remain unchecked.
 - **Phase 8 rerun — voice labels:** The keyless missing-device fixture shows “System default — Unavailable” and “SenseVoiceSmall (INT8)” without a separate raw device-error label. Physical microphone recording remains unverified.
 - **Phase 8 rerun — dark voice preview:** The Rust host resolves only the requested local bundle for detail documents and images. In two stalled runs, host tracing showed prompt authentication and dispatch to the blocking worker, where the old image path spent more than 42 seconds. A process sample placed the worker in the full bundle-list projection, repeatedly resolving live plugin metadata while constructing rows unrelated to the image. Chrome NetLog showed that the GET had an idle socket immediately, ruling out connection-pool queueing in that run. With the targeted lookup, five consecutive fresh dark Chrome runs fetched the 96,075-byte SVG in 2–6 ms from request send to body completion and rasterized it within 466–845 ms of opening detail. The TypeScript reference received headers 170 ms after sending its request and decoded the same SVG. The historical Plugins first-paint delay remains unreproduced.
 - **Phase 8 rerun — edited-file hover:** The preview omits the raw hunk header but retains the full path, old and new line numbers, and syntax-colored rows. Light and dark keyless Chrome rendered a Python change and measured a 418 px interior within the 420 px cap.
@@ -112,6 +113,18 @@ DSH_TELEMETRY_DISABLED=1 rust/target/debug/dsh-web --port 0 --dist rust/apps/web
 ```
 
 Open each host's printed sign-in URL in a separate Chrome context. For Rust, sign in before navigating to `/gpui/` on the same origin. Place TypeScript on the left and GPUI on the right; use the same viewport, theme, locale, workspace name and contents, and model response on both sides. Do not include sign-in tokens in the recording.
+
+### Long-running turn for shimmer
+
+Start the following mock instead of the quick-success mock. Keep it running and use its printed `baseURL` in both host shells as above:
+
+```sh
+rust/target/debug/dsh-gpui-web-llm-mock --port 0 --sequence slow_success \
+  --repeat-last --api-key gpui-keyless --chunk-size 12 --chunk-delay-ms 15000 \
+  --success-text 'Both clients received the same keyless fixture response.'
+```
+
+Open the same workspace in both hosts and send the same prompt with reduced motion off. Record the “Deep diving” label before the first assistant text appears. Stop each turn after sampling or let the mock finish.
 
 ## Build and checks (run from `rust/`, with `CARGO_INCREMENTAL=0`)
 - `cargo check -p dsh-app-web`

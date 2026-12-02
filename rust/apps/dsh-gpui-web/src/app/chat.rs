@@ -2106,14 +2106,12 @@ pub(super) fn render_line(
                     .line_height(px(20.0))
                     .text_color(color)
                     .child(whale_tail(color))
-                    .child(label)
-                    .with_animation(
+                    .child(shimmer_text(
+                        label.into(),
+                        color.into(),
+                        p.alias_label_shimmer.into(),
                         SharedString::from(key.clone()),
-                        gpui::Animation::new(std::time::Duration::from_millis(1600))
-                            .repeat()
-                            .with_easing(gpui::ease_in_out),
-                        |row, delta| row.opacity(0.55 + 0.45 * (1.0 - (delta * 2.0 - 1.0).abs())),
-                    )
+                    ))
                     .into_any_element(),
             )
         }
@@ -4044,17 +4042,25 @@ fn shimmer_text(
     tint: gpui::Hsla,
     id: SharedString,
 ) -> gpui::AnyElement {
+    if super::motion::reduced() {
+        return div().child(text).into_any_element();
+    }
+    use std::time::Duration;
     let count = text.chars().count().max(1) as f32;
     div()
-        .with_animation(
+        .with_animations(
             id,
-            gpui::Animation::new(std::time::Duration::from_millis(1500)).repeat(),
-            move |row, delta| {
-                let shift = if delta < 2.0 / 3.0 {
-                    -1.0 + 2.0 * (delta * 1.5)
-                } else {
-                    f32::INFINITY
-                };
+            vec![
+                gpui::Animation::new(Duration::from_millis(300)),
+                gpui::Animation::new(Duration::from_millis(1500)).repeat(),
+            ],
+            move |row, segment, delta| {
+                const SWEEP_END: f32 = 0.666_667;
+                if segment == 0 || delta >= SWEEP_END {
+                    return row.child(text.clone());
+                }
+                let progress = (delta / SWEEP_END * 48.0).floor() / 48.0;
+                let shift = -1.0 + 2.0 * progress;
                 let alpha = |position: f32| {
                     let mask = position - shift;
                     if !mask.is_finite() || mask <= 0.0 || mask >= 1.0 {
@@ -4075,12 +4081,10 @@ fn shimmer_text(
                         (
                             start..start + ch.len_utf8(),
                             gpui::HighlightStyle {
-                                color: Some(gpui::Hsla {
-                                    h: base.h + (tint.h - base.h) * mix,
-                                    s: base.s + (tint.s - base.s) * mix,
-                                    l: base.l + (tint.l - base.l) * mix,
-                                    a: base.a + (tint.a - base.a) * mix,
-                                }),
+                                color: Some(base.blend(gpui::Hsla {
+                                    a: tint.a * mix,
+                                    ..tint
+                                })),
                                 ..Default::default()
                             },
                         )
