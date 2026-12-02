@@ -367,9 +367,14 @@ impl Hero {
                     | super::header_menus::HeaderMenu::Workspace(..)
             )
         );
-        self.sessions
-            .list
-            .update(cx, |list, cx| list.set_plain_rows(menu_open, cx));
+        self.sessions.list.update(cx, |list, cx| {
+            list.set_plain_rows(menu_open, cx);
+            let session = match &self.header_menu {
+                Some(super::header_menus::HeaderMenu::Session(id, _)) => Some(id.clone()),
+                _ => None,
+            };
+            list.hold_session_marquee(session, cx);
+        });
         let p = cx.theme().palette;
         let flat = self.sessions.view.group_by == super::sidebar_view::GroupBy::Flat;
         let fade = |id, content: AnyElement| {

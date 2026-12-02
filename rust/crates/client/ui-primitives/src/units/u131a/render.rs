@@ -531,26 +531,6 @@ pub fn image_lightbox(
         )
 }
 
-/// Single-line-clipped marquee text. `active` is the state produced by
-/// `HoverMarqueeState`; native animation uses the measured range/duration where
-/// the integration layer applies it.
-pub fn marquee_text(text: &str, active: bool, range_px: f32, cx: &App) -> Div {
-    let outer = div()
-        .min_w_0()
-        .overflow_hidden()
-        .whitespace_nowrap()
-        .text_ellipsis()
-        .text_color(cx.theme().palette.alias_label_primary);
-    if active {
-        let _ = range_px;
-        outer
-            .text_ellipsis()
-            .child(div().overflow_hidden().child(text.to_owned()))
-    } else {
-        outer.child(div().child(text.to_owned()))
-    }
-}
-
 pub fn menu_group(label: &str, children: Vec<AnyElement>, cx: &App) -> Div {
     div()
         .flex()

@@ -236,9 +236,6 @@ pub fn inline_editor_key_action(
     InlineEditorKeyAction::Save
 }
 
-pub const MARQUEE_MIN_REVEAL_PX: f32 = 8.0;
-pub const MARQUEE_PX_PER_MS: f32 = 0.03;
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MarqueeTravel {
     pub range_px: f32,
@@ -248,11 +245,12 @@ pub struct MarqueeTravel {
 /// Measure how far text overflows and the constant-speed travel time. Overflow
 /// of at most 8px stays put rather than visibly jittering.
 pub fn marquee_travel(scroll_width: f32, client_width: f32) -> Option<MarqueeTravel> {
-    let range = scroll_width - client_width;
-    (range > MARQUEE_MIN_REVEAL_PX).then(|| MarqueeTravel {
-        range_px: range,
-        duration_ms: (range / MARQUEE_PX_PER_MS).round() as u64,
-    })
+    dsh_ui_prelude::components::marquee_travel(scroll_width, client_width).map(
+        |(range_px, duration_ms)| MarqueeTravel {
+            range_px,
+            duration_ms,
+        },
+    )
 }
 
 /// Hover/hold state for one marquee. Touch enter is filtered by the adapter.

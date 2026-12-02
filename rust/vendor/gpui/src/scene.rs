@@ -319,17 +319,36 @@ impl PaintScale {
                 {
                     sprite.glyph_highlight_bounds = self.bounds(sprite.glyph_highlight_bounds);
                     sprite.glyph_highlight_offset *= factor;
+                    sprite.glyph_edge_fade = self.edge_fade(sprite.glyph_edge_fade);
                 }
                 (&mut sprite.bounds, &mut sprite.content_mask)
             }
             Primitive::PolychromeSprite(sprite) => {
                 sprite.corner_radii *= factor;
+                #[cfg(target_family = "wasm")]
+                {
+                    sprite.glyph_edge_fade = self.edge_fade(sprite.glyph_edge_fade);
+                }
                 (&mut sprite.bounds, &mut sprite.content_mask)
             }
             Primitive::Surface(surface) => (&mut surface.bounds, &mut surface.content_mask),
         };
         *bounds = self.bounds(*bounds);
         self.mask(mask);
+    }
+
+    #[cfg(target_family = "wasm")]
+    fn edge_fade(self, [left, right, start, end]: [f32; 4]) -> [f32; 4] {
+        [
+            self.point(Point::new(ScaledPixels(left), self.center.y))
+                .x
+                .0,
+            self.point(Point::new(ScaledPixels(right), self.center.y))
+                .x
+                .0,
+            start * self.factor,
+            end * self.factor,
+        ]
     }
 }
 
@@ -782,6 +801,8 @@ pub(crate) struct MonochromeSprite {
     pub glyph_highlight_color: Hsla,
     #[cfg(target_family = "wasm")]
     pub glyph_highlight_offset: f32,
+    #[cfg(target_family = "wasm")]
+    pub glyph_edge_fade: [f32; 4],
 }
 
 impl From<MonochromeSprite> for Primitive {
@@ -801,6 +822,8 @@ pub(crate) struct PolychromeSprite {
     pub content_mask: ContentMask<ScaledPixels>,
     pub corner_radii: Corners<ScaledPixels>,
     pub tile: AtlasTile,
+    #[cfg(target_family = "wasm")]
+    pub glyph_edge_fade: [f32; 4],
 }
 
 impl From<PolychromeSprite> for Primitive {
