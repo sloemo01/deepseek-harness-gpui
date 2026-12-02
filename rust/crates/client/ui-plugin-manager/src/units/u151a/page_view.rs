@@ -17,12 +17,14 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use dsh_client_ui_primitives::units::u131b::artwork::{PluginArtworkKind, plugin_artwork_image};
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Locale,
+    components::truncated,
     composer::ComposerInput,
     div,
     gpui::{
         self, Animation, AnimationExt, AnyElement, App, Div, ElementId, Entity, FontWeight, Hsla,
-        SharedString, Window, canvas, deferred, point, prelude::*, rgba,
+        MouseButton, SharedString, Window, canvas, deferred, point, prelude::*, rgba,
     },
+    hint::{Side, hint},
     icon,
     metrics::{motion, radius},
     px,
@@ -105,6 +107,8 @@ pub struct PageInput<'a> {
     pub animate_loading: bool,
     /// Layout viewport width used by the stylesheet's clamp/media decisions.
     pub viewport_width: f32,
+    /// Scroll position of the page body; the list header shrinks with it.
+    pub scroll: gpui::ScrollHandle,
     pub slots: SlotContent,
     /// Row filter text keyed as `package#row`; ownership stays in the adapter/controller.
     pub row_filters: &'a HashMap<String, String>,
@@ -468,7 +472,9 @@ fn button_element(
         base = base.bg(fill);
     }
     if let Some(outline) = outline {
-        base = base.border(dsh_ui_prelude::components::hairline()).border_color(outline);
+        base = base
+            .border(dsh_ui_prelude::components::hairline())
+            .border_color(outline);
     }
     if enabled {
         base = base.hover(move |style| style.bg(hover));
@@ -571,6 +577,20 @@ fn icon_button(
     dispatch: Dispatch,
     cx: &App,
 ) -> AnyElement {
+    let ink = cx.theme().palette.alias_label_caption;
+    let glyph = icon(glyph).size(14.0).color(ink);
+    ghost_button(id, glyph, enabled, gesture, dispatch, cx)
+}
+
+/// The primitive's 28px ghost button around a glyph.
+fn ghost_button(
+    id: impl Into<ElementId>,
+    glyph: impl IntoElement,
+    enabled: bool,
+    gesture: PageGesture,
+    dispatch: Dispatch,
+    cx: &App,
+) -> AnyElement {
     let p = cx.theme().palette;
     clickable(
         div()
@@ -580,8 +600,10 @@ fn icon_button(
             .justify_center()
             .size(px(28.0))
             .rounded(px(radius::SM))
-            .text_color(p.alias_label_caption)
-            .child(icon(glyph).size(14.0).color(p.alias_label_caption)),
+            .when(enabled, |el| {
+                el.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+            })
+            .child(glyph),
         id.into(),
         enabled,
         gesture,
@@ -672,14 +694,16 @@ fn artwork(
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
-    let edge = if row { 40.0 } else { style::cards::ICON };
+    // The card frame is drawn outside its icon size.
+    let edge = px(if row { 40.0 } else { style::cards::ICON })
+        + dsh_ui_prelude::components::hairline() * 2.0;
     div()
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .size(px(edge))
-        .rounded(px(radius::LG))
+        .size(edge)
+        .rounded(px(if row { radius::MD } else { radius::LG }))
         .border(dsh_ui_prelude::components::hairline())
         .border_color(p.alias_border_l3)
         .text_color(p.alias_label_secondary)
@@ -736,6 +760,8 @@ fn enable_switch(
         .flex_none()
         .items_center()
         .gap(px(style::cards::TOGGLE_GAP))
+        // The surrounding card opens the plugin; the switch does not.
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
             div()
                 .flex()
@@ -772,42 +798,54 @@ fn enable_switch(
         .into_any_element()
 }
 
+/// A card whose whole surface opens its details.
+fn card_link(
+    id: String,
+    open: PageGesture,
+    dispatch: Dispatch,
+    cx: &App,
+) -> dsh_ui_prelude::gpui::Stateful<Div> {
+    let p = cx.theme().palette;
+    clickable(
+        div()
+            .flex_none()
+            .min_w_0()
+            .mx(px(style::cards::CARD_MARGIN_X))
+            .rounded(px(radius::XL))
+            .hover(move |style| style.bg(p.alias_interactive_bg_hover)),
+        ElementId::Name(SharedString::from(id)),
+        true,
+        open,
+        dispatch,
+        cx,
+    )
+}
+
 fn card_head(
-    id_prefix: &str,
     title: &str,
     description: Option<String>,
     description_elements: Vec<AnyElement>,
     tags: Vec<AnyElement>,
     artwork_el: AnyElement,
     end: Option<AnyElement>,
-    open: PageGesture,
-    dispatch: Dispatch,
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
-    let open_title = clickable(
-        div()
-            .min_w_0()
-            .max_w_full()
-            .text_size(px(style::cards::TITLE_FONT))
-            .line_height(px(style::cards::TITLE_LINE))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(p.alias_label_primary)
-            .whitespace_nowrap()
-            .text_ellipsis()
-            .overflow_hidden()
-            .child(title.to_owned()),
-        ElementId::Name(SharedString::from(format!("{id_prefix}-open"))),
-        true,
-        open,
-        dispatch,
-        cx,
-    );
+    let title = div()
+        .min_w_0()
+        .max_w_full()
+        .text_size(px(style::cards::TITLE_FONT))
+        .line_height(px(style::cards::TITLE_LINE))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(p.alias_label_primary)
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .overflow_hidden()
+        .child(title.to_owned());
     div()
         .flex()
         .items_center()
         .gap(px(style::cards::CARD_HEAD_GAP))
-        .min_h(px(66.0))
         .p(px(style::cards::HEAD_INSET))
         .child(artwork_el)
         .child(
@@ -824,18 +862,15 @@ fn card_head(
                         .flex_wrap()
                         .gap(px(style::cards::TITLE_ROW_GAP))
                         .min_w_0()
-                        .child(open_title)
+                        .child(title)
                         .children(tags),
                 )
                 .children(description.map(|description| {
-                    text(
-                        description,
-                        style::cards::DESCRIPTION_FONT,
-                        style::cards::DESCRIPTION_LINE,
-                        p.alias_label_tertiary,
-                    )
-                    .truncate()
-                    .into_any_element()
+                    truncated(description)
+                        .text_size(px(style::cards::DESCRIPTION_FONT))
+                        .line_height(px(style::cards::DESCRIPTION_LINE))
+                        .text_color(p.alias_label_tertiary)
+                        .into_any_element()
                 }))
                 .children(if description_elements.is_empty() {
                     Vec::new()
@@ -900,47 +935,46 @@ fn package_card(
             cx,
         ));
     }
-    let mut card = div()
-        .min_w_0()
-        .mx(px(style::cards::CARD_MARGIN_X))
-        .rounded(px(radius::XL))
-        .when(highlighted, |el| {
-            el.border(px(2.0))
-                .border_color(Hsla::from(p.alias_state_business_primary).opacity(0.4))
-        })
-        .hover(|s| s.bg(p.alias_interactive_bg_hover))
-        .child(card_head(
-            &format!("package-{}", pkg.name),
+    let open = PageGesture::Navigate(View::Package {
+        name: pkg.name.clone(),
+        origin: Origin {
+            from_more: in_more,
+            return_tab: None,
+        },
+    });
+    let mut card = card_link(
+        format!("package-{}-open", pkg.name),
+        open,
+        dispatch.clone(),
+        cx,
+    )
+    .when(highlighted, |el| {
+        el.border(px(2.0))
+            .border_color(Hsla::from(p.alias_state_business_primary).opacity(0.4))
+    })
+    .child(card_head(
+        &title,
+        description,
+        Vec::new(),
+        tags,
+        artwork(
+            pkg.meta.as_ref().and_then(|meta| meta.icon.as_deref()),
+            PluginArtworkKind::Default,
+            CARD_ARTWORK_SIZE,
+            false,
+            cx,
+        ),
+        Some(enable_switch(
+            pkg,
             &title,
-            description,
-            Vec::new(),
-            tags,
-            artwork(
-                pkg.meta.as_ref().and_then(|meta| meta.icon.as_deref()),
-                PluginArtworkKind::Default,
-                CARD_ARTWORK_SIZE,
-                false,
-                cx,
-            ),
-            Some(enable_switch(
-                pkg,
-                &title,
-                busy,
-                locale,
-                dispatch.clone(),
-                cx,
-                switch_overlay,
-            )),
-            PageGesture::Navigate(View::Package {
-                name: pkg.name.clone(),
-                origin: Origin {
-                    from_more: in_more,
-                    return_tab: None,
-                },
-            }),
+            busy,
+            locale,
             dispatch,
             cx,
-        ));
+            switch_overlay,
+        )),
+        cx,
+    ));
     if let Some(meta) = &pkg.meta
         && let Some(error) = &meta.error
     {
@@ -975,13 +1009,11 @@ fn item_card(
     cx: &App,
 ) -> AnyElement {
     let mut tags = Vec::new();
-    div()
-        .min_w_0()
-        .mx(px(style::cards::CARD_MARGIN_X))
-        .rounded(px(radius::XL))
-        .hover(|s| s.bg(cx.theme().palette.alias_interactive_bg_hover))
+    let open = PageGesture::Navigate(View::Item {
+        id: item.id.clone(),
+    });
+    card_link(format!("item-{}-open", item.id), open, dispatch, cx)
         .child(card_head(
-            &format!("item-{}", item.id),
             &item.label,
             None,
             summary,
@@ -994,10 +1026,6 @@ fn item_card(
                 cx,
             ),
             None,
-            PageGesture::Navigate(View::Item {
-                id: item.id.clone(),
-            }),
-            dispatch,
             cx,
         ))
         .into_any_element()
@@ -1046,6 +1074,7 @@ fn render_group(
                                 .mr(px(-style::cards::MORE_OVERRUN))
                                 .px(px(style::cards::MORE_OVERRUN))
                                 .rounded(px(radius::SM))
+                                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                                 .child(text(label, 14.0, 22.0, ink))
                                 .child(
                                     icon("chevron-right-outline")
@@ -1139,34 +1168,44 @@ fn row_view(
         .gap(px(style::detail::ROW_MAIN_GAP))
         .child(title_row);
     if let Some(description) = description {
-        main = main.child(text(
-            description,
-            style::detail::ROW_MODULE_FONT,
-            style::detail::ROW_MODULE_LINE,
-            p.alias_label_tertiary,
-        ));
+        main = main.child(
+            text(
+                description,
+                style::detail::ROW_MODULE_FONT,
+                style::detail::ROW_MODULE_LINE,
+                p.alias_label_tertiary,
+            )
+            .font_family(cx.theme().typography.code_family.clone()),
+        );
     }
     if title != row.declared.row_id {
-        main = main.child(text(
-            row.declared.row_id.clone(),
-            style::detail::ROW_MODULE_FONT,
-            style::detail::ROW_MODULE_LINE,
-            p.alias_label_tertiary,
-        ));
+        main = main.child(
+            text(
+                row.declared.row_id.clone(),
+                style::detail::ROW_MODULE_FONT,
+                style::detail::ROW_MODULE_LINE,
+                p.alias_label_tertiary,
+            )
+            .font_family(cx.theme().typography.code_family.clone()),
+        );
     }
     if title != row.declared.module_name {
-        main = main.child(text(
-            row.declared.module_name.clone(),
-            style::detail::ROW_MODULE_FONT,
-            style::detail::ROW_MODULE_LINE,
-            p.alias_label_tertiary,
-        ));
+        main = main.child(
+            text(
+                row.declared.module_name.clone(),
+                style::detail::ROW_MODULE_FONT,
+                style::detail::ROW_MODULE_LINE,
+                p.alias_label_tertiary,
+            )
+            .font_family(cx.theme().typography.code_family.clone()),
+        );
     }
     let mut line = div()
         .flex()
         .items_center()
         .gap(px(style::detail::ROW_LINE_GAP))
         .py(px(style::detail::ROW_PAD_Y))
+        .px(px(2.0))
         .child(artwork(
             row.declared
                 .meta
@@ -1709,12 +1748,15 @@ fn package_detail(
                         )
                         .children(tags),
                 )
-                .child(text(
-                    pkg.name.clone(),
-                    style::detail::NAME_FONT,
-                    style::detail::NAME_LINE,
-                    p.alias_label_tertiary,
-                ))
+                .child(
+                    text(
+                        pkg.name.clone(),
+                        style::detail::NAME_FONT,
+                        style::detail::NAME_LINE,
+                        p.alias_label_tertiary,
+                    )
+                    .font_family(cx.theme().typography.code_family.clone()),
+                )
                 .children(description.map(|d| {
                     text(
                         d,
@@ -2069,11 +2111,15 @@ fn add_plugin_menu(
                     .w(px(style::add_menu::WIDTH))
                     .max_w(px(max_width))
                     .p(px(4.0))
-                    .rounded(px(radius::MD))
-                    .border(dsh_ui_prelude::components::hairline())
-                    .border_color(p.alias_border_l1)
-                    .bg(p.alias_bg_layer_1)
-                    .shadow_lg()
+                    .rounded(px(radius::LG))
+                    .backdrop_filter(px(40.0), 1.5)
+                    .bg(if cfg!(target_arch = "wasm32") {
+                        p.menu_surface_fill
+                    } else {
+                        p.alias_bg_layer_1
+                    })
+                    .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+                    .occlude()
                     .flex()
                     .flex_col()
                     .child(add_existing_menu_item(
@@ -2099,7 +2145,7 @@ fn page_header(
     slots: Vec<AnyElement>,
     dispatch: Dispatch,
     cx: &App,
-) -> AnyElement {
+) -> HeaderParts {
     let locale = input.locale;
     let p = cx.theme().palette;
     let has_install_task = input.snapshot.install.request_id.is_some();
@@ -2116,7 +2162,8 @@ fn page_header(
         .items_center()
         .justify_end()
         .flex_wrap()
-        .gap(px(8.0))
+        .gap_y(px(style::page::TOOLBAR_ROW_GAP))
+        .gap_x(px(style::page::TOOLBAR_COLUMN_GAP))
         .min_w_0();
     if let Some((note, tone)) = updates {
         toolbar = toolbar.child(text(
@@ -2145,7 +2192,7 @@ fn page_header(
         )
         .into_any_element()
     };
-    toolbar = toolbar.child(button_element(
+    let refresh = div().relative().child(button_element(
         ElementId::Name("plugin-refresh".into()),
         refresh_content,
         false,
@@ -2158,6 +2205,9 @@ fn page_header(
         dispatch.clone(),
         cx,
     ));
+    toolbar = toolbar.child(refresh.when(loaded && !refreshing, |refresh| {
+        refresh.child(hint("plugin-refresh-hint", tr0(locale, "refresh"), Side::Bottom).delay(500))
+    }));
     if has_install_task {
         toolbar = toolbar.child(icon_text_button(
             ElementId::Name("plugin-add".into()),
@@ -2175,54 +2225,140 @@ fn page_header(
         toolbar = toolbar.child(add_plugin_menu(input, loaded, slots, dispatch.clone(), cx));
     }
 
-    div()
+    let ink = p.alias_label_caption;
+    let title = text(
+        tr0(locale, "title"),
+        style::page::TITLE_FONT,
+        style::page::TITLE_LINE,
+        p.alias_label_primary,
+    )
+    .font_weight(FontWeight::MEDIUM);
+    let intro = div()
         .flex()
-        .flex_wrap()
-        .items_start()
-        .justify_between()
-        .gap(px(16.0))
-        .pt(px(style::page::TOP_INSET))
+        .items_center()
+        .gap(px(4.0))
+        .h(px(style::page::INTRO_LINE))
+        .child(text(
+            tr0(locale, "intro"),
+            style::page::INTRO_FONT,
+            style::page::INTRO_LINE,
+            p.alias_label_secondary,
+        ))
         .child(
             div()
-                .min_w_0()
-                .max_w_full()
+                .id("plugin-info")
+                .relative()
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(style::page::INFO_BUTTON))
+                .rounded(px(radius::SM))
+                .cursor_pointer()
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .child(icon("info-outline").size(12.0).color(ink))
                 .child(
-                    text(
-                        tr0(locale, "title"),
-                        style::page::TITLE_FONT,
-                        style::page::TITLE_LINE,
-                        p.alias_label_primary,
+                    hint(
+                        "plugin-info-hint",
+                        tr0(locale, "infoDescription"),
+                        Side::Bottom,
                     )
-                    .font_weight(FontWeight::MEDIUM),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(4.0))
-                        .mt(px(4.0))
-                        .h(px(style::page::INTRO_LINE))
-                        .child(text(
-                            tr0(locale, "intro"),
-                            style::page::INTRO_FONT,
-                            style::page::INTRO_LINE,
-                            p.alias_label_secondary,
-                        ))
-                        .child(icon_button(
-                            ElementId::Name("plugin-info".into()),
-                            "info-outline",
-                            tr0(locale, "infoLabel"),
-                            true,
-                            PageGesture::Activate(None),
-                            dispatch,
-                            cx,
-                        )),
+                    .delay(300)
+                    .max_width(300.0)
+                    .live(),
                 ),
-        )
-        .when(input.navigation.tab == INSTALLED_TAB, |element| {
-            element.child(toolbar)
-        })
-        .into_any_element()
+        );
+    HeaderParts {
+        title,
+        intro,
+        toolbar: (input.navigation.tab == INSTALLED_TAB).then_some(toolbar),
+    }
+}
+
+/// The list header's three pieces, which move apart as the page scrolls.
+struct HeaderParts {
+    title: Div,
+    intro: Div,
+    toolbar: Option<Div>,
+}
+
+impl HeaderParts {
+    const HEIGHT: f32 = 80.0;
+    const COMPACT_HEIGHT: f32 = 64.0;
+    const TITLE_Y: f32 = style::page::TOP_INSET;
+    const COMPACT_TITLE_Y: f32 = 18.0;
+    const COMPACT_TOOLBAR_Y: f32 = style::page::COMPACT_TOP_INSET;
+    const INTRO_Y: f32 = Self::TITLE_Y + style::page::TITLE_LINE + 4.0;
+
+    /// The header scrolling with the page; it wraps when narrow.
+    fn in_flow(self) -> Div {
+        div()
+            .flex()
+            .flex_wrap()
+            .items_start()
+            .justify_between()
+            .gap(px(16.0))
+            .pt(px(style::page::TOP_INSET))
+            .child(
+                div()
+                    .min_w_0()
+                    .max_w_full()
+                    .child(self.title)
+                    .child(self.intro.mt(px(4.0))),
+            )
+            .children(self.toolbar)
+    }
+
+    /// The bar over the page at `offset` scrolled pixels: the title and
+    /// toolbar rise to the compact row while the intro slips behind them.
+    fn over_page(self, offset: f32, inset: f32, cx: &App) -> Div {
+        let p = cx.theme().palette;
+        let title_y = (Self::TITLE_Y - offset).max(Self::COMPACT_TITLE_Y);
+        let compact_title_end = Self::COMPACT_TITLE_Y + style::page::TITLE_LINE;
+        let hidden =
+            (offset - (Self::INTRO_Y - compact_title_end)).clamp(0.0, style::page::INTRO_LINE);
+        let compact = offset >= Self::INTRO_Y - compact_title_end + style::page::INTRO_LINE;
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .w_full()
+            .h(px((Self::HEIGHT - offset).max(Self::COMPACT_HEIGHT)))
+            .px(px(inset))
+            .flex()
+            .justify_center()
+            .block_mouse_except_scroll()
+            .bg(p.alias_bg_base)
+            .when(compact, |bar| {
+                bar.border_b(dsh_ui_prelude::components::hairline())
+                    .border_color(p.alias_border_l3)
+            })
+            .child(
+                div()
+                    .relative()
+                    .w_full()
+                    .max_w(px(style::page::CONTENT_MAX_WIDTH))
+                    .child(div().absolute().left_0().top(px(title_y)).child(self.title))
+                    .when(hidden < style::page::INTRO_LINE, |row| {
+                        row.child(
+                            div()
+                                .absolute()
+                                .left_0()
+                                .top(px(Self::INTRO_Y - offset + hidden))
+                                .h(px(style::page::INTRO_LINE - hidden))
+                                .overflow_hidden()
+                                .child(self.intro.mt(px(-hidden))),
+                        )
+                    })
+                    .children(self.toolbar.map(|toolbar| {
+                        div()
+                            .absolute()
+                            .right_0()
+                            .top(px((Self::TITLE_Y - offset).max(Self::COMPACT_TOOLBAR_Y)))
+                            .child(toolbar)
+                    })),
+            )
+    }
 }
 
 fn tab_strip(input: &PageInput<'_>, dispatch: Dispatch, cx: &App) -> Option<AnyElement> {
@@ -2457,44 +2593,53 @@ pub fn render_plugin_manager_page(
 
     let mut body = div()
         .flex()
-        .flex_1()
-        .min_h_0()
+        .flex_none()
         .w_full()
         .max_w(px(style::page::CONTENT_MAX_WIDTH))
         .flex_col()
-        .gap(px(style::page::BODY_GAP))
-        .pb(px(style::page::BODY_BOTTOM_PADDING))
-        .id("plugin-page-body")
-        .overflow_y_scroll();
+        .gap(px(style::page::BODY_GAP));
 
-    if derived.shows_more_list {
-        body = body.child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .pt(px(style::page::TOP_INSET))
-                .child(icon_button(
-                    ElementId::Name("plugin-more-back".into()),
-                    "chevron-left-outline",
-                    tr0(input.locale, "backToList"),
-                    true,
-                    PageGesture::Navigate(View::List),
-                    dispatch.clone(),
-                    cx,
-                ))
-                .child(
-                    text(
-                        tr0(input.locale, "moreTitle"),
-                        style::page::TITLE_FONT,
-                        style::page::TITLE_LINE,
-                        p.alias_label_primary,
-                    )
-                    .font_weight(FontWeight::MEDIUM),
-                ),
-        );
-    }
+    let inset = style::page_inline_inset(input.viewport_width);
+    // The More list keeps its heading above the scrolling body.
+    let more_head = derived.shows_more_list.then(|| {
+        div()
+            .flex()
+            .flex_none()
+            .justify_center()
+            .w_full()
+            .px(px(inset))
+            .pt(px(style::page::TOP_INSET))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .w_full()
+                    .max_w(px(style::page::CONTENT_MAX_WIDTH))
+                    .child(ghost_button(
+                        ElementId::Name("plugin-more-back".into()),
+                        icon("chevron-left-outline")
+                            .medium()
+                            .size(20.0)
+                            .color(p.alias_label_secondary),
+                        true,
+                        PageGesture::Navigate(View::List),
+                        dispatch.clone(),
+                        cx,
+                    ))
+                    .child(
+                        text(
+                            tr0(input.locale, "moreTitle"),
+                            style::page::TITLE_FONT,
+                            style::page::TITLE_LINE,
+                            p.alias_label_primary,
+                        )
+                        .font_weight(FontWeight::MEDIUM),
+                    ),
+            )
+    });
 
+    let mut bar = None;
     if derived.shows_main_list {
         let add_actions = std::mem::take(&mut input.slots.add_actions);
         let header = page_header(
@@ -2506,11 +2651,22 @@ pub fn render_plugin_manager_page(
             dispatch.clone(),
             cx,
         );
-        let mut bar = div().flex().flex_col().w_full().child(header);
         if let Some(tabs) = tab_strip(&input, dispatch.clone(), cx) {
-            bar = bar.child(tabs);
+            body = body.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .w_full()
+                    .child(header.in_flow())
+                    .child(tabs),
+            );
+        } else if input.viewport_width < 768.0 {
+            body = body.child(header.in_flow());
+        } else {
+            let offset = (-f32::from(input.scroll.offset().y)).max(0.0);
+            bar = Some(header.over_page(offset, inset, cx));
+            body = body.child(div().flex_none().h(px(HeaderParts::HEIGHT)));
         }
-        body = body.child(bar);
     }
 
     if !derived.on_installed {
@@ -2630,19 +2786,25 @@ pub fn render_plugin_manager_page(
                                     .children(badges),
                             )
                             .when(row_title != row.declared.row_id, |el| {
-                                el.child(text(
-                                    row.declared.row_id.clone(),
+                                el.child(
+                                    text(
+                                        row.declared.row_id.clone(),
+                                        style::detail::NAME_FONT,
+                                        style::detail::NAME_LINE,
+                                        p.alias_label_tertiary,
+                                    )
+                                    .font_family(cx.theme().typography.code_family.clone()),
+                                )
+                            })
+                            .child(
+                                text(
+                                    row.declared.module_name.clone(),
                                     style::detail::NAME_FONT,
                                     style::detail::NAME_LINE,
                                     p.alias_label_tertiary,
-                                ))
-                            })
-                            .child(text(
-                                row.declared.module_name.clone(),
-                                style::detail::NAME_FONT,
-                                style::detail::NAME_LINE,
-                                p.alias_label_tertiary,
-                            ))
+                                )
+                                .font_family(cx.theme().typography.code_family.clone()),
+                            )
                             .children(row_desc.map(|d| {
                                 text(
                                     d,
@@ -2859,12 +3021,32 @@ pub fn render_plugin_manager_page(
         .id("plugin-manager-root")
         .flex()
         .flex_col()
+        .relative()
         .items_center()
         .h_full()
         .w_full()
-        .px(px(style::page_inline_inset(input.viewport_width)))
         .text_color(p.alias_label_primary)
-        .child(body);
+        .children(more_head)
+        .child(
+            // Full width, so a card's highlight can reach past the column.
+            div()
+                .id("plugin-page-body")
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .items_center()
+                .px(px(inset))
+                .when(derived.shows_more_list, |page| {
+                    page.pt(px(style::page::BODY_INITIAL_TOP_PADDING))
+                })
+                .pb(px(style::page::BODY_BOTTOM_PADDING))
+                .overflow_y_scroll()
+                .track_scroll(&input.scroll)
+                .child(body),
+        )
+        .children(bar);
 
     if snapshot.add_menu_open {
         let close_dispatch = dispatch.clone();

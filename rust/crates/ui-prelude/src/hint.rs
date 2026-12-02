@@ -38,6 +38,7 @@ struct Hover {
     keys: Vec<String>,
     side: Side,
     align_end: bool,
+    max_width: Option<Pixels>,
     anchor: Bounds<Pixels>,
     generation: u64,
     visible: bool,
@@ -66,6 +67,7 @@ pub struct Hint {
     keys: Vec<String>,
     side: Side,
     align_end: bool,
+    max_width: Option<Pixels>,
     delay_ms: u64,
     dismiss_on_press: bool,
 }
@@ -79,6 +81,7 @@ pub fn hint(id: impl Into<SharedString>, label: impl Into<SharedString>, side: S
         keys: Vec::new(),
         side,
         align_end: false,
+        max_width: None,
         delay_ms: 0,
         dismiss_on_press: true,
     }
@@ -103,6 +106,12 @@ impl Hint {
         self
     }
 
+    /// Widest the bubble may grow; half the window when not set.
+    pub fn max_width(mut self, width: f32) -> Self {
+        self.max_width = Some(px(width));
+        self
+    }
+
     /// Keep the bubble up, relabelled, when the control is pressed.
     pub fn live(mut self) -> Self {
         self.dismiss_on_press = false;
@@ -123,6 +132,7 @@ fn build(hint: Hint) -> AnyElement {
         keys,
         side,
         align_end,
+        max_width,
         delay_ms,
         dismiss_on_press,
     } = hint;
@@ -177,6 +187,7 @@ fn build(hint: Hint) -> AnyElement {
                         keys: keys.clone(),
                         side,
                         align_end,
+                        max_width,
                         anchor: bounds,
                         generation: hints.generation,
                         visible: delay_ms == 0,
@@ -231,23 +242,27 @@ pub fn overlay(reduced_motion: bool) -> AnyElement {
         gpui::canvas(
             move |_, window, cx| {
                 HINTS.with_borrow_mut(|hints| hints.bubble = None);
-                let (id, label, keys, side, align_end, anchor) = HINTS.with_borrow_mut(|hints| {
-                    let hover = hints.hover.as_mut()?;
-                    // The control scrolled or rendered away.
-                    if !std::mem::take(&mut hover.seen) || !hover.visible {
-                        return None;
-                    }
-                    Some((
-                        hover.id.clone(),
-                        hover.label.clone(),
-                        hover.keys.clone(),
-                        hover.side,
-                        hover.align_end,
-                        hover.anchor,
-                    ))
-                })?;
+                let (id, label, keys, side, align_end, max_width, anchor) =
+                    HINTS.with_borrow_mut(|hints| {
+                        let hover = hints.hover.as_mut()?;
+                        // The control scrolled or rendered away.
+                        if !std::mem::take(&mut hover.seen) || !hover.visible {
+                            return None;
+                        }
+                        Some((
+                            hover.id.clone(),
+                            hover.label.clone(),
+                            hover.keys.clone(),
+                            hover.side,
+                            hover.align_end,
+                            hover.max_width,
+                            hover.anchor,
+                        ))
+                    })?;
                 let viewport = window.viewport_size();
-                let mut bubble = bubble(id, label, keys, viewport.width * 0.5, reduced_motion, cx);
+                let widest = viewport.width * 0.5;
+                let max_width = max_width.map_or(widest, |width| width.min(widest));
+                let mut bubble = bubble(id, label, keys, max_width, reduced_motion, cx);
                 let size = bubble.layout_as_root(AvailableSpace::min_size(), window, cx);
                 let origin = place(anchor, size, viewport, side, align_end);
                 HINTS.with_borrow_mut(|hints| hints.bubble = Some(Bounds::new(origin, size)));

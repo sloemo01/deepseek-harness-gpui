@@ -146,6 +146,10 @@ pub(super) struct Pages {
 }
 
 impl Pages {
+    pub(super) fn plugins(&self) -> Option<&Entity<PluginManagerSurface>> {
+        self.plugins.as_ref()
+    }
+
     pub(super) fn pinned(&self, panel: Panel) -> bool {
         panel.fixed() || !(panel == Panel::Schedules && self.schedules_unpinned)
     }
@@ -175,9 +179,17 @@ impl Hero {
                         super::plugins_page::SurfaceEvent::VoiceBundleApplied(enabled) => {
                             hero.voice_bundle_changed(*enabled, window, cx)
                         }
+                        super::plugins_page::SurfaceEvent::CreatePlugin => hero
+                            .start_session_with_prompt(
+                                "",
+                                Some(super::more_menu::CREATOR_PRESET),
+                                window,
+                                cx,
+                            ),
                     })
                     .detach();
                     self.pages.plugins = Some(surface);
+                    self.publish_presets(window, cx);
                 } else if let Some(page) = &self.pages.plugins {
                     page.update(cx, |page, cx| page.show_list(cx));
                 }
@@ -201,7 +213,8 @@ impl Hero {
                 }
             }
         }
-        cx.notify();
+        // No session is selected while a panel fills the main column.
+        self.publish_sessions(window, cx);
     }
 
     pub(super) fn open_voice_setup_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -212,7 +225,7 @@ impl Hero {
     }
 
     /// Return the main column to the conversation.
-    pub(super) fn close_panel(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn close_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(panel) = self.pages.active.take() {
             if panel == Panel::Plugins {
                 if let Some(page) = &self.pages.plugins {
@@ -220,7 +233,7 @@ impl Hero {
                 }
             }
             ACTIVE_PANEL.set(None);
-            cx.notify();
+            self.publish_sessions(window, cx);
         }
     }
 
@@ -429,12 +442,16 @@ impl Hero {
         self.pages.nav_menu = false;
         self.header_menu = None;
         let existing = self.turn.draft.clone();
-        self.close_panel(cx);
+        self.close_panel(window, cx);
         if self.turn.session.is_some() || self.turn.has_rows() {
             self.open_session(None, window, cx);
         }
         self.turn.draft = if existing.is_empty() || prompt.is_empty() {
-            if prompt.is_empty() { existing } else { prompt.to_owned() }
+            if prompt.is_empty() {
+                existing
+            } else {
+                prompt.to_owned()
+            }
         } else {
             format!("{existing}\n{prompt}")
         };

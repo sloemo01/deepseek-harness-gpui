@@ -57,6 +57,11 @@ use dsh_ui_prelude::{
 };
 use serde_json::{Value, json};
 
+use dsh_client_ui_agent_preset::units::u154a::{
+    AgentPresetCopy, AgentPresetOption, AgentPresetSettingsState, RosterStatus,
+    create_plugin_menu_item,
+};
+
 use super::plugin_document::PluginDocument;
 use super::plugin_market::{MarketProbe, MarketRemote, MarketView, locale_seams};
 use crate::transport;
@@ -450,6 +455,8 @@ fn object_availability(value: Option<&Value>) -> bool {
 pub enum SurfaceEvent {
     /// The voice-input bundle was enabled or disabled without a restart.
     VoiceBundleApplied(bool),
+    /// Start a Creator draft.
+    CreatePlugin,
 }
 
 impl gpui::EventEmitter<SurfaceEvent> for PluginManagerSurface {}
@@ -495,6 +502,8 @@ pub struct PluginManagerSurface {
     refresh_toast: RefreshToast,
     activated: Option<String>,
     viewport_width: f32,
+    scroll: gpui::ScrollHandle,
+    presets: AgentPresetSettingsState,
 }
 
 impl PluginManagerSurface {
@@ -559,11 +568,23 @@ impl PluginManagerSurface {
             refresh_toast: RefreshToast::default(),
             activated: None,
             viewport_width,
+            scroll: Default::default(),
+            presets: Default::default(),
         };
         let effects = this.manager.act(Action::Load, now_ms());
         this.run_effects(effects, cx);
         this.load_settings_directory(cx);
         this
+    }
+
+    /// Adopt the loaded preset roster, which decides whether Creator is offered.
+    pub(super) fn set_presets(&mut self, options: Vec<AgentPresetOption>, cx: &mut Context<Self>) {
+        self.presets = AgentPresetSettingsState {
+            status: RosterStatus::Ready,
+            options,
+            error: None,
+        };
+        cx.notify();
     }
 
     /// Open the Plugins main list, as the oracle `pluginNavigation.openList`.
@@ -1490,6 +1511,19 @@ impl PluginManagerSurface {
     /// feature-isolated: it receives elements, never the cards' controllers.
     fn render_config_slots(&mut self, window: &mut Window, cx: &mut Context<Self>) -> SlotContent {
         let mut slots = SlotContent::default();
+        let dismiss = self.dispatch.clone();
+        let surface = cx.weak_entity();
+        slots.add_actions.push(create_plugin_menu_item(
+            &self.presets,
+            &AgentPresetCopy::new(self.locale),
+            Rc::new(move |window, cx| {
+                dismiss(PageGesture::Manager(Action::CloseAddMenu), window, cx);
+            }),
+            Rc::new(move |_, cx| {
+                let _ = surface.update(cx, |_, cx| cx.emit(SurfaceEvent::CreatePlugin));
+            }),
+            cx,
+        ));
         let input = self.settings_input_seat();
         let locale = self.locale;
         let summary =
@@ -1649,7 +1683,11 @@ impl PluginManagerSurface {
         cx: &mut Context<Self>,
     ) {
         let key = match &self.navigation.view {
-            View::Package { name, .. } => self.manager.snapshot().packages.iter()
+            View::Package { name, .. } => self
+                .manager
+                .snapshot()
+                .packages
+                .iter()
                 .find(|pkg| pkg.name == *name && pkg.availability != Availability::Missing)
                 .map(|pkg| DetailKey::new(name, pkg.version.as_deref(), self.locale.code())),
             _ => None,
@@ -1674,9 +1712,9 @@ impl PluginManagerSurface {
             let element = if self.document_read.is_some() {
                 Some(PluginDocument::loading(&key, cx))
             } else {
-                self.document
-                    .as_ref()
-                    .map(|document| document.render(self.locale, window.viewport_size().height.into(), cx))
+                self.document.as_ref().map(|document| {
+                    document.render(self.locale, window.viewport_size().height.into(), cx)
+                })
             };
             if let Some(element) = element {
                 slots.bundle_documents.insert(key.name, vec![element]);
@@ -2455,6 +2493,7 @@ impl Render for PluginManagerSurface {
             locale: self.locale,
             animate_loading: !super::motion::reduced(),
             viewport_width: self.viewport_width,
+            scroll: self.scroll.clone(),
             slots,
             row_filters: &self.row_filters,
             version_disclosures: &self.version_disclosures,

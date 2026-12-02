@@ -176,10 +176,10 @@ impl Sessions {
                 hero.publish_sessions(window, cx);
             }
             NavigationEvent::SessionMenu { session, position } => {
-                hero.open_row_menu(super::header_menus::HeaderMenu::Session(
-                    session.clone(),
-                    *position,
-                ), window);
+                hero.open_row_menu(
+                    super::header_menus::HeaderMenu::Session(session.clone(), *position),
+                    window,
+                );
                 cx.notify();
             }
             NavigationEvent::ArchiveSession(session) => {
@@ -196,10 +196,10 @@ impl Sessions {
                 workspace,
                 position,
             } => {
-                hero.open_row_menu(super::header_menus::HeaderMenu::Workspace(
-                    workspace.clone(),
-                    *position,
-                ), window);
+                hero.open_row_menu(
+                    super::header_menus::HeaderMenu::Workspace(workspace.clone(), *position),
+                    window,
+                );
                 cx.notify();
             }
             NavigationEvent::NewSessionIn(workspace) => {
@@ -400,8 +400,13 @@ impl Hero {
                             .items
                             .extend(list.items.into_iter().take(MAX_SESSIONS));
                         if super::fixture::requested() {
-                            let cwd = hero.workspaces.first().map(|workspace| workspace.path.clone());
-                            hero.sessions.items.push(super::fixture::session_summary(cwd));
+                            let cwd = hero
+                                .workspaces
+                                .first()
+                                .map(|workspace| workspace.path.clone());
+                            hero.sessions
+                                .items
+                                .push(super::fixture::session_summary(cwd));
                         }
                     }
                     Err(error) => log::warn!("{error}"),
@@ -445,7 +450,8 @@ impl Hero {
             let title = if blank {
                 cx.t(ns::WORKSPACE, "session.new")
             } else {
-                row.title().cloned()
+                row.title()
+                    .cloned()
                     .unwrap_or_else(|| cx.t(ns::WORKSPACE, "session.untitled"))
             };
             NavigationRow::Session {
@@ -453,14 +459,17 @@ impl Hero {
                 title,
                 depth,
                 row: SessionRow {
-                    selected: self.turn.session.as_deref() == Some(row.session_id.as_ref()),
+                    selected: self.pages.active.is_none()
+                        && self.turn.session.as_deref() == Some(row.session_id.as_ref()),
                     blank,
                     activity: self.session_activity(row),
                     pinned: self.sessions.pinned.contains(row.session_id.as_ref()),
                     trailing: pending
                         .map(|(_, compact)| cx.t(ns::WORKSPACE, compact))
-                        .or_else(|| (row.updated_at > 0)
-                            .then(|| super::chat::relative_time(row.updated_at, cx))),
+                        .or_else(|| {
+                            (row.updated_at > 0)
+                                .then(|| super::chat::relative_time(row.updated_at, cx))
+                        }),
                     card: (!blank).then(|| SessionCard {
                         path: row.cwd.clone().map(SharedString::from),
                         age: (row.updated_at > 0).then(|| {
@@ -583,11 +592,16 @@ impl Hero {
                     .collect();
                 pinned_first(&mut members);
                 let id: SharedString = workspace.workspace_id.clone().into();
-                let expanded = self.sessions.expansion.get(&id).copied().unwrap_or_else(|| {
-                    parent
-                        .values()
-                        .any(|parent| *parent == Some(workspace.workspace_id.as_str()))
-                });
+                let expanded = self
+                    .sessions
+                    .expansion
+                    .get(&id)
+                    .copied()
+                    .unwrap_or_else(|| {
+                        parent
+                            .values()
+                            .any(|parent| *parent == Some(workspace.workspace_id.as_str()))
+                    });
                 rows.push(NavigationRow::WorkspaceGroup {
                     id: id.clone(),
                     title: workspace.display_title(&localized_default).into(),
@@ -602,9 +616,14 @@ impl Hero {
                         }),
                         status: None,
                     }),
-                    contains_current: members
-                        .iter()
-                        .any(|row| self.turn.session.as_deref() == Some(row.session_id.as_ref())),
+                    contains_current: expanded
+                        && match self.turn.session.as_deref() {
+                            Some(open) => members.iter().any(|row| row.session_id.as_ref() == open),
+                            None => {
+                                self.selected_workspace.as_deref()
+                                    == Some(workspace.workspace_id.as_str())
+                            }
+                        },
                 });
                 if !expanded {
                     hidden_below = Some(depth);
@@ -620,7 +639,7 @@ impl Hero {
                         title: cx.t(ns::SIDEBAR, "session.new"),
                         depth: depth + 1,
                         row: SessionRow {
-                            selected: true,
+                            selected: self.pages.active.is_none(),
                             blank: true,
                             ..SessionRow::default()
                         },
@@ -667,8 +686,14 @@ fn load_expansion() -> std::collections::HashMap<SharedString, bool> {
     web_sys::window()
         .and_then(|window| window.local_storage().ok().flatten())
         .and_then(|storage| storage.get_item(EXPANSION_KEY).ok().flatten())
-        .and_then(|text| serde_json::from_str::<std::collections::HashMap<String, bool>>(&text).ok())
-        .map(|map| map.into_iter().map(|(key, value)| (key.into(), value)).collect())
+        .and_then(|text| {
+            serde_json::from_str::<std::collections::HashMap<String, bool>>(&text).ok()
+        })
+        .map(|map| {
+            map.into_iter()
+                .map(|(key, value)| (key.into(), value))
+                .collect()
+        })
         .unwrap_or_default()
 }
 

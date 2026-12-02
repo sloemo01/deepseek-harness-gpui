@@ -186,18 +186,16 @@ pub fn create_plugin_menu_item(
     let item = div()
         .id("create-plugin")
         .flex()
-        .items_start()
-        .gap(px(8.0))
-        .px(px(8.0))
+        .items_center()
+        .gap(px(10.0))
+        .h(px(72.0))
+        .px(px(12.0))
         .py(px(6.0))
-        .rounded(px(radius::SM))
-        .text_size(px(14.0))
-        .line_height(px(22.0))
-        .text_color(if enabled {
-            p.alias_label_primary
-        } else {
-            p.alias_label_tertiary
-        })
+        .rounded(px(radius::MD))
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(p.alias_label_primary)
+        .when(!enabled, |item| item.opacity(0.4))
         .child(
             icon("agent-preset-outline")
                 .size(14.0)

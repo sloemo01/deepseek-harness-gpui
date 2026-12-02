@@ -38,29 +38,30 @@ mod browser;
 mod cards;
 mod chat;
 mod clip;
-mod connection;
 mod composer;
+mod connection;
 mod dock;
 mod feedback;
-mod fixture;
 mod fish;
+mod fixture;
 mod follow;
 mod header_menus;
 mod highlight;
 mod jobs;
 mod md;
-mod more_menu;
 mod menu;
+mod mic;
+mod more_menu;
 mod motion;
 mod pages;
 mod panels;
 mod permission;
-mod plugins_page;
 mod plugin_document;
 mod plugin_market;
-mod press;
+mod plugins_page;
 mod presented;
 mod presets_section;
+mod press;
 mod qr;
 mod session_menu;
 mod sessions;
@@ -76,7 +77,6 @@ mod toast;
 mod trajectory;
 mod trigger;
 mod turn_rail;
-mod mic;
 mod voice;
 mod voice_settings;
 
@@ -373,11 +373,13 @@ impl Hero {
         .detach();
         cx.defer_in(window, |this, _, cx| this.refresh_account(cx));
         let workspace_search = cx.new(|cx| {
-            let mut input = dsh_client_ui_primitives::units::u146c::TextInput::new("", 13.0, window, cx);
+            let mut input =
+                dsh_client_ui_primitives::units::u146c::TextInput::new("", 13.0, window, cx);
             input.placeholder = cx.t(ns::WORKSPACE, "picker.search").to_string();
             input
         });
-        cx.observe(&workspace_search, |_, _, cx| cx.notify()).detach();
+        cx.observe(&workspace_search, |_, _, cx| cx.notify())
+            .detach();
         let shortcuts = Self::new_shortcuts(window, cx);
         let voice = Self::new_voice(window, cx);
         Self {
@@ -604,6 +606,11 @@ impl Hero {
         self.preset.update(cx, |preset, cx| {
             preset.update(self.presets.clone(), true, window, cx);
         });
+        if let Some(plugins) = self.pages.plugins() {
+            plugins.update(cx, |plugins, cx| {
+                plugins.set_presets(self.presets.options.clone(), cx);
+            });
+        }
     }
 
     fn workspace_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -670,7 +677,13 @@ impl Hero {
                         .child(self.workspace_search.clone()),
                     ),
             )
-            .child(div().h(px(1.0)).mx(px(4.0)).my(px(2.0)).bg(palette.alias_border_l2))
+            .child(
+                div()
+                    .h(px(1.0))
+                    .mx(px(4.0))
+                    .my(px(2.0))
+                    .bg(palette.alias_border_l2),
+            )
             .child(
                 div()
                     .id("hero-workspaces-list")
@@ -720,7 +733,13 @@ impl Hero {
                             })
                     })),
             )
-            .child(div().h(px(1.0)).mx(px(4.0)).my(px(2.0)).bg(palette.alias_border_l2))
+            .child(
+                div()
+                    .h(px(1.0))
+                    .mx(px(4.0))
+                    .my(px(2.0))
+                    .bg(palette.alias_border_l2),
+            )
             .child(
                 div()
                     .id("hero-workspaces-add")
@@ -899,7 +918,9 @@ impl Render for Hero {
                 )
             })
             .when_some(self.permission_confirmation(cx), |root, confirmation| {
-                root.child(gpui::deferred(div().absolute().inset_0().child(confirmation)).with_priority(3))
+                root.child(
+                    gpui::deferred(div().absolute().inset_0().child(confirmation)).with_priority(3),
+                )
             })
             .child(
                 gpui::deferred(

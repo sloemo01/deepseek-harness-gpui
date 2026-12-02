@@ -452,6 +452,7 @@ pub struct PluginManagerSurface {
     refresh_toast: RefreshToast,
     activated: Option<String>,
     viewport_width: f32,
+    scroll: gpui::ScrollHandle,
 }
 
 impl PluginManagerSurface {
@@ -515,6 +516,7 @@ impl PluginManagerSurface {
             refresh_toast: RefreshToast::default(),
             activated: None,
             viewport_width,
+            scroll: Default::default(),
         };
         let effects = this.manager.act(Action::Load, now_ms());
         this.run_effects(effects, cx);
@@ -2171,6 +2173,7 @@ impl Render for PluginManagerSurface {
             locale: self.locale,
             animate_loading: false,
             viewport_width: self.viewport_width,
+            scroll: self.scroll.clone(),
             slots,
             row_filters: &self.row_filters,
             version_disclosures: &self.version_disclosures,
