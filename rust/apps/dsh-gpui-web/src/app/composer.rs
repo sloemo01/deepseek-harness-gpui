@@ -816,6 +816,11 @@ impl Hero {
         self.turn.sending = true;
         self.turn.wait_for_end = true;
         self.start_ticker(window, cx);
+        let mut content = Vec::new();
+        if !text.is_empty() {
+            content.push(json!({"type": "text", "text": text}));
+        }
+        content.extend(self.turn.submitted_attachments());
         let request = json!({
             "requestId": uuid::Uuid::new_v4().to_string(),
             "sessionId": session_id,
@@ -824,11 +829,6 @@ impl Hero {
         });
         cx.spawn_in(window, async move |this, cx| {
             let result =
-        let mut content = Vec::new();
-        if !text.is_empty() {
-            content.push(json!({"type": "text", "text": text}));
-        }
-        content.extend(self.turn.submitted_attachments());
                 transport::unary::<AcceptedPrompt>("session/prompt", json!({ "request": request }))
                     .await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -841,6 +841,7 @@ impl Hero {
                 match result {
                     Ok(AcceptedPrompt { accepted: true }) => {
                         this.turn.draft.clear();
+                        this.turn.attachments.clear();
                         this.turn.draft_revision += 1;
                         this.sync_composer(window, cx);
                     }
@@ -849,7 +850,6 @@ impl Hero {
                 }
             });
         })
-                        this.turn.attachments.clear();
         .detach();
     }
 
