@@ -748,6 +748,7 @@ pub fn menu_surface(children: Vec<AnyElement>, compact: bool, phase: MenuPhase, 
         .flex_col()
         .p(px(4.0))
         .rounded(px(if compact { radius::MD } else { radius::LG }))
+        .backdrop_filter(px(40.0), 1.5)
         .bg(cx.theme().palette.menu_surface_fill)
         .shadow(
             cx.theme()

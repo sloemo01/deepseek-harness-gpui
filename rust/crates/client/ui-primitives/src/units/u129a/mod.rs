@@ -83,7 +83,9 @@ pub fn button(
         .bg(fill)
         .child(label);
     if kind == ButtonKind::Outline {
-        control = control.border(dsh_ui_prelude::components::hairline()).border_color(p.alias_border_l3);
+        control = control
+            .border(dsh_ui_prelude::components::hairline())
+            .border_color(p.alias_border_l3);
     }
     match action {
         Some(action) => control
@@ -190,6 +192,7 @@ pub fn menu_surface(theme: &dsh_ui_prelude::Theme, compact: bool) -> Div {
         .flex_col()
         .p(px(4.))
         .rounded(px(if compact { radius::MD } else { radius::LG }))
+        .backdrop_filter(px(40.0), 1.5)
         .bg(theme.palette.menu_surface_fill)
         .shadow(theme.elevation_soft(theme.palette.alias_border_l3))
         .text_color(theme.palette.alias_label_primary)

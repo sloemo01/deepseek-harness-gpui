@@ -101,15 +101,9 @@ pub(super) fn menu(
         .overflow_y_scroll()
         .p(px(4.0))
         .rounded(px(16.0))
-        .bg(p.alias_bg_base)
+        .backdrop_filter(px(40.0), 1.5)
+        .bg(p.menu_surface_fill)
         .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-        .child(
-            div()
-                .absolute()
-                .inset_0()
-                .rounded(px(16.0))
-                .bg(p.specific_menu),
-        )
         .on_mouse_down_out(move |event, window, cx| {
             if !anchor.get().contains(&event.position) {
                 let _ = outside.update(cx, |hero, cx| hero.dismiss_permission(window, cx));

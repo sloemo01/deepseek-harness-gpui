@@ -11,12 +11,12 @@ use std::collections::{BTreeMap, HashMap};
 
 use dsh_client_ui_commands::units::u144b::{
     CommandContribution, CommandUiRegistry, CommandUiSpec,
-    catalog::{CommandLocale, SlashCommandIcon},
+    catalog::{BuiltinCommand, CommandLocale, SlashCommandIcon},
     skill_menu::{
         COMMAND_SOURCE_NAME, SKILL_SOURCE_NAME, SkillCatalog, SkillCatalogEntry,
         slash_menu_projection,
     },
-    surface::{HostDescriptor, HostInput, MenuDecision, dispatch_menu},
+    surface::{HostDescriptor, HostInput, MenuDecision, builtin_command_name, dispatch_menu},
 };
 use dsh_client_ui_input_trigger::units::u141b::{
     ClientSessionContext, CommandClaim, GuardTier, InputTriggerCandidate,
@@ -34,7 +34,7 @@ use dsh_client_ui_reference::units::u147c::{
     pick_candidate, session_candidate,
 };
 use dsh_ui_prelude::{ActiveTheme, Localize, locale::Catalog};
-use gpui::{AnyElement, App, Context, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, SharedString, Window, prelude::*, px};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -45,9 +45,7 @@ const REFERENCE_SOURCE: &str = "reference";
 const MAX_FILE_ROWS: usize = 24;
 const MAX_SESSION_ROWS: usize = 8;
 /// Gap between the menu's bottom edge and the composer card.
-const MENU_GAP: f32 = 6.0;
-/// Composer card bottom inset from the viewport bottom in the docked layout.
-const CARD_BOTTOM_INSET: f32 = 130.0;
+const MENU_GAP: f32 = 4.0;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,12 +64,22 @@ struct WireCommand {
     input: Option<WireInput>,
 }
 
+pub(super) struct CommandSubmission {
+    line: String,
+    accepts_files: bool,
+    downloads_session: bool,
+}
+
 async fn fetch_commands(session: &str) -> Result<Vec<WireCommand>, String> {
     transport::unary("commands/list", json!({ "agentId": session })).await
 }
 
 fn slash_name(draft: &str) -> Option<&str> {
-    draft.trim_start().strip_prefix('/')?.split_whitespace().next()
+    draft
+        .trim_start()
+        .strip_prefix('/')?
+        .split_whitespace()
+        .next()
 }
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -756,6 +764,10 @@ impl Hero {
             return;
         };
         let commands = self.trigger.commands.clone();
+        let downloads_session = commands.iter().any(|descriptor| {
+            descriptor.name == name
+                && builtin_command_name(descriptor) == Some(BuiltinCommand::Export)
+        });
         let locale = command_locale(cx);
         let decision = dispatch_menu(
             name,
@@ -784,7 +796,7 @@ impl Hero {
             }
             Some(MenuDecision::DetachedExecute { line }) => {
                 self.replace_draft(span, "", window, cx);
-                self.execute_command(session, line, Vec::new(), window, cx);
+                self.execute_command(session, line, Vec::new(), downloads_session, window, cx);
             }
             Some(MenuDecision::Invoke { .. }) | None => {}
         }
@@ -801,9 +813,17 @@ impl Hero {
             .turn
             .session
             .as_deref()
-            .and_then(|id| self.sessions.items.iter().find(|row| row.session_id.as_ref() == id))
+            .and_then(|id| {
+                self.sessions
+                    .items
+                    .iter()
+                    .find(|row| row.session_id.as_ref() == id)
+            })
             .and_then(|row| row.cwd.clone())
-            .and_then(|cwd| path.strip_prefix(&format!("{}/", cwd.trim_end_matches('/'))).map(str::to_owned))
+            .and_then(|cwd| {
+                path.strip_prefix(&format!("{}/", cwd.trim_end_matches('/')))
+                    .map(str::to_owned)
+            })
             .unwrap_or_else(|| path.to_owned());
         let t = Translator::new(locale(cx));
         let rows = file_candidate(
@@ -818,9 +838,12 @@ impl Hero {
         let Some(value) = rows.first().map(|row| row.value.clone()) else {
             return;
         };
-        if let Ok(ReferenceOutcome::Insert(insert)) =
-            pick_candidate(Some(value.as_str()), ReferencePickAction::Pick, None, |_| {})
-        {
+        if let Ok(ReferenceOutcome::Insert(insert)) = pick_candidate(
+            Some(value.as_str()),
+            ReferencePickAction::Pick,
+            None,
+            |_| {},
+        ) {
             let mut draft = self.turn.draft.clone();
             if !draft.is_empty() && !draft.ends_with(char::is_whitespace) {
                 draft.push(' ');
@@ -850,17 +873,18 @@ impl Hero {
     }
 
     /// The command line a submitted draft runs, when it names a Host command.
-    pub(super) fn command_line(&self, draft: &str) -> Option<(String, bool)> {
+    pub(super) fn command_line(&self, draft: &str) -> Option<CommandSubmission> {
         let draft = draft.trim_start();
         if let Some((claim, prefix)) = &self.trigger.claim
             && let Some(rest) = draft.strip_prefix(claim.token.trim_end())
         {
-            return Some((
-                format!("{}{}", prefix.trim_end(), rest)
+            return Some(CommandSubmission {
+                line: format!("{}{}", prefix.trim_end(), rest)
                     .trim_end()
                     .to_owned(),
-                claim.attachments,
-            ));
+                accepts_files: claim.attachments,
+                downloads_session: false,
+            });
         }
         let name = slash_name(draft)?;
         if self.trigger.catalog_session != self.turn.session {
@@ -870,13 +894,20 @@ impl Hero {
             .commands
             .iter()
             .find(|command| command.name == name)
-            .map(|command| (draft.trim_end().to_owned(), command.input.as_ref().is_some_and(|input| input.attachments)))
+            .map(|command| CommandSubmission {
+                line: draft.trim_end().to_owned(),
+                accepts_files: command
+                    .input
+                    .as_ref()
+                    .is_some_and(|input| input.attachments),
+                downloads_session: builtin_command_name(command) == Some(BuiltinCommand::Export),
+            })
     }
 
     pub(super) async fn resolve_uncached_command(
         session: &str,
         text: &str,
-    ) -> Result<Option<(String, bool)>, String> {
+    ) -> Result<Option<CommandSubmission>, String> {
         let Some(name) = slash_name(text) else {
             return Ok(None);
         };
@@ -884,7 +915,12 @@ impl Hero {
             .await?
             .into_iter()
             .find(|command| command.name == name)
-            .map(|command| (text.trim().to_owned(), command.input.is_some_and(|input| input.attachments))))
+            .map(|command| CommandSubmission {
+                line: text.trim().to_owned(),
+                accepts_files: command.input.is_some_and(|input| input.attachments),
+                downloads_session: command.definition_id.as_deref()
+                    == Some(BuiltinCommand::Export.definition_id()),
+            }))
     }
 
     pub(super) fn needs_command_catalog(&self, session: &str, text: &str) -> bool {
@@ -892,17 +928,32 @@ impl Hero {
     }
 
     pub(super) fn submit_command(
-        &mut self, session: String, line: String, accepts_files: bool, window: &Window, cx: &mut Context<Self>,
+        &mut self,
+        session: String,
+        command: CommandSubmission,
+        window: &Window,
+        cx: &mut Context<Self>,
     ) {
         let attachments = self.turn.submitted_attachments();
-        if !attachments.is_empty() && !accepts_files {
-            let name = slash_name(&line).unwrap_or_default();
-            let message = cx.t_with("command", "notice.attachmentsUnsupported", &[("command", name)]);
+        if !attachments.is_empty() && !command.accepts_files {
+            let name = slash_name(&command.line).unwrap_or_default();
+            let message = cx.t_with(
+                "command",
+                "notice.attachmentsUnsupported",
+                &[("command", name)],
+            );
             self.trigger.toast_seq += 1;
             self.trigger.toast = Some((message, self.trigger.toast_seq));
             return;
         }
-        self.execute_command(session, line, attachments, window, cx);
+        self.execute_command(
+            session,
+            command.line,
+            attachments,
+            command.downloads_session,
+            window,
+            cx,
+        );
     }
 
     fn execute_command(
@@ -910,6 +961,7 @@ impl Hero {
         session: String,
         line: String,
         attachments: Vec<serde_json::Value>,
+        downloads_session: bool,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
@@ -934,9 +986,32 @@ impl Hero {
                 if submitted_files {
                     hero.turn.submitting_files = false;
                 }
+                if downloads_session
+                    && result.as_ref().is_ok_and(|value| {
+                        value
+                            .pointer("/result/kind")
+                            .and_then(serde_json::Value::as_str)
+                            == Some("success")
+                    })
+                {
+                    hero.download_session_log(window, cx);
+                }
                 let failure = match result {
-                    Ok(value) if submitted_files && (value.is_null() || value.pointer("/result/kind").and_then(serde_json::Value::as_str) == Some("error")) => {
-                        Some(value.pointer("/result/text").and_then(serde_json::Value::as_str).unwrap_or(&line).to_owned())
+                    Ok(value)
+                        if submitted_files
+                            && (value.is_null()
+                                || value
+                                    .pointer("/result/kind")
+                                    .and_then(serde_json::Value::as_str)
+                                    == Some("error")) =>
+                    {
+                        Some(
+                            value
+                                .pointer("/result/text")
+                                .and_then(serde_json::Value::as_str)
+                                .unwrap_or(&line)
+                                .to_owned(),
+                        )
                     }
                     Ok(value) if value.get("isError").and_then(|v| v.as_bool()) == Some(true) => {
                         value
@@ -965,11 +1040,7 @@ impl Hero {
     }
 
     /// Projected menu for this render, with the anchored list height.
-    pub(super) fn trigger_view(
-        &self,
-        window: &Window,
-        cx: &App,
-    ) -> (TriggerMenuViewModel, TriggerMenuCopy, f32) {
+    pub(super) fn trigger_view(&self, cx: &App) -> (TriggerMenuViewModel, TriggerMenuCopy) {
         let copy = TriggerMenuCopy::new(cx);
         let mut headers = BTreeMap::new();
         if let Some(hit) = &self.trigger.state.hit
@@ -993,9 +1064,7 @@ impl Hero {
         let model = project_trigger_menu(&self.trigger.state, &headers, &copy, |source| {
             cx.t("slash.menu", source).to_string()
         });
-        let anchor = f32::from(window.viewport_size().height) - CARD_BOTTOM_INSET;
-        let height = anchored_max_height(anchor, MENU_MAX_HEIGHT, MENU_TOP_MARGIN);
-        (model, copy, height)
+        (model, copy)
     }
 }
 
@@ -1018,10 +1087,11 @@ fn candidate(row: dsh_client_ui_reference::units::u147c::CandidateRow) -> InputT
 pub(super) fn overlay(
     model: &TriggerMenuViewModel,
     copy: &TriggerMenuCopy,
-    max_height: f32,
     hero: gpui::WeakEntity<Hero>,
-    cx: &App,
 ) -> Option<AnyElement> {
+    if !model.open {
+        return None;
+    }
     let pick_owner = hero.clone();
     let crumb_owner = hero.clone();
     let actions = TriggerMenuActions::new(
@@ -1037,18 +1107,39 @@ pub(super) fn overlay(
             let _ = hero.update(cx, |hero, cx| hero.hover_trigger(source, index, window, cx));
         },
     );
-    let menu = render_trigger_menu(model, copy, actions, max_height, cx)?;
-    // The oracle blurs the page behind its translucent menu surface; the web
-    // backend has no backdrop filter, so an opaque base stands in for it.
+    let model = model.clone();
+    let copy = copy.clone();
     Some(
-        div()
-            .absolute()
-            .left(px(0.0))
-            .right(px(0.0))
-            .bottom(px(MENU_GAP))
-            .rounded(px(dsh_ui_prelude::metrics::radius::LG))
-            .bg(cx.theme().palette.alias_bg_base)
-            .child(menu)
-            .into_any_element(),
+        gpui::canvas(
+            move |bounds, window, cx| {
+                let bottom = bounds.origin.y - px(MENU_GAP);
+                let max_height =
+                    anchored_max_height(f32::from(bottom), MENU_MAX_HEIGHT, MENU_TOP_MARGIN);
+                let mut menu = render_trigger_menu(&model, &copy, actions, max_height, cx)?;
+                let size = menu.layout_as_root(
+                    gpui::size(
+                        gpui::AvailableSpace::Definite(bounds.size.width),
+                        gpui::AvailableSpace::MinContent,
+                    ),
+                    window,
+                    cx,
+                );
+                let origin = gpui::point(bounds.origin.x, bottom - size.height);
+                crate::diagnostics::set_trigger_menu_bounds(gpui::Bounds { origin, size });
+                menu.prepaint_at(origin, window, cx);
+                Some(menu)
+            },
+            |_, menu, window, cx| {
+                if let Some(mut menu) = menu {
+                    menu.paint(window, cx);
+                }
+            },
+        )
+        .absolute()
+        .left(px(0.0))
+        .right(px(0.0))
+        .top(px(0.0))
+        .h(px(0.0))
+        .into_any_element(),
     )
 }
