@@ -3,7 +3,7 @@ use crate::{
     HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Size, TextOverflow,
     TextRun, TextStyle, TooltipId, WhiteSpace, Window, WrappedLine, WrappedLineLayout,
-    register_tooltip_mouse_handlers, set_tooltip_on_window,
+    point, px, register_tooltip_mouse_handlers, set_tooltip_on_window, size,
 };
 use anyhow::Context as _;
 use smallvec::SmallVec;
@@ -628,6 +628,49 @@ impl TextLayout {
         }
 
         None
+    }
+
+    /// The boxes a byte range covers, one per visual line. Spaces hanging at
+    /// the end of a wrapped line are left out.
+    pub fn range_bounds(&self, range: Range<usize>) -> Vec<Bounds<Pixels>> {
+        let element_state = self.0.borrow();
+        let element_state = element_state
+            .as_ref()
+            .expect("measurement has not been performed");
+        let mut origin = element_state
+            .bounds
+            .expect("prepaint has not been performed")
+            .origin;
+        let line_height = element_state.line_height;
+        let mut line_start = 0;
+        let mut out = Vec::new();
+        for line in &element_state.lines {
+            let layout = &line.unwrapped_layout;
+            let mut row_start = 0;
+            let ends = line.wrap_boundaries().iter().map(|boundary| {
+                layout.runs[boundary.run_ix].glyphs[boundary.glyph_ix].index
+            });
+            for row_end in ends.chain([line.len()]) {
+                let start = range.start.saturating_sub(line_start).max(row_start);
+                let end = range.end.saturating_sub(line_start).min(row_end);
+                if start < end {
+                    let end = start + line.text[start..end].trim_end_matches(' ').len();
+                    let x = layout.x_for_index(start);
+                    let width = layout.x_for_index(end) - x;
+                    if width > px(0.) {
+                        let left = x - layout.x_for_index(row_start);
+                        out.push(Bounds {
+                            origin: point(origin.x + left, origin.y),
+                            size: size(width, line_height),
+                        });
+                    }
+                }
+                row_start = row_end;
+                origin.y += line_height;
+            }
+            line_start += line.len() + 1;
+        }
+        out
     }
 
     /// Retrieve the layout for the line containing the given byte index.

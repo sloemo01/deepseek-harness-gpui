@@ -61,8 +61,15 @@ impl Mentions {
     }
 }
 
-/// Spaces standing in for the chip's 5px inline padding and its border.
-const CHIP_PAD: &str = "\u{2005}\u{2009}";
+/// Spaces standing in for the chip's 5px inline padding and its border. The
+/// outer ones are `ATOM_EDGE`s, so a chip wraps as one box.
+const CHIP_PAD: [&str; 2] = ["\u{2005}\u{2009}\u{200A}", "\u{200A}\u{2009}\u{2005}"];
+/// The same for the 3px padding of Think chips, which wrap as text.
+const COMPACT_PAD: &str = "\u{2009}";
+/// What [`COMPACT_PAD`] lacks of the padding and border.
+const COMPACT_OUTSET: f32 = 1.0;
+/// Content area of inline code in a Think body, and its border.
+const COMPACT_CHIP_HEIGHT: f32 = 18.0;
 /// Inline code size in thousandths of the surrounding text.
 const CODE_SIZE: u32 = 875;
 /// Chip box: a 19px line and its border.
@@ -86,6 +93,7 @@ struct Inline<'m> {
     glyphs: Vec<(usize, LinkIconKind)>,
     mentions: &'m Mentions,
     in_link: bool,
+    compact: bool,
 }
 
 /// Oracle `classifyLinkPath` code category for the chip glyph.
@@ -164,7 +172,8 @@ fn push_chip(
     let p = cx.theme().palette;
     let chip = style;
     let start = out.text.len();
-    push(out, CHIP_PAD, chip);
+    let [open, close] = if out.compact { [COMPACT_PAD; 2] } else { CHIP_PAD };
+    push(out, open, chip);
     let body = out.text.len();
     match path {
         Some(path) => {
@@ -182,7 +191,7 @@ fn push_chip(
         }
         None => push(out, value, chip),
     }
-    push(out, CHIP_PAD, chip);
+    push(out, close, chip);
     out.code.push(start..out.text.len());
 }
 
@@ -222,7 +231,7 @@ fn collect_inline(nodes: &[MarkdownNode], style: HighlightStyle, out: &mut Inlin
                         }),
                         ..style
                     },
-                    Tag::Link { .. } => HighlightStyle {
+                    Tag::Link { .. } if !out.compact => HighlightStyle {
                         color: Some(p.alias_link.into()),
                         font_weight: Some(FontWeight::MEDIUM),
                         ..style
@@ -286,6 +295,7 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         glyphs: Vec::new(),
         mentions: ctx.mentions,
         in_link: false,
+        compact: ctx.compact,
     };
     collect_inline(nodes, HighlightStyle::default(), &mut inline, cx);
     let text = SharedString::from(inline.text);
@@ -304,9 +314,10 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
             },
             ..TextStyle::default()
         };
-        // Ligatures stay off, and code outside headings is set smaller.
+        // Ligatures stay off, and code in replies is set smaller than the text
+        // around it, except in headings.
         let mut features = vec![("calt".to_string(), 0)];
-        if !ctx.heading {
+        if !ctx.heading && !ctx.compact {
             features.push(("DSsz".to_string(), CODE_SIZE));
         }
         let features = FontFeatures(std::sync::Arc::new(features));
@@ -390,9 +401,9 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         return text_element;
     }
     let p = cx.theme().palette;
-    let link_color: Hsla = p.alias_link.into();
+    let link_color: Hsla = if ctx.compact { ctx.color } else { p.alias_link.into() };
     let (chip_fill, chip_border) = (p.alias_markdown_inline_code, p.alias_border_l1);
-    let heading = ctx.heading;
+    let (heading, compact) = (ctx.heading, ctx.compact);
     let behind = layout.clone();
     div()
         .relative()
@@ -401,14 +412,29 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                 |_, _, _| (),
                 move |_, (), window, _| {
                     let line = behind.line_height();
-                    let height = if heading { line } else { px(CHIP_HEIGHT) };
+                    use dsh_ui_prelude::metrics::radius;
+                    let (height, corner) = match (compact, heading) {
+                        (true, _) => (px(COMPACT_CHIP_HEIGHT), radius::XS),
+                        (false, true) => (line, radius::SM),
+                        (false, false) => (px(CHIP_HEIGHT), radius::SM),
+                    };
                     for chip in &chips {
-                        for mut bounds in spans(&behind, chip) {
+                        let mut pieces = behind.range_bounds(chip.clone());
+                        if !compact {
+                            // One box, however many lines its text takes.
+                            let whole = pieces.into_iter().reduce(|all, piece| all.union(&piece));
+                            pieces = whole.into_iter().collect();
+                        }
+                        for mut bounds in pieces {
                             bounds.origin.y += (line - height) / 2.0;
-                            bounds.size.height = height;
-                            window.paint_quad(gpui::quad(
+                            bounds.size.height -= line - height;
+                            if compact {
+                                bounds.origin.x -= px(COMPACT_OUTSET);
+                                bounds.size.width += px(COMPACT_OUTSET * 2.0);
+                            }
+                            window.paint_smooth_quad(gpui::quad(
                                 bounds,
-                                px(dsh_ui_prelude::metrics::radius::SM),
+                                px(corner),
                                 chip_fill,
                                 hairline(),
                                 chip_border,
@@ -430,7 +456,8 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                     let font = window.text_style().font_size.to_pixels(window.rem_size());
                     let size = font * 1.1;
                     for (index, kind) in &glyphs {
-                        let Some(origin) = layout.position_for_index(*index) else {
+                        let slot = layout.range_bounds(*index..*index + ICON_SLOT.len());
+                        let Some(origin) = slot.first().map(|slot| slot.origin) else {
                             continue;
                         };
                         let bounds = gpui::Bounds {
@@ -451,23 +478,25 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                     let hovered = HOVERED_LINK.with_borrow(|hovered| {
                         hovered.as_ref().filter(|(hovered, _)| *hovered == id).map(|(_, ix)| *ix)
                     });
-                    let Some(mut range) = hovered.and_then(|ix| ranges.get(ix)).cloned() else {
-                        return;
-                    };
-                    if glyphs.iter().any(|(index, _)| *index == range.start) {
-                        range.start += ICON_SLOT.len();
-                    }
-                    for span in spans(&layout, &range) {
-                        // A dotted line 3px under the baseline.
-                        let y = span.origin.y + line / 2.0 + font * 0.36 + px(3.0);
-                        let mut x = span.left();
-                        while x < span.right() {
-                            let dot = gpui::Bounds {
-                                origin: gpui::point(x, y),
-                                size: gpui::size(px(1.0), px(1.0)),
-                            };
-                            window.paint_quad(gpui::fill(dot, link_color));
-                            x += px(2.0);
+                    // Links in a Think body are always underlined.
+                    let lined = ranges.iter().enumerate().filter(|(ix, _)| compact || hovered == Some(*ix));
+                    for (_, range) in lined {
+                        let mut range = range.clone();
+                        if glyphs.iter().any(|(index, _)| *index == range.start) {
+                            range.start += ICON_SLOT.len();
+                        }
+                        for span in layout.range_bounds(range) {
+                            // A dotted line 3px under the baseline.
+                            let y = span.origin.y + line / 2.0 + font * 0.36 + px(3.0);
+                            let mut x = span.left();
+                            while x < span.right() {
+                                let dot = gpui::Bounds {
+                                    origin: gpui::point(x, y),
+                                    size: gpui::size(px(1.0), px(1.0)),
+                                };
+                                window.paint_quad(gpui::fill(dot, link_color));
+                                x += px(2.0);
+                            }
                         }
                     }
                 },
@@ -476,33 +505,6 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
             .size_full(),
         )
         .into_any_element()
-}
-
-/// Line boxes a text range covers, one per visual line.
-fn spans(layout: &gpui::TextLayout, range: &Range<usize>) -> Vec<gpui::Bounds<gpui::Pixels>> {
-    let (Some(start), Some(end)) = (
-        layout.position_for_index(range.start),
-        layout.position_for_index(range.end),
-    ) else {
-        return Vec::new();
-    };
-    let bounds = layout.bounds();
-    let line = layout.line_height();
-    let mut spans = Vec::new();
-    let mut y = start.y;
-    while y <= end.y {
-        let left = if y == start.y { start.x } else { bounds.left() };
-        let last = y + line > end.y;
-        let right = if last { end.x } else { bounds.right() };
-        if right > left {
-            spans.push(gpui::Bounds {
-                origin: gpui::point(left, y),
-                size: gpui::size(right - left, line),
-            });
-        }
-        y += line;
-    }
-    spans
 }
 
 /// Asset glyph of one link-icon category.

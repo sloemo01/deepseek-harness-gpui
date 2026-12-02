@@ -2963,6 +2963,12 @@ impl Window {
         self.paint_quad_with_corners(quad, false);
     }
 
+    /// Paint a quad with the theme's smooth corners where the platform has them,
+    /// as styled elements do.
+    pub fn paint_smooth_quad(&mut self, quad: PaintQuad) {
+        self.paint_quad_with_corners(quad, self.supports_smooth_corners());
+    }
+
     pub(crate) fn paint_quad_with_corners(&mut self, quad: PaintQuad, _smooth_corners: bool) {
         self.invalidator.debug_assert_paint();
 
