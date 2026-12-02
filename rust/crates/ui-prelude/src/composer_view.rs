@@ -693,8 +693,10 @@ impl Element for DraftElement {
         let empty = input.draft.text().is_empty();
         let text_len = input.draft.text().len();
         let (text, color) = if empty {
-            let mut muted = window.text_style().color;
-            muted.a *= 0.5;
+            let muted = cx.try_global::<Theme>().map_or_else(
+                || window.text_style().color.opacity(0.5),
+                |theme| theme.palette.alias_label_caption.into(),
+            );
             (input.placeholder.clone(), muted)
         } else {
             (

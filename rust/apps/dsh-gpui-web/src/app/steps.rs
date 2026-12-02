@@ -382,6 +382,17 @@ fn tool_trailing(view: &View, lit: bool, cx: &App) -> Vec<AnyElement> {
     out
 }
 
+/// The dot between a row's title and its details.
+fn separator(cx: &App) -> AnyElement {
+    div()
+        .flex_none()
+        .size(px(2.0))
+        .mx(px(8.0))
+        .rounded_full()
+        .bg(cx.theme().palette.alias_label_caption)
+        .into_any_element()
+}
+
 /// `DisclosureRow` with a Think or tool body below it when open.
 pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
@@ -392,9 +403,11 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
         depth,
     } = member;
     let view = step.call.as_ref().map(|call| call.view(cx));
-    let expandable = match &view {
-        Some(view) => view.body.is_some(),
-        None => step.detail.is_some(),
+    let context = step.context.as_ref().map(|context| context.head(cx));
+    let expandable = match (&view, &context) {
+        (Some(view), _) => view.body.is_some(),
+        (None, Some(context)) => context.expandable,
+        (None, None) => step.detail.is_some(),
     };
     let open = *expanded && expandable;
     let (title, glyph, summary) = match (&view, &step.notice) {
@@ -410,6 +423,11 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
             let (ns, title) = notice.title();
             (cx.t(ns, title), notice.glyph(), notice_summary(notice, cx))
         }
+        (None, None) if let Some(context) = &context => (
+            context.title.clone(),
+            context.glyph,
+            SharedString::default(),
+        ),
         (None, None) => {
             let title = match activity::row_title(step) {
                 Some((ns, title)) => cx.t(ns, title),
@@ -466,16 +484,22 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
                 })
                 .child(maybe_shimmer(title, running, format!("{key}:title"), cx)),
         )
+        .children(
+            context
+                .iter()
+                .flat_map(|context| &context.details)
+                .flat_map(|detail| {
+                    [
+                        separator(cx),
+                        truncated(detail.clone())
+                            .flex_initial()
+                            .text_color(p.alias_label_tertiary)
+                            .into_any_element(),
+                    ]
+                }),
+        )
         .when(!summary.is_empty(), |row| {
-            row.child(
-                div()
-                    .flex_none()
-                    .size(px(2.0))
-                    .mx(px(8.0))
-                    .rounded_full()
-                    .bg(p.alias_label_caption),
-            )
-            .child(if let Some(view) = &view {
+            row.child(separator(cx)).child(if let Some(view) = &view {
                 tool_summary(key, view, summary, running, color.into(), hero, cx)
             } else if step.streaming {
                 let background = Hsla::from(p.alias_bg_base);
@@ -523,6 +547,8 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
         None
     } else if let Some(view) = &view {
         super::tool_cards::body(key, group.clone(), view, typ.body, hero, cx)
+    } else if let Some(context) = &step.context {
+        Some(context.body(key, 22.0 + typ.delta(), cx))
     } else {
         step.detail.as_ref().map(|detail| {
             div()

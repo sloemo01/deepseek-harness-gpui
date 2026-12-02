@@ -625,8 +625,7 @@ pub(super) fn derive_lines(
             stopped,
         });
         let flow_start = lines.len();
-        // Where the process control stands, which a running turn leaves empty.
-        let control;
+        lines.extend(disclosure);
         if open {
             enum Row<'a> {
                 Step(String, Step),
@@ -694,14 +693,6 @@ pub(super) fn derive_lines(
                     }),
             );
             rows.sort_by_key(|(at, _)| *at);
-            // The control stands before the turn's first evidence of work, so
-            // context injected ahead of it forms a group above the control.
-            let ahead = rows
-                .iter()
-                .position(
-                    |(_, row)| !matches!(row, Row::Step(_, step) if step.kind == StepKind::Context),
-                )
-                .unwrap_or(0);
             let grouped = prefs.group_steps(!running_turn, latest);
             let mut members: Vec<Member> = Vec::new();
             let flush = |members: &mut Vec<Member>, closed: bool, lines: &mut Vec<ChatLine>| {
@@ -740,14 +731,7 @@ pub(super) fn derive_lines(
                     members,
                 });
             };
-            let mut control_at = flow_start;
-            let mut disclosure = disclosure;
-            for (position, (_, row)) in rows.into_iter().enumerate() {
-                if position == ahead {
-                    flush(&mut members, true, &mut lines);
-                    control_at = lines.len();
-                    lines.extend(disclosure.take());
-                }
+            for (_, row) in rows {
                 match row {
                     Row::Step(key, step) => {
                         if let Some(notice @ activity::Notice::Retry { .. }) = step.notice {
@@ -779,11 +763,7 @@ pub(super) fn derive_lines(
                 }
             }
             flush(&mut members, !running_turn, &mut lines);
-            lines.extend(disclosure);
-            control = control_at;
         } else {
-            control = flow_start;
-            lines.extend(disclosure);
             let first = if prefs.final_reply_only {
                 group.replies.len().saturating_sub(1)
             } else {
@@ -793,7 +773,7 @@ pub(super) fn derive_lines(
                 lines.push(reply_line(reply, &mut shared));
             }
         }
-        set_flow_gaps(&mut lines, flow_start, control);
+        set_flow_gaps(&mut lines, flow_start);
         if running_turn
             && let Some(turn) = group.turn
             && let Some(started_at) = activity.started_at(turn)
@@ -997,10 +977,10 @@ fn grouped(count: u64) -> String {
 
 /// Vertical gaps of one turn's process rows (`--dsh-chat-flow-gap`): 16px
 /// around the process control, 12px around replies, 4px elsewhere.
-fn set_flow_gaps(lines: &mut [ChatLine], start: usize, control: usize) {
+fn set_flow_gaps(lines: &mut [ChatLine], start: usize) {
     for ix in start..lines.len() {
         let after_control =
-            ix == control || ix > 0 && matches!(lines[ix - 1], ChatLine::Disclosure { .. });
+            ix == start || ix > 0 && matches!(lines[ix - 1], ChatLine::Disclosure { .. });
         let reply = |line: &ChatLine| matches!(line, ChatLine::Assistant { .. });
         let gap = if ix == 0 || after_control {
             16.0
@@ -1558,14 +1538,15 @@ pub(super) fn render_line(
                                         .text_color(p.alias_label_secondary)
                                         .child(cx.t("chat", "message.trigger.explanation")),
                                 )
-                                .child(
+                                .child(super::tool_cards::capped(
+                                    format!("{key}:text"),
+                                    240.0,
                                     div()
-                                        .max_h(px(240.0))
-                                        .overflow_hidden()
                                         .whitespace_normal()
                                         .text_color(p.alias_label_secondary)
                                         .child(trigger.text.clone()),
-                                ),
+                                    cx,
+                                )),
                         )
                     })
                     .into_any_element()

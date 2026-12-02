@@ -40,6 +40,7 @@ mod chat;
 mod clip;
 mod composer;
 mod connection;
+mod context_row;
 mod dock;
 mod feedback;
 mod fish;
@@ -897,6 +898,7 @@ impl Render for Hero {
         }
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
         self.open_pending_plan_review(window, cx);
+        self.focus_pending_answer(window, cx);
         let left = self.left_sidebar(window, cx);
         let right = self.right_sidebar(window, cx);
         let body = if let Some(page) = self.panel_body(cx) {

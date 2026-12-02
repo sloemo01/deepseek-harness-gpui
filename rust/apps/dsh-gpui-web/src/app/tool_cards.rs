@@ -64,7 +64,7 @@ fn flip(key: String) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'sta
 }
 
 /// Text in the code family at `line` px per row.
-fn mono(element: Div, line: f32, cx: &App) -> Div {
+pub(super) fn mono(element: Div, line: f32, cx: &App) -> Div {
     let mut element = element
         .font_family(cx.theme().typography.code_family.clone())
         .text_size(px(CODE))
@@ -94,7 +94,7 @@ fn surface(bordered: bool, cx: &App) -> Div {
 
 /// `content` in a box of at most `max` px that scrolls on its own and hands
 /// the wheel to the transcript at either end.
-fn capped(key: String, max: f32, content: impl IntoElement, cx: &App) -> Div {
+pub(super) fn capped(key: String, max: f32, content: impl IntoElement, cx: &App) -> Div {
     let theme = cx.theme();
     let (handle, bar) =
         SCROLLERS.with_borrow_mut(|all| all.entry(key.clone()).or_default().clone());

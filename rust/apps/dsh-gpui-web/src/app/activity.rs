@@ -14,6 +14,7 @@ use dsh_client_ui_tool::units::u127a::TodoItem;
 use gpui::SharedString;
 use serde_json::Value;
 
+use super::context_row::Injected;
 use super::tool_call::{Settled, ToolCall};
 
 /// Retained turns; older turns lose their step rows, not their transcript or
@@ -127,11 +128,10 @@ impl StepKind {
     }
 }
 
-/// Locale `(namespace, key)` of a step's row title: Think, Context
-/// injection or a lifecycle row; a tool row titles itself.
+/// Locale `(namespace, key)` of a step's row title: Think or a lifecycle row;
+/// tool and context rows title themselves.
 pub(super) fn row_title(step: &Step) -> Option<(&'static str, &'static str)> {
     match step.kind {
-        StepKind::Context => Some(("chat", "message.contextInjection")),
         StepKind::Thinking => Some(("chat", "message.think")),
         StepKind::Notice => step.notice.as_ref().map(Notice::title),
         _ => None,
@@ -265,9 +265,34 @@ pub(super) struct Step {
     pub(super) detail: Option<SharedString>,
     /// The call and, once it arrives, its result.
     pub(super) call: Option<ToolCall>,
+    /// The logged message of a Context step.
+    pub(super) context: Option<Injected>,
 }
 
 impl Step {
+    fn new(kind: StepKind) -> Self {
+        Self {
+            kind,
+            tool: None,
+            summary: SharedString::default(),
+            error: false,
+            awaiting_result: false,
+            preparing: false,
+            streaming: false,
+            live_detail: SharedString::default(),
+            call_id: None,
+            command: None,
+            produced: None,
+            seq: 0,
+            rank: 0,
+            notice: None,
+            parent: None,
+            detail: None,
+            call: None,
+            context: None,
+        }
+    }
+
     pub(super) fn live_reasoning(text: &str) -> Option<Self> {
         let text = if let Some(signature) = text.strip_prefix("<signature>") {
             signature
@@ -296,46 +321,22 @@ impl Step {
             }
         }
         Some(Self {
-            kind: StepKind::Thinking,
-            tool: None,
             summary: summary.replace("**", "").into(),
-            error: false,
-            awaiting_result: false,
-            preparing: false,
             streaming: true,
-            live_detail: SharedString::default(),
-            call_id: None,
-            command: None,
-            produced: None,
-            seq: 0,
-            rank: 0,
-            notice: None,
-            parent: None,
             detail: Some(text.to_owned().into()),
-            call: None,
+            ..Step::new(StepKind::Thinking)
         })
     }
 
     /// A call whose arguments are still streaming.
     pub(super) fn preparing(name: &str) -> Self {
         Self {
-            kind: StepKind::of_tool(name),
             tool: Some(name.to_owned().into()),
-            summary: SharedString::default(),
-            error: false,
             awaiting_result: true,
             preparing: true,
-            streaming: false,
-            live_detail: SharedString::default(),
-            call_id: None,
-            command: None,
-            produced: None,
-            seq: 0,
             rank: 2,
-            notice: None,
-            parent: None,
-            detail: None,
             call: Some(ToolCall::preparing(name)),
+            ..Step::new(StepKind::of_tool(name))
         }
     }
 
@@ -516,8 +517,7 @@ impl Trigger {
             Some(Value::Array(blocks)) => blocks
                 .iter()
                 .filter_map(|block| block.get("text").and_then(Value::as_str))
-                .collect::<Vec<_>>()
-                .join("\n"),
+                .collect(),
             _ => String::new(),
         };
         let source = data.get("source");
@@ -1186,23 +1186,19 @@ impl Activity {
                 }
                 if let Some(steps) = self.steps_mut() {
                     steps.push(Step {
-                        kind: StepKind::Context,
-                        tool: None,
-                        summary: source.to_owned().into(),
-                        error: false,
-                        awaiting_result: false,
-                        preparing: false,
-                        streaming: false,
-                        live_detail: SharedString::default(),
-                        call_id: None,
-                        command: None,
-                        produced: None,
+                        context: Some(Injected::new(data)),
                         seq,
-                        rank: 0,
-                        notice: None,
-                        parent: None,
-                        detail: None,
-                        call: None,
+                        ..Step::new(StepKind::Context)
+                    });
+                }
+            }
+            "developer/message" => {
+                let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
+                if let (Some(message), Some(steps)) = (data.get("message"), self.steps_mut()) {
+                    steps.push(Step {
+                        context: Some(Injected::new(message)),
+                        seq,
+                        ..Step::new(StepKind::Context)
                     });
                 }
             }
@@ -1283,23 +1279,17 @@ impl Activity {
                     started
                 };
                 let step = Step {
-                    kind: step_kind,
                     tool: Some(name.to_owned().into()),
                     summary: tool_summary(step_kind, &raw),
                     error: failed,
                     awaiting_result: !settled,
-                    preparing: false,
-                    streaming: false,
                     live_detail: live_tool_detail(name, data.get("arguments")),
                     call_id: Some(call_id.to_owned()),
-                    command: None,
-                    produced: None,
                     seq,
                     rank: 2,
-                    notice: None,
                     parent: Some(parent.to_owned()),
-                    detail: None,
                     call: Some(call),
+                    ..Step::new(step_kind)
                 };
                 if let Some(steps) = self.steps_mut() {
                     steps.push(step);
@@ -1321,23 +1311,10 @@ impl Activity {
                                 continue;
                             }
                             Step {
-                                kind: StepKind::Thinking,
-                                tool: None,
                                 summary: clip(text).replace("**", "").into(),
-                                error: false,
-                                awaiting_result: false,
-                                preparing: false,
-                                streaming: false,
-                                live_detail: SharedString::default(),
-                                call_id: None,
-                                command: None,
-                                produced: None,
                                 seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
-                                rank: 0,
-                                notice: None,
-                        parent: None,
                                 detail: Some(text.trim().to_owned().into()),
-                                call: None,
+                                ..Step::new(StepKind::Thinking)
                             }
                         }
                         Some("tool-call") => {
@@ -1362,10 +1339,8 @@ impl Activity {
                             }
                             let call_id = block.get("id").and_then(Value::as_str);
                             Step {
-                                kind,
                                 tool: Some(name.to_owned().into()),
                                 summary,
-                                detail: None,
                                 call: Some(ToolCall::started(
                                     call_id.unwrap_or_default(),
                                     name,
@@ -1373,10 +1348,7 @@ impl Activity {
                                     None,
                                     self.cwd.as_deref(),
                                 )),
-                                error: false,
                                 awaiting_result: true,
-                                preparing: false,
-                                streaming: false,
                                 live_detail: live_tool_detail(name, args.as_ref()),
                                 call_id: call_id.map(Into::into),
                                 command: arg("command").map(clip),
@@ -1386,8 +1358,7 @@ impl Activity {
                                     .map(|path| SharedString::from(path.to_owned())),
                                 seq: event.get("seq").and_then(Value::as_i64).unwrap_or_default(),
                                 rank: 2,
-                                notice: None,
-                                parent: None,
+                                ..Step::new(kind)
                             }
                         }
                         _ => continue,
@@ -1447,23 +1418,11 @@ impl Activity {
         let seq = event.get("seq").and_then(Value::as_i64).unwrap_or_default();
         if let Some(steps) = self.steps_mut() {
             steps.push(Step {
-                kind: StepKind::Notice,
-                tool: None,
-                summary: SharedString::default(),
                 error: notice.is_error(),
-                awaiting_result: false,
-                preparing: false,
-                streaming: false,
-                live_detail: SharedString::default(),
-                call_id: None,
-                command: None,
-                produced: None,
-                detail: None,
-                call: None,
                 seq,
                 rank: 1,
                 notice: Some(notice),
-                parent: None,
+                ..Step::new(StepKind::Notice)
             });
         }
     }

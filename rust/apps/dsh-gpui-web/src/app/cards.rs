@@ -2,6 +2,8 @@
 //! `QuestionComposer` flow and its `PlanReviewPanel`, answered through
 //! `$events/result`, plus the shared oracle `Button` geometry.
 
+use std::collections::HashSet;
+
 use dsh_client_ui_core::interaction::{
     MAX_PENDING_INTERACTIONS, PlanReview, QuestionDraftAnswer, QuestionItem, RemoteEventInvocation,
     choose_option, edit_custom, initial_question_drafts, markdown_plain_text, parse_question_items,
@@ -12,11 +14,14 @@ use dsh_client_ui_primitives::units::u131b::controls::{
     StateDotAppearance, StateDotState, state_dot,
 };
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
-use dsh_ui_prelude::metrics::{composer as cm, radius};
-use dsh_ui_prelude::{ActiveTheme, Localize, icon, locale::ns};
+use dsh_ui_prelude::hint::{Side, hint};
+use dsh_ui_prelude::metrics::{composer as cm, radius, scrollbar};
+use dsh_ui_prelude::scrollbar::Scrollbar;
+use dsh_ui_prelude::{ActiveTheme, Elevation, Localize, icon, locale::ns};
 use gpui::{
-    AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString,
-    Stateful, Styled, Subscription, Window, div, prelude::*, px,
+    AnyElement, App, Context, Entity, FocusHandle, Focusable, FontWeight, Hsla, IntoElement,
+    KeyDownEvent, ParentElement, ScrollHandle, ScrollWheelEvent, SharedString, Stateful, Styled,
+    Subscription, TextStyle, Window, div, point, prelude::*, px,
 };
 use serde_json::Value;
 
@@ -87,7 +92,15 @@ pub(super) fn button_frame(
                 }),
         })
         .map(|button| {
-            if disabled {
+            if disabled && variant == ButtonVariant::Primary {
+                // The browser fades the button as one layer, so its label
+                // does not mix with its fill.
+                let surface = Hsla::from(p.specific_input_major);
+                let label = Hsla::from(p.alias_label_primary_foreground);
+                button
+                    .bg(Hsla::from(p.alias_button_primary_fill).opacity(0.4))
+                    .text_color(surface.blend(label.opacity(0.4)))
+            } else if disabled {
                 button.opacity(0.4)
             } else {
                 button.cursor_pointer()
@@ -154,8 +167,30 @@ pub(super) struct PendingQuestion {
     feedback: Option<Feedback>,
     /// Free-text answer field for the shown question.
     input: Entity<ComposerInput>,
+    field: Scroller,
+    body: Scroller,
+    /// Long copy the user opened, for the shown question.
+    expanded: HashSet<Copy>,
+    /// Takes the keyboard after a click on an option, so Enter submits.
+    options: FocusHandle,
+    /// Optionless questions that already took the keyboard once.
+    focused: HashSet<usize>,
     _input_events: Subscription,
     window: gpui::AsyncWindowContext,
+}
+
+#[derive(Clone, Default)]
+struct Scroller {
+    handle: ScrollHandle,
+    bar: Scrollbar,
+}
+
+/// Copy of the question card that collapses when it is long.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Copy {
+    Question,
+    /// The description of the option at this index.
+    Option(usize),
 }
 
 #[derive(Default)]
@@ -203,9 +238,13 @@ impl Hero {
             return;
         }
         let event_id = invocation.event_id;
+        let field = Scroller::default();
+        let caret = field.handle.clone();
         let input = cx.new(|cx| {
             let mut input = ComposerInput::new(Draft::new(""), cx.t(NS, "custom.placeholder"), cx);
             input.use_accent_caret();
+            input.inherit_text_size();
+            input.follow_caret(caret);
             input.set_can_submit(|draft| !draft.text().trim().is_empty());
             input
         });
@@ -238,6 +277,11 @@ impl Hero {
             busy: None,
             feedback: None,
             input,
+            field,
+            body: Scroller::default(),
+            expanded: HashSet::new(),
+            options: cx.focus_handle(),
+            focused: HashSet::new(),
             _input_events: input_events,
             window: window.to_async(cx),
         });
@@ -276,6 +320,42 @@ impl Hero {
         }
     }
 
+    /// Give the keyboard to the answer field of an optionless question the
+    /// first time it shows.
+    pub(super) fn focus_pending_answer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pages.active.is_some() || self.approval_pending() {
+            return;
+        }
+        let Some(session) = self.turn.session.as_deref() else {
+            return;
+        };
+        let Some(row) = self
+            .questions
+            .pending
+            .iter_mut()
+            .rev()
+            .find(|row| row.agent_id == session)
+        else {
+            return;
+        };
+        if row.review.is_none()
+            && !row.minimized
+            && row.questions[row.index].options.is_empty()
+            && row.focused.insert(row.index)
+        {
+            window.focus(&row.input.read(cx).focus_handle(cx));
+        }
+    }
+
+    fn toggle_copy(&mut self, event_id: &str, copy: Copy, cx: &mut Context<Self>) {
+        if let Some(row) = self.question_mut(event_id)
+            && !row.expanded.remove(&copy)
+        {
+            row.expanded.insert(copy);
+        }
+        cx.notify();
+    }
+
     fn question_input(
         &mut self,
         event_id: &str,
@@ -291,6 +371,8 @@ impl Hero {
             if row.drafts[index].custom != text {
                 edit_custom(&row.questions[index], &mut row.drafts[index], text);
                 row.feedback = None;
+                // The field is the last row: keep it in view while it grows.
+                row.body.handle.scroll_to_bottom();
             }
         }
         if submit {
@@ -310,6 +392,8 @@ impl Hero {
         let changed = row.index != index;
         row.index = index;
         if changed {
+            row.body.handle.set_offset(point(px(0.0), px(0.0)));
+            row.expanded.clear();
             let custom = row.drafts[index].custom.clone();
             row.input
                 .update(cx, |input, cx| input.set_draft(Draft::new(&custom), cx));
@@ -495,6 +579,11 @@ impl Hero {
         let last = row.index + 1 == row.questions.len();
         let id = row.event_id.clone();
         let max_height = (f32::from(window.viewport_size().height) * 0.6).min(520.0);
+        let narrow = f32::from(window.viewport_size().width) <= 720.0;
+        let column = super::column_width(window);
+        let width = dsh_ui_prelude::metrics::conversation::chat_content_width(column)
+            .min(column - 2.0 * (cm::SIDE_CLEARANCE + 16.0));
+        let (title_size, title_line) = if narrow { (15.0, 21.0) } else { (16.0, 22.0) };
 
         let header = div()
             .flex()
@@ -502,9 +591,13 @@ impl Hero {
             .justify_between()
             .gap(px(16.0))
             .flex_none()
-            .pt(px(20.0))
-            .pr(px(20.0))
-            .pl(px(24.0))
+            .map(|header| {
+                if narrow {
+                    header.pt(px(10.0)).pr(px(12.0)).pl(px(18.0))
+                } else {
+                    header.pt(px(20.0)).pr(px(20.0)).pl(px(24.0))
+                }
+            })
             .when(row.minimized, |header| header.pb(px(14.0)))
             .when(question.header.is_some() || row.minimized, |header| {
                 header.child(
@@ -524,8 +617,8 @@ impl Hero {
                         .when(row.minimized, |block| {
                             block.child(
                                 div()
-                                    .text_size(px(16.0))
-                                    .line_height(px(22.0))
+                                    .text_size(px(title_size))
+                                    .line_height(px(title_line))
                                     .font_weight(FontWeight::MEDIUM)
                                     .line_clamp(2)
                                     .child(question.question.clone()),
@@ -585,9 +678,9 @@ impl Hero {
                     window,
                 )),
             ))
-            .when(!row.minimized, |card| {
-                card.max_h(px(max_height)).pb(px(10.0))
-            })
+            .pb(px(10.0))
+            .when(!row.minimized, |card| card.max_h(px(max_height)))
+            .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
             .rounded(px(radius::XL))
             .bg(p.specific_input_major)
             .shadow(shadow)
@@ -599,13 +692,37 @@ impl Hero {
         }
 
         let multi = question.multi_select;
+        let scrolls = row.body.handle.max_offset().height > px(0.5);
+        let bar = if scrolls { scrollbar::WIDTH } else { 0.0 };
+        let side = if narrow { 8.0 } else { 12.0 };
+        let (pad_left, pad_right) = if narrow { (6.0, 6.0) } else { (8.0, 12.0) };
+        let hairline = f32::from(dsh_ui_prelude::components::hairline());
+        let copy_width = width - bar - 2.0 * (side + hairline) - pad_left - pad_right - 20.0 - 8.0;
+        let surface = Hsla::from(p.specific_input_major);
+        let hovered = surface.blend(p.alias_interactive_bg_hover.into());
         let options = question.options.iter().enumerate().map(|(ix, option)| {
             let selected = draft.selected.contains(&option.label);
             let (label, recommended) = parse_recommended_label(&option.label);
             let value = option.label.clone();
+            let advances = !multi && !last;
             let id = id.clone();
+            let copy = Copy::Option(ix);
+            let expanded = row.expanded.contains(&copy);
+            let description = option
+                .description
+                .clone()
+                .filter(|text| !text.trim().is_empty())
+                .map(SharedString::from);
+            let long = description.as_ref().is_some_and(|text| {
+                line_count(text, 13.0, FontWeight::NORMAL, copy_width, window, cx) > 2
+            });
+            let fits = line_count(&label, 14.0, FontWeight::MEDIUM, copy_width, window, cx) == 1;
+            let group = SharedString::from(format!("question-option-{ix}"));
+            let rest = if selected && !multi { hovered } else { surface };
             div()
                 .id(("question-option", ix))
+                .group(group.clone())
+                .relative()
                 .flex()
                 .items_start()
                 .gap(px(8.0))
@@ -613,9 +730,9 @@ impl Hero {
                 .min_h(px(40.0))
                 .flex_none()
                 .pt(px(8.0))
-                .pb(px(8.0))
-                .pl(px(8.0))
-                .pr(px(12.0))
+                .pb(px(if expanded { 32.0 } else { 8.0 }))
+                .pl(px(pad_left))
+                .pr(px(pad_right))
                 .border(dsh_ui_prelude::components::hairline())
                 .border_color(gpui::transparent_black())
                 .rounded(px(radius::MD))
@@ -626,7 +743,10 @@ impl Hero {
                 .when(!busy, |row| {
                     row.cursor_pointer()
                         .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                        .on_click(cx.listener(move |hero, _, _, cx| {
+                        .on_click(cx.listener(move |hero, _, window, cx| {
+                            if !advances && let Some(row) = hero.question_mut(&id) {
+                                window.focus(&row.options);
+                            }
                             hero.choose_question_option(id.clone(), value.clone(), cx)
                         }))
                 })
@@ -639,31 +759,41 @@ impl Hero {
                     )
                 })
                 .child(
+                    // A definite width, so that the card's height is not
+                    // measured with this row wrapped differently.
                     div()
                         .flex()
-                        .flex_wrap()
-                        .items_baseline()
-                        .gap_x(px(6.0))
-                        .flex_1()
-                        .min_w_0()
+                        .items_start()
+                        .w(px(copy_width))
+                        .map(|copy| {
+                            if long {
+                                copy.flex_col()
+                            } else {
+                                copy.flex_wrap().gap_x(px(6.0))
+                            }
+                        })
                         .child(
                             div()
                                 .flex()
-                                .flex_wrap()
-                                .items_baseline()
+                                .items_start()
                                 .max_w_full()
-                                .gap_x(px(6.0))
-                                .gap_y(px(2.0))
+                                .gap(px(6.0))
                                 .child(
                                     div()
+                                        .min_w_0()
                                         .text_size(px(14.0))
                                         .line_height(px(24.0))
                                         .font_weight(FontWeight::MEDIUM)
+                                        .when(fits, |label| label.h(px(24.0)).whitespace_nowrap())
                                         .child(label),
                                 )
                                 .when(recommended, |line| {
                                     line.child(
                                         div()
+                                            .flex_none()
+                                            .mt(px(4.0))
+                                            .h(px(18.0))
+                                            .whitespace_nowrap()
                                             .px(px(4.0))
                                             .rounded(px(radius::XS))
                                             .bg(p.specific_sidebar_nav_item_active_accent)
@@ -675,35 +805,69 @@ impl Hero {
                                     )
                                 }),
                         )
-                        .when_some(
-                            option
-                                .description
-                                .clone()
-                                .filter(|text| !text.trim().is_empty()),
-                            |copy, description| {
-                                copy.child(
-                                    div()
-                                        .min_w_0()
-                                        .text_size(px(13.0))
-                                        .line_height(px(20.0))
-                                        .text_color(p.alias_label_tertiary)
-                                        .line_clamp(2)
-                                        .child(description),
-                                )
-                            },
-                        ),
+                        .when_some(description, |copy, description| {
+                            copy.child(
+                                div()
+                                    .min_w_0()
+                                    .max_w_full()
+                                    .map(|copy| {
+                                        if long {
+                                            copy.w_full()
+                                        } else {
+                                            copy.mt(px(3.0))
+                                        }
+                                    })
+                                    .text_size(px(13.0))
+                                    .line_height(px(20.0))
+                                    .text_color(p.alias_label_tertiary)
+                                    .child(if long && !expanded {
+                                        clipped(description, 1, 20.0, rest, Some((group, hovered)))
+                                    } else {
+                                        div().child(description)
+                                    }),
+                            )
+                        }),
                 )
+                .when(long, |option| {
+                    option.child(
+                        self.copy_toggle(row, copy, cx)
+                            .right(px(if narrow { 2.0 } else { 8.0 }))
+                            .bottom(px(6.0)),
+                    )
+                })
         });
 
         let has_options = !question.options.is_empty();
         let custom_active = !draft.custom.is_empty();
+        let focused = row.input.read(cx).focus_handle(cx).is_focused(window);
+        let scrolled = row.field.handle.clone();
         let field = div()
+            .relative()
             .flex_1()
             .min_w_0()
             .text_size(px(14.0))
             .line_height(px(24.0))
-            .max_h(px(144.0))
-            .child(row.input.clone());
+            .child(
+                div()
+                    .id("question-field")
+                    .max_h(px(144.0))
+                    .overflow_hidden()
+                    .track_scroll(&row.field.handle)
+                    .on_scroll_wheel(move |event, window, cx| {
+                        wheel(&scrolled, event, window, cx);
+                    })
+                    .child(div().flex_none().child(row.input.clone())),
+            )
+            .child(
+                row.field
+                    .bar
+                    .always(
+                        &row.field.handle,
+                        theme.scrollbar_thumb(Elevation::L2, false),
+                        theme.scrollbar_thumb(Elevation::L2, true),
+                    )
+                    .right_0(),
+            );
         let custom = if has_options {
             let yielded = !multi && !draft.selected.is_empty();
             div()
@@ -716,12 +880,12 @@ impl Hero {
                 .flex_none()
                 .pt(px(8.0))
                 .pb(px(8.0))
-                .pl(px(8.0))
-                .pr(px(12.0))
+                .pl(px(pad_left))
+                .pr(px(pad_right))
                 .border(dsh_ui_prelude::components::hairline())
                 .border_color(gpui::transparent_black())
                 .rounded(px(radius::MD))
-                .when(custom_active && !yielded, |row| {
+                .when(custom_active || (focused && !yielded), |row| {
                     row.bg(p.alias_interactive_bg_hover)
                         .border_color(p.alias_border_l2)
                 })
@@ -742,28 +906,62 @@ impl Hero {
                 .px(px(12.0))
                 .py(px(8.0))
                 .border(dsh_ui_prelude::components::hairline())
-                .border_color(p.alias_border_l4)
+                .border_color(if focused {
+                    p.alias_state_business_primary
+                } else {
+                    p.alias_border_l4
+                })
                 .rounded(px(radius::LG))
                 .bg(p.alias_bg_module_platform)
                 .child(field)
         };
 
+        let title_expanded = row.expanded.contains(&Copy::Question);
+        let title_long = line_count(
+            &question.question,
+            title_size,
+            FontWeight::MEDIUM,
+            width - bar - 48.0,
+            window,
+            cx,
+        ) > 3;
+        let text = SharedString::from(question.question.clone());
+        let scrolled = row.body.handle.clone();
+        let submit_id = id.clone();
         let body = div()
             .id("question-body")
             .flex()
             .flex_col()
-            .flex_1()
+            .flex_auto()
             .min_h_0()
-            .overflow_y_scroll()
+            .pr(px(bar))
+            .overflow_hidden()
+            .track_scroll(&row.body.handle)
+            .on_scroll_wheel(move |event, window, cx| {
+                wheel(&scrolled, event, window, cx);
+            })
             .child(
                 div()
+                    .relative()
                     .flex_none()
                     .mt(px(5.0))
                     .mx(px(24.0))
-                    .text_size(px(16.0))
-                    .line_height(px(22.0))
+                    .text_size(px(title_size))
+                    .line_height(px(title_line))
                     .font_weight(FontWeight::MEDIUM)
-                    .child(question.question.clone()),
+                    .when(title_expanded, |title| title.pb(px(24.0)))
+                    .child(if title_long && !title_expanded {
+                        clipped(text, 2, title_line, surface, None)
+                    } else {
+                        div().child(text)
+                    })
+                    .when(title_long, |title| {
+                        title.child(
+                            self.copy_toggle(row, Copy::Question, cx)
+                                .right(px(-4.0))
+                                .bottom(px(-1.0)),
+                        )
+                    }),
             )
             .when_some(question.detail.clone(), |body, detail| {
                 body.child(
@@ -783,11 +981,25 @@ impl Hero {
             })
             .child(
                 div()
+                    .track_focus(&row.options)
+                    .on_key_down(cx.listener(move |hero, event: &KeyDownEvent, window, cx| {
+                        let Some(row) = hero.question_mut(&submit_id) else {
+                            return;
+                        };
+                        if event.keystroke.key == "enter"
+                            && row.busy.is_none()
+                            && row.options.is_focused(window)
+                        {
+                            hero.submit_question(submit_id.clone(), cx);
+                            cx.stop_propagation();
+                        }
+                    }))
                     .flex()
+                    .flex_none()
                     .flex_col()
                     .gap(px(1.0))
                     .mt(px(8.0))
-                    .px(px(12.0))
+                    .px(px(side))
                     .py(px(4.0))
                     .children(options)
                     .child(custom),
@@ -806,8 +1018,13 @@ impl Hero {
             .gap(px(12.0))
             .flex_none()
             .mt(px(12.0))
-            .pl(px(19.0))
-            .pr(px(24.0))
+            .map(|footer| {
+                if narrow {
+                    footer.items_end().px(px(10.0))
+                } else {
+                    footer.pl(px(19.0)).pr(px(24.0))
+                }
+            })
             .child(
                 div()
                     .flex()
@@ -818,7 +1035,7 @@ impl Hero {
                         icon_button(
                             "question-prev",
                             "chevron-left-outline",
-                            16.0,
+                            14.0,
                             index == 0 || busy,
                             cx,
                         )
@@ -834,19 +1051,23 @@ impl Hero {
                     )
                     .child(
                         div()
+                            .flex()
+                            .gap(px(2.0))
                             .px(px(4.0))
                             .text_size(px(14.0))
                             .line_height(px(24.0))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(p.alias_label_secondary)
                             .whitespace_nowrap()
-                            .child(format!("{} / {}", index + 1, total)),
+                            .child((index + 1).to_string())
+                            .child("/")
+                            .child(total.to_string()),
                     )
                     .child(
                         icon_button(
                             "question-next",
                             "chevron-right-outline",
-                            16.0,
+                            14.0,
                             last || busy,
                             cx,
                         )
@@ -917,7 +1138,74 @@ impl Hero {
                     )
             });
 
+        let body = div()
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_auto()
+            .min_h_0()
+            .child(body)
+            .child(
+                row.body
+                    .bar
+                    .always(
+                        &row.body.handle,
+                        theme.scrollbar_thumb(Elevation::L2, false),
+                        theme.scrollbar_thumb(Elevation::L2, true),
+                    )
+                    .right_0(),
+            )
+            // The rows are narrower while the bar shows; lay them out again
+            // when that changes.
+            .child({
+                let handle = row.body.handle.clone();
+                gpui::canvas(
+                    |_, _, _| (),
+                    move |_, (), window, _| {
+                        if (handle.max_offset().height > px(0.5)) != scrolls {
+                            window.request_animation_frame();
+                        }
+                    },
+                )
+                .absolute()
+                .size_0()
+            });
         card.child(body).child(footer)
+    }
+
+    /// The button that opens or closes long copy. The caller places it.
+    fn copy_toggle(
+        &self,
+        row: &PendingQuestion,
+        copy: Copy,
+        cx: &Context<Self>,
+    ) -> Stateful<gpui::Div> {
+        let expanded = row.expanded.contains(&copy);
+        let id = row.event_id.clone();
+        let key = SharedString::from(match copy {
+            Copy::Question => "question-copy".to_owned(),
+            Copy::Option(ix) => format!("question-copy-{ix}"),
+        });
+        let glyph = if expanded {
+            "chevron-up-outline"
+        } else {
+            "chevron-down-outline"
+        };
+        let label = cx.t(
+            NS,
+            if expanded {
+                "text.collapse"
+            } else {
+                "text.expand"
+            },
+        );
+        icon_button(key.clone(), glyph, 14.0, false, cx)
+            .absolute()
+            .on_click(cx.listener(move |hero, _, _, cx| {
+                cx.stop_propagation();
+                hero.toggle_copy(&id, copy, cx);
+            }))
+            .child(hint(key, label, Side::Top).live())
     }
 
     fn plan_review_card(
@@ -1090,6 +1378,92 @@ impl Hero {
                             ),
                     ),
             )
+    }
+}
+
+/// Lines `text` takes at `width`.
+fn line_count(
+    text: &str,
+    size: f32,
+    weight: FontWeight,
+    width: f32,
+    window: &Window,
+    cx: &App,
+) -> usize {
+    let style = TextStyle {
+        font_family: cx.theme().typography.text_family.clone(),
+        font_weight: weight,
+        ..TextStyle::default()
+    };
+    window
+        .text_system()
+        .shape_text(
+            SharedString::from(text.to_owned()),
+            px(size),
+            &[style.to_run(text.len())],
+            Some(px(width)),
+            None,
+        )
+        .map_or(1, |lines| {
+            lines
+                .iter()
+                .map(|line| line.wrap_boundaries().len() + 1)
+                .sum()
+        })
+}
+
+/// The first `lines` lines of `text`, fading out before the expand button.
+/// `surface` is the opaque color behind the text; `hover` names the group
+/// that changes it and the color it changes to.
+fn clipped(
+    text: SharedString,
+    lines: usize,
+    line_height: f32,
+    surface: Hsla,
+    hover: Option<(SharedString, Hsla)>,
+) -> gpui::Div {
+    let fade = |color: Hsla| {
+        gpui::linear_gradient(
+            90.0,
+            gpui::linear_color_stop(color.opacity(0.0), 0.0),
+            gpui::linear_color_stop(color, 1.0),
+        )
+    };
+    let cover = |div: gpui::Div, rest: gpui::Background, hovered: Option<gpui::Background>| {
+        div.h_full().w(px(28.0)).bg(rest).when_some(
+            hover.as_ref().zip(hovered),
+            |div, ((group, _), hovered)| {
+                div.group_hover(group.clone(), move |style| style.bg(hovered))
+            },
+        )
+    };
+    let over = hover.as_ref().map(|(_, color)| *color);
+    div()
+        .relative()
+        .h(px(lines as f32 * line_height))
+        .overflow_hidden()
+        .child(text)
+        .child(
+            div()
+                .absolute()
+                .right_0()
+                .bottom_0()
+                .h(px(line_height))
+                .flex()
+                .child(cover(div(), fade(surface), over.map(fade)))
+                .child(cover(div(), surface.into(), over.map(Into::into))),
+        )
+}
+
+/// Scroll `handle` and keep the event while it can move.
+fn wheel(handle: &ScrollHandle, event: &ScrollWheelEvent, window: &mut Window, cx: &mut App) {
+    let delta = event.delta.pixel_delta(window.line_height()).y;
+    let offset = handle.offset();
+    let next = (offset.y + delta).clamp(-handle.max_offset().height, px(0.0));
+    if next != offset.y {
+        handle.set_offset(point(offset.x, next));
+        window.refresh();
+        cx.stop_propagation();
     }
 }
 
