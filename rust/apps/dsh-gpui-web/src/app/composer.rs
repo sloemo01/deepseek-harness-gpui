@@ -725,10 +725,30 @@ impl Hero {
         let opened = matches!(frame, SessionFollowFrame::Snapshot { .. });
         let ended = matches!(&frame, SessionFollowFrame::Event { event }
             if event.event_type == "turn/end");
+        let sidebar_turn = match &frame {
+            SessionFollowFrame::Event { event } if event.event_type == "turn/start" || ended => {
+                Some((event.time, !ended))
+            }
+            _ => None,
+        };
+        let sidebar_title = match &frame {
+            SessionFollowFrame::Event { event } if event.event_type == "session/title" => event
+                .data
+                .get("title")
+                .and_then(serde_json::Value::as_str)
+                .map(|title| SharedString::from(title.to_owned())),
+            _ => None,
+        };
         let step_ended = matches!(&frame, SessionFollowFrame::Event { event }
             if event.event_type == "step/end");
         let had_rows = self.turn.has_rows();
         self.turn.transcript.apply_frame(frame);
+        if let Some((time, running)) = sidebar_turn {
+            self.note_sidebar_turn(time, running, window, cx);
+        }
+        if let Some(title) = sidebar_title {
+            self.note_sidebar_title(title, window, cx);
+        }
         self.turn.sync_lines();
         if self.turn.activity.all_presented().next().is_some() {
             self.load_present_host(window, cx);
