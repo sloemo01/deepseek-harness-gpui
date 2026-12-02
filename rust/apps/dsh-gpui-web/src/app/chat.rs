@@ -123,6 +123,10 @@ pub(super) enum ChatLine {
         /// A later user message exists: the actions reveal on hover only.
         earlier: bool,
         steering: Option<activity::Steering>,
+        /// Steered, but not read by the agent yet.
+        waiting: bool,
+        /// Gap above, where the row before it decides.
+        gap: Option<f32>,
     },
     Disclosure {
         key: String,
@@ -249,6 +253,20 @@ struct CommandOutcome {
 }
 
 impl ChatLine {
+    /// A closed turn ending in this row shows no actions, but its empty tail
+    /// still takes the 4px flow gap.
+    fn ends_without_tail(&self) -> bool {
+        matches!(
+            self,
+            Self::Disclosure { .. }
+                | Self::Step { .. }
+                | Self::Summary { .. }
+                | Self::Retry { .. }
+                | Self::TurnError { .. }
+                | Self::MaxTokens { .. }
+        )
+    }
+
     pub(super) fn assistant_bytes(&self) -> usize {
         match self {
             Self::Assistant { text, .. } => text.len(),
@@ -270,6 +288,18 @@ struct Group<'a> {
     finished: Option<&'a TranscriptRow>,
     commands: Vec<(&'a TranscriptRow, CommandNode)>,
     compactions: Vec<(&'a CommandCompaction, Option<&'a str>)>,
+}
+
+impl Group<'_> {
+    /// So far the turn has only read messages steered before it began.
+    fn only_opening_steering(&self) -> bool {
+        self.user.is_none()
+            && !self.steering.is_empty()
+            && self.steering.iter().all(|(_, row)| !row.after_process)
+            && self.replies.is_empty()
+            && self.live_steps.is_empty()
+            && self.finished.is_none()
+    }
 }
 
 /// Fold projection rows into oracle turn order: the user bubble, then (once
@@ -389,6 +419,11 @@ pub(super) fn derive_lines(
                         .expect("one group exists")
                         .steering
                         .push((row, steering));
+                } else if let Some(group) = groups
+                    .last_mut()
+                    .filter(|group| group.only_opening_steering())
+                {
+                    group.user = Some(row);
                 } else {
                     groups.push(Group {
                         user: Some(row),
@@ -510,17 +545,6 @@ pub(super) fn derive_lines(
                 response,
             ));
         }
-        if let Some(user) = group.user
-            && let TranscriptRowContent::UserMessage { text, .. } = &user.content
-        {
-            lines.push(ChatLine::User {
-                key: user.key.clone(),
-                text: shared(&user.key, text),
-                time: user.time,
-                earlier: false,
-                steering: None,
-            });
-        }
         let steering_line =
             |row: &TranscriptRow, steering, shared: &mut dyn FnMut(&str, &str) -> SharedString| {
                 let TranscriptRowContent::UserMessage { text, .. } = &row.content else {
@@ -532,15 +556,35 @@ pub(super) fn derive_lines(
                     time: row.time,
                     earlier: false,
                     steering: Some(steering),
+                    waiting: false,
+                    gap: None,
                 }
             };
-        lines.extend(
-            group
-                .steering
-                .iter()
-                .filter(|(_, steering)| !steering.after_process)
-                .map(|(row, steering)| steering_line(row, *steering, &mut shared)),
-        );
+        let opening = |before: bool| {
+            group.steering.iter().filter(move |(row, steering)| {
+                !steering.after_process
+                    && before == group.user.is_some_and(|user| row.seq < user.seq)
+            })
+        };
+        for (row, steering) in opening(true) {
+            lines.push(steering_line(row, *steering, &mut shared));
+        }
+        if let Some(user) = group.user
+            && let TranscriptRowContent::UserMessage { text, .. } = &user.content
+        {
+            lines.push(ChatLine::User {
+                key: user.key.clone(),
+                text: shared(&user.key, text),
+                time: user.time,
+                earlier: false,
+                steering: None,
+                waiting: false,
+                gap: None,
+            });
+        }
+        for (row, steering) in opening(false) {
+            lines.push(steering_line(row, *steering, &mut shared));
+        }
         if let Some(turn) = group.turn
             && let Some(trigger) = activity.trigger(turn)
         {
@@ -937,11 +981,40 @@ pub(super) fn derive_lines(
             key: "inherited-history".to_owned(),
         });
     }
+    for (id, message) in activity.waiting_steering() {
+        // `.running + [data-pending-steering]`, then the flow gap.
+        let gap = match lines.last() {
+            Some(ChatLine::Live { .. }) => 0.0,
+            Some(line) if line.ends_without_tail() => 8.0,
+            _ => 4.0,
+        };
+        lines.push(ChatLine::User {
+            key: format!("waiting:{id}"),
+            text: message.text.clone(),
+            time: message.time,
+            earlier: false,
+            steering: None,
+            waiting: true,
+            gap: Some(gap),
+        });
+    }
     let last_user = lines
         .iter()
-        .rposition(|line| matches!(line, ChatLine::User { .. }));
+        .rposition(|line| matches!(line, ChatLine::User { waiting: false, .. }));
+    let mut after_process = false;
     for (ix, line) in lines.iter_mut().enumerate() {
-        if let ChatLine::User { earlier, .. } = line {
+        let follows = std::mem::replace(&mut after_process, line.ends_without_tail());
+        if let ChatLine::User {
+            earlier,
+            steering,
+            waiting: false,
+            gap,
+            ..
+        } = line
+        {
+            if follows && steering.is_none_or(|row| !row.after_process) {
+                *gap = Some(8.0);
+            }
             *earlier = Some(ix) != last_user;
         }
     }
@@ -1135,7 +1208,7 @@ pub(super) fn render_line(
     let stack_max = (content_width * 0.702).min(row * 0.82);
     let (top, body): (f32, AnyElement) = match line {
         ChatLine::GoalCommandInput(text) => (
-            if first { 16.0 } else { 24.0 },
+            if first { 16.0 } else { 4.0 },
             goal_command_input_view(
                 text,
                 cx.global::<Catalog>().locale(),
@@ -1406,6 +1479,8 @@ pub(super) fn render_line(
             time,
             earlier,
             steering,
+            waiting: _,
+            gap,
         } => {
             let copy = text.clone();
             let group = SharedString::from(format!("{key}:user"));
@@ -1436,7 +1511,7 @@ pub(super) fn render_line(
                         .flex()
                         .items_center()
                         .gap(px(8.0))
-                        .mt(px(7.0))
+                        .mt(px(6.0))
                         .when(*earlier, |row| {
                             row.invisible().group_hover(reveal_group, |mut style| {
                                 style.visibility = Some(gpui::Visibility::Visible);
@@ -1462,14 +1537,14 @@ pub(super) fn render_line(
                         )),
                 )
                 .into_any_element();
-            let top = if steering.is_some_and(|row| row.batch_start) {
+            let top = if let Some(gap) = gap {
+                *gap
+            } else if steering.is_some_and(|row| row.batch_start) {
                 44.0 + font_size - ChatPrefs::default().font_size
-            } else if steering.is_some_and(|row| row.after_process) {
-                4.0
             } else if first {
                 16.0
             } else {
-                24.0
+                4.0
             };
             (top, body)
         }

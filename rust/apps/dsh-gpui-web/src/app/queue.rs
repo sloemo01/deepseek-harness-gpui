@@ -32,7 +32,7 @@ pub(super) struct Queued {
     pub(super) id: SharedString,
     /// Request that submitted it, for messages this kind of client sent.
     request: Option<String>,
-    text: SharedString,
+    pub(super) text: SharedString,
     /// Only a text-only message can be edited.
     editable: bool,
     images: usize,
@@ -40,7 +40,7 @@ pub(super) struct Queued {
 }
 
 impl Queued {
-    fn from_wire(message: &Value) -> Option<Self> {
+    pub(super) fn from_wire(message: &Value) -> Option<Self> {
         let blocks = message["content"].as_array().map_or(&[][..], Vec::as_slice);
         let text = blocks
             .iter()

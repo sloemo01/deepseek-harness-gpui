@@ -681,7 +681,9 @@ fn next_step_claim_marks_only_its_first_human_after_process() {
     use serde_json::json;
 
     let mut activity = Activity::default();
-    let message = |id: &str| json!({"id": id, "source": {"kind": "user"}});
+    let message = |id: &str| {
+        json!({"id": id, "source": {"kind": "user"}, "content": [{"type": "text", "text": id}]})
+    };
     let mut apply = |seq, kind, data| {
         activity.apply(&json!({"seq": seq, "type": kind, "data": data, "surfaceOp": "append"}));
     };
@@ -696,6 +698,16 @@ fn next_step_claim_marks_only_its_first_human_after_process() {
             "inserted": [{"id": "context", "source": {"kind": "context"}}, message("one"), message("two")]
         }),
     );
+    assert_eq!(
+        activity
+            .waiting_steering()
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>(),
+        ["one", "two"]
+    );
+    let mut apply = |seq, kind, data| {
+        activity.apply(&json!({"seq": seq, "type": kind, "data": data, "surfaceOp": "append"}));
+    };
     apply(
         5,
         "agent/inbox/spliced",
@@ -724,15 +736,23 @@ fn next_step_claim_marks_only_its_first_human_after_process() {
     );
 }
 
+/// A person's message the running turn has not read yet.
+#[derive(Clone)]
+pub(super) struct Waiting {
+    pub text: SharedString,
+    pub time: Option<i64>,
+}
+
 #[derive(Default)]
 struct SteeringInbox {
-    pending: Vec<(String, bool)>,
+    /// Waiting messages in delivery order.
+    pending: Vec<(String, Option<Waiting>)>,
     claimed: std::collections::HashSet<String>,
     first_human: Option<String>,
 }
 
 impl SteeringInbox {
-    fn splice(&mut self, data: &Value) {
+    fn splice(&mut self, data: &Value, time: Option<i64>) {
         let Some(start) = data["start"].as_u64().and_then(|n| usize::try_from(n).ok()) else {
             return;
         };
@@ -748,7 +768,13 @@ impl SteeringInbox {
             .filter_map(|message| {
                 let id = message["id"].as_str()?.to_owned();
                 let human = message.pointer("/source/kind").and_then(Value::as_str) == Some("user");
-                Some((id, human))
+                let waiting = human.then(|| Waiting {
+                    text: super::queue::Queued::from_wire(message)
+                        .map(|queued| queued.text.into())
+                        .unwrap_or_default(),
+                    time,
+                });
+                Some((id, waiting))
             })
             .collect::<Vec<_>>();
         if removed > 0 && data["outcome"] != "canceled" {
@@ -758,7 +784,7 @@ impl SteeringInbox {
                 .collect::<Vec<_>>();
             self.first_human = claimed
                 .iter()
-                .find(|(_, human)| *human)
+                .find(|(_, waiting)| waiting.is_some())
                 .map(|(id, _)| id.clone());
             self.claimed = claimed.into_iter().map(|(id, _)| id).collect();
         } else {
@@ -867,6 +893,15 @@ impl Activity {
         &self.queue
     }
 
+    /// A person's messages the running turn has not read yet, oldest first.
+    pub(super) fn waiting_steering(&self) -> impl Iterator<Item = (&str, &Waiting)> {
+        self.steering_inbox
+            .pending
+            .iter()
+            .filter_map(|(id, waiting)| Some((id.as_str(), waiting.as_ref()?)))
+            .filter(|(_, waiting)| !waiting.text.is_empty())
+    }
+
     pub(super) fn steering(&self, seq: i64) -> Option<Steering> {
         self.steering.get(&seq).copied()
     }
@@ -964,7 +999,7 @@ impl Activity {
         }
         match kind {
             "agent/inbox/spliced" if data["target"] == "next-step" => {
-                self.steering_inbox.splice(data);
+                self.steering_inbox.splice(data, event["time"].as_i64());
             }
             "agent/inbox/spliced" if data["target"] == "next-turn" => self.queue.splice(data),
             "turn/start" => {
