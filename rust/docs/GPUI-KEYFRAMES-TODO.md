@@ -109,7 +109,9 @@ Keyframes:
 }
 ```
 
-## [ ] `file-card-spin` — `packages/client/ui-attachment/src/FileCard.module.css:39`
+## [x] `file-card-spin` — `packages/client/ui-attachment/src/FileCard.module.css:39`
+
+Pending file cards render a 20 px ring with a 2 px stroke and a quarter-circle opening, rotating once per 800 ms linearly, with no delay or reduced-motion override. Paired held-upload frames: `phase8-fresh-UxrWOx/{light,dark}/file-upload-{a,b}-paired.png`; dark reduced-motion frames: `phase8-fresh-quZQtM/dark/file-upload-{a,b}-paired.png`. These samples are not phase-aligned.
 
 Used by:
 ```css
@@ -123,6 +125,8 @@ Keyframes:
 ```
 
 ## [ ] `file-card-progress` — `packages/client/ui-attachment/src/FileCard.module.css:166`
+
+The indeterminate bar is rendered in the held-upload frames above, including under reduced motion. The GPUI Web fetch carrier does not yet expose byte progress, so the oracle's transition to a determinate bar remains unported.
 
 Used by:
 ```css
