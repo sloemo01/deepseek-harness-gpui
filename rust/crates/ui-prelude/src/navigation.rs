@@ -659,7 +659,13 @@ impl NavigationList {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let labels = self.row_actions.as_ref()?;
-        if self.hovered.as_ref() != Some(&row.id()) {
+        let row_id = row.id();
+        if self.hovered.as_ref() != Some(&row_id)
+            && !self
+                .marquee_hold
+                .as_ref()
+                .is_some_and(|(id, _)| id == &row_id)
+        {
             return None;
         }
         let p = cx.theme().palette;
@@ -968,7 +974,7 @@ fn row_element(
                 marquee_label(title.clone(), marquee)
                     .flex_auto()
                     .ml(px(sidebar::LABEL_GAP))
-                    .mr(px(if hover_actions { 12.0 } else { 4.0 }))
+                    .mr(px(12.0))
                     .text_color(if row.archived {
                         p.alias_label_caption
                     } else {
@@ -977,25 +983,22 @@ fn row_element(
             )
             .when(!row.blank, |root| {
                 // The hover actions replace the trailing label and pin marker.
-                let hide =
-                    move |element: Div| element.when(hover_actions, |element| element.hidden());
-                root.children(row.trailing.clone().map(|label| {
-                    hide(
+                root.when(!hover_actions, |root| {
+                    root.children(row.trailing.clone().map(|label| {
                         truncated(label)
                             .flex_none()
                             .max_w(relative(0.4))
+                            .mr(px(-1.0))
                             .text_size(px(10.0))
                             .line_height(px(16.0))
-                            .text_color(p.alias_label_tertiary),
-                    )
-                }))
-                .children((row.pinned && !row.archived).then(|| {
-                    hide(
+                            .text_color(p.alias_label_tertiary)
+                    }))
+                    .children((row.pinned && !row.archived).then(|| {
                         leading_slot()
-                            .ml(px(sidebar::LABEL_GAP))
-                            .child(icon("pin-fill").size(14.0).color(p.alias_label_caption)),
-                    )
-                }))
+                            .ml(px(6.0))
+                            .child(icon("pin-fill").size(14.0).color(p.alias_label_caption))
+                    }))
+                })
             })
             .children(actions),
     }
