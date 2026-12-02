@@ -198,77 +198,72 @@ pub fn marquee_travel(scroll_width: f32, client_width: f32) -> Option<(f32, u64)
 
 pub fn marquee_label(text: SharedString, animation: Option<(Instant, bool)>) -> Div {
     let label = truncated(text.clone());
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let _ = animation;
-        label
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let Some((start, reduced)) = animation else {
-            return label;
-        };
-        let seat = gpui::canvas(
-            |_, _, _| (),
-            move |bounds, (), window, cx| {
-                if bounds.is_empty() {
-                    return;
-                }
-                let text = if text.contains('\n') {
-                    SharedString::from(text.replace('\n', " "))
-                } else {
-                    text
-                };
-                let style = window.text_style();
-                let rem = window.rem_size();
-                let font_size = style.font_size.to_pixels(rem);
-                let run = style.to_run(text.len());
-                let line =
-                    window
-                        .text_system()
-                        .shape_line(text.clone(), font_size, &[run.clone()], None);
-                let line_height = style.line_height_in_pixels(rem);
-                let Some((range, duration)) = marquee_travel(
-                    f32::from(line.width).round(),
-                    f32::from(bounds.size.width).round(),
-                ) else {
-                    let mut runs = vec![run];
-                    let text = cx
-                        .text_system()
-                        .line_wrapper(style.font(), font_size)
-                        .truncate_line(text, bounds.size.width, "…", &mut runs);
-                    let resting = window
-                        .text_system()
-                        .shape_line(text, font_size, &runs, None);
-                    let _ = resting.paint(bounds.origin, line_height, window, cx);
-                    return;
-                };
-                let progress = if reduced {
-                    1.0
-                } else {
-                    (start.elapsed().as_secs_f32() * 1000.0 / duration as f32).min(1.0)
-                };
-                if progress < 1.0 {
-                    window.request_animation_frame();
-                }
-                let origin = bounds.origin - gpui::point(px(range * progress), px(0.0));
-                window.with_glyph_edge_fade(
-                    bounds,
-                    px(12.0),
-                    px(if progress < 1.0 { 12.0 } else { 0.0 }),
-                    |window| {
-                        let _ = line.paint(origin, line_height, window, cx);
-                    },
-                );
-            },
-        );
-        div()
-            .relative()
-            .min_w_0()
-            .overflow_hidden()
-            .child(label.opacity(0.0))
-            .child(seat.absolute().inset_0())
-    }
+    let Some((start, reduced)) = animation else {
+        return label;
+    };
+    let seat = gpui::canvas(
+        |_, _, _| (),
+        move |bounds, (), window, cx| {
+            if bounds.is_empty() {
+                return;
+            }
+            let text = if text.contains('\n') {
+                SharedString::from(text.replace('\n', " "))
+            } else {
+                text
+            };
+            let style = window.text_style();
+            let rem = window.rem_size();
+            let font_size = style.font_size.to_pixels(rem);
+            let run = style.to_run(text.len());
+            let line =
+                window
+                    .text_system()
+                    .shape_line(text.clone(), font_size, &[run.clone()], None);
+            let line_height = style.line_height_in_pixels(rem);
+            let Some((range, duration)) = marquee_travel(
+                f32::from(line.width).round(),
+                f32::from(bounds.size.width).round(),
+            ) else {
+                let mut runs = vec![run];
+                let text = cx
+                    .text_system()
+                    .line_wrapper(style.font(), font_size)
+                    .truncate_line(text, bounds.size.width, "…", &mut runs);
+                let resting = window
+                    .text_system()
+                    .shape_line(text, font_size, &runs, None);
+                let _ = resting.paint(bounds.origin, line_height, window, cx);
+                return;
+            };
+            let progress = if reduced {
+                1.0
+            } else {
+                (start.elapsed().as_secs_f32() * 1000.0 / duration as f32).min(1.0)
+            };
+            if progress < 1.0 {
+                window.request_animation_frame();
+            }
+            let origin = bounds.origin - gpui::point(px(range * progress), px(0.0));
+            #[cfg(target_arch = "wasm32")]
+            window.with_glyph_edge_fade(
+                bounds,
+                px(12.0),
+                px(if progress < 1.0 { 12.0 } else { 0.0 }),
+                |window| {
+                    let _ = line.paint(origin, line_height, window, cx);
+                },
+            );
+            #[cfg(not(target_arch = "wasm32"))]
+            let _ = line.paint(origin, line_height, window, cx);
+        },
+    );
+    div()
+        .relative()
+        .min_w_0()
+        .overflow_hidden()
+        .child(label.opacity(0.0))
+        .child(seat.absolute().inset_0())
 }
 
 /// Vertical scroll region with the themed 5px overlay thumb (`scrollbar.css`).
