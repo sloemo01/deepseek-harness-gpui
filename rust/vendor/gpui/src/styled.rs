@@ -33,6 +33,12 @@ pub trait Styled: Sized {
     gpui_macros::border_style_methods!();
     gpui_macros::box_shadow_style_methods!();
 
+    /// Sets inset box shadows, ordered front to back, on Web.
+    fn inset_shadow(mut self, shadows: Vec<crate::BoxShadow>) -> Self {
+        self.style().inset_box_shadow = Some(shadows);
+        self
+    }
+
     /// Uses smooth, superelliptic corners on supporting browsers.
     fn smooth_corners(mut self) -> Self {
         self.style().smooth_corners = Some(true);

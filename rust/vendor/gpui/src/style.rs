@@ -257,6 +257,9 @@ pub struct Style {
     /// Box shadow of the element
     pub box_shadow: Vec<BoxShadow>,
 
+    /// Inset box shadows of the element, rendered on Web.
+    pub inset_box_shadow: Vec<BoxShadow>,
+
     /// The text style of this element
     pub text: TextStyleRefinement,
 
@@ -680,6 +683,9 @@ impl Style {
             );
         }
 
+        #[cfg(target_arch = "wasm32")]
+        window.paint_inset_shadows(bounds, corner_radii, &self.inset_box_shadow, smooth_corners);
+
         continuation(window, cx);
 
         if self.is_border_visible() {
@@ -796,6 +802,7 @@ impl Default for Style {
             corner_radii: Corners::default(),
             smooth_corners: false,
             box_shadow: Default::default(),
+            inset_box_shadow: Default::default(),
             backdrop_filter: None,
             text: TextStyleRefinement::default(),
             mouse_cursor: None,

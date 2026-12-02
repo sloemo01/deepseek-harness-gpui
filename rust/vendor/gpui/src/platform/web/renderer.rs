@@ -402,6 +402,8 @@ impl WebRenderer {
                     float(4, 4, offset_of!(Shadow, color)),
                     uint(5, 1, offset_of!(Shadow, smooth_corners)),
                     float(6, 4, offset_of!(Shadow, interior)),
+                    float(7, 4, offset_of!(Shadow, inset_hole)),
+                    uint(8, 1, offset_of!(Shadow, inset)),
                 ],
                 true,
             );

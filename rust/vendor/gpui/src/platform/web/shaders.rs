@@ -556,6 +556,8 @@ layout(location = 3) in vec4 a_content_mask;
 layout(location = 4) in vec4 a_color;
 layout(location = 5) in uint a_smooth_corners;
 layout(location = 6) in vec4 a_interior;
+layout(location = 7) in vec4 a_inset_hole;
+layout(location = 8) in uint a_inset;
 
 out vec2 v_position;
 out vec4 v_clip_distances;
@@ -565,10 +567,12 @@ flat out vec4 v_corner_radii;
 flat out float v_blur_radius;
 flat out uint v_smooth_corners;
 flat out vec4 v_interior;
+flat out vec4 v_inset_hole;
+flat out uint v_inset;
 
 void main() {
     vec2 unit = unit_vertex();
-    float margin = max(0.5, 3.0 * a_blur_radius);
+    float margin = a_inset != 0u ? 0.5 : max(0.5, 3.0 * a_blur_radius);
     vec4 bounds = vec4(a_bounds.xy - vec2(margin), a_bounds.zw + 2.0 * vec2(margin));
     vec2 position = unit * bounds.zw + bounds.xy;
     gl_Position = to_device_position_impl(position);
@@ -580,6 +584,8 @@ void main() {
     v_blur_radius = a_blur_radius;
     v_smooth_corners = a_smooth_corners;
     v_interior = a_interior;
+    v_inset_hole = a_inset_hole;
+    v_inset = a_inset;
 }
 "#;
 
@@ -592,50 +598,63 @@ flat in vec4 v_corner_radii;
 flat in float v_blur_radius;
 flat in uint v_smooth_corners;
 flat in vec4 v_interior;
+flat in vec4 v_inset_hole;
+flat in uint v_inset;
 
 out vec4 frag_color;
 
-void main() {
-    if (any(lessThan(v_clip_distances, vec4(0.0)))) {
-        frag_color = vec4(0.0);
-        return;
+float shadow_alpha(vec4 bounds, vec4 radii, float blur_radius, bool is_smooth) {
+    if (any(lessThanEqual(bounds.zw, vec2(0.0)))) {
+        return 0.0;
     }
-    vec2 half_size = v_bounds.zw / 2.0;
-    vec2 center = v_bounds.xy + half_size;
-    vec2 center_to_point = v_position - center;
-
-    float corner_radius = pick_corner_radius(center_to_point, v_corner_radii);
-    bool is_smooth = v_smooth_corners != 0u;
-    float exterior = 1.0;
-    if (v_interior.z > 0.0) {
-        vec2 half_interior = v_interior.zw / 2.0;
-        vec2 local = v_position - v_interior.xy - half_interior;
-        float radius = pick_corner_radius(local, v_corner_radii);
-        exterior = saturate(0.5 + shaped_quad_sdf(abs(local) - half_interior + radius, radius, is_smooth));
-    }
-    if (v_blur_radius == 0.0) {
+    vec2 half_size = bounds.zw / 2.0;
+    vec2 center_to_point = v_position - bounds.xy - half_size;
+    float corner_radius = pick_corner_radius(center_to_point, radii);
+    if (blur_radius == 0.0) {
         vec2 corner_point = abs(center_to_point) - half_size + corner_radius;
         float distance = shaped_quad_sdf(corner_point, corner_radius, is_smooth);
-        frag_color = blend_color(v_color, exterior * saturate(0.5 - distance));
-        return;
+        return saturate(0.5 - distance);
     }
 
     float low = center_to_point.y - half_size.y;
     float high = center_to_point.y + half_size.y;
-    float start = clamp(-3.0 * v_blur_radius, low, high);
-    float end = clamp(3.0 * v_blur_radius, low, high);
+    float start = clamp(-3.0 * blur_radius, low, high);
+    float end = clamp(3.0 * blur_radius, low, high);
 
     float step_size = (end - start) / 4.0;
     float y = start + step_size * 0.5;
     float alpha = 0.0;
     for (int i = 0; i < 4; i += 1) {
         float blur = blur_along_x(center_to_point.x, center_to_point.y - y,
-            v_blur_radius, corner_radius, half_size, is_smooth);
-        alpha += blur * gaussian(y, v_blur_radius) * step_size;
+            blur_radius, corner_radius, half_size, is_smooth);
+        alpha += blur * gaussian(y, blur_radius) * step_size;
         y += step_size;
     }
 
-    frag_color = blend_color(v_color, exterior * alpha);
+    return alpha;
+}
+
+void main() {
+    if (any(lessThan(v_clip_distances, vec4(0.0)))) {
+        frag_color = vec4(0.0);
+        return;
+    }
+    bool is_smooth = v_smooth_corners != 0u;
+    if (v_inset != 0u) {
+        float interior = shadow_alpha(v_bounds, v_corner_radii, 0.0, is_smooth);
+        float spread = (v_bounds.z - v_inset_hole.z) * 0.5;
+        vec4 hole_radii = clamp(v_corner_radii - spread, 0.0,
+            max(0.0, min(v_inset_hole.z, v_inset_hole.w) * 0.5));
+        float hole = shadow_alpha(v_inset_hole, hole_radii, v_blur_radius, is_smooth);
+        float alpha = v_blur_radius == 0.0 ? max(interior - hole, 0.0)
+            : interior * (1.0 - saturate(hole));
+        frag_color = blend_color(v_color, alpha);
+        return;
+    }
+    float exterior = v_interior.z > 0.0
+        ? 1.0 - shadow_alpha(v_interior, v_corner_radii, 0.0, is_smooth) : 1.0;
+    frag_color = blend_color(v_color,
+        exterior * shadow_alpha(v_bounds, v_corner_radii, v_blur_radius, is_smooth));
 }
 "#;
 
