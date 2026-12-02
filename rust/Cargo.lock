@@ -5018,6 +5018,7 @@ dependencies = [
  "dsh-client-ui-primitives",
  "dsh-client-ui-reference",
  "dsh-client-ui-schedule",
+ "dsh-client-ui-session-panel",
  "dsh-client-ui-settings-account",
  "dsh-client-ui-settings-agent-loop",
  "dsh-client-ui-settings-general",
