@@ -33,6 +33,14 @@ use crate::units::u117c::context_meter::{
 /// Composer bar presentation variant.
 pub type InputBarVariant = ConversationPresentation;
 
+fn toolbar_gap(card_width: f32) -> f32 {
+    if card_width - 16.0 <= 560.0 {
+        8.0
+    } else {
+        composer_metrics::ROW_GAP
+    }
+}
+
 /// Reactive facts projected by the owner. They intentionally mirror the
 /// useInput/useSession/useProjection reads in `InputBar.tsx`; all branching is
 /// pure and testable through [`derive_input_bar`].
@@ -1079,11 +1087,10 @@ impl Render for InputBar {
         } else {
             None
         };
-        let control_gap = if axis.composer_card_max_width <= 560.0 {
-            8.0
-        } else {
-            composer_metrics::ROW_GAP
-        };
+        let control_gap = toolbar_gap(
+            axis.composer_card_max_width
+                .min(facts.column_width - 2.0 * axis.side_clearance),
+        );
 
         let mut add = Self::circular_button(
             "composer-add",
@@ -1132,7 +1139,11 @@ impl Render for InputBar {
         .min_w_0()
         .items_center()
         .gap(px(control_gap));
-        let mut standard_controls = div().flex().min_w_0().items_center().gap(px(control_gap));
+        let mut standard_controls = div()
+            .flex()
+            .min_w_0()
+            .items_center()
+            .gap(px(composer_metrics::ROW_GAP));
         if let Some(right) = right {
             standard_controls = standard_controls.child(right);
         }
@@ -1150,6 +1161,8 @@ impl Render for InputBar {
                 div().flex().flex_none().items_center()
             };
             trailing = trailing.child(seat.child(activity));
+        } else if input_present {
+            trailing = trailing.child(div().flex_none());
         }
 
         if decision.interruptible && !facts.cancel_denied {
@@ -1279,6 +1292,12 @@ impl Render for InputBar {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_toolbar_gap_uses_content_width_inside_the_row_padding() {
+        assert_eq!(toolbar_gap(576.0), 8.0);
+        assert_eq!(toolbar_gap(577.0), 12.0);
+    }
 
     fn facts() -> InputBarFacts {
         InputBarFacts {
