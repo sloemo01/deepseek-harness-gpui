@@ -377,6 +377,8 @@ Keyframes:
 
 ## [ ] `indicator-enter` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:29`
 
+GPUI uses the 150 ms CSS ease-out curve for entry and exit. The reconnect smoke confirms that the pill appears and clears; paired mid-fade evidence remains open.
+
 Used by:
 ```css
 22:  animation: indicator-enter 150ms ease-out;
@@ -390,7 +392,9 @@ Keyframes:
 }
 ```
 
-## [ ] `reveal-second-dot` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:100`
+## [x] `reveal-second-dot` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:100`
+
+GPUI reserves the full ellipsis width and reveals each dot without shifting the label. Paired captures at the one-, two-, and three-dot phases are in `phase8-fresh-PP4usX/{light,dark}/connection-{one,two,three}-paired.png`. The dark reduced-motion captures in `phase8-fresh-V8SUpY/dark/` show all three dots throughout.
 
 Used by:
 ```css
@@ -404,7 +408,7 @@ Keyframes:
 }
 ```
 
-## [ ] `reveal-third-dot` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:105`
+## [x] `reveal-third-dot` — `packages/client/ui-primitives/src/ConnectionIndicator.module.css:105`
 
 Used by:
 ```css
