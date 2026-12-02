@@ -50,6 +50,16 @@ impl Hero {
                         cx.stop_propagation();
                         return;
                     }
+                    if keystroke.key == "escape" && let Some(pane) = hero.model_menu {
+                        hero.set_model_menu(
+                            (pane != super::chat::ModelMenuPane::Root)
+                                .then_some(super::chat::ModelMenuPane::Root),
+                            window,
+                            cx,
+                        );
+                        cx.stop_propagation();
+                        return;
+                    }
                     if hero.overlay_open() || hero.shortcuts.view.read(cx).is_open() {
                         return;
                     }
@@ -86,7 +96,7 @@ impl Hero {
     pub(super) fn overlay_open(&self) -> bool {
         self.trigger.open()
             || self.settings.open
-            || self.model_menu
+            || self.model_menu.is_some()
             || self.header_menu.is_some()
             || self.sessions.menu.is_some()
             || self.sessions.workspace_menu.is_some()

@@ -187,10 +187,9 @@ struct Hero {
     /// First Escape of a pending double-Escape stop.
     stop_press: Option<shell_keys::StopPress>,
     _shell_keys: gpui::Subscription,
-    model_names: Rc<std::cell::RefCell<std::collections::HashMap<(String, String), SharedString>>>,
-    model_providers: std::collections::HashSet<String>,
-    model_catalog: Rc<std::cell::RefCell<Vec<chat::ModelOption>>>,
-    model_menu: bool,
+    model_catalog_pending: bool,
+    model_catalog: Rc<std::cell::RefCell<Option<chat::ModelCatalog>>>,
+    model_menu: Option<chat::ModelMenuPane>,
     sidebar_slide: Option<shell::SidebarSlide>,
     text_fixture: bool,
     host_error: Option<SharedString>,
@@ -395,10 +394,9 @@ impl Hero {
             fish_hover: false,
             stop_press: None,
             _shell_keys: shell_keys,
-            model_names: Rc::default(),
-            model_providers: std::collections::HashSet::new(),
+            model_catalog_pending: false,
             model_catalog: Rc::default(),
-            model_menu: false,
+            model_menu: None,
             sidebar_slide: None,
             text_fixture: web_sys::window()
                 .and_then(|window| window.location().search().ok())

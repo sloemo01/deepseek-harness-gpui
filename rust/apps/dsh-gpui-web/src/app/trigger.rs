@@ -734,7 +734,7 @@ impl Hero {
             "file" => return self.replace_draft(span, "@", window, cx),
             "model" => {
                 self.replace_draft(span, "", window, cx);
-                self.model_menu = true;
+                self.set_model_menu(Some(super::chat::ModelMenuPane::Root), window, cx);
                 return;
             }
             _ => {}

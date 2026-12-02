@@ -103,10 +103,22 @@ pub enum TranscriptRowContent {
     ToolLifecycle { event: String },
     TurnStarted,
     TurnFinished,
-    CommandRunning { name: String },
-    CommandFinished { text: Option<String> },
-    AgentError { message: Option<String> },
-    ToolCalling { name: String },
+    CommandRunning {
+        id: Option<String>,
+        name: String,
+        args: Option<String>,
+    },
+    CommandFinished {
+        id: Option<String>,
+        text: Option<String>,
+        error: bool,
+    },
+    AgentError {
+        message: Option<String>,
+    },
+    ToolCalling {
+        name: String,
+    },
     Group(Vec<TranscriptRowContent>),
 }
 
@@ -225,8 +237,12 @@ fn content_bytes(content: &TranscriptRowContent) -> usize {
         TranscriptRowContent::ToolResult { text } => text.as_ref().map_or(0, String::len),
         TranscriptRowContent::ToolLifecycle { event } => event.len(),
         TranscriptRowContent::TurnStarted | TranscriptRowContent::TurnFinished => 0,
-        TranscriptRowContent::CommandRunning { name } => name.len(),
-        TranscriptRowContent::CommandFinished { text } => text.as_ref().map_or(0, String::len),
+        TranscriptRowContent::CommandRunning { id, name, args } => {
+            name.len() + id.as_ref().map_or(0, String::len) + args.as_ref().map_or(0, String::len)
+        }
+        TranscriptRowContent::CommandFinished { id, text, .. } => {
+            id.as_ref().map_or(0, String::len) + text.as_ref().map_or(0, String::len)
+        }
         TranscriptRowContent::AgentError { message } => message.as_ref().map_or(0, String::len),
         TranscriptRowContent::ToolCalling { name } => name.len(),
         TranscriptRowContent::Group(entries) => entries.iter().map(content_bytes).sum(),
@@ -933,27 +949,33 @@ pub fn project_event(event: &SessionWireEvent) -> Vec<TranscriptRow> {
             }
         }
         "command/run" => vec![TranscriptRow::durable(
-            TranscriptRowKind::Process,
+            TranscriptRowKind::Notice,
             event.seq,
             0,
             TranscriptRowContent::CommandRunning {
+                id: data
+                    .get("commandId")
+                    .and_then(Value::as_str)
+                    .map(Into::into),
                 name: data
                     .get("name")
                     .and_then(Value::as_str)
                     .unwrap_or("command")
                     .into(),
+                args: data.get("args").and_then(Value::as_str).map(Into::into),
             },
         )],
         "command/done" => vec![TranscriptRow::durable(
-            if data.get("kind").and_then(Value::as_str) == Some("error") {
-                TranscriptRowKind::Error
-            } else {
-                TranscriptRowKind::Process
-            },
+            TranscriptRowKind::Notice,
             event.seq,
             0,
             TranscriptRowContent::CommandFinished {
+                id: data
+                    .get("commandId")
+                    .and_then(Value::as_str)
+                    .map(Into::into),
                 text: data.get("text").and_then(Value::as_str).map(Into::into),
+                error: data.get("kind").and_then(Value::as_str) == Some("error"),
             },
         )],
         "session/error" | "agent/error" => vec![TranscriptRow::durable(
@@ -1089,6 +1111,28 @@ fn truncate(text: &str, max_chars: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn command_run_and_done_keep_separate_rows_for_disclosure() {
+        let mut projection = TranscriptProjection::default();
+        for (seq, event_type, data) in [
+            (1, "command/run", json!({"commandId":"cmd","name":"goal","args":" Add a regression test"})),
+            (2, "command/done", json!({"commandId":"cmd","kind":"success","text":"Goal created\nStatus: active"})),
+        ] {
+            projection.apply_frame(SessionFollowFrame::Event {
+                event: SessionWireEvent {
+                    event_type: event_type.into(), seq, time: 0, data, ignorable: None,
+                },
+            });
+        }
+        assert_eq!(projection.rows.len(), 2);
+        assert!(matches!(&projection.rows[0].content, TranscriptRowContent::CommandRunning {
+            id: Some(id), name, args: Some(args),
+        } if id == "cmd" && name == "goal" && args == " Add a regression test"));
+        assert!(matches!(&projection.rows[1].content, TranscriptRowContent::CommandFinished {
+            id: Some(id), text: Some(text), error: false,
+        } if id == "cmd" && text == "Goal created\nStatus: active"));
+    }
+
     use super::*;
     use serde_json::json;
 

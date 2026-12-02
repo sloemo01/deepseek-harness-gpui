@@ -418,17 +418,30 @@ smoke: try {
     assert.equal(created.objective, "Improve the workspace");
     assert.equal(created.phase, "active");
     assert.equal(created.activation, "armed");
-    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.goalBar === 1);
+    await waitFor(() => {
+      const { cards } = JSON.parse(window.dshGpui.report());
+      return cards.goalBar === 1 && cards.goalCommandInputs === 1 && cards.commandRows === 1;
+    });
+    await waitFor(() => JSON.parse(window.dshGpui.report()).commandDisclosureCenter);
+    await page.mouse.click(...(await report()).commandDisclosureCenter);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.expandedCommands === 1);
+    await shot("native-goal-command-expanded");
+    await page.mouse.click(...(await report()).commandDisclosureCenter);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.expandedCommands === 0);
     await shot("native-goal-active");
     await expectGoalEvent(event => event.type === "user/message" &&
       event.data.source?.kind === "goal" && event.data.source.goalId === created.id &&
       event.data.source.round === 1, "first automatic goal round");
     const edited = await goalRpc("edit", { ref: target(created), request: { objective: "Add a regression test" } });
     assert.equal(edited.objective, "Add a regression test");
-    await waitFor(() => JSON.parse(window.dshGpui.report()).goalToggle?.[1] === false);
-    const pause = page.waitForResponse(r => new URL(r.url()).pathname === "/api/goals/pause");
-    await page.mouse.click(...(await report()).goalToggle[2]);
-    const { result: pauseResult } = await (await pause).json();
+    await waitFor(revision => {
+      const toggle = JSON.parse(window.dshGpui.report()).goalToggle;
+      return toggle?.[1] === false && toggle[3] === revision;
+    }, edited.revision);
+    const [{ result: pauseResult }] = await Promise.all([
+      page.waitForResponse(r => new URL(r.url()).pathname === "/api/goals/pause").then(r => r.json()),
+      page.mouse.click(...(await report()).goalToggle[2]),
+    ]);
     assert.ok(pauseResult.ok, JSON.stringify(pauseResult.error));
     const paused = pauseResult.value;
     assert.equal(paused.revision, edited.revision + 1);
@@ -442,7 +455,13 @@ smoke: try {
       "aborted goal turn");
     await waitFor(() => {
       const { cards } = JSON.parse(window.dshGpui.report());
-      return cards.stoppedTurnRows === 1 && cards.stoppedReplyBadges === 1;
+      return cards.stoppedTurnRows === 1 && cards.stoppedReplyBadges === 1 &&
+        cards.injectedContextGroups === 1 && cards.composerStats > 0;
+    }).catch(async error => {
+      const { cards, assistantBytes } = await report();
+      const { result } = await exportLog(agentId);
+      console.error(JSON.stringify({ cards, assistantBytes, events: result.value.events.map(event => event.type) }));
+      throw error;
     });
     await shot("native-goal-paused");
     console.log("Goal pause click renders Paused Goal with Resume enabled and labels the interrupted turn Stopped");
