@@ -20,7 +20,7 @@ use wasm_bindgen_futures::JsFuture;
 
 use super::sessions::ReadState;
 
-use super::Hero;
+use super::{Hero, menu};
 use crate::transport;
 
 async fn copy_session_id(session: &str) -> bool {
@@ -101,9 +101,6 @@ pub(super) fn unarchive_label(cx: &gpui::App) -> SharedString {
             .unwrap_or_default(),
     )
 }
-
-/// Oracle session menu width.
-const MENU_WIDTH: f32 = 147.0;
 
 /// What the open sidebar dialog acts on.
 #[derive(Clone)]
@@ -362,9 +359,10 @@ impl Hero {
 
     fn confirm_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let unchanged = self.sessions.rename.as_ref().is_some_and(|dialog| {
-            dialog.input.as_ref().is_some_and(|input| {
-                input.read(cx).draft().text().trim() == dialog.initial.trim()
-            })
+            dialog
+                .input
+                .as_ref()
+                .is_some_and(|input| input.read(cx).draft().text().trim() == dialog.initial.trim())
         });
         if unchanged {
             return;
@@ -475,73 +473,74 @@ impl Hero {
                 })
                 .child(label)
         };
-        let card = div()
-            .id("rename-dialog")
-            .flex()
-            .flex_col()
-            .w(px(380.0))
-            .p(px(24.0))
-            .gap(px(20.0))
-            .rounded(px(28.0))
-            .bg(p.alias_bg_layer_2)
-            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_key_down(cx.listener(|hero, event: &KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.stop_propagation();
-                    hero.close_rename(cx);
-                }
-            }))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .text_size(px(16.0))
-                            .line_height(px(24.0))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(p.alias_label_primary)
-                            .child(cx.t(ns::WORKSPACE, title_key)),
-                    )
-                    .child(
-                        div()
-                            .id("rename-close")
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(28.0))
-                            .rounded(px(8.0))
-                            .cursor_pointer()
-                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                            .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx)))
-                            .child(
-                                icon("close-outline")
-                                    .size(16.0)
-                                    .color(p.alias_label_secondary),
-                            ),
-                    ),
-            )
-            .child(body)
-            .child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap(px(8.0))
-                    .child(
-                        button("rename-cancel", cx.t(ns::COMMON, "cancel"), false)
-                            .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx))),
-                    )
-                    .child(
-                        button("rename-confirm", cx.t(confirm_key.0, confirm_key.1), true)
-                            .when(!unchanged, |button| {
-                                button.on_click(cx.listener(|hero, _, window, cx| {
-                                    hero.confirm_rename(window, cx)
-                                }))
-                            }),
-                    ),
-            );
+        let card =
+            div()
+                .id("rename-dialog")
+                .flex()
+                .flex_col()
+                .w(px(380.0))
+                .p(px(24.0))
+                .gap(px(20.0))
+                .rounded(px(28.0))
+                .bg(p.alias_bg_layer_2)
+                .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_key_down(cx.listener(|hero, event: &KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        hero.close_rename(cx);
+                    }
+                }))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .text_size(px(16.0))
+                                .line_height(px(24.0))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(p.alias_label_primary)
+                                .child(cx.t(ns::WORKSPACE, title_key)),
+                        )
+                        .child(
+                            div()
+                                .id("rename-close")
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .size(px(28.0))
+                                .rounded(px(8.0))
+                                .cursor_pointer()
+                                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                                .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx)))
+                                .child(
+                                    icon("close-outline")
+                                        .size(16.0)
+                                        .color(p.alias_label_secondary),
+                                ),
+                        ),
+                )
+                .child(body)
+                .child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap(px(8.0))
+                        .child(
+                            button("rename-cancel", cx.t(ns::COMMON, "cancel"), false)
+                                .on_click(cx.listener(|hero, _, _, cx| hero.close_rename(cx))),
+                        )
+                        .child(
+                            button("rename-confirm", cx.t(confirm_key.0, confirm_key.1), true)
+                                .when(!unchanged, |button| {
+                                    button.on_click(cx.listener(|hero, _, window, cx| {
+                                        hero.confirm_rename(window, cx)
+                                    }))
+                                }),
+                        ),
+                );
         Some(
             gpui::deferred(
                 div()
@@ -616,66 +615,38 @@ impl Hero {
             .find(|row| row.workspace_id == workspace.as_ref())?;
         let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
         let name: SharedString = row.display_title(&localized_default).into();
-        let p = cx.theme().palette;
         let owner = cx.weak_entity();
         let item =
             |key: &'static str,
              glyph: &'static str,
              label: SharedString,
-             danger: bool,
+             tone: Option<menu::Tone>,
              run: std::rc::Rc<dyn Fn(&mut Hero, &mut Window, &mut Context<Hero>)>| {
                 let owner = owner.clone();
-                div()
-                    .id(key)
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .h(px(34.0))
-                    .px(px(8.0))
-                    .rounded(px(8.0))
-                    .when(key == "workspace-menu-reveal", |item| item.opacity(0.4))
-                    .cursor_pointer()
-                    .text_size(px(13.0))
-                    .text_color(if danger {
-                        p.alias_state_error_primary
-                    } else {
-                        p.alias_label_primary
-                    })
-                    .when(interactive && key != "workspace-menu-reveal", |row| {
-                        row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                            .on_click(move |_, window, cx| {
-                                let run = run.clone();
-                                let _ = owner.update(cx, |hero, cx| {
-                                    hero.close_row_menu();
-                                    run(hero, window, cx);
-                                    cx.notify();
-                                });
-                            })
-                    })
-                    .child(icon(glyph).size(14.0).color(if danger {
-                        p.alias_state_error_primary
-                    } else {
-                        p.alias_label_secondary
-                    }))
-                    .child(label)
+                menu::row(key, glyph, label, Vec::new(), tone, cx).when(
+                    interactive && tone.is_some(),
+                    |row| {
+                        row.on_click(move |_, window, cx| {
+                            let run = run.clone();
+                            let _ = owner.update(cx, |hero, cx| {
+                                hero.close_row_menu();
+                                run(hero, window, cx);
+                                cx.notify();
+                            });
+                        })
+                    },
+                )
             };
         let rename_id = workspace.clone();
         let rename_title = row.title.clone();
         let delete_id = workspace.clone();
         let delete_name = name.clone();
-        let menu = div()
-            .flex()
-            .flex_col()
-            .w(px(155.0))
-            .p(px(4.0))
-            .rounded(px(12.0))
-            .bg(super::more_menu::flattened_menu_fill(&p))
-            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+        let menu = menu::surface(cx)
             .child(item(
                 "workspace-menu-rename",
                 "edit-outline",
                 cx.t(ns::WORKSPACE, "rename"),
-                false,
+                Some(menu::Tone::Normal),
                 std::rc::Rc::new(move |hero, window, cx| {
                     hero.open_dialog(
                         DialogTarget::RenameWorkspace(rename_id.clone()),
@@ -689,22 +660,16 @@ impl Hero {
                 "workspace-menu-reveal",
                 "folder-open-outline",
                 cx.t("open-in-app", "menu.reveal"),
-                false,
+                None,
                 // The browser cannot open a file manager; TS shows this item disabled.
                 std::rc::Rc::new(|_, _, _| {}),
             ))
-            .child(
-                div()
-                    .my(px(2.0))
-                    .mx(px(8.0))
-                    .h(px(1.0))
-                    .bg(p.alias_border_l2),
-            )
+            .child(menu::separator(cx))
             .child(item(
                 "workspace-menu-delete",
                 "trash-outline",
                 cx.t(ns::WORKSPACE, "delete.workspace"),
-                true,
+                Some(menu::Tone::Danger),
                 std::rc::Rc::new(move |hero, window, cx| {
                     hero.open_dialog(
                         DialogTarget::DeleteWorkspace {
@@ -727,7 +692,6 @@ impl Hero {
         interactive: bool,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let p = cx.theme().palette;
         let pinned = self.sessions.pinned.contains(session.as_ref());
         let archived = self.sessions.archived.contains(session.as_ref());
         let unread = self
@@ -736,48 +700,27 @@ impl Hero {
             .get(session.as_ref())
             .is_some_and(ReadState::unread);
         let owner = cx.weak_entity();
-        let item =
-            |key: &'static str, glyph: &'static str, label: SharedString, action: MenuAction| {
-                let owner = owner.clone();
-                let session = session.clone();
-                div()
-                    .id(key)
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .h(px(34.0))
-                    .px(px(8.0))
-                    .rounded(px(8.0))
-                    .cursor_pointer()
-                    .text_size(px(13.0))
-                    .text_color(p.alias_label_primary)
-                    .when(interactive, |row| {
-                        row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                            .on_click(move |_, window, cx| {
-                                let session = session.clone();
-                                let _ = owner.update(cx, |hero, cx| {
-                                    hero.run_menu_action(session, action, window, cx)
-                                });
-                            })
+        let item = |key: &'static str,
+                    glyph: &'static str,
+                    label: SharedString,
+                    command: Option<&'static str>,
+                    action: MenuAction| {
+            let owner = owner.clone();
+            let session = session.clone();
+            let keys = command.map_or_else(Vec::new, super::shortcuts_web::keys);
+            menu::row(key, glyph, label, keys, Some(menu::Tone::Normal), cx).when(
+                interactive,
+                |row| {
+                    row.on_click(move |_, window, cx| {
+                        let session = session.clone();
+                        let _ = owner.update(cx, |hero, cx| {
+                            hero.run_menu_action(session, action, window, cx)
+                        });
                     })
-                    .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
-                    .child(label)
-            };
-        let separator = || {
-            div()
-                .my(px(2.0))
-                .mx(px(8.0))
-                .h(px(1.0))
-                .bg(p.alias_border_l2)
+                },
+            )
         };
-        let menu = div()
-            .flex()
-            .flex_col()
-            .w(px(MENU_WIDTH))
-            .p(px(4.0))
-            .rounded(px(12.0))
-            .bg(super::more_menu::flattened_menu_fill(&p))
-            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+        menu::surface(cx)
             .child(item(
                 "session-menu-pin",
                 if pinned { "pin-fill" } else { "pin-outline" },
@@ -789,12 +732,14 @@ impl Hero {
                         "menu.pinSession"
                     },
                 ),
+                None,
                 MenuAction::Pin(!pinned),
             ))
             .child(item(
                 "session-menu-rename",
                 "edit-outline",
                 cx.t(ns::WORKSPACE, "rename"),
+                Some("session.rename"),
                 MenuAction::Rename,
             ))
             .child(item(
@@ -812,22 +757,25 @@ impl Hero {
                         "menu.markUnread"
                     },
                 ),
+                Some("session.toggleRead"),
                 MenuAction::MarkUnread(!unread),
             ))
             .child(item(
                 "session-menu-fork",
                 "branch-outline",
                 cx.t(ns::WORKSPACE, "menu.fork"),
+                Some("session.fork"),
                 MenuAction::Fork,
             ))
-            .child(separator())
+            .child(menu::separator(cx))
             .child(item(
                 "session-menu-copy",
                 "copy-outline",
                 cx.t(ns::WORKSPACE, "menu.sessionId"),
+                None,
                 MenuAction::CopyId,
             ))
-            .child(separator())
+            .child(menu::separator(cx))
             .child(item(
                 "session-menu-archive",
                 if archived {
@@ -840,8 +788,8 @@ impl Hero {
                 } else {
                     cx.t(ns::WORKSPACE, "menu.archiveSession")
                 },
+                Some("session.archive"),
                 MenuAction::Archive,
-            ));
-        menu
+            ))
     }
 }

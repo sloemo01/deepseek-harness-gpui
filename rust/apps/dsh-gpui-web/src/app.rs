@@ -50,6 +50,7 @@ mod highlight;
 mod jobs;
 mod md;
 mod more_menu;
+mod menu;
 mod motion;
 mod pages;
 mod panels;
@@ -195,6 +196,8 @@ struct Hero {
     /// Open Trajectory tab state; `None` shows the Chat tab.
     trajectory: Option<trajectory::Trajectory>,
     header_menu: Option<header_menus::HeaderMenu>,
+    /// Row menu the latest press outside it closed.
+    dismissed_row: Option<header_menus::HeaderMenu>,
     header_menu_exit: Option<(header_menus::HeaderMenu, f64, f64)>,
     header_menu_occurrence: u64,
     header_menu_ready_at: f64,
@@ -412,6 +415,7 @@ impl Hero {
             workspace_search,
             trajectory: None,
             header_menu: None,
+            dismissed_row: None,
             header_menu_exit: None,
             header_menu_occurrence: 0,
             header_menu_ready_at: 0.0,

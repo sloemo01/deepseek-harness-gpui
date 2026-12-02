@@ -13,6 +13,8 @@ use gpui::{
     SharedString, Styled, Window, div, prelude::*, px,
 };
 
+use dsh_ui_prelude::navigation::NavigationId;
+
 use super::Hero;
 
 /// Expanded oracle sidebar column width.
@@ -443,11 +445,16 @@ impl Hero {
         );
         self.sessions.list.update(cx, |list, cx| {
             list.set_plain_rows(menu_open, cx);
-            let session = match &self.header_menu {
-                Some(super::header_menus::HeaderMenu::Session(id, _)) => Some(id.clone()),
+            let row = match &self.header_menu {
+                Some(super::header_menus::HeaderMenu::Session(id, _)) => {
+                    Some(NavigationId::Session(id.clone()))
+                }
+                Some(super::header_menus::HeaderMenu::Workspace(id, _)) => {
+                    Some(NavigationId::Workspace(id.clone()))
+                }
                 _ => None,
             };
-            list.hold_session_marquee(session, cx);
+            list.hold_row(row, cx);
         });
         let p = cx.theme().palette;
         let flat = self.sessions.view.group_by == super::sidebar_view::GroupBy::Flat;

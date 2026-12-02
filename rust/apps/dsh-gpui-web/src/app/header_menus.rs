@@ -28,7 +28,18 @@ pub(super) enum HeaderMenu {
     Workspace(SharedString, gpui::Point<gpui::Pixels>),
 }
 
+/// Press-guard id of the sidebar row menus.
+const ROW_MENU: &str = "row-menu";
+
 impl HeaderMenu {
+    fn same_row(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Session(a, _), Self::Session(b, _))
+            | (Self::Workspace(a, _), Self::Workspace(b, _)) => a == b,
+            _ => false,
+        }
+    }
+
     fn contextual(&self) -> bool {
         matches!(self, Self::More | Self::Session(..) | Self::Workspace(..))
     }
@@ -255,20 +266,17 @@ impl Hero {
         self.header_menu = next;
     }
 
-    pub(super) fn open_row_menu(&mut self, next: HeaderMenu) {
-        let toggled = match (&self.header_menu, &next) {
-            (Some(HeaderMenu::Session(id, point)), HeaderMenu::Session(next_id, next_point))
-            | (
-                Some(HeaderMenu::Workspace(id, point)),
-                HeaderMenu::Workspace(next_id, next_point),
-            ) => {
-                id == next_id
-                    && f32::from(point.x - next_point.x).hypot(f32::from(point.y - next_point.y))
-                        <= 4.0
-            }
-            _ => false,
-        };
-        self.set_header_menu((!toggled).then_some(next));
+    /// Open a sidebar row's menu. The click whose press just dismissed that
+    /// row's menu leaves it closed.
+    pub(super) fn open_row_menu(&mut self, next: HeaderMenu, window: &Window) {
+        let closed = super::press::closed_at(ROW_MENU, window.mouse_position())
+            && self
+                .dismissed_row
+                .take()
+                .is_some_and(|menu| menu.same_row(&next));
+        if !closed {
+            self.set_header_menu(Some(next));
+        }
     }
 
     pub(super) fn close_row_menu(&mut self) {
@@ -578,55 +586,29 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let p = cx.theme().palette;
         let owner = cx.weak_entity();
         let item = |id: &'static str, glyph: &'static str, label: SharedString| {
             let owner = owner.clone();
-            div()
-                .id(id)
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .h(px(34.0))
-                .px(px(8.0))
-                .rounded(px(8.0))
-                .cursor_pointer()
-                .text_size(px(13.0))
-                .text_color(p.alias_label_primary)
-                .when(exiting.is_none(), |row| {
-                    row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                        .on_click(move |_, window, cx| {
-                            let _ =
-                                owner.update(cx, |hero, cx| hero.run_header_item(id, window, cx));
-                        })
-                })
-                .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
-                .child(label)
+            let tone = Some(super::menu::Tone::Normal);
+            super::menu::row(id, glyph, label, Vec::new(), tone, cx).when(
+                exiting.is_none(),
+                |row| {
+                    row.on_click(move |_, window, cx| {
+                        let _ = owner.update(cx, |hero, cx| hero.run_header_item(id, window, cx));
+                    })
+                },
+            )
         };
         let surface = || {
-            div()
-                .flex()
-                .flex_col()
-                .p(px(4.0))
-                .rounded(px(12.0))
-                .bg(super::more_menu::flattened_menu_fill(&p))
-                .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-                .when(exiting.is_none(), |surface| {
-                    surface.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                })
+            super::menu::surface(cx).when(exiting.is_none(), |surface| {
+                surface.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            })
         };
-        let separator = || {
-            div()
-                .my(px(2.0))
-                .mx(px(8.0))
-                .h(px(1.0))
-                .bg(p.alias_border_l2)
-        };
+        let separator = || super::menu::separator(cx);
         let width = f32::from(window.viewport_size().width) - super::RIGHT_WIDTH.get();
         let (body, position, corner, id) = match menu {
             HeaderMenu::More => (
                 surface()
-                    .w(px(215.0))
                     .child(item(
                         "copy",
                         "copy-outline",
@@ -650,7 +632,6 @@ impl Hero {
             HeaderMenu::Panel => return None,
             HeaderMenu::Views => (
                 surface()
-                    .w(px(200.0))
                     .child(item(
                         "plugins",
                         "plugin-pinwheel-outline",
@@ -689,15 +670,19 @@ impl Hero {
                         body.opacity(opacity).into_any_element()
                     } else {
                         let body = body.occlude().on_mouse_down_out(move |event, _, cx| {
-                            if event.button == MouseButton::Right
-                                || crate::diagnostics::header_menu_trigger_contains(&event.position)
+                            if crate::diagnostics::header_menu_trigger_contains(&event.position)
                                 || crate::diagnostics::session_panel_toggle_contains(
                                     &event.position,
                                 )
                             {
                                 return;
                             }
+                            // A right press goes on to open the menu under it.
+                            if event.button != MouseButton::Right {
+                                super::press::dismissed(ROW_MENU, event.position);
+                            }
                             let _ = dismiss.update(cx, |hero, cx| {
+                                hero.dismissed_row = hero.header_menu.clone();
                                 hero.set_header_menu(None);
                                 cx.notify();
                             });

@@ -4,6 +4,7 @@
 //! Views take snapshots and callbacks only (the slot `inject` face); the
 //! controllers owning roster reads and Host writes live outside this unit.
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -258,6 +259,8 @@ pub struct AgentPresetSeatView {
     seq: u64,
     reduced_motion: bool,
     focus: FocusHandle,
+    /// Where the chip was last painted; its own click closes the menu.
+    chip: Rc<Cell<gpui::Bounds<gpui::Pixels>>>,
 }
 
 impl AgentPresetSeatView {
@@ -280,6 +283,7 @@ impl AgentPresetSeatView {
             seq: 0,
             reduced_motion: false,
             focus: cx.focus_handle(),
+            chip: Rc::default(),
         }
     }
 
@@ -367,7 +371,11 @@ impl AgentPresetSeatView {
             // otherwise settles on the narrowest candidate inside a
             // max-content chip.
             if label.chars().count() <= 24 {
-                return div().flex_none().whitespace_nowrap().child(label).into_any_element();
+                return div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .child(label)
+                    .into_any_element();
             }
             return div()
                 .min_w_0()
@@ -518,85 +526,99 @@ impl Render for AgentPresetSeatView {
                     cx.notify();
                 }))
         };
-        root = root.child(chip);
+        let painted = self.chip.clone();
+        root = root.child(
+            div().relative().child(chip).child(
+                gpui::canvas(|_, _, _| (), move |bounds, (), _, _| painted.set(bounds))
+                    .absolute()
+                    .inset_0(),
+            ),
+        );
         if expanded {
             let current = self.state.current.clone();
-            let menu =
-                div()
-                    .id("agent-preset-menu")
-                    .absolute()
-                    .top(relative(1.0))
-                    .left_0()
-                    .mt(px(4.0))
-                    .p(px(4.0))
-                    .w(px(style::seat::ITEM_MAX + 45.0))
-                    .flex()
-                    .flex_col()
-                    .rounded(px(radius::MD))
-                    .bg(p.alias_bg_layer_3)
-                    .shadow(cx.theme().elevation_panel(p.alias_border_l2))
-                    .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+            let menu = div()
+                .id("agent-preset-menu")
+                .absolute()
+                .top(relative(1.0))
+                .left_0()
+                .mt(px(4.0))
+                .p(px(4.0))
+                .w(px(style::seat::ITEM_MAX + 44.0))
+                .flex()
+                .flex_col()
+                .rounded(px(radius::LG))
+                .backdrop_filter(px(40.0), 1.5)
+                .bg(if cfg!(target_arch = "wasm32") {
+                    p.menu_surface_fill
+                } else {
+                    p.alias_bg_layer_3
+                })
+                .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+                .occlude()
+                .on_mouse_down_out(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                    if !this.chip.get().contains(&event.position) {
                         this.open = false;
                         cx.notify();
-                    }))
-                    .children(options.into_iter().map(|option| {
-                        let text = preset_display_text(
-                            &option.id,
-                            option.name.as_deref(),
-                            option.description.as_deref(),
-                            &self.copy,
-                        );
-                        let selected = option.id == current;
-                        let id = option.id.clone();
-                        div()
-                            .id(SharedString::from(format!("preset-{}", option.id)))
-                            .flex()
-                            .items_center()
-                            .gap(px(8.0))
-                            .w_full()
-                            .px(px(8.0))
-                            .py(px(6.0))
-                            .rounded(px(radius::SM))
-                            .cursor_pointer()
-                            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .gap(px(2.0))
-                                    .child(
-                                        div()
-                                            .text_size(px(13.0))
-                                            .line_height(px(20.0))
-                                            .text_color(p.alias_label_primary)
-                                            .child(text.name),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(style::seat::ITEM_DESC_FONT))
-                                            .line_height(px(style::seat::ITEM_DESC_LINE))
-                                            .text_color(p.alias_label_caption)
-                                            .whitespace_normal()
-                                            .child(text.description.unwrap_or_else(|| {
-                                                self.copy.t("noDescription").to_string()
-                                            })),
-                                    ),
-                            )
-                            .when(selected, |row| {
-                                row.child(
-                                    icon("check-outline")
-                                        .size(14.0)
-                                        .color(p.alias_label_primary),
+                    }
+                }))
+                .children(options.into_iter().map(|option| {
+                    let text = preset_display_text(
+                        &option.id,
+                        option.name.as_deref(),
+                        option.description.as_deref(),
+                        &self.copy,
+                    );
+                    let selected = option.id == current;
+                    let id = option.id.clone();
+                    div()
+                        .id(SharedString::from(format!("preset-{}", option.id)))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .w_full()
+                        .px(px(8.0))
+                        .py(px(6.0))
+                        .rounded(px(radius::MD))
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_none()
+                                .w(px(style::seat::ITEM_MAX))
+                                .gap(px(2.0))
+                                .child(
+                                    div()
+                                        .text_size(px(13.0))
+                                        .line_height(px(20.0))
+                                        .text_color(p.alias_label_primary)
+                                        .child(text.name),
                                 )
-                            })
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.open = false;
-                                (this.actions.select)(&id, window, cx);
-                                cx.notify();
-                            }))
-                    }));
+                                .child(
+                                    div()
+                                        .text_size(px(style::seat::ITEM_DESC_FONT))
+                                        .line_height(px(style::seat::ITEM_DESC_LINE))
+                                        .text_color(p.alias_label_caption)
+                                        .whitespace_normal()
+                                        .child(text.description.unwrap_or_else(|| {
+                                            self.copy.t("noDescription").to_string()
+                                        })),
+                                ),
+                        )
+                        .when(selected, |row| {
+                            row.child(
+                                icon("check-outline")
+                                    .size(14.0)
+                                    .color(p.alias_label_primary),
+                            )
+                        })
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open = false;
+                            (this.actions.select)(&id, window, cx);
+                            cx.notify();
+                        }))
+                }));
             root = root.child(gpui::deferred(menu));
         }
         root.on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {

@@ -3,8 +3,10 @@
 //! Callers project the visible rows from their session/workspace state and
 //! subscribe to `NavigationEvent`. Focus is local to the list.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::f32::consts::TAU;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
@@ -261,8 +263,8 @@ impl NavigationList {
         self.reduced_motion = preference;
     }
 
-    pub fn hold_session_marquee(&mut self, session: Option<SharedString>, cx: &mut Context<Self>) {
-        let next = session.map(NavigationId::Session);
+    /// Keep a row looking hovered while its menu is open.
+    pub fn hold_row(&mut self, next: Option<NavigationId>, cx: &mut Context<Self>) {
         if next.as_ref() == self.marquee_hold.as_ref().map(|(id, _)| id) {
             return;
         }
@@ -705,6 +707,7 @@ impl NavigationList {
                 .child(icon(glyph).size(14.0))
         };
         let menu_id = id.clone();
+        let anchor = Rc::new(Cell::new(gpui::Point::default()));
         let archive_id = id.clone();
         let pin_id = id.clone();
         let pinned = row.pinned;
@@ -718,15 +721,19 @@ impl NavigationList {
                 .mr(px(-4.0))
                 .flex()
                 .child(
-                    button("row-menu", "ellipsis-outline", labels.menu.clone()).on_click(
-                        cx.listener(move |_, event: &gpui::ClickEvent, _, cx| {
+                    menu_button(
+                        button("row-menu", "ellipsis-outline", labels.menu.clone()),
+                        &anchor,
+                    )
+                    .on_click(cx.listener(
+                        move |_, _: &gpui::ClickEvent, _, cx| {
                             cx.stop_propagation();
                             cx.emit(NavigationEvent::SessionMenu {
                                 session: menu_id.clone(),
-                                position: event.position() + gpui::point(px(-12.0), px(16.0)),
+                                position: anchor.get(),
                             });
-                        }),
-                    ),
+                        },
+                    )),
                 )
                 .child(
                     button(
@@ -814,6 +821,7 @@ impl NavigationList {
                 .child(icon(glyph).size(14.0))
         };
         let menu_id = id.clone();
+        let anchor = Rc::new(Cell::new(gpui::Point::default()));
         let new_id = id.clone();
         div()
             .flex()
@@ -821,15 +829,17 @@ impl NavigationList {
             .items_center()
             .gap(px(4.0))
             .child(
-                button("workspace-menu", "ellipsis-outline", labels.menu.clone()).on_click(
-                    cx.listener(move |_, event: &gpui::ClickEvent, _, cx| {
-                        cx.stop_propagation();
-                        cx.emit(NavigationEvent::WorkspaceMenu {
-                            workspace: menu_id.clone(),
-                            position: event.position() + gpui::point(px(-12.0), px(16.0)),
-                        });
-                    }),
-                ),
+                menu_button(
+                    button("workspace-menu", "ellipsis-outline", labels.menu.clone()),
+                    &anchor,
+                )
+                .on_click(cx.listener(move |_, _: &gpui::ClickEvent, _, cx| {
+                    cx.stop_propagation();
+                    cx.emit(NavigationEvent::WorkspaceMenu {
+                        workspace: menu_id.clone(),
+                        position: anchor.get(),
+                    });
+                })),
             )
             .child(
                 button(
@@ -844,6 +854,24 @@ impl NavigationList {
             )
             .into_any_element()
     }
+}
+
+/// Keep `anchor` at the point below a row's `…` button where its menu opens.
+fn menu_button(
+    button: gpui::Stateful<gpui::Div>,
+    anchor: &Rc<Cell<gpui::Point<gpui::Pixels>>>,
+) -> gpui::Stateful<gpui::Div> {
+    let anchor = anchor.clone();
+    button.relative().child(
+        gpui::canvas(
+            |_, _, _| (),
+            move |bounds, (), _, _| {
+                anchor.set(bounds.bottom_left() + gpui::point(px(0.0), px(4.0)));
+            },
+        )
+        .absolute()
+        .inset_0(),
+    )
 }
 
 fn row_element(

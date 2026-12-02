@@ -171,7 +171,7 @@ impl Sessions {
                 hero.open_row_menu(super::header_menus::HeaderMenu::Session(
                     session.clone(),
                     *position,
-                ));
+                ), window);
                 cx.notify();
             }
             NavigationEvent::ArchiveSession(session) => {
@@ -191,7 +191,7 @@ impl Sessions {
                 hero.open_row_menu(super::header_menus::HeaderMenu::Workspace(
                     workspace.clone(),
                     *position,
-                ));
+                ), window);
                 cx.notify();
             }
             NavigationEvent::NewSessionIn(workspace) => {
