@@ -1513,8 +1513,8 @@ smoke: try {
     };
     page.on("request", track);
     try {
-      await page.keyboard.type("/compact");
       const created = page.waitForResponse(r => new URL(r.url()).pathname === "/api/session/create");
+      await page.keyboard.type("/compact");
       const executed = page.waitForResponse(r => new URL(r.url()).pathname === "/api/commands/execute");
       await page.keyboard.press("Enter");
       const [session, command] = await Promise.all([created, executed]);

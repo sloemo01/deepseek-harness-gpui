@@ -247,10 +247,7 @@ impl Hero {
         {
             self.trigger.claim = None;
         }
-        let Some(session) = self.turn.session.clone() else {
-            self.trigger.close();
-            return;
-        };
+        self.turn.pending_plus_menu = false;
         if self.trigger.dismissed.as_deref() == Some(self.turn.draft.as_str()) {
             return;
         }
@@ -266,12 +263,24 @@ impl Hero {
             self.turn.draft.len(),
             TriggerGuard { tier },
         );
+        let Some(session) = self.turn.session.clone() else {
+            if hit.is_some() && self.selected_workspace.is_some() {
+                self.ensure_composer_session(window, cx);
+            }
+            return;
+        };
         self.open_hit(hit, session, window, cx);
     }
 
     /// `+` toggles the `/` menu without typing a token.
     pub(super) fn toggle_plus_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(session) = self.turn.session.clone() else {
+            if self.selected_workspace.is_some() {
+                self.turn.pending_plus_menu = !self.turn.pending_plus_menu;
+                if self.turn.pending_plus_menu {
+                    self.ensure_composer_session(window, cx);
+                }
+            }
             return;
         };
         if self.trigger.state.open {
