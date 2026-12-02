@@ -235,7 +235,9 @@ Keyframes:
 }
 ```
 
-## [ ] `input-pending` — `packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:177`
+## [x] `input-pending` — `packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:177` (unused)
+
+The stylesheet defines the pending dot, but the oracle never mounts its class. Adjudicating and submitting lock the editor without mounting a pending animation; GPUI likewise does not add one.
 
 Used by:
 ```css
@@ -249,7 +251,9 @@ Keyframes:
 }
 ```
 
-## [ ] `input-sending` — `packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:443`
+## [x] `input-sending` — `packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:443`
+
+The spinner is active while the prompt request awaits acceptance. Both clients keep the full primary fill and rotate linearly without delay, in 800 ms normally and 2400 ms under reduced motion. Paired samples: `phase8-fresh-NVT6CV/{light,dark}/composer-sending-{a,b}-paired.png`; reduced motion: `phase8-fresh-clR7YL/dark/composer-sending-{a,b}-paired.png`. The samples show rotation, not phase-aligned pixels.
 
 Used by:
 ```css
