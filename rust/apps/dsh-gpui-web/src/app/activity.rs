@@ -10,16 +10,17 @@ use std::collections::{BTreeMap, HashMap};
 pub(super) use dsh_client_ui_core::chat::model::TurnTokenUsage as TurnUsage;
 use dsh_client_ui_core::chat::turn_usage::{derive_turn_token_usage, last_stream_usage};
 use dsh_client_ui_core::conversation::{ConversationAssembler, ConversationNode, Event};
+use dsh_client_ui_tool::units::u127a::TodoItem;
 use gpui::SharedString;
 use serde_json::Value;
+
+use super::tool_call::{Settled, ToolCall};
 
 /// Retained turns; older turns lose their step rows, not their transcript or
 /// their start sequence, which numbers their rows.
 const MAX_TURNS: usize = 64;
 /// Retained steps per turn.
 const MAX_STEPS: usize = 512;
-const PREVIEW_LINES: usize = 24;
-const PREVIEW_CHARS: usize = 2000;
 const MAX_SUMMARY_CHARS: usize = 240;
 
 /// The oracle `dsh-client-ui-chat` activity kinds; `Context` is the separate
@@ -127,37 +128,13 @@ impl StepKind {
 }
 
 /// Locale `(namespace, key)` of a step's row title: Think, Context
-/// injection, or the tool card title; `None` names the tool itself.
+/// injection or a lifecycle row; a tool row titles itself.
 pub(super) fn row_title(step: &Step) -> Option<(&'static str, &'static str)> {
-    let conversation = |key| Some(("conversation", key));
     match step.kind {
         StepKind::Context => Some(("chat", "message.contextInjection")),
         StepKind::Thinking => Some(("chat", "message.think")),
         StepKind::Notice => step.notice.as_ref().map(Notice::title),
-        _ => match step.tool.as_ref().map(|tool| tool.as_ref()) {
-            Some("bash") => conversation("tool.title.bash"),
-            Some("pwsh") => conversation("tool.title.pwsh"),
-            Some("read") => conversation("tool.title.read"),
-            Some("read_image") => conversation("tool.title.readImage"),
-            Some("web_fetch") => conversation("tool.title.webFetch"),
-            Some("grep") => conversation("tool.title.grep"),
-            Some("glob") => conversation("tool.title.glob"),
-            Some("web_search") => conversation("tool.title.webSearch"),
-            Some("write") => conversation("tool.title.write"),
-            Some("edit") => conversation("tool.title.edit"),
-            Some("apply_patch") => conversation("tool.title.applyPatch"),
-            Some("run_code") => conversation("tool.title.code"),
-            Some("create_goal") => conversation("tool.title.createGoal"),
-            Some("get_goal") => conversation("tool.title.getGoal"),
-            Some("update_goal") => conversation("tool.title.updateGoal"),
-            Some("ask_user_question" | "request_user_input") => conversation("ask.rowTitle"),
-            Some("workflow") => conversation("tool.title.workflow"),
-            Some("skill" | "use_skill") => Some(("skill", "row.title")),
-            Some("job_list" | "job_output" | "job_kill") => Some(("job", "list.aria")),
-            Some("subagent" | "subagent_fork") => Some(("settings.subagent", "subagentTitle")),
-            Some(_) => None,
-            None => conversation("tool.title.generic"),
-        },
+        _ => None,
     }
 }
 
@@ -284,10 +261,10 @@ pub(super) struct Step {
     pub(super) notice: Option<Notice>,
     /// Call id of the tool call that dispatched this one (PTC sub-calls).
     pub(super) parent: Option<String>,
-    /// Expansion body: the full reasoning text, or a failed call's error.
+    /// Full reasoning text.
     pub(super) detail: Option<SharedString>,
-    /// Edit rows: bytes written and `+added -deleted` line counts.
-    pub(super) diff: Option<EditDiff>,
+    /// The call and, once it arrives, its result.
+    pub(super) call: Option<ToolCall>,
 }
 
 impl Step {
@@ -335,7 +312,7 @@ impl Step {
             notice: None,
             parent: None,
             detail: Some(text.to_owned().into()),
-            diff: None,
+            call: None,
         })
     }
 
@@ -358,7 +335,7 @@ impl Step {
             notice: None,
             parent: None,
             detail: None,
-            diff: None,
+            call: Some(ToolCall::preparing(name)),
         }
     }
 
@@ -475,14 +452,6 @@ fn live_reasoning_previews_only_complete_first_lines() {
     assert!(Step::live_reasoning("<signature>unclosed").is_none());
 }
 
-/// Size and line counts an edit row shows beside its path.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) struct EditDiff {
-    pub(super) bytes: usize,
-    pub(super) added: usize,
-    pub(super) deleted: usize,
-}
-
 /// Path relative to the workspace root, or the path unchanged outside it.
 fn relativize(path: &str, cwd: Option<&str>) -> String {
     cwd.map(|cwd| cwd.trim_end_matches('/'))
@@ -491,29 +460,6 @@ fn relativize(path: &str, cwd: Option<&str>) -> String {
         .filter(|rest| !rest.is_empty())
         .unwrap_or(path)
         .to_owned()
-}
-
-fn count_lines(text: &str) -> usize {
-    if text.is_empty() {
-        0
-    } else {
-        text.lines().count().max(1)
-    }
-}
-
-/// Line counts of an `apply_patch` input: `+`/`-` lines outside file headers.
-fn patch_counts(patch: &str) -> (usize, usize) {
-    patch.lines().fold((0, 0), |(added, deleted), line| {
-        if line.starts_with("+++") || line.starts_with("---") {
-            (added, deleted)
-        } else if line.starts_with('+') {
-            (added + 1, deleted)
-        } else if line.starts_with('-') {
-            (added, deleted + 1)
-        } else {
-            (added, deleted)
-        }
-    })
 }
 
 /// One file listed by a turn's `workspace/changes` summary.
@@ -893,42 +839,23 @@ fn tool_summary(kind: StepKind, raw: &str) -> SharedString {
         .map_or_else(|| clip(raw), clip)
 }
 
-/// Bounded expansion body of a tool result: the first lines and characters.
-fn preview(text: &str) -> SharedString {
-    let mut out = String::new();
-    for (ix, line) in text.lines().take(PREVIEW_LINES).enumerate() {
-        if ix > 0 {
-            out.push('\n');
-        }
-        out.push_str(line);
-        if out.len() >= PREVIEW_CHARS {
-            let cut = (0..=PREVIEW_CHARS)
-                .rev()
-                .find(|at| out.is_char_boundary(*at))
-                .unwrap_or(0);
-            out.truncate(cut);
-            out.push('…');
-            return out.into();
-        }
+/// Result fields of `event`; `content` is read from `message`.
+fn result_of<'a>(
+    event: &Value,
+    data: &'a Value,
+    message: &'a Value,
+    is_error: bool,
+    previous_todos: Option<Vec<TodoItem>>,
+) -> Settled<'a> {
+    Settled {
+        content: message.get("content"),
+        is_error,
+        error: data.get("error"),
+        meta: data.get("meta"),
+        seq: event["seq"].as_i64().unwrap_or_default(),
+        time: event["time"].as_i64().unwrap_or_default(),
+        previous_todos,
     }
-    if text.lines().count() > PREVIEW_LINES {
-        out.push_str("\n…");
-    }
-    out.into()
-}
-
-fn result_text(message: &Value) -> String {
-    message
-        .get("content")
-        .and_then(Value::as_array)
-        .map(|blocks| {
-            blocks
-                .iter()
-                .filter_map(|block| block.get("text").and_then(Value::as_str))
-                .collect::<Vec<_>>()
-                .join("\n")
-        })
-        .unwrap_or_default()
 }
 
 impl Step {
@@ -1107,7 +1034,11 @@ impl Activity {
                     // abandoned with the turn.
                     if let Some(steps) = self.turns.get_mut(&turn) {
                         for step in steps {
-                            step.awaiting_result = false;
+                            if std::mem::take(&mut step.awaiting_result)
+                                && let Some(call) = &step.call
+                            {
+                                step.call = Some(call.interrupted());
+                            }
                             if let Some(Notice::Retry {
                                 started, cancelled, ..
                             }) = &mut step.notice
@@ -1271,7 +1202,7 @@ impl Activity {
                         notice: None,
                         parent: None,
                         detail: None,
-                        diff: None,
+                        call: None,
                     });
                 }
             }
@@ -1326,17 +1257,6 @@ impl Activity {
                         .get("isError")
                         .and_then(Value::as_bool)
                         .unwrap_or(false);
-                let text = data
-                    .get("content")
-                    .and_then(Value::as_array)
-                    .map(|blocks| {
-                        blocks
-                            .iter()
-                            .filter_map(|block| block.get("text").and_then(Value::as_str))
-                            .collect::<Vec<_>>()
-                            .join("\n")
-                    })
-                    .unwrap_or_default();
                 let existing = self.turns.values_mut().rev().find_map(|steps| {
                     steps
                         .iter_mut()
@@ -1345,8 +1265,8 @@ impl Activity {
                 if let Some(step) = existing {
                     step.error = failed;
                     step.awaiting_result = !settled;
-                    if !text.trim().is_empty() {
-                        step.detail = Some(preview(text.trim()));
+                    if settled && let Some(call) = &step.call {
+                        step.call = Some(call.settled(result_of(event, data, data, failed, None)));
                     }
                     return;
                 }
@@ -1355,6 +1275,13 @@ impl Activity {
                     .get("arguments")
                     .map(Value::to_string)
                     .unwrap_or_default();
+                let started =
+                    ToolCall::started(call_id, name, &raw, Some(parent), self.cwd.as_deref());
+                let call = if settled {
+                    started.settled(result_of(event, data, data, failed, None))
+                } else {
+                    started
+                };
                 let step = Step {
                     kind: step_kind,
                     tool: Some(name.to_owned().into()),
@@ -1371,8 +1298,8 @@ impl Activity {
                     rank: 2,
                     notice: None,
                     parent: Some(parent.to_owned()),
-                    detail: (!text.trim().is_empty()).then(|| preview(text.trim())),
-                    diff: None,
+                    detail: None,
+                    call: Some(call),
                 };
                 if let Some(steps) = self.steps_mut() {
                     steps.push(step);
@@ -1410,7 +1337,7 @@ impl Activity {
                                 notice: None,
                         parent: None,
                                 detail: Some(text.trim().to_owned().into()),
-                                diff: None,
+                                call: None,
                             }
                         }
                         Some("tool-call") => {
@@ -1433,38 +1360,25 @@ impl Activity {
                             {
                                 summary = relativize(path, self.cwd.as_deref()).into();
                             }
-                            let diff = match (name, kind) {
-                                ("edit", _) => {
-                                    let new = arg("new_string").unwrap_or_default();
-                                    Some(EditDiff {
-                                        bytes: new.len(),
-                                        added: count_lines(new),
-                                        deleted: count_lines(arg("old_string").unwrap_or_default()),
-                                    })
-                                }
-                                ("apply_patch", _) => {
-                                    let (added, deleted) =
-                                        patch_counts(arg("input").unwrap_or_default());
-                                    Some(EditDiff {
-                                        bytes: arg("input").map_or(0, str::len),
-                                        added,
-                                        deleted,
-                                    })
-                                }
-                                _ => None,
-                            };
+                            let call_id = block.get("id").and_then(Value::as_str);
                             Step {
                                 kind,
                                 tool: Some(name.to_owned().into()),
                                 summary,
                                 detail: None,
-                                diff,
+                                call: Some(ToolCall::started(
+                                    call_id.unwrap_or_default(),
+                                    name,
+                                    &raw,
+                                    None,
+                                    self.cwd.as_deref(),
+                                )),
                                 error: false,
                                 awaiting_result: true,
                                 preparing: false,
                                 streaming: false,
                                 live_detail: live_tool_detail(name, args.as_ref()),
-                                call_id: block.get("id").and_then(Value::as_str).map(Into::into),
+                                call_id: call_id.map(Into::into),
                                 command: arg("command").map(clip),
                                 produced: matches!(kind, StepKind::Write | StepKind::Edit)
                                     .then(|| arg("path").or_else(|| arg("file_path")))
@@ -1493,30 +1407,40 @@ impl Activity {
                         .get("isError")
                         .and_then(Value::as_bool)
                         .unwrap_or(false);
-                let Some(call_id) = message.get("toolCallId").and_then(Value::as_str) else {
+                let Some(call_id) = message
+                    .pointer("/source/callId")
+                    .or_else(|| message.get("toolCallId"))
+                    .and_then(Value::as_str)
+                else {
                     return;
                 };
-                let text = result_text(message);
-                for steps in self.turns.values_mut().rev() {
-                    if let Some(step) = steps
-                        .iter_mut()
-                        .rev()
-                        .find(|step| step.call_id.as_deref() == Some(call_id))
-                    {
-                        if !text.trim().is_empty() {
-                            if failed {
-                                step.summary = clip(&text);
-                            }
-                            step.detail = Some(preview(text.trim()));
-                        }
-                        step.error = failed;
-                        step.awaiting_result = false;
-                        return;
+                let previous_todos = self.latest_todos();
+                let step = self
+                    .turns
+                    .values_mut()
+                    .rev()
+                    .flat_map(|steps| steps.iter_mut().rev())
+                    .find(|step| step.call_id.as_deref() == Some(call_id));
+                if let Some(step) = step {
+                    step.error = failed;
+                    step.awaiting_result = false;
+                    if let Some(call) = &step.call {
+                        let result = result_of(event, data, message, failed, previous_todos);
+                        step.call = Some(call.settled(result));
                     }
                 }
             }
             _ => {}
         }
+    }
+
+    /// The list the newest settled `todo_write` left.
+    fn latest_todos(&self) -> Option<Vec<TodoItem>> {
+        self.turns
+            .values()
+            .rev()
+            .flat_map(|steps| steps.iter().rev())
+            .find_map(|step| step.call.as_ref()?.todos())
     }
 
     fn push_notice(&mut self, event: &Value, notice: Notice) {
@@ -1535,7 +1459,7 @@ impl Activity {
                 command: None,
                 produced: None,
                 detail: None,
-                diff: None,
+                call: None,
                 seq,
                 rank: 1,
                 notice: Some(notice),

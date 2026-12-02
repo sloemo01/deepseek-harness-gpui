@@ -342,6 +342,7 @@ impl Hero {
             self.subagents.enter(id);
             self.turn = Turn::new();
             super::steps::reset();
+            super::tool_cards::reset();
             self.turn.follow = super::follow::Follow::restoring(
                 id.and_then(|id| self.reading_positions.get(id).copied()),
             );

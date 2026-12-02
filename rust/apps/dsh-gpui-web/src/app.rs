@@ -77,6 +77,8 @@ mod steps;
 mod subagents;
 mod terminal;
 mod toast;
+mod tool_call;
+mod tool_cards;
 mod trajectory;
 mod trigger;
 mod turn_rail;
@@ -490,6 +492,7 @@ impl Hero {
                                     .pointer("/host/home")
                                     .and_then(Value::as_str)
                                     .map(str::to_owned);
+                                tool_call::set_home(this.host_home.clone());
                                 this.receive_remote_event(&value, window, cx);
                                 this.publish_sessions(window, cx);
                                 crate::diagnostics::mark_backend_ready();

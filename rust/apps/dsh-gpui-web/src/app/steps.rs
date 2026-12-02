@@ -7,19 +7,23 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::time::Duration;
 
+use dsh_client_ui_tool::units::u127a::{FILE_TARGET_MOVE, FILE_TARGET_SEPARATOR, ToolRowState};
 use dsh_ui_prelude::components::truncated;
 use dsh_ui_prelude::scrollbar::Scrollbar;
 use dsh_ui_prelude::{ActiveTheme, Elevation, Localize, icon};
 use gpui::{
-    AnyElement, App, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement, Pixels,
-    ScrollHandle, SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, canvas,
-    div, fill, linear_color_stop, linear_gradient, point, prelude::FluentBuilder, px, size,
+    Animation, AnimationExt, AnyElement, App, ElementId, FontWeight, Hsla, InteractiveElement,
+    IntoElement, ParentElement, Pixels, ScrollHandle, SharedString, StatefulInteractiveElement,
+    Styled, WeakEntity, Window, canvas, div, fill, linear_color_stop, linear_gradient, point,
+    prelude::FluentBuilder, px, size,
 };
 
 use super::Hero;
 use super::activity::{self, LiveTitle, Step, StepKind};
 use super::chat::{notice_summary, shimmer_text};
+use super::tool_call::{Link, View};
 
 /// `.body`: `min(400px, 50vh)`.
 const BODY_MAX: f32 = 400.0;
@@ -27,6 +31,7 @@ const FADE: f32 = 24.0;
 /// `PROCESS_TITLE_MINIMUM_MS`.
 const TITLE_HOLD_MS: f64 = 150.0;
 const ROW_GAP: f32 = 4.0;
+const FADE_MS: f64 = 100.0;
 
 /// One process row and its disclosure state.
 #[derive(Clone, PartialEq)]
@@ -67,6 +72,8 @@ struct Scroller {
 thread_local! {
     static SCROLLERS: RefCell<HashMap<String, Scroller>> = RefCell::default();
     static HOVERED: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// When the pointer last entered or left a row, for its glyph fade.
+    static TURNED: RefCell<HashMap<String, f64>> = RefCell::default();
     static TITLES: RefCell<HashMap<String, (LiveTitle, f64)>> = RefCell::default();
 }
 
@@ -103,26 +110,52 @@ fn held_title(key: &str, next: &LiveTitle) -> LiveTitle {
     })
 }
 
-/// Glyph seat: a chevron while the row is hovered or open.
-fn leading(glyph: &'static str, open: bool, hot: bool, color: Hsla, typ: Type) -> impl IntoElement {
-    div()
+/// Glyph seat: the glyph fades into a chevron while an expandable row is
+/// hovered, and an open row keeps its chevron.
+fn leading(
+    key: &str,
+    glyph: &'static str,
+    open: bool,
+    hot: bool,
+    expandable: bool,
+    color: Hsla,
+    typ: Type,
+) -> impl IntoElement {
+    let size = 14.0 + typ.delta();
+    let seat = div()
+        .relative()
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
         .size(px(16.0 + typ.delta()))
-        .mr(px(6.0))
-        .child(
-            icon(if open {
-                "chevron-up-outline"
-            } else if hot {
-                "chevron-down-outline"
-            } else {
-                glyph
-            })
-            .size(14.0 + typ.delta())
-            .color(color),
-        )
+        .mr(px(6.0));
+    if open || !expandable {
+        let glyph = if open { "chevron-up-outline" } else { glyph };
+        return seat.child(icon(glyph).size(size).color(color));
+    }
+    let turned = TURNED.with_borrow(|turned| turned.get(key).copied());
+    let fading = turned.is_some_and(|at| js_sys::Date::now() - at < FADE_MS);
+    if !fading || super::motion::reduced() {
+        let glyph = if hot { "chevron-down-outline" } else { glyph };
+        return seat.child(icon(glyph).size(size).color(color));
+    }
+    let fade = |glyph: &'static str, shown: bool| {
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(icon(glyph).size(size).color(color))
+            .with_animation(
+                SharedString::from(format!("{key}:{glyph}:{}", turned.unwrap_or_default())),
+                Animation::new(Duration::from_millis(FADE_MS as u64)),
+                move |glyph, t| glyph.opacity(if shown { t } else { 1.0 - t }),
+            )
+    };
+    seat.child(fade(glyph, !hot))
+        .child(fade("chevron-down-outline", hot))
 }
 
 fn hot(key: &str) -> bool {
@@ -139,7 +172,12 @@ fn track_hover(key: &str) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
             if *hovering == ours {
                 return false;
             }
-            *hovered = hovering.then(|| key.clone());
+            let left = std::mem::replace(hovered, hovering.then(|| key.clone()));
+            let now = js_sys::Date::now();
+            TURNED.with_borrow_mut(|turned| {
+                turned.retain(|_, at| now - *at < FADE_MS);
+                turned.extend(left.into_iter().chain([key.clone()]).map(|key| (key, now)));
+            });
             true
         });
         if changed {
@@ -161,6 +199,189 @@ fn maybe_shimmer(text: SharedString, running: bool, id: String, cx: &App) -> Any
     }
 }
 
+/// A summary that opens what it names, over the oracle's dotted underline.
+fn link(
+    id: String,
+    text: AnyElement,
+    color: Hsla,
+    open: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
+    div()
+        .id(SharedString::from(id))
+        .relative()
+        .min_w_0()
+        .flex_initial()
+        .cursor_pointer()
+        .text_color(color)
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            open(window, cx);
+        })
+        .child(text)
+        .child(
+            canvas(
+                |_, _, _| {},
+                move |bounds, _, window, _| {
+                    let pixel = px(1.0);
+                    let mut x = bounds.left();
+                    while x + pixel <= bounds.right() {
+                        let dot = gpui::Bounds::new(point(x, bounds.top()), size(pixel, pixel));
+                        window.paint_quad(fill(dot, color));
+                        x += pixel * 2.0;
+                    }
+                },
+            )
+            .absolute()
+            .left_0()
+            .right_0()
+            .bottom(px(3.0))
+            .h(px(1.0)),
+        )
+        .into_any_element()
+}
+
+/// Summary of a tool row, with its links.
+fn tool_summary(
+    key: &str,
+    view: &View,
+    summary: SharedString,
+    running: bool,
+    color: Hsla,
+    hero: &WeakEntity<Hero>,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let open = |path: &str, line: Option<u64>| {
+        let (hero, path) = (hero.clone(), path.to_owned());
+        move |window: &mut Window, cx: &mut App| {
+            let path = path.clone();
+            let _ = hero.update(cx, |hero, cx| {
+                hero.open_workspace_file(path, line, window, cx);
+            });
+        }
+    };
+    let text = |text: SharedString| {
+        truncated(maybe_shimmer(text, running, format!("{key}:summary"), cx)).into_any_element()
+    };
+    match &view.link {
+        Link::File { path, line } => link(
+            format!("{key}:file"),
+            text(summary),
+            color,
+            open(path, *line),
+        ),
+        Link::Url(url) => {
+            let url = url.clone();
+            link(format!("{key}:url"), text(summary), color, move |_, _| {
+                super::account::open_url(&url);
+            })
+        }
+        Link::Files(targets) => div()
+            .flex()
+            .min_w_0()
+            .flex_initial()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .children(targets.iter().enumerate().flat_map(|(ix, target)| {
+                let mut before = String::new();
+                if ix > 0 {
+                    before.push_str(FILE_TARGET_SEPARATOR);
+                }
+                if let Some(from) = &target.from {
+                    before.push_str(from);
+                    before.push_str(FILE_TARGET_MOVE);
+                }
+                let label = SharedString::from(target.label.clone());
+                let name = match &target.file_path {
+                    None => label.into_any_element(),
+                    Some(path) => link(
+                        format!("{key}:file:{ix}"),
+                        label.into_any_element(),
+                        color,
+                        open(path, None),
+                    ),
+                };
+                [div().flex_none().child(before).into_any_element(), name]
+            }))
+            .into_any_element(),
+        Link::None => truncated(maybe_shimmer(
+            summary,
+            running,
+            format!("{key}:summary"),
+            cx,
+        ))
+        .flex_initial()
+        .when(
+            view.exit.is_none() && view.state == ToolRowState::Error,
+            |text| text.text_color(p.alias_state_error_primary),
+        )
+        .when(view.state == ToolRowState::Stopped, |text| {
+            text.text_color(p.alias_state_warn_label)
+        })
+        .into_any_element(),
+    }
+}
+
+/// Exit badge, size and changed-line counts after a tool row's summary.
+fn tool_trailing(view: &View, lit: bool, cx: &App) -> Vec<AnyElement> {
+    let p = cx.theme().palette;
+    let mut out = Vec::new();
+    if let Some(exit) = &view.exit {
+        out.push(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(5.0))
+                .ml(px(8.0))
+                .px(px(8.0))
+                .py(px(1.0))
+                .rounded_full()
+                .bg(p.alias_bg_module_platform)
+                .text_size(px(11.0))
+                .line_height(px(17.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.alias_label_secondary)
+                .child(
+                    div()
+                        .size(px(4.0))
+                        .rounded_full()
+                        .bg(p.alias_state_error_primary),
+                )
+                .child(exit.clone())
+                .into_any_element(),
+        );
+    }
+    if let Some(suffix) = &view.suffix {
+        out.push(
+            div()
+                .flex_none()
+                .ml(px(4.0))
+                .whitespace_nowrap()
+                .child(suffix.clone())
+                .into_any_element(),
+        );
+    }
+    if let Some((added, removed)) = view.totals {
+        let count = |text: String, color: gpui::Rgba| {
+            div().when(lit, |count| count.text_color(color)).child(text)
+        };
+        out.push(
+            div()
+                .flex()
+                .flex_none()
+                .gap(px(6.0))
+                .ml(px(10.0))
+                .font_family(cx.theme().typography.code_family.clone())
+                .text_size(px(11.0))
+                .child(count(format!("+{added}"), p.alias_state_success_primary))
+                .child(count(format!("-{removed}"), p.alias_state_error_primary))
+                .into_any_element(),
+        );
+    }
+    out
+}
+
 /// `DisclosureRow` with a Think or tool body below it when open.
 pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
@@ -170,21 +391,35 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
         expanded,
         depth,
     } = member;
-    let title = match activity::row_title(step) {
-        Some((ns, title)) => cx.t(ns, title),
-        None => step.tool.clone().unwrap_or_default(),
+    let view = step.call.as_ref().map(|call| call.view(cx));
+    let expandable = match &view {
+        Some(view) => view.body.is_some(),
+        None => step.detail.is_some(),
     };
-    let (glyph, summary) = match &step.notice {
-        Some(notice) => (notice.glyph(), notice_summary(notice, cx)),
-        None if step.kind == StepKind::Questions && step.awaiting_result => {
-            (step.kind.glyph(), cx.t("conversation", "ask.waiting"))
+    let open = *expanded && expandable;
+    let (title, glyph, summary) = match (&view, &step.notice) {
+        (Some(view), _) => (
+            view.title.clone(),
+            view.glyph,
+            view.open_summary
+                .clone()
+                .filter(|_| open)
+                .unwrap_or_else(|| view.summary.clone()),
+        ),
+        (None, Some(notice)) => {
+            let (ns, title) = notice.title();
+            (cx.t(ns, title), notice.glyph(), notice_summary(notice, cx))
         }
-        None => (step.kind.glyph(), step.summary.clone()),
+        (None, None) => {
+            let title = match activity::row_title(step) {
+                Some((ns, title)) => cx.t(ns, title),
+                None => step.tool.clone().unwrap_or_default(),
+            };
+            (title, step.kind.glyph(), step.summary.clone())
+        }
     };
     let thinking = step.kind == StepKind::Thinking;
     let running = step.awaiting_result || step.streaming;
-    let expandable = step.detail.is_some() && !step.preparing;
-    let open = *expanded && expandable;
     // An open Think row shows its whole text below instead of a preview.
     let summary = if thinking && open {
         SharedString::default()
@@ -214,10 +449,21 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
                 let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
             })
         })
-        .child(leading(glyph, open, hot && expandable, color.into(), typ))
+        .child(leading(
+            key,
+            glyph,
+            open,
+            hot,
+            expandable,
+            color.into(),
+            typ,
+        ))
         .child(
             div()
                 .flex_none()
+                .when(view.as_ref().is_some_and(|view| view.strong_title), |row| {
+                    row.font_weight(FontWeight::MEDIUM)
+                })
                 .child(maybe_shimmer(title, running, format!("{key}:title"), cx)),
         )
         .when(!summary.is_empty(), |row| {
@@ -229,7 +475,9 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
                     .rounded_full()
                     .bg(p.alias_label_caption),
             )
-            .child(if step.streaming {
+            .child(if let Some(view) = &view {
+                tool_summary(key, view, summary, running, color.into(), hero, cx)
+            } else if step.streaming {
                 let background = Hsla::from(p.alias_bg_base);
                 div()
                     .relative()
@@ -259,73 +507,42 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
                     )
                     .into_any_element()
             } else {
-                let file = matches!(
-                    step.kind,
-                    StepKind::Read | StepKind::ReadImage | StepKind::Edit | StepKind::Write
-                ) && !step.error;
                 truncated(summary)
                     .flex_initial()
-                    .when(file, |text| text.underline())
                     .when(step.error, |text| {
                         text.text_color(p.alias_state_error_primary)
                     })
                     .into_any_element()
             })
         })
-        .when_some(step.diff.filter(|_| !step.error), |row, diff| {
-            let stat = |text: String, color: gpui::Rgba| {
-                div()
-                    .when(open || hot, |stat| stat.text_color(color))
-                    .child(text)
-            };
-            row.child(
-                div()
-                    .flex_none()
-                    .ml(px(4.0))
-                    .child(format!("{}KB", diff.bytes.div_ceil(1024).max(1))),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .gap(px(6.0))
-                    .ml(px(10.0))
-                    .font_family(cx.theme().typography.code_family.clone())
-                    .text_size(px(11.0))
-                    .child(stat(
-                        format!("+{}", diff.added),
-                        p.alias_state_success_primary,
-                    ))
-                    .child(stat(
-                        format!("−{}", diff.deleted),
-                        p.alias_state_error_primary,
-                    )),
-            )
+        .when_some(view.as_ref(), |row, view| {
+            row.children(tool_trailing(view, open || hot, cx))
         });
-    let body = step.detail.clone().filter(|_| open).map(|detail| {
-        let text = div()
-            .pl(px(22.0 + typ.delta()))
-            .py(px(4.0))
-            .min_w_0()
-            .whitespace_normal();
-        if thinking {
-            text.text_size(px(typ.secondary()))
+    let group = SharedString::from(format!("{key}:call"));
+    let body = if !open {
+        None
+    } else if let Some(view) = &view {
+        super::tool_cards::body(key, group.clone(), view, typ.body, hero, cx)
+    } else {
+        step.detail.as_ref().map(|detail| {
+            div()
+                .pl(px(22.0 + typ.delta()))
+                .py(px(4.0))
+                .min_w_0()
+                .whitespace_normal()
+                .text_size(px(typ.secondary()))
                 .line_height(px(typ.secondary() + 7.0))
                 .text_color(p.alias_label_tertiary)
-                .child(super::md::render_compact(&detail, key, cx))
-        } else {
-            text.font_family(cx.theme().typography.code_family.clone())
-                .text_size(px(11.0))
-                .line_height(px(16.0))
-                .text_color(if step.error {
-                    p.alias_state_error_primary
-                } else {
-                    p.alias_label_secondary
-                })
-                .child(detail)
-        }
-    });
-    let row = div().flex().flex_col().child(header).children(body);
+                .child(super::md::render_compact(detail, key, cx))
+                .into_any_element()
+        })
+    };
+    let row = div()
+        .group(group)
+        .flex()
+        .flex_col()
+        .child(header)
+        .children(body);
     if *depth == 0 {
         return row.into_any_element();
     }
@@ -414,7 +631,15 @@ pub(super) fn group(
                 let _ = hero.update(cx, |hero, cx| hero.toggle_turn(key, cx));
             }
         })
-        .child(leading(glyph, group.expanded, hot, color.into(), typ))
+        .child(leading(
+            group.key,
+            glyph,
+            group.expanded,
+            hot,
+            true,
+            color.into(),
+            typ,
+        ))
         .child(if running {
             div()
                 .min_w_0()

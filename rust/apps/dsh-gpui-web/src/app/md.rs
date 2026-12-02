@@ -18,7 +18,7 @@ use dsh_ui_prelude::{
     markdown::{self, Alignment, HeadingLevel, MarkdownKind, MarkdownNode, Tag},
 };
 use gpui::{
-    AnyElement, App, FontFeatures, FontStyle, FontWeight, HighlightStyle, Hsla, InteractiveElement,
+    AnyElement, App, Div, FontFeatures, FontStyle, FontWeight, HighlightStyle, Hsla, InteractiveElement,
     InteractiveText, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
     StrikethroughStyle, Styled, StyledText, TextStyle, Window, div, prelude::FluentBuilder, px,
 };
@@ -28,8 +28,8 @@ use super::{clip, highlight};
 thread_local! {
     /// Link under the pointer: its paragraph and index there.
     static HOVERED_LINK: RefCell<Option<(SharedString, usize)>> = const { RefCell::new(None) };
-    /// Fences switched to horizontal scrolling. Wrapping is the default.
-    static UNWRAPPED: RefCell<HashSet<String>> = RefCell::default();
+    /// Code cards whose line wrapping was switched from its default.
+    static REWRAPPED: RefCell<HashSet<String>> = RefCell::default();
 }
 
 /// Destination of one clickable range.
@@ -685,7 +685,13 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
             .border_color(p.alias_label_caption)
             .child(blocks(&node.children, &Ctx { quoted: true, ..*ctx }, cx))
             .into_any_element(),
-        MarkdownKind::CodeBlock { info, text } => fence(node, info.as_deref(), text, ctx, cx),
+        MarkdownKind::CodeBlock { info, text } => code_card(
+            format!("{}:fence:{}", ctx.id, node.source.start),
+            info.as_deref(),
+            text,
+            !ctx.compact,
+            cx,
+        ),
         MarkdownKind::Container(Tag::Table(aligns)) => table(node, aligns, ctx, cx),
         MarkdownKind::Rule => div().h(hairline()).bg(p.alias_border_l2).into_any_element(),
         MarkdownKind::Container(_) => blocks(&node.children, ctx, cx),
@@ -800,26 +806,31 @@ fn fence_text(code: String, lang: Option<&str>, cx: &App) -> StyledText {
     }
 }
 
-/// One fenced code card: language, wrap and copy controls, then the source.
-fn fence(
-    node: &MarkdownNode,
-    info: Option<&str>,
-    text: &str,
-    ctx: &Ctx<'_>,
-    cx: &App,
-) -> AnyElement {
+/// Whether the code card `key` wraps its lines.
+pub(super) fn wraps(key: &str, default: bool) -> bool {
+    default != REWRAPPED.with_borrow(|cards| cards.contains(key))
+}
+
+/// Contents of a code card's header.
+pub(super) struct CodeBar<'a> {
+    pub(super) key: &'a str,
+    pub(super) lang: Option<&'a str>,
+    pub(super) title: Option<SharedString>,
+    pub(super) status: Option<SharedString>,
+    pub(super) copy: Option<String>,
+    pub(super) wrapped: bool,
+}
+
+/// `CodeToolbar`: language and title, then the wrap and copy controls.
+pub(super) fn code_bar(bar: CodeBar<'_>, cx: &App) -> Div {
     let theme = cx.theme();
     let p = theme.palette;
-    let code = text.strip_suffix('\n').unwrap_or(text).to_owned();
-    let lang = info.and_then(|info| info.split_whitespace().next());
-    let label = match lang.filter(|lang| highlight::supports(lang)) {
+    let label = match bar.lang.filter(|lang| highlight::supports(lang)) {
         Some(lang) => SharedString::from(lang.to_owned()),
         None => cx.t("common", "codeBlock.title"),
     };
-    let key = format!("{}:fence:{}", ctx.id, node.source.start);
-    let wrapped = !UNWRAPPED.with_borrow(|fences| fences.contains(&key));
-    let copy_key = format!("{key}:copy");
-    let wrap_key = format!("{key}:wrap");
+    let copy_key = format!("{}:copy", bar.key);
+    let wrap_key = format!("{}:wrap", bar.key);
     let hover = p.alias_interactive_bg_hover;
     let tool = |id: &str, glyph: &'static str, tip: SharedString| {
         div()
@@ -842,30 +853,96 @@ fn fence(
     };
     let wrap = tool(
         &wrap_key,
-        if wrapped { "nowrap-fill" } else { "wrap-fill" },
-        cx.t("common", if wrapped { "codeBlock.unwrap" } else { "codeBlock.wrap" }),
+        if bar.wrapped { "nowrap-fill" } else { "wrap-fill" },
+        cx.t(
+            "common",
+            if bar.wrapped { "codeBlock.unwrap" } else { "codeBlock.wrap" },
+        ),
     )
     .on_click({
-        let key = key.clone();
+        let key = bar.key.to_owned();
         move |_, window, _| {
-            UNWRAPPED.with_borrow_mut(|fences| {
-                if !fences.remove(&key) {
-                    fences.insert(key.clone());
+            REWRAPPED.with_borrow_mut(|cards| {
+                if !cards.remove(&key) {
+                    cards.insert(key.clone());
                 }
             });
             window.refresh();
         }
     });
-    let copy = tool(
-        &copy_key,
-        clip::glyph(&copy_key),
-        cx.t("common", if clip::copied(&copy_key) { "copied" } else { "copy" }),
-    )
-    .on_click({
-        let copy_key = copy_key.clone();
-        let code = code.clone();
-        move |_, window, cx| clip::copy(&copy_key, code.clone(), window, cx)
+    let copy = bar.copy.map(|code| {
+        tool(
+            &copy_key,
+            clip::glyph(&copy_key),
+            cx.t("common", if clip::copied(&copy_key) { "copied" } else { "copy" }),
+        )
+        .on_click(move |_, window, cx| clip::copy(&copy_key, code.clone(), window, cx))
     });
+    div()
+        .flex()
+        .items_center()
+        .gap(px(12.0))
+        .pt(px(10.0))
+        .pb(px(8.0))
+        .pl(px(22.0))
+        .pr(px(18.0))
+        .text_size(px(11.0))
+        .line_height(px(18.0))
+        .text_color(p.alias_label_tertiary)
+        .child(
+            div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .gap(px(12.0))
+                .child(
+                    div()
+                        .flex_none()
+                        .font_family(theme.typography.code_family.clone())
+                        .child(label),
+                )
+                .children(bar.title.map(dsh_ui_prelude::components::truncated)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(4.0))
+                .children(
+                    bar.status
+                        .map(|status| div().mr(px(8.0)).whitespace_nowrap().child(status)),
+                )
+                .child(wrap)
+                .children(copy),
+        )
+}
+
+/// One code card: language, wrap and copy controls, then the source, with
+/// syntax colors when `colored`.
+pub(super) fn code_card(
+    key: String,
+    info: Option<&str>,
+    text: &str,
+    colored: bool,
+    cx: &App,
+) -> AnyElement {
+    let theme = cx.theme();
+    let p = theme.palette;
+    let code = text.strip_suffix('\n').unwrap_or(text).to_owned();
+    let lang = info.and_then(|info| info.split_whitespace().next());
+    let wrapped = wraps(&key, true);
+    let bar = code_bar(
+        CodeBar {
+            key: &key,
+            lang,
+            title: None,
+            status: None,
+            copy: Some(code.clone()),
+            wrapped,
+        },
+        cx,
+    );
     let size = theme.typography.code_font_size;
     let mut body = div()
         .id(SharedString::from(key))
@@ -879,7 +956,7 @@ fn fence(
     body.text_style()
         .get_or_insert_with(Default::default)
         .font_features = Some(FontFeatures::disable_ligatures());
-    let source = fence_text(code, lang.filter(|_| !ctx.compact), cx);
+    let source = fence_text(code, lang.filter(|_| colored), cx);
     body = if wrapped {
         body.child(source)
     } else {
@@ -895,27 +972,7 @@ fn fence(
         .flex_col()
         .rounded(px(dsh_ui_prelude::metrics::radius::LG))
         .bg(p.alias_markdown_code_block)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(12.0))
-                .pt(px(10.0))
-                .pb(px(8.0))
-                .pl(px(22.0))
-                .pr(px(18.0))
-                .text_size(px(11.0))
-                .line_height(px(18.0))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_color(p.alias_label_tertiary)
-                        .font_family(theme.typography.code_family.clone())
-                        .child(label),
-                )
-                .child(div().flex().flex_none().gap(px(4.0)).child(wrap).child(copy)),
-        )
+        .child(bar)
         .child(body)
         .into_any_element()
 }
