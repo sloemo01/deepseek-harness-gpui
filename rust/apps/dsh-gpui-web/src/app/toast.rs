@@ -26,10 +26,17 @@ enum Part {
     Link(SharedString, ToastAction),
 }
 
+#[derive(Clone, Copy)]
+enum ToastTone {
+    Plain,
+    Success,
+    Warning,
+}
+
 /// One visible toast.
 #[derive(Clone)]
 pub(super) struct Toast {
-    success: bool,
+    tone: ToastTone,
     parts: Vec<Part>,
     hold_ms: u64,
     seq: u64,
@@ -43,7 +50,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.show_text_toast(text, false, window, cx);
+        self.show_text_toast(text, ToastTone::Plain, window, cx);
     }
 
     /// A one-line toast with the success check ahead of the text.
@@ -53,19 +60,28 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.show_text_toast(text, true, window, cx);
+        self.show_text_toast(text, ToastTone::Success, window, cx);
+    }
+
+    pub(super) fn show_warning_toast(
+        &mut self,
+        text: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_text_toast(text, ToastTone::Warning, window, cx);
     }
 
     fn show_text_toast(
         &mut self,
         text: SharedString,
-        success: bool,
+        tone: ToastTone,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.present_toast(
             Toast {
-                success,
+                tone,
                 parts: vec![Part::Text(text)],
                 hold_ms: HOLD_MS,
                 seq: 0,
@@ -99,7 +115,7 @@ impl Hero {
         }
         self.present_toast(
             Toast {
-                success: true,
+                tone: ToastTone::Success,
                 parts,
                 hold_ms: ARCHIVE_HOLD_MS,
                 seq: 0,
@@ -150,6 +166,11 @@ impl Hero {
     pub(super) fn toast_overlay(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let toast = self.toast.clone()?;
         let p = cx.theme().palette;
+        let glyph = match toast.tone {
+            ToastTone::Plain => None,
+            ToastTone::Success => Some(("check-circle-outline", p.alias_state_success_primary)),
+            ToastTone::Warning => Some(("warning-outline", p.alias_state_warn_label)),
+        };
         let owner = cx.weak_entity();
         let mut line = div().flex().flex_wrap().items_center();
         for (index, part) in toast.parts.into_iter().enumerate() {
@@ -198,12 +219,8 @@ impl Hero {
                             .text_size(px(14.0))
                             .line_height(px(22.0))
                             .text_color(gpui::white())
-                            .when(toast.success, |row| {
-                                row.child(
-                                    icon("check-circle-outline")
-                                        .size(16.0)
-                                        .color(p.alias_state_success_primary),
-                                )
+                            .when_some(glyph, |row, (glyph, color)| {
+                                row.child(icon(glyph).size(16.0).color(color))
                             })
                             .child(line),
                         toast.hold_ms,

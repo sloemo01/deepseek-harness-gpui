@@ -408,11 +408,11 @@ impl Hero {
                 Ok(log) => {
                     let markdown = format_session_markdown(&log.events, None);
                     cx.write_to_clipboard(ClipboardItem::new_string(markdown));
-                    hero.show_toast(copied, window, cx);
+                    hero.show_success_toast(copied, window, cx);
                 }
                 Err(error) => {
                     log::warn!("session/exportLog: {error}");
-                    hero.show_toast(failed, window, cx);
+                    hero.show_warning_toast(failed, window, cx);
                 }
             });
         })
