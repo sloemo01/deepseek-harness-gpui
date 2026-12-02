@@ -373,8 +373,8 @@ impl Hero {
         let (menu, menu_copy) = self.trigger_view(cx);
         self.trigger.menu_scroll.reveal_active(&menu);
         let menu_scroll = self.trigger.menu_scroll.clone();
-            menu.groups.iter().map(|group| group.rows.len()).sum(),
         crate::diagnostics::set_trigger_rows(
+            menu.groups.iter().map(|group| group.rows.len()).sum(),
         );
         let menu_owner = cx.weak_entity();
         let projections = self.turn.projections.clone();
