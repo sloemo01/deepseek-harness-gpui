@@ -246,10 +246,12 @@ impl NodeJsBridge {
             .stdout(Stdio::piped())
             // Plugin console output is diagnostic product output in the oracle's
             // single process. stdout is the bridge protocol, so the worker
-            // redirects console methods to stderr; inheriting that stream keeps
+            // redirects console methods to stderr; forwarding that stream keeps
             // activation failures and plugin diagnostics visible instead of
-            // silently discarding them.
-            .stderr(Stdio::inherit())
+            // silently discarding them. It must not be inherited: Node sets
+            // O_NONBLOCK on a piped stderr, the flag is shared with this
+            // process, and a later `eprintln!` here then panics with EAGAIN.
+            .stderr(Stdio::piped())
             .kill_on_drop(true);
 
         let mut child = cmd
@@ -274,6 +276,17 @@ impl NodeJsBridge {
             .ok_or_else(|| JsBridgeError::RuntimeTransport {
                 message: "node worker stdout pipe unavailable".to_owned(),
             })?;
+
+        let mut stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| JsBridgeError::RuntimeTransport {
+                message: "node worker stderr pipe unavailable".to_owned(),
+            })?;
+        // Ends at worker exit, when the pipe reaches end of file.
+        tokio::spawn(async move {
+            let _ = tokio::io::copy(&mut stderr, &mut tokio::io::stderr()).await;
+        });
 
         let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
         let reader_pending = pending.clone();
