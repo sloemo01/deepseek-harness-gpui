@@ -8,6 +8,8 @@ publish = false
 [dependencies]
 dsh-cordis = { path = "../../cordis" }
 dsh-core-scope = { path = "../../core/scope" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-session-session-projection = { path = "../../session/session-projection" }
 dsh-core-system-prompt = { path = "../../core/system-prompt" }
 dsh-prelude = { path = "../../prelude" }
 serde.workspace = true

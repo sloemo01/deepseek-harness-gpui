@@ -15,11 +15,13 @@ dsh-experimental-api-speech-to-text = { path = "../../crates/experimental/api-sp
 dsh-experimental-client-ui-voice-input = { path = "../../crates/experimental/client-ui-voice-input" }
 dsh-experimental-speech-to-text-sensevoice = { path = "../../crates/experimental/speech-to-text-sensevoice" }
 dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
+dsh-goal-goal = { path = "../../crates/goal/goal" }
 dsh-boot-config-editor = { path = "../../crates/boot/config-editor" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-client-connection = { path = "../../crates/client/connection" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
 dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+dsh-client-remote-connection = { path = "../../crates/client/remote-connection", default-features = false }
 dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
 dsh-client-web = { path = "../../crates/client/web" }
 dsh-host = { path = "../../crates/host" }

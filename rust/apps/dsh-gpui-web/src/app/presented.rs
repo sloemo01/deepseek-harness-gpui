@@ -388,6 +388,7 @@ impl Hero {
 
     /// The open file menu, drawn at the pointer or under the chevron.
     pub(super) fn presented_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        crate::diagnostics::float_menu_row_bounds(None);
         let menu = self.turn.presented.menu.clone()?;
         let p = cx.theme().palette;
         let host = self.turn.presented.host.clone();
@@ -474,6 +475,15 @@ impl Hero {
                         hero.open_floating_panel(float_path.clone(), window, cx);
                     }),
                     cx,
+                )
+                .relative()
+                .child(
+                    gpui::canvas(
+                        |_, _, _| (),
+                        |bounds, (), _, _| crate::diagnostics::float_menu_row_bounds(Some(bounds)),
+                    )
+                    .absolute()
+                    .inset_0(),
                 )
                 .into_any_element(),
             );

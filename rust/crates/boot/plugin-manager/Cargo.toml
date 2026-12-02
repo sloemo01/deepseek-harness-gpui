@@ -19,6 +19,7 @@ dsh-cordis = { path = "../../cordis" }
 dsh-core-tools = { path = "../../core/tools" }
 dsh-boot-hmr = { path = "../hmr" }
 dsh-util-official-bundles = { path = "../../util/official-bundles" }
+dsh-util-plugin-detail = { path = "../../util/plugin-detail" }
 dsh-typert-protocol = { path = "../../typert/protocol" }
 dsh-vendor-loader = { path = "../../vendor/loader" }
 dsh-util-atomic-write = { path = "../../util/atomic-write" }

@@ -28,6 +28,24 @@ fn event(seq: i64, time: i64, kind: &str, data: Value) -> Value {
 
 fn snapshot(now: i64) -> Value {
     let t = |offset: i64| now - 120_000 + offset * 1_000;
+    let markdown = format!(
+        r#"The report is ready in `report.pdf`.
+
+```javascript
+// Sample code
+const greet = (name) => `Hello, ${{name}}!`;
+console.log(greet("world"));
+const long = "{}";
+const after = 42;
+```
+
+```python
+def greet(name):
+    return f"Hello, {{name}}!"
+print(greet("world"))
+```"#,
+        "a".repeat(1000)
+    );
     let source = json!({"provider": "deepseek", "model": "deepseek-v4-flash"});
     let usage = |input: u64, output: u64, read: u64| {
         json!({"inputTokens": input, "outputTokens": output, "cacheReadTokens": read,
@@ -69,7 +87,7 @@ fn snapshot(now: i64) -> Value {
         event(10, t(9), "assistant/message", json!({
             "turn": 1, "step": 2,
             "message": {"source": source, "content": [
-                {"type": "text", "text": "The report is ready in `report.pdf`."}]},
+                {"type": "text", "text": markdown}]},
             "usage": usage(900, 120, 1100)})),
         event(11, t(10), "turn/end", json!({"turn": 1, "reason": {"kind": "completed"}})),
         event(12, t(20), "turn/start", json!({"turn": 2})),

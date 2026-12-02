@@ -534,6 +534,33 @@ fn exit_plan_mode_revision_feedback_and_validation_are_exact() {
 }
 
 #[test]
+fn answered_review_without_the_requested_item_keeps_plan_mode_active() {
+    let mut controller = controller();
+    let mut session = MockSession::new(true, true);
+    let channel = StaticReview {
+        answers: PlanReviewAnswers { answers: vec![] },
+        last_request: std::sync::Mutex::new(None),
+    };
+    let mut concluder = MockConcluder::default();
+    let error = block_on(controller.execute_exit_plan_mode(
+        Some(&mut session),
+        &ExitPlanModeArgs {
+            plan: "# The plan".to_owned(),
+        },
+        Some(&channel),
+        "call-exit-empty",
+        &mut concluder,
+    ))
+    .unwrap_err();
+    assert_eq!(
+        error.error_code().as_deref(),
+        Some("PLAN_REVISION_REQUESTED")
+    );
+    assert_eq!(controller.get(&session).unwrap().pending, None);
+    assert!(session.state.active);
+}
+
+#[test]
 fn agentless_exit_call_is_context_unavailable_before_state_or_args() {
     let mut controller = controller();
     let mut concluder = MockConcluder::default();
@@ -607,7 +634,8 @@ fn headings_schemas_and_presentation_match_oracle() {
         json!({
             "type":"object",
             "additionalProperties":false,
-            "properties":{"approved":{"type":"boolean","required":true}}
+            "properties":{"approved":{"type":"boolean"}},
+            "required":["approved"]
         })
     );
 }

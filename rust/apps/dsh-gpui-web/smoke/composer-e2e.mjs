@@ -13,7 +13,7 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, token, inde
   if (token.startsWith("--")) pairs.push([token.slice(2), all[index + 1]]);
   return pairs;
 }, []));
-const successText = ("GPUI streamed answer from the keyless model.\n\n"
+const successText = args.floating === "true" || args["edited-file"] === "true" ? "All done" : ("GPUI streamed answer from the keyless model.\n\n"
   + "The scrollable transcript keeps the assistant response available. ".repeat(110)).trimEnd();
 const turns = Number(args.turns ?? 10);
 // Click targets in the 1280x800 oracle layout: 280px sidebar, centred hero seat.
@@ -34,9 +34,6 @@ const TRAJECTORY_TAB = { x: 400, y: 61 };
 const REOPENED_ROW_Y = 320;
 const SEARCH_SESSIONS = { x: 194, y: 252 };
 // Right sidebar: header expand control, Start card, first tree row, Collapse.
-const RIGHT_TOGGLE = { x: 1254, y: 24 };
-const FILES_CARD = { x: 992, y: 358 };
-const FIRST_TREE_ROW = { x: 760, y: 98 };
 const RIGHT_COLLAPSE = { x: 1260, y: 24 };
 // Sidebar navigation rows (32px, starting at y 122): Plugins, then Automation tasks.
 const PLUGINS_ROW = { x: 140, y: 138 };
@@ -49,6 +46,7 @@ const SETTINGS_ITEM = { x: 100, y: 652 };
 assert.ok(Number.isInteger(turns) && turns >= 1 && turns <= 50, "--turns must be an integer from 1 to 50");
 const colorScheme = args["color-scheme"] ?? "light";
 assert.ok(["light", "dark"].includes(colorScheme), "--color-scheme must be light or dark");
+const reducedMotion = args["reduced-motion"] === "true";
 const fixtureText = "GPUI preview fixture\nwith a second line.";
 const expectedPrompt = "Browser café pasted text";
 const key = "gpui-e2e-keyless";
@@ -102,9 +100,57 @@ async function stop(child) {
   });
 }
 
-try {
+smoke: try {
+  const planReview = args["plan-review"] === "true";
+  const planAction = args["native-plan"] === "true" ? "approve" : args["native-plan"];
+  assert.ok(planAction === undefined || ["approve", "request-changes", "cancel"].includes(planAction));
+  const nativePlan = planAction !== undefined;
+  const nativeGoal = args["native-goal"] === "true";
+  const defaultWorkspace = args["default-workspace"] === "true";
+  const voiceDetail = args["voice-detail"] === "true";
+  const question = args.question === "true" || planReview;
+  const approval = args.approval === "true";
+  const floating = args.floating === "true";
+  const editedFile = args["edited-file"] === "true";
+  const tallEditedFile = args["tall-edited-file"] === "true";
+  const todos = args.todos === "true" ? [
+    { content: "Read the code", status: "in_progress" },
+    { content: "Check the tests", status: "pending" },
+    { content: "Write the report", status: "completed" },
+  ] : null;
+  assert.ok([question, nativePlan, nativeGoal, approval, floating, editedFile, Boolean(todos)].filter(Boolean).length <= 1,
+    "choose one model fixture");
+  assert.ok(!floating || args.shortcuts === "true", "--floating requires --shortcuts");
   const mock = launch(args.mock ?? "target/debug/dsh-gpui-web-llm-mock", [
-    "--port", "0", "--sequence", "slow_success", "--repeat-last",
+    "--port", "0", "--sequence", question || nativePlan || approval || floating || editedFile || todos ? "tool_call_success,slow_success" : "slow_success", "--repeat-last",
+    ...(nativePlan ? ["--tool-name", "exit_plan_mode", "--tool-arguments",
+      JSON.stringify({ plan: "# Improve the workspace\n\nRead the documentation and add a test." })] : []),
+    ...(question ? [
+      "--tool-name", "ask_user_question",
+      "--tool-arguments", JSON.stringify({ questions: [{
+        ...(planReview ? {
+          id: "plan-review", question: "Approve this plan and leave plan mode?",
+          options: [{ label: "Approve" }, { label: "Keep planning" }],
+        } : {
+          id: "color", question: "Which color do you prefer?",
+          options: [{ label: "Blue" }, { label: "Green" }],
+        }),
+      }] }),
+    ] : []),
+    ...(todos ? ["--tool-name", "todo_write", "--tool-arguments", JSON.stringify({ todos })] : []),
+    ...(editedFile ? ["--tool-name", "write", "--tool-arguments", JSON.stringify({
+      file_path: "math.py", content: "def add(a, b):\n    return a + b\n"
+        + (tallEditedFile ? Array.from({ length: 35 }, (_, index) => `# preview line ${index + 3}\n`).join("") : ""),
+    })] : []),
+    ...(floating ? ["--tool-name", "present", "--tool-arguments", JSON.stringify({
+      files: [{ path: "gpui-floating.txt" }],
+    })] : []),
+    ...(approval ? ["--tool-name", "bash", "--tool-arguments", JSON.stringify({
+      command: "printf 'approval fixture\\n'",
+      description: "Print fixture text",
+      sandbox_permissions: "danger-full-access",
+      justification: "Test the approval card.",
+    })] : []),
     "--api-key", key, "--chunk-size", "96", "--chunk-delay-ms", "35",
     "--success-text", successText,
   ]);
@@ -126,26 +172,70 @@ try {
   const url = new URL("/gpui/", entry);
   browser = await chromium.launch({
     executablePath: args.chromium,
-    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+    ...(voiceDetail && !args.chromium ? { channel: "chromium" } : {}),
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
+      ...(voiceDetail ? ["--use-fake-device-for-media-stream"] : [])],
   });
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    permissions: ["clipboard-read", "clipboard-write"],
+    viewport: { width: 1280, height: voiceDetail ? 960 : 800 },
+    permissions: ["clipboard-read", "clipboard-write", ...(voiceDetail ? ["microphone"] : [])],
     colorScheme,
+    reducedMotion: reducedMotion ? "reduce" : "no-preference",
     ...(args.video ? { recordVideo: { dir: args.video, size: { width: 1280, height: 800 } } } : {}),
   });
   const page = await context.newPage();
+  const compactUsage = args["compact-usage"] === "true";
+  if (compactUsage) {
+    await page.route("**/api/settings/describe", async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      const chat = json.result.value.namespaces.find(namespace => namespace.ns === "ui-chat");
+      chat.value.performanceUsage = "compact";
+      await route.fulfill({ response, json });
+    });
+  }
+  if (planReview) {
+    // Exercise the review presentation independently of the host's plan-mode command.
+    await page.routeWebSocket("**/api/remote.mux", client => {
+      const server = client.connectToServer();
+      server.onMessage(message => {
+        const frame = JSON.parse(message.toString());
+        const question = frame.value?.event === "user-questions/request" && frame.value.request.questions?.[0];
+        if (!question || question.id !== "plan-review") {
+          client.send(message);
+          return;
+        }
+        question.detail = "# Improve the workspace\n\nRead the documentation and add a test.";
+        question.intent = { kind: "plan-review", approve: "Approve", callId: "fixture-plan" };
+        client.send(JSON.stringify(frame));
+      });
+    });
+  }
+  const primary = await page.evaluate(() => navigator.platform.includes("Mac") ? "Meta" : "Control");
+  if (args.shortcuts === "true") {
+    await page.addInitScript(({ mac }) => {
+      Object.defineProperty(navigator, "platform", { value: mac ? "MacIntel" : "Win32" });
+      localStorage.setItem("dsh.keybindings.v1", JSON.stringify({
+        schemaVersion: 2,
+        profiles: { [mac ? "web:macos" : "web:windows"]: {
+          "settings.open": { code: "KeyJ", modifiers: ["primary", "alt"] },
+          "page.refresh": { code: "KeyR", modifiers: ["primary", "alt"] },
+        } },
+      }));
+    }, { mac: primary === "Meta" });
+  }
   const login = await context.request.get(entry);
   assert.ok(login.ok(), `Host login returned HTTP ${login.status()}`);
   await login.dispose();
   const workspaceIds = [];
-  {
+  if (!defaultWorkspace) {
     for (const name of ["gpui-workspace-a", "gpui-workspace-b"]) {
       const path = join(profile, name);
       await mkdir(path);
+      if (floating) await writeFile(join(path, "gpui-floating.txt"), fixtureText);
       if (args.panels === "true") {
         await mkdir(join(path, "docs"));
-        await writeFile(join(path, "docs", "gpui-fixture.txt"), fixtureText);
+        await writeFile(join(path, "docs", "fixture.txt"), fixtureText);
       }
       const method = "workspace/create";
       const response = await context.request.post(new URL(`/api/${method}`, url).href, {
@@ -172,12 +262,24 @@ try {
     }
   });
   const report = () => page.evaluate(() => JSON.parse(window.dshGpui.report()));
+  const exportLog = (sessionId) => page.evaluate(async (id) => {
+    const response = await fetch("/api/session/exportLog", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type: "client-request", rpcId: "export", method: "session/exportLog",
+        payload: { args: { sessionId: id } } }),
+    });
+    return response.json();
+  }, sessionId);
   const settle = () => page.evaluate(() => new Promise((resolve) => {
     window.dshGpui.repaint();
     requestAnimationFrame(() => requestAnimationFrame(resolve));
   }));
   const waitFor = (condition, value, timeout = 20_000) => page.waitForFunction(condition, value, { timeout });
-  assert.ok((await page.goto(url.href))?.ok(), "GPUI page did not load");
+  const initialized = defaultWorkspace ? page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/api/workspace/initializeDefault") : null;
+  const document = await page.goto(url.href);
+  assert.ok(document?.ok(), "GPUI page did not load");
   await waitFor(() => {
     if (!window.dshGpui) return false;
     const { backendReady, presetsLoaded, workspacesLoaded, frames } = JSON.parse(window.dshGpui.report());
@@ -191,6 +293,273 @@ try {
     if (args["debug-shots"]) await page.screenshot({ path: join(args["debug-shots"], `${name}.png`) });
   };
   await shot("hero");
+  if (voiceDetail) {
+    assert.match(document.headers()["permissions-policy"], /(?:^|, )microphone=\(self\)(?:,|$)/);
+    const audioTracks = await page.evaluate(async () => {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const tracks = stream.getAudioTracks();
+      for (const track of tracks) track.stop();
+      return tracks.length;
+    });
+    assert.equal(audioTracks, 1, "the app document can open the browser's fixture microphone");
+    if (args["voice-missing-device"] === "true") {
+      await page.evaluate(() => {
+        navigator.mediaDevices.enumerateDevices = async () => [];
+        navigator.mediaDevices.getUserMedia = async () => {
+          throw new DOMException("Fixture microphone unavailable", "NotFoundError");
+        };
+      });
+    }
+    await page.mouse.click(...(await report()).pluginsLauncherCenter);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSwitchCenter !== null);
+    const applied = page.waitForResponse(response =>
+      new URL(response.url()).pathname === "/api/pluginManager/setBundleEnabled");
+    await page.mouse.click(...(await report()).voiceSwitchCenter);
+    const { result: change } = await (await applied).json();
+    assert.ok(change.ok, JSON.stringify(change.error));
+    await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSetupDetailsCenter !== null);
+    await shot("voice-setup");
+    const detailTarget = (await report()).voiceSetupDetailsCenter;
+    const openedAt = Date.now();
+    const detailRequests = [];
+    const markDetail = request => {
+      const path = new URL(request.url()).pathname;
+      if (path === "/api/pluginManager/readBundleDetail" || path === "/api/plugin-manager/detail-file") {
+        detailRequests.push([path, Date.now() - openedAt]);
+      }
+    };
+    page.on("request", markDetail);
+    let assetResponse;
+    const preview = page.waitForResponse(response =>
+      new URL(response.url()).pathname === "/api/plugin-manager/detail-file", { timeout: 18_000 })
+      .then(response => {
+        assetResponse = [response.status(), Date.now() - openedAt];
+        return response;
+      });
+    const raster = page.waitForEvent("console", {
+      predicate: message => /plugin preview raster: [1-9]\d* bytes/.test(message.text()),
+      timeout: 18_000,
+    }).then(message => ({
+      rasterMs: Date.now() - openedAt,
+      rasterBytes: Number(message.text().match(/plugin preview raster: (\d+) bytes/)[1]),
+    }));
+    const [response, rasterTiming] = await Promise.all([preview, raster, page.mouse.click(...detailTarget)])
+      .catch(async error => {
+        console.error(JSON.stringify({ detailRequests, assetResponse, pages: await page.evaluate(() => JSON.parse(window.dshGpui.pages())) }));
+        await shot("voice-preview-timeout");
+        throw error;
+      })
+      .finally(() => page.off("request", markDetail));
+    assert.ok(response.ok());
+    assert.match(response.headers()["content-type"], /^image\/svg\+xml/);
+    const bytes = (await response.body()).length;
+    assert.ok(bytes > 0);
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).activePanel === "plugins");
+    await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSettingsCenters.every(Boolean));
+    if (args["voice-missing-device"] === "true") {
+      await waitFor(() => JSON.parse(window.dshGpui.report()).voiceSettingsValues[0].includes(" — "));
+    }
+    await settle();
+    const [microphoneLabel, providerLabel] = (await report()).voiceSettingsValues;
+    assert.equal(providerLabel, "SenseVoiceSmall (INT8)");
+    if (args["voice-missing-device"] === "true") {
+      assert.equal(microphoneLabel, "System default — Unavailable");
+    }
+    await shot("voice-detail");
+    const [mic, provider, language] = (await report()).voiceSettingsCenters;
+    assert.ok(mic[1] < provider[1] && provider[1] < language[1], "microphone, provider, language order");
+    await page.mouse.click(...language);
+    await page.keyboard.press("ArrowDown");
+    await settle();
+    await shot("voice-language-open");
+    const configure = page.waitForResponse(response => new URL(response.url()).pathname === "/api/speech/configure");
+    await page.keyboard.press("Enter");
+    const configured = await configure;
+    assert.ok(configured.ok());
+    assert.ok((await configured.request().postDataJSON()).payload.args.patch.language);
+    assert.ok((await configured.json()).result.ok, "the host accepted the selected recognition language");
+    assert.deepEqual(errors, []);
+    const { linearMemoryBytes, gpuPathTargetBytes } = await report();
+    const { startTime, responseEnd, requestStart } = response.request().timing();
+    console.log(JSON.stringify({ voiceDetail, colorScheme, bytes,
+      requestDelayMs: Math.round(startTime - openedAt), routeMs: Math.round(responseEnd - requestStart),
+      ...rasterTiming, linearMemoryBytes, gpuPathTargetBytes }));
+  } else if (defaultWorkspace) {
+    const response = await initialized;
+    const { result } = await response.json();
+    assert.ok(result.ok, JSON.stringify(result.error));
+    assert.equal(result.value.workspace.title, "default-workspace");
+    await settle();
+    await shot("default-workspace");
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ defaultWorkspace: true, ...await report() }));
+  } else if (nativeGoal) {
+    await page.mouse.click(COMPOSER.x, COMPOSER.y);
+    await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
+    await page.keyboard.type("/goal Improve the workspace");
+    const executed = page.waitForResponse(r => new URL(r.url()).pathname === "/api/commands/execute");
+    await page.keyboard.press("Enter");
+    const command = await executed;
+    const { agentId, line } = command.request().postDataJSON().payload.args;
+    assert.equal(line, "/goal Improve the workspace");
+    assert.equal((await command.json()).result.value.result.kind, "success");
+    const goalRpc = async (verb, fields = {}) => {
+      const method = `goals/${verb}`;
+      const response = await context.request.post(new URL(`/api/${method}`, url).href, {
+        data: { type: "client-request", rpcId: randomUUID(), method,
+          payload: { args: { agentId, ...fields } } },
+      });
+      const { result } = await response.json();
+      assert.ok(result.ok, JSON.stringify(result.error));
+      return result.value;
+    };
+    const target = view => ({ id: view.id, revision: view.revision });
+    const created = await goalRpc("get");
+    assert.equal(created.objective, "Improve the workspace");
+    assert.equal(created.phase, "active");
+    assert.equal(created.activation, "armed");
+    await waitFor(() => {
+      const { cards } = JSON.parse(window.dshGpui.report());
+      return cards.goalBar === 1 && cards.goalCommandInputs === 1 && cards.commandRows === 1;
+    });
+    await waitFor(() => JSON.parse(window.dshGpui.report()).commandDisclosureCenter);
+    await page.mouse.click(...(await report()).commandDisclosureCenter);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.expandedCommands === 1);
+    await shot("native-goal-command-expanded");
+    await page.mouse.click(...(await report()).commandDisclosureCenter);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.expandedCommands === 0);
+    await shot("native-goal-active");
+    await expectGoalEvent(event => event.type === "user/message" &&
+      event.data.source?.kind === "goal" && event.data.source.goalId === created.id &&
+      event.data.source.round === 1, "first automatic goal round");
+    await waitFor(() => {
+      const { cards } = JSON.parse(window.dshGpui.report());
+      return cards.contextInjectionRows === 3 && cards.injectedContextGroups === 0;
+    });
+    await shot("native-goal-context-running");
+    const edited = await goalRpc("edit", { ref: target(created), request: { objective: "Add a regression test" } });
+    assert.equal(edited.objective, "Add a regression test");
+    await waitFor(revision => {
+      const toggle = JSON.parse(window.dshGpui.report()).goalToggle;
+      return toggle?.[1] === false && toggle[3] === revision;
+    }, edited.revision);
+    const [{ result: pauseResult }] = await Promise.all([
+      page.waitForResponse(r => new URL(r.url()).pathname === "/api/goals/pause").then(r => r.json()),
+      page.mouse.click(...(await report()).goalToggle[2]),
+    ]);
+    assert.ok(pauseResult.ok, JSON.stringify(pauseResult.error));
+    const paused = pauseResult.value;
+    assert.equal(paused.revision, edited.revision + 1);
+    assert.equal(paused.phase, "paused");
+    assert.equal(paused.activation, "disarmed");
+    await waitFor(() => {
+      const toggle = JSON.parse(window.dshGpui.report()).goalToggle;
+      return toggle?.[0] === "Paused Goal" && toggle[1];
+    });
+    await expectGoalEvent(event => event.type === "turn/end" && event.data.reason?.kind === "aborted",
+      "aborted goal turn");
+    await waitFor(() => {
+      const { cards } = JSON.parse(window.dshGpui.report());
+      return cards.stoppedTurnRows === 1 && cards.stoppedReplyBadges === 1 &&
+        cards.injectedContextGroups === 1 && cards.contextInjectionRows === 0 && cards.composerStats > 0;
+    }).catch(async error => {
+      const { cards, assistantBytes } = await report();
+      const { result } = await exportLog(agentId);
+      console.error(JSON.stringify({ cards, assistantBytes, events: result.value.events.map(event => event.type) }));
+      throw error;
+    });
+    await shot("native-goal-paused");
+    await waitFor(() => JSON.parse(window.dshGpui.report()).injectedContextCenter);
+    await page.mouse.click(...(await report()).injectedContextCenter);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.expandedInjectedContextGroups === 1);
+    await shot("native-goal-context-expanded");
+    await page.mouse.click(...(await report()).injectedContextCenter);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.expandedInjectedContextGroups === 0);
+    console.log("Goal pause click renders Paused Goal with Resume enabled and labels the interrupted turn Stopped");
+    const resumed = await goalRpc("resume", { ref: target(paused) });
+    assert.equal(resumed.phase, "active");
+    assert.equal(resumed.activation, "armed");
+    const completed = await goalRpc("complete", { ref: target(resumed) });
+    assert.equal(completed.phase, "complete");
+    assert.equal(completed.activation, "disarmed");
+    await goalRpc("clear", { ref: target(completed) });
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.goalBar === 0);
+    const limited = await goalRpc("create", { request: { objective: "Try one round", maxGoalRounds: 1 } });
+    await expectGoalEvent(event => event.type === "goal/change" &&
+      event.data.operation === "block" && event.data.goal.id === limited.ref.id, "goal round limit");
+    const blocked = await goalRpc("get");
+    assert.equal(blocked.phase, "blocked");
+    assert.equal(blocked.activation, "disarmed");
+    assert.equal(blocked.blockedReason.code, "round-limit");
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.goalBar === 1);
+    await shot("native-goal-blocked");
+    const exported = await exportLog(agentId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    assert.deepEqual(exported.result.value.events.filter(event => event.type === "goal/change")
+      .map(event => event.data.operation), ["create", "edit", "pause", "resume", "complete", "clear", "create", "block"]);
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ nativeGoal: true, ...await report() }));
+
+    async function expectGoalEvent(predicate, label) {
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const { result } = await exportLog(agentId);
+        assert.ok(result.ok, JSON.stringify(result.error));
+        if (result.value.events.some(predicate)) return;
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      assert.fail(`missing ${label}: ${host.errors()}`);
+    }
+  } else if (nativePlan) {
+    await page.mouse.click(COMPOSER.x, COMPOSER.y);
+    await waitFor(() => document.activeElement instanceof HTMLTextAreaElement);
+    await page.keyboard.type("/plan Improve the workspace");
+    const executed = page.waitForResponse(r => new URL(r.url()).pathname === "/api/commands/execute");
+    await page.keyboard.press("Enter");
+    const command = await executed;
+    const { agentId, line } = command.request().postDataJSON().payload.args;
+    assert.equal(line, "/plan Improve the workspace");
+    assert.equal((await command.json()).result.value.result.kind, "success");
+    const actionIndex = Number(planAction === "approve");
+    await waitFor(index => {
+      const view = JSON.parse(window.dshGpui.report());
+      return view.cards.planPreview === 1 && !view.dockSliding && view.planReviewCenters[index]
+        && view.dockTabWidths[0][0];
+    }, actionIndex);
+    const planTabWidth = (await report()).dockTabWidths[0][0];
+    assert.ok(planTabWidth > 100 && planTabWidth <= 170, `unexpected plan tab width: ${planTabWidth}`);
+    await shot(`native-plan-${planAction}-review`);
+    const isMethod = (url, method) => new URL(url).pathname === `/api/${method}`;
+    if (planAction === "cancel") {
+      const response = await context.request.post(new URL("/api/session/cancel", url).href, {
+        data: { type: "client-request", rpcId: randomUUID(), method: "session/cancel",
+          payload: { args: { request: { sessionId: agentId } } } },
+      });
+      assert.ok(response.ok(), await response.text());
+    } else {
+      const [x, y] = (await report()).planReviewCenters[actionIndex];
+      const [request, response] = await Promise.all([
+        page.waitForRequest(r => isMethod(r.url(), "$events/result")),
+        page.waitForResponse(r => isMethod(r.url(), "$events/result")),
+        page.mouse.click(x, y),
+      ]);
+      const outcome = request.postDataJSON().payload.args;
+      assert.match(JSON.stringify(outcome), planAction === "approve" ? /"selected":\["Approve"\]/ : /ASK_CANCELLED/);
+      assert.ok(response.ok(), await response.text());
+    }
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 0);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).completedTurns === 1);
+    const exported = await exportLog(agentId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    const events = exported.result.value.events;
+    assert.deepEqual(events.filter(event => event.type === "plan/mode").map(event => event.data),
+      planAction === "approve" ? [{ active: true }, { active: false }] : [{ active: true }]);
+    assert.ok(events.some(event => event.type === "user/message" &&
+      event.data.content?.some(block => block.text === "Improve the workspace")));
+    await shot(`native-plan-${planAction}-completed`);
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ nativePlan: planAction, ...await report() }));
+    process.exitCode = 0;
+  } else {
   if (args.workspaces === "true") {
     await page.mouse.click(CHIP.x, CHIP.y);
     await settle();
@@ -230,7 +599,40 @@ try {
     else assert.ok(workspaceIds.includes(workspaceId), `unexpected workspace ${workspaceId}`);
   }
   assert.equal((await prompt).postDataJSON().payload.args.request.content[0].text, expectedPrompt);
-  await waitFor(() => {
+  if (approval) {
+    await waitFor(() => JSON.parse(window.dshGpui.report()).pendingApprovals === 1);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 1);
+    await waitFor(() => /^Deep diving for [1-9]\d*s ···$/.test(JSON.parse(window.dshGpui.report()).runningStatusLabel));
+    await shot("approval");
+    const answer = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/$events/result");
+    await page.keyboard.press("Escape");
+    assert.ok((await answer).ok());
+    await waitFor(() => JSON.parse(window.dshGpui.report()).pendingApprovals === 0);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 0);
+  }
+  if (question) {
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 1);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 1);
+    await waitFor(() => /^Deep diving for [1-9]\d*s ···$/.test(JSON.parse(window.dshGpui.report()).runningStatusLabel));
+    if (planReview) {
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.planPreview === 1);
+      await shot("plan-review-open");
+      await page.mouse.click(RIGHT_COLLAPSE.x, RIGHT_COLLAPSE.y);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.planPreview === 0);
+      await settle();
+      assert.equal((await report()).cards.planPreview, 0, "review must not reopen a closed preview");
+      await shot("plan-review-closed");
+    } else {
+      await shot("question");
+    }
+    const answer = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/$events/result");
+    if (planReview) await page.mouse.click(1060, 760);
+    else await page.mouse.click(978, 760);
+    assert.ok((await answer).ok(), "question response was rejected");
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.pendingQuestions === 0);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.sidebarPending === 0);
+  }
+  if (!editedFile) await waitFor(() => {
     const { assistantBytes, completedTurns } = JSON.parse(window.dshGpui.report());
     return assistantBytes > 0 && completedTurns === 0;
   });
@@ -239,12 +641,253 @@ try {
     const { assistantBytes, completedTurns, draftBytes } = JSON.parse(window.dshGpui.report());
     return assistantBytes === expected && completedTurns === 1 && draftBytes === 0;
   }, Buffer.byteLength(successText));
+  if (editedFile) {
+    const diffPath = "/api/workspaceChanges/diff";
+    const requests = [];
+    page.on("request", request => {
+      if (new URL(request.url()).pathname === diffPath) requests.push(request);
+    });
+    const { sessionId } = (await prompt).postDataJSON().payload.args.request;
+    const exported = await exportLog(sessionId);
+    assert.ok(exported.result.ok);
+    const events = exported.result.value.events;
+    assert.ok(events.some(event => event.type === "workspace/changes"),
+      `missing workspace changes event: ${JSON.stringify(events.filter(event => event.type.startsWith("tool/")))}`);
+    await settle();
+    await shot("edited-file-card");
+    const card = await waitFor(() => JSON.parse(window.dshGpui.report()).changesCardCenter);
+    const center = await card.jsonValue();
+    await card.dispose();
+    const diff = page.waitForResponse(response => new URL(response.url()).pathname === diffPath);
+    await page.mouse.move(...center);
+    await page.waitForTimeout(250);
+    assert.equal(requests.length, 0, "passing over the card must not fetch a diff");
+    const response = await diff;
+    const { result } = await response.json();
+    assert.ok(result.ok);
+    assert.ok(result.value.hunks.some(hunk => hunk.lines.some(line => line.includes("return a + b"))));
+    await waitFor(() => JSON.parse(window.dshGpui.report()).cards.changesPreviewColorSpans > 0);
+    await settle();
+    await shot("edited-file-inline-diff");
+    if (tallEditedFile) {
+      const { changesPreviewHeight } = await report();
+      assert.ok(changesPreviewHeight >= 418 && changesPreviewHeight <= 420,
+        `expected a 420 px preview including its border, got ${changesPreviewHeight} px inside`);
+      console.log(`Edited-file preview caps at 420 px (${changesPreviewHeight} px inside)`);
+    }
+    const preview = (await report()).changesPreviewCenter;
+    assert.ok(preview, "the fetched diff must paint a preview");
+    assert.ok(Math.abs(preview[0] - center[0]) <= 1, "the preview is centered on the card, not on the pointer's offset");
+    if (args["reopen-edited-file"] === "true") {
+      await page.keyboard.press(`${primary}+Alt+n`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes === 0);
+      await page.keyboard.press(`${primary}+Alt+k`);
+      await page.keyboard.insertText(expectedPrompt);
+      await waitFor(id => JSON.parse(window.dshGpui.report()).firstSearchHit?.[0] === id, sessionId);
+      const summary = page.waitForResponse(response => new URL(response.url()).pathname === "/api/workspaceChanges/summary"
+        && response.request().postDataJSON().payload.args.sessionId === sessionId);
+      await page.mouse.click(...(await report()).firstSearchHit[1]);
+      const reopened = (await (await summary).json()).result;
+      assert.ok(reopened.ok && reopened.value?.files.length > 0, JSON.stringify(reopened.error));
+      await waitFor(expected => {
+        const { assistantBytes, changesCardCenter } = JSON.parse(window.dshGpui.report());
+        return assistantBytes === expected && changesCardCenter !== null;
+      }, Buffer.byteLength(successText));
+      await shot("edited-file-reopened");
+      console.log("Edited-file session and change card reopen from the host snapshot");
+    }
+    console.log(JSON.stringify({ editedFile: true, colorScheme, ...(await report()) }));
+    assert.deepEqual(errors, [], "browser errors");
+    break smoke;
+  }
+  if (floating) {
+    const { sessionId } = (await prompt).postDataJSON().payload.args.request;
+    const exported = await exportLog(sessionId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    assert.ok(exported.result.value.events.some(event => event.type === "deliverables/presented"));
+    const read = () => page.waitForResponse(response => new URL(response.url()).pathname === "/api/workspaceFiles/read");
+    await settle();
+    await shot("floating-target");
+    const center = async key => {
+      const handle = await waitFor(key => JSON.parse(window.dshGpui.report())[key], key);
+      const point = await handle.jsonValue();
+      await handle.dispose();
+      return point;
+    };
+    const [cardX, cardY] = await center("presentedCardCenter");
+    await page.mouse.click(cardX, cardY, { button: "right" });
+    const [floatX, floatY] = await center("floatMenuRowCenter");
+    await shot("floating-context-menu");
+    const opened = read();
+    await page.mouse.click(floatX, floatY);
+    const initial = await opened;
+    assert.ok((await initial.json()).result.ok);
+    await waitFor(bytes => JSON.parse(window.dshGpui.report()).previewBytes === bytes, Buffer.byteLength(fixtureText));
+    await shot("floating-page-shortcuts");
+    const refreshed = read();
+    await page.keyboard.press(`${primary}+Alt+r`);
+    assert.equal((await refreshed).request().postDataJSON().payload.args.path, initial.request().postDataJSON().payload.args.path);
+    await page.keyboard.press(`${primary}+Alt+w`);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).previewBytes === 0);
+    console.log("Floating preview refreshed and closed using configured shortcuts");
+  }
+  if (todos) {
+    await waitFor((count) => JSON.parse(window.dshGpui.report()).cards.todoRows === count, todos.length);
+    const { sessionId } = (await prompt).postDataJSON().payload.args.request;
+    const exported = await exportLog(sessionId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    const write = exported.result.value.events.find((event) => event.type === "todo/write");
+    assert.deepEqual(write?.data.todos, todos);
+    await shot("todos");
+  }
+  if (question) {
+    const { sessionId } = (await prompt).postDataJSON().payload.args.request;
+    const exported = await exportLog(sessionId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    const responseUsage = exported.result.value.events
+      .filter((event) => event.type === "assistant/message" && event.data.turn === 1)
+      .map((event) => event.data.usage?.totalTokens);
+    assert.equal(responseUsage.length, 2, "the fixture must produce a tool call and a final answer");
+    assert.ok(responseUsage.every((total) => Number.isSafeInteger(total) && total > 0));
+    assert.equal((await report()).turnUsageTokens, compactUsage ? 0 : responseUsage.reduce((a, b) => a + b, 0),
+      compactUsage ? "compact mode omits the footer usage pill" : "the footer includes the usage logged for both fixture responses");
+    if (compactUsage && args["debug-shots"]) {
+      const canvas = await page.locator("#dsh-gpui").boundingBox();
+      assert.ok(canvas);
+      await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+      await page.mouse.wheel(0, 100000);
+      await settle();
+      await shot("compact-usage-footer");
+    }
+  }
+  if (args["composer-stats"] === "true") {
+    await waitFor(() => {
+      const { composerStatCenters } = JSON.parse(window.dshGpui.report());
+      return composerStatCenters.every(Boolean);
+    });
+    const [activity, usage] = (await report()).composerStatCenters;
+    const dialog = (open) => waitFor((open) =>
+      JSON.parse(window.dshGpui.report()).cards.composerStatOpen === open, open);
+    await page.mouse.click(...activity);
+    await dialog(1);
+    await shot("composer-activity");
+    await page.keyboard.press("Escape");
+    await dialog(0);
+    await page.mouse.click(...usage);
+    await dialog(1);
+    await shot("composer-usage");
+    await page.mouse.click(...usage);
+    await dialog(0);
+    console.log("Composer activity and usage dialogs opened and dismissed");
+  }
   const paintedTranscript = await page.screenshot({ clip: transcriptClip });
   assert.ok(!paintedTranscript.equals(blankTranscript), "the transcript did not paint");
+  if (args["session-panel"] === "true") {
+    assert.equal((await report()).cards.dockedEnvironment, 0, "the narrower conversation must not reserve panel space");
+    await page.setViewportSize({ width: 1440, height: 800 });
+    const docked = (count) => waitFor((expected) =>
+      JSON.parse(window.dshGpui.report()).cards.dockedEnvironment === expected, count);
+    await docked(1);
+    const [reserve] = (await report()).sessionPanelFrame;
+    assert.ok(reserve > 0, "fixture must exercise the transcript reserve");
+    const clickPanelToggle = async () => page.mouse.click(...(await report()).sessionPanelToggleCenter);
+    const togglePanel = async (target) => {
+      await page.evaluate(() => {
+        window.sessionPanelSamples = [];
+        const record = () => {
+          window.sessionPanelSamples.push(JSON.parse(window.dshGpui.report()).sessionPanelFrame);
+          window.sessionPanelFrameId = requestAnimationFrame(record);
+        };
+        record();
+      });
+      await clickPanelToggle();
+      await waitFor((opacity) => JSON.parse(window.dshGpui.report()).sessionPanelFrame[1] === opacity, target);
+      const frames = await page.evaluate(() => {
+        cancelAnimationFrame(window.sessionPanelFrameId);
+        return window.sessionPanelSamples;
+      });
+      const moving = frames.filter(([, opacity]) => opacity > 0 && opacity < 1);
+      assert.equal(moving.length > 0, !reducedMotion);
+      assert.ok(moving.every(([inset, opacity]) => Math.abs(inset - reserve * opacity) < 0.001));
+    };
+    await shot("session-panel-docked");
+    await togglePanel(0);
+    await docked(0);
+    await shot("session-panel-hidden");
+    await togglePanel(1);
+    await docked(1);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await docked(0);
+    const overlay = (opacity) => waitFor(value =>
+      JSON.parse(window.dshGpui.report()).environmentOverlayOpacity === value, opacity);
+    await settle();
+    await clickPanelToggle();
+    await overlay(1);
+    await shot("session-panel-overlay");
+    await page.evaluate(() => {
+      window.environmentOverlaySamples = [];
+      const record = () => {
+        const { environmentOverlayOpacity, sessionPanelFrame } = JSON.parse(window.dshGpui.report());
+        window.environmentOverlaySamples.push([environmentOverlayOpacity, sessionPanelFrame[0]]);
+        window.environmentOverlayFrame = requestAnimationFrame(record);
+      };
+      record();
+    });
+    await page.keyboard.press("Escape");
+    await overlay(0);
+    const samples = await page.evaluate(() => {
+      cancelAnimationFrame(window.environmentOverlayFrame);
+      return window.environmentOverlaySamples;
+    });
+    assert.equal(samples.some(([opacity]) => opacity > 0 && opacity < 1), !reducedMotion);
+    assert.ok(samples.every(([, inset]) => inset === 0), "the overlay must not move the transcript");
+    await shot("session-panel-overlay-hidden");
+    console.log("Environment panel docks and toggles at wide widths without reserving space at narrow widths");
+  }
   await page.mouse.move(780, 370);
   await page.mouse.wheel(0, 640);
-  await waitFor(() => JSON.parse(window.dshGpui.report()).transcriptScrollY < 0);
+  if (!floating) await waitFor(() => JSON.parse(window.dshGpui.report()).transcriptScrollY < 0);
   const after = await report();
+  if (args["header-menu-motion"] === "true") {
+    const select = async index => {
+      const center = (await report()).headerMenuTriggers[index];
+      assert.ok(center);
+      await page.mouse.click(...center);
+    };
+    await select(0);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).headerMenuFrame[0] === "open");
+    await shot("conversation-menu-open");
+    await select(1);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).headerMenuFrame[0] === "views");
+    const views = await page.screenshot();
+    await shot("conversation-menu-replaced");
+    await page.evaluate(() => {
+      window.headerMenuSamples = new Promise((resolve, reject) => {
+        const samples = [];
+        const deadline = performance.now() + 2000;
+        function sample() {
+          const frame = JSON.parse(window.dshGpui.report()).headerMenuFrame;
+          samples.push(frame);
+          if (frame[0] === "closed") resolve(samples);
+          else if (performance.now() >= deadline) reject(new Error(JSON.stringify(samples)));
+          else requestAnimationFrame(sample);
+        }
+        requestAnimationFrame(sample);
+      });
+    });
+    await page.keyboard.press("Escape");
+    const samples = await page.evaluate(() => window.headerMenuSamples);
+    const exit = samples.filter(([phase]) => phase === "exit");
+    if (reducedMotion) assert.equal(exit.length, 0);
+    else assert.ok(exit.some(([, opacity]) => opacity > 0 && opacity < 1), JSON.stringify(samples));
+    assert.deepEqual(samples.at(-1), ["closed", 0]);
+    assert.ok(!(await page.screenshot()).equals(views), "dismissed menu must repaint");
+    await shot("conversation-menu-dismiss");
+    console.log(`Header menu replaced and dismissed (${reducedMotion ? "reduced motion" : "animated"})`);
+  }
+  if (!question && !approval && !todos && !floating) {
+    assert.equal(after.cards.hoverFooters, 0, "the latest plain reply keeps its footer visible");
+  }
   // The mock turn asks nothing, edits no files and sets no goal: every card counter that exists must be idle.
   assert.equal(typeof after.cards, "object", "report() must expose the cards map");
   for (const name of ["pendingQuestions", "feedbackOpen", "goalBar"]) {
@@ -267,8 +910,21 @@ try {
     }, { turn, bytes: turn * Buffer.byteLength(successText) });
     await settle();
     const sample = await report();
+    if (!question && !approval && !todos && !floating) {
+      assert.equal(sample.cards.hoverFooters, turn - 1, "only earlier turn footers require hover");
+    }
     samples.push(sample);
     console.error(JSON.stringify({ turn, ...sample }));
+  }
+  if (args["debug-shots"] && turns === 2 && !question && !approval && !todos && !floating) {
+    const canvas = await page.locator("#dsh-gpui").boundingBox();
+    assert.ok(canvas);
+    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    for (let step = 0; step < 4; step++) {
+      await page.mouse.wheel(0, 100000);
+      await settle();
+    }
+    await shot("footer-two-turns");
   }
   // Allow the first three turns to reach the allocator's high-water mark.
   for (const sample of samples.slice(3)) {
@@ -329,15 +985,7 @@ try {
     assert.ok((await pinned.json()).result.ok);
     // The header Download and Copy actions read the stored log for the ZIP and Markdown.
     const sessionId = (await prompt).postDataJSON().payload.args.request.sessionId;
-    const exported = await page.evaluate(async (id) => {
-      const response = await fetch("/api/session/exportLog", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ type: "client-request", rpcId: "export", method: "session/exportLog",
-          payload: { args: { sessionId: id } } }),
-      });
-      return response.json();
-    }, sessionId);
+    const exported = await exportLog(sessionId);
     assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
     assert.equal(exported.result.value.header.id, sessionId);
     assert.ok(exported.result.value.events.length > 0);
@@ -353,6 +1001,7 @@ try {
   }
   let filesSample;
   let previewSample;
+  let splitSample;
   if (args.panels === "true") {
     // Open the docked right sidebar on its Start tab, then choose Workspace files.
     if (args["debug-shots"]) {
@@ -361,8 +1010,30 @@ try {
       await settle();
       await shot(`chat-top-${colorScheme}`);
     }
-    await page.mouse.click(RIGHT_TOGGLE.x, RIGHT_TOGGLE.y);
+    const sampleSlide = () => page.evaluate(() => {
+      window.dockSlide = [];
+      const record = () => {
+        window.dockSlide.push(JSON.parse(window.dshGpui.report()).dockVisibleWidth);
+        window.dockSlideFrame = requestAnimationFrame(record);
+      };
+      record();
+    });
+    const assertSlide = async (width) => {
+      const samples = await page.evaluate(() => {
+        cancelAnimationFrame(window.dockSlideFrame);
+        return window.dockSlide;
+      });
+      assert.equal(samples.some(sample => sample > 0 && sample < width), !reducedMotion);
+    };
+    await sampleSlide();
+    await page.keyboard.press(`${primary}+Shift+b`);
+    await waitFor(() => {
+      const {dockVisibleWidth, dockSliding} = JSON.parse(window.dshGpui.report());
+      return dockVisibleWidth > 0 && !dockSliding;
+    });
     await settle();
+    const openWidth = (await report()).dockVisibleWidth;
+    await assertSlide(openWidth);
     await shot(`start-${colorScheme}`);
     if (args["debug-shots"]) {
       // The user bubble at the narrowed transcript width.
@@ -374,7 +1045,8 @@ try {
       await settle();
     }
     const list = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/list");
-    await page.mouse.click(FILES_CARD.x, FILES_CARD.y);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).fileGuideCenter);
+    await page.mouse.click(...(await report()).fileGuideCenter);
     const root = await list;
     assert.equal(root.request().postDataJSON().payload.args.workspaceFileScopeId,
       (await prompt).postDataJSON().payload.args.request.sessionId);
@@ -384,15 +1056,17 @@ try {
     filesSample = await report();
     await shot(`files-${colorScheme}`);
     const directoryList = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/list");
-    await page.mouse.click(FIRST_TREE_ROW.x, FIRST_TREE_ROW.y);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).fileRowCenters.docs);
+    await page.mouse.click(...(await report()).fileRowCenters.docs);
     const directory = await directoryList;
     assert.equal(directory.request().postDataJSON().payload.args.path, "docs");
     assert.ok((await directory.json()).result.ok);
     await settle();
     const read = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/read");
-    await page.mouse.click(FIRST_TREE_ROW.x + 30, FIRST_TREE_ROW.y + 30);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).fileRowCenters["docs/fixture.txt"]);
+    await page.mouse.click(...(await report()).fileRowCenters["docs/fixture.txt"]);
     const preview = await read;
-    assert.equal(preview.request().postDataJSON().payload.args.path, "docs/gpui-fixture.txt");
+    assert.equal(preview.request().postDataJSON().payload.args.path, "docs/fixture.txt");
     const { result } = await preview.json();
     assert.ok(result.ok, JSON.stringify(result.error));
     assert.equal(result.value.text, fixtureText);
@@ -400,11 +1074,95 @@ try {
     await settle();
     previewSample = await report();
     await shot(`preview-${colorScheme}`);
+    if (args["dock-drag"] === "true") {
+      const dragTab = async (from, to) => {
+        await page.mouse.move(...from);
+        await page.mouse.down();
+        await page.mouse.move(...to, { steps: 12 });
+        await page.mouse.up();
+      };
+      const [[files, file]] = previewSample.dockTabCenters;
+      await dragTab(file, [files[0] - (file[0] - files[0]) / 4, files[1]]);
+      assert.equal((await report()).previewBytes, Buffer.byteLength(fixtureText));
+      await page.keyboard.press(`${primary}+Backslash`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).dockTabCenters[1][0]);
+      const { dockTabCenters: [[reorderedFile], [start]], dockDividerCenter } = await report();
+      await page.mouse.move(...reorderedFile);
+      await page.mouse.down();
+      await page.mouse.move(start[0], dockDividerCenter[1], { steps: 12 });
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.dockDropHint === 2);
+      await settle();
+      await shot(`dock-drop-hint-${colorScheme}`);
+      await page.mouse.up();
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.dockDropHint === 0);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.dockTabsRight === 2);
+      assert.equal((await report()).cards.dockTabsLeft, 1);
+      const retained = await report();
+      assert.equal(retained.previewBytes, Buffer.byteLength(fixtureText));
+      await shot(`dock-moved-${colorScheme}`);
+      await page.keyboard.press(`${primary}+Shift+b`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).dockVisibleWidth === 0);
+      assert.equal((await report()).cards.dockPanes, 0);
+      await page.keyboard.press(`${primary}+Shift+b`);
+      await waitFor(() => {
+        const { cards, dockSliding } = JSON.parse(window.dshGpui.report());
+        return cards.dockPanes === 2 && !dockSliding;
+      });
+      const reopened = await report();
+      assert.equal(reopened.cards.dockTabsLeft, 1);
+      assert.equal(reopened.cards.dockTabsRight, 2);
+      assert.deepEqual(reopened.dockDividerCenter, dockDividerCenter);
+      assert.equal(reopened.previewBytes, Buffer.byteLength(fixtureText));
+      await shot(`dock-reopened-${colorScheme}`);
+    }
+    if (args.split === "true") {
+      await page.mouse.click(880, 24);
+      await page.keyboard.press(`${primary}+Backslash`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.dockPanes === 2);
+      await settle();
+      splitSample = await report();
+      assert.equal(splitSample.previewBytes, Buffer.byteLength(fixtureText));
+      await shot(`split-${colorScheme}`);
+      const [x, y] = splitSample.dockDividerCenter;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 40, y, { steps: 4 });
+      await page.mouse.up();
+      await waitFor(previous => JSON.parse(window.dshGpui.report()).dockDividerCenter[0] < previous - 30, x);
+      await shot(`split-resized-${colorScheme}`);
+      await page.keyboard.press(`${primary}+Backslash`);
+      assert.equal((await report()).cards.dockPanes, 2);
+      await page.keyboard.press(`${primary}+Alt+w`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).cards.dockPanes === 1);
+      assert.equal((await report()).previewBytes, Buffer.byteLength(fixtureText));
+    }
+    if (args.shortcuts === "true") {
+      await page.mouse.click(880, 24);
+      const docked = await page.screenshot();
+      await page.keyboard.press(`${primary}+Alt+Enter`);
+      await settle();
+      const fullscreen = await page.screenshot();
+      assert.ok(!fullscreen.equals(docked), "fullscreen shortcut did not repaint the focused pane");
+      await shot("panel-fullscreen-shortcut");
+      await page.keyboard.press(`${primary}+Alt+Enter`);
+      await settle();
+      const refresh = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/workspaceFiles/read");
+      await page.keyboard.press(`${primary}+Alt+r`);
+      assert.equal((await refresh).request().postDataJSON().payload.args.path, "docs/fixture.txt");
+      await page.keyboard.press(`${primary}+Alt+w`);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).previewBytes === 0);
+    }
+    const beforeCollapse = await report();
+    await sampleSlide();
     await page.mouse.click(RIGHT_COLLAPSE.x, RIGHT_COLLAPSE.y);
     await waitFor(() => {
-      const {fileRows, previewBytes} = JSON.parse(window.dshGpui.report());
-      return fileRows === 0 && previewBytes === 0;
+      const {cards, dockVisibleWidth, dockSliding} = JSON.parse(window.dshGpui.report());
+      return cards.dockPanes === 0 && dockVisibleWidth === 0 && !dockSliding;
     });
+    const collapsed = await report();
+    assert.equal(collapsed.fileRows, beforeCollapse.fileRows);
+    assert.equal(collapsed.previewBytes, beforeCollapse.previewBytes);
+    await assertSlide(openWidth);
   }
   let settingsSample;
   if (args.settings === "true") {
@@ -425,11 +1183,200 @@ try {
     assert.equal(mutation.request().postDataJSON().payload.args.ops[0].value, "dark");
     assert.ok((await mutation.json()).result.ok);
     await waitFor(() => JSON.parse(window.dshGpui.report()).themePreference === "dark");
+    await settle();
+    await shot("settings-nav-dark");
     settingsSample = await report();
     await page.keyboard.press("Escape");
     await waitFor(() => !JSON.parse(window.dshGpui.report()).settingsOpen);
     await page.reload();
     await waitFor(() => window.dshGpui && JSON.parse(window.dshGpui.report()).themePreference === "dark");
+  }
+  if (args.shortcuts === "true") {
+    await page.keyboard.press(`${primary}+Alt+j`);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).settingsOpen);
+    await settle();
+    await shot("settings-shortcut");
+    await page.keyboard.press(`${primary}+/`);
+    await settle();
+    const settingsWithShortcuts = await page.screenshot();
+    await shot("shortcuts-over-settings");
+    await page.keyboard.press(`${primary}+Alt+w`);
+    await settle();
+    assert.equal((await report()).settingsOpen, true, "close page must dismiss only the top modal");
+    assert.ok(!(await page.screenshot()).equals(settingsWithShortcuts), "shortcut reference did not close");
+    await page.keyboard.press(`${primary}+Alt+w`);
+    await waitFor(() => !JSON.parse(window.dshGpui.report()).settingsOpen);
+  }
+  if (args["workspace-motion"] === "true") {
+    await page.keyboard.press(`${primary}+Alt+k`);
+    await page.evaluate(() => {
+      window.workspaceSamples = new Promise((resolve, reject) => {
+        const samples = [];
+        const deadline = performance.now() + 5000;
+        function sample() {
+          const [id, opacity] = JSON.parse(window.dshGpui.report()).workspaceListFrame;
+          if (id === "workspace-search-motion") {
+            samples.push(opacity);
+            if (opacity === 1) return resolve(samples);
+          }
+          if (performance.now() >= deadline) reject(new Error(JSON.stringify({ id, opacity, samples })));
+          else requestAnimationFrame(sample);
+        }
+        requestAnimationFrame(sample);
+      });
+    });
+    await page.keyboard.type("Mock session title");
+    const samples = await page.evaluate(() => window.workspaceSamples);
+    assert.equal(samples.some(opacity => opacity > 0 && opacity < 1), !reducedMotion);
+    await shot("workspace-search-settled");
+    await page.keyboard.press("Escape");
+    console.log(`Workspace search list enters (${reducedMotion ? "reduced motion" : "animated"})`);
+  }
+  if (args["sidebar-motion"] === "true") {
+    const start = Date.now();
+    await page.clock.install({ time: start });
+    await page.clock.pauseAt(start + 1000);
+    const sampleAt = async ms => {
+      await page.clock.runFor(ms);
+      return report();
+    };
+    const toggle = () => page.keyboard.press(`${primary}+Alt+b`);
+    const expandedWidth = (await report()).sidebarWidth;
+    await toggle();
+    const closingWide = await sampleAt(80);
+    const openingRail = await sampleAt(150);
+    const collapsed = await sampleAt(120);
+    const fades = (frame, wide) => frame.sidebarWide === wide
+      && frame.sidebarOpacity > 0 && frame.sidebarOpacity < 1;
+    const slides = frame => frame.sidebarWidth > collapsed.sidebarWidth
+      && frame.sidebarWidth < expandedWidth;
+    assert.equal(collapsed.sidebarWide, false);
+    assert.equal(collapsed.sidebarOpacity, 1);
+    assert.equal(slides(closingWide), !reducedMotion);
+    assert.equal(fades(closingWide, true), !reducedMotion, "wide content fades out while still mounted");
+    assert.equal(fades(openingRail, false), !reducedMotion, "rail fades in as the sidebar finishes collapsing");
+    await shot(`sidebar-rail-${colorScheme}`);
+    await toggle();
+    const expanding = await sampleAt(80);
+    const expanded = await sampleAt(270);
+    assert.equal(expanded.sidebarWide, true);
+    assert.equal(expanded.sidebarWidth, expandedWidth);
+    assert.equal(slides(expanding), !reducedMotion);
+    assert.equal(fades(expanding, true), !reducedMotion, "wide content fades back in");
+    await page.clock.resume();
+    await shot(`sidebar-wide-${colorScheme}`);
+    await toggle();
+    await waitFor(() => JSON.parse(window.dshGpui.report()).sidebarOpacity === 1
+      && !JSON.parse(window.dshGpui.report()).sidebarWide);
+    const rail = (y) => page.mouse.click(28, y);
+    await rail(132);
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).activePanel === "plugins");
+    await rail(180);
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).activePanel === "schedules");
+    await rail(228);
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).navMenuRows > 0);
+    await shot(`sidebar-rail-menu-${colorScheme}`);
+    await page.mouse.click(360, 212);
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).navMenuRows === 0);
+    await page.route("**/api/directoryPicker/pick", async route => {
+      const { rpcId } = route.request().postDataJSON();
+      await route.fulfill({ json: { rpcId, result: { ok: true, value: null } } });
+    }, { times: 1 });
+    const pick = page.waitForResponse(r => new URL(r.url()).pathname === "/api/directoryPicker/pick");
+    await rail(276);
+    await pick;
+    await rail(324);
+    await waitFor(width => JSON.parse(window.dshGpui.report()).sidebarWidth === width, expandedWidth);
+    const search = page.waitForResponse(r => new URL(r.url()).pathname === "/api/session/search");
+    await page.keyboard.type("Browser");
+    assert.ok((await (await search).json()).result.ok);
+    await page.keyboard.press("Escape");
+  }
+  let pairingSample;
+  if (args.pairing === "true") {
+    const pending = () => page.waitForResponse(r => new URL(r.url()).pathname === "/api/remoteConnection/pairingRequests");
+    await page.mouse.click(SETTINGS.x, SETTINGS.y);
+    await settle();
+    await page.mouse.click(SETTINGS_ITEM.x, SETTINGS_ITEM.y);
+    await waitFor(() => JSON.parse(window.dshGpui.report()).settingsOpen);
+    await settle();
+    const initial = pending();
+    await page.mouse.click(310, 283);
+    const initialValue = (await (await initial).json()).result.value;
+    assert.deepEqual(initialValue.requests, []);
+
+    const applicant = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      colorScheme,
+    });
+    try {
+      const applicantPage = await applicant.newPage();
+      applicantPage.on("pageerror", (error) => errors.push(String(error)));
+      const root = await applicantPage.goto(new URL("/", url).href);
+      assert.equal(root.status(), 401);
+      const requestButton = applicantPage.getByRole("button", { name: "Request to pair", exact: true });
+      if (args["debug-shots"]) {
+        await requestButton.waitFor();
+        await applicantPage.screenshot({ path: join(args["debug-shots"], "pairing-applicant-initial.png") });
+      }
+      const requested = applicantPage.waitForResponse(r => new URL(r.url()).pathname === "/pairing/request");
+      const updated = pending();
+      await requestButton.click();
+      const request = await requested;
+      assert.ok(request.ok(), `Pairing request: HTTP ${request.status()}`);
+      const ticket = await request.json();
+      const applicantCode = applicantPage.locator("#auth-pair-code");
+      await applicantCode.waitFor({ state: "visible" });
+      assert.equal((await applicantCode.textContent()).replace(" ", ""), ticket.code);
+      if (args["debug-shots"]) {
+        await applicantPage.screenshot({ path: join(args["debug-shots"], "pairing-applicant-pending.png") });
+      }
+      const updatedValue = (await (await updated).json()).result.value;
+      assert.deepEqual(updatedValue.requests.map(row => row.id), [ticket.id]);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).pairingDenyCenter !== null);
+      await settle();
+      if (args["debug-shots"]) {
+        await page.screenshot({
+          path: join(args["debug-shots"], "pairing-owner-pending.png"),
+          clip: { x: 461, y: 303, width: 570, height: 310 },
+        });
+      }
+      pairingSample = await report();
+      const decided = page.waitForResponse(r => new URL(r.url()).pathname === "/api/remoteConnection/decidePairing");
+      const reconciled = pending();
+      await page.mouse.click(...pairingSample.pairingDenyCenter);
+      const decision = await decided;
+      assert.deepEqual(decision.request().postDataJSON().payload.args, { id: ticket.id, decision: "deny" });
+      assert.equal((await decision.json()).result.value, "denied");
+      assert.deepEqual((await (await reconciled).json()).result.value.requests, []);
+      await applicantPage.getByText("The request was denied. You can request again.").waitFor();
+      if (args["debug-shots"]) {
+        await applicantPage.screenshot({ path: join(args["debug-shots"], "pairing-applicant-denied.png") });
+      }
+      const token = applicantPage.locator("#token");
+      const submit = applicantPage.getByRole("button", { name: "Continue", exact: true });
+      await token.fill("0".repeat(43));
+      const [rejected] = await Promise.all([
+        applicantPage.waitForResponse(response => new URL(response.url()).searchParams.has("token")),
+        submit.click(),
+      ]);
+      assert.equal(rejected.status(), 401);
+      await applicantPage.getByRole("alert").filter({ hasText: "invalid or expired" }).waitFor();
+      assert.equal(await token.getAttribute("aria-invalid"), "true");
+      await token.fill(entry);
+      assert.equal(await token.getAttribute("aria-invalid"), null);
+      await Promise.all([
+        applicantPage.waitForResponse(response =>
+          response.request().isNavigationRequest() && new URL(response.url()).pathname === "/" &&
+          response.status() === 200),
+        submit.click(),
+      ]);
+      assert.equal(new URL(applicantPage.url()).search, "");
+    } finally {
+      await applicant.close();
+    }
+    await page.keyboard.press("Escape");
+    await waitFor(() => !JSON.parse(window.dshGpui.report()).settingsOpen);
   }
   let pagesSample;
   if (args.pages === "true") {
@@ -441,8 +1388,44 @@ try {
       assert.ok(result.ok, JSON.stringify(result.error));
     };
     const inventory = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/pluginInventory/list");
+    const bundles = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/pluginManager/listBundles");
+    const plugins = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/pluginManager/listPlugins");
+    const pluginLoading = args["plugin-loading"] === "true";
+    let releaseLoading;
+    if (pluginLoading) {
+      const held = new Promise((resolve) => { releaseLoading = resolve; });
+      await page.route(/\/api\/pluginManager\/list(Bundles|Plugins)$/, async (route) => {
+        await held;
+        await route.continue();
+      });
+    }
     await page.mouse.click(PLUGINS_ROW.x, PLUGINS_ROW.y);
-    await rpcOk(await inventory);
+    if (pluginLoading) {
+      try {
+        await waitFor(() => JSON.parse(window.dshGpui.pages()).activePanel === "plugins");
+        await settle();
+        const clip = { x: 370, y: 160, width: 550, height: 272 };
+        const first = await page.screenshot({ clip });
+        const samples = [];
+        for (let i = 0; i < 4; i++) {
+          await page.waitForTimeout(180);
+          samples.push(await page.screenshot({ clip }));
+        }
+        assert.equal(samples.some((sample) => !sample.equals(first)), !reducedMotion,
+          "Plugins skeleton pulses only when motion is enabled");
+        await shot(`plugin-loading-${colorScheme}`);
+        console.log(`Plugins loading skeleton: ${reducedMotion ? "static" : "pulsing"}`);
+      } finally {
+        releaseLoading();
+      }
+    }
+    const responses = await Promise.all([inventory, bundles, plugins]);
+    await Promise.all(responses.map(rpcOk));
+    const bundleTiming = responses[1].request().timing();
+    const pluginTiming = responses[2].request().timing();
+    assert.ok(pluginTiming.startTime < bundleTiming.startTime + bundleTiming.responseEnd,
+      "Plugins should request both package lists in parallel");
+    await waitFor(() => JSON.parse(window.dshGpui.pages()).pluginPackages > 0);
     await settle();
     await shot(`plugins-${colorScheme}`);
     const catalog = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/schedule/catalog");
@@ -516,8 +1499,58 @@ try {
     await settle();
     pagesSample = await report();
   }
+  if (args["fresh-command"] === "true") {
+    await page.mouse.click(NEW_SESSION.x, NEW_SESSION.y);
+    await settle();
+    await page.mouse.click(COMPOSER.x, COMPOSER.y);
+    const commandRequests = [];
+    const track = request => {
+      const path = new URL(request.url()).pathname;
+      if (path === "/api/commands/execute" || path === "/api/session/prompt") {
+        commandRequests.push(path);
+      }
+    };
+    page.on("request", track);
+    try {
+      await page.keyboard.type("/compact");
+      const created = page.waitForResponse(r => new URL(r.url()).pathname === "/api/session/create");
+      const executed = page.waitForResponse(r => new URL(r.url()).pathname === "/api/commands/execute");
+      await page.keyboard.press("Enter");
+      const [session, command] = await Promise.all([created, executed]);
+      const { agentId, line } = command.request().postDataJSON().payload.args;
+      assert.equal(agentId, (await session.json()).result.value.sessionId);
+      assert.equal(line, "/compact");
+      assert.deepEqual(commandRequests, ["/api/commands/execute"]);
+    } finally {
+      page.off("request", track);
+    }
+  }
   assert.deepEqual(errors, []);
   if (args.screenshot) await page.screenshot({ path: args.screenshot });
+  if (args["footer-branch"] === "true") {
+    const { sessionId } = (await prompt).postDataJSON().payload.args.request;
+    const exported = await exportLog(sessionId);
+    assert.ok(exported.result.ok, JSON.stringify(exported.result.error));
+    const end = exported.result.value.events.findLast(event => event.type === "turn/end");
+    assert.ok(end);
+    const canvas = await page.locator("#dsh-gpui").boundingBox();
+    assert.ok(canvas);
+    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    for (let step = 0; step < 4; step++) {
+      await page.mouse.wheel(0, 100000);
+      await settle();
+    }
+    const { branchButton: [seq, center], footerCopyCenter } = await report();
+    assert.ok(footerCopyCenter);
+    await page.mouse.click(...footerCopyCenter);
+    await waitFor(async expected => (await navigator.clipboard.readText()) === expected, successText);
+    console.log("Footer copy writes the closing reply");
+    assert.equal(seq, end.seq);
+    const fork = page.waitForRequest(r => new URL(r.url()).pathname === "/api/session/fork");
+    await page.mouse.click(...center);
+    assert.deepEqual((await fork).postDataJSON().payload.args.request, { sessionId, atSeq: end.seq });
+    console.log("Footer branch dispatches at the completed turn boundary");
+  }
   console.log(JSON.stringify({
     before,
     streaming,
@@ -527,7 +1560,9 @@ try {
     trajectorySample,
     filesSample,
     previewSample,
+    splitSample,
     settingsSample,
+    pairingSample,
     pagesSample,
     repeatedTurns: samples.map((sample, index) => ({
       turn: index + 1,
@@ -536,6 +1571,7 @@ try {
     })),
     turnLinearMemoryGrowthBytes: after.linearMemoryBytes - before.linearMemoryBytes,
   }, null, 2));
+  }
 } finally {
   try {
     await browser?.close();

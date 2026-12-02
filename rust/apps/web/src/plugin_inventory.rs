@@ -16,9 +16,7 @@ use dsh_cordis::js_bridge::is_js_expr;
 use serde_json::{Map, Value, json};
 
 const EMBEDDED_DATA: &str = include_str!("plugin_inventory_data.json");
-const BASE_BUNDLE: &str = "@deepseek-ai/dsh-base";
-const WEB_BUNDLE: &str = "@deepseek-ai/dsh-web-app";
-const MARKET_BUNDLE: &str = "@deepseek-ai/dsh-experimental-plugin-market-bundle";
+pub(crate) const PROFILE_BUNDLES: &[&str] = &["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"];
 const AGENT_PRESET_MODULE: &str = "@deepseek-ai/dsh-agent-preset";
 const DIRECTORY_PICKER_ROW: &str = "directory-picker";
 const DIRECTORY_PICKER_AUTO: &str = "@deepseek-ai/dsh-host-directory-picker-auto";
@@ -146,11 +144,10 @@ fn selected_bundles(profile_dir: &Path) -> Vec<String> {
         .map(str::to_owned)
         .collect::<Vec<_>>();
     if selected.is_empty() {
-        vec![
-            BASE_BUNDLE.to_owned(),
-            WEB_BUNDLE.to_owned(),
-            MARKET_BUNDLE.to_owned(),
-        ]
+        PROFILE_BUNDLES
+            .iter()
+            .map(|bundle| (*bundle).to_owned())
+            .collect()
     } else {
         selected
     }
@@ -182,6 +179,21 @@ fn composed_rows(profile_dir: &Path) -> Result<Vec<Value>, String> {
     }
     layers.push(profile_patch(profile_dir)?);
     Ok(compose_entries(&layers))
+}
+
+pub(crate) fn sensevoice_model_archive_url(profile_dir: &Path) -> Result<Option<String>, String> {
+    composed_rows(profile_dir)?
+        .iter()
+        .find(|row| {
+            row.get("name").and_then(Value::as_str)
+                == Some("@deepseek-ai/dsh-experimental-speech-to-text-sensevoice")
+        })
+        .and_then(|row| row.pointer("/config/modelArchiveUrl"))
+        .map(|value| {
+            value.as_str().map(str::to_owned)
+                .ok_or_else(|| "SenseVoice modelArchiveUrl must be a string".to_owned())
+        })
+        .transpose()
 }
 
 fn env_present(name: &str) -> bool {
@@ -655,6 +667,25 @@ mod tests {
     }
 
     #[test]
+    fn sensevoice_resolves_model_archive_url_from_profile_patch() {
+        let root = test_root();
+        let profile = seed_profile(&root);
+        assert_eq!(sensevoice_model_archive_url(&profile).unwrap(), None);
+        std::fs::write(profile.join("cordis.patch.yml"), r#"
+- insert:
+  - id: speech-to-text-sensevoice
+    name: '@deepseek-ai/dsh-experimental-speech-to-text-sensevoice'
+    config:
+      modelArchiveUrl: https://mirror.example/sensevoice.tar.bz2
+"#).unwrap();
+        assert_eq!(
+            sensevoice_model_archive_url(&profile).unwrap().as_deref(),
+            Some("https://mirror.example/sensevoice.tar.bz2")
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn directory_picker_entry_ids_match_the_oracle_observed_pair() {
         let root = test_root();
         let profile = seed_profile(&root);
@@ -683,20 +714,19 @@ mod tests {
     }
 
     #[test]
-    fn default_web_profile_includes_the_oracle_market_bundle() {
+    fn default_web_profile_excludes_the_optional_market_bundle() {
         let root = test_root();
         let profile = root.join("profile");
         std::fs::create_dir_all(&profile).expect("profile");
         let plugins =
             list_plugins(&profile, DirectoryPickerInventoryKind::Native).expect("plugins");
         let plugins = plugins.as_array().expect("plugin rows");
-        assert_eq!(plugins.len(), 220);
+        assert_eq!(plugins.len(), 218);
         for entry_id in ["include:plugin-market", "include:ui-plugin-market"] {
-            let row = plugins
-                .iter()
-                .find(|row| row["entryId"] == json!(entry_id))
-                .expect("oracle market row");
-            assert_eq!(row["enabled"], json!(true), "{entry_id}");
+            assert!(
+                !plugins.iter().any(|row| row["entryId"] == json!(entry_id)),
+                "{entry_id}"
+            );
         }
         std::fs::remove_dir_all(&root).ok();
     }

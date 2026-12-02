@@ -153,9 +153,15 @@ impl Pages {
 impl Hero {
     /// Select a global panel in the main column, as the oracle `selectPanel`.
     pub(super) fn open_panel(&mut self, panel: Panel, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pages.active == Some(Panel::Plugins) && panel != Panel::Plugins {
+            if let Some(page) = &self.pages.plugins {
+                page.update(cx, |page, _| page.leave_page());
+            }
+        }
         self.pages.nav_menu = false;
         self.pages.account_menu = false;
         self.header_menu = None;
+        self.session_panel_overlay_motion = None;
         self.pages.active = Some(panel);
         ACTIVE_PANEL.set(Some(panel));
         match panel {
@@ -197,9 +203,21 @@ impl Hero {
         cx.notify();
     }
 
+    pub(super) fn open_voice_setup_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_panel(Panel::Plugins, window, cx);
+        if let Some(page) = &self.pages.plugins {
+            page.update(cx, |page, cx| page.show_voice_bundle(cx));
+        }
+    }
+
     /// Return the main column to the conversation.
     pub(super) fn close_panel(&mut self, cx: &mut Context<Self>) {
-        if self.pages.active.take().is_some() {
+        if let Some(panel) = self.pages.active.take() {
+            if panel == Panel::Plugins {
+                if let Some(page) = &self.pages.plugins {
+                    page.update(cx, |page, _| page.leave_page());
+                }
+            }
             ACTIVE_PANEL.set(None);
             cx.notify();
         }
@@ -270,21 +288,21 @@ impl Hero {
     }
 
     /// The wide sidebar's panel launchers and the More launcher.
-    pub(super) fn panel_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn panel_list(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .flex_col()
-            .gap(px(PANEL_ROW_GAP))
+            .gap(px(if wide { PANEL_ROW_GAP } else { sb::RAIL_GAP }))
             .children(
                 Panel::ALL
                     .into_iter()
                     .filter(|panel| self.pages.pinned(*panel))
-                    .map(|panel| self.panel_row(panel, cx).into_any_element()),
+                    .map(|panel| self.panel_row(panel, wide, cx).into_any_element()),
             )
-            .child(self.more_launcher(cx))
+            .child(self.more_launcher(wide, cx))
     }
 
-    fn panel_row(&self, panel: Panel, cx: &mut Context<Self>) -> impl IntoElement {
+    fn panel_row(&self, panel: Panel, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let active = self.pages.active == Some(panel);
         let group: SharedString = format!("panel-{}", panel.id()).into();
@@ -295,18 +313,37 @@ impl Hero {
             .flex()
             .items_center()
             .gap(px(sb::LABEL_GAP))
-            .h(px(PANEL_ROW_HEIGHT))
-            .pl(px(10.0))
-            .pr(px(if panel.fixed() { 10.0 } else { 38.0 }))
+            .when(wide, |row| {
+                row.h(px(PANEL_ROW_HEIGHT))
+                    .pl(px(10.0))
+                    .pr(px(if panel.fixed() { 10.0 } else { 38.0 }))
+            })
+            .when(!wide, |row| row.size(px(sb::RAIL_BUTTON)).justify_center())
             .rounded(px(radius::MD))
             .cursor_pointer()
             .line_height(px(22.0))
             .when(active, |row| row.bg(p.alias_interactive_bg_hover))
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .on_click(cx.listener(move |hero, _, window, cx| hero.open_panel(panel, window, cx)))
-            .child(icon(panel.glyph()).size(16.0).color(p.alias_label_primary))
-            .child(truncated(panel.label(cx)))
-            .when(!panel.fixed(), |row| {
+            .when(panel == Panel::Plugins, |row| {
+                row.child(
+                    gpui::canvas(
+                        |_, _, _| (),
+                        |bounds, (), _, _| {
+                            crate::diagnostics::plugins_launcher_bounds(bounds);
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
+            })
+            .child(
+                icon(panel.glyph())
+                    .size(if wide { 16.0 } else { 18.0 })
+                    .color(p.alias_label_primary),
+            )
+            .when(wide, |row| row.child(truncated(panel.label(cx))))
+            .when(wide && !panel.fixed(), |row| {
                 row.child(
                     div()
                         .id(SharedString::from(format!("unpin-{}", panel.id())))

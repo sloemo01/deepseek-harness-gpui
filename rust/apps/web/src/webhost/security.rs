@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::extract::State;
-use axum::http::{HeaderValue, Request, Response, header};
+use axum::http::{HeaderValue, Request, Response, StatusCode, header};
 use axum::middleware::Next;
 
 use super::WebHostState;
@@ -32,13 +32,21 @@ pub const CONTENT_SECURITY_POLICY: &str = concat!(
 /// Alias used by the browser-shell security contract.
 pub const WEB_SHELL_CSP: &str = CONTENT_SECURITY_POLICY;
 
-pub const PERMISSIONS_POLICY: &str = concat!(
-    "accelerometer=(), ambient-light-sensor=(), autoplay=(), battery=(), bluetooth=(), ",
-    "camera=(), display-capture=(), document-domain=(), encrypted-media=(), fullscreen=(), ",
-    "geolocation=(), gyroscope=(), hid=(), idle-detection=(), local-fonts=(), magnetometer=(), ",
-    "microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), ",
-    "screen-wake-lock=(), serial=(), usb=(), web-share=(), xr-spatial-tracking=()"
-);
+macro_rules! permissions_policy {
+    ($microphone:literal) => {
+        concat!(
+            "accelerometer=(), ambient-light-sensor=(), autoplay=(), battery=(), bluetooth=(), ",
+            "camera=(), display-capture=(), document-domain=(), encrypted-media=(), fullscreen=(), ",
+            "geolocation=(), gyroscope=(), hid=(), idle-detection=(), local-fonts=(), magnetometer=(), ",
+            "microphone=", $microphone,
+            ", midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), ",
+            "screen-wake-lock=(), serial=(), usb=(), web-share=(), xr-spatial-tracking=()"
+        )
+    };
+}
+
+pub const PERMISSIONS_POLICY: &str = permissions_policy!("()");
+const APP_PERMISSIONS_POLICY: &str = permissions_policy!("(self)");
 
 /// Security headers emitted with the shell HTML document.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,19 +66,38 @@ fn overwrite(headers: &mut axum::http::HeaderMap, name: header::HeaderName, valu
     headers.insert(name, HeaderValue::from_static(value));
 }
 
-/// Apply one consistent browser security policy to every response, including
-/// errors, API envelopes, upgrades denied before upgrade, static assets, and index.
+/// Apply the browser security headers. Only the anonymous pairing document
+/// uses its own content security policy.
 pub async fn apply(
     State(_state): State<Arc<WebHostState>>,
     request: Request<Body>,
     next: Next,
 ) -> Response<Body> {
+    let app_route = matches!(
+        request.uri().path(),
+        "/" | "/index.html" | "/gpui/" | "/gpui/index.html"
+    );
     let mut response = next.run(request).await;
+    let app_document = app_route
+        && (response.status() == StatusCode::NOT_MODIFIED
+            || response.status().is_success()
+                && response
+                    .headers()
+                    .get(header::CONTENT_TYPE)
+                    .is_some_and(|value| value.as_bytes().starts_with(b"text/html;")));
+    let policy = if response
+        .extensions()
+        .get::<super::pairing_page::Document>()
+        .is_some()
+    {
+        super::pairing_page::CONTENT_SECURITY_POLICY
+    } else {
+        CONTENT_SECURITY_POLICY
+    };
     let headers = response.headers_mut();
-    overwrite(
-        headers,
-        header::HeaderName::from_static("content-security-policy"),
-        CONTENT_SECURITY_POLICY,
+    headers.append(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(policy),
     );
     overwrite(
         headers,
@@ -86,7 +113,11 @@ pub async fn apply(
     overwrite(
         headers,
         header::HeaderName::from_static("permissions-policy"),
-        PERMISSIONS_POLICY,
+        if app_document {
+            APP_PERMISSIONS_POLICY
+        } else {
+            PERMISSIONS_POLICY
+        },
     );
     response
 }

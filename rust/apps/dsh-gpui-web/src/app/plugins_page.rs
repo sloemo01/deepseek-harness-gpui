@@ -22,14 +22,15 @@ use dsh_client_ui_plugin_manager::units::{
     },
     u153a::{
         config_ledger::{ConfigLedger, OfficialItem},
+        detail::DetailKey,
         view::RefreshToast,
     },
     u153b::{
         effects::{Action, Analytics, Effect, Event},
         manager::Manager,
-        navigation::Navigation,
+        navigation::{Navigation, View},
         presentation::{notice_text, translate},
-        protocol::{RequestId, TransportError},
+        protocol::{Availability, RequestId, TransportError},
         state::{Notice, NoticeKind, RegistryChoice},
         wire,
     },
@@ -53,6 +54,7 @@ use dsh_ui_prelude::{
 use serde_json::{Value, json};
 
 use crate::transport;
+use super::plugin_document::PluginDocument;
 
 /// A failed Host call; the browser transport reports only a message.
 struct HostRpcError {
@@ -449,6 +451,9 @@ impl gpui::EventEmitter<SurfaceEvent> for PluginManagerSurface {}
 
 pub struct PluginManagerSurface {
     voice_card: Option<Entity<super::voice_settings::VoiceSettingsCard>>,
+    document_key: Option<DetailKey>,
+    document_read: Option<gpui::Task<()>>,
+    document: Option<PluginDocument>,
     manager: Manager,
     navigation: Navigation,
     ledger: ConfigLedger,
@@ -509,6 +514,9 @@ impl PluginManagerSurface {
         });
         let mut this = Self {
             voice_card: None,
+            document_key: None,
+            document_read: None,
+            document: None,
             manager,
             navigation: Navigation::default(),
             ledger: ConfigLedger::default(),
@@ -554,6 +562,17 @@ impl PluginManagerSurface {
     /// Open the Plugins main list, as the oracle `pluginNavigation.openList`.
     pub(super) fn show_list(&mut self, cx: &mut Context<Self>) {
         self.navigation.set_view(Default::default());
+        cx.notify();
+    }
+
+    pub(super) fn show_voice_bundle(&mut self, cx: &mut Context<Self>) {
+        self.navigation = Navigation {
+            view: View::Package {
+                name: super::voice_settings::BUNDLE.into(),
+                origin: Default::default(),
+            },
+            ..Navigation::default()
+        };
         cx.notify();
     }
 
@@ -1564,8 +1583,25 @@ impl PluginManagerSurface {
         } else {
             self.ledger.bundles.remove(super::voice_settings::BUNDLE);
         }
-        if self.voice_card.is_none() {
-            self.voice_card = Some(cx.new(|cx| super::voice_settings::VoiceSettingsCard::new(window, cx)));
+        let voice_detail = matches!(&self.navigation.view, View::Package { name, .. }
+            if name == super::voice_settings::BUNDLE);
+        slots.package_switch_overlays.insert(
+            super::voice_settings::BUNDLE.to_owned(),
+            gpui::canvas(
+                |_, _, _| (),
+                |bounds, (), _, _| {
+                    crate::diagnostics::voice_switch_bounds(bounds);
+                },
+            )
+            .absolute()
+            .inset_0()
+            .into_any_element(),
+        );
+        if !voice_enabled || !voice_detail {
+            self.voice_card = None;
+        } else if self.voice_card.is_none() {
+            self.voice_card =
+                Some(cx.new(|cx| super::voice_settings::VoiceSettingsCard::new(window, cx)));
         }
         if let Some(card) = &self.voice_card {
             slots.bundle_configs.insert(
@@ -1574,6 +1610,52 @@ impl PluginManagerSurface {
             );
         }
         slots
+    }
+
+    fn clear_document(&mut self) {
+        self.document_key = None;
+        self.document_read = None;
+        self.document = None;
+    }
+
+    pub(super) fn leave_page(&mut self) {
+        self.voice_card = None;
+        self.clear_document();
+    }
+
+    fn render_bundle_document(
+        &mut self,
+        slots: &mut SlotContent,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let key = match &self.navigation.view {
+            View::Package { name, .. } => self.manager.snapshot().packages.iter()
+                .find(|pkg| pkg.name == *name && pkg.availability != Availability::Missing)
+                .map(|pkg| DetailKey::new(name, pkg.version.as_deref(), self.locale.code())),
+            _ => None,
+        };
+        if self.document_key != key {
+            self.clear_document();
+            self.document_key = key.clone();
+            if let Some(key) = key.as_ref().cloned() {
+                self.document_read = Some(cx.spawn(async move |this, cx| {
+                    let document = PluginDocument::load(key.clone()).await;
+                    let _ = this.update(cx, |surface, cx| {
+                        if surface.document_key.as_ref() == Some(&key) {
+                            surface.document = document;
+                            cx.notify();
+                        }
+                    });
+                }));
+            }
+        }
+        if let (Some(key), Some(document)) = (key, &self.document) {
+            slots.bundle_documents.insert(
+                key.name,
+                vec![document.render(self.locale, window.viewport_size().height.into(), cx)],
+            );
+        }
     }
 
     fn ensure_settings_inputs(&mut self, cx: &mut Context<Self>) {
@@ -1818,7 +1900,7 @@ impl PluginManagerSurface {
                 let bundles = rpc("pluginManager/listBundles", json!({}));
                 let plugins = rpc("pluginManager/listPlugins", json!({}));
                 cx.spawn(async move |this, cx| {
-                    let (bundles, plugins) = (bundles.await, plugins.await);
+                    let (bundles, plugins) = futures::join!(bundles, plugins);
                     let answer = match (bundles, plugins) {
                         (Ok(bundles), Ok(plugins)) => {
                             match (wire::bundles(bundles), wire::plugins(plugins)) {
@@ -2000,15 +2082,7 @@ impl PluginManagerSurface {
             }
             Effect::RememberRegistry(choice) => write_registry_choice(&choice),
             Effect::Analytics(event) => self.analytics(event),
-            Effect::InvalidateDetails => {
-                // Detail documents are read through the sibling controller when a
-                // document slot is mounted; the reducer still owns this hook.
-            }
-            Effect::DisposeDetails => {
-                // Detail documents are not mounted by this shell integration yet.
-                // Install editors are lifecycle-controlled by `install.open` in
-                // `ensure_inputs`, so this reducer hook must not clear them.
-            }
+            Effect::InvalidateDetails | Effect::DisposeDetails => self.clear_document(),
         }
     }
 
@@ -2234,13 +2308,15 @@ impl Render for PluginManagerSurface {
         super::pages::set_plugin_packages(self.manager.snapshot().packages.len());
         self.ensure_inputs(cx);
         self.ensure_settings_inputs(cx);
-        let slots = self.render_config_slots(window, cx);
+        let mut slots = self.render_config_slots(window, cx);
+        self.render_bundle_document(&mut slots, window, cx);
         let input = PageInput {
             snapshot: self.manager.snapshot(),
             navigation: &self.navigation,
             ledger: &self.ledger,
             tabs: &self.tabs,
             locale: self.locale,
+            animate_loading: !super::motion::reduced(),
             viewport_width: self.viewport_width,
             slots,
             row_filters: &self.row_filters,

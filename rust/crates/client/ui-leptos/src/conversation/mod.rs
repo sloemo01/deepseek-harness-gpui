@@ -156,9 +156,11 @@ fn localized_content(content: &TranscriptRowContent, catalog: &MessageCatalog) -
         TranscriptRowContent::TurnFinished => {
             PresentationCopy::TranscriptTurnFinished.resolve(catalog)
         }
-        TranscriptRowContent::CommandRunning { name } => PresentationCopy::TranscriptCommandRunning
-            .resolve_with(catalog, &[("name", name.as_str())]),
-        TranscriptRowContent::CommandFinished { text } => text
+        TranscriptRowContent::CommandRunning { name, .. } => {
+            PresentationCopy::TranscriptCommandRunning
+                .resolve_with(catalog, &[("name", name.as_str())])
+        }
+        TranscriptRowContent::CommandFinished { text, .. } => text
             .clone()
             .unwrap_or_else(|| PresentationCopy::TranscriptCommandFinished.resolve(catalog)),
         TranscriptRowContent::AgentError { message } => message

@@ -29,15 +29,46 @@ impl Hero {
         cx.intercept_keystrokes(
             move |event: &KeystrokeEvent, window: &mut Window, cx: &mut App| {
                 let keystroke = &event.keystroke;
-                if keystroke.modifiers.modified() {
-                    return;
-                }
-                let key = keystroke.key.clone();
                 let _ = owner.update(cx, |hero, cx| {
-                    if hero.overlay_open() {
+                    if keystroke.modifiers.modified() {
+                        if hero.dispatch_shortcut(keystroke, window, cx) {
+                            cx.stop_propagation();
+                        }
                         return;
                     }
-                    match key.as_str() {
+                    if keystroke.key == "escape"
+                        && hero.header_menu.is_some()
+                        && !hero.settings.open
+                        && !hero.shortcuts.view.read(cx).is_open()
+                    {
+                        if hero.header_menu == Some(super::header_menus::HeaderMenu::Panel) {
+                            hero.close_environment_overlay(cx);
+                        } else {
+                            hero.set_header_menu(None);
+                            cx.notify();
+                        }
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if keystroke.key == "escape" && let Some(pane) = hero.model_menu {
+                        hero.set_model_menu(
+                            (pane != super::chat::ModelMenuPane::Root)
+                                .then_some(super::chat::ModelMenuPane::Root),
+                            window,
+                            cx,
+                        );
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if hero.overlay_open() || hero.shortcuts.view.read(cx).is_open() {
+                        return;
+                    }
+                    match keystroke.key.as_str() {
+                        "escape" if hero.turn.composer_stat.is_some() => {
+                            hero.stop_press = None;
+                            hero.set_composer_stat(None, window, cx);
+                            cx.stop_propagation();
+                        }
                         "enter" if hero.approval_pending() && hero.turn.draft.trim().is_empty() => {
                             if hero.answer_first_approval(true, window, cx) {
                                 cx.stop_propagation();
@@ -62,10 +93,10 @@ impl Hero {
     }
 
     /// Whether a menu, popover or dialog owns Escape and Enter.
-    fn overlay_open(&self) -> bool {
+    pub(super) fn overlay_open(&self) -> bool {
         self.trigger.open()
             || self.settings.open
-            || self.model_menu
+            || self.model_menu.is_some()
             || self.header_menu.is_some()
             || self.sessions.menu.is_some()
             || self.sessions.workspace_menu.is_some()

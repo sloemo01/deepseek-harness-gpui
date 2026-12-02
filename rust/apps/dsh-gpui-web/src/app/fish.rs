@@ -179,7 +179,7 @@ impl Hero {
                 hero.fish_hover = *hovering;
                 cx.notify();
             }));
-        if !self.fish_hover {
+        if !self.fish_hover || super::motion::reduced() {
             return hitbox.child(FishLogo::new(size)).into_any_element();
         }
         hitbox

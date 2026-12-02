@@ -1,12 +1,18 @@
 use super::subagent_service::NativeSubagentService;
 use dsh_account_deepseek_auth::units::u004a::DeepSeekAuth;
+use dsh_api_gateway::units::u001::types::CancelToken;
+use dsh_api_remotes::units::u010b::events::{
+    AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
+};
 use dsh_cordis::js_bridge::NodeJsBridge;
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_core_system_prompt::units::u042a::render::SANDBOX_POLICY_CONTEXT_ORDER;
+use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
 use dsh_interaction_user_approval::units::u009c::{ApprovalAgent, ApprovalService};
 use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
 use dsh_prelude::tokio;
+use dsh_prelude::serde_json::{Value, json};
 use dsh_sandbox_sandbox_policy::units::u106c::service::{
     ComposedSandboxPolicy, SandboxPolicyService,
 };
@@ -568,5 +574,65 @@ pub fn install_tool_result_bridge(
 ) {
     tools.add_result_observer(Arc::new(ToolResultBridge {
         bridge: node_bridge.clone(),
+    }));
+}
+
+pub(super) struct ToolEventLifetime(pub(super) CancelToken);
+
+impl Drop for ToolEventLifetime {
+    fn drop(&mut self) {
+        self.0.cancel("tool is no longer waiting for the Client");
+    }
+}
+
+/// Route mirrored tools' question requests through the live Client waterfall.
+pub fn install_tool_event_bridge(
+    tools: &ToolRegistry,
+    agents: LiveAgentRegistry,
+    plane: Arc<dsh_cordis::EventPlane>,
+) {
+    const QUESTION_EVENT: &str = "user-questions/request";
+    let waterfall = plane
+        .shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>(
+            QUESTION_EVENT,
+        );
+    tools.install_mirrored_event_handler(Arc::new(move |agent, signal, event, request| {
+        let waterfall = waterfall.clone();
+        let agents = agents.clone();
+        Box::pin(async move {
+            if event != QUESTION_EVENT {
+                return Ok(Value::Null);
+            }
+            if agent.is_subagent()
+                || agent.is_disposed()
+                || !agents
+                    .get(&agent.id())
+                    .is_some_and(|live| Arc::ptr_eq(&live, &agent))
+            {
+                return Err("user questions require the exact live root agent".into());
+            }
+            let Value::Object(fields) = request else {
+                return Err("invalid user question request".into());
+            };
+            let lifetime = ToolEventLifetime(CancelToken::new());
+            let subject = AgentHandle::new(agent.id().to_string(), lifetime.0.clone());
+            let call = WaterfallCall {
+                carrier_agent: Some(subject.clone()),
+                request: ForwardedWaterfallRequest {
+                    fields,
+                    agent: Some(subject),
+                    signal: None,
+                },
+            };
+            let dispatch = waterfall.dispatch(call, |_| Box::pin(async { Ok(None) }));
+            tokio::select! {
+                _ = signal.wait() => Err("question was cancelled".into()),
+                result = dispatch => Ok(match result {
+                    Ok(Some(value)) => json!({ "value": value }),
+                    Ok(None) => Value::Null,
+                    Err(error) => json!({ "error": error.to_rejection() }),
+                }),
+            }
+        })
     }));
 }

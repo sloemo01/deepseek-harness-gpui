@@ -1,6 +1,6 @@
 //! Plugin detail document selection and read-only file-source vocabulary.
 
-use std::io;
+use std::io::{self, Read};
 use std::path::Path;
 
 use dsh_prelude::serde_json::Value as JsonValue;
@@ -198,8 +198,9 @@ fn read_limited(path: &Path, max_bytes: u64) -> Result<Option<Vec<u8>>, DetailFa
             message: format!("{} exceeds {max_bytes} bytes", path.display()),
         });
     }
-    std::fs::read(path)
-        .map(Some)
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|file| file.take(max_bytes.saturating_add(1)).read_to_end(&mut bytes))
         .map_err(|error| DetailFailure {
             reason: if error.kind() == io::ErrorKind::PermissionDenied {
                 DetailFailureReason::Denied
@@ -207,7 +208,24 @@ fn read_limited(path: &Path, max_bytes: u64) -> Result<Option<Vec<u8>>, DetailFa
                 DetailFailureReason::Network
             },
             message: format!("{}: {error}", path.display()),
-        })
+        })?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(DetailFailure {
+            reason: DetailFailureReason::TooLarge,
+            message: format!("{} exceeds {max_bytes} bytes", path.display()),
+        });
+    }
+    Ok(Some(bytes))
+}
+
+fn read_local(root: &Path, path: &str, max_bytes: u64) -> Result<Option<Vec<u8>>, DetailFailure> {
+    let Ok(file) = root.join(path).canonicalize() else {
+        return Ok(None);
+    };
+    if !file.starts_with(root) {
+        return Ok(None);
+    }
+    read_limited(&file, max_bytes)
 }
 
 /// Read a local package's detail document: first `meta.detail` along the language chain,
@@ -218,7 +236,9 @@ pub fn read_package_document_local(
     languages: &[String],
     max_bytes: u64,
 ) -> Result<Option<PackageDocument>, DetailFailure> {
-    let root = package_root.as_ref().join(dir);
+    let Ok(root) = package_root.as_ref().canonicalize() else {
+        return Ok(None);
+    };
     for language in languages {
         let mut names = vec![language.clone()];
         let parts: Vec<_> = language.split('-').collect();
@@ -227,8 +247,7 @@ pub fn read_package_document_local(
         }
         for name in names {
             let relative = join_path(dir, &format!("locale/{name}.json"));
-            let path = package_root.as_ref().join(&relative);
-            let Some(bytes) = read_limited(&path, max_bytes)? else {
+            let Some(bytes) = read_local(&root, &relative, max_bytes)? else {
                 continue;
             };
             let value: JsonValue = dsh_prelude::serde_json::from_slice(&bytes)
@@ -240,7 +259,7 @@ pub fn read_package_document_local(
             let validated = detail_path(detail, &format!("{relative}: meta.detail"))?;
             if let Some(detail) = validated {
                 let doc_rel = join_path(dir, &detail);
-                let Some(bytes) = read_limited(&package_root.as_ref().join(&doc_rel), max_bytes)?
+                let Some(bytes) = read_local(&root, &doc_rel, max_bytes)?
                 else {
                     return Err(DetailFailure::invalid(format!(
                         "{doc_rel}, named by meta.detail, does not exist"
@@ -257,7 +276,7 @@ pub fn read_package_document_local(
     }
     for name in README_NAMES {
         let relative = join_path(dir, name);
-        if let Some(bytes) = read_limited(&root.join(name), max_bytes)? {
+        if let Some(bytes) = read_local(&root, &relative, max_bytes)? {
             return Ok(Some(PackageDocument {
                 origin: DocumentOrigin::Readme,
                 path: relative,
@@ -366,6 +385,24 @@ pub fn detail_image_response(image: DetailImage, body: Vec<u8>) -> DetailImageRe
         body,
         media_type: image.media_type,
     }
+}
+
+pub fn read_package_image_local(
+    package_root: &Path,
+    document: &str,
+    destination: &str,
+    max_bytes: u64,
+) -> Result<Option<DetailImageResponse>, DetailFailure> {
+    let Some(document) = detail_path(Some(document), "document")? else {
+        return Ok(None);
+    };
+    let Some(image) = detail_image(&document, destination) else {
+        return Ok(None);
+    };
+    let Ok(root) = package_root.canonicalize() else {
+        return Ok(None);
+    };
+    Ok(read_local(&root, &image.path, max_bytes)?.map(|body| detail_image_response(image, body)))
 }
 
 #[cfg(test)]

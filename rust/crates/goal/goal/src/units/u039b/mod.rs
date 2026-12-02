@@ -5,6 +5,8 @@
 //! `runtime.ts`, `index.ts`).
 
 pub mod fold;
+pub mod runtime;
+pub mod rounds;
 pub mod service;
 pub mod types;
 

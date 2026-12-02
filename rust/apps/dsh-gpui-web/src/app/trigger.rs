@@ -66,6 +66,14 @@ struct WireCommand {
     input: Option<WireInput>,
 }
 
+async fn fetch_commands(session: &str) -> Result<Vec<WireCommand>, String> {
+    transport::unary("commands/list", json!({ "agentId": session })).await
+}
+
+fn slash_name(draft: &str) -> Option<&str> {
+    draft.trim_start().strip_prefix('/')?.split_whitespace().next()
+}
+
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 enum WireKind {
@@ -389,11 +397,7 @@ impl Hero {
         }
         self.trigger.catalog_loading = true;
         cx.spawn_in(window, async move |owner, cx| {
-            let commands = transport::unary::<Vec<WireCommand>>(
-                "commands/list",
-                json!({ "agentId": session }),
-            )
-            .await;
+            let commands = fetch_commands(&session).await;
             let skills =
                 transport::unary::<SkillCatalog>("skills/list", json!({ "sessionId": session }))
                     .await;
@@ -404,6 +408,7 @@ impl Hero {
                 }
                 match commands {
                     Ok(commands) => {
+                        hero.trigger.catalog_session = Some(session.clone());
                         hero.trigger.commands = commands
                             .into_iter()
                             .map(|command| HostDescriptor {
@@ -423,7 +428,6 @@ impl Hero {
                     Ok(catalog) => hero.trigger.skills = catalog.skills,
                     Err(error) => log::warn!("skills/list: {error}"),
                 }
-                hero.trigger.catalog_session = Some(session.clone());
                 if let Some(hit) = hero.trigger.state.hit.clone()
                     && hero.trigger.state.open
                     && hit.trigger == TriggerChar::Slash
@@ -730,7 +734,7 @@ impl Hero {
             "file" => return self.replace_draft(span, "@", window, cx),
             "model" => {
                 self.replace_draft(span, "", window, cx);
-                self.model_menu = true;
+                self.set_model_menu(Some(super::chat::ModelMenuPane::Root), window, cx);
                 return;
             }
             _ => {}
@@ -844,13 +848,33 @@ impl Hero {
                     .to_owned(),
             );
         }
-        let typed = draft.strip_prefix('/')?;
-        let name = typed.split_whitespace().next()?;
+        let name = slash_name(draft)?;
+        if self.trigger.catalog_session != self.turn.session {
+            return None;
+        }
         self.trigger
             .commands
             .iter()
             .any(|command| command.name == name)
             .then(|| draft.trim_end().to_owned())
+    }
+
+    pub(super) async fn resolve_uncached_command(
+        session: &str,
+        text: &str,
+    ) -> Result<Option<String>, String> {
+        let Some(name) = slash_name(text) else {
+            return Ok(None);
+        };
+        Ok(fetch_commands(session)
+            .await?
+            .into_iter()
+            .any(|command| command.name == name)
+            .then(|| text.trim().to_owned()))
+    }
+
+    pub(super) fn needs_command_catalog(&self, session: &str, text: &str) -> bool {
+        self.trigger.catalog_session.as_deref() != Some(session) && slash_name(text).is_some()
     }
 
     pub(super) fn execute_command(

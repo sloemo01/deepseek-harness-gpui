@@ -19,17 +19,17 @@ use dsh_boot_plugin_manager::units::u094b::manager::{
 use dsh_boot_plugin_manager::units::u094c::types::PluginInfo;
 use serde_json::{Value, json};
 
-use crate::plugin_inventory::DirectoryPickerInventoryKind;
+use crate::plugin_inventory::{DirectoryPickerInventoryKind, PROFILE_BUNDLES};
 
 const EMBEDDED_DATA: &str = include_str!("plugin_inventory_data.json");
-
-/// Bundles selected by the oracle `web` profile, in profile order.
-const PROFILE_BUNDLES: &[&str] = &[
-    "@deepseek-ai/dsh-base",
-    "@deepseek-ai/dsh-web-app",
-    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+const VOICE_DETAIL_FILES: &[(&str, &str)] = &[
+    ("locale/en.json", include_str!("../../../../packages/experimental/voice-input-bundle/locale/en.json")),
+    ("locale/zh.json", include_str!("../../../../packages/experimental/voice-input-bundle/locale/zh.json")),
+    ("docs/DETAIL.md", include_str!("../../../../packages/experimental/voice-input-bundle/docs/DETAIL.md")),
+    ("docs/DETAIL.zh.md", include_str!("../../../../packages/experimental/voice-input-bundle/docs/DETAIL.zh.md")),
+    ("docs/preview.svg", include_str!("../../../../packages/experimental/voice-input-bundle/docs/preview.svg")),
+    ("docs/preview.zh.svg", include_str!("../../../../packages/experimental/voice-input-bundle/docs/preview.zh.svg")),
 ];
-const MARKET_SELECTION_MIGRATION: &str = ".dsh-market-selection-v1";
 
 /// Oracle `pluginManager` Remote method parameter names in declaration order.
 /// Optional trailing parameters tolerate absence through the gateway's
@@ -146,8 +146,6 @@ pub struct PluginManagement {
 fn seed_profile_dir(profile_dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(profile_dir).map_err(|error| error.to_string())?;
     let manifest_path = profile_dir.join("package.json");
-    let migration_path = profile_dir.join(MARKET_SELECTION_MIGRATION);
-    let mut selection_initialized = false;
     if !manifest_path.is_file() {
         let bundles = PROFILE_BUNDLES
             .iter()
@@ -160,35 +158,6 @@ fn seed_profile_dir(profile_dir: &Path) -> Result<(), String> {
                 "{{\n  \"name\": \"dsh-profile-web\",\n  \"private\": true,\n  \"dependencies\": {{}},\n  \"dsh\": {{\n    \"profile\": {{\n      \"bundles\": [{bundles}]\n    }}\n  }}\n}}\n"
             ),
         )?;
-        selection_initialized = true;
-    } else if let Ok(mut manifest) = serde_json::from_str::<Value>(
-        &std::fs::read_to_string(&manifest_path).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())
-    {
-        let legacy_default = vec![
-            json!("@deepseek-ai/dsh-base"),
-            json!("@deepseek-ai/dsh-web-app"),
-        ];
-        if !migration_path.is_file()
-            && manifest
-                .pointer("/dsh/profile/bundles")
-                .and_then(Value::as_array)
-                .is_some_and(|bundles| bundles == &legacy_default)
-        {
-            manifest["dsh"]["profile"]["bundles"] = json!(PROFILE_BUNDLES);
-            write_text_if_changed(
-                &manifest_path,
-                &format!(
-                    "{}\n",
-                    serde_json::to_string_pretty(&manifest).map_err(|error| error.to_string())?
-                ),
-            )?;
-        }
-        selection_initialized = true;
-    }
-    if selection_initialized && !migration_path.is_file() {
-        write_text_if_changed(&migration_path, "market-selection-v1\n")?;
     }
     let patch_path = profile_dir.join("cordis.patch.yml");
     if !patch_path.is_file() {
@@ -254,6 +223,11 @@ fn seed_bundle_package(installation: &Path, bundle: &str) -> Result<(), String> 
     for (file, content) in patches {
         let relative = file.strip_prefix("./").unwrap_or(&file);
         write_text_if_changed(&package_dir.join(relative), &content)?;
+    }
+    if bundle == crate::speech::VOICE_INPUT_BUNDLE {
+        for (path, content) in VOICE_DETAIL_FILES {
+            write_text_if_changed(&package_dir.join(path), content)?;
+        }
     }
     Ok(())
 }
@@ -497,6 +471,10 @@ mod tests {
         )
         .expect("web preset patch");
         assert!(web_patch.contains("agent-preset"));
+        let voice = root.join("installation/node_modules").join(crate::speech::VOICE_INPUT_BUNDLE);
+        for (path, content) in VOICE_DETAIL_FILES {
+            assert_eq!(std::fs::read_to_string(voice.join(path)).unwrap(), *content);
+        }
         seed_profile(&profile, &anchor).expect("second seed");
         assert!(
             std::fs::read_to_string(profile.join("cordis.patch.yml"))
@@ -512,7 +490,7 @@ mod tests {
     }
 
     #[test]
-    fn seeding_migrates_the_installation_owned_pre_market_web_tuple() {
+    fn seeding_preserves_existing_market_selections() {
         let root = test_root();
         let profile = root.join("profile");
         std::fs::create_dir_all(&profile).expect("profile");
@@ -538,11 +516,7 @@ mod tests {
         assert_eq!(
             manifest.pointer("/dsh/profile/bundles"),
             Some(&json!(PROFILE_BUNDLES)),
-            "the installation-owned two-bundle tuple gains the oracle market bundle"
-        );
-        assert!(
-            profile.join(MARKET_SELECTION_MIGRATION).is_file(),
-            "the one-time migration is recorded before any later user deselection"
+            "an existing profile without the market bundle is not opted in"
         );
 
         std::fs::write(
@@ -553,24 +527,26 @@ mod tests {
   "dependencies": {},
   "dsh": {"profile": {"bundles": [
     "@deepseek-ai/dsh-base",
-    "@deepseek-ai/dsh-web-app"
+    "@deepseek-ai/dsh-web-app",
+    "@deepseek-ai/dsh-experimental-plugin-market-bundle"
   ]}}
 }
 "#,
         )
-        .expect("deselected manifest");
+        .expect("opted-in manifest");
         seed_profile(&profile, &root.join("installation").join("package.json")).expect("reseed");
-        let deselected: Value = serde_json::from_str(
+        let opted_in: Value = serde_json::from_str(
             &std::fs::read_to_string(profile.join("package.json")).expect("manifest"),
         )
         .expect("deselected json");
         assert_eq!(
-            deselected.pointer("/dsh/profile/bundles"),
+            opted_in.pointer("/dsh/profile/bundles"),
             Some(&json!([
                 "@deepseek-ai/dsh-base",
-                "@deepseek-ai/dsh-web-app"
+                "@deepseek-ai/dsh-web-app",
+                "@deepseek-ai/dsh-experimental-plugin-market-bundle"
             ])),
-            "a later user deselection is not reverted by the legacy-state migration"
+            "an existing profile that selects the market bundle is not opted out"
         );
         std::fs::remove_dir_all(&root).ok();
     }
@@ -593,7 +569,7 @@ mod tests {
             actual, expected,
             "manager rows must be byte-identical to the read surface rows"
         );
-        assert_eq!(actual.as_array().expect("rows").len(), 220);
+        assert_eq!(actual.as_array().expect("rows").len(), 218);
         assert!(
             actual
                 .as_array()
@@ -705,8 +681,21 @@ mod tests {
         let bundle = "@deepseek-ai/dsh-experimental-plugin-market-bundle";
         let before = crate::plugin_inventory::inventory_snapshot(&root.join("profile"), picker)
             .expect("before inventory");
-        assert_eq!(before["entries"].as_array().expect("entries").len(), 220);
+        assert_eq!(before["entries"].as_array().expect("entries").len(), 218);
 
+        let enabled = management
+            .invoke(
+                picker,
+                "setBundleEnabled",
+                json!({"name": bundle, "enabled": true}),
+            )
+            .await
+            .expect("opt in to market bundle");
+        assert_eq!(enabled["changed"], json!(true));
+        assert_eq!(enabled["application"], json!("restart-required"));
+        assert_eq!(enabled["enabled"], json!(true));
+
+        let management = compose_plugin_management(&root).expect("restart with market enabled");
         let disabled = management
             .invoke(
                 picker,

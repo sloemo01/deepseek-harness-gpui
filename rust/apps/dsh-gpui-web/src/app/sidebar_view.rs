@@ -281,7 +281,11 @@ impl Hero {
     }
 
     pub(super) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.sessions.search.is_some() {
+        if !self.sessions.open {
+            self.toggle_sidebar(window, cx);
+        }
+        if let Some(search) = &self.sessions.search {
+            window.focus(&search.input.read(cx).focus_handle(cx));
             return;
         }
         let input = cx.new(|cx| ComposerInput::new(Draft::new(""), "", cx));
@@ -409,6 +413,7 @@ impl Hero {
 
     /// Search matches as two-line rows: title and workspace.
     pub(super) fn search_results(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        crate::diagnostics::search_hit_bounds(None);
         let search = self.sessions.search.as_ref()?;
         if search.query.is_empty() {
             return None;
@@ -439,7 +444,7 @@ impl Hero {
                     .into_any_element(),
             );
         }
-        for hit in &search.hits {
+        for (index, hit) in search.hits.iter().enumerate() {
             let id = hit.session_id.clone();
             let title = self.sessions.title_of(&id).unwrap_or_else(|| id.clone());
             let workspace: Option<SharedString> = self.sessions.cwd_of(&id).map(|cwd| {
@@ -474,6 +479,15 @@ impl Hero {
                     .on_click(cx.listener(move |hero, _, window, cx| {
                         hero.open_session(Some(open.as_ref()), window, cx)
                     }))
+                    .when(index == 0, |row| {
+                        row.relative().child(
+                            gpui::canvas(|_, _, _| (), move |bounds, (), _, _| {
+                                crate::diagnostics::search_hit_bounds(Some((id.to_string(), bounds)));
+                            })
+                            .absolute()
+                            .inset_0(),
+                        )
+                    })
                     .child(
                         div()
                             .relative()

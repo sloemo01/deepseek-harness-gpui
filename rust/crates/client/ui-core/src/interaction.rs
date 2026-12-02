@@ -575,9 +575,23 @@ fn block_plain_text(block: &MarkdownBlock) -> String {
     }
 }
 
-/// Plain text extraction used for plan-review summary. `first-line` is the
-/// first non-empty line of the plain markdown projection; `first-paragraph` is
-/// its first non-empty block.
+fn first_markdown_paragraph(block: &MarkdownBlock) -> Option<String> {
+    match block {
+        MarkdownBlock::Paragraph(children) => {
+            let text = MarkdownInline::plain_text(children);
+            let compact = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            (!compact.is_empty()).then_some(compact)
+        }
+        MarkdownBlock::BlockQuote(children)
+        | MarkdownBlock::FootnoteDefinition { children, .. } => {
+            children.iter().find_map(first_markdown_paragraph)
+        }
+        MarkdownBlock::List { items, .. } => items.iter().flatten().find_map(first_markdown_paragraph),
+        _ => None,
+    }
+}
+
+/// Plain text extraction used for plan-review summary.
 pub fn markdown_plain_text(markdown: &str, mode: &str) -> String {
     let blocks = parse_markdown(markdown);
     let plain = blocks
@@ -585,23 +599,20 @@ pub fn markdown_plain_text(markdown: &str, mode: &str) -> String {
         .map(block_plain_text)
         .collect::<Vec<_>>()
         .join("\n");
-    match mode {
-        "first-line" => plain
+    let first_line = || {
+        plain
             .lines()
             .find(|line| !line.trim().is_empty())
             .unwrap_or_default()
             .trim()
-            .to_owned(),
+            .to_owned()
+    };
+    match mode {
+        "first-line" => first_line(),
         "first-paragraph" => blocks
             .iter()
-            .map(block_plain_text)
-            .find(|text| !text.trim().is_empty())
-            .unwrap_or_default()
-            .lines()
-            .collect::<Vec<_>>()
-            .join(" ")
-            .trim()
-            .to_owned(),
+            .find_map(first_markdown_paragraph)
+            .unwrap_or_else(first_line),
         _ => plain,
     }
 }
@@ -1360,6 +1371,23 @@ mod tests {
         let mut multi = question(json!({"kind":"plan-review","approve":"Approve"}));
         multi.multi_select = true;
         assert!(plan_review_of(&[multi]).is_none());
+    }
+
+    #[test]
+    fn plan_review_summary_uses_first_paragraph_after_heading() {
+        let plan = "# Improve the workspace\n\nRead the **documentation**\nand add a test.\n\nDo not show this.";
+        assert_eq!(
+            markdown_plain_text(plan, "first-line"),
+            "Improve the workspace"
+        );
+        assert_eq!(
+            markdown_plain_text(plan, "first-paragraph"),
+            "Read the documentation and add a test."
+        );
+        assert_eq!(
+            markdown_plain_text("# Heading only", "first-paragraph"),
+            "Heading only"
+        );
     }
 
     #[test]

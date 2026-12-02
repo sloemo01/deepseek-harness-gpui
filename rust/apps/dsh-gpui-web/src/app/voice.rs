@@ -115,13 +115,19 @@ impl Hero {
         readiness.carrier_failed("speech is not served");
         let mut runtime = runtime;
         let presentation = runtime.presentation(readiness.state(), false, true, 0.0, LOCALE);
-        let view = cx.new(|cx| VoiceInputView::new(presentation, cx));
+        let view = cx.new(|cx| {
+            VoiceInputView::new(presentation, cx)
+                .with_setup_details_bounds(crate::diagnostics::set_voice_setup_details_bounds)
+        });
         cx.subscribe_in(&view, window, |this, _, event, window, cx| {
             this.voice_event(*event, window, cx);
         })
         .detach();
         let dialog_presentation = runtime.presentation(readiness.state(), false, true, 0.0, LOCALE);
-        let dialog = cx.new(|cx| VoiceInputView::new_dialog_only(dialog_presentation, cx));
+        let dialog = cx.new(|cx| {
+            VoiceInputView::new_dialog_only(dialog_presentation, cx)
+                .with_setup_details_bounds(crate::diagnostics::set_voice_setup_details_bounds)
+        });
         cx.subscribe_in(&dialog, window, |this, _, event, window, cx| {
             this.voice_event(*event, window, cx);
         })
@@ -324,7 +330,7 @@ impl Hero {
             VoiceInputEvent::DismissSetup => self.voice.runtime.controller_mut().dismiss_setup(),
             VoiceInputEvent::OpenSetupDetails => {
                 self.voice.runtime.controller_mut().dismiss_setup();
-                self.open_panel(super::pages::Panel::Plugins, window, cx);
+                self.open_voice_setup_details(window, cx);
             }
         }
         self.voice_refresh(window, cx);

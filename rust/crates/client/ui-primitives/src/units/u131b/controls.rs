@@ -369,7 +369,15 @@ fn static_spinner(edge: f32, reduced: bool, color: Hsla, progress: f32) -> impl 
 
 /// The ongoing spinner in an explicit colour, for surfaces that tint it like
 /// the surrounding text (the connection pill's warning tone).
-pub fn ongoing_spinner(edge: f32, color: Hsla, id: impl Into<ElementId>) -> AnyElement {
+pub fn ongoing_spinner(
+    edge: f32,
+    color: Hsla,
+    reduced_motion: bool,
+    id: impl Into<ElementId>,
+) -> AnyElement {
+    if reduced_motion {
+        return static_spinner(edge, true, color, 0.0).into_any_element();
+    }
     let progress = Rc::new(Cell::new(0.0_f32));
     let paint_progress = progress.clone();
     canvas(

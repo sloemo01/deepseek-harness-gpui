@@ -952,6 +952,7 @@ impl Element for InteractiveText {
                         &active_tooltip,
                         self.tooltip_id,
                         build_tooltip,
+                        None,
                         check_is_hovered,
                         check_is_hovered_during_prepaint,
                         window,

@@ -19,12 +19,46 @@ thread_local! {
     static DRAFT_BYTES: Cell<usize> = const { Cell::new(0) };
     static ASSISTANT_BYTES: Cell<usize> = const { Cell::new(0) };
     static COMPLETED_TURNS: Cell<u32> = const { Cell::new(0) };
+    static TURN_USAGE_TOKENS: Cell<u64> = const { Cell::new(0) };
+    static RUNNING_STATUS_LABEL: RefCell<String> = const { RefCell::new(String::new()) };
+    static VOICE_CONTROL_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static VOICE_SETUP_DETAILS_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static VOICE_SETTINGS_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 3]> = const { Cell::new([None; 3]) };
+    static VOICE_SETTINGS_VALUES: RefCell<[String; 3]> = const { RefCell::new([String::new(), String::new(), String::new()]) };
+    static PLUGINS_LAUNCHER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static VOICE_SWITCH_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static SESSION_SEARCH_HIT: RefCell<Option<(String, gpui::Bounds<gpui::Pixels>)>> = const { RefCell::new(None) };
     static TRANSCRIPT_SCROLL: RefCell<Option<gpui::ListState>> = const { RefCell::new(None) };
     static SETTINGS_EDITABLE: Cell<bool> = const { Cell::new(false) };
     static SETTINGS_OPEN: Cell<bool> = const { Cell::new(false) };
     static THEME_PREFERENCE: Cell<dsh_ui_prelude::ThemePreference> = const { Cell::new(dsh_ui_prelude::ThemePreference::System) };
     static FILE_ROWS: Cell<usize> = const { Cell::new(0) };
+    static FILE_GUIDE_CENTER: Cell<Option<[f32; 2]>> = const { Cell::new(None) };
+    static FILE_ROW_CENTERS: RefCell<std::collections::BTreeMap<String, [f32; 2]>> = const { RefCell::new(std::collections::BTreeMap::new()) };
     static PREVIEW_BYTES: Cell<usize> = const { Cell::new(0) };
+    static PRESENTED_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static CHANGES_CARD_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static BRANCH_BUTTON_BOUNDS: Cell<Option<(i64, gpui::Bounds<gpui::Pixels>)>> = const { Cell::new(None) };
+    static FLOAT_MENU_ROW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static DOCK_DIVIDER_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static DOCK_TAB_CENTERS: RefCell<[Vec<Option<[f32; 2]>>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) };
+    static DOCK_TAB_WIDTHS: RefCell<[Vec<Option<f32>>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) };
+    static PAIRING_DENY_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static PLAN_REVIEW_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
+    static COMPOSER_STAT_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
+    static DOCK_SLIDE: Cell<(f32, bool)> = const { Cell::new((0.0, false)) };
+    static SESSION_PANEL_FRAME: Cell<[f32; 2]> = const { Cell::new([0.0; 2]) };
+    static SESSION_PANEL_TOGGLE_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static HEADER_MENU_TRIGGER_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
+    static HEADER_MENU_FRAME: Cell<(&'static str, f32)> = const { Cell::new(("closed", 0.0)) };
+    static FOOTER_COPY_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static CHANGES_PREVIEW_BOUNDS: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static GOAL_TOGGLE: RefCell<Option<(String, bool, gpui::Bounds<gpui::Pixels>, u64)>> = const { RefCell::new(None) };
+    static COMMAND_DISCLOSURE: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static INJECTED_CONTEXT: Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { Cell::new(None) };
+    static ENVIRONMENT_OVERLAY_OPACITY: Cell<f32> = const { Cell::new(0.0) };
+    static SIDEBAR_SLIDE: Cell<(f32, bool, f32)> = const { Cell::new((0.0, true, 1.0)) };
+    static WORKSPACE_LIST_FRAME: Cell<(&'static str, f32)> = const { Cell::new(("", 1.0)) };
     static SESSION_ROWS: Cell<usize> = const { Cell::new(0) };
     static PENDING_APPROVALS: Cell<usize> = const { Cell::new(0) };
     static TRIGGER_ROWS: Cell<usize> = const { Cell::new(0) };
@@ -35,6 +69,33 @@ thread_local! {
 
 pub(crate) fn mark_backend_ready() {
     BACKEND_READY.set(true);
+}
+
+pub(crate) fn set_voice_control_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    VOICE_CONTROL_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn set_voice_setup_details_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    VOICE_SETUP_DETAILS_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn voice_settings_bounds(index: usize, bounds: gpui::Bounds<gpui::Pixels>, value: &str) {
+    let mut fields = VOICE_SETTINGS_BOUNDS.get();
+    fields[index] = Some(bounds);
+    VOICE_SETTINGS_BOUNDS.set(fields);
+    VOICE_SETTINGS_VALUES.with_borrow_mut(|values| values[index].replace_range(.., value));
+}
+
+pub(crate) fn plugins_launcher_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    PLUGINS_LAUNCHER_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn voice_switch_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    VOICE_SWITCH_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn search_hit_bounds(hit: Option<(String, gpui::Bounds<gpui::Pixels>)>) {
+    SESSION_SEARCH_HIT.replace(hit);
 }
 
 pub(crate) fn mark_presets_loaded() {
@@ -67,12 +128,26 @@ pub(crate) fn mark_turn_completed() {
     COMPLETED_TURNS.set(COMPLETED_TURNS.get().saturating_add(1));
 }
 
+pub(crate) fn set_running_status_label(label: &str) {
+    RUNNING_STATUS_LABEL.with_borrow_mut(|stored| {
+        stored.clear();
+        stored.push_str(label);
+    });
+}
+
+pub(crate) fn set_turn_usage_tokens(tokens: u64) {
+    TURN_USAGE_TOKENS.set(tokens);
+}
+
 pub(crate) fn set_settings_editable(editable: bool) {
     SETTINGS_EDITABLE.set(editable);
 }
 
 pub(crate) fn set_settings_open(open: bool) {
     SETTINGS_OPEN.set(open);
+    if !open {
+        clear_pairing_deny_bounds();
+    }
 }
 
 pub(crate) fn set_theme_preference(preference: dsh_ui_prelude::ThemePreference) {
@@ -84,6 +159,21 @@ pub(crate) fn set_panel_data(rows: usize, preview_bytes: usize) {
     PREVIEW_BYTES.set(preview_bytes);
 }
 
+pub(crate) fn clear_file_targets() {
+    FILE_GUIDE_CENTER.set(None);
+    FILE_ROW_CENTERS.with_borrow_mut(|rows| rows.clear());
+}
+
+pub(crate) fn set_file_target(path: Option<&str>, bounds: gpui::Bounds<gpui::Pixels>) {
+    let point = bounds.center();
+    let center = [f32::from(point.x), f32::from(point.y)];
+    if let Some(path) = path {
+        FILE_ROW_CENTERS.with_borrow_mut(|rows| rows.insert(path.to_owned(), center));
+    } else {
+        FILE_GUIDE_CENTER.set(Some(center));
+    }
+}
+
 pub(crate) fn set_session_rows(rows: usize) {
     SESSION_ROWS.set(rows);
 }
@@ -93,6 +183,16 @@ pub(crate) fn set_card_count(name: &'static str, count: usize) {
     CARDS.with_borrow_mut(|cards| {
         cards.insert(name, count);
     });
+}
+
+pub(crate) fn clear_composer_stat_bounds() {
+    COMPOSER_STAT_BOUNDS.set([None; 2]);
+}
+
+pub(crate) fn composer_stat_bounds(index: usize, rect: gpui::Bounds<gpui::Pixels>) {
+    let mut bounds = COMPOSER_STAT_BOUNDS.get();
+    bounds[index] = Some(rect);
+    COMPOSER_STAT_BOUNDS.set(bounds);
 }
 
 pub(crate) fn set_pending_approvals(count: usize) {
@@ -140,16 +240,153 @@ pub(crate) fn init_logging() {
     }
 }
 
+pub(crate) fn presented_card_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    PRESENTED_CARD_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn float_menu_row_bounds(bounds: Option<gpui::Bounds<gpui::Pixels>>) {
+    FLOAT_MENU_ROW_BOUNDS.set(bounds);
+}
+
+pub(crate) fn dock_divider_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    DOCK_DIVIDER_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn clear_dock_tab_bounds() {
+    DOCK_TAB_CENTERS.with_borrow_mut(|panes| panes.iter_mut().for_each(Vec::clear));
+    DOCK_TAB_WIDTHS.with_borrow_mut(|panes| panes.iter_mut().for_each(Vec::clear));
+}
+
+pub(crate) fn changes_card_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    CHANGES_CARD_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn branch_button_bounds(seq: i64, bounds: gpui::Bounds<gpui::Pixels>) {
+    BRANCH_BUTTON_BOUNDS.set(Some((seq, bounds)));
+}
+
+pub(crate) fn dock_tab_bounds(pane: usize, tab: usize, bounds: gpui::Bounds<gpui::Pixels>) {
+    DOCK_TAB_WIDTHS.with_borrow_mut(|panes| {
+        let tabs = &mut panes[pane];
+        if tabs.len() <= tab {
+            tabs.resize(tab + 1, None);
+        }
+        tabs[tab] = Some(f32::from(bounds.size.width));
+    });
+    let point = bounds.center();
+    DOCK_TAB_CENTERS.with_borrow_mut(|panes| {
+        let tabs = &mut panes[pane];
+        if tabs.len() <= tab {
+            tabs.resize(tab + 1, None);
+        }
+        tabs[tab] = Some([f32::from(point.x), f32::from(point.y)]);
+    });
+}
+
+pub(crate) fn pairing_deny_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    PAIRING_DENY_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn clear_pairing_deny_bounds() {
+    PAIRING_DENY_BOUNDS.set(None);
+}
+
+pub(crate) fn clear_plan_review_bounds() {
+    PLAN_REVIEW_BOUNDS.set([None; 2]);
+}
+
+pub(crate) fn plan_review_bounds(approve: bool, bounds: gpui::Bounds<gpui::Pixels>) {
+    let mut actions = PLAN_REVIEW_BOUNDS.get();
+    actions[usize::from(approve)] = Some(bounds);
+    PLAN_REVIEW_BOUNDS.set(actions);
+}
+
+pub(crate) fn set_dock_slide(width: f32, sliding: bool) {
+    DOCK_SLIDE.set((width, sliding));
+}
+
+pub(crate) fn set_session_panel_frame(inset: f32, opacity: f32) {
+    SESSION_PANEL_FRAME.set([inset, opacity]);
+}
+
+pub(crate) fn set_session_panel_toggle_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    SESSION_PANEL_TOGGLE_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn set_header_menu_trigger_bounds(index: usize, bounds: gpui::Bounds<gpui::Pixels>) {
+    let mut triggers = HEADER_MENU_TRIGGER_BOUNDS.get();
+    triggers[index] = Some(bounds);
+    HEADER_MENU_TRIGGER_BOUNDS.set(triggers);
+}
+
+pub(crate) fn header_menu_trigger_contains(point: &gpui::Point<gpui::Pixels>) -> bool {
+    HEADER_MENU_TRIGGER_BOUNDS
+        .get()
+        .into_iter()
+        .flatten()
+        .any(|bounds| bounds.contains(point))
+}
+
+pub(crate) fn set_header_menu_frame(phase: &'static str, opacity: f32) {
+    HEADER_MENU_FRAME.set((phase, opacity));
+}
+
+pub(crate) fn set_footer_copy_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    FOOTER_COPY_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn set_changes_preview_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    CHANGES_PREVIEW_BOUNDS.set(Some(bounds));
+}
+
+pub(crate) fn set_goal_toggle(toggle: Option<(String, bool, gpui::Bounds<gpui::Pixels>, u64)>) {
+    GOAL_TOGGLE.replace(toggle);
+}
+
+pub(crate) fn set_command_disclosure_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    COMMAND_DISCLOSURE.set(Some(bounds));
+}
+
+pub(crate) fn set_injected_context_bounds(bounds: gpui::Bounds<gpui::Pixels>) {
+    INJECTED_CONTEXT.set(Some(bounds));
+}
+
+pub(crate) fn session_panel_toggle_contains(point: &gpui::Point<gpui::Pixels>) -> bool {
+    SESSION_PANEL_TOGGLE_BOUNDS
+        .get()
+        .is_some_and(|bounds| bounds.contains(point))
+}
+
+pub(crate) fn set_environment_overlay_opacity(opacity: f32) {
+    ENVIRONMENT_OVERLAY_OPACITY.set(opacity);
+}
+
+pub(crate) fn set_sidebar_slide(width: f32, wide: bool, opacity: f32) {
+    SIDEBAR_SLIDE.set((width, wide, opacity));
+}
+
+pub(crate) fn set_workspace_list_frame(id: &'static str, opacity: f32) {
+    WORKSPACE_LIST_FRAME.set((id, opacity));
+}
+
 /// JSON report of linear memory and renderer counters, in bytes.
 pub(crate) fn report() -> String {
     let stats = gpui::web::last_renderer_stats();
+    let (dock_width, dock_sliding) = DOCK_SLIDE.get();
+    let (sidebar_width, sidebar_wide, sidebar_opacity) = SIDEBAR_SLIDE.get();
     let mut json = String::with_capacity(512);
+    let center = |bounds: Option<gpui::Bounds<gpui::Pixels>>| {
+        bounds.map(|bounds| {
+            let point = bounds.center();
+            [f32::from(point.x), f32::from(point.y)]
+        })
+    };
     write!(
         json,
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"cards\":{{{}}}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{},\"draftBytes\":{},\"assistantBytes\":{},\"completedTurns\":{},\"turnUsageTokens\":{},\"sessionRows\":{},\"pendingApprovals\":{},\"triggerRows\":{},\"trajectoryRecords\":{},\"fileRows\":{},\"previewBytes\":{},\"settingsOpen\":{},\"settingsEditable\":{},\"themePreference\":\"{}\",\"transcriptScrollY\":{},\"presentedCardCenter\":{},\"floatMenuRowCenter\":{},\"pairingDenyCenter\":{},\"dockDividerCenter\":{},\"dockVisibleWidth\":{dock_width},\"dockSliding\":{dock_sliding},\"sidebarWidth\":{sidebar_width},\"sidebarWide\":{sidebar_wide},\"sidebarOpacity\":{sidebar_opacity},\"cards\":{{{}}}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -168,6 +405,7 @@ pub(crate) fn report() -> String {
         DRAFT_BYTES.get(),
         ASSISTANT_BYTES.get(),
         COMPLETED_TURNS.get(),
+        TURN_USAGE_TOKENS.get(),
         SESSION_ROWS.get(),
         PENDING_APPROVALS.get(),
         TRIGGER_ROWS.get(),
@@ -180,6 +418,10 @@ pub(crate) fn report() -> String {
         TRANSCRIPT_SCROLL.with_borrow(|scroll| {
             scroll.as_ref().map_or(0, |scroll| f32::from(scroll.scroll_px_offset_for_scrollbar().y) as i32)
         }),
+        serde_json::json!(center(PRESENTED_CARD_BOUNDS.get())),
+        serde_json::json!(center(FLOAT_MENU_ROW_BOUNDS.get())),
+        serde_json::json!(center(PAIRING_DENY_BOUNDS.get())),
+        serde_json::json!(center(DOCK_DIVIDER_BOUNDS.get()).filter(|_| CARDS.with_borrow(|cards| cards.get("dockPanes") == Some(&2)))),
         CARDS.with_borrow(|cards| {
             cards
                 .iter()
@@ -187,6 +429,55 @@ pub(crate) fn report() -> String {
                 .collect::<Vec<_>>()
                 .join(",")
         }),
+    )
+    .expect("writing to a String cannot fail");
+    json.pop();
+    write!(
+        json,
+        ",\"changesCardCenter\":{},\"branchButton\":{},\"headerMenuTriggers\":{},\"headerMenuFrame\":{},\"footerCopyCenter\":{},\"changesPreviewCenter\":{},\"changesPreviewHeight\":{},\"workspaceListFrame\":{}",
+        serde_json::json!(center(CHANGES_CARD_BOUNDS.get())),
+        serde_json::json!(
+            BRANCH_BUTTON_BOUNDS
+                .get()
+                .map(|(seq, bounds)| (seq, center(Some(bounds))))
+        ),
+        serde_json::json!(HEADER_MENU_TRIGGER_BOUNDS.get().map(center)),
+        serde_json::json!(HEADER_MENU_FRAME.get()),
+        serde_json::json!(center(FOOTER_COPY_BOUNDS.get())),
+        serde_json::json!(center(CHANGES_PREVIEW_BOUNDS.get())),
+        serde_json::json!(CHANGES_PREVIEW_BOUNDS.get().map(|bounds| f32::from(bounds.size.height))),
+        serde_json::json!(WORKSPACE_LIST_FRAME.get()),
+    )
+    .expect("writing to a String cannot fail");
+    write!(
+        json,
+        ",\"injectedContextCenter\":{},\"commandDisclosureCenter\":{},\"planReviewCenters\":{},\"composerStatCenters\":{},\"dockTabCenters\":{},\"dockTabWidths\":{},\"sessionPanelFrame\":{},\"sessionPanelToggleCenter\":{},\"environmentOverlayOpacity\":{},\"runningStatusLabel\":{},\"voiceControlCenter\":{},\"voiceSetupDetailsCenter\":{},\"voiceSettingsCenters\":{},\"voiceSettingsValues\":{},\"pluginsLauncherCenter\":{},\"voiceSwitchCenter\":{},\"firstSearchHit\":{},\"goalToggle\":{}}}",
+        serde_json::json!(center(INJECTED_CONTEXT.get())),
+        serde_json::json!(center(COMMAND_DISCLOSURE.get())),
+        serde_json::json!(PLAN_REVIEW_BOUNDS.get().map(center)),
+        serde_json::json!(COMPOSER_STAT_BOUNDS.get().map(center)),
+        DOCK_TAB_CENTERS.with_borrow(|panes| serde_json::json!(panes)),
+        DOCK_TAB_WIDTHS.with_borrow(|panes| serde_json::json!(panes)),
+        serde_json::json!(SESSION_PANEL_FRAME.get()),
+        serde_json::json!(center(SESSION_PANEL_TOGGLE_BOUNDS.get())),
+        serde_json::json!(ENVIRONMENT_OVERLAY_OPACITY.get()),
+        RUNNING_STATUS_LABEL.with_borrow(|label| serde_json::json!(label)),
+        serde_json::json!(center(VOICE_CONTROL_BOUNDS.get())),
+        serde_json::json!(center(VOICE_SETUP_DETAILS_BOUNDS.get())),
+        serde_json::json!(VOICE_SETTINGS_BOUNDS.get().map(center)),
+        VOICE_SETTINGS_VALUES.with_borrow(|values| serde_json::json!(values)),
+        serde_json::json!(center(PLUGINS_LAUNCHER_BOUNDS.get())),
+        serde_json::json!(center(VOICE_SWITCH_BOUNDS.get())),
+        SESSION_SEARCH_HIT.with_borrow(|hit| serde_json::json!(hit.as_ref().map(|(id, bounds)| (id, center(Some(*bounds)))))),
+        GOAL_TOGGLE.with_borrow(|toggle| serde_json::json!(toggle.as_ref().map(|(label, resume, bounds, revision)| (label, resume, center(Some(*bounds)), revision)))),
+    )
+    .expect("writing to a String cannot fail");
+    json.pop();
+    write!(
+        json,
+        ",\"fileGuideCenter\":{},\"fileRowCenters\":{}}}",
+        serde_json::json!(FILE_GUIDE_CENTER.get()),
+        FILE_ROW_CENTERS.with_borrow(|rows| serde_json::json!(rows)),
     )
     .expect("writing to a String cannot fail");
     json

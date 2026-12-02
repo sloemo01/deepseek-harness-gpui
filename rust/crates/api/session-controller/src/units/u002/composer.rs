@@ -46,6 +46,8 @@ use dsh_llm_llm::chat_completions::{
     ProviderError, ProviderErrorKind, RetryPolicy,
 };
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+use dsh_plan_plan_mode::units::u032b::{EXIT_PLAN_MODE, runtime::{PlanModeService, SERVICE as PLAN_MODE_SERVICE}};
+use dsh_goal_goal::units::u039b::rounds::{self, GoalRounds, driver as goal_driver};
 use dsh_prelude::async_trait;
 use dsh_prelude::futures::channel::mpsc;
 use dsh_prelude::futures::{SinkExt, StreamExt, stream};
@@ -2284,6 +2286,57 @@ pub struct CanonicalToolResolver {
     registry: Arc<ToolRegistry>,
     bridge: Option<Arc<dyn JsBridge>>,
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+    plan_mode: Option<Arc<PlanModeService>>,
+}
+
+struct GoalPreStep {
+    agent: Arc<Agent>,
+    rounds: Arc<GoalRounds>,
+}
+
+#[async_trait]
+impl PreStepListener for GoalPreStep {
+    async fn call(&self, input: PreStepHookInput, next: PreStepNext) -> Result<PreStepDecision, Failure> {
+        fn to_goal_messages(messages: &[LoopMessage]) -> Vec<goal_driver::UserMessage> {
+            messages.iter().filter(|message| message.role == MessageRole::User)
+                .filter_map(|message| dsh_prelude::serde_json::from_value(canonical_loop_message(message)).ok())
+                .collect()
+        }
+
+        if !input.messages.iter().any(|message| message.source.as_ref().is_some_and(|source| source["kind"] == "goal")) {
+            return next.run().await;
+        }
+        let signal = goal_driver::PreStepSignal::default();
+        let mut downstream = None;
+        let result = self.rounds.driver().pre_step(
+            rounds::handle(self.agent.clone()),
+            to_goal_messages(&input.messages),
+            signal.clone(),
+            || async {
+                downstream = Some(next.run().await);
+                if input.signal.cause().is_some() {
+                    signal.abort();
+                }
+                match downstream.as_ref().expect("downstream decision") {
+                    Ok(PreStepDecision::Reject) => Ok(goal_driver::PreStepDecision::Reject),
+                    Ok(PreStepDecision::Enter { messages, starts_request_series }) => Ok(goal_driver::PreStepDecision::Enter {
+                        messages: to_goal_messages(messages), starts_request_series: *starts_request_series,
+                    }),
+                    Err(error) => Err(dsh_prelude::anyhow::anyhow!(error.to_string())),
+                }
+            },
+        ).await;
+        if let Some(Err(error)) = downstream {
+            return Err(error);
+        }
+        match result.map_err(|error| failure("GOAL_ROUND_FAILED", error.to_string()))? {
+            goal_driver::PreStepDecision::Reject => Ok(PreStepDecision::Reject),
+            goal_driver::PreStepDecision::Enter { starts_request_series, .. } => match downstream {
+                Some(Ok(PreStepDecision::Enter { messages, .. })) => Ok(PreStepDecision::Enter { messages, starts_request_series }),
+                _ => Err(failure("GOAL_ROUND_FAILED", "missing downstream goal round decision")),
+            },
+        }
+    }
 }
 
 impl CanonicalToolResolver {
@@ -2293,6 +2346,7 @@ impl CanonicalToolResolver {
             registry,
             bridge: None,
             preset_registry: None,
+            plan_mode: None,
         }
     }
 }
@@ -2310,6 +2364,13 @@ impl ToolResolver for CanonicalToolResolver {
         }
         let scope = Some(self.agent.scope_key());
         let mut visible = self.registry.definitions(scope);
+        if visible.iter().any(|tool| tool.name == EXIT_PLAN_MODE)
+            && let Some(plan) = plan_service(&self.agent, self.preset_registry.as_deref(), self.plan_mode.as_ref())
+            && !plan.with_agent(&self.agent, |controller, session| controller.exit_tool_admitted(session))
+                .map_err(|error| failure("PLAN_STATE_UNAVAILABLE", error.to_string()))?
+        {
+            visible.retain(|tool| tool.name != EXIT_PLAN_MODE);
+        }
         if let Some(bridge) = &self.bridge {
             let routing_key = self.preset_registry.as_ref().and_then(|registry| {
                 registry.generation_key_for_scope(self.agent.scope_key().id())
@@ -2586,6 +2647,46 @@ pub struct TurnCompositionServices {
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
     workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
     compaction: Option<Arc<super::compaction::CompactionSettings>>,
+    plan_mode: Option<Arc<PlanModeService>>,
+    goal_rounds: Option<Arc<GoalRounds>>,
+}
+
+fn plan_service(
+    agent: &Agent,
+    presets: Option<&dsh_preset_agent_preset_registry::units::u103b::Registry>,
+    fallback: Option<&Arc<PlanModeService>>,
+) -> Option<Arc<PlanModeService>> {
+    presets.and_then(|presets| presets.service_for_scope(agent.scope_key().id(), PLAN_MODE_SERVICE).ok().flatten())
+        .and_then(|service| service.downcast().ok())
+        .or_else(|| fallback.cloned())
+}
+
+struct PlanPreStep {
+    agent: Arc<Agent>,
+    presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+    fallback: Option<Arc<PlanModeService>>,
+}
+
+#[async_trait]
+impl PreStepListener for PlanPreStep {
+    async fn call(&self, input: PreStepHookInput, next: PreStepNext) -> Result<PreStepDecision, Failure> {
+        let mut decision = next.run().await?;
+        if let PreStepDecision::Enter { ref mut messages, .. } = decision
+            && input.signal.cause().is_none()
+            && let Some(plan) = plan_service(&self.agent, self.presets.as_deref(), self.fallback.as_ref())
+        {
+            match plan.with_agent(&self.agent, |controller, session| controller.pre_step_flush(session, false, false)) {
+                Ok(Some(message)) => {
+                    let value = dsh_prelude::serde_json::to_value(message)
+                        .map_err(|error| failure("PLAN_NARRATION_INVALID", error.to_string()))?;
+                    messages.push(loop_message_from_user(&value)?);
+                }
+                Ok(None) => {}
+                Err(error) => eprintln!("[plan-mode] could not commit pending selection: {error}"),
+            }
+        }
+        Ok(decision)
+    }
 }
 
 struct WorkspaceTurnStopping {
@@ -2635,7 +2736,19 @@ impl TurnCompositionServices {
             preset_registry: None,
             workspace_changes: None,
             compaction: None,
+            plan_mode: None,
+            goal_rounds: None,
         }
+    }
+
+    pub fn with_plan_mode(mut self, service: Arc<PlanModeService>) -> Self {
+        self.plan_mode = Some(service);
+        self
+    }
+
+    pub fn with_goal_rounds(mut self, rounds: Arc<GoalRounds>) -> Self {
+        self.goal_rounds = Some(rounds);
+        self
     }
 
     /// Enable native compaction (pressure pre-step and context-overflow recovery).
@@ -2723,6 +2836,8 @@ pub struct AgentTurnComposer {
     session: Arc<LiveAgentTurnSession>,
     hooks: Arc<AgentHookDispatcher>,
     _retry_registration: HookRegistration,
+    _plan_registration: Option<HookRegistration>,
+    _goal_registration: Option<HookRegistration>,
     _compaction_registrations: Vec<HookRegistration>,
     _js_pre_step_registration: Option<HookRegistration>,
     _workspace_stopping_registration: Option<HookRegistration>,
@@ -2745,6 +2860,7 @@ impl AgentTurnComposer {
         let mut tools = CanonicalToolResolver::new(agent.clone(), services.tool_registry);
         tools.bridge = services.js_bridge.clone();
         tools.preset_registry = services.preset_registry.clone();
+        tools.plan_mode = services.plan_mode.clone();
         let tools = Arc::new(tools);
         let hooks = Arc::new(AgentHookDispatcher::new(
             Some(agent.scope_key()),
@@ -2756,6 +2872,16 @@ impl AgentTurnComposer {
                 executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
             }),
         );
+        let goal_registration = services.goal_rounds.map(|rounds| {
+            hooks.register_pre_step(Some(agent.scope_key()), Arc::new(GoalPreStep {
+                agent: agent.clone(), rounds,
+            }))
+        });
+        let plan_registration = (services.plan_mode.is_some() || services.preset_registry.is_some()).then(|| {
+            hooks.register_pre_step(Some(agent.scope_key()), Arc::new(PlanPreStep {
+                agent: agent.clone(), presets: services.preset_registry.clone(), fallback: services.plan_mode.clone(),
+            }))
+        });
         // Compaction registers before the JS pre-step bridge so its durable
         // surface replacement lands before later pre-step listeners read the log.
         let mut compaction_registrations = Vec::new();
@@ -2811,6 +2937,8 @@ impl AgentTurnComposer {
             session,
             hooks,
             _retry_registration: retry_registration,
+            _plan_registration: plan_registration,
+            _goal_registration: goal_registration,
             _compaction_registrations: compaction_registrations,
             _js_pre_step_registration: js_pre_step_registration,
             _workspace_stopping_registration: workspace_stopping_registration,

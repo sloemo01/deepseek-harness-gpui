@@ -425,7 +425,15 @@ impl ReferenceView {
         cx.notify();
     }
 
-    fn close_reference(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn is_open(&self) -> bool {
+        self.reference.opened()
+    }
+
+    pub fn recording_active(&self) -> bool {
+        self.recording_active
+    }
+
+    pub fn close_reference(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.pending.is_some() {
             return;
         }
