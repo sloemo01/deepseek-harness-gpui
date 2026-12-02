@@ -147,6 +147,12 @@ mod macos {
         ]);
         config.no_includes = true;
         config.enumeration.prefix_with_name = true;
+        // cbindgen does not evaluate `cfg`. Without this mapping the wasm-only
+        // fields of the scene primitives land in the Metal structs, and every
+        // instance after the first is read at the wrong stride.
+        for cfg in ["target_arch = wasm32", "target_family = wasm"] {
+            config.defines.insert(cfg.into(), "GPUI_WASM".into());
+        }
 
         let mut builder = cbindgen::Builder::new();
 
