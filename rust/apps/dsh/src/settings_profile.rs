@@ -18,6 +18,7 @@ use dsh_settings_settings::units::u041a::{
     PresentationOwner, SETTINGS_DOCUMENT_UPDATED_EVENT, SchemaNode, SettingsDocumentUpdated,
     SettingsEventSink, SettingsForms, SettingsPresentation, SettingsProfileContext,
     SettingsRuntimeCatalog, SettingsRuntimeEntry, SettingsSchema, TracingSettingsLogger,
+    provider_settings_schemas,
 };
 use dsh_vendor_include::units::u102a::{self as include, ComposedEntries};
 use dsh_vendor_loader::units::u101b::activation::{LiveNativeEntry, LoaderService};
@@ -188,7 +189,7 @@ impl SettingsRuntimeCatalog for ProviderSettingsCatalog {
     fn entry(&self, entry: &Entry) -> Option<SettingsRuntimeEntry> {
         let config = self.profile.entry(entry).ok()?.config()?;
         let schema = self.schemas.get(&entry.id)?;
-        let effective = self.with_schema_defaults(schema, config.effective.as_object()?.clone());
+        let effective = schema.with_defaults(config.effective.as_object()?.clone());
         Some(SettingsRuntimeEntry::active(
             config.revision,
             SettingsSchema::Serialized(schema.clone()),
@@ -204,17 +205,6 @@ impl SettingsRuntimeCatalog for ProviderSettingsCatalog {
             .iter()
             .find(|(raw, _)| raw == &inherited)
             .map_or(inherited, |(_, evaluated)| evaluated.clone()))
-    }
-}
-
-impl ProviderSettingsCatalog {
-    fn with_schema_defaults(&self, schema: &SchemaNode, mut config: Config) -> Config {
-        for (key, field) in &schema.dict {
-            if let Some(default) = &field.meta.default {
-                config.entry(key.clone()).or_insert_with(|| default.clone());
-            }
-        }
-        config
     }
 }
 
@@ -245,8 +235,7 @@ impl ProviderProfileSource {
             profile.clone(),
             Arc::new(tokio::sync::Mutex::new(())),
         ));
-        let schemas: BTreeMap<String, SchemaNode> =
-            serde_json::from_str(include_str!("provider-settings-schemas.json"))?;
+        let schemas = provider_settings_schemas();
         let schemas = PROVIDER_NAMESPACES
             .iter()
             .map(|ns| {
@@ -271,10 +260,7 @@ impl ProviderProfileSource {
                 .await?;
             catalog.inherited_config.push((
                 row.inherited,
-                catalog.with_schema_defaults(
-                    schema,
-                    evaluated.as_object().cloned().unwrap_or_default(),
-                ),
+                schema.with_defaults(evaluated.as_object().cloned().unwrap_or_default()),
             ));
         }
         let forms = SettingsForms::new(

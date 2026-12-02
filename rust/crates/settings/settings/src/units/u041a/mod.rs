@@ -56,6 +56,13 @@ impl SchemaDict {
             .map(|(_, node)| node)
     }
 
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut SchemaNode> {
+        self.0
+            .iter_mut()
+            .find(|(name, _)| name == key)
+            .map(|(_, node)| node)
+    }
+
     pub fn contains_key(&self, key: &str) -> bool {
         self.get(key).is_some()
     }
@@ -429,11 +436,28 @@ impl SchemaNode {
         serde_json::from_value(value)
     }
 
+    /// Complete a configuration with the defaults of its absent top-level fields.
+    pub fn with_defaults(&self, mut config: Config) -> Config {
+        for (key, field) in &self.dict {
+            if let Some(default) = &field.meta.default {
+                config.entry(key.clone()).or_insert_with(|| default.clone());
+            }
+        }
+        config
+    }
+
     /// Snapshot a native executable schemastery graph.
     pub fn from_native(schema: &Schema) -> Self {
         Self::from_json_value(schema.to_json())
             .expect("native schema JSON uses the schema envelope")
     }
+}
+
+/// Configuration schemas of the model-provider plugins, keyed by settings
+/// namespace. The data is each TypeScript plugin's `Config.toJSON()`.
+pub fn provider_settings_schemas() -> std::collections::BTreeMap<String, SchemaNode> {
+    serde_json::from_str(include_str!("../../../data/provider-settings-schemas.json"))
+        .expect("embedded provider schemas use the schema envelope")
 }
 
 /// A schema as the live runtime exposes it. Native graphs retain executable

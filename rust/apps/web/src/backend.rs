@@ -6621,7 +6621,11 @@ fn native_models_settings(
     let settings = runtime.get::<crate::profile_settings::ProfileModelsSettings>(
         crate::profile_settings::PROFILE_MODELS_SETTINGS,
     )?;
-    let owner = settings_controller::SettingsFormsAdapter::new(settings.forms.clone());
+    let owner = settings_controller::SettingsFormsAdapter::new(settings.forms.clone())
+        .with_namespace_alias(
+            crate::profile_settings::DEEPSEEK_API_KEY_NAMESPACE,
+            crate::profile_settings::DEEPSEEK_API_KEY_ENTRY,
+        );
     Some((settings.namespaces.clone(), Arc::new(owner)))
 }
 
@@ -10012,6 +10016,15 @@ mod tests {
             )
             .await
             .unwrap();
+        // The Models page builds its custom-endpoint form from this schema.
+        let schema = dsh_settings_settings::units::u041a::SchemaNode::from_json_value(
+            original.schema.clone(),
+        )
+        .unwrap();
+        let profile = schema.dict["providers"].inner.as_ref().unwrap();
+        assert_eq!(profile.dict["api"].list.len(), 4);
+        assert!(profile.dict.get("models").is_some());
+        assert!(profile.dict.get("retryPolicy").is_some());
         assert!(added.revision > original.revision);
         assert!(
             added.value["providers"]["local-custom"]

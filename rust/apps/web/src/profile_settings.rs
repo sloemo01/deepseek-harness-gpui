@@ -8,8 +8,9 @@ use dsh_boot_plugin_manager::units::u094b::manager::PluginManagerProfileContext;
 use dsh_prelude::anyhow::{Result, anyhow, ensure};
 use dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry;
 use dsh_settings_settings::units::u041a::{
-    NullSettingsEventSink, PresentationOwner, SettingsForms, SettingsProfileContext,
+    NullSettingsEventSink, PresentationOwner, SchemaNode, SettingsForms, SettingsProfileContext,
     SettingsRuntimeCatalog, SettingsRuntimeEntry, SettingsSchema, TracingSettingsLogger,
+    provider_settings_schemas,
 };
 use dsh_vendor_include::units::u102a::{ComposedEntries, flatten, read_patch};
 use dsh_vendor_loader::units::u101b::activation::{
@@ -19,7 +20,23 @@ use dsh_vendor_loader::units::u101b::{ActivationKind, Booted};
 use serde_json::{Value, json};
 
 pub const PROFILE_MODELS_SETTINGS: &str = "settings.native-models";
-const PI_AI_PACKAGE: &str = "@deepseek-ai/dsh-llm-pi-ai";
+/// Model-provider plugins and the settings namespaces their directory entries name.
+const PROVIDER_PACKAGES: &[(&str, &str)] = &[
+    ("@deepseek-ai/dsh-llm-pi-ai", PI_AI_NAMESPACE),
+    (
+        "@deepseek-ai/dsh-llm-deepseek-api-key",
+        DEEPSEEK_API_KEY_NAMESPACE,
+    ),
+    (
+        "@deepseek-ai/dsh-llm-deepseek-account",
+        "llm-deepseek-account",
+    ),
+];
+const PI_AI_NAMESPACE: &str = "llm-pi-ai";
+pub(crate) const DEEPSEEK_API_KEY_NAMESPACE: &str = "llm-deepseek-api-key";
+/// Entry id of the DeepSeek API-key plugin in the base bundle, which differs
+/// from its settings namespace.
+pub(crate) const DEEPSEEK_API_KEY_ENTRY: &str = "llm-deepseek";
 const PRESET_REGISTRY_PACKAGE: &str = "@deepseek-ai/dsh-agent-preset-registry";
 
 pub(crate) struct ProfileModelsSettings {
@@ -66,10 +83,10 @@ impl ProfileModelsSource {
                     .and_then(|loader| loader.live_native_entry(&row.id))
                     .ok_or_else(|| anyhow!("mounted {} has no live Loader entry", row.name))
             };
-            let owner =
-                match row.name.as_str() {
-                    PI_AI_PACKAGE => NativeSettingsOwner::Models(entry()?),
-                    PRESET_REGISTRY_PACKAGE => NativeSettingsOwner::Presets {
+            let owner = match row.name.as_str() {
+                name if provider_namespace(name).is_some() => NativeSettingsOwner::Models(entry()?),
+                PRESET_REGISTRY_PACKAGE => {
+                    NativeSettingsOwner::Presets {
                         registry: booted
                             .runtime
                             .get::<AgentPresetRegistry>("agentPresets")
@@ -77,9 +94,10 @@ impl ProfileModelsSource {
                         config: RwLock::new(entry()?.config().ok_or_else(|| {
                             anyhow!("preset registry has no active configuration")
                         })?),
-                    },
-                    _ => continue,
-                };
+                    }
+                }
+                _ => continue,
+            };
             entries.push(NativeSettingsEntry {
                 id: row.id.clone(),
                 owner,
@@ -88,7 +106,16 @@ impl ProfileModelsSource {
         if entries.is_empty() {
             return Ok(());
         }
-        let namespaces = entries.iter().map(|entry| entry.id.clone()).collect();
+        let namespaces = entries
+            .iter()
+            .map(|entry| {
+                if entry.id == DEEPSEEK_API_KEY_ENTRY {
+                    DEEPSEEK_API_KEY_NAMESPACE.to_owned()
+                } else {
+                    entry.id.clone()
+                }
+            })
+            .collect();
         let profile = Arc::new(NativeModelsProfile {
             entries,
             bundle_patches: self.bundle_patches,
@@ -199,6 +226,34 @@ impl NativeSettingsEntry {
             _ => Err(anyhow!("selectedDefault must be a preset id")),
         }
     }
+}
+
+fn provider_namespace(package: &str) -> Option<&'static str> {
+    PROVIDER_PACKAGES
+        .iter()
+        .find_map(|(name, namespace)| (*name == package).then_some(*namespace))
+}
+
+/// One provider plugin's schema. pi-ai headers and inline keys can carry
+/// credentials, so they never reach a browser.
+fn provider_schema(namespace: &str) -> SchemaNode {
+    let mut schema = provider_settings_schemas()
+        .remove(namespace)
+        .expect("every provider package has an embedded schema");
+    if namespace == PI_AI_NAMESPACE
+        && let Some(profile) = schema
+            .dict
+            .get_mut("providers")
+            .and_then(|providers| providers.inner.as_mut())
+    {
+        if let Some(headers) = profile.dict.get_mut("headers") {
+            headers.meta.role = Some("secret".into());
+        }
+        profile
+            .dict
+            .insert("apiKey".into(), SchemaNode::secret("string"));
+    }
+    schema
 }
 
 fn row_config(rows: &[Value], entry: &Entry) -> Result<Config> {
@@ -332,21 +387,20 @@ impl LiveProfile for NativeModelsProfile {
 impl SettingsRuntimeCatalog for NativeModelsProfile {
     fn entry(&self, entry: &Entry) -> Option<SettingsRuntimeEntry> {
         let config = self.config(entry).ok()?;
-        let schema = serde_json::from_value(if entry.name == PRESET_REGISTRY_PACKAGE {
-            json!({"type":"object","dict":{"selectedDefault":{"type":"string","meta":{"volatile":true}}}})
-        } else { json!({"type":"object","dict":{
-            "providers":{"type":"dict","meta":{"volatile":true},"inner":{"type":"object","dict":{
-                "apiKeyEnv":{"type":"string","meta":{"role":"credential-ref"}},
-                "apiKey":{"type":"string","meta":{"role":"secret"}},
-                "headers":{"type":"dict","meta":{"role":"secret"}}
-            }}}
-        }}) })
-        .expect("native settings schema");
+        let schema = match provider_namespace(&entry.name) {
+            Some(namespace) => provider_schema(namespace),
+            None => serde_json::from_value(json!({"type":"object","dict":{
+                "selectedDefault":{"type":"string","meta":{"volatile":true}}
+            }}))
+            .expect("preset settings schema"),
+        };
+        let effective =
+            schema.with_defaults(config.effective.as_object().cloned().unwrap_or_default());
         Some(SettingsRuntimeEntry::active(
             entry.revision,
             SettingsSchema::Serialized(schema),
             config.raw.as_object().cloned().unwrap_or_default(),
-            config.effective.into(),
+            Value::Object(effective).into(),
             PresentationOwner::new(&entry.id),
         ))
     }
