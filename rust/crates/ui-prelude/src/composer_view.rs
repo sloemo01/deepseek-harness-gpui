@@ -5,8 +5,9 @@ use gpui::{
     App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
     GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton,
-    MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString, Style, TextAlign, TextRun,
-    UTF16Selection, UnderlineStyle, Window, WrappedLine, div, fill, point, px, relative, size,
+    MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, ScrollHandle, SharedString, Style,
+    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WrappedLine, div, fill, point, px,
+    relative, size,
 };
 
 use super::{Draft, EnterAction, EnterGesture, Motion};
@@ -32,6 +33,9 @@ pub struct ComposerInput {
     can_submit: DraftGate,
     claim_enter: DraftGate,
     decoration: Decoration,
+    /// The scroller around the input, and the caret and draft length it last
+    /// moved for.
+    scroller: Option<(ScrollHandle, (usize, usize))>,
 }
 
 /// Owner-supplied styling that is not part of the draft text: a leading
@@ -56,7 +60,39 @@ impl ComposerInput {
             can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
             claim_enter: Box::new(|_| false),
             decoration: Decoration::default(),
+            scroller: None,
         }
+    }
+
+    /// Keep the caret in view of the scroller around this input as it moves.
+    pub fn follow_caret(&mut self, scroller: ScrollHandle) {
+        self.scroller = Some((scroller, (0, 0)));
+    }
+
+    fn scroll_to_caret(&mut self, layout: &DraftLayout, window: &Window) {
+        let state = (self.draft.caret(), self.draft.text().len());
+        let Some((scroller, seen)) = &mut self.scroller else {
+            return;
+        };
+        if std::mem::replace(seen, state) == state {
+            return;
+        }
+        let Some(caret) = layout.position(state.0) else {
+            return;
+        };
+        let view = scroller.bounds();
+        let above = view.top() - caret.y;
+        let below = caret.y + layout.line_height - view.bottom();
+        let mut offset = scroller.offset();
+        if above > px(0.) {
+            offset.y = (offset.y + above).min(px(0.));
+        } else if below > px(0.) {
+            offset.y -= below;
+        } else {
+            return;
+        }
+        scroller.set_offset(offset);
+        window.request_animation_frame();
     }
 
     pub fn draft(&self) -> &Draft {
@@ -613,13 +649,16 @@ impl Element for DraftElement {
             .ok()?
             .into_iter()
             .collect();
-        Some(DraftLayout {
+        let layout = DraftLayout {
             bounds,
             line_height: window.line_height(),
             rows,
             empty,
             text_len,
-        })
+        };
+        self.0
+            .update(cx, |input, _| input.scroll_to_caret(&layout, window));
+        Some(layout)
     }
 
     fn paint(

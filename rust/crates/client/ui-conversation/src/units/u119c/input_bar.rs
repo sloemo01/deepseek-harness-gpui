@@ -12,8 +12,8 @@ use std::time::Duration;
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
     Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle, Focusable,
-    KeyDownEvent, Render, SharedString, Stateful, Subscription, Transformation, Window, div,
-    prelude::*, px, radians, svg,
+    KeyDownEvent, Render, ScrollHandle, SharedString, Stateful, Subscription, Transformation,
+    Window, div, prelude::*, px, radians, svg,
 };
 use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::icons::icon_asset_path;
@@ -546,6 +546,7 @@ pub struct InputBar {
     editor: EntityInput,
     subscription: Subscription,
     applied_draft_rev: u64,
+    editor_scroll: ScrollHandle,
     #[cfg(not(target_arch = "wasm32"))]
     context_meter: ContextMeterState,
     can_submit: Rc<Cell<bool>>,
@@ -601,6 +602,8 @@ impl InputBar {
                 }
             });
         let applied_draft_rev = props.facts.draft_rev;
+        let editor_scroll = ScrollHandle::new();
+        editor.update(cx, |editor, _| editor.follow_caret(editor_scroll.clone()));
         let owner = cx.weak_entity();
         let menu_keys = cx.intercept_keystrokes(move |event, window, cx| {
             let keystroke = &event.keystroke;
@@ -631,6 +634,7 @@ impl InputBar {
             editor,
             subscription,
             applied_draft_rev,
+            editor_scroll,
             #[cfg(not(target_arch = "wasm32"))]
             context_meter,
             can_submit,
@@ -950,6 +954,7 @@ impl Render for InputBar {
             .w_full()
             .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
             .overflow_y_scroll()
+            .track_scroll(&self.editor_scroll)
             .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
             .child(grow);
 
