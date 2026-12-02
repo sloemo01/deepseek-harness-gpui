@@ -149,7 +149,13 @@ pub fn elevation_stroke(color: Rgba) -> BoxShadow {
     }
 }
 
-fn drop(y: f32, blur: f32, alpha: f32) -> BoxShadow {
+fn drop(y: f32, css_blur_radius: f32, alpha: f32) -> BoxShadow {
+    // The WebGL shadow shader takes Gaussian sigma, not CSS blur radius.
+    let blur = if cfg!(target_arch = "wasm32") {
+        css_blur_radius / 2.0
+    } else {
+        css_blur_radius
+    };
     BoxShadow {
         color: Rgba {
             r: 0.0,
