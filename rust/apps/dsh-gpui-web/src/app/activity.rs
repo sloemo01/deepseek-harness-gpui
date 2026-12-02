@@ -271,6 +271,63 @@ pub(super) struct Step {
     pub(super) diff: Option<EditDiff>,
 }
 
+impl Step {
+    pub(super) fn live_reasoning(text: &str) -> Option<Self> {
+        let text = if let Some(signature) = text.strip_prefix("<signature>") {
+            signature
+                .split_once("</signature>")?
+                .1
+                .trim_start_matches(['\r', '\n'])
+        } else if "<signature>".starts_with(text) {
+            return None;
+        } else {
+            text
+        };
+        if text.trim().is_empty() {
+            return None;
+        }
+        let mut paragraph_start = true;
+        let mut summary = "";
+        for line in text.split_inclusive('\n') {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                paragraph_start = true;
+            } else if paragraph_start {
+                paragraph_start = false;
+                if line.ends_with('\n') {
+                    summary = trimmed;
+                }
+            }
+        }
+        Some(Self {
+            kind: StepKind::Thinking,
+            tool: None,
+            summary: clip(&summary.replace("**", "")),
+            error: false,
+            awaiting_result: false,
+            call_id: None,
+            command: None,
+            produced: None,
+            seq: 0,
+            rank: 0,
+            notice: None,
+            parent: None,
+            detail: Some(text.to_owned().into()),
+            diff: None,
+        })
+    }
+}
+
+#[test]
+fn live_reasoning_previews_only_complete_first_lines() {
+    let partial = Step::live_reasoning("First line without newline").unwrap();
+    assert!(partial.summary.is_empty());
+    let streaming = Step::live_reasoning("First\n\n**Second**\nMore\n\nPartial").unwrap();
+    assert_eq!(streaming.kind, StepKind::Thinking);
+    assert_eq!(streaming.summary.as_ref(), "Second");
+    assert!(Step::live_reasoning("<signature>unclosed").is_none());
+}
+
 /// Size and line counts an edit row shows beside its path.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) struct EditDiff {
