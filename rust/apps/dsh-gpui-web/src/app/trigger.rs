@@ -214,7 +214,7 @@ fn command_locale(cx: &App) -> CommandLocale {
 
 fn glyph(icon: SlashCommandIcon) -> &'static str {
     match icon {
-        SlashCommandIcon::PermissionFullAccess => "shield-outline",
+        SlashCommandIcon::PermissionFullAccess => "permission-full-access",
         other => other.product_asset().unwrap_or("command-outline"),
     }
 }
