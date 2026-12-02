@@ -556,8 +556,13 @@ async fn serve_profile(
         dsh_app_web::backend::WebHostEventBus::forwarding_to_event_plane(event_plane),
     ));
     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
-    let state = WebHostState::with_admission(config, Some(gateway), Some(admission))
-        .map_err(|error| error.to_string())?;
+    let state = WebHostState::with_admission_and_uploads(
+        config,
+        Some(gateway),
+        Some(admission),
+        Some(backend.file_uploads()),
+    )
+    .map_err(|error| error.to_string())?;
 
     state.install_backend(backend.clone());
     state.install_pairing(backend.remote_connection_state().pairing());

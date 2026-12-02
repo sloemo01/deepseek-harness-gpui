@@ -1,0 +1,191 @@
+use dsh_ui_prelude::{ActiveTheme, icons::icon};
+use futures::channel::oneshot;
+use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, WeakEntity, div, prelude::*, px};
+use serde::Deserialize;
+use wasm_bindgen::{JsCast, closure::Closure};
+use wasm_bindgen_futures::JsFuture;
+use web_sys::{File, HtmlInputElement, Request, RequestInit, Response};
+
+use super::Hero;
+
+const UPLOAD_PATH: &str = "/api/session/uploadFileBinary";
+pub(super) const MAX_FILES: usize = 12;
+
+#[derive(Clone)]
+pub(super) struct Attachment {
+    pub(super) id: uuid::Uuid,
+    pub(super) file: File,
+    pub(super) state: Upload,
+}
+
+#[derive(Clone)]
+pub(super) enum Upload {
+    Queued,
+    Uploading,
+    Ready(String),
+    Failed,
+}
+
+pub(super) fn pick_files() -> Result<impl Future<Output = Vec<File>>, String> {
+    let document = web_sys::window()
+        .and_then(|window| window.document())
+        .ok_or("browser document is unavailable")?;
+    let input = document
+        .create_element("input")
+        .map_err(|error| format!("{error:?}"))?
+        .dyn_into::<HtmlInputElement>()
+        .map_err(|_| "browser input could not be created")?;
+    input.set_type("file");
+    input.set_multiple(true);
+    input.set_hidden(true);
+    let (send, receive) = oneshot::channel();
+    let change = Closure::once(move |_: web_sys::Event| {
+        let _ = send.send(());
+    });
+    input.set_onchange(Some(change.as_ref().unchecked_ref()));
+    input
+        .add_event_listener_with_callback("cancel", change.as_ref().unchecked_ref())
+        .map_err(|error| format!("{error:?}"))?;
+    document
+        .body()
+        .ok_or("browser body is unavailable")?
+        .append_child(&input)
+        .map_err(|error| format!("{error:?}"))?;
+    input.click();
+    Ok(async move {
+        let _ = receive.await;
+        input.remove();
+        drop(change);
+        input.files().map_or_else(Vec::new, |files| {
+            (0..files.length().min(MAX_FILES as u32))
+                .filter_map(|index| files.get(index))
+                .collect()
+        })
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Receipt {
+    receipt_id: String,
+}
+
+pub(super) async fn upload(session: &str, file: &File) -> Result<String, String> {
+    async fn request(session: &str, file: &File) -> Result<Response, wasm_bindgen::JsValue> {
+        let query = web_sys::UrlSearchParams::new()?;
+        query.append("sessionId", session);
+        let name = file.name();
+        if !name.is_empty() {
+            query.append("name", &name);
+        }
+        let media_type = file.type_();
+        if matches!(
+            media_type.as_str(),
+            "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+        ) {
+            query.append("mediaType", &media_type);
+        }
+        let options = RequestInit::new();
+        options.set_method("POST");
+        options.set_body(file.as_ref());
+        let request = Request::new_with_str_and_init(
+            &format!("{UPLOAD_PATH}?{}", query.to_string()),
+            &options,
+        )?;
+        request
+            .headers()
+            .set("content-type", "application/octet-stream")?;
+        let window = web_sys::window().ok_or("browser window is unavailable")?;
+        JsFuture::from(window.fetch_with_request(&request))
+            .await?
+            .dyn_into()
+    }
+
+    let response = request(session, file)
+        .await
+        .map_err(|error| format!("{error:?}"))?;
+    if !response.ok() {
+        return Err(format!("HTTP {}", response.status()));
+    }
+    let body = response.text().map_err(|error| format!("{error:?}"))?;
+    let body = JsFuture::from(body)
+        .await
+        .map_err(|error| format!("{error:?}"))?
+        .as_string()
+        .ok_or("upload response is not text")?;
+    let envelope: serde_json::Value =
+        serde_json::from_str(&body).map_err(|error| error.to_string())?;
+    if envelope["ok"].as_bool() != Some(true) {
+        return Err(envelope["error"]["message"]
+            .as_str()
+            .unwrap_or("File upload failed")
+            .to_owned());
+    }
+    serde_json::from_value::<Receipt>(envelope["value"].clone())
+        .map(|receipt| receipt.receipt_id)
+        .map_err(|error| error.to_string())
+}
+
+pub(super) fn render(
+    rows: &[Attachment],
+    locked: bool,
+    owner: WeakEntity<Hero>,
+    cx: &App,
+) -> Option<AnyElement> {
+    if rows.is_empty() {
+        return None;
+    }
+    let p = cx.theme().palette;
+    Some(
+        div()
+            .flex()
+            .flex_wrap()
+            .gap(px(6.0))
+            .children(rows.iter().map(|row| {
+                let id = row.id;
+                let button = |name: &'static str, glyph, retry| {
+                    let owner = owner.clone();
+                    div()
+                        .id(gpui::SharedString::from(format!("{name}-{id}")))
+                        .size(px(20.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .when(!locked, |button| {
+                            button.cursor_pointer().on_click(move |_, window, cx| {
+                                let _ = owner.update(cx, |hero, cx| {
+                                    hero.change_attachment(id, retry, window, cx)
+                                });
+                            })
+                        })
+                        .child(icon(glyph).size(14.0))
+                };
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .max_w(px(220.0))
+                    .rounded(px(6.0))
+                    .border_1()
+                    .border_color(p.alias_border_l2)
+                    .px(px(8.0))
+                    .py(px(3.0))
+                    .text_size(px(12.0))
+                    .child(icon("paperclip-outline").size(14.0))
+                    .child(dsh_ui_prelude::components::truncated(row.file.name()))
+                    .when(
+                        matches!(row.state, Upload::Queued | Upload::Uploading),
+                        |row| row.opacity(0.65),
+                    )
+                    .when(matches!(row.state, Upload::Failed), |row| {
+                        row.text_color(p.alias_state_error_primary).child(button(
+                            "retry-file",
+                            "refresh-outline",
+                            true,
+                        ))
+                    })
+                    .child(button("remove-file", "close-outline", false))
+            }))
+            .into_any_element(),
+    )
+}

@@ -32,6 +32,7 @@ mod account;
 mod activity;
 mod add_workspace;
 mod approval;
+mod attachments;
 mod automation_page;
 mod cards;
 mod chat;
