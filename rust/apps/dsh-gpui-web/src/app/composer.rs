@@ -1,6 +1,7 @@
 //! Composer submission and transcript presentation over the Host Session API.
 
 use dsh_client_ui_conversation::units::{u117c::workspace_title_of, u119c::InputBarVariant};
+use dsh_client_ui_core::composer::InputPhase;
 use dsh_client_ui_core::conversation::browser::{SessionFollowFrame, TranscriptProjection};
 use dsh_ui_prelude::{ActiveTheme, Localize, locale::ns, metrics::composer as cm};
 use gpui::{
@@ -52,7 +53,7 @@ pub(super) struct Turn {
     creating: bool,
     pub(super) pending_plus_menu: bool,
     queued: Option<String>,
-    sending: bool,
+    submission_phase: InputPhase,
     wait_for_end: bool,
     transcript: TranscriptProjection,
     pub(super) lines: Rc<RefCell<Vec<ChatLine>>>,
@@ -98,7 +99,7 @@ impl Turn {
             creating: false,
             pending_plus_menu: false,
             queued: None,
-            sending: false,
+            submission_phase: InputPhase::Plain,
             wait_for_end: false,
             transcript: TranscriptProjection::default(),
             lines: Rc::default(),
@@ -119,13 +120,13 @@ impl Turn {
     }
 
     fn locked(&self) -> bool {
-        self.queued.is_some() || self.sending || self.wait_for_end
+        self.queued.is_some() || self.submission_phase != InputPhase::Plain || self.wait_for_end
     }
 
     /// A prompt request is in flight; a running turn alone still accepts
     /// queued or steered input.
     pub(super) fn busy(&self) -> bool {
-        self.queued.is_some() || self.sending || self.submitting_files
+        self.queued.is_some() || self.submission_phase != InputPhase::Plain || self.submitting_files
     }
 
     fn uploads_pending(&self) -> bool {
@@ -331,6 +332,7 @@ impl Hero {
             ));
         }
         props.facts.submission_pending = self.turn.busy();
+        props.facts.reduced_motion = super::motion::reduced();
         props.facts.attachment_count = self.turn.attachments.len();
         props.facts.uploads_pending = self.turn.uploads_pending();
         props.facts.plan_active = self
@@ -339,7 +341,11 @@ impl Hero {
             .borrow()
             .plan
             .is_some_and(super::dock::PlanProjection::target);
-        props.facts.running = self.turn.wait_for_end;
+        props.facts.running = if self.turn.submission_phase == InputPhase::Sending {
+            self.turn.activity.is_running()
+        } else {
+            self.turn.wait_for_end
+        };
         let continuable = self.turn.session.is_some() && self.turn.activity.continuable();
         props.facts.retryable_failure = continuable;
         props.facts.retry_available = continuable;
@@ -368,9 +374,10 @@ impl Hero {
             }
         });
         props.facts.toast = self.trigger.toast.clone();
-        if props.facts.claim.is_some() {
-            props.facts.phase = dsh_client_ui_core::composer::InputPhase::Claimed;
-        }
+        props.facts.phase = match self.turn.submission_phase {
+            InputPhase::Plain if props.facts.claim.is_some() => InputPhase::Claimed,
+            phase => phase,
+        };
         let (menu, menu_copy) = self.trigger_view(cx);
         self.trigger.menu_scroll.reveal_active(&menu);
         let menu_scroll = self.trigger.menu_scroll.clone();
@@ -835,7 +842,7 @@ impl Hero {
                 self.track_trigger(window, cx);
             }
         }
-        if opened || ended || self.turn.has_rows() != had_rows {
+        if opened || sidebar_turn.is_some() || self.turn.has_rows() != had_rows {
             self.sync_composer(window, cx);
         }
         cx.notify();
@@ -850,14 +857,17 @@ impl Hero {
         };
         if self.needs_command_catalog(&session_id, &text) {
             let generation = self.turn.submission_generation;
-            self.turn.sending = true;
+            self.turn.submission_phase = InputPhase::Adjudicating;
+            self.sync_composer(window, cx);
             cx.spawn_in(window, async move |owner, cx| {
                 let command = Self::resolve_uncached_command(&session_id, &text).await;
                 let _ = owner.update_in(cx, |hero, window, cx| {
-                    if hero.turn.submission_generation != generation || !hero.turn.sending {
+                    if hero.turn.submission_generation != generation
+                        || hero.turn.submission_phase != InputPhase::Adjudicating
+                    {
                         return;
                     }
-                    hero.turn.sending = false;
+                    hero.turn.submission_phase = InputPhase::Plain;
                     match command {
                         Ok(Some(command)) => {
                             hero.submit_command(session_id, command, window, cx);
@@ -885,8 +895,9 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         let generation = self.turn.submission_generation;
-        self.turn.sending = true;
+        self.turn.submission_phase = InputPhase::Sending;
         self.turn.wait_for_end = true;
+        self.sync_composer(window, cx);
         self.start_ticker(window, cx);
         let mut content = Vec::new();
         if !text.is_empty() {
@@ -909,7 +920,7 @@ impl Hero {
                 if this.turn.submission_generation != generation {
                     return;
                 }
-                this.turn.sending = false;
+                this.turn.submission_phase = InputPhase::Plain;
                 match result {
                     Ok(AcceptedPrompt { accepted: true }) => {
                         this.turn.draft.clear();
@@ -930,7 +941,7 @@ impl Hero {
         self.turn.queued = None;
         self.turn.pending_plus_menu = false;
         self.permission.reset();
-        self.turn.sending = false;
+        self.turn.submission_phase = InputPhase::Plain;
         self.turn.wait_for_end = false;
         self.turn.error = Some(cx.t(ns::COMMON, "load.failed"));
         self.sync_composer(window, cx);
