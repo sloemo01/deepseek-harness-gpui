@@ -3451,6 +3451,7 @@ dependencies = [
  "dsh-ui-prelude",
  "serde",
  "serde_json",
+ "vt100",
 ]
 
 [[package]]
@@ -5003,7 +5004,6 @@ dependencies = [
  "tokio",
  "tokio-tungstenite 0.27.0",
  "uuid",
- "vt100",
 ]
 
 [[package]]
