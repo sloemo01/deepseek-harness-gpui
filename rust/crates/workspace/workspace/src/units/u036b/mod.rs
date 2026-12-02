@@ -3561,7 +3561,7 @@ mod tests {
                     .collect::<Vec<_>>(),
                 vec!["a-session"]
             );
-            assert!(locale_compare("a-session", "Z-session") == Ordering::Less);
+            assert!(locale_compare("a-session", "Z-session") == std::cmp::Ordering::Less);
         });
     }
 
