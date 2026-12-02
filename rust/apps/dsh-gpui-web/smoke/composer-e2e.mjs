@@ -1228,6 +1228,15 @@ smoke: try {
     await page.mouse.click(FIRST_SESSION.x, FIRST_SESSION.y + shift);
     await waitFor(() => JSON.parse(window.dshGpui.report()).assistantBytes > 0);
     reopenedSession = await report();
+    if (args["context-rows"] === "true") {
+      await page.mouse.click(...(await report()).headerMenuTriggers[0]);
+      await waitFor(() => JSON.parse(window.dshGpui.report()).headerMenuFrame[0] === "open");
+      await page.mouse.click(FIRST_SESSION.x, REOPENED_ROW_Y + shift, { button: "right" });
+      await waitFor(() => JSON.parse(window.dshGpui.report()).headerMenuFrame[0] === "session");
+      await page.keyboard.press("Escape");
+      await waitFor(() => JSON.parse(window.dshGpui.report()).headerMenuFrame[0] === "closed");
+      console.log("Right-clicking a sidebar session replaces the header context menu");
+    }
     // The hovered row's pin button pins the session through the workspace RPC.
     // Reopening removes the hero's draft row, so the session sits one row up.
     await page.mouse.move(FIRST_SESSION.x, REOPENED_ROW_Y + shift);

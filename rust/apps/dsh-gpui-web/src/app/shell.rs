@@ -360,7 +360,13 @@ impl Hero {
     }
 
     fn workspace_section(&self, enter_opacity: f32, cx: &mut Context<Self>) -> impl IntoElement {
-        let menu_open = self.sessions.menu.is_some() || self.sessions.workspace_menu.is_some();
+        let menu_open = matches!(
+            self.header_menu,
+            Some(
+                super::header_menus::HeaderMenu::Session(..)
+                    | super::header_menus::HeaderMenu::Workspace(..)
+            )
+        );
         self.sessions
             .list
             .update(cx, |list, cx| list.set_plain_rows(menu_open, cx));

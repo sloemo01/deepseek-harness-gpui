@@ -18,12 +18,20 @@ use wasm_bindgen::JsCast;
 
 use super::Hero;
 
-/// Which header popover is open.
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// The active popover or context menu.
+#[derive(Clone, PartialEq, Eq)]
 pub(super) enum HeaderMenu {
     More,
     Panel,
     Views,
+    Session(SharedString, gpui::Point<gpui::Pixels>),
+    Workspace(SharedString, gpui::Point<gpui::Pixels>),
+}
+
+impl HeaderMenu {
+    fn contextual(&self) -> bool {
+        matches!(self, Self::More | Self::Session(..) | Self::Workspace(..))
+    }
 }
 
 /// `session-log-download` copy, generated from the oracle dictionary in
@@ -203,19 +211,31 @@ impl Hero {
             return;
         }
         self.session_panel_overlay_motion = None;
-        self.set_header_menu((self.header_menu != Some(menu)).then_some(menu));
+        self.set_header_menu((self.header_menu.as_ref() != Some(&menu)).then_some(menu));
         cx.notify();
     }
 
     pub(super) fn set_header_menu(&mut self, next: Option<HeaderMenu>) {
-        self.header_menu_exit = self
+        if self.header_menu.is_none() && next.is_none() {
+            return;
+        }
+        let now = js_sys::Date::now();
+        let previous = self
             .header_menu
-            .filter(|menu| *menu != HeaderMenu::Panel && Some(*menu) != next)
+            .take()
+            .filter(|_| now >= self.header_menu_ready_at)
+            .or_else(|| {
+                self.header_menu_exit
+                    .take()
+                    .and_then(|(menu, start, duration)| (now < start + duration).then_some(menu))
+            });
+        self.header_menu_exit = previous
+            .filter(|menu| *menu != HeaderMenu::Panel)
             .filter(|_| !super::motion::reduced())
             .map(|menu| {
                 (
                     menu,
-                    js_sys::Date::now(),
+                    now,
                     if next.is_some() {
                         MENU_TRANSITION_MS.replace
                     } else {
@@ -223,7 +243,41 @@ impl Hero {
                     } as f64,
                 )
             });
+        if next.is_some() {
+            self.header_menu_occurrence += 1;
+        }
+        self.header_menu_ready_at = now
+            + if next.as_ref().is_some_and(HeaderMenu::contextual) {
+                MENU_TRANSITION_MS.prepare as f64
+            } else {
+                0.0
+            };
         self.header_menu = next;
+    }
+
+    pub(super) fn open_row_menu(&mut self, next: HeaderMenu) {
+        let toggled = match (&self.header_menu, &next) {
+            (Some(HeaderMenu::Session(id, point)), HeaderMenu::Session(next_id, next_point))
+            | (
+                Some(HeaderMenu::Workspace(id, point)),
+                HeaderMenu::Workspace(next_id, next_point),
+            ) => {
+                id == next_id
+                    && f32::from(point.x - next_point.x).hypot(f32::from(point.y - next_point.y))
+                        <= 4.0
+            }
+            _ => false,
+        };
+        self.set_header_menu((!toggled).then_some(next));
+    }
+
+    pub(super) fn close_row_menu(&mut self) {
+        if matches!(
+            self.header_menu,
+            Some(HeaderMenu::Session(..) | HeaderMenu::Workspace(..))
+        ) {
+            self.set_header_menu(None);
+        }
     }
 
     pub(super) fn session_panel_layout(&self, window: &Window, pinned: bool) -> Option<(f32, f32)> {
@@ -481,25 +535,38 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let exiting = self.header_menu_exit.and_then(|(menu, start, duration)| {
-            let t = ((js_sys::Date::now() - start) / duration).clamp(0.0, 1.0) as f32;
-            (t < 1.0 && !super::motion::reduced())
-                .then(|| (menu, super::motion::menu_exit_opacity(t)))
-        });
+        let exiting = self
+            .header_menu_exit
+            .as_ref()
+            .and_then(|(menu, start, duration)| {
+                let t = ((js_sys::Date::now() - start) / duration).clamp(0.0, 1.0) as f32;
+                (t < 1.0 && !super::motion::reduced())
+                    .then(|| (menu.clone(), super::motion::menu_exit_opacity(t)))
+            });
         if let Some((menu, opacity)) = exiting {
             window.request_animation_frame();
             crate::diagnostics::set_header_menu_frame("exit", opacity);
             return self.header_popover_surface(menu, Some(opacity), window, cx);
         }
         self.header_menu_exit = None;
-        let menu = self.header_menu.filter(|menu| *menu != HeaderMenu::Panel);
+        if self.header_menu.is_some() && js_sys::Date::now() < self.header_menu_ready_at {
+            window.request_animation_frame();
+            crate::diagnostics::set_header_menu_frame("prepare", 0.0);
+            return None;
+        }
+        let menu = self
+            .header_menu
+            .as_ref()
+            .filter(|menu| **menu != HeaderMenu::Panel);
         let phase = match menu {
             Some(HeaderMenu::More) => "open",
             Some(HeaderMenu::Views) => "views",
+            Some(HeaderMenu::Session(..)) => "session",
+            Some(HeaderMenu::Workspace(..)) => "workspace",
             _ => "closed",
         };
         crate::diagnostics::set_header_menu_frame(phase, f32::from(u8::from(menu.is_some())));
-        self.header_popover_surface(menu?, None, window, cx)
+        self.header_popover_surface(menu?.clone(), None, window, cx)
     }
 
     fn header_popover_surface(
@@ -554,7 +621,7 @@ impl Hero {
                 .bg(p.alias_border_l2)
         };
         let width = f32::from(window.viewport_size().width) - super::RIGHT_WIDTH.get();
-        let (body, position, corner) = match menu {
+        let (body, position, corner, id) = match menu {
             HeaderMenu::More => (
                 surface()
                     .w(px(215.0))
@@ -576,6 +643,7 @@ impl Hero {
                     )),
                 gpui::point(px(width - 12.0), px(43.0)),
                 gpui::Corner::TopRight,
+                "header-more-motion",
             ),
             HeaderMenu::Panel => return None,
             HeaderMenu::Views => (
@@ -593,18 +661,34 @@ impl Hero {
                     )),
                 gpui::point(px(super::SIDEBAR_WIDTH.get() + 172.0), px(72.0)),
                 gpui::Corner::TopLeft,
+                "header-views-motion",
+            ),
+            HeaderMenu::Session(session, position) => (
+                self.session_menu_content(session, exiting.is_none(), cx),
+                position,
+                gpui::Corner::TopLeft,
+                "session-menu-motion",
+            ),
+            HeaderMenu::Workspace(workspace, position) => (
+                self.workspace_menu_content(workspace, exiting.is_none(), cx)?,
+                position,
+                gpui::Corner::TopLeft,
+                "workspace-menu-motion",
             ),
         };
         let dismiss = cx.weak_entity();
         Some(
             gpui::deferred(
-                div()
-                    .id("header-menu-scrim")
-                    .absolute()
-                    .inset_0()
-                    .when(exiting.is_none(), |scrim| {
-                        scrim.on_mouse_down(MouseButton::Left, move |event, _, cx| {
-                            if crate::diagnostics::header_menu_trigger_contains(&event.position)
+                gpui::anchored()
+                    .anchor(corner)
+                    .position(position)
+                    .snap_to_window_with_margin(px(8.0))
+                    .child(if let Some(opacity) = exiting {
+                        body.opacity(opacity).into_any_element()
+                    } else {
+                        let body = body.occlude().on_mouse_down_out(move |event, _, cx| {
+                            if event.button == MouseButton::Right
+                                || crate::diagnostics::header_menu_trigger_contains(&event.position)
                                 || crate::diagnostics::session_panel_toggle_contains(
                                     &event.position,
                                 )
@@ -615,24 +699,9 @@ impl Hero {
                                 hero.set_header_menu(None);
                                 cx.notify();
                             });
-                        })
-                    })
-                    .child(
-                        gpui::anchored()
-                            .anchor(corner)
-                            .position(position)
-                            .snap_to_window_with_margin(px(8.0))
-                            .child(if let Some(opacity) = exiting {
-                                body.opacity(opacity).into_any_element()
-                            } else {
-                                let id = match menu {
-                                    HeaderMenu::More => "header-more-motion",
-                                    HeaderMenu::Views => "header-views-motion",
-                                    HeaderMenu::Panel => unreachable!(),
-                                };
-                                super::motion::menu_enter(id, body)
-                            }),
-                    ),
+                        });
+                        super::motion::menu_enter((id, self.header_menu_occurrence), body)
+                    }),
             )
             .with_priority(2)
             .into_any_element(),

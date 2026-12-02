@@ -86,16 +86,12 @@ pub(super) struct Sessions {
     /// Host workspace-feed sets; archived sessions stay out of the tree.
     pub(super) archived: std::collections::HashSet<String>,
     pub(super) pinned: std::collections::HashSet<String>,
-    /// Session whose row `…` menu is open, with its window anchor.
-    pub(super) menu: Option<(SharedString, gpui::Point<gpui::Pixels>)>,
     /// Host reading state from `sessionStatus/follow`, by session.
     pub(super) reads: std::collections::HashMap<String, ReadState>,
     pub(super) rename: Option<super::session_menu::RenameDialog>,
     pub(super) view: ViewOptions,
     pub(super) view_menu: bool,
     pub(super) search: Option<super::sidebar_view::SessionSearch>,
-    /// Workspace whose group `…` menu is open, with its window anchor.
-    pub(super) workspace_menu: Option<(SharedString, gpui::Point<gpui::Pixels>)>,
 }
 
 /// `YYYY-MM-DD HH:MM` in local time, as the oracle hover card prints it.
@@ -170,7 +166,10 @@ impl Sessions {
                 hero.publish_sessions(window, cx);
             }
             NavigationEvent::SessionMenu { session, position } => {
-                hero.sessions.menu = Some((session.clone(), *position));
+                hero.open_row_menu(super::header_menus::HeaderMenu::Session(
+                    session.clone(),
+                    *position,
+                ));
                 cx.notify();
             }
             NavigationEvent::ArchiveSession(session) => {
@@ -187,7 +186,10 @@ impl Sessions {
                 workspace,
                 position,
             } => {
-                hero.sessions.workspace_menu = Some((workspace.clone(), *position));
+                hero.open_row_menu(super::header_menus::HeaderMenu::Workspace(
+                    workspace.clone(),
+                    *position,
+                ));
                 cx.notify();
             }
             NavigationEvent::NewSessionIn(workspace) => {
@@ -208,13 +210,11 @@ impl Sessions {
             list,
             archived: Default::default(),
             pinned: Default::default(),
-            menu: None,
             reads: Default::default(),
             rename: None,
             view: ViewOptions::load(),
             view_menu: false,
             search: None,
-            workspace_menu: None,
         }
     }
 }

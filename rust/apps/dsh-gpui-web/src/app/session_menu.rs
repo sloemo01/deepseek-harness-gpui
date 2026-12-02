@@ -571,7 +571,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.sessions.menu = None;
+        self.close_row_menu();
         let session = session.to_string();
         match action {
             MenuAction::Pin(pinned) => self.set_pinned(session, pinned, window, cx),
@@ -604,8 +604,12 @@ impl Hero {
     }
 
     /// Workspace group menu: Rename, Show in folder, then Delete workspace.
-    pub(super) fn workspace_row_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (workspace, position) = self.sessions.workspace_menu.clone()?;
+    pub(super) fn workspace_menu_content(
+        &self,
+        workspace: SharedString,
+        interactive: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Div> {
         let row = self
             .workspaces
             .iter()
@@ -637,14 +641,16 @@ impl Hero {
                     } else {
                         p.alias_label_primary
                     })
-                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                    .on_click(move |_, window, cx| {
-                        let run = run.clone();
-                        let _ = owner.update(cx, |hero, cx| {
-                            hero.sessions.workspace_menu = None;
-                            run(hero, window, cx);
-                            cx.notify();
-                        });
+                    .when(interactive && key != "workspace-menu-reveal", |row| {
+                        row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                            .on_click(move |_, window, cx| {
+                                let run = run.clone();
+                                let _ = owner.update(cx, |hero, cx| {
+                                    hero.close_row_menu();
+                                    run(hero, window, cx);
+                                    cx.notify();
+                                });
+                            })
                     })
                     .child(icon(glyph).size(14.0).color(if danger {
                         p.alias_state_error_primary
@@ -665,7 +671,6 @@ impl Hero {
             .rounded(px(12.0))
             .bg(super::more_menu::flattened_menu_fill(&p))
             .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(item(
                 "workspace-menu-rename",
                 "edit-outline",
@@ -712,34 +717,16 @@ impl Hero {
                     )
                 }),
             ));
-        let dismiss = cx.weak_entity();
-        Some(
-            gpui::deferred(
-                div()
-                    .id("workspace-menu-scrim")
-                    .absolute()
-                    .inset_0()
-                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                        let _ = dismiss.update(cx, |hero, cx| {
-                            hero.sessions.workspace_menu = None;
-                            cx.notify();
-                        });
-                    })
-                    .child(
-                        gpui::anchored()
-                            .position(gpui::point(position.x - px(12.0), position.y + px(16.0)))
-                            .snap_to_window_with_margin(px(8.0))
-                            .child(super::motion::menu_enter("session-menu-motion", menu)),
-                    ),
-            )
-            .with_priority(2)
-            .into_any_element(),
-        )
+        Some(menu)
     }
 
     /// The open row menu, anchored below its `…` button.
-    pub(super) fn session_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (session, position) = self.sessions.menu.clone()?;
+    pub(super) fn session_menu_content(
+        &self,
+        session: SharedString,
+        interactive: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
         let p = cx.theme().palette;
         let pinned = self.sessions.pinned.contains(session.as_ref());
         let archived = self.sessions.archived.contains(session.as_ref());
@@ -764,12 +751,14 @@ impl Hero {
                     .cursor_pointer()
                     .text_size(px(13.0))
                     .text_color(p.alias_label_primary)
-                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                    .on_click(move |_, window, cx| {
-                        let session = session.clone();
-                        let _ = owner.update(cx, |hero, cx| {
-                            hero.run_menu_action(session, action, window, cx)
-                        });
+                    .when(interactive, |row| {
+                        row.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                            .on_click(move |_, window, cx| {
+                                let session = session.clone();
+                                let _ = owner.update(cx, |hero, cx| {
+                                    hero.run_menu_action(session, action, window, cx)
+                                });
+                            })
                     })
                     .child(icon(glyph).size(14.0).color(p.alias_label_secondary))
                     .child(label)
@@ -789,7 +778,6 @@ impl Hero {
             .rounded(px(12.0))
             .bg(super::more_menu::flattened_menu_fill(&p))
             .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(item(
                 "session-menu-pin",
                 if pinned { "pin-fill" } else { "pin-outline" },
@@ -854,28 +842,6 @@ impl Hero {
                 },
                 MenuAction::Archive,
             ));
-        let dismiss = cx.weak_entity();
-        Some(
-            gpui::deferred(
-                div()
-                    .id("session-menu-scrim")
-                    .absolute()
-                    .inset_0()
-                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                        let _ = dismiss.update(cx, |hero, cx| {
-                            hero.sessions.menu = None;
-                            cx.notify();
-                        });
-                    })
-                    .child(
-                        gpui::anchored()
-                            .position(gpui::point(position.x - px(12.0), position.y + px(16.0)))
-                            .snap_to_window_with_margin(px(8.0))
-                            .child(super::motion::menu_enter("workspace-menu-motion", menu)),
-                    ),
-            )
-            .with_priority(2)
-            .into_any_element(),
-        )
+        menu
     }
 }
