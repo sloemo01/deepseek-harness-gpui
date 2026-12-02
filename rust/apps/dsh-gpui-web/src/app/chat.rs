@@ -2901,6 +2901,8 @@ pub(super) struct Permissions {
 #[serde(rename_all = "camelCase")]
 pub(super) struct ProjectionValues {
     #[serde(default)]
+    pub(super) working_directory: Option<String>,
+    #[serde(default)]
     session_stats: Option<SessionStats>,
     #[serde(default)]
     token_usage: Option<TokenUsage>,

@@ -90,6 +90,8 @@ struct Workspace {
     /// ISO-8601 creation time from the workspace feed.
     #[serde(default)]
     created_at: String,
+    #[serde(default)]
+    session_ids: Vec<String>,
 }
 
 impl Workspace {
@@ -145,6 +147,7 @@ enum WorkspaceFrame {
 }
 
 struct Hero {
+    host_home: Option<String>,
     account: account::Account,
     composer: Entity<InputBar>,
     voice: voice::Voice,
@@ -370,6 +373,7 @@ impl Hero {
             preset,
             presets: AgentPresetSeatState::default(),
             preset_loading: false,
+            host_home: None,
             workspaces: Vec::new(),
             workspace_baseline_ready: false,
             default_workspace_checked: false,
@@ -437,6 +441,10 @@ impl Hero {
                                 this.publish_sessions(window, cx);
                             }
                             Some("ready") => {
+                                this.host_home = value
+                                    .pointer("/host/home")
+                                    .and_then(Value::as_str)
+                                    .map(str::to_owned);
                                 this.receive_remote_event(&value, window, cx);
                                 this.publish_sessions(window, cx);
                                 crate::diagnostics::mark_backend_ready();

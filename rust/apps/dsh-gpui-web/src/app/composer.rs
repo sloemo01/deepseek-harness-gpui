@@ -791,6 +791,8 @@ impl Hero {
         };
         let step_ended = matches!(&frame, SessionFollowFrame::Event { event }
             if event.event_type == "step/end");
+        let directory_changed = matches!(&frame, SessionFollowFrame::Event { event }
+            if event.event_type == "workspace-root/change");
         let had_rows = self.turn.has_rows();
         self.turn.transcript.apply_frame(frame);
         if let Some((time, running)) = sidebar_turn {
@@ -810,7 +812,7 @@ impl Hero {
             self.start_ticker(window, cx);
             self.turn.sync_lines();
         }
-        if ended || opened || dock_event || step_ended {
+        if ended || opened || dock_event || step_ended || directory_changed {
             self.refresh_projections(window, cx);
         }
         if ended || opened || dock_event {

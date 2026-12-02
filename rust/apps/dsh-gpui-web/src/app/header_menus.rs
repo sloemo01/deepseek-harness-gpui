@@ -2,6 +2,10 @@
 //! Environment popover and the view-tab overflow menu.
 
 use dsh_client_ui_primitives::units::u131a::MENU_TRANSITION_MS;
+use dsh_client_ui_session_panel::units::u126b::rows::{
+    WorkingDirectoryProjection, abbreviate_home_path, path_parts_of, project_parent,
+    resolve_project_path,
+};
 use dsh_session_query_session_log_export::units::u030b::{
     format_session_markdown, serialize_session_log, session_log_zip_entries,
     session_log_zip_filename, write_zip,
@@ -339,60 +343,80 @@ impl Hero {
 
     fn environment_section(&self, cx: &App) -> impl IntoElement {
         let p = cx.theme().palette;
-        let cwd = self
-            .turn
-            .session
-            .as_deref()
-            .and_then(|id| self.sessions.cwd_of(id))
-            .unwrap_or_default();
-        let path = std::path::Path::new(&cwd);
-        let name = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or(&cwd);
-        let parent = path
-            .parent()
-            .and_then(|path| path.to_str())
-            .unwrap_or_default();
+        let folder = self.turn.session.as_deref().and_then(|id| {
+            let projections = self.turn.projections.borrow();
+            let created_in = self.sessions.cwd_of(id);
+            let workspace_path = self
+                .workspaces
+                .iter()
+                .find(|workspace| workspace.session_ids.iter().any(|session| session == id))
+                .map(|workspace| workspace.path.as_str());
+            let path = resolve_project_path(
+                WorkingDirectoryProjection::Known(projections.working_directory.as_deref()),
+                created_in.as_deref(),
+                workspace_path,
+            )?;
+            let shown = abbreviate_home_path(path, self.host_home.as_deref());
+            let (directory, name) = path_parts_of(&shown);
+            Some((name, project_parent(&directory)))
+        });
         div()
             .flex()
             .flex_col()
             .gap(px(6.0))
-            .child(
-                div()
-                    .text_size(px(12.0))
-                    .line_height(px(18.0))
-                    .text_color(p.alias_label_tertiary)
-                    .child(cx.t("sessionPanel", "section.environment")),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .min_w_0()
-                    .gap(px(8.0))
-                    .h(px(24.0))
-                    .text_size(px(13.0))
+            .when_some(folder, |section, (name, parent)| {
+                section
                     .child(
-                        icon("folder-close")
-                            .size(14.0)
-                            .color(p.alias_label_secondary),
+                        div()
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(cx.t("sessionPanel", "section.environment")),
                     )
                     .child(
                         div()
-                            .text_color(p.alias_label_primary)
-                            .child(name.to_owned()),
+                            .flex()
+                            .items_center()
+                            .min_w_0()
+                            .gap(px(8.0))
+                            .h(px(24.0))
+                            .text_size(px(13.0))
+                            .child(
+                                icon("folder-close")
+                                    .size(16.0)
+                                    .color(p.alias_label_secondary),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_1()
+                                    .flex_wrap()
+                                    .items_baseline()
+                                    .min_w_0()
+                                    .h(px(20.0))
+                                    .overflow_hidden()
+                                    .line_height(px(20.0))
+                                    .child(
+                                        div()
+                                            .max_w_full()
+                                            .min_w_0()
+                                            .truncate()
+                                            .text_color(p.alias_label_primary)
+                                            .child(name),
+                                    )
+                                    .when(!parent.is_empty(), |folder| {
+                                        folder.child(
+                                            div()
+                                                .flex_1()
+                                                .min_w(px(65.0))
+                                                .truncate()
+                                                .text_color(p.alias_label_tertiary)
+                                                .child(format!(" · {parent}")),
+                                        )
+                                    }),
+                            ),
                     )
-                    .when(!parent.is_empty(), |row| {
-                        row.child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .text_color(p.alias_label_tertiary)
-                                .child(format!("· {parent}")),
-                        )
-                    }),
-            )
+            })
     }
 
     /// Copy the oracle Session Markdown of the stored log.
