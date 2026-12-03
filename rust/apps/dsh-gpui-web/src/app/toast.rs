@@ -11,8 +11,7 @@ use super::sidebar_view::ArchiveFilter;
 const HOLD_MS: u64 = 3_000;
 /// Archive notices hold longer so their undo stays reachable.
 const ARCHIVE_HOLD_MS: u64 = 6_000;
-/// Oracle toast link color.
-const LINK: u32 = 0x7aaaff;
+const MAX_WIDTH: f32 = 640.0;
 
 #[derive(Clone)]
 pub(super) enum ToastAction {
@@ -38,6 +37,8 @@ enum ToastTone {
 pub(super) struct Toast {
     tone: ToastTone,
     parts: Vec<Part>,
+    /// Centred on the composer instead of the window.
+    over_composer: bool,
     hold_ms: u64,
     seq: u64,
 }
@@ -50,7 +51,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.show_text_toast(text, ToastTone::Plain, window, cx);
+        self.show_text_toast(text, ToastTone::Plain, false, window, cx);
     }
 
     /// A one-line toast with the success check ahead of the text.
@@ -60,7 +61,7 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.show_text_toast(text, ToastTone::Success, window, cx);
+        self.show_text_toast(text, ToastTone::Success, false, window, cx);
     }
 
     pub(super) fn show_warning_toast(
@@ -69,13 +70,24 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.show_text_toast(text, ToastTone::Warning, window, cx);
+        self.show_text_toast(text, ToastTone::Warning, false, window, cx);
+    }
+
+    /// A warning centred on the composer.
+    pub(super) fn show_composer_toast(
+        &mut self,
+        text: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_text_toast(text, ToastTone::Warning, true, window, cx);
     }
 
     fn show_text_toast(
         &mut self,
         text: SharedString,
         tone: ToastTone,
+        over_composer: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -83,6 +95,7 @@ impl Hero {
             Toast {
                 tone,
                 parts: vec![Part::Text(text)],
+                over_composer,
                 hold_ms: HOLD_MS,
                 seq: 0,
             },
@@ -117,6 +130,7 @@ impl Hero {
             Toast {
                 tone: ToastTone::Success,
                 parts,
+                over_composer: false,
                 hold_ms: ARCHIVE_HOLD_MS,
                 seq: 0,
             },
@@ -163,7 +177,11 @@ impl Hero {
     }
 
     /// Top-centered toast over the whole window.
-    pub(super) fn toast_overlay(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn toast_overlay(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let toast = self.toast.clone()?;
         let p = cx.theme().palette;
         let glyph = match toast.tone {
@@ -172,19 +190,26 @@ impl Hero {
             ToastTone::Warning => Some(("warning-outline", p.alias_state_warn_label)),
         };
         let owner = cx.weak_entity();
-        let mut line = div().flex().flex_wrap().items_center();
+        let (left, width) = if toast.over_composer {
+            let half = self.composer_center();
+            (half - px(MAX_WIDTH), px(2.0 * MAX_WIDTH))
+        } else {
+            (px(0.0), window.viewport_size().width)
+        };
+        let max_width = px(MAX_WIDTH).min(window.viewport_size().width - px(48.0));
+        let mut line = div().flex().flex_wrap().items_center().min_w_0();
         for (index, part) in toast.parts.into_iter().enumerate() {
             line = match part {
-                Part::Text(text) => line.child(div().whitespace_nowrap().child(text)),
+                Part::Text(text) => line.child(div().min_w_0().child(text)),
                 Part::Link(label, action) => {
                     let owner = owner.clone();
                     line.child(
                         div()
                             .id(("toast-action", index))
-                            .px(px(2.0))
+                            .mx(px(3.0))
                             .cursor_pointer()
-                            .text_color(rgb(LINK))
-                            .hover(|style| style.underline())
+                            .text_color(p.alias_toast_action)
+                            .hover(|style| style.opacity(0.8))
                             .on_click(move |_, window, cx| {
                                 let action = action.clone();
                                 let _ = owner.update(cx, |hero, cx| {
@@ -201,13 +226,14 @@ impl Hero {
                 div()
                     .absolute()
                     .top(px(40.0))
-                    .left_0()
-                    .right_0()
+                    .left(left)
+                    .w(width)
                     .flex()
                     .justify_center()
                     .child(super::motion::toast_motion(
                         ("toast-motion", toast.seq as usize),
                         div()
+                            .max_w(max_width)
                             .flex()
                             .items_center()
                             .gap(px(10.0))

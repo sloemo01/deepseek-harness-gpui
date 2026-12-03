@@ -1319,7 +1319,7 @@ impl Hero {
                     }
                     (Err(error), None) => {
                         let text = cx.t_with(TEAM, "mode.failed", &[("message", &error)]);
-                        hero.show_warning_toast(text, window, cx);
+                        hero.show_composer_toast(text, window, cx);
                     }
                 }
                 if hero.turn.session.as_ref() == Some(&session) {

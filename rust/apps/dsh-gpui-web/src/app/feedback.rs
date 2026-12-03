@@ -93,7 +93,7 @@ impl Hero {
                     if let Some(dialog) = hero.feedback.as_mut() {
                         dialog.submitting = false;
                     }
-                    hero.show_warning_toast(cx.t(NS, "error.generic"), window, cx);
+                    hero.show_composer_toast(cx.t(NS, "error.generic"), window, cx);
                 }
             });
         })

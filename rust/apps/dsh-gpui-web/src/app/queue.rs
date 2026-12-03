@@ -226,7 +226,7 @@ impl Hero {
                 }
                 let _ = owner.update_in(cx, |hero, window, cx| {
                     let text = cx.t(ns::CONVERSATION, Action::Steer.failure());
-                    hero.show_warning_toast(text, window, cx);
+                    hero.show_composer_toast(text, window, cx);
                 });
                 return;
             }
@@ -258,7 +258,7 @@ impl Hero {
                 hero.dock.queue.busy = None;
                 if result.is_err() {
                     let text = cx.t(ns::CONVERSATION, action.failure());
-                    hero.show_warning_toast(text, window, cx);
+                    hero.show_composer_toast(text, window, cx);
                 } else if matches!(action, Action::Edit(_)) {
                     hero.dock.queue.edit = None;
                 }

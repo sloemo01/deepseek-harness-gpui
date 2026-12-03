@@ -18,6 +18,8 @@ use web_sys::{
     ProgressEvent, Url, XmlHttpRequest,
 };
 
+use super::image_limits::refusal_reason;
+
 const UPLOAD_PATH: &str = "/api/session/uploadFileBinary";
 
 #[derive(Clone)]
@@ -32,7 +34,8 @@ pub(super) enum Upload {
     Queued,
     Uploading(Option<f32>),
     Ready(String),
-    Failed,
+    /// With the reason when the Host refused the file, which a retry can't change.
+    Failed(Option<String>),
 }
 
 pub(super) fn is_image(media_type: &str) -> bool {
@@ -137,11 +140,26 @@ struct Receipt {
     receipt_id: String,
 }
 
+pub(super) struct UploadError {
+    pub(super) message: String,
+    /// Why the Host refused the file.
+    pub(super) refusal: Option<String>,
+}
+
+impl From<String> for UploadError {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            refusal: None,
+        }
+    }
+}
+
 pub(super) async fn upload(
     session: &str,
     file: &File,
     mut on_progress: impl FnMut(f32) + 'static,
-) -> Result<String, String> {
+) -> Result<String, UploadError> {
     let body = async {
         let query = web_sys::UrlSearchParams::new()?;
         query.append("sessionId", session);
@@ -196,14 +214,18 @@ pub(super) async fn upload(
     let envelope: serde_json::Value =
         serde_json::from_str(&body).map_err(|error| error.to_string())?;
     if envelope["ok"].as_bool() != Some(true) {
-        return Err(envelope["error"]["message"]
-            .as_str()
-            .unwrap_or("File upload failed")
-            .to_owned());
+        let error = &envelope["error"];
+        return Err(UploadError {
+            message: error["message"]
+                .as_str()
+                .unwrap_or("File upload failed")
+                .to_owned(),
+            refusal: refusal_reason(error).map(str::to_owned),
+        });
     }
     serde_json::from_value::<Receipt>(envelope["value"].clone())
         .map(|receipt| receipt.receipt_id)
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string().into())
 }
 
 pub(super) fn upload_spinner(id: uuid::Uuid, color: Hsla) -> AnyElement {

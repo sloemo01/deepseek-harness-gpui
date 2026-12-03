@@ -3609,6 +3609,11 @@ impl BrowserBackend {
         let attachments = crate::command_plane::open_attachment_store(
             options.attachment_home.as_deref().unwrap_or(state_root),
         );
+        projections
+            .register_projection(Arc::new(
+                crate::command_plane::ImageLimitsProjectionUnit(attachments.clone()),
+            ))
+            .map_err(|error| format!("imageLimits projection registration failed: {error}"))?;
         let standalone_tooling = profile
             .as_ref()
             .map(|(profile, _)| {

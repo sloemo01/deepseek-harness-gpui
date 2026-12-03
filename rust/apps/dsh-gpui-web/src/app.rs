@@ -57,6 +57,7 @@ mod fixture;
 mod follow;
 mod header_menus;
 mod highlight;
+mod image_limits;
 mod jobs;
 mod md;
 mod menu;
@@ -320,6 +321,9 @@ impl Hero {
                     cx,
                 ),
                 InputBarEvent::SteerQueue => this.steer_queue(window, cx),
+                InputBarEvent::UploadsHeld(text) => {
+                    this.show_composer_toast(text.clone(), window, cx)
+                }
                 InputBarEvent::Stop => this.cancel_turn(window, cx),
                 InputBarEvent::RetryContinuation => this.retry_continuation(window, cx),
                 InputBarEvent::ToggleCommandMenu => this.toggle_plus_menu(window, cx),
@@ -956,7 +960,7 @@ impl Render for Hero {
             .children(self.add_workspace_dialog(cx))
             .children(self.header_popover(window, cx))
             .children(self.feedback_dialog(window, cx))
-            .children(self.toast_overlay(cx))
+            .children(self.toast_overlay(window, cx))
             .children(self.presented_menu(cx))
             .child(self.account.overlay.clone())
             .when(self.settings.open, |shell| {

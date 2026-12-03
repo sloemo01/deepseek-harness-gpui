@@ -815,6 +815,51 @@ impl SessionProjection for ModelSelectionProjectionUnit {
     }
 }
 
+/// The `imageLimits` projection: the attachment store's image limits, the
+/// same for every Session. It folds no events.
+pub struct ImageLimitsProjectionUnit(pub Arc<dyn AttachmentStore>);
+
+impl SessionProjection for ImageLimitsProjectionUnit {
+    fn id(&self) -> &str {
+        "imageLimits"
+    }
+
+    fn version(&self) -> u32 {
+        1
+    }
+
+    fn initial_state(&self) -> Value {
+        Value::Null
+    }
+
+    fn apply(&self, state: &Value, _: &ProjectionEvent) -> Value {
+        state.clone()
+    }
+
+    fn validate_state(&self, state: &Value) -> bool {
+        state.is_null()
+    }
+
+    fn validate_view(&self, view: &Value) -> bool {
+        serde_json::from_value::<
+            dsh_attachment_attachment::units::u009a::types::ImageAttachmentLimits,
+        >(view.clone())
+        .is_ok()
+    }
+
+    fn has_wire_view(&self) -> bool {
+        true
+    }
+
+    fn wire_view(&self, _: &Value) -> Option<Value> {
+        serde_json::to_value(self.0.image_limits()).ok()
+    }
+
+    fn wire_summary(&self) -> bool {
+        false
+    }
+}
+
 /// Central-registry adapter of the oracle's continuation projection. The pure
 /// fold lives in `u010b`; this unit only adapts the registry's JSON state and
 /// event vocabulary, exactly as the oracle registers

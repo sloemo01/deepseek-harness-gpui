@@ -20,9 +20,10 @@ use serde_json::{Value, json};
 use super::activity::Activity;
 use super::attachments::{self, Attachment, Upload};
 use super::composer_files;
+use super::image_limits::prompt_error_text;
 use super::chat::{self, ChatLine, ComposerStat, ProjectionValues};
 use super::{Hero, column_width};
-use crate::transport::{self, Mux};
+use crate::transport::{self, Mux, UnaryFailure};
 
 const FOLLOW: &str = "session/follow";
 const MAX_PROMPT_BYTES: usize = 64 * 1024;
@@ -80,6 +81,10 @@ pub(super) struct Turn {
     feedback: HashMap<String, bool>,
     pub(super) projections: Rc<RefCell<ProjectionValues>>,
     projections_pending: bool,
+    /// Whether the session's projections were read, with or without success.
+    projections_read: bool,
+    /// Files that wait for the Host's image limits.
+    pub(super) unchecked_files: Vec<web_sys::File>,
     projections_dirty: bool,
     pub(super) activity: Activity,
     ticking: bool,
@@ -142,6 +147,8 @@ impl Turn {
             feedback: HashMap::new(),
             projections: Rc::default(),
             projections_pending: false,
+            projections_read: false,
+            unchecked_files: Vec::new(),
             projections_dirty: false,
             activity: Activity::default(),
             ticking: false,
@@ -165,6 +172,11 @@ impl Turn {
     /// queued or steered input.
     pub(super) fn busy(&self) -> bool {
         self.queued.is_some() || self.submission_phase != InputPhase::Plain || self.submitting_files
+    }
+
+    /// Whether the Host's image limits are known to be there or missing.
+    pub(super) fn limits_settled(&self) -> bool {
+        self.projections_read
     }
 
     fn uploads_pending(&self) -> bool {
@@ -466,6 +478,7 @@ impl Hero {
         props.facts.reduced_motion = super::motion::reduced();
         props.facts.attachment_count = self.turn.attachments.len();
         props.facts.uploads_pending = self.turn.uploads_pending();
+        props.facts.uploads_held_text = self.uploads_held_text(cx);
         props.facts.queue_len = self.queued_rows().len();
         props.facts.plan_active = self
             .turn
@@ -552,7 +565,13 @@ impl Hero {
             let values = projections.borrow();
             match slot {
                 InputBarSlot::Attachments => {
-                    composer_files::rail(&attachment_rows, locked, &hero, cx)
+                    composer_files::rail(
+                        &attachment_rows,
+                        values.image_limits.as_ref(),
+                        locked,
+                        &hero,
+                        cx,
+                    )
                 }
                 InputBarSlot::Permission => chat::permission_chip(
                     &values,
@@ -766,7 +785,7 @@ impl Hero {
         }
         if retry {
             if let Some(row) = self.turn.attachments.iter_mut().find(|row| row.id == id)
-                && matches!(row.state, Upload::Failed)
+                && matches!(row.state, Upload::Failed(_))
             {
                 row.state = Upload::Queued;
             }
@@ -812,8 +831,8 @@ impl Hero {
                     row.state = match result {
                         Ok(receipt) => Upload::Ready(receipt),
                         Err(error) => {
-                            log::warn!("file upload: {error}");
-                            Upload::Failed
+                            log::warn!("file upload: {}", error.message);
+                            Upload::Failed(error.refusal)
                         }
                     };
                     hero.sync_composer(window, cx);
@@ -863,9 +882,10 @@ impl Hero {
                         this.refresh_sessions(window, cx);
                     }
                     Err(error) => {
+                        this.turn.unchecked_files.clear();
                         for row in &mut this.turn.attachments {
                             if matches!(row.state, Upload::Queued) {
-                                row.state = Upload::Failed;
+                                row.state = Upload::Failed(None);
                             }
                         }
                         this.turn_failed(error, window, cx);
@@ -1160,11 +1180,11 @@ impl Hero {
         cx.spawn_in(window, async move |this, cx| {
             let args = json!({ "request": request });
             let result = if child {
-                transport::unary::<Value>("subagents/prompt", args)
+                transport::unary_result::<Value>("subagents/prompt", args)
                     .await
-                    .map(|_| AcceptedPrompt { accepted: true })
+                    .map(|_| Some(AcceptedPrompt { accepted: true }))
             } else {
-                transport::unary::<AcceptedPrompt>("session/prompt", args).await
+                transport::unary_result::<AcceptedPrompt>("session/prompt", args).await
             };
             let _ = this.update_in(cx, |this, window, cx| {
                 // A detached carrier can fail before the unary reply arrives.
@@ -1174,7 +1194,7 @@ impl Hero {
                 }
                 this.turn.submission_phase = InputPhase::Plain;
                 match result {
-                    Ok(AcceptedPrompt { accepted: true }) => {
+                    Ok(Some(AcceptedPrompt { accepted: true })) => {
                         if this.turn.unaccepted.take().is_none() {
                             this.turn.draft.clear();
                         }
@@ -1183,7 +1203,14 @@ impl Hero {
                         this.sync_composer(window, cx);
                     }
                     Ok(_) => this.turn_failed("Host did not accept the prompt".into(), window, cx),
-                    Err(error) => this.turn_failed(error, window, cx),
+                    Err(UnaryFailure::Transport(error)) => this.turn_failed(error, window, cx),
+                    Err(UnaryFailure::Remote(error)) => {
+                        this.submission_failed(&error.to_string());
+                        let limits = this.turn.projections.borrow().image_limits.clone();
+                        let text = prompt_error_text(&error, limits.as_ref(), cx);
+                        this.show_composer_toast(text, window, cx);
+                        this.sync_composer(window, cx);
+                    }
                 }
             });
         })
@@ -1191,6 +1218,14 @@ impl Hero {
     }
 
     fn turn_failed(&mut self, error: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.submission_failed(&error);
+        self.turn.error = Some(cx.t(ns::COMMON, "load.failed"));
+        self.sync_composer(window, cx);
+        cx.notify();
+    }
+
+    /// Return to the draft that was being sent.
+    fn submission_failed(&mut self, error: &str) {
         log::warn!("{error}");
         self.turn.queued = None;
         self.turn.pending_plus_menu = false;
@@ -1200,9 +1235,6 @@ impl Hero {
         self.turn.submission_phase = InputPhase::Plain;
         self.turn.wait_for_end = false;
         self.withdraw_echo();
-        self.turn.error = Some(cx.t(ns::COMMON, "load.failed"));
-        self.sync_composer(window, cx);
-        cx.notify();
     }
 
     /// Fetch the file summaries announced by `workspace/changes` events.
@@ -1349,6 +1381,7 @@ impl Hero {
                     return;
                 }
                 this.turn.projections_pending = false;
+                this.turn.projections_read = true;
                 match result {
                     Ok((values, wire)) => {
                         crate::diagnostics::note_projection_refresh(Ok(()));
@@ -1367,6 +1400,8 @@ impl Hero {
                         log::warn!("{error}");
                     }
                 }
+                let files = std::mem::take(&mut this.turn.unchecked_files);
+                this.admit_files(files, window, cx);
                 if std::mem::take(&mut this.turn.projections_dirty) {
                     this.refresh_projections(window, cx);
                 }

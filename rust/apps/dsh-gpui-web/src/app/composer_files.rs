@@ -8,7 +8,6 @@ use std::{
     time::Duration,
 };
 
-use dsh_client_ui_conversation::units::u119c::InputBar;
 use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, file_extension, file_size_text};
 use dsh_ui_prelude::{
     ActiveTheme, IconWeight, Localize,
@@ -19,14 +18,15 @@ use dsh_ui_prelude::{
 };
 use futures::{StreamExt, channel::mpsc};
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, Context, Div, Entity, FontWeight, Image, ImageFormat,
+    Animation, AnimationExt, AnyElement, App, Context, Div, FontWeight, Image, ImageFormat, Pixels,
     ScrollHandle, SharedString, WeakEntity, Window, canvas, div, img, point, prelude::*, px,
 };
 use wasm_bindgen::{JsCast, closure::Closure};
 
 use super::{
     Hero,
-    attachments::{Attachment, Upload, upload_progress, upload_spinner},
+    attachments::{Attachment, Upload, is_image, upload_progress, upload_spinner},
+    image_limits::{ImageLimits, attachment_error_text},
     message_images::Picture,
     motion,
 };
@@ -61,6 +61,7 @@ fn edges(handle: &ScrollHandle) -> (bool, bool) {
 /// sideways, `None` without any.
 pub(super) fn rail(
     rows: &[Attachment],
+    limits: Option<&ImageLimits>,
     locked: bool,
     hero: &WeakEntity<Hero>,
     cx: &App,
@@ -108,7 +109,7 @@ pub(super) fn rail(
                         cx.stop_propagation();
                     })
                     .children(rows.iter().map(|row| match Picture::local(row) {
-                        Some(picture) => image_tile(row, &picture, locked, hero, cx),
+                        Some(picture) => image_tile(row, &picture, limits, locked, hero, cx),
                         None => file_card(row, locked, hero, cx),
                     })),
             )
@@ -282,13 +283,20 @@ fn progress(row: &Attachment, image: bool, cx: &App) -> Option<AnyElement> {
 fn image_tile(
     row: &Attachment,
     picture: &Picture,
+    limits: Option<&ImageLimits>,
     locked: bool,
     hero: &WeakEntity<Hero>,
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
     let group = SharedString::from(format!("draft-image-{}", row.id));
-    let failed = matches!(row.state, Upload::Failed);
+    let failed = matches!(row.state, Upload::Failed(_));
+    let refusal = match &row.state {
+        Upload::Failed(reason) => reason
+            .as_deref()
+            .map(|reason| attachment_error_text(reason, limits, cx)),
+        _ => None,
+    };
     let loaded = picture.loaded(None, cx).ok().flatten();
     let tile = div()
         .id(SharedString::from(format!("{group}-open")))
@@ -303,7 +311,10 @@ fn image_tile(
                 .when(failed, |image| image.opacity(0.4))
         }));
     let tile = if failed {
-        tile.when(!locked, |tile| tile.on_click(change(row, true, hero)))
+        tile.when(refusal.is_some(), |tile| tile.cursor_default())
+            .when(refusal.is_none() && !locked, |tile| {
+                tile.on_click(change(row, true, hero))
+            })
             .child(
                 div()
                     .absolute()
@@ -312,9 +323,13 @@ fn image_tile(
                     .items_center()
                     .justify_center()
                     .child(
-                        icon("refresh-outline")
-                            .size(16.0)
-                            .color(p.alias_state_error_primary),
+                        icon(if refusal.is_some() {
+                            "warning-outline"
+                        } else {
+                            "refresh-outline"
+                        })
+                        .size(16.0)
+                        .color(p.alias_state_error_primary),
                     ),
             )
     } else {
@@ -348,10 +363,13 @@ fn image_tile(
             tile.child(
                 hint(
                     format!("{group}-failed"),
-                    cx.t(NS, "file.uploadFailed"),
+                    refusal
+                        .clone()
+                        .unwrap_or_else(|| cx.t(NS, "file.uploadFailed").into()),
                     Side::Top,
                 )
-                .delay(300),
+                .delay(300)
+                .when(refusal.is_some(), |hint| hint.live()),
             )
         })
         .children(progress(row, true, cx))
@@ -363,11 +381,11 @@ fn file_card(row: &Attachment, locked: bool, hero: &WeakEntity<Hero>, cx: &App) 
     let p = cx.theme().palette;
     let group = SharedString::from(format!("draft-file-{}", row.id));
     let name = row.file.name();
-    let failed = matches!(row.state, Upload::Failed);
+    let failed = matches!(row.state, Upload::Failed(_));
     let uploading = matches!(row.state, Upload::Queued | Upload::Uploading(_));
     let meta: SharedString = match row.state {
         Upload::Queued | Upload::Uploading(_) => cx.t(NS, "file.uploading").into(),
-        Upload::Failed => cx.t(NS, "file.uploadFailed").into(),
+        Upload::Failed(_) => cx.t(NS, "file.uploadFailed").into(),
         Upload::Ready(_) => file_meta(&name, row.file.size() as u64),
     };
     div()
@@ -501,6 +519,7 @@ pub(super) struct FileEvents {
     mounted: Rc<Cell<bool>>,
     accepts: Rc<Cell<bool>>,
     dragging: bool,
+    center: Rc<Cell<Pixels>>,
 }
 
 impl Drop for FileEvents {
@@ -524,9 +543,12 @@ impl FileEvents {
                 let alive = hero.update_in(cx, |hero, window, cx| match event {
                     FileEvent::Dragging(dragging) => {
                         hero.file_events.dragging = dragging;
+                        if dragging && hero.accepts_files() {
+                            hero.ensure_composer_session(window, cx);
+                        }
                         cx.notify();
                     }
-                    FileEvent::Files(incoming) if incoming.directory => hero.show_toast(
+                    FileEvent::Files(incoming) if incoming.directory => hero.show_composer_toast(
                         cx.t(NS, "attachment.directoryDesktopOnly").into(),
                         window,
                         cx,
@@ -546,6 +568,7 @@ impl FileEvents {
             mounted: Rc::default(),
             accepts: Rc::default(),
             dragging: false,
+            center: Rc::default(),
         };
         let (mounted, pasted) = (events.mounted.clone(), send.clone());
         events.listen("paste", move |event| {
@@ -616,15 +639,55 @@ impl Hero {
     }
 
     /// The composer, taking pasted and dropped files while it is drawn.
-    pub(super) fn file_target(&self) -> Entity<InputBar> {
+    pub(super) fn file_target(&self) -> Div {
         self.file_events.mounted.set(true);
         self.file_events.accepts.set(self.accepts_files());
-        self.composer.clone()
+        let center = self.file_events.center.clone();
+        div()
+            .relative()
+            .w_full()
+            .child(
+                canvas(
+                    move |bounds, _, _| center.set(bounds.center().x),
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+            )
+            .child(self.composer.clone())
+    }
+
+    /// Horizontal centre of the composer as last drawn.
+    pub(super) fn composer_center(&self) -> Pixels {
+        self.file_events.center.get()
     }
 
     /// Called before each draw of the page.
     pub(super) fn reset_file_target(&self) {
         self.file_events.mounted.set(false);
+    }
+
+    /// What Enter explains while a file keeps the draft from being sent.
+    pub(super) fn uploads_held_text(&self, cx: &App) -> SharedString {
+        let failed = self
+            .turn
+            .attachments
+            .iter()
+            .find_map(|row| match &row.state {
+                Upload::Failed(reason) => Some(reason.as_deref()),
+                _ => None,
+            });
+        match failed {
+            None => cx.t(NS, "file.stillUploading").into(),
+            Some(None) => cx.t(NS, "file.uploadFailed").into(),
+            Some(Some(reason)) => attachment_error_text(
+                reason,
+                self.turn.projections.borrow().image_limits.as_ref(),
+                cx,
+            ),
+        }
     }
 
     pub(super) fn add_files(
@@ -637,7 +700,50 @@ impl Hero {
             return;
         }
         if !self.accepts_files() {
-            self.show_toast(cx.t(NS, "attachment.dropBlocked").into(), window, cx);
+            self.show_composer_toast(cx.t(NS, "attachment.dropBlocked").into(), window, cx);
+            return;
+        }
+        if !self.turn.limits_settled() {
+            self.turn.unchecked_files.extend(files);
+            self.ensure_composer_session(window, cx);
+            return;
+        }
+        self.admit_files(files, window, cx);
+    }
+
+    /// Add files to the draft unless they break an image limit.
+    pub(super) fn admit_files(
+        &mut self,
+        files: Vec<web_sys::File>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if files.is_empty() {
+            return;
+        }
+        let refusal = self
+            .turn
+            .projections
+            .borrow()
+            .image_limits
+            .as_ref()
+            .and_then(|limits| {
+                let types: Vec<String> = files.iter().map(|file| file.type_()).collect();
+                limits.refusal(
+                    self.turn
+                        .attachments
+                        .iter()
+                        .filter(|row| is_image(&row.file.type_()))
+                        .map(|row| row.file.size() as u64),
+                    types
+                        .iter()
+                        .map(String::as_str)
+                        .zip(files.iter().map(|file| file.size() as u64)),
+                    cx,
+                )
+            });
+        if let Some(refusal) = refusal {
+            self.show_composer_toast(refusal, window, cx);
             return;
         }
         self.turn
@@ -664,11 +770,14 @@ impl Hero {
             ))
         });
         let p = cx.theme().palette;
-        let (image, title) = if self.file_events.accepts.get() {
+        let accepts = self.file_events.accepts.get();
+        let (image, title) = if accepts {
             (&DROP, "attachment.dropTitle")
         } else {
             (&BLOCKED, "attachment.dropBlocked")
         };
+        let projections = self.turn.projections.borrow();
+        let limits = projections.image_limits.as_ref().filter(|_| accepts);
         let mask = div()
             .absolute()
             .inset_0()
@@ -693,7 +802,15 @@ impl Hero {
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(p.alias_label_primary)
                             .child(cx.t(NS, title)),
-                    ),
+                    )
+                    .children(limits.map(|limits| {
+                        div()
+                            .mt(px(16.0))
+                            .text_size(px(14.0))
+                            .line_height(px(22.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(limits.invitation(cx))
+                    })),
             );
         Some(if motion::reduced() {
             mask.into_any_element()

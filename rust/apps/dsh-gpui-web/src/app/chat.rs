@@ -3325,6 +3325,8 @@ pub(super) struct ProjectionValues {
     #[serde(default)]
     pub(super) permissions: Option<Permissions>,
     #[serde(default)]
+    pub(super) image_limits: Option<super::image_limits::ImageLimits>,
+    #[serde(default)]
     pub(super) agent_team: Option<super::team::TeamProjection>,
     #[serde(default)]
     pub(super) agent_preset: Option<String>,
