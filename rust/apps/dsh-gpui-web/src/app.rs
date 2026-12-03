@@ -1003,6 +1003,8 @@ impl Hero {
             cx,
         );
 
+        let seat_width = (cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE)
+            .min((column - HERO_SCROLL_GUTTER).max(0.0));
         let toggle_right = cx.weak_entity();
         let right_open = self.panels.is_open();
         div()
@@ -1050,10 +1052,13 @@ impl Hero {
                     .items_center()
                     .min_h(px(HERO_SEAT_HEIGHT))
                     .pb(px(HERO_SEAT_PADDING_BOTTOM))
-                    .w_full()
-                    .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+                    // Definite widths: the headline and the toolbar wrap, and an
+                    // unknown width would reserve a second line for each.
+                    .w(px(seat_width))
+                    .flex_none()
                     .child(
                         div()
+                            .w(px(seat_width))
                             .flex()
                             .flex_wrap()
                             .items_center()

@@ -971,18 +971,24 @@ impl Render for InputBar {
             .id("composer-input-surface")
             .debug_selector(|| "composer-input-surface".into())
             .w_full()
+            .flex_none()
             .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
             .overflow_y_scroll()
             .track_scroll(&self.editor_scroll)
             .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
             .child(grow);
 
+        let card_width = axis
+            .composer_card_max_width
+            .min(facts.column_width - 2.0 * axis.side_clearance);
         let mut card = div()
             .id("composer-card")
             .debug_selector(|| "composer-card".into())
             .group("composer-card")
-            .w_full()
-            .max_w(px(axis.composer_card_max_width))
+            // A definite width, so that a wrapped draft and the toolbar are
+            // measured at the width they are laid out with.
+            .w(px(card_width))
+            .max_w_full()
             .mx_auto()
             .flex()
             .flex_col()
@@ -1113,10 +1119,7 @@ impl Render for InputBar {
         } else {
             None
         };
-        let control_gap = toolbar_gap(
-            axis.composer_card_max_width
-                .min(facts.column_width - 2.0 * axis.side_clearance),
-        );
+        let control_gap = toolbar_gap(card_width);
 
         let mut add = Self::circular_button(
             "composer-add",
@@ -1272,6 +1275,8 @@ impl Render for InputBar {
         }
 
         let mut control_row = div()
+            .w(px(card_width))
+            .max_w_full()
             .flex()
             .flex_wrap()
             .items_center()
