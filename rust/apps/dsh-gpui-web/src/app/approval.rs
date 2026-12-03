@@ -207,7 +207,7 @@ impl Hero {
             .approvals
             .pending
             .iter()
-            .find(|row| row.agent_id == session || self.approvals.pending.len() == 1)?;
+            .find(|row| row.agent_id == session)?;
         let p = cx.theme().palette;
         let code = cx.theme().typography.code_family.clone();
         let command = row
