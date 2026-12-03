@@ -603,11 +603,14 @@ impl Hero {
                 scroller.child(div().flex().child(more))
             })
             .children(failure);
-        let bar = preview.bar.always(
-            &preview.scroll,
-            theme.scrollbar_thumb(Elevation::L2, false),
-            theme.scrollbar_thumb(Elevation::L2, true),
-        );
+        let bar = preview
+            .bar
+            .always(
+                &preview.scroll,
+                theme.scrollbar_thumb(Elevation::L2, false),
+                theme.scrollbar_thumb(Elevation::L2, true),
+            )
+            .right_0();
         div()
             .flex()
             .flex_col()
