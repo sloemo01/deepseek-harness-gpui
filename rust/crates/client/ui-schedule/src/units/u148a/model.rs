@@ -369,3 +369,32 @@ pub enum ScheduleDeleteResult {
 pub struct ScheduleDeleteInactiveResult {
     pub deleted: u64,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_task_before_its_first_run_decodes_from_the_host_catalog() {
+        let entry: ScheduleCatalogEntry = serde_json::from_value(serde_json::json!({
+            "kind": "rrule",
+            "id": "schedule-1",
+            "title": "Monthly",
+            "prompt": "Say hello",
+            "rrule": "DTSTART;TZID=Asia/Calcutta:20261203T144200\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=2,-1;BYSETPOS=1",
+            "scheduledAt": "2027-01-02T09:12:00.000Z",
+            "target": {
+                "kind": "new_once",
+                "sessionId": "session-1",
+                "create": { "cwd": "/work" },
+            },
+            "involvedSessionIds": ["session-1"],
+            "status": "active",
+            "createdAt": "2026-12-03T08:12:13.621Z",
+            "updatedAt": "2026-12-03T08:12:13.621Z",
+        }))
+        .unwrap();
+        assert_eq!(entry.id(), "schedule-1");
+        assert_eq!(entry.title(), "Monthly");
+    }
+}
