@@ -2046,11 +2046,18 @@ impl CredentialsBackend {
             )
             .await
             .map_err(|error| error.to_string())?;
-        Ok(Self {
-            provider: Arc::new(provider),
+        Ok(Self::with_provider(Arc::new(provider)))
+    }
+
+    /// Serve an already open store, such as the mounted profile's.
+    fn with_provider(
+        provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+    ) -> Self {
+        Self {
+            provider,
             events: Arc::new(SyncMutex::new(None)),
             write_serialization: Arc::new(AsyncMutex::new(())),
-        })
+        }
     }
 
     fn set_event_broker(&self, broker: RemoteEventBroker) {
@@ -3563,7 +3570,16 @@ impl BrowserBackend {
             .unwrap_or_else(|_| "/".to_owned());
         let settings = SettingsBackend::open(state_root).await?;
         let shortcuts = BrowserShortcutsBackend::new(settings.clone());
-        let credentials = CredentialsBackend::open(state_root).await?;
+        // A mounted profile owns `$DSH_HOME/.credentials.yaml`, which its model
+        // routes read; Settings must write that same store.
+        let credentials = match profile.as_ref().and_then(|(profile, _)| {
+            profile.get::<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>(
+                "credentials.local",
+            )
+        }) {
+            Some(provider) => CredentialsBackend::with_provider(provider),
+            None => CredentialsBackend::open(state_root).await?,
+        };
         let runtime = if let Some((profile, _)) = &profile {
             let sessions = profile
                 .get::<SessionStore>("sessions")

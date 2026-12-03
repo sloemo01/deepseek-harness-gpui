@@ -125,6 +125,10 @@ impl Plugin for CredentialsLocalPlugin {
             "credentials",
             Arc::new(dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService(erased)),
         )?;
+        // The same store, concrete, for hosts that also relay its change events
+        // (the web backend's credentials Remote), so Settings and the model
+        // routes read and write one file.
+        ctx.provide("credentials.local", provider.clone())?;
         ctx.effect(move || async move {
             provider.close().await;
         })?;
