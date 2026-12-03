@@ -159,7 +159,8 @@ impl Hero {
             return;
         }
         let chat = Self::new_side_chat(session, address, window, cx);
-        self.open_chat_tab(Tab::Chat(chat), window, cx);
+        // A drop on an open pane adds a tab beside its Start page.
+        self.open_chat_tab_in(Tab::Chat(chat), pane.is_none(), window, cx);
     }
 
     /// The session of a side chat and, for a subagent, its address.

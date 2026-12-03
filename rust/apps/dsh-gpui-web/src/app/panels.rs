@@ -1380,10 +1380,21 @@ impl Hero {
     }
 
     pub(super) fn open_chat_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_chat_tab_in(tab, true, window, cx);
+    }
+
+    /// Open `tab`; `replace_start` lets it take the place of a Start page.
+    pub(super) fn open_chat_tab_in(
+        &mut self,
+        tab: Tab,
+        replace_start: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let already_open = self.panels.open;
         self.panels.guide_menu = None;
         self.open_right();
-        self.panels.reveal(tab, true, already_open);
+        self.panels.reveal(tab, replace_start, already_open);
         self.panels.prune_previews();
         self.sync_right_width(window);
         self.sync_composer(window, cx);
