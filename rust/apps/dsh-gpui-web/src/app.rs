@@ -45,6 +45,7 @@ mod connection;
 mod context_row;
 mod dock;
 mod feedback;
+mod file_image;
 mod file_view;
 mod fish;
 mod fixture;
@@ -915,6 +916,7 @@ impl Render for Hero {
         }
         dsh_ui_prelude::components::set_hairline_scale(window.scale_factor());
         self.reset_file_target();
+        self.sweep_image_files(cx);
         self.open_pending_plan_review(window, cx);
         self.focus_pending_answer(window, cx);
         let left = self.left_sidebar(window, cx);
@@ -945,7 +947,7 @@ impl Render for Hero {
             .children(self.voice_setup_over_page())
             .children(self.rename_dialog(cx))
             .children(self.view_menu(cx))
-            .children(self.floating_panel(cx))
+            .children(self.floating_panel(window, cx))
             .children(self.add_workspace_dialog(cx))
             .children(self.header_popover(window, cx))
             .children(self.feedback_dialog(window, cx))

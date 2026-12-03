@@ -713,6 +713,7 @@ pub(super) struct Panels {
     tree_loaded: bool,
     listing_truncated: bool,
     previews: Vec<Preview>,
+    pub(super) images: Vec<super::file_image::ImageFile>,
     /// File shown in the floating panel (`Open in floating panel`).
     float: Option<String>,
     /// Top-left of the floating panel; `None` uses the default seat.
@@ -813,6 +814,16 @@ impl Panels {
             || self.panes.iter().any(|pane| {
                 matches!(pane.active_tab(), Some(Tab::File { path: open, .. }) if open == path)
             })
+    }
+
+    /// Take out the image files that are not shown any more.
+    pub(super) fn take_hidden_images(&mut self) -> Vec<super::file_image::ImageFile> {
+        let images = std::mem::take(&mut self.images);
+        let (shown, hidden) = images
+            .into_iter()
+            .partition(|image| self.shows_file(&image.path));
+        self.images = shown;
+        hidden
     }
 
     fn prune_previews(&mut self) {
@@ -1789,7 +1800,11 @@ impl Hero {
     }
 
     /// The floating preview window, when one is open.
-    pub(super) fn floating_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn floating_panel(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let path = self.panels.float.clone()?;
         let theme = cx.theme();
         let p = theme.palette;
@@ -1910,7 +1925,7 @@ impl Hero {
                             ),
                     ),
             )
-            .child(self.file_body(&path, false, cx));
+            .child(self.file_body(&path, false, window, cx));
         if !dragging {
             return Some(panel.into_any_element());
         }
@@ -1946,6 +1961,9 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
+        if self.file_viewer(&path) == super::file_view::Viewer::Image {
+            return self.load_image_file(path, cx);
+        }
         let Some(session_id) = self.turn.session.clone() else {
             return;
         };
@@ -2269,7 +2287,9 @@ impl Hero {
         let p = cx.theme().palette;
         let body = match pane.active_tab().cloned() {
             Some(Tab::Files) => self.files_body(cx).into_any_element(),
-            Some(Tab::File { path, .. }) => self.file_body(&path, true, cx).into_any_element(),
+            Some(Tab::File { path, .. }) => {
+                self.file_body(&path, true, window, cx).into_any_element()
+            }
             Some(Tab::Plan { text, .. }) => div()
                 .id("plan-full")
                 .flex_1()
@@ -3232,7 +3252,15 @@ impl Hero {
             .child(diff_lines(diff, false, cx))
     }
 
-    fn file_body(&self, path: &str, docked: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn file_body(
+        &self,
+        path: &str,
+        docked: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let image = (self.file_viewer(path) == super::file_view::Viewer::Image)
+            .then(|| self.image_file_body(path, window, cx));
         let p = cx.theme().palette;
         let code = cx.theme().typography.code_family.clone();
         let office = matches!(
@@ -3241,11 +3269,12 @@ impl Hero {
                 .as_deref(),
             Some("docx" | "xlsx" | "pptx" | "doc" | "xls" | "ppt")
         );
+        let source = !office && image.is_none();
         let preview = self
             .panels
             .previews
             .iter()
-            .find(|preview| preview.path == path && !office);
+            .find(|preview| preview.path == path && source);
         div()
             .flex()
             .flex_col()
@@ -3262,6 +3291,7 @@ impl Hero {
                     .when_some(preview, |body, preview| {
                         body.child(self.file_content(preview, docked, cx))
                     })
+                    .children(image)
                     .when(office, |body| {
                         body.flex()
                             .flex_col()
@@ -3282,18 +3312,15 @@ impl Hero {
                             )
                             .child(div().text_center().child(cx.t("sidebarOffice", "invalid")))
                     })
-                    .when(
-                        preview.is_none() && !office && self.panels.pending,
-                        |body| {
-                            body.child(
-                                PanelState::Loading {
-                                    message: Some(cx.t("sidebarFiles", "loading")),
-                                    rows: 1,
-                                }
-                                .render(None, cx),
-                            )
-                        },
-                    ),
+                    .when(preview.is_none() && source && self.panels.pending, |body| {
+                        body.child(
+                            PanelState::Loading {
+                                message: Some(cx.t("sidebarFiles", "loading")),
+                                rows: 1,
+                            }
+                            .render(None, cx),
+                        )
+                    }),
             )
     }
 

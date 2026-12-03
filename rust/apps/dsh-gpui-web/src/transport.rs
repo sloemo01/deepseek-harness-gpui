@@ -79,6 +79,39 @@ pub async fn call(method: &'static str, args: Value) -> Result<(), String> {
         .map(|_| ())
 }
 
+/// The whole content of a workspace file, read in ranges whose JSON stays
+/// below [`MAX_RPC_BYTES`].
+pub async fn read_file_bytes(session: &str, path: &str) -> Result<Vec<u8>, String> {
+    const RANGE: u64 = 256 * 1024;
+    #[derive(Deserialize)]
+    struct Part {
+        version: String,
+        data: Vec<u8>,
+        eof: bool,
+    }
+    let mut data = Vec::new();
+    let mut version = None;
+    loop {
+        let part = unary::<Part>(
+            "workspaceFiles/readBytes",
+            json!({
+                "workspaceFileScopeId": session,
+                "path": path,
+                "options": {"range": {"offset": data.len(), "length": RANGE}},
+            }),
+        )
+        .await?;
+        if version.get_or_insert_with(|| part.version.clone()) != &part.version {
+            return Err(format!("{path} changed while it was read"));
+        }
+        let empty = part.data.is_empty();
+        data.extend(part.data);
+        if part.eof || empty {
+            return Ok(data);
+        }
+    }
+}
+
 pub async fn unary_optional<T: DeserializeOwned>(
     method: &'static str,
     args: Value,

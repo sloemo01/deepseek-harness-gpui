@@ -18,6 +18,7 @@ const LINE: f32 = 19.0;
 /// How a file is shown.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Viewer {
+    Image,
     Markdown,
     Code,
     Text,
@@ -31,6 +32,12 @@ impl Viewer {
             .rsplit_once('.')
             .map(|(_, ext)| ext.to_ascii_lowercase());
         let mut all = Vec::new();
+        match super::file_image::media_type(path) {
+            // SVG source is worth reading; other images are not text.
+            Some("image/svg+xml") => all.push(Self::Image),
+            Some(_) => return vec![Self::Image],
+            None => {}
+        }
         if matches!(ext.as_deref(), Some("md" | "markdown")) {
             all.push(Self::Markdown);
         }
@@ -43,6 +50,7 @@ impl Viewer {
 
     fn label(self, cx: &App) -> SharedString {
         match self {
+            Self::Image => cx.t("sidebarImage", "title"),
             Self::Markdown => cx.t("documentMarkdown", "viewer.label"),
             Self::Code => cx.t("sidebarCodePreview", "title"),
             Self::Text => cx.t("sidebarDocumentPreview", "viewer.text"),
@@ -183,9 +191,13 @@ impl Hero {
                                 .text_size(px(13.0))
                                 .line_height(px(20.0))
                                 .hover(move |style| style.bg(hover))
-                                .on_click(cx.listener(move |hero, _, _, cx| {
+                                .on_click(cx.listener(move |hero, _, window, cx| {
                                     hero.panels.viewers.insert(path.clone(), choice);
                                     hero.panels.viewer_menu = None;
+                                    if super::file_image::media_type(&path).is_some() {
+                                        // The image and its source load separately.
+                                        hero.preview_file(path.clone(), window, cx);
+                                    }
                                     cx.notify();
                                 }))
                                 .child(div().flex_1().whitespace_nowrap().child(choice.label(cx)))
@@ -214,7 +226,7 @@ impl Hero {
                     .into_any_element(),
             );
         }
-        if viewer != Viewer::Markdown {
+        if matches!(viewer, Viewer::Code | Viewer::Text) {
             let wrapped = !self.panels.unwrapped.contains(path);
             let path = path.to_owned();
             out.push(

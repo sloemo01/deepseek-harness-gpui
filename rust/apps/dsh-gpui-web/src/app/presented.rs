@@ -367,21 +367,13 @@ impl Hero {
             return;
         };
         cx.spawn_in(window, async move |this, cx| {
-            #[derive(serde::Deserialize)]
-            struct Bytes {
-                data: Vec<u8>,
-            }
-            let result = transport::unary::<Bytes>(
-                "workspaceFiles/readBytes",
-                serde_json::json!({"workspaceFileScopeId": session, "path": path, "options": {}}),
-            )
-            .await;
+            let result = transport::read_file_bytes(&session, &path).await;
             let name = path
                 .rsplit(['/', '\\'])
                 .next()
                 .unwrap_or("download")
                 .to_owned();
-            let outcome = result.and_then(|bytes| browser_download(&name, &bytes.data));
+            let outcome = result.and_then(|bytes| browser_download(&name, &bytes));
             let _ = this.update_in(cx, |hero, window, cx| match outcome {
                 Ok(()) => hero.show_toast(cx.t("fileActions", "menu.downloadStarted"), window, cx),
                 Err(error) => {

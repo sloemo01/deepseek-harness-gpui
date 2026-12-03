@@ -168,7 +168,7 @@ On Linux, applying Dark held WASM linear memory at 21,233,664 bytes. The rendere
 
 ### Files and preview panels
 
-With a session selected, Files opens that session's workspace directory. Open a folder to descend, or a text file to view it. The browser retains at most 128 directory entries. A file loads 400 lines at a time; Load more fetches the next part. Closing the panel releases both. The Host resolves file scope from the session ID.
+With a session selected, Files opens that session's workspace directory. Open a folder to descend, or a text file to view it. The browser retains at most 128 directory entries. A file loads 400 lines at a time; Load more fetches the next part. PNG, JPEG, GIF, WebP, BMP, ICO and SVG files open in an image viewer with zoom and panning; a GIF shows its first frame. Closing the panel releases both. The Host resolves file scope from the session ID.
 
 A file opens as rendered Markdown, highlighted code with line numbers, or plain text. The viewer menu switches between the ones that fit the file; the header also has line wrap, reload and the file tree. Clicking a file in the transcript opens the same preview. Images, PDF, HTML and spreadsheets have no viewer, and the "Open with" button is missing.
 

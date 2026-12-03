@@ -29,7 +29,7 @@ const TILE: f64 = 128.0;
 /// than 1024px, and four of these fill one of its textures.
 const PIECE: u32 = 512;
 /// Longest edge of a preview, in pixels.
-const PREVIEW_EDGE: f32 = 2560.0;
+pub(super) const PREVIEW_EDGE: f32 = 2560.0;
 /// Decoded pixels kept in memory.
 const DECODED_BYTES: usize = 32 << 20;
 
@@ -500,7 +500,7 @@ pub(super) fn queued(picture: &Picture, session: Option<&str>, cx: &App) -> Div 
 }
 
 /// One part of a preview: its image and its place and size in device pixels.
-struct Piece {
+pub(super) struct Piece {
     image: Arc<RenderImage>,
     at: (u32, u32),
     size: (u32, u32),
@@ -518,10 +518,71 @@ pub(super) struct Lightbox {
 
 impl Lightbox {
     fn drop_pieces(&mut self, cx: &mut App) {
-        for piece in self.pieces.drain(..) {
-            cx.drop_image(piece.image, None);
-        }
+        drop_pieces(&mut self.pieces, cx);
     }
+}
+
+/// Release the textures of `pieces`.
+pub(super) fn drop_pieces(pieces: &mut Vec<Piece>, cx: &mut App) {
+    for piece in pieces.drain(..) {
+        cx.drop_image(piece.image, None);
+    }
+}
+
+/// Draw a whole image at `size` device pixels, in parts the atlas can hold.
+pub(super) async fn draw_pieces(blob: &web_sys::Blob, size: (u32, u32)) -> Option<Vec<Piece>> {
+    let places = piece_places(size);
+    let crops = places.clone();
+    let (images, _) = attachments::decode(blob, move |width, height| {
+        let (sx, sy) = (width / f64::from(size.0), height / f64::from(size.1));
+        crops
+            .into_iter()
+            .map(|((x, y), (w, h))| {
+                let (w, h) = (f64::from(w), f64::from(h));
+                (
+                    (f64::from(x) * sx, f64::from(y) * sy, w * sx, h * sy),
+                    (w, h),
+                )
+            })
+            .collect()
+    })
+    .await?;
+    Some(
+        images
+            .into_iter()
+            .zip(places)
+            .map(|(image, (at, size))| Piece { image, at, size })
+            .collect(),
+    )
+}
+
+/// Pieces laid out over a `width` by `height` box with rounded corners.
+pub(super) fn piece_images(
+    pieces: &[Piece],
+    (width, height): (f32, f32),
+    corner: f32,
+) -> Vec<gpui::Img> {
+    let drawn = pieces.last().map_or((1, 1), |last| {
+        (last.at.0 + last.size.0, last.at.1 + last.size.1)
+    });
+    let (sx, sy) = (width / drawn.0 as f32, height / drawn.1 as f32);
+    pieces
+        .iter()
+        .map(|piece| {
+            let ((x, y), (w, h)) = (piece.at, piece.size);
+            let (right, bottom) = (x + w == drawn.0, y + h == drawn.1);
+            img(piece.image.clone())
+                .absolute()
+                .left(px(x as f32 * sx))
+                .top(px(y as f32 * sy))
+                .w(px(w as f32 * sx))
+                .h(px(h as f32 * sy))
+                .when(x == 0 && y == 0, |img| img.rounded_tl(px(corner)))
+                .when(right && y == 0, |img| img.rounded_tr(px(corner)))
+                .when(x == 0 && bottom, |img| img.rounded_bl(px(corner)))
+                .when(right && bottom, |img| img.rounded_br(px(corner)))
+        })
+        .collect()
 }
 
 fn piece_places((width, height): (u32, u32)) -> Vec<((u32, u32), (u32, u32))> {
@@ -562,23 +623,7 @@ impl Hero {
         open.size = size;
         let loaded = open.loaded.clone();
         cx.spawn(async move |hero, cx| {
-            let places = piece_places(size);
-            let crops = places.clone();
-            let drawn = attachments::decode(&loaded.blob, move |width, height| {
-                let (sx, sy) = (width / f64::from(size.0), height / f64::from(size.1));
-                crops
-                    .into_iter()
-                    .map(|((x, y), (w, h))| {
-                        let (w, h) = (f64::from(w), f64::from(h));
-                        (
-                            (f64::from(x) * sx, f64::from(y) * sy, w * sx, h * sy),
-                            (w, h),
-                        )
-                    })
-                    .collect()
-            })
-            .await;
-            let Some((images, _)) = drawn else {
+            let Some(pieces) = draw_pieces(&loaded.blob, size).await else {
                 return;
             };
             let _ = hero.update(cx, |hero, cx| {
@@ -590,11 +635,7 @@ impl Hero {
                     return;
                 };
                 open.drop_pieces(cx);
-                open.pieces = images
-                    .into_iter()
-                    .zip(places)
-                    .map(|(image, (at, size))| Piece { image, at, size })
-                    .collect();
+                open.pieces = pieces;
                 cx.notify();
             });
         })
@@ -639,10 +680,6 @@ impl Hero {
         );
         self.draw_lightbox(size, cx);
         let open = self.lightbox.as_ref()?;
-        let drawn = open.pieces.last().map_or((1, 1), |last| {
-            (last.at.0 + last.size.0, last.at.1 + last.size.1)
-        });
-        let (sx, sy) = (width / drawn.0 as f32, height / drawn.1 as f32);
         Some(
             div()
                 .id("image-lightbox")
@@ -670,20 +707,7 @@ impl Hero {
                         .bg(p.specific_input_major)
                         .shadow(shadow)
                         .on_click(|_, _, cx| cx.stop_propagation())
-                        .children(open.pieces.iter().map(|piece| {
-                            let ((x, y), (w, h)) = (piece.at, piece.size);
-                            let (right, bottom) = (x + w == drawn.0, y + h == drawn.1);
-                            img(piece.image.clone())
-                                .absolute()
-                                .left(px(x as f32 * sx))
-                                .top(px(y as f32 * sy))
-                                .w(px(w as f32 * sx))
-                                .h(px(h as f32 * sy))
-                                .when(x == 0 && y == 0, |img| img.rounded_tl(px(radius::LG)))
-                                .when(right && y == 0, |img| img.rounded_tr(px(radius::LG)))
-                                .when(x == 0 && bottom, |img| img.rounded_bl(px(radius::LG)))
-                                .when(right && bottom, |img| img.rounded_br(px(radius::LG)))
-                        })),
+                        .children(piece_images(&open.pieces, (width, height), radius::LG)),
                 )
                 .child(
                     div()
