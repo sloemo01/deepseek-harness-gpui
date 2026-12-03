@@ -15,16 +15,17 @@ use dsh_client_ui_sidebar_files::units::u162c::{
 use dsh_ui_prelude::components::{hairline, truncated};
 use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::metrics::radius;
-use dsh_ui_prelude::{ActiveTheme, Localize, icon};
+use dsh_ui_prelude::{ActiveTheme, InputModality, Localize, icon};
 use gpui::{
-    AnyElement, App, Context, Entity, EventEmitter, FontWeight, HighlightStyle, KeyDownEvent,
-    MouseButton, SharedString, Stateful, StyledText, Subscription, Window, div, prelude::*, px,
+    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, FontWeight, HighlightStyle,
+    KeyDownEvent, MouseButton, ScrollHandle, SharedString, Stateful, StyledText, Subscription,
+    Window, div, prelude::*, px,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::object_menu::{self, Object};
-use crate::transport;
+use crate::transport::{self, Mux};
 
 const NS: &str = "sidebarFiles";
 const PREFERENCES_KEY: &str = "dsh.sidebar-files.workspace-search.v1";
@@ -33,6 +34,8 @@ const INDENT: f32 = 22.0;
 const MAX_ROWS: usize = 2000;
 /// Pause after a keystroke before the Host searches.
 const SEARCH_PAUSE: Duration = Duration::from_millis(150);
+/// Pause that gathers the changes of one burst into one read.
+const REFRESH_PAUSE: Duration = Duration::from_millis(200);
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "lowercase")]
@@ -115,7 +118,12 @@ enum Row {
 }
 
 pub(super) enum FilesEvent {
-    Open { path: String, name: SharedString },
+    Open {
+        path: String,
+        name: SharedString,
+    },
+    /// Escape with nothing left to close inside the panel beside a preview.
+    Close,
 }
 
 pub(super) struct FilesPanel {
@@ -131,6 +139,19 @@ pub(super) struct FilesPanel {
     /// Exclusion rules being edited, while the settings are open.
     draft: Option<Vec<ExclusionRule>>,
     invalid: Option<RuleInvalidReason>,
+    /// Drawn as a card beside a preview, with its search bar always shown.
+    beside: bool,
+    /// The previewed file, marked in the tree.
+    current: Option<String>,
+    /// Whether the tree has still to scroll to the previewed file.
+    reveal: bool,
+    /// The row the keyboard is on while the tree has the focus.
+    cursor: Option<String>,
+    focus: FocusHandle,
+    scroll: ScrollHandle,
+    /// The open directories, observed on the Host.
+    watch: Option<(BTreeSet<String>, Mux)>,
+    refresh_queued: bool,
     _inputs: [Subscription; 2],
 }
 
@@ -243,7 +264,7 @@ fn small_tool(
 }
 
 impl FilesPanel {
-    pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(beside: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let size = cx.theme().typography.secondary_size();
         let dimmed = cx.theme().palette.alias_label_dimmed;
         let input = |window: &mut Window, cx: &mut Context<Self>| {
@@ -288,11 +309,19 @@ impl FilesPanel {
             expanded: BTreeSet::new(),
             query,
             rule,
-            search_open: false,
+            search_open: beside,
             search: Search::default(),
             preferences: default_search_preferences(),
             draft: None,
             invalid: None,
+            beside,
+            current: None,
+            reveal: false,
+            cursor: None,
+            focus: cx.focus_handle(),
+            scroll: ScrollHandle::new(),
+            watch: None,
+            refresh_queued: false,
             _inputs: inputs,
         }
     }
@@ -316,6 +345,8 @@ impl FilesPanel {
             self.root = root;
             self.levels.clear();
             self.expanded.clear();
+            self.cursor = None;
+            self.reveal = self.current.is_some();
             self.search = Search {
                 revision: self.search.revision + 1,
                 ..Search::default()
@@ -326,7 +357,98 @@ impl FilesPanel {
                 .get(self.root.trim_end_matches('/'))
                 .map_or_else(default_search_preferences, read_search_preferences);
         }
+        self.watch = None;
+        self.open_parents();
         self.refresh(window, cx);
+        self.observe(window, cx);
+    }
+
+    /// Mark the previewed file and open the directories above it.
+    pub(super) fn set_current(&mut self, path: &str, window: &Window, cx: &mut Context<Self>) {
+        if self.current.as_deref() == Some(path) {
+            return;
+        }
+        self.current = Some(path.to_owned());
+        self.reveal = true;
+        for parent in self.open_parents() {
+            self.list(parent, window, cx);
+        }
+        self.observe(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn current(&self) -> Option<&str> {
+        self.current.as_deref()
+    }
+
+    /// Expands the directories above the previewed file and returns the ones
+    /// that were closed.
+    fn open_parents(&mut self) -> Vec<String> {
+        let Some(path) = self.current.clone().filter(|path| !path.starts_with('/')) else {
+            return Vec::new();
+        };
+        path.match_indices('/')
+            .map(|(end, _)| path[..end].to_owned())
+            .filter(|parent| self.expanded.insert(parent.clone()))
+            .collect()
+    }
+
+    /// Stop observing the directories until the panel is shown again.
+    pub(super) fn park(&mut self) {
+        self.watch = None;
+        self.session = None;
+    }
+
+    /// Observe the root and every open directory, and read them again after a
+    /// change.
+    fn observe(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(session) = self.session.clone() else {
+            self.watch = None;
+            return;
+        };
+        let mut open = self.expanded.clone();
+        open.insert(String::new());
+        if self.watch.as_ref().is_some_and(|(paths, _)| *paths == open) {
+            return;
+        }
+        let endpoints: Vec<_> = open
+            .iter()
+            .map(|path| {
+                (
+                    "workspaceFiles/changes",
+                    json!({"workspaceFileScopeId": session, "path": path}),
+                )
+            })
+            .collect();
+        let panel = cx.weak_entity();
+        let target = window.to_async(cx);
+        let watch = Mux::open(
+            &endpoints,
+            move |_, frame| {
+                if frame.get("change").is_some() {
+                    let _ = target.clone().update(|window, cx| {
+                        let _ = panel.update(cx, |panel, cx| panel.refresh_soon(window, cx));
+                    });
+                }
+            },
+            // Without a watch the tree still reloads by hand.
+            |error| log::warn!("{error}"),
+        );
+        self.watch = watch.ok().map(|watch| (open, watch));
+    }
+
+    fn refresh_soon(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.refresh_queued, true) {
+            return;
+        }
+        cx.spawn_in(window, async move |panel, cx| {
+            cx.background_executor().timer(REFRESH_PAUSE).await;
+            let _ = panel.update_in(cx, |panel, window, cx| {
+                panel.refresh_queued = false;
+                panel.refresh(window, cx);
+            });
+        })
+        .detach();
     }
 
     /// Read the root and every open directory again, then repeat the search.
@@ -503,7 +625,90 @@ impl FilesPanel {
             self.expanded.insert(path.clone());
             self.list(path, window, cx);
         }
+        self.observe(window, cx);
         cx.notify();
+    }
+
+    fn press(
+        &mut self,
+        path: String,
+        name: String,
+        kind: EntryKind,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        match kind {
+            EntryKind::Directory => self.toggle(path, window, cx),
+            EntryKind::File => cx.emit(FilesEvent::Open {
+                path,
+                name: name.into(),
+            }),
+            EntryKind::Other => {}
+        }
+    }
+
+    /// Move the keyboard between the search field and the rows, or press the
+    /// row it is on. Returns whether the key was used.
+    fn row_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let in_tree = self.focus.is_focused(window);
+        let in_field = self.query.read(cx).focus.is_focused(window);
+        if !in_tree && !in_field {
+            return false;
+        }
+        let rows = self.rows(cx);
+        let at = rows.iter().position(
+            |row| matches!(row, Row::Entry { path, .. } if Some(path) == self.cursor.as_ref()),
+        );
+        let usable = |row: &Row| {
+            !matches!(
+                row,
+                Row::Note { .. }
+                    | Row::Entry {
+                        kind: EntryKind::Other,
+                        ..
+                    }
+            )
+        };
+        let next = match key {
+            "down" if in_field => rows.iter().position(usable),
+            "down" => rows
+                .iter()
+                .enumerate()
+                .skip(at.map_or(0, |at| at + 1))
+                .find(|(_, row)| usable(row))
+                .map(|(ix, _)| ix),
+            "up" if in_tree => {
+                let next = rows[..at.unwrap_or(0)].iter().rposition(usable);
+                if next.is_none() && self.search_open {
+                    self.cursor = None;
+                    let focus = self.query.read(cx).focus.clone();
+                    window.focus(&focus);
+                    cx.notify();
+                    return true;
+                }
+                next
+            }
+            "enter" | "space" if in_tree => {
+                let Some(Row::Entry {
+                    path, name, kind, ..
+                }) = at.and_then(|at| rows.into_iter().nth(at))
+                else {
+                    return false;
+                };
+                self.press(path, name, kind, window, cx);
+                return true;
+            }
+            _ => return false,
+        };
+        if let Some(ix) = next
+            && let Some(Row::Entry { path, .. }) = rows.get(ix)
+        {
+            self.cursor = Some(path.clone());
+            self.scroll.scroll_to_item(ix);
+            window.focus(&self.focus);
+            cx.notify();
+        }
+        true
     }
 
     fn rows(&self, cx: &App) -> Vec<Row> {
@@ -721,7 +926,13 @@ impl FilesPanel {
             .into_any_element()
     }
 
-    fn row(&self, row: Row, query: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
+    fn row(
+        &self,
+        row: Row,
+        query: Option<&str>,
+        keyboard: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let p = cx.theme().palette;
         let (path, name, kind, depth, expanded) = match row {
             Row::Note { text, depth } => {
@@ -783,6 +994,14 @@ impl FilesPanel {
             EntryKind::Other => None,
         };
         let pressed = path.clone();
+        let current = self.current.as_ref() == Some(&path);
+        let ring =
+            (keyboard && self.cursor.as_ref() == Some(&path)).then(|| cx.theme().focus_ring());
+        let rest = if current {
+            p.alias_interactive_bg_active
+        } else {
+            p.alias_interactive_bg_hover
+        };
         div()
             .id(SharedString::from(format!("file-row-{path}")))
             .relative()
@@ -807,17 +1026,14 @@ impl FilesPanel {
             .when(hidden, |row| row.text_color(p.alias_label_secondary))
             .map(|row| match kind {
                 EntryKind::Other => row.text_color(p.alias_label_tertiary),
-                _ => row
-                    .cursor_pointer()
-                    .hover(move |row| row.bg(p.alias_interactive_bg_hover)),
+                _ => row.cursor_pointer().hover(move |row| row.bg(rest)),
             })
-            .on_click(cx.listener(move |panel, _, window, cx| match kind {
-                EntryKind::Directory => panel.toggle(pressed.clone(), window, cx),
-                EntryKind::File => cx.emit(FilesEvent::Open {
-                    path: pressed.clone(),
-                    name: name.clone().into(),
-                }),
-                EntryKind::Other => {}
+            .when(current, |row| row.bg(rest))
+            .when_some(ring, |row, ring| row.shadow(vec![ring]))
+            .on_click(cx.listener(move |panel, _, window, cx| {
+                panel.cursor = Some(pressed.clone());
+                window.focus(&panel.focus);
+                panel.press(pressed.clone(), name.clone(), kind, window, cx);
             }))
             .when_some(object, |row, object| {
                 row.on_mouse_down(MouseButton::Right, object_menu::trigger(object))
@@ -1204,9 +1420,24 @@ impl Render for FilesPanel {
             }]
         };
         crate::diagnostics::set_file_rows(rows.len());
+        if self.reveal
+            && self.search.result.is_none()
+            && let Some(ix) = rows.iter().position(
+                |row| matches!(row, Row::Entry { path, .. } if Some(path) == self.current.as_ref()),
+            )
+        {
+            self.reveal = false;
+            let scroll = self.scroll.clone();
+            window.on_next_frame(move |window, _| {
+                scroll.scroll_to_item(ix);
+                window.refresh();
+            });
+        }
+        let keyboard =
+            self.focus.is_focused(window) && InputModality::current(cx) == InputModality::Keyboard;
         let rows: Vec<_> = rows
             .into_iter()
-            .map(|row| self.row(row, query.as_deref(), cx))
+            .map(|row| self.row(row, query.as_deref(), keyboard, cx))
             .collect();
         let searching = self.search.pending || self.search.result.is_some();
         div()
@@ -1219,7 +1450,12 @@ impl Render for FilesPanel {
             .line_height(px(size * 1.5))
             .text_color(p.alias_label_primary)
             .on_key_down(cx.listener(|panel, event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key != "escape" {
+                let key = event.keystroke.key.as_str();
+                if key != "escape" {
+                    if !event.keystroke.modifiers.modified() && panel.row_key(key, window, cx) {
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    }
                     return;
                 }
                 if panel.draft.is_some() {
@@ -1228,6 +1464,8 @@ impl Render for FilesPanel {
                     panel.close_settings(window, cx);
                 } else if !panel.query.read(cx).value().is_empty() {
                     panel.clear_search(window, cx);
+                } else if panel.beside {
+                    cx.emit(FilesEvent::Close);
                 } else {
                     return;
                 }
@@ -1240,6 +1478,8 @@ impl Render for FilesPanel {
             .child(
                 div()
                     .id("files-tree")
+                    .track_focus(&self.focus)
+                    .track_scroll(&self.scroll)
                     .flex()
                     .flex_col()
                     .flex_1()

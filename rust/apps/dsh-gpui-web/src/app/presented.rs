@@ -826,9 +826,7 @@ impl Hero {
                             .snap_to_window_with_margin(px(if context { 8.0 } else { 12.0 }))
                             .child(
                                 super::menu::surface(cx)
-                                    .when(context, |card| {
-                                        card.min_w(px(204.0)).rounded(px(radius::MD))
-                                    })
+                                    .when(context, |card| card.rounded(px(radius::MD)))
                                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                                         cx.stop_propagation()
                                     })

@@ -589,6 +589,51 @@ impl gpui::Render for DiffHover {
 pub(super) struct Pane {
     tabs: Vec<Tab>,
     active: usize,
+    navigator: Navigator,
+}
+
+/// The file tree beside a pane's previews.
+#[derive(Default)]
+struct Navigator {
+    open: bool,
+    width: Option<f32>,
+    files: Option<Entity<FilesPanel>>,
+}
+
+/// How the tree shares a row with the preview.
+#[derive(Clone, Copy, PartialEq)]
+enum NavigatorSeat {
+    /// Takes its width from the preview.
+    Push,
+    /// Floats over the preview's right part.
+    Overlay,
+    /// Covers the preview.
+    Fill,
+}
+
+impl Navigator {
+    const WIDTH: f32 = 260.0;
+    const MINIMUM: f32 = 180.0;
+    const PUSH_FROM: f32 = 560.0;
+    const FILL_BELOW: f32 = 400.0;
+
+    fn seat(row: f32) -> NavigatorSeat {
+        if row >= Self::PUSH_FROM {
+            NavigatorSeat::Push
+        } else if row >= Self::FILL_BELOW {
+            NavigatorSeat::Overlay
+        } else {
+            NavigatorSeat::Fill
+        }
+    }
+
+    /// The width drawn in a row, for the width asked for.
+    fn fit(row: f32, width: f32) -> f32 {
+        // Beside the preview: the card's margins and 320px of preview stay.
+        let kept = if row >= Self::PUSH_FROM { 336.0 } else { 120.0 };
+        let maximum = (row - kept).max(0.0);
+        width.clamp(Self::MINIMUM.min(maximum), maximum)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -620,7 +665,7 @@ impl Pane {
     fn start() -> Self {
         Self {
             tabs: vec![Tab::Start],
-            active: 0,
+            ..Self::default()
         }
     }
 
@@ -679,6 +724,8 @@ pub(super) struct Panels {
     split: bool,
     split_fraction: Option<f32>,
     split_drag: Option<(f32, f32)>,
+    /// Pane, pointer position and tree width where a resize started.
+    navigator_drag: Option<(usize, f32, f32)>,
     tab_drop_hint: Option<(usize, f64)>,
     flash: Option<(FlashTarget, f64)>,
     files: Option<Entity<FilesPanel>>,
@@ -767,6 +814,7 @@ impl Panels {
         let mut parked = std::mem::replace(self, next);
         parked.slide = None;
         parked.split_drag = None;
+        parked.navigator_drag = None;
         parked.float_drag = None;
         parked.tab_drop_hint = None;
         parked.flash = None;
@@ -899,6 +947,14 @@ impl Hero {
             .as_ref()
             .and_then(|session| self.parked_panels.remove(session));
         let parked = self.panels.swap(next);
+        for files in parked.files.iter().chain(
+            parked
+                .panes
+                .iter()
+                .filter_map(|pane| pane.navigator.files.as_ref()),
+        ) {
+            files.update(cx, |files, _| files.park());
+        }
         if let Some(previous) = previous {
             self.parked_panels.insert(previous, parked);
         }
@@ -1664,34 +1720,199 @@ impl Hero {
         self.panels.generation == generation
     }
 
-    /// Point the Files page at this session's workspace.
-    fn prepare_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let files = match &self.panels.files {
-            Some(files) => files.clone(),
-            None => {
-                let files = cx.new(|cx| FilesPanel::new(window, cx));
-                cx.subscribe_in(&files, window, |hero, _, event, window, cx| {
-                    let FilesEvent::Open { path, name } = event;
-                    hero.open_file_tab(
-                        path.clone(),
-                        name.clone(),
-                        hero.panels.open,
-                        None,
-                        window,
-                        cx,
-                    );
-                })
-                .detach();
-                // The header shows whether the search bar is open.
-                cx.observe(&files, |_, _, cx| cx.notify()).detach();
-                self.panels.files.insert(files).clone()
-            }
-        };
+    fn new_files(
+        &self,
+        pane: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<FilesPanel> {
+        let files = cx.new(|cx| FilesPanel::new(pane.is_some(), window, cx));
+        cx.subscribe_in(
+            &files,
+            window,
+            |hero, files, event, window, cx| match event {
+                FilesEvent::Open { path, name } => hero.open_file_tab(
+                    path.clone(),
+                    name.clone(),
+                    hero.panels.open,
+                    None,
+                    window,
+                    cx,
+                ),
+                FilesEvent::Close => {
+                    for pane in &mut hero.panels.panes {
+                        if pane.navigator.files.as_ref() == Some(files) {
+                            pane.navigator.open = false;
+                        }
+                    }
+                    window.blur();
+                    cx.notify();
+                }
+            },
+        )
+        .detach();
+        // The header shows whether the search bar is open.
+        cx.observe(&files, |_, _, cx| cx.notify()).detach();
+        files
+    }
+
+    fn show_files(&self, files: &Entity<FilesPanel>, window: &Window, cx: &mut Context<Self>) {
         let session = self.turn.session.clone();
         let root = self.workspace_root().unwrap_or_default();
         if !files.read(cx).shows(session.as_deref(), &root) {
             files.update(cx, |files, cx| files.show(session, root, window, cx));
         }
+    }
+
+    /// Point the Files page at this session's workspace.
+    fn prepare_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let files = match &self.panels.files {
+            Some(files) => files.clone(),
+            None => {
+                let files = self.new_files(None, window, cx);
+                self.panels.files.insert(files).clone()
+            }
+        };
+        self.show_files(&files, window, cx);
+    }
+
+    /// Point a pane's tree at this session's workspace and its previewed file.
+    fn prepare_navigator(&mut self, pane: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let files = match &self.panels.panes[pane].navigator.files {
+            Some(files) => files.clone(),
+            None => {
+                let files = self.new_files(Some(pane), window, cx);
+                self.panels.panes[pane]
+                    .navigator
+                    .files
+                    .insert(files)
+                    .clone()
+            }
+        };
+        if let Some(Tab::File { path, .. }) = self.panels.panes[pane].active_tab() {
+            let path = self.workspace_relative(path.clone());
+            files.update(cx, |files, cx| files.set_current(&path, window, cx));
+        }
+        self.show_files(&files, window, cx);
+    }
+
+    pub(super) fn navigator_open(&self, pane: usize) -> bool {
+        self.panels.panes[pane].navigator.open
+    }
+
+    pub(super) fn toggle_navigator(&mut self, pane: usize, cx: &mut Context<Self>) {
+        let navigator = &mut self.panels.panes[pane].navigator;
+        navigator.open = !navigator.open;
+        cx.notify();
+    }
+
+    /// The tree beside the preview of `path` in a row of `row` pixels.
+    fn navigator(
+        &self,
+        pane: usize,
+        path: &str,
+        row: f32,
+        seat: NavigatorSeat,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let navigator = &self.panels.panes[pane].navigator;
+        if !navigator.open {
+            return None;
+        }
+        let root = self.workspace_root().unwrap_or_default();
+        let shown = self.workspace_relative(path.to_owned());
+        let files = navigator.files.clone().filter(|files| {
+            let files = files.read(cx);
+            files.shows(self.turn.session.as_deref(), &root) && files.current() == Some(&shown)
+        });
+        if files.is_none() {
+            cx.defer_in(window, move |hero, window, cx| {
+                hero.prepare_navigator(pane, window, cx);
+                cx.notify();
+            });
+        }
+        let p = cx.theme().palette;
+        let dark = cx.theme().appearance.is_dark();
+        let width = Navigator::fit(row, navigator.width.unwrap_or(Navigator::WIDTH));
+        let card = div().flex().flex_col().children(navigator.files.clone());
+        if seat == NavigatorSeat::Fill {
+            return Some(
+                card.flex_1()
+                    .min_w_0()
+                    .bg(p.alias_bg_base)
+                    .into_any_element(),
+            );
+        }
+        let hero = cx.weak_entity();
+        let dragging = self
+            .panels
+            .navigator_drag
+            .is_some_and(|(of, ..)| of == pane);
+        let edge = div()
+            .id(("files-navigator-resize", pane))
+            .absolute()
+            .left(px(-4.0))
+            .top_0()
+            .bottom_0()
+            .w(px(8.0))
+            .cursor_col_resize()
+            .occlude()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |hero, event: &gpui::MouseDownEvent, _, cx| {
+                    hero.panels.navigator_drag = Some((pane, f32::from(event.position.x), width));
+                    cx.stop_propagation();
+                    cx.notify();
+                }),
+            )
+            .when(dragging, |edge| {
+                edge.child(
+                    gpui::canvas(
+                        |_, _, _| (),
+                        move |_, (), window, _| {
+                            let moved = hero.clone();
+                            window.on_mouse_event(move |event: &gpui::MouseMoveEvent, _, _, cx| {
+                                let x = f32::from(event.position.x);
+                                let _ = moved.update(cx, |hero, cx| {
+                                    if let Some((pane, from, width)) = hero.panels.navigator_drag {
+                                        hero.panels.panes[pane].navigator.width =
+                                            Some(Navigator::fit(row, width + from - x));
+                                        cx.notify();
+                                    }
+                                });
+                            });
+                            let hero = hero.clone();
+                            window.on_mouse_event(move |_: &gpui::MouseUpEvent, _, _, cx| {
+                                let _ = hero.update(cx, |hero, cx| {
+                                    hero.panels.navigator_drag = None;
+                                    cx.notify();
+                                });
+                            });
+                        },
+                    )
+                    .size_full(),
+                )
+            });
+        Some(
+            card.relative()
+                .flex_none()
+                .w(px(width))
+                .my(px(8.0))
+                .rounded(px(radius::LG))
+                .bg(p.alias_bg_layer_1)
+                .shadow(cx.theme().elevation_prominent(if dark {
+                    p.alias_border_l3
+                } else {
+                    p.alias_border_l2
+                }))
+                .map(|card| match seat {
+                    NavigatorSeat::Push => card.mx(px(8.0)),
+                    _ => card.absolute().top_0().bottom_0().right(px(8.0)).occlude(),
+                })
+                .child(edge)
+                .into_any_element(),
+        )
     }
 
     /// Open `path` in the docked column's file tab, opening the column first.
@@ -1904,7 +2125,7 @@ impl Hero {
                             ),
                     ),
             )
-            .child(self.file_body(&path, false, window, cx));
+            .child(self.file_body(&path, None, window, cx));
         if !dragging {
             return Some(panel.into_any_element());
         }
@@ -2134,9 +2355,9 @@ impl Hero {
         let p = cx.theme().palette;
         let body = match pane.active_tab().cloned() {
             Some(Tab::Files) => self.files_body(window, cx),
-            Some(Tab::File { path, .. }) => {
-                self.file_body(&path, true, window, cx).into_any_element()
-            }
+            Some(Tab::File { path, .. }) => self
+                .file_body(&path, Some((ix, width)), window, cx)
+                .into_any_element(),
             Some(Tab::Plan { text, .. }) => div()
                 .id("plan-full")
                 .flex_1()
@@ -3050,10 +3271,34 @@ impl Hero {
     fn file_body(
         &self,
         path: &str,
-        docked: bool,
+        // The pane and its width; `None` in the floating panel.
+        docked: Option<(usize, f32)>,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        // A browser frame is drawn over the canvas, so the tree never floats
+        // over one.
+        let seat = docked.map(|(_, row)| match Navigator::seat(row) {
+            NavigatorSeat::Overlay if self.file_viewer(path) == Viewer::Html => NavigatorSeat::Push,
+            seat => seat,
+        });
+        let navigator = docked
+            .zip(seat)
+            .and_then(|((pane, row), seat)| self.navigator(pane, path, row, seat, window, cx));
+        let covered = navigator.is_some() && seat == Some(NavigatorSeat::Fill);
+        if covered {
+            return div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .child(self.tool_header(
+                    path,
+                    self.file_tools(path, docked.map(|(pane, _)| pane), cx),
+                    cx,
+                ))
+                .child(div().flex().flex_1().min_h_0().children(navigator));
+        }
         let rendered = match self.file_viewer(path) {
             Viewer::Image => Some(self.image_file_body(path, window, cx)),
             Viewer::Pdf => Some(self.pdf_file_body(path, window, cx)),
@@ -3084,48 +3329,63 @@ impl Hero {
             .flex_1()
             .min_h_0()
             .children(self.stale_bar(path, cx))
-            .child(self.tool_header(path, self.file_tools(path, cx), cx))
+            .child(self.tool_header(
+                path,
+                self.file_tools(path, docked.map(|(pane, _)| pane), cx),
+                cx,
+            ))
             .child(
                 div()
+                    .relative()
                     .flex()
-                    .flex_col()
                     .flex_1()
                     .min_h_0()
-                    .text_size(px(13.0))
-                    .when_some(preview, |body, preview| {
-                        body.child(self.file_content(preview, docked, cx))
-                    })
-                    .children(rendered)
-                    .children(empty)
-                    .when(office, |body| {
-                        body.flex()
+                    .child(
+                        div()
+                            .flex()
                             .flex_col()
-                            .items_center()
-                            .gap(px(12.0))
-                            .pt(px(20.0))
-                            .px(px(16.0))
-                            .font_family(cx.theme().typography.text_family.clone())
+                            .flex_1()
+                            .min_w_0()
+                            .min_h_0()
                             .text_size(px(13.0))
-                            .line_height(px(20.0))
-                            .text_color(p.alias_label_secondary)
-                            .child(
-                                dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(
-                                    path.to_owned(),
+                            .when_some(preview, |body, preview| {
+                                body.child(self.file_content(preview, docked.is_some(), cx))
+                            })
+                            .children(rendered)
+                            .children(empty)
+                            .when(office, |body| {
+                                body.flex()
+                                    .flex_col()
+                                    .items_center()
+                                    .gap(px(12.0))
+                                    .pt(px(20.0))
+                                    .px(px(16.0))
+                                    .font_family(cx.theme().typography.text_family.clone())
+                                    .text_size(px(13.0))
+                                    .line_height(px(20.0))
+                                    .text_color(p.alias_label_secondary)
+                                    .child(
+                                        dsh_client_ui_primitives::units::u129a::FileTypeIcon::path(
+                                            path.to_owned(),
+                                        )
+                                        .size(36.0)
+                                        .render(cx),
+                                    )
+                                    .child(
+                                        div().text_center().child(cx.t("sidebarOffice", "invalid")),
+                                    )
+                            })
+                            .when(loading, |body| {
+                                body.child(
+                                    PanelState::Loading {
+                                        message: Some(cx.t("sidebarFiles", "loading")),
+                                        rows: 1,
+                                    }
+                                    .render(None, cx),
                                 )
-                                .size(36.0)
-                                .render(cx),
-                            )
-                            .child(div().text_center().child(cx.t("sidebarOffice", "invalid")))
-                    })
-                    .when(loading, |body| {
-                        body.child(
-                            PanelState::Loading {
-                                message: Some(cx.t("sidebarFiles", "loading")),
-                                rows: 1,
-                            }
-                            .render(None, cx),
-                        )
-                    }),
+                            }),
+                    )
+                    .children(navigator),
             )
     }
 

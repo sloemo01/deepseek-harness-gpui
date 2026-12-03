@@ -248,7 +248,12 @@ fn frontmatter(source: &str, cx: &App) -> Option<AnyElement> {
 
 impl Hero {
     /// Viewer choice, wrap, reload, open and file tree controls.
-    pub(super) fn file_tools(&self, path: &str, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn file_tools(
+        &self,
+        path: &str,
+        pane: Option<usize>,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let p = cx.theme().palette;
         let viewers = Viewer::all(path);
         let viewer = self.file_viewer(path);
@@ -382,14 +387,26 @@ impl Hero {
                 .child(button)
                 .into_any_element()
         }));
+        let shown = pane.is_some_and(|pane| self.navigator_open(pane));
         out.push(
-            tool(
+            toggle_tool(
                 "file-tree",
-                "folder-close",
-                cx.t("sidebarFiles", "navigator.show"),
+                if shown { "folder-open" } else { "folder-close" },
+                cx.t(
+                    "sidebarFiles",
+                    if shown {
+                        "navigator.hide"
+                    } else {
+                        "navigator.show"
+                    },
+                ),
+                shown,
                 cx,
             )
-            .on_click(cx.listener(|hero, _, window, cx| hero.open_files_command(window, cx)))
+            .on_click(cx.listener(move |hero, _, window, cx| match pane {
+                Some(pane) => hero.toggle_navigator(pane, cx),
+                None => hero.open_files_command(window, cx),
+            }))
             .into_any_element(),
         );
         out

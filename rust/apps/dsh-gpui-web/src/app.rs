@@ -17,7 +17,7 @@ use dsh_client_ui_conversation::units::u119c::{
 };
 use dsh_ui_prelude::locale::ns;
 use dsh_ui_prelude::metrics::{composer as cm, conversation as conv, radius};
-use dsh_ui_prelude::{ActiveTheme, Appearance, DshAssets, Locale, Localize, Theme};
+use dsh_ui_prelude::{ActiveTheme, Appearance, DshAssets, InputModality, Locale, Localize, Theme};
 use gpui::{
     App, AppContext as _, Application, Context, Entity, FontWeight, IntoElement, ParentElement,
     Render, SharedString, Styled, Window, WindowOptions, div, prelude::*, px,
@@ -958,6 +958,16 @@ impl Render for Hero {
             .relative()
             .flex()
             .size_full()
+            .capture_any_mouse_down(|_, window, cx| {
+                if InputModality::set(cx, InputModality::Pointer) {
+                    window.refresh();
+                }
+            })
+            .capture_key_down(|_, window, cx| {
+                if InputModality::set(cx, InputModality::Keyboard) {
+                    window.refresh();
+                }
+            })
             .children(column)
             .child(main)
             .children(right)
