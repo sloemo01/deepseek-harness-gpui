@@ -10,6 +10,7 @@ use dsh_session_query_session_log_export::units::u030b::{
     format_session_markdown, serialize_session_log, session_log_zip_entries,
     session_log_zip_filename, write_zip,
 };
+use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::{ActiveTheme, Elevation, Locale, Localize, icon, locale::Catalog};
 use gpui::{
     AnyElement, App, ClipboardItem, Context, MouseButton, SharedString, Window, div, prelude::*, px,
@@ -376,7 +377,9 @@ impl Hero {
         if open {
             panel = panel.on_mouse_down_out(cx.listener(
                 |this, event: &gpui::MouseDownEvent, _, cx| {
-                    if !crate::diagnostics::session_panel_toggle_contains(&event.position) {
+                    if this.object_menu.is_none()
+                        && !crate::diagnostics::session_panel_toggle_contains(&event.position)
+                    {
                         this.close_environment_overlay(cx);
                     }
                 },
@@ -461,11 +464,19 @@ impl Hero {
             )?;
             let shown = abbreviate_home_path(path, self.host_home.as_deref());
             let (directory, name) = path_parts_of(&shown);
-            Some((name, project_parent(&directory)))
+            Some((
+                name,
+                project_parent(&directory),
+                shown.clone(),
+                path.to_owned(),
+            ))
         });
         div().flex().flex_col().pt(px(4.0)).pb(px(6.0)).when_some(
             folder,
-            |section, (name, parent)| {
+            |section, (name, parent, shown, path)| {
+                let label = format!("{}\n{shown}", cx.t("sessionPanel", "project.label"));
+                let target = super::object_menu::Object::Directory(path);
+                let hover = p.alias_interactive_bg_hover;
                 section
                     .child(
                         div()
@@ -487,6 +498,15 @@ impl Hero {
                             .gap(px(8.0))
                             .h(px(28.0))
                             .px(px(6.0))
+                            .rounded(px(dsh_ui_prelude::metrics::radius::SM))
+                            .relative()
+                            .group("session-project")
+                            .hover(move |row| row.bg(hover))
+                            .child(hint("session-project", label, Side::Left).delay(500))
+                            .on_mouse_down(
+                                gpui::MouseButton::Right,
+                                super::object_menu::trigger(target.clone()),
+                            )
                             .text_size(px(13.0))
                             .child(icon("folder-close").size(16.0).color(p.alias_label_primary))
                             .child(
@@ -517,6 +537,31 @@ impl Hero {
                                                 .child(format!(" · {parent}")),
                                         )
                                     }),
+                            )
+                            .child(
+                                div()
+                                    .id("session-project-more")
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .justify_center()
+                                    .size(px(16.0))
+                                    .cursor_pointer()
+                                    .opacity(0.0)
+                                    .group_hover("session-project", |more| more.opacity(1.0))
+                                    .on_click(move |event, _, cx| {
+                                        super::object_menu::open_at(
+                                            target.clone(),
+                                            // Below the 24px button.
+                                            event.position() + gpui::point(px(0.0), px(12.0)),
+                                            cx,
+                                        );
+                                    })
+                                    .child(
+                                        icon("ellipsis-outline")
+                                            .size(16.0)
+                                            .color(p.alias_label_tertiary),
+                                    ),
                             ),
                     )
             },

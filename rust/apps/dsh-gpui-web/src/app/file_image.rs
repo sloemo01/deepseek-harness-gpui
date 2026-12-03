@@ -17,6 +17,7 @@ use gpui::{
 };
 
 use super::message_images::{self, Piece};
+use super::object_menu::{self, ImageObject, Object};
 use super::{Hero, attachments, file_pdf, menu, motion, press};
 use crate::transport;
 
@@ -448,12 +449,23 @@ impl Hero {
                 .absolute()
                 .size_full(),
             );
+        let object = match &image.content {
+            Content::Ready { blob, .. } => Some(Object::Image(ImageObject {
+                blob: blob.clone(),
+                name: path.rsplit('/').next().unwrap_or(path).to_owned(),
+                path: Some(path.to_owned()),
+            })),
+            _ => None,
+        };
         let content = div()
             .flex()
             .flex_none()
             .min_w_full()
             .min_h_full()
             .p(px(INSET))
+            .when_some(object, |content, object| {
+                content.on_mouse_down(MouseButton::Right, object_menu::trigger(object))
+            })
             .child(surface);
         self.zoom_frame(path, zoom, content, cx).into_any_element()
     }

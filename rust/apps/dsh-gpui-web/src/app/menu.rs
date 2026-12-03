@@ -25,6 +25,24 @@ pub(super) fn surface(cx: &App) -> gpui::Div {
 
 /// One action row: icon, label and the command's shortcut. `None` draws the
 /// row disabled, and an empty `glyph` leaves the icon out.
+/// A row without an icon whose label lines up with the rows that have one.
+pub(super) fn indented_row(
+    id: impl Into<ElementId>,
+    label: SharedString,
+    enabled: bool,
+    cx: &App,
+) -> Stateful<gpui::Div> {
+    row(
+        id,
+        "",
+        label,
+        Vec::new(),
+        enabled.then_some(Tone::Normal),
+        cx,
+    )
+    .pl(px(28.0))
+}
+
 pub(super) fn row(
     id: impl Into<ElementId>,
     glyph: &'static str,

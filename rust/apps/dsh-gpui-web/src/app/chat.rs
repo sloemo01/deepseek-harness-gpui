@@ -3799,7 +3799,8 @@ pub(super) fn header(
         .absolute()
         .inset_0()
     };
-    let header_button = |id: &'static str, glyph: &'static str, size: f32| {
+    let lit = p.alias_interactive_bg_active;
+    let header_button = |id: &'static str, glyph: &'static str, size: f32, open: bool| {
         div()
             .id(id)
             .relative()
@@ -3809,8 +3810,13 @@ pub(super) fn header(
             .size(px(28.0))
             .rounded(px(8.0))
             .cursor_pointer()
-            .hover(move |style| style.bg(hover))
-            .child(icon(glyph).size(size).color(secondary))
+            .when(open, |button| button.bg(lit))
+            .hover(move |style| style.bg(if open { lit } else { hover }))
+            .child(icon(glyph).size(size).color(if open {
+                p.alias_label_primary
+            } else {
+                secondary
+            }))
     };
     let tab = |id: &'static str, label: SharedString, active: bool| {
         div()
@@ -3890,7 +3896,7 @@ pub(super) fn header(
                 })
                 .child(div().flex_1())
                 .child(
-                    header_button("session-panel", "flat-list-outline", 16.0)
+                    header_button("session-panel", "flat-list-outline", 16.0, panel_open)
                         .when(subagents_running && !panel_open, |button| {
                             // The dot's 1.5px ring separates it from the glyph.
                             button.child(
@@ -3933,7 +3939,7 @@ pub(super) fn header(
                         .on_click(open_menu(HeaderMenu::Panel)),
                 )
                 .child(
-                    header_button("conversation-more", "ellipsis-outline", 15.0)
+                    header_button("conversation-more", "ellipsis-outline", 15.0, false)
                         .ml(px(-2.0))
                         .child(
                             hint(
@@ -3950,7 +3956,7 @@ pub(super) fn header(
                 // sidebar is open; the sidebar's own Collapse button replaces it.
                 .when(!right_open, |row| {
                     row.child(
-                        header_button("toggle-right-sidebar", "panel-right-outline", 15.0)
+                        header_button("toggle-right-sidebar", "panel-right-outline", 15.0, false)
                             .ml(px(-2.0))
                             .child(
                                 hint(

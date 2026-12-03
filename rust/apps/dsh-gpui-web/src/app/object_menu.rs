@@ -24,12 +24,19 @@ pub(super) enum Object {
     Directory(String),
     Url(String),
     Image(ImageObject),
+    /// A tab of the right sidebar, by pane and position.
+    Tab {
+        pane: usize,
+        index: usize,
+    },
 }
 
 #[derive(Clone)]
 pub(super) struct ImageObject {
     pub(super) blob: web_sys::Blob,
     pub(super) name: String,
+    /// The image's own file on the Host; an attachment has none.
+    pub(super) path: Option<String>,
 }
 
 /// The open folder, link or image menu. File menus live in [`presented`].
@@ -52,11 +59,16 @@ pub(super) fn install(cx: &mut Context<Hero>) {
 
 /// Open the menu of `object` at the pointer.
 pub(super) fn open(object: Object, event: &MouseDownEvent, cx: &mut App) {
+    open_at(object, event.position, cx);
+}
+
+/// Open the menu of `object` below `position`.
+pub(super) fn open_at(object: Object, position: Point<Pixels>, cx: &mut App) {
     let Some(owner) = cx.try_global::<Owner>().map(|owner| owner.0.clone()) else {
         return;
     };
     cx.stop_propagation();
-    let point = event.position + gpui::point(px(0.0), px(CLEARANCE));
+    let point = position + gpui::point(px(0.0), px(CLEARANCE));
     let _ = owner.update(cx, |hero, cx| hero.open_object_menu(object, point, cx));
 }
 
@@ -121,6 +133,63 @@ impl Hero {
     ) {
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
         self.show_success_toast(cx.t(NS, "menu.copied"), window, cx);
+    }
+
+    fn tab_menu_rows(
+        &self,
+        pane: usize,
+        index: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<Vec<AnyElement>> {
+        const TABS: &str = "sidebarRight";
+        let tabs = self.menu_tabs(pane, index)?;
+        let mut rows = vec![
+            menu::row(
+                "tab-close",
+                "close-outline",
+                cx.t(TABS, "menu.close"),
+                super::shortcuts_web::keys("page.close"),
+                tabs.close.then_some(menu::Tone::Normal),
+                cx,
+            )
+            .when(tabs.close, |row| {
+                row.on_click(cx.listener(move |hero, _, window, cx| {
+                    hero.close_object_menu(cx);
+                    hero.close_tabs(pane, index..index + 1, None, window, cx);
+                }))
+            })
+            .into_any_element(),
+        ];
+        let mut many =
+            |id: &'static str, key: &str, range: std::ops::Range<usize>, kept, enabled: bool| {
+                rows.push(
+                    menu::indented_row(id, cx.t(TABS, key), enabled, cx)
+                        .when(enabled, |row| {
+                            row.on_click(cx.listener(move |hero, _, window, cx| {
+                                hero.close_object_menu(cx);
+                                hero.close_tabs(pane, range.clone(), kept, window, cx);
+                            }))
+                        })
+                        .into_any_element(),
+                );
+            };
+        many(
+            "tab-close-others",
+            "menu.closeOthers",
+            0..tabs.count,
+            Some(index),
+            tabs.count > 1,
+        );
+        if index + 1 < tabs.count {
+            many(
+                "tab-close-right",
+                "menu.closeRight",
+                index + 1..tabs.count,
+                None,
+                true,
+            );
+        }
+        Some(rows)
     }
 
     pub(super) fn object_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -210,6 +279,10 @@ impl Hero {
             }
             Object::Image(image) => {
                 let copied = image.blob.clone();
+                let file = image
+                    .path
+                    .as_ref()
+                    .map(|path| presented::path_target(&self.host_path(path)));
                 vec![
                     item(
                         "object-image-copy",
@@ -264,17 +337,21 @@ impl Hero {
                         }),
                         cx,
                     ),
-                    // An attachment has no file of its own on the Host.
                     item(
                         "object-image-reveal",
                         "folder-open-outline",
                         self.reveal_label(cx),
-                        false,
-                        Rc::new(|_, _, _| {}),
+                        file.is_some() && self.turn.presented.host.usable(),
+                        Rc::new(move |hero, window, cx| {
+                            if let Some(file) = file.clone() {
+                                hero.present_action(file, true, None, window, cx);
+                            }
+                        }),
                         cx,
                     ),
                 ]
             }
+            Object::Tab { pane, index } => self.tab_menu_rows(pane, index, cx)?,
         };
         let close =
             |hero: &mut Self, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>| {

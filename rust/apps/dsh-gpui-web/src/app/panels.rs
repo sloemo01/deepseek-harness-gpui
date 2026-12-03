@@ -636,6 +636,12 @@ impl Navigator {
     }
 }
 
+pub(super) struct MenuTabs {
+    pub(super) close: bool,
+    /// Tabs in the pane.
+    pub(super) count: usize,
+}
+
 #[derive(Clone, Copy)]
 struct DraggedTab {
     pane: usize,
@@ -1627,6 +1633,32 @@ impl Hero {
             }
         }
         self.activate_tab(self.panels.active, window, cx);
+    }
+
+    /// What the menu of a tab can close; `None` when the tab is gone.
+    pub(super) fn menu_tabs(&self, pane: usize, index: usize) -> Option<MenuTabs> {
+        let tabs = &self.panels.panes[pane].tabs;
+        let tab = tabs.get(index)?;
+        let close = self.panels.split || *tab != Tab::Start || tabs.len() > 1;
+        close.then_some(MenuTabs {
+            close,
+            count: tabs.len(),
+        })
+    }
+
+    /// Close a pane's tabs in `range` except `kept`.
+    pub(super) fn close_tabs(
+        &mut self,
+        pane: usize,
+        range: std::ops::Range<usize>,
+        kept: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.focus_dock_pane(pane, window, cx);
+        for index in range.rev().filter(|index| Some(*index) != kept) {
+            self.close_tab(index, window, cx);
+        }
     }
 
     fn unsplit_dock(&mut self, remaining: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -2728,6 +2760,13 @@ impl Hero {
                         },
                         move |_, _, _, cx| cx.new(|_| TabGhost(ghost_label.clone())),
                     )
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        super::object_menu::trigger(Object::Tab {
+                            pane: pane_ix,
+                            index: ix,
+                        }),
+                    )
                     .on_drop(cx.listener(move |hero, drag: &DraggedTab, window, cx| {
                         let after = bounds
                             .get()
@@ -3167,7 +3206,17 @@ impl Hero {
             .pr(px(6.0))
             .border_b_1()
             .border_color(p.alias_border_l3)
-            .child(self.crumb(path, cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        super::object_menu::trigger(Object::File(path.to_owned())),
+                    )
+                    .child(self.crumb(path, cx)),
+            )
             .children(tools)
     }
 

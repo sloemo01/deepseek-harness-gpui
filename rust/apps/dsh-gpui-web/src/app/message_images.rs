@@ -433,6 +433,7 @@ fn image(
                         super::object_menu::ImageObject {
                             blob: loaded.blob.clone(),
                             name: picture.name(),
+                            path: None,
                         },
                     )),
                 )
