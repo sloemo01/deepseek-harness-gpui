@@ -1195,6 +1195,9 @@ impl Hero {
         });
         request[session_key] = json!(session_id);
         request[mode_key] = json!(mode);
+        if let Some(zone) = resolved_client_time_zone() {
+            request["clientTimeZone"] = json!(zone);
+        }
         cx.spawn_in(window, async move |this, cx| {
             let args = json!({ "request": request });
             let result = if child {
@@ -1855,4 +1858,14 @@ fn measure_seat(hero: gpui::WeakEntity<Hero>) -> impl IntoElement {
     .top_0()
     .left_0()
     .size_full()
+}
+
+/// Sample the browser zone for one outbound prompt, as the oracle's
+/// `Intl.DateTimeFormat().resolvedOptions().timeZone` does.
+fn resolved_client_time_zone() -> Option<String> {
+    let options = js_sys::Intl::DateTimeFormat::default().resolved_options();
+    js_sys::Reflect::get(options.as_ref(), &wasm_bindgen::JsValue::from_str("timeZone"))
+        .ok()?
+        .as_string()
+        .filter(|zone| !zone.is_empty())
 }
