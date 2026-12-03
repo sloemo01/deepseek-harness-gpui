@@ -455,6 +455,12 @@ impl Render for NavigationList {
                 .map(|(_, started)| (*started, reduced_motion()));
             let element = row_element(row, self.mode, actions, self.spinner_clock, marquee, cx)
                 .track_focus(&focus)
+                .when(
+                    self.marquee_hold
+                        .as_ref()
+                        .is_some_and(|(row, _)| row == &id),
+                    |element| element.bg(cx.theme().palette.alias_interactive_bg_hover),
+                )
                 .when(overflow && self.hovered.as_ref() == Some(&id), |element| {
                     element.text_color(cx.theme().palette.alias_label_secondary)
                 });

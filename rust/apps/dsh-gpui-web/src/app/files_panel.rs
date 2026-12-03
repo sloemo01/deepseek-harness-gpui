@@ -1002,7 +1002,7 @@ impl FilesPanel {
         } else {
             p.alias_interactive_bg_hover
         };
-        div()
+        let row = div()
             .id(SharedString::from(format!("file-row-{path}")))
             .relative()
             .child(
@@ -1020,8 +1020,7 @@ impl FilesPanel {
             .items_center()
             .gap(px(6.0))
             .py(px(5.0))
-            .pl(px(10.0 + INDENT * depth as f32))
-            .pr(px(10.0))
+            .px(px(10.0))
             .rounded(px(radius::MD))
             .when(hidden, |row| row.text_color(p.alias_label_secondary))
             .map(|row| match kind {
@@ -1039,7 +1038,11 @@ impl FilesPanel {
                 row.on_mouse_down(MouseButton::Right, object_menu::trigger(object))
             })
             .child(glyph)
-            .child(label)
+            .child(label);
+        div()
+            .flex_none()
+            .pl(px(INDENT * depth as f32))
+            .child(row)
             .into_any_element()
     }
 
