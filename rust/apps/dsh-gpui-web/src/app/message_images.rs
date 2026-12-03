@@ -47,6 +47,16 @@ pub(super) struct Picture {
     size: Option<(f32, f32)>,
 }
 
+impl Picture {
+    /// File name the image is downloaded under.
+    fn name(&self) -> String {
+        match &self.source {
+            Source::Stored(reference) => reference["name"].as_str().unwrap_or("image").to_owned(),
+            Source::Local(file) => file.name(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 enum Source {
     /// An image the Host keeps, by its attachment reference.
@@ -417,6 +427,15 @@ fn image(
                 .on_click(move |_, window, cx| {
                     let _ = hero.update(cx, |hero, cx| hero.open_lightbox(&shown, window, cx));
                 })
+                .on_mouse_down(
+                    gpui::MouseButton::Right,
+                    super::object_menu::trigger(super::object_menu::Object::Image(
+                        super::object_menu::ImageObject {
+                            blob: loaded.blob.clone(),
+                            name: picture.name(),
+                        },
+                    )),
+                )
                 .child(
                     img(source.clone())
                         .size_full()

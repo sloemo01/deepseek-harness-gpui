@@ -240,6 +240,9 @@ impl Hero {
                 hero.turn.presented.host = host;
                 if usable {
                     hero.load_all_apps(cx);
+                    if let Some(menu) = hero.turn.presented.menu.clone() {
+                        hero.load_apps(menu.url, cx);
+                    }
                 }
                 hero.sync_presented(cx);
             });
@@ -403,7 +406,7 @@ impl Hero {
 
     /// Open the split button's menu, refreshing the handler list first.
     pub(super) fn open_present_menu(&mut self, menu: MenuState, cx: &mut Context<Self>) {
-        if !menu.context {
+        if !menu.context || self.turn.presented.host.usable() {
             self.load_apps(menu.url.clone(), cx);
         }
         self.turn.presented.menu = Some(menu);
@@ -436,10 +439,12 @@ impl Hero {
                 .to_owned();
             let outcome = result.and_then(|bytes| browser_download(&name, &bytes));
             let _ = this.update_in(cx, |hero, window, cx| match outcome {
-                Ok(()) => hero.show_toast(cx.t("fileActions", "menu.downloadStarted"), window, cx),
+                Ok(()) => {
+                    hero.show_success_toast(cx.t("fileActions", "menu.downloadStarted"), window, cx)
+                }
                 Err(error) => {
                     log::warn!("{error}");
-                    hero.show_toast(cx.t("fileActions", "menu.saveFailed"), window, cx);
+                    hero.show_warning_toast(cx.t("fileActions", "menu.saveFailed"), window, cx);
                 }
             });
         })
@@ -494,7 +499,7 @@ impl Hero {
                 .child(match glyph {
                     Lead::Glyph(name) => icon(name)
                         .size(14.0)
-                        .color(p.alias_label_secondary)
+                        .color(p.alias_menu_icon)
                         .into_any_element(),
                     Lead::App(image) if menu.context => gpui::img(image)
                         .size(px(16.0))
@@ -604,10 +609,10 @@ impl Hero {
                     Lead::Glyph("copy-outline"),
                     cx.t("open-in-app", "menu.copyPath"),
                     true,
-                    Box::new(move |hero, _, cx| {
-                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(copied.clone()));
+                    Box::new(move |hero, window, cx| {
                         hero.turn.presented.menu = None;
                         hero.sync_presented(cx);
+                        hero.copy_with_notice(hero.host_path(&copied), window, cx);
                     }),
                     cx,
                 )
@@ -626,14 +631,7 @@ impl Hero {
                 )
                 .into_any_element(),
             );
-            rows.push(
-                div()
-                    .h(px(1.0))
-                    .mx(px(8.0))
-                    .my(px(4.0))
-                    .bg(p.alias_border_l2)
-                    .into_any_element(),
-            );
+            rows.push(super::menu::separator(cx).into_any_element());
             let referenced = path.clone();
             rows.push(
                 row(
@@ -778,14 +776,19 @@ impl Hero {
 
 /// Hands `data` to the browser as a file download named `name`.
 fn browser_download(name: &str, data: &[u8]) -> Result<(), String> {
-    use wasm_bindgen::JsCast;
-    let js_error = |error: wasm_bindgen::JsValue| format!("{error:?}");
     let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data));
     let options = web_sys::BlobPropertyBag::new();
     options.set_type("application/octet-stream");
     let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
-        .map_err(js_error)?;
-    let url = web_sys::Url::create_object_url_with_blob(&blob).map_err(js_error)?;
+        .map_err(|error| format!("{error:?}"))?;
+    save_blob(name, &blob)
+}
+
+/// Hands `blob` to the browser as a file download named `name`.
+pub(super) fn save_blob(name: &str, blob: &web_sys::Blob) -> Result<(), String> {
+    use wasm_bindgen::JsCast;
+    let js_error = |error: wasm_bindgen::JsValue| format!("{error:?}");
+    let url = web_sys::Url::create_object_url_with_blob(blob).map_err(js_error)?;
     let document = web_sys::window()
         .and_then(|window| window.document())
         .ok_or("browser document is unavailable")?;

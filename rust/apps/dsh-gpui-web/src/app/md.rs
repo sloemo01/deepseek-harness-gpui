@@ -26,7 +26,7 @@ use gpui::{
     StrikethroughStyle, Styled, StyledText, TextStyle, Window, div, prelude::FluentBuilder, px,
 };
 
-use super::{clip, highlight};
+use super::{clip, highlight, object_menu::Object};
 
 thread_local! {
     /// Link under the pointer: its paragraph and index there.
@@ -384,7 +384,8 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
         let open = ctx.mentions.open.clone();
         let targets: Vec<_> = inline.files.into_iter().map(|(_, target)| target).collect();
         let (hover_id, hover_ranges) = (id.clone(), ranges.clone());
-        InteractiveText::new(id.clone(), styled)
+        let (menu_id, menu_targets) = (id.clone(), targets.clone());
+        let text = InteractiveText::new(id.clone(), styled)
             .on_click(ranges.clone(), move |ix, window, cx| match targets.get(ix) {
                 Some(Target::File(file)) => {
                     if let Some(open) = &open {
@@ -406,7 +407,21 @@ fn inline_element(nodes: &[MarkdownNode], ctx: &Ctx<'_>, cx: &App) -> AnyElement
                         window.refresh();
                     }
                 });
+            });
+        div()
+            .on_mouse_down(gpui::MouseButton::Right, move |event, _, cx| {
+                let link = HOVERED_LINK.with_borrow(|link| {
+                    let (id, ix) = link.as_ref()?;
+                    (*id == menu_id).then_some(*ix)
+                });
+                let object = match link.and_then(|ix| menu_targets.get(ix)) {
+                    Some(Target::File(file)) => Object::File(file.path.clone()),
+                    Some(Target::Url(url)) => Object::Url(url.clone()),
+                    None => return,
+                };
+                super::object_menu::open(object, event, cx);
             })
+            .child(text)
             .into_any_element()
     };
     if glyphs.is_empty() && chips.is_empty() && ranges.is_empty() {

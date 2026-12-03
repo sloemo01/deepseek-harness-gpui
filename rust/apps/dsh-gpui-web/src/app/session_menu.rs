@@ -763,6 +763,7 @@ impl Hero {
         let rename_title = row.title.clone();
         let delete_id = workspace.clone();
         let delete_name = name.clone();
+        let folder = super::presented::path_target(&row.path);
         let menu = menu::surface(cx)
             .child(item(
                 "workspace-menu-rename",
@@ -781,10 +782,15 @@ impl Hero {
             .child(item(
                 "workspace-menu-reveal",
                 "folder-open-outline",
-                cx.t("open-in-app", "menu.reveal"),
-                None,
-                // The browser cannot open a file manager; TS shows this item disabled.
-                std::rc::Rc::new(|_, _, _| {}),
+                self.reveal_label(cx),
+                self.turn
+                    .presented
+                    .host
+                    .usable()
+                    .then_some(menu::Tone::Normal),
+                std::rc::Rc::new(move |hero, window, cx| {
+                    hero.present_action(folder.clone(), true, None, window, cx);
+                }),
             ))
             .child(menu::separator(cx))
             .child(item(

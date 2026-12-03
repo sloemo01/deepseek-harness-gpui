@@ -5083,6 +5083,7 @@ dependencies = [
  "dsh-client-ui-shortcuts",
  "dsh-client-ui-sidebar-browser",
  "dsh-client-ui-sidebar-documentpreview",
+ "dsh-client-ui-sidebar-files",
  "dsh-client-ui-sidebar-terminal",
  "dsh-client-ui-subagent",
  "dsh-client-ui-tool",

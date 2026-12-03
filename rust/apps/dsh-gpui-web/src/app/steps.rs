@@ -23,6 +23,7 @@ use gpui::{
 use super::Hero;
 use super::activity::{self, LiveTitle, Step, StepKind};
 use super::chat::{notice_summary, shimmer_text};
+use super::object_menu::Object;
 use super::tool_call::{Link, View};
 
 /// `.body`: `min(400px, 50vh)`.
@@ -240,6 +241,7 @@ fn link(
     id: String,
     text: AnyElement,
     color: Hsla,
+    object: Object,
     open: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
     div()
@@ -253,6 +255,10 @@ fn link(
             cx.stop_propagation();
             open(window, cx);
         })
+        .on_mouse_down(
+            gpui::MouseButton::Right,
+            super::object_menu::trigger(object),
+        )
         .child(text)
         .child(
             canvas(
@@ -304,13 +310,21 @@ fn tool_summary(
             format!("{key}:file"),
             text(summary),
             color,
+            Object::File(path.clone()),
             open(path, *line),
         ),
         Link::Url(url) => {
             let url = url.clone();
-            link(format!("{key}:url"), text(summary), color, move |_, _| {
-                super::account::open_url(&url);
-            })
+            let object = Object::Url(url.clone());
+            link(
+                format!("{key}:url"),
+                text(summary),
+                color,
+                object,
+                move |_, _| {
+                    super::account::open_url(&url);
+                },
+            )
         }
         Link::Files(targets) => div()
             .flex()
@@ -334,6 +348,7 @@ fn tool_summary(
                         format!("{key}:file:{ix}"),
                         label.into_any_element(),
                         color,
+                        Object::File(path.clone()),
                         open(path, None),
                     ),
                 };

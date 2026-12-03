@@ -483,15 +483,17 @@ impl Render for NavigationList {
                         cx.listener(move |_, event: &gpui::MouseDownEvent, window, cx| {
                             menu_focus.focus(window);
                             cx.stop_propagation();
+                            // The row stays under the pointer.
+                            let position = event.position + gpui::point(px(0.0), px(4.0));
                             cx.emit(match &id {
                                 NavigationId::Session(session) => NavigationEvent::SessionMenu {
                                     session: session.clone(),
-                                    position: event.position,
+                                    position,
                                 },
                                 NavigationId::Workspace(workspace) => {
                                     NavigationEvent::WorkspaceMenu {
                                         workspace: workspace.clone(),
-                                        position: event.position,
+                                        position,
                                     }
                                 }
                                 NavigationId::Overflow(_) => return,

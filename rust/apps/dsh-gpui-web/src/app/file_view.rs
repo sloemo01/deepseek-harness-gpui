@@ -100,6 +100,17 @@ pub(super) fn tool(
     tip: SharedString,
     cx: &App,
 ) -> Stateful<gpui::Div> {
+    toggle_tool(id, glyph, tip, false, cx)
+}
+
+/// A [`tool`] that stays lit while `on`.
+pub(super) fn toggle_tool(
+    id: &'static str,
+    glyph: &'static str,
+    tip: SharedString,
+    on: bool,
+    cx: &App,
+) -> Stateful<gpui::Div> {
     let p = cx.theme().palette;
     let hover = p.alias_interactive_bg_hover;
     div()
@@ -112,8 +123,13 @@ pub(super) fn tool(
         .size(px(28.0))
         .rounded(px(radius::SM))
         .cursor_pointer()
+        .when(on, |tool| tool.bg(hover))
         .hover(move |style| style.bg(hover))
-        .child(icon(glyph).size(15.0).color(p.alias_label_secondary))
+        .child(icon(glyph).size(15.0).color(if on {
+            p.alias_label_primary
+        } else {
+            p.alias_label_secondary
+        }))
         .child(hint(id, tip, Side::Bottom).delay(500).live())
 }
 

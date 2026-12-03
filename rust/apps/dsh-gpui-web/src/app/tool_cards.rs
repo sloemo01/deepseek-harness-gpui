@@ -535,7 +535,7 @@ fn terminal(
         .into_any_element()
 }
 
-fn spinner(id: String, size: f32, color: Hsla) -> AnyElement {
+pub(super) fn spinner(id: String, size: f32, color: Hsla) -> AnyElement {
     let glyph = svg()
         .path(dsh_ui_prelude::icons::icon_asset_path(
             "loading-outline",

@@ -45,10 +45,11 @@ use serde_json::{Value, json};
 use super::Hero;
 use super::browser::BrowserPane;
 use super::file_view::Viewer;
+use super::files_panel::{FilesEvent, FilesPanel};
+use super::object_menu::Object;
 use super::terminal::{PaneEvent, TerminalPane};
 use crate::transport::{self, Mux};
 
-const MAX_ENTRIES: usize = 128;
 /// Pause before following the terminal list again after a failure.
 const WATCH_RETRY: std::time::Duration = std::time::Duration::from_secs(2);
 const FLASH_MS: f64 = (motion::SLOW.as_millis() * 2) as f64;
@@ -82,36 +83,6 @@ pub(super) const DIFF_PREVIEW_MAX_HEIGHT: f32 = 420.0;
 const HEADER_ROW: f32 = 38.0;
 /// Oracle file tree indentation per depth.
 const TREE_INDENT: f32 = 16.0;
-
-#[derive(Deserialize, Clone, Copy, PartialEq)]
-#[serde(rename_all = "lowercase")]
-enum EntryKind {
-    File,
-    Directory,
-    #[serde(other)]
-    Other,
-}
-
-#[derive(Deserialize)]
-struct Entry {
-    name: SharedString,
-    #[serde(rename = "type")]
-    kind: EntryKind,
-}
-
-#[derive(Deserialize)]
-struct Directory {
-    entries: Vec<Entry>,
-    truncated: bool,
-}
-
-struct TreeRow {
-    path: String,
-    name: SharedString,
-    kind: EntryKind,
-    depth: usize,
-    expanded: bool,
-}
 
 pub(super) struct Preview {
     pub(super) path: String,
@@ -710,9 +681,7 @@ pub(super) struct Panels {
     split_drag: Option<(f32, f32)>,
     tab_drop_hint: Option<(usize, f64)>,
     flash: Option<(FlashTarget, f64)>,
-    tree: Vec<TreeRow>,
-    tree_loaded: bool,
-    listing_truncated: bool,
+    files: Option<Entity<FilesPanel>>,
     pub(super) previews: Vec<Preview>,
     /// Files whose last read failed.
     pub(super) failures: HashMap<String, super::file_read::ReadFailure>,
@@ -899,7 +868,6 @@ impl Panels {
 
     pub(super) fn publish(&self) {
         crate::diagnostics::set_panel_data(
-            self.tree.len(),
             self.previews.iter().map(|preview| preview.text.len()).sum(),
         );
     }
@@ -934,7 +902,7 @@ impl Hero {
         if let Some(previous) = previous {
             self.parked_panels.insert(previous, parked);
         }
-        crate::diagnostics::set_panel_data(0, 0);
+        crate::diagnostics::set_panel_data(0);
         let Some(session) = session else {
             return;
         };
@@ -1093,7 +1061,11 @@ impl Hero {
             {
                 self.close_tab(self.panels.active, window, cx);
             }
-            ("page.refresh", Some(Tab::Files)) => self.list_files(String::new(), window, cx),
+            ("page.refresh", Some(Tab::Files)) => {
+                if let Some(files) = self.panels.files.clone() {
+                    files.update(cx, |files, cx| files.refresh(window, cx));
+                }
+            }
             ("page.refresh", Some(Tab::File { path, .. })) => {
                 self.preview_file(path.clone(), window, cx);
             }
@@ -1189,12 +1161,10 @@ impl Hero {
         });
     }
 
-    fn open_files_tab(&mut self, window: &Window, cx: &mut Context<Self>) {
+    fn open_files_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.panels.reveal(Tab::Files, true, self.panels.open);
         self.panels.prune_previews();
-        if !self.panels.tree_loaded {
-            self.list_files(String::new(), window, cx);
-        }
+        self.prepare_files(window, cx);
         cx.notify();
     }
 
@@ -1241,12 +1211,25 @@ impl Hero {
 
     /// Open a Browser tab, replacing the active Start page.
     pub(super) fn open_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_browser_at(None, window, cx);
+    }
+
+    /// Open a Browser tab on `url`, or an empty one.
+    pub(super) fn open_browser_at(
+        &mut self,
+        url: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.turn.session.is_none() {
             return;
         }
         self.panels.guide_menu = None;
         self.open_right();
         let pane = cx.new(|cx| BrowserPane::new(window, cx));
+        if let Some(url) = url {
+            pane.update(cx, |pane, cx| pane.load(url, cx));
+        }
         // The tab chip shows the page's host name.
         cx.observe(&pane, |_, _, cx| cx.notify()).detach();
         self.panels.open(Tab::Browser(pane), true);
@@ -1678,100 +1661,37 @@ impl Hero {
         cx: &mut Context<Self>,
     ) -> bool {
         self.panels.pending = false;
-        if self.panels.generation == generation {
-            return true;
-        }
-        if self.panels.open && self.panels.tabs.contains(&Tab::Files) {
-            self.list_files(String::new(), window, cx);
-        }
-        false
+        self.panels.generation == generation
     }
 
-    /// List one directory. The root replaces the tree; a folder inserts its
-    /// children below its row, within the retained-entry cap.
-    fn list_files(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
-        let Some(session_id) = self.turn.session.clone() else {
-            return;
+    /// Point the Files page at this session's workspace.
+    fn prepare_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let files = match &self.panels.files {
+            Some(files) => files.clone(),
+            None => {
+                let files = cx.new(|cx| FilesPanel::new(window, cx));
+                cx.subscribe_in(&files, window, |hero, _, event, window, cx| {
+                    let FilesEvent::Open { path, name } = event;
+                    hero.open_file_tab(
+                        path.clone(),
+                        name.clone(),
+                        hero.panels.open,
+                        None,
+                        window,
+                        cx,
+                    );
+                })
+                .detach();
+                // The header shows whether the search bar is open.
+                cx.observe(&files, |_, _, cx| cx.notify()).detach();
+                self.panels.files.insert(files).clone()
+            }
         };
-        if self.panels.pending {
-            return;
+        let session = self.turn.session.clone();
+        let root = self.workspace_root().unwrap_or_default();
+        if !files.read(cx).shows(session.as_deref(), &root) {
+            files.update(cx, |files, cx| files.show(session, root, window, cx));
         }
-        self.panels.pending = true;
-        self.panels.failed = false;
-        let generation = self.panels.generation;
-        cx.notify();
-        cx.spawn_in(window, async move |owner, cx| {
-            let result = transport::unary::<Directory>(
-                "workspaceFiles/list",
-                json!({"workspaceFileScopeId": session_id, "path": path}),
-            )
-            .await;
-            let _ = owner.update_in(cx, |hero, window, cx| {
-                if !hero.finish_file_request(generation, window, cx) {
-                    return;
-                }
-                match result {
-                    Ok(page) => hero.insert_listing(&path, page),
-                    Err(error) => {
-                        log::warn!("{error}");
-                        hero.panels.failed = true;
-                    }
-                }
-                hero.panels.publish();
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    fn insert_listing(&mut self, path: &str, mut page: Directory) {
-        // Folders first, then by name; the Host lists by name.
-        page.entries
-            .sort_by_key(|entry| entry.kind != EntryKind::Directory);
-        let panels = &mut self.panels;
-        let (at, depth) = if path.is_empty() {
-            panels.tree.clear();
-            panels.tree_loaded = true;
-            (0, 0)
-        } else {
-            let Some(ix) = panels.tree.iter().position(|row| row.path == path) else {
-                return;
-            };
-            panels.tree[ix].expanded = true;
-            (ix + 1, panels.tree[ix].depth + 1)
-        };
-        let room = MAX_ENTRIES.saturating_sub(panels.tree.len());
-        panels.listing_truncated |= page.truncated || page.entries.len() > room;
-        let rows: Vec<_> = page
-            .entries
-            .into_iter()
-            .take(room)
-            .map(|entry| TreeRow {
-                path: if path.is_empty() {
-                    entry.name.to_string()
-                } else {
-                    format!("{path}/{}", entry.name)
-                },
-                name: entry.name,
-                kind: entry.kind,
-                depth,
-                expanded: false,
-            })
-            .collect();
-        panels.tree.splice(at..at, rows);
-    }
-
-    fn collapse_folder(&mut self, ix: usize, cx: &mut Context<Self>) {
-        let depth = self.panels.tree[ix].depth;
-        self.panels.tree[ix].expanded = false;
-        let end = self.panels.tree[ix + 1..]
-            .iter()
-            .position(|row| row.depth <= depth)
-            .map_or(self.panels.tree.len(), |offset| ix + 1 + offset);
-        self.panels.tree.drain(ix + 1..end);
-        self.panels.listing_truncated = false;
-        self.panels.publish();
-        cx.notify();
     }
 
     /// Open `path` in the docked column's file tab, opening the column first.
@@ -2213,7 +2133,7 @@ impl Hero {
         let pane = &self.panels.panes[ix];
         let p = cx.theme().palette;
         let body = match pane.active_tab().cloned() {
-            Some(Tab::Files) => self.files_body(cx).into_any_element(),
+            Some(Tab::Files) => self.files_body(window, cx),
             Some(Tab::File { path, .. }) => {
                 self.file_body(&path, true, window, cx).into_any_element()
             }
@@ -2440,7 +2360,10 @@ impl Hero {
                     cx.t("sidebarRight", "tab.guide.title"),
                 ),
                 Tab::Files => (
-                    guide_artwork("guide-files", 16.0).into_any_element(),
+                    FileTypeIcon::kind(FileTypeKind::Folder)
+                        .size(16.0)
+                        .render(cx)
+                        .into_any_element(),
                     cx.t("sidebarFiles", "type.label"),
                 ),
                 Tab::Plan { title, .. } => (
@@ -3027,135 +2950,80 @@ impl Hero {
             .children(tools)
     }
 
-    fn files_body(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn files_body(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let root = self.workspace_root().unwrap_or_default();
+        let current = self
+            .panels
+            .files
+            .clone()
+            .filter(|files| files.read(cx).shows(self.turn.session.as_deref(), &root));
+        let Some(files) = current else {
+            cx.defer_in(window, |hero, window, cx| {
+                hero.prepare_files(window, cx);
+                cx.notify();
+            });
+            return div().flex_1().into_any_element();
+        };
+        let searching = files.read(cx).search_open;
         let p = cx.theme().palette;
-        let hover = p.alias_interactive_bg_hover;
+        let (reload, toggle) = (files.clone(), files.clone());
+        let actions = self.preview_open_target("", false, cx);
         div()
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
-            .child(self.tool_header(
-                "",
-                vec![
-                    super::file_view::tool(
-                        "files-reload",
-                        "refresh-outline",
-                        cx.t("sidebarFiles", "reload"),
-                        cx,
-                    )
-                    .on_click(cx.listener(|hero, _, window, cx| {
-                        hero.list_files(String::new(), window, cx);
-                    }))
-                    .into_any_element(),
-                ],
-                cx,
-            ))
             .child(
                 div()
-                    .id("files-tree")
                     .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .pt(px(8.0))
-                    .px(px(8.0))
-                    .text_size(px(13.0))
-                    .line_height(px(19.5))
-                    .when(self.panels.pending && self.panels.tree.is_empty(), |tree| {
-                        tree.child(
-                            PanelState::Loading {
-                                message: Some(cx.t("sidebarFiles", "loading")),
-                                rows: 1,
-                            }
-                            .render(None, cx),
-                        )
-                    })
-                    .when(self.panels.failed, |tree| {
-                        tree.child(cx.t("common", "load.failed"))
-                    })
-                    .when(
-                        self.panels.tree.is_empty()
-                            && self.panels.tree_loaded
-                            && !self.panels.pending,
-                        |tree| {
-                            tree.child(
-                                PanelState::Empty {
-                                    glyph: "folder-close",
-                                    message: cx.t("sidebarFiles", "empty"),
-                                }
-                                .render(None, cx),
-                            )
-                        },
-                    )
-                    .children(self.panels.tree.iter().enumerate().map(|(ix, row)| {
-                        let path = row.path.clone();
-                        let name = row.name.clone();
-                        let kind = row.kind;
-                        let expanded = row.expanded;
-                        let glyph: AnyElement = match kind {
-                            EntryKind::Directory => icon(if expanded {
-                                "folder-open"
-                            } else {
-                                "folder-close"
-                            })
-                            .size(16.0)
-                            .color(p.alias_label_tertiary)
-                            .into_any_element(),
-                            _ => FileTypeIcon::path(name.to_string())
-                                .size(16.0)
-                                .render(cx)
-                                .into_any_element(),
-                        };
+                    .flex_none()
+                    .items_center()
+                    .gap(px(4.0))
+                    .h(px(HEADER_ROW))
+                    .pl(px(16.0))
+                    .pr(px(if actions.is_some() { 13.5 } else { 6.0 }))
+                    .border_b_1()
+                    .border_color(p.alias_border_l3)
+                    .child(
                         div()
-                            .id(SharedString::from(format!("file-row-{}", row.path)))
-                            .relative()
-                            .child(
-                                gpui::canvas(|_, _, _| (), {
-                                    let path = path.clone();
-                                    move |bounds, (), _, _| {
-                                        crate::diagnostics::set_file_target(Some(&path), bounds);
-                                    }
-                                })
-                                .absolute()
-                                .inset_0(),
-                            )
                             .flex()
-                            .items_center()
-                            .gap(px(6.0))
-                            .min_h(px(29.5))
-                            .py(px(5.0))
-                            .pl(px(10.0 + TREE_INDENT * row.depth as f32))
-                            .pr(px(10.0))
-                            .rounded(px(radius::SM))
-                            .cursor_pointer()
-                            .hover(move |style| style.bg(hover))
-                            .on_click(cx.listener(move |hero, _, window, cx| match kind {
-                                EntryKind::Directory if expanded => hero.collapse_folder(ix, cx),
-                                EntryKind::Directory => hero.list_files(path.clone(), window, cx),
-                                EntryKind::File => hero.open_file_tab(
-                                    path.clone(),
-                                    name.clone(),
-                                    hero.panels.open,
-                                    None,
-                                    window,
-                                    cx,
-                                ),
-                                EntryKind::Other => {}
-                            }))
-                            .child(glyph)
-                            .child(truncated(row.name.clone()))
-                    }))
-                    .when(self.panels.listing_truncated, |tree| {
-                        tree.child(
-                            div()
-                                .px(px(10.0))
-                                .text_color(p.alias_label_tertiary)
-                                .child(cx.t("sidebarFiles", "truncated")),
+                            .flex_1()
+                            .min_w_0()
+                            .on_mouse_down(
+                                MouseButton::Right,
+                                super::object_menu::trigger(Object::Directory(root)),
+                            )
+                            .child(self.crumb("", cx)),
+                    )
+                    .child(
+                        super::file_view::tool(
+                            "files-reload",
+                            "refresh-outline",
+                            cx.t("sidebarFiles", "reload"),
+                            cx,
                         )
+                        .on_click(move |_, window, cx| {
+                            reload.update(cx, |files, cx| files.refresh(window, cx));
+                        }),
+                    )
+                    .child(
+                        super::file_view::toggle_tool(
+                            "files-search-toggle",
+                            "search-outline",
+                            cx.t("sidebarFiles", "search.placeholder"),
+                            searching,
+                            cx,
+                        )
+                        .on_click(move |_, window, cx| {
+                            toggle.update(cx, |files, cx| files.toggle_search(window, cx));
+                        }),
+                    )
+                    .when_some(actions, |header, actions| {
+                        header.child(div().flex_none().ml(px(4.5)).child(actions))
                     }),
             )
+            .child(files)
+            .into_any_element()
     }
 
     fn diff_body(

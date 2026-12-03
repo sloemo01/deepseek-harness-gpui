@@ -1,0 +1,341 @@
+//! Right-click menus of the objects a conversation or the sidebar shows:
+//! files, folders, web links and images.
+
+use std::rc::Rc;
+
+use dsh_ui_prelude::Localize;
+use gpui::{
+    AnyElement, App, Context, Global, MouseButton, MouseDownEvent, Pixels, Point, SharedString,
+    WeakEntity, Window, div, prelude::*, px,
+};
+use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen_futures::JsFuture;
+
+use super::{Hero, menu, presented};
+
+const NS: &str = "open-in-app";
+/// Space between the pointer and a menu it opened.
+pub(super) const CLEARANCE: f32 = 4.0;
+
+/// What a right press landed on.
+#[derive(Clone)]
+pub(super) enum Object {
+    File(String),
+    Directory(String),
+    Url(String),
+    Image(ImageObject),
+}
+
+#[derive(Clone)]
+pub(super) struct ImageObject {
+    pub(super) blob: web_sys::Blob,
+    pub(super) name: String,
+}
+
+/// The open folder, link or image menu. File menus live in [`presented`].
+#[derive(Clone)]
+pub(super) struct ObjectMenu {
+    object: Object,
+    point: Point<Pixels>,
+    occurrence: u64,
+}
+
+struct Owner(WeakEntity<Hero>);
+
+impl Global for Owner {}
+
+/// Lets [`trigger`] reach the shell.
+pub(super) fn install(cx: &mut Context<Hero>) {
+    let owner = cx.weak_entity();
+    cx.set_global(Owner(owner));
+}
+
+/// Open the menu of `object` at the pointer.
+pub(super) fn open(object: Object, event: &MouseDownEvent, cx: &mut App) {
+    let Some(owner) = cx.try_global::<Owner>().map(|owner| owner.0.clone()) else {
+        return;
+    };
+    cx.stop_propagation();
+    let point = event.position + gpui::point(px(0.0), px(CLEARANCE));
+    let _ = owner.update(cx, |hero, cx| hero.open_object_menu(object, point, cx));
+}
+
+/// Right-press handler that opens the menu of `object`.
+pub(super) fn trigger(object: Object) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+    move |event, _, cx| open(object.clone(), event, cx)
+}
+
+type Action = Rc<dyn Fn(&mut Hero, &mut Window, &mut Context<Hero>)>;
+
+impl Hero {
+    fn open_object_menu(&mut self, object: Object, point: Point<Pixels>, cx: &mut Context<Self>) {
+        self.load_present_host(cx);
+        if let Object::File(path) = object {
+            self.object_menu = None;
+            let url = presented::path_target(&self.host_path(&path));
+            self.prepare_open_target(url.clone(), cx);
+            self.open_present_menu(
+                presented::MenuState {
+                    url,
+                    path,
+                    point,
+                    context: true,
+                },
+                cx,
+            );
+            return;
+        }
+        self.close_present_menu(cx);
+        self.object_menu = Some(ObjectMenu {
+            object,
+            point,
+            occurrence: self.object_menu_occurrence,
+        });
+        self.object_menu_occurrence += 1;
+        cx.notify();
+    }
+
+    /// Returns whether a folder, link or image menu was open.
+    pub(super) fn close_object_menu(&mut self, cx: &mut Context<Self>) -> bool {
+        let open = self.object_menu.take().is_some();
+        if open {
+            cx.notify();
+        }
+        open
+    }
+
+    /// Name of the desktop's file manager action.
+    pub(super) fn reveal_label(&self, cx: &App) -> SharedString {
+        let finder = matches!(
+            &self.turn.presented.host,
+            presented::HostState::Ready { file_manager, .. } if file_manager == "finder"
+        );
+        cx.t(NS, if finder { "menu.finder" } else { "menu.reveal" })
+    }
+
+    pub(super) fn copy_with_notice(
+        &mut self,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        self.show_success_toast(cx.t(NS, "menu.copied"), window, cx);
+    }
+
+    pub(super) fn object_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let open = self.object_menu.clone()?;
+        let item = |id: &'static str,
+                    glyph: &'static str,
+                    label: SharedString,
+                    enabled: bool,
+                    run: Action,
+                    cx: &mut Context<Self>| {
+            menu::row(
+                id,
+                glyph,
+                label,
+                Vec::new(),
+                enabled.then_some(menu::Tone::Normal),
+                cx,
+            )
+            .when(enabled, |row| {
+                row.on_click(cx.listener(move |hero, _, window, cx| {
+                    hero.close_object_menu(cx);
+                    run(hero, window, cx);
+                }))
+            })
+            .into_any_element()
+        };
+        let rows = match open.object.clone() {
+            Object::File(_) => return None,
+            Object::Directory(path) => {
+                let path = self.host_path(&path);
+                let target = presented::path_target(&path);
+                vec![
+                    item(
+                        "object-reveal",
+                        "folder-open-outline",
+                        self.reveal_label(cx),
+                        self.turn.presented.host.usable(),
+                        Rc::new(move |hero, window, cx| {
+                            hero.present_action(target.clone(), true, None, window, cx);
+                        }),
+                        cx,
+                    ),
+                    item(
+                        "object-copy-directory",
+                        "copy-outline",
+                        cx.t(NS, "menu.copyDirectoryPath"),
+                        true,
+                        Rc::new(move |hero, window, cx| {
+                            hero.copy_with_notice(path.clone(), window, cx);
+                        }),
+                        cx,
+                    ),
+                ]
+            }
+            Object::Url(url) => {
+                let (sidebar, external) = (url.clone(), url.clone());
+                vec![
+                    item(
+                        "object-url-sidebar",
+                        "panel-left-outline",
+                        cx.t(NS, "menu.openInSidebar"),
+                        self.turn.session.is_some(),
+                        Rc::new(move |hero, window, cx| {
+                            hero.open_browser_at(Some(&sidebar), window, cx);
+                        }),
+                        cx,
+                    ),
+                    item(
+                        "object-url-external",
+                        "",
+                        cx.t(NS, "menu.external"),
+                        true,
+                        Rc::new(move |_, _, _| super::account::open_url(&external)),
+                        cx,
+                    ),
+                    item(
+                        "object-url-copy",
+                        "copy-outline",
+                        cx.t(NS, "menu.copyLink"),
+                        true,
+                        Rc::new(move |hero, window, cx| {
+                            hero.copy_with_notice(url.clone(), window, cx);
+                        }),
+                        cx,
+                    ),
+                ]
+            }
+            Object::Image(image) => {
+                let copied = image.blob.clone();
+                vec![
+                    item(
+                        "object-image-copy",
+                        "copy-outline",
+                        cx.t("fileActions", "menu.copyImage"),
+                        true,
+                        Rc::new(move |_, window, cx| {
+                            let blob = copied.clone();
+                            cx.spawn_in(window, async move |hero, cx| {
+                                let result = copy_image(blob).await;
+                                let _ = hero.update_in(cx, |hero, window, cx| match result {
+                                    Ok(()) => hero.show_success_toast(
+                                        cx.t("fileActions", "menu.copied"),
+                                        window,
+                                        cx,
+                                    ),
+                                    Err(error) => {
+                                        log::warn!("copy image: {error:?}");
+                                        hero.show_warning_toast(
+                                            cx.t("fileActions", "menu.copyFailed"),
+                                            window,
+                                            cx,
+                                        );
+                                    }
+                                });
+                            })
+                            .detach();
+                        }),
+                        cx,
+                    ),
+                    item(
+                        "object-image-download",
+                        "download-outline",
+                        cx.t("fileActions", "menu.download"),
+                        true,
+                        Rc::new(move |hero, window, cx| {
+                            match presented::save_blob(&image.name, &image.blob) {
+                                Ok(()) => hero.show_success_toast(
+                                    cx.t("fileActions", "menu.downloadStarted"),
+                                    window,
+                                    cx,
+                                ),
+                                Err(error) => {
+                                    log::warn!("download image: {error}");
+                                    hero.show_warning_toast(
+                                        cx.t("fileActions", "menu.saveFailed"),
+                                        window,
+                                        cx,
+                                    );
+                                }
+                            }
+                        }),
+                        cx,
+                    ),
+                    // An attachment has no file of its own on the Host.
+                    item(
+                        "object-image-reveal",
+                        "folder-open-outline",
+                        self.reveal_label(cx),
+                        false,
+                        Rc::new(|_, _, _| {}),
+                        cx,
+                    ),
+                ]
+            }
+        };
+        let close =
+            |hero: &mut Self, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>| {
+                hero.close_object_menu(cx);
+            };
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .child(
+                    gpui::deferred(
+                        gpui::anchored()
+                            .position(open.point)
+                            .snap_to_window_with_margin(px(8.0))
+                            .child(super::motion::menu_enter(
+                                ("object-menu", open.occurrence),
+                                menu::surface(cx)
+                                    .on_mouse_down_out(cx.listener(close))
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation();
+                                    })
+                                    .children(rows),
+                            )),
+                    )
+                    // Over the image viewer.
+                    .with_priority(4),
+                )
+                .into_any_element(),
+        )
+    }
+}
+
+/// Put an image on the clipboard as PNG, the one format browsers accept.
+async fn copy_image(blob: web_sys::Blob) -> Result<(), JsValue> {
+    let png = if blob.type_() == "image/png" {
+        blob
+    } else {
+        let window = web_sys::window().ok_or("no window")?;
+        let bitmap: web_sys::ImageBitmap =
+            JsFuture::from(window.create_image_bitmap_with_blob(&blob)?)
+                .await?
+                .dyn_into()?;
+        let canvas = web_sys::OffscreenCanvas::new(bitmap.width(), bitmap.height())?;
+        let context: web_sys::OffscreenCanvasRenderingContext2d =
+            canvas.get_context("2d")?.ok_or("no canvas")?.dyn_into()?;
+        context.draw_image_with_image_bitmap(&bitmap, 0.0, 0.0)?;
+        JsFuture::from(canvas.convert_to_blob()?)
+            .await?
+            .dyn_into()?
+    };
+    let global = js_sys::global();
+    let constructor: js_sys::Function =
+        js_sys::Reflect::get(&global, &"ClipboardItem".into())?.dyn_into()?;
+    let formats = js_sys::Object::new();
+    js_sys::Reflect::set(&formats, &"image/png".into(), &png)?;
+    let item = js_sys::Reflect::construct(&constructor, &js_sys::Array::of1(&formats))?;
+    let navigator = js_sys::Reflect::get(&global, &"navigator".into())?;
+    let clipboard = js_sys::Reflect::get(&navigator, &"clipboard".into())?;
+    let write: js_sys::Function = js_sys::Reflect::get(&clipboard, &"write".into())?.dyn_into()?;
+    let written: js_sys::Promise = write
+        .call1(&clipboard, &js_sys::Array::of1(&item))?
+        .dyn_into()?;
+    JsFuture::from(written).await.map(drop)
+}

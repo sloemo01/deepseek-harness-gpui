@@ -363,6 +363,11 @@ impl BrowserPane {
         self.navigate(BrowserController::reload, cx);
     }
 
+    /// Go to `url`.
+    pub(super) fn load(&mut self, url: &str, cx: &mut Context<Self>) {
+        self.navigate(|controller| controller.load_url(url), cx);
+    }
+
     fn submit(&mut self, cx: &mut Context<Self>) {
         let value = self.address.read(cx).value().to_owned();
         self.navigate(|controller| controller.load_url(&value), cx);

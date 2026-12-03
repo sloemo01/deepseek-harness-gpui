@@ -24,7 +24,7 @@ pub(super) fn surface(cx: &App) -> gpui::Div {
 }
 
 /// One action row: icon, label and the command's shortcut. `None` draws the
-/// row disabled.
+/// row disabled, and an empty `glyph` leaves the icon out.
 pub(super) fn row(
     id: impl Into<ElementId>,
     glyph: &'static str,
@@ -57,7 +57,9 @@ pub(super) fn row(
                 .hover(move |style| style.bg(p.alias_interactive_bg_hover)),
             None => row.opacity(0.4).cursor_not_allowed(),
         })
-        .child(icon(glyph).size(14.0).color(ink))
+        .when(!glyph.is_empty(), |row| {
+            row.child(icon(glyph).size(14.0).color(ink))
+        })
         .child(div().flex_1().whitespace_nowrap().child(label))
         .when(!keys.is_empty(), |row| {
             row.child(

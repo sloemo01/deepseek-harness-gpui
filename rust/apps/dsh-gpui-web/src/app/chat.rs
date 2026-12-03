@@ -2081,7 +2081,8 @@ pub(super) fn render_line(
                         let menu = super::presented::MenuState {
                             url: context_url.clone(),
                             path: context_path.clone(),
-                            point: event.position,
+                            point: event.position
+                                + gpui::point(px(0.0), px(super::object_menu::CLEARANCE)),
                             context: true,
                         };
                         let _ = context_hero.update(cx, |hero, cx| {

@@ -179,8 +179,11 @@ pub(crate) fn set_theme_preference(preference: dsh_ui_prelude::ThemePreference) 
     THEME_PREFERENCE.set(preference);
 }
 
-pub(crate) fn set_panel_data(rows: usize, preview_bytes: usize) {
+pub(crate) fn set_file_rows(rows: usize) {
     FILE_ROWS.set(rows);
+}
+
+pub(crate) fn set_panel_data(preview_bytes: usize) {
     PREVIEW_BYTES.set(preview_bytes);
 }
 

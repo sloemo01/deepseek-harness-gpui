@@ -222,6 +222,7 @@ impl Sessions {
                 workspace,
                 position,
             } => {
+                hero.load_present_host(cx);
                 hero.open_row_menu(
                     super::header_menus::HeaderMenu::Workspace(workspace.clone(), *position),
                     window,

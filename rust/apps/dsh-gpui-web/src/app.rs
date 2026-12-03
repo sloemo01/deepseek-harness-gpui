@@ -51,6 +51,7 @@ mod file_image;
 mod file_pdf;
 mod file_read;
 mod file_sheet;
+mod files_panel;
 mod file_view;
 mod fish;
 mod fixture;
@@ -66,6 +67,7 @@ mod mic;
 mod more_menu;
 mod model_menu;
 mod motion;
+mod object_menu;
 mod pages;
 mod panels;
 mod permission;
@@ -226,6 +228,8 @@ struct Hero {
     dismissed_row: Option<header_menus::HeaderMenu>,
     header_menu_exit: Option<(header_menus::HeaderMenu, f64, f64)>,
     header_menu_occurrence: u64,
+    object_menu: Option<object_menu::ObjectMenu>,
+    object_menu_occurrence: u64,
     header_menu_ready_at: f64,
     session_panel_pinned: bool,
     session_panel_motion: Option<(f64, f32)>,
@@ -408,6 +412,7 @@ impl Hero {
         }
         let directory = Self::directory_dialog(window, cx);
         let shell_keys = Self::shell_keys(window, cx);
+        object_menu::install(cx);
         let account = account::Account::new(cx);
         cx.subscribe_in(&account.ui, window, |this, _, command, window, cx| {
             this.account_command(command.clone(), window, cx);
@@ -463,6 +468,8 @@ impl Hero {
             dismissed_row: None,
             header_menu_exit: None,
             header_menu_occurrence: 0,
+            object_menu: None,
+            object_menu_occurrence: 0,
             header_menu_ready_at: 0.0,
             session_panel_pinned: true,
             session_panel_motion: None,
@@ -964,6 +971,7 @@ impl Render for Hero {
             .children(self.feedback_dialog(window, cx))
             .children(self.toast_overlay(window, cx))
             .children(self.presented_menu(cx))
+            .children(self.object_menu(cx))
             .child(self.account.overlay.clone())
             .when(self.settings.open, |shell| {
                 shell.child(
