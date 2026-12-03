@@ -410,6 +410,15 @@ impl Hero {
         self.sync_presented(cx);
     }
 
+    /// Returns whether a file menu was open.
+    pub(super) fn close_present_menu(&mut self, cx: &mut Context<Self>) -> bool {
+        let open = self.turn.presented.menu.take().is_some();
+        if open {
+            self.sync_presented(cx);
+        }
+        open
+    }
+
     /// Download the file's original bytes through the browser, like the
     /// oracle's `file-actions.file` Download item.
     fn download_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {

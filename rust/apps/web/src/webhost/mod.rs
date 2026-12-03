@@ -10,6 +10,7 @@ pub mod assets;
 mod bundle_detail_api;
 mod market_detail_api;
 pub mod pairing_api;
+mod html_preview;
 mod pairing_page;
 pub mod present_api;
 pub mod remote_events;
@@ -362,6 +363,9 @@ pub fn router(state: Arc<WebHostState>) -> Router {
             .route("/api/{*endpoint}", axum::routing::any(unary_api::handle));
     }
     if state.assets().is_some() && state.admission().is_some() {
+        for path in [html_preview::INTERACTIVE_PATH, html_preview::STATIC_PATH] {
+            router = router.route(path, axum::routing::any(html_preview::handle));
+        }
         router = router.fallback(assets::handle);
     }
     router

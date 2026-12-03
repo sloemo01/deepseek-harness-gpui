@@ -22,6 +22,7 @@ const LINE: f32 = 19.0;
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Viewer {
     Image,
+    Html,
     Markdown,
     Code,
     Text,
@@ -55,6 +56,9 @@ impl Viewer {
         if ext.as_deref().is_some_and(|ext| BINARY.contains(&ext)) {
             return vec![Self::Unsupported];
         }
+        if matches!(ext.as_deref(), Some("html" | "htm")) {
+            all.push(Self::Html);
+        }
         if matches!(ext.as_deref(), Some("md" | "markdown")) {
             all.push(Self::Markdown);
         }
@@ -68,6 +72,7 @@ impl Viewer {
     fn label(self, cx: &App) -> SharedString {
         match self {
             Self::Image => cx.t("sidebarImage", "title"),
+            Self::Html => cx.t("documentHtml", "title"),
             Self::Markdown => cx.t("documentMarkdown", "viewer.label"),
             Self::Code => cx.t("sidebarCodePreview", "title"),
             Self::Text | Self::Unsupported => cx.t("sidebarDocumentPreview", "viewer.text"),
@@ -268,8 +273,8 @@ impl Hero {
                                 .on_click(cx.listener(move |hero, _, window, cx| {
                                     hero.panels.viewers.insert(path.clone(), choice);
                                     hero.panels.viewer_menu = None;
-                                    if super::file_image::media_type(&path).is_some() {
-                                        // The image and its source load separately.
+                                    // Pictures, pages and their source load separately.
+                                    if !hero.panels.holds(&path, choice) {
                                         hero.preview_file(path.clone(), window, cx);
                                     }
                                     cx.notify();

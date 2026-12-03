@@ -44,6 +44,7 @@ use serde_json::{Value, json};
 
 use super::Hero;
 use super::browser::BrowserPane;
+use super::file_view::Viewer;
 use super::terminal::{PaneEvent, TerminalPane};
 use crate::transport::{self, Mux};
 
@@ -720,6 +721,7 @@ pub(super) struct Panels {
     /// Change streams of the files on screen.
     pub(super) watches: Vec<(String, Mux)>,
     pub(super) images: Vec<super::file_image::ImageFile>,
+    pub(super) pages: Vec<super::file_html::HtmlFile>,
     /// File shown in the floating panel (`Open in floating panel`).
     float: Option<String>,
     /// Top-left of the floating panel; `None` uses the default seat.
@@ -827,11 +829,42 @@ impl Panels {
             .collect()
     }
 
+    /// The shown files and the files packed with shown pages.
+    pub(super) fn watched_files(&self) -> HashSet<String> {
+        let mut files = self.shown_files();
+        for page in &self.pages {
+            if self.shows_file(&page.path) {
+                files.extend(page.related().iter().cloned());
+            }
+        }
+        files
+    }
+
+    /// The shown pages that were packed with `path`.
+    pub(super) fn pages_using(&self, path: &str) -> Vec<String> {
+        self.pages
+            .iter()
+            .filter(|page| self.shows_file(&page.path))
+            .filter(|page| page.related().iter().any(|file| file == path))
+            .map(|page| page.path.clone())
+            .collect()
+    }
+
     pub(super) fn shows_file(&self, path: &str) -> bool {
         self.float.as_deref() == Some(path)
             || self.panes.iter().any(|pane| {
                 matches!(pane.active_tab(), Some(Tab::File { path: open, .. }) if open == path)
             })
+    }
+
+    /// Whether `viewer` has its content of `path`.
+    pub(super) fn holds(&self, path: &str, viewer: Viewer) -> bool {
+        match viewer {
+            Viewer::Image => self.images.iter().any(|image| image.path == path),
+            Viewer::Html => self.pages.iter().any(|page| page.path == path),
+            Viewer::Unsupported => true,
+            _ => self.previews.iter().any(|preview| preview.path == path),
+        }
     }
 
     /// Take out the image files that are not shown any more.
@@ -851,7 +884,9 @@ impl Panels {
         let shown = self.shown_files();
         self.failures.retain(|path, _| shown.contains(path));
         self.stale.retain(|path, _| shown.contains(path));
-        self.watches.retain(|(path, _)| shown.contains(path));
+        self.pages.retain(|page| shown.contains(&page.path));
+        let watched = self.watched_files();
+        self.watches.retain(|(path, _)| watched.contains(path));
         let panes = &self.panes;
         self.diffs.retain(|diff| panes.iter().any(|pane| {
             matches!(pane.active_tab(), Some(Tab::Diff { seq, index, .. }) if *seq == diff.seq && *index == diff.index)
@@ -1616,11 +1651,7 @@ impl Hero {
             pane.update(cx, |pane, _| pane.request_focus());
         }
         if let Some(Tab::File { path, .. }) = self.panels.tabs.get(ix).cloned()
-            && self
-                .panels
-                .previews
-                .iter()
-                .all(|preview| preview.path != path)
+            && !self.panels.holds(&path, self.file_viewer(&path))
         {
             self.preview_file(path, window, cx);
         }
@@ -3152,8 +3183,11 @@ impl Hero {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let image = (self.file_viewer(path) == super::file_view::Viewer::Image)
-            .then(|| self.image_file_body(path, window, cx));
+        let rendered = match self.file_viewer(path) {
+            Viewer::Image => Some(self.image_file_body(path, window, cx)),
+            Viewer::Html => Some(self.html_file_body(path, cx)),
+            _ => None,
+        };
         let p = cx.theme().palette;
         let office = matches!(
             path.rsplit_once('.')
@@ -3161,7 +3195,7 @@ impl Hero {
                 .as_deref(),
             Some("docx" | "xlsx" | "pptx" | "doc" | "xls" | "ppt")
         );
-        let source = !office && image.is_none();
+        let source = !office && rendered.is_none();
         let preview = self
             .panels
             .previews
@@ -3188,7 +3222,7 @@ impl Hero {
                     .when_some(preview, |body, preview| {
                         body.child(self.file_content(preview, docked, cx))
                     })
-                    .children(image)
+                    .children(rendered)
                     .children(empty)
                     .when(office, |body| {
                         body.flex()

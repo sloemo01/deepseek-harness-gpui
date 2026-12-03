@@ -68,8 +68,8 @@ fn overwrite(headers: &mut axum::http::HeaderMap, name: header::HeaderName, valu
     headers.insert(name, HeaderValue::from_static(value));
 }
 
-/// Apply the browser security headers. Only the anonymous pairing document
-/// uses its own content security policy.
+/// Apply the browser security headers. Only the anonymous pairing document and
+/// the HTML preview frames use their own content security policy.
 pub async fn apply(
     State(_state): State<Arc<WebHostState>>,
     request: Request<Body>,
@@ -87,24 +87,28 @@ pub async fn apply(
                     .headers()
                     .get(header::CONTENT_TYPE)
                     .is_some_and(|value| value.as_bytes().starts_with(b"text/html;")));
-    let policy = if response
+    let preview = response
+        .extensions()
+        .get::<super::html_preview::Policy>()
+        .map(|policy| policy.0.clone());
+    let framed = preview.is_some();
+    let policy = if let Some(policy) = preview {
+        policy
+    } else if response
         .extensions()
         .get::<super::pairing_page::Document>()
         .is_some()
     {
-        super::pairing_page::CONTENT_SECURITY_POLICY
+        HeaderValue::from_static(super::pairing_page::CONTENT_SECURITY_POLICY)
     } else {
-        CONTENT_SECURITY_POLICY
+        HeaderValue::from_static(CONTENT_SECURITY_POLICY)
     };
     let headers = response.headers_mut();
-    headers.append(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(policy),
-    );
+    headers.append(header::CONTENT_SECURITY_POLICY, policy);
     overwrite(
         headers,
         header::HeaderName::from_static("x-frame-options"),
-        "DENY",
+        if framed { "SAMEORIGIN" } else { "DENY" },
     );
     overwrite(
         headers,

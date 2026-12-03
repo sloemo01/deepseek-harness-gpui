@@ -80,6 +80,10 @@ impl Hero {
                         cx.stop_propagation();
                         return;
                     }
+                    if keystroke.key == "escape" && hero.close_present_menu(cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
                     if keystroke.key == "escape" && hero.sessions.view_menu {
                         hero.toggle_view_menu(cx);
                         cx.stop_propagation();

@@ -10,6 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::Hero;
+use super::file_view::Viewer;
 use super::panels::{LineMark, PREVIEW_LINES, Preview};
 use crate::transport::{self, Mux, UnaryFailure};
 
@@ -145,12 +146,11 @@ impl Hero {
         cx: &mut Context<Self>,
     ) {
         self.watch_files(window, cx);
-        let viewer = self.file_viewer(&path);
-        if viewer == super::file_view::Viewer::Image {
-            return self.load_image_file(path, cx);
-        }
-        if viewer == super::file_view::Viewer::Unsupported {
-            return;
+        match self.file_viewer(&path) {
+            Viewer::Image => return self.load_image_file(path, cx),
+            Viewer::Html => return self.load_html_file(path, window, cx),
+            Viewer::Unsupported => return,
+            Viewer::Markdown | Viewer::Code | Viewer::Text => {}
         }
         let Some(session) = self.turn.session.clone() else {
             return;
@@ -280,9 +280,11 @@ impl Hero {
         let Some(session) = self.turn.session.clone() else {
             return;
         };
-        let shown = self.panels.shown_files();
-        self.panels.watches.retain(|(path, _)| shown.contains(path));
-        for path in shown {
+        let watched = self.panels.watched_files();
+        self.panels
+            .watches
+            .retain(|(path, _)| watched.contains(path));
+        for path in watched {
             if self.panels.watches.iter().any(|(open, _)| *open == path) {
                 continue;
             }
@@ -305,7 +307,7 @@ impl Hero {
                             if hero.panels.generation != generation {
                                 return;
                             }
-                            if absent {
+                            if absent && hero.panels.shows_file(&watched) {
                                 hero.panels
                                     .stale
                                     .insert(watched.clone(), ReadFailure::absent());
@@ -327,6 +329,9 @@ impl Hero {
 
     /// Read a changed file again once no other file request is running.
     fn reload_changed(&mut self, path: String, window: &Window, cx: &mut Context<Self>) {
+        for page in self.panels.pages_using(&path) {
+            self.load_html_file(page, window, cx);
+        }
         if !self.panels.shows_file(&path) {
             return;
         }
@@ -403,7 +408,7 @@ impl Hero {
     /// The whole pane of a file with nothing to show: its type, the reason and
     /// what can be done about it.
     pub(super) fn empty_file(&self, path: &str, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let unsupported = self.file_viewer(path) == super::file_view::Viewer::Unsupported;
+        let unsupported = self.file_viewer(path) == Viewer::Unsupported;
         let failure = self.panels.failures.get(path);
         let (line, recourse) = match failure {
             _ if unsupported => (

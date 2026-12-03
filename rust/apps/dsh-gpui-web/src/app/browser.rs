@@ -43,13 +43,15 @@ struct Frame {
     element: web_sys::HtmlElement,
     revision: u64,
     placed: RefCell<String>,
-    _listeners: [Closure<dyn FnMut()>; 2],
+    _listeners: Vec<Closure<dyn FnMut()>>,
 }
 
 impl Frame {
-    fn open(
-        request: &BrowserRenderRequest,
-        events: &mpsc::UnboundedSender<FrameEvent>,
+    /// Add a hidden iframe with `attributes`, the last of which is its address.
+    fn mount(
+        attributes: &[(&str, &str)],
+        revision: u64,
+        listeners: Vec<(&str, Closure<dyn FnMut()>)>,
     ) -> Option<Self> {
         let document = web_sys::window()?.document()?;
         let element = document
@@ -57,30 +59,14 @@ impl Frame {
             .ok()?
             .dyn_into::<web_sys::HtmlElement>()
             .ok()?;
-        let revision = request.revision;
-        let report = |event: fn(u64) -> FrameEvent| {
-            let events = events.clone();
-            Closure::<dyn FnMut()>::new(move || {
-                let _ = events.unbounded_send(event(revision));
-            })
-        };
-        let listeners = [report(FrameEvent::Loaded), report(FrameEvent::Failed)];
-        for (name, listener) in ["load", "error"].into_iter().zip(&listeners) {
+        for (name, listener) in &listeners {
             element
                 .add_event_listener_with_callback(name, listener.as_ref().unchecked_ref())
                 .ok()?;
         }
-        for (name, value) in [
-            ("title", request.target.title.as_str()),
-            ("referrerpolicy", "no-referrer"),
-            ("data-sidebar-browser-frame", "iframe"),
-        ] {
+        for (name, value) in attributes {
             element.set_attribute(name, value).ok()?;
         }
-        if request.sandboxed {
-            element.set_attribute("sandbox", WEB_BROWSER_SANDBOX).ok()?;
-        }
-        element.set_attribute("src", &request.target.url).ok()?;
         let style = element.style();
         for (name, value) in [
             ("position", "fixed"),
@@ -94,8 +80,41 @@ impl Frame {
             element,
             revision,
             placed: RefCell::default(),
-            _listeners: listeners,
+            _listeners: listeners
+                .into_iter()
+                .map(|(_, listener)| listener)
+                .collect(),
         })
+    }
+
+    fn open(
+        request: &BrowserRenderRequest,
+        events: &mpsc::UnboundedSender<FrameEvent>,
+    ) -> Option<Self> {
+        let revision = request.revision;
+        let report = |event: fn(u64) -> FrameEvent| {
+            let events = events.clone();
+            Closure::<dyn FnMut()>::new(move || {
+                let _ = events.unbounded_send(event(revision));
+            })
+        };
+        let mut attributes = vec![
+            ("title", request.target.title.as_str()),
+            ("referrerpolicy", "no-referrer"),
+            ("data-sidebar-browser-frame", "iframe"),
+        ];
+        if request.sandboxed {
+            attributes.push(("sandbox", WEB_BROWSER_SANDBOX));
+        }
+        attributes.push(("src", &request.target.url));
+        Self::mount(
+            &attributes,
+            revision,
+            vec![
+                ("load", report(FrameEvent::Loaded)),
+                ("error", report(FrameEvent::Failed)),
+            ],
+        )
     }
 
     /// Show the page in `bounds`, limited to `visible` minus `covers`.
@@ -203,12 +222,87 @@ pub(super) fn sweep() -> impl IntoElement {
     .size_0()
 }
 
+/// An iframe and whether the frame being painted has placed it.
+#[derive(Clone)]
+pub(super) struct Page {
+    frame: Rc<Frame>,
+    placed: Rc<Cell<bool>>,
+}
+
+impl Page {
+    fn new(frame: Frame) -> Self {
+        let page = Self {
+            frame: Rc::new(frame),
+            placed: Rc::default(),
+        };
+        FRAMES.with_borrow_mut(|frames| {
+            frames.push((Rc::downgrade(&page.frame), page.placed.clone()));
+        });
+        page
+    }
+
+    /// A sandboxed frame that receives `content` by message once it has loaded.
+    /// Only the frame's first document gets it.
+    pub(super) fn with_content(url: &str, title: &str, content: String) -> Option<Self> {
+        let target: Rc<RefCell<Option<web_sys::HtmlIFrameElement>>> = Rc::default();
+        let receiver = target.clone();
+        let mut content = Some(content);
+        let loaded = Closure::<dyn FnMut()>::new(move || {
+            let window = receiver
+                .borrow()
+                .as_ref()
+                .and_then(web_sys::HtmlIFrameElement::content_window);
+            // The sandbox has an opaque origin, which only "*" addresses.
+            if let (Some(window), Some(content)) = (window, content.take())
+                && let Err(error) = window.post_message(&content.into(), "*")
+            {
+                log::warn!("{error:?}");
+            }
+        });
+        let frame = Frame::mount(
+            &[
+                ("title", title),
+                ("referrerpolicy", "no-referrer"),
+                ("sandbox", "allow-scripts"),
+                ("src", url),
+            ],
+            0,
+            vec![("load", loaded)],
+        )?;
+        *target.borrow_mut() = frame.element.clone().dyn_into().ok();
+        Some(Self::new(frame))
+    }
+
+    /// The area the iframe covers.
+    pub(super) fn viewport(self) -> impl IntoElement {
+        gpui::canvas(
+            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |bounds, hitbox, window, cx| {
+                let visible = bounds.intersect(&hitbox.content_mask.bounds);
+                // Drop targets and the dragged tab cover the pane without
+                // blocking the mouse.
+                if visible.is_empty() || cx.has_active_drag() {
+                    return;
+                }
+                let mut covers = window.occlusions_above(&hitbox);
+                covers.extend(
+                    bubble_bounds().filter(|bubble| !bubble.intersect(&visible).is_empty()),
+                );
+                self.placed.set(true);
+                self.frame.place(bounds, visible, covers);
+            },
+        )
+        .absolute()
+        .inset_0()
+    }
+}
+
 /// A Browser tab of the right sidebar.
 pub(super) struct BrowserPane {
     controller: BrowserController,
     address: Entity<TextInput>,
     address_revision: u64,
-    frame: Option<(Rc<Frame>, Rc<Cell<bool>>)>,
+    page: Option<Page>,
     events: mpsc::UnboundedSender<FrameEvent>,
     _address_events: Subscription,
 }
@@ -253,7 +347,7 @@ impl BrowserPane {
             controller: BrowserController::new("browser", origin, None, store),
             address,
             address_revision: 0,
-            frame: None,
+            page: None,
             events,
             _address_events: address_events,
         }
@@ -279,17 +373,11 @@ impl BrowserPane {
         command(&mut self.controller);
         if let Some(request) = self.controller.frame().pending_requests().last()
             && self
-                .frame
+                .page
                 .as_ref()
-                .is_none_or(|(frame, _)| frame.revision != request.revision)
+                .is_none_or(|page| page.frame.revision != request.revision)
         {
-            self.frame = Frame::open(request, &self.events).map(|frame| {
-                let (frame, placed) = (Rc::new(frame), Rc::new(Cell::new(false)));
-                FRAMES.with_borrow_mut(|frames| {
-                    frames.push((Rc::downgrade(&frame), placed.clone()));
-                });
-                (frame, placed)
-            });
+            self.page = Frame::open(request, &self.events).map(Page::new);
         }
         let state = self.controller.state();
         if self.address_revision != state.address_revision {
@@ -503,33 +591,6 @@ impl BrowserPane {
             }))
             .into_any_element()
     }
-
-    /// The area the iframe covers.
-    fn viewport(&self) -> impl IntoElement {
-        let frame = self.frame.clone();
-        gpui::canvas(
-            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
-            move |bounds, hitbox, window, cx| {
-                let Some((frame, placed)) = frame else {
-                    return;
-                };
-                let visible = bounds.intersect(&hitbox.content_mask.bounds);
-                // Drop targets and the dragged tab cover the pane without
-                // blocking the mouse.
-                if visible.is_empty() || cx.has_active_drag() {
-                    return;
-                }
-                let mut covers = window.occlusions_above(&hitbox);
-                covers.extend(
-                    bubble_bounds().filter(|bubble| !bubble.intersect(&visible).is_empty()),
-                );
-                placed.set(true);
-                frame.place(bounds, visible, covers);
-            },
-        )
-        .absolute()
-        .inset_0()
-    }
 }
 
 impl Render for BrowserPane {
@@ -612,7 +673,7 @@ impl Render for BrowserPane {
                             .text_color(p.alias_label_tertiary)
                             .child(cx.t(NAMESPACE, key))
                     }))
-                    .child(self.viewport()),
+                    .children(self.page.clone().map(Page::viewport)),
             )
             .when(frame.address == BrowserAddressState::Unknown, |body| {
                 body.child(

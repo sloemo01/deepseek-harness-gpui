@@ -82,9 +82,23 @@ pub async fn call(method: &'static str, args: Value) -> Result<(), String> {
 /// The whole content of a workspace file, read in ranges whose JSON stays
 /// below [`MAX_RPC_BYTES`].
 pub async fn read_file_bytes(session: &str, path: &str) -> Result<Vec<u8>, String> {
+    read_related_bytes(session, path, None)
+        .await
+        .map(|(_, data)| data)
+}
+
+/// [`read_file_bytes`] of a path relative to the file `base`, with the
+/// absolute path of the file that was read.
+pub async fn read_related_bytes(
+    session: &str,
+    path: &str,
+    base: Option<&str>,
+) -> Result<(String, Vec<u8>), String> {
     const RANGE: u64 = 256 * 1024;
     #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
     struct Part {
+        absolute_path: String,
         version: String,
         data: Vec<u8>,
         eof: bool,
@@ -92,13 +106,13 @@ pub async fn read_file_bytes(session: &str, path: &str) -> Result<Vec<u8>, Strin
     let mut data = Vec::new();
     let mut version = None;
     loop {
+        let mut options = json!({"range": {"offset": data.len(), "length": RANGE}});
+        if let Some(base) = base {
+            options["baseFile"] = json!(base);
+        }
         let part = unary::<Part>(
             "workspaceFiles/readBytes",
-            json!({
-                "workspaceFileScopeId": session,
-                "path": path,
-                "options": {"range": {"offset": data.len(), "length": RANGE}},
-            }),
+            json!({"workspaceFileScopeId": session, "path": path, "options": options}),
         )
         .await?;
         if version.get_or_insert_with(|| part.version.clone()) != &part.version {
@@ -107,7 +121,7 @@ pub async fn read_file_bytes(session: &str, path: &str) -> Result<Vec<u8>, Strin
         let empty = part.data.is_empty();
         data.extend(part.data);
         if part.eof || empty {
-            return Ok(data);
+            return Ok((part.absolute_path, data));
         }
     }
 }
