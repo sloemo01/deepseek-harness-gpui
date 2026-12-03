@@ -451,6 +451,9 @@ pub struct JsonTreeOptions {
     pub string_wrapping: Option<StringWrapping>,
     pub copyable: bool,
     pub expand_top_level: bool,
+    /// Whether the tree is the last part of a short preview, with less space
+    /// above it and none below.
+    pub preview: bool,
     pub labels: JsonTreeLabels,
 }
 
@@ -463,6 +466,7 @@ impl JsonTreeOptions {
             string_wrapping: None,
             copyable: true,
             expand_top_level: true,
+            preview: false,
             labels,
         }
     }
@@ -991,19 +995,46 @@ impl JsonTreeView {
                 cx,
             )
         });
-        let label = field.map(|field| (format!("{}: ", field_text(field)), colors.property));
+        let label = field.map(|field| (format!("{}:", field_text(field)), colors.property));
         let comma = (!last_element).then(|| (",".to_owned(), colors.punctuation));
-        let text = label
+        let typography = &cx.theme().typography;
+        let code = gpui::font(typography.code_family.clone());
+        // The space after a key is the interface font's, whose advance is the
+        // label gap.
+        let gap = label.is_some().then(|| {
+            (
+                " ".to_owned(),
+                colors.string,
+                gpui::font(typography.text_family.clone()),
+            )
+        });
+        let coded = |(text, color): (String, Rgba)| (text, color, code.clone());
+        let parts: Vec<_> = label
+            .map(coded)
             .into_iter()
-            .chain([(json_string(value).to_string(), colors.string)])
-            .chain(comma);
+            .chain(gap)
+            .chain([coded((json_string(value).to_string(), colors.string))])
+            .chain(comma.map(coded))
+            .collect();
+        let runs = parts
+            .iter()
+            .map(|(text, color, font)| gpui::TextRun {
+                len: text.len(),
+                font: font.clone(),
+                color: gpui::Hsla::from(*color),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            })
+            .collect();
+        let text: String = parts.iter().map(|(text, ..)| text.as_str()).collect();
         let mut string = div().relative().w_full().min_w_0().child(
             div()
                 .max_h(px(geometry::collapsed_string_height(
                     self.options.collapsed_string_lines,
                 )))
                 .overflow_hidden()
-                .child(colored_text(text)),
+                .child(StyledText::new(SharedString::from(text)).with_runs(runs)),
         );
         if truncated {
             string = string.child(
@@ -1284,6 +1315,14 @@ impl Render for JsonTreeView {
                     cx.notify();
                 }
             }));
+        let (top, bottom) = if self.options.preview {
+            (2.0, 0.0)
+        } else {
+            (
+                geometry::CONTAINER_PADDING_TOP,
+                geometry::CONTAINER_PADDING_BOTTOM,
+            )
+        };
         let content = if self.options.expand_top_level {
             let (open, close) = bracket_of(&data);
             let mut rows = Vec::new();
@@ -1299,8 +1338,8 @@ impl Render for JsonTreeView {
             div()
                 .flex()
                 .flex_col()
-                .pt(px(geometry::CONTAINER_PADDING_TOP))
-                .pb(px(geometry::CONTAINER_PADDING_BOTTOM))
+                .pt(px(top))
+                .pb(px(bottom))
                 .pl(px(geometry::EXPANDED_TOP_LEVEL_PADDING_LEFT))
                 .pr(px(geometry::CONTAINER_PADDING_X))
                 .child(
@@ -1321,8 +1360,8 @@ impl Render for JsonTreeView {
             div()
                 .flex()
                 .flex_col()
-                .pt(px(geometry::CONTAINER_PADDING_TOP))
-                .pb(px(geometry::CONTAINER_PADDING_BOTTOM))
+                .pt(px(top))
+                .pb(px(bottom))
                 .px(px(geometry::CONTAINER_PADDING_X))
                 .child(self.render_node(data, None, Vec::new(), true, cx))
                 .into_any_element()

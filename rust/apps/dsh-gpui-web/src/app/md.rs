@@ -712,6 +712,12 @@ fn block(node: &MarkdownNode, ctx: &Ctx<'_>, cx: &App) -> AnyElement {
             .border_color(p.alias_label_caption)
             .child(blocks(&node.children, &Ctx { quoted: true, ..*ctx }, cx))
             .into_any_element(),
+        MarkdownKind::CodeBlock { info, text } if ctx.record => record_code(
+            format!("{}:fence:{}", ctx.id, node.source.start),
+            info.as_deref(),
+            text,
+            cx,
+        ),
         MarkdownKind::CodeBlock { info, text } => code_card(
             format!("{}:fence:{}", ctx.id, node.source.start),
             info.as_deref(),
@@ -981,6 +987,76 @@ pub(super) fn code_bar(bar: CodeBar<'_>, cx: &App) -> Div {
                 .when(bar.rewraps, |tools| tools.child(wrap))
                 .children(copy),
         )
+}
+
+/// A fence of a trajectory record: its language and a written copy control over
+/// the wrapped source.
+fn record_code(key: String, info: Option<&str>, text: &str, cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    let p = theme.palette;
+    let code = text.strip_suffix('\n').unwrap_or(text).to_owned();
+    let lang = info.and_then(|info| info.split_whitespace().next());
+    let copy_key = format!("{key}:copy");
+    let copied = code.clone();
+    let banner = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(12.0))
+        .px(px(14.0))
+        .py(px(9.0))
+        .text_size(px(11.0))
+        .line_height(px(18.0))
+        .text_color(p.alias_label_primary)
+        .child(
+            dsh_ui_prelude::components::truncated(lang.unwrap_or_default().to_owned())
+                .font_family(theme.typography.code_family.clone()),
+        )
+        .child(
+            div()
+                .id(SharedString::from(copy_key.clone()))
+                .flex_none()
+                .cursor_pointer()
+                .child(cx.t(
+                    "common",
+                    if clip::copied(&copy_key) {
+                        "copied"
+                    } else {
+                        "copy"
+                    },
+                ))
+                .on_click(move |_, window, cx| clip::copy(&copy_key, copied.clone(), window, cx)),
+        );
+    let card = div()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+        .bg(p.alias_markdown_code_block)
+        .child(banner);
+    if is_diff_fence_language(lang) {
+        let rows = diff_rows(&code, true, cx);
+        return card
+            .child(super::tool_cards::code_rows(
+                key,
+                true,
+                (16.0, 16.0),
+                rows,
+                cx,
+            ))
+            .into_any_element();
+    }
+    let size = theme.typography.code_font_size;
+    let mut body = div()
+        .p(px(16.0))
+        .font_family(theme.typography.code_family.clone())
+        .text_size(px(size))
+        .line_height(px(8.0 + size));
+    body.text_style()
+        .get_or_insert_with(Default::default)
+        .font_features = Some(FontFeatures::disable_ligatures());
+    card.child(body.child(fence_text(code, lang, cx)))
+        .into_any_element()
 }
 
 /// One code card: language, wrap and copy controls, then the source, with

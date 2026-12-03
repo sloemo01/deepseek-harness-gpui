@@ -22,7 +22,7 @@ use dsh_ui_prelude::gpui::{
     Window, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px,
 };
 use dsh_ui_prelude::serde_json::{self, Value as JsonValue};
-use dsh_ui_prelude::{ActiveTheme, FocusRing, icon};
+use dsh_ui_prelude::{ActiveTheme, FocusRing, components::hairline, icon};
 
 use crate::units::u132a::{
     CollapsedSummaryKind, TrajectoryCellKind, TrajectoryCellProps, TrajectoryLocale,
@@ -133,6 +133,7 @@ pub struct TrajectoryTable {
     selected_record_id: Option<String>,
     selected_request: Option<String>,
     active_tab: DetailTab,
+    hovered_tab: Option<DetailTab>,
     tab_history: Vec<DetailTab>,
     code_wrapping_on_open: bool,
     thinking_disclosure: Option<(String, bool)>,
@@ -164,6 +165,23 @@ pub struct TrajectoryTable {
     string_wrapping_snapshot: bool,
 }
 
+/// Where an inspector shows a JSON tree.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum JsonSlot {
+    /// The whole body of a tab.
+    Tab,
+    /// The end of a section of the summary.
+    Preview,
+    /// One of several parts.
+    Block,
+}
+
+impl JsonSlot {
+    fn of(preview: bool) -> Self {
+        if preview { Self::Preview } else { Self::Tab }
+    }
+}
+
 struct JsonTreeCacheEntry {
     fingerprint: u64,
     entity: Entity<JsonTreeView>,
@@ -188,6 +206,7 @@ impl TrajectoryTable {
             selected_record_id: None,
             selected_request: None,
             active_tab: DetailTab::Overview,
+            hovered_tab: None,
             tab_history: vec![DetailTab::Overview],
             code_wrapping_on_open: false,
             thinking_disclosure: None,
@@ -709,7 +728,7 @@ impl TrajectoryTable {
         value: &JsonValue,
         label: String,
         collapsed_string_lines: usize,
-        fill_parent: bool,
+        slot: JsonSlot,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let key = key.into();
@@ -727,7 +746,7 @@ impl TrajectoryTable {
             let tree = entity.into_any_element();
             return div()
                 .min_w_0()
-                .when(fill_parent, |element| element.min_h_full())
+                .when(slot == JsonSlot::Tab, |element| element.min_h_full())
                 .child(tree)
                 .into_any_element();
         }
@@ -751,6 +770,7 @@ impl TrajectoryTable {
         let wrapping_setter = self.string_wrapping_default.clone();
         let mut options = JsonTreeOptions::new(value.clone(), label, labels);
         options.collapsed_string_lines = collapsed_string_lines;
+        options.preview = slot == JsonSlot::Preview;
         options.string_wrapping = Some(StringWrapping {
             label: translator.text("record.wrapLines"),
             get_default: Arc::new(move || wrapping_default.load(Ordering::Relaxed)),
@@ -779,7 +799,7 @@ impl TrajectoryTable {
         let tree = entity.into_any_element();
         div()
             .min_w_0()
-            .when(fill_parent, |element| element.min_h_full())
+            .when(slot == JsonSlot::Tab, |element| element.min_h_full())
             .child(tree)
             .into_any_element()
     }
@@ -1131,6 +1151,23 @@ fn result_text(text: &str, error: bool, cx: &App) -> Div {
         .child(text.to_string())
 }
 
+/// [`no_payload`] in a section of the summary.
+fn preview_note(text: String, cx: &App) -> AnyElement {
+    div()
+        .pt(px(2.0))
+        .px(px(14.0))
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(cx.theme().palette.alias_label_tertiary)
+        .child(text)
+        .into_any_element()
+}
+
+/// Facts in a section of the summary.
+fn preview_facts(rows: AnyElement) -> AnyElement {
+    div().pt(px(2.0)).child(rows).into_any_element()
+}
+
 fn no_payload(text: String, cx: &App) -> AnyElement {
     div()
         .px(px(14.0))
@@ -1258,10 +1295,29 @@ fn source_blocks(blocks: &[TrajectorySourceBlock], t: Translator, cx: &App) -> A
         .into_any_element()
 }
 
-fn usage_rows(usage: Option<&TrajectoryUsage>, t: Translator, cx: &App) -> AnyElement {
-    let Some(usage) = usage else {
-        return no_payload(t.text("usage.notReported"), cx);
-    };
+/// One part of the Usage tab.
+fn usage_group(heading: String, usage: Option<&TrajectoryUsage>, t: Translator, cx: &App) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .pt(px(4.0))
+                .px(px(14.0))
+                .pb(px(1.0))
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(cx.theme().palette.alias_label_secondary)
+                .child(heading),
+        )
+        .child(match usage {
+            Some(usage) => usage_rows(usage, t, cx),
+            None => no_payload(t.text("usage.notReported"), cx),
+        })
+}
+
+fn usage_rows(usage: &TrajectoryUsage, t: Translator, cx: &App) -> AnyElement {
     let mut rows = Vec::new();
     let total_input = input_total(usage);
     if let Some(total) = total_input {
@@ -1501,7 +1557,7 @@ fn record_payload(
                 json,
                 t.text("record.resultJson"),
                 if preview { 3 } else { 12 },
-                !preview,
+                JsonSlot::of(preview),
                 cx,
             );
         }
@@ -1562,7 +1618,7 @@ fn record_payload(
                 "record.outputJson"
             }),
             if preview { 3 } else { 12 },
-            !preview,
+            JsonSlot::of(preview),
             cx,
         );
     }
@@ -1636,7 +1692,7 @@ fn record_schema(
                 &[("name", schema.name.as_str())],
             ),
             if preview { 3 } else { 12 },
-            false,
+            JsonSlot::of(preview),
             cx,
         ));
         return out.into_any_element();
@@ -1673,7 +1729,7 @@ fn program_output(
                 &json,
                 t.text("record.outputJson"),
                 if preview { 3 } else { 12 },
-                false,
+                JsonSlot::Block,
                 cx,
             );
         }
@@ -1783,7 +1839,7 @@ impl TrajectoryTable {
         }
         let p = cx.theme().palette;
         let record_id = trajectory_record_id(&record.cell);
-        let mut out = div().flex().flex_col().p(px(8.0)).gap(px(4.0));
+        let mut out = div().flex().flex_col().pt(px(8.0)).pb(px(16.0));
         for (index, tool) in tools.iter().enumerate() {
             let name = tool
                 .get("name")
@@ -1801,8 +1857,7 @@ impl TrajectoryTable {
             let mut item = div()
                 .flex()
                 .flex_col()
-                .rounded(px(5.0))
-                .border(px(0.5))
+                .border_b(hairline())
                 .border_color(p.alias_border_l1);
             item = item.child(
                 div()
@@ -1813,9 +1868,9 @@ impl TrajectoryTable {
                     .items_center()
                     .gap(px(5.0))
                     .min_h(px(30.0))
-                    .px(px(7.0))
+                    .px(px(12.0))
+                    .py(px(4.0))
                     .cursor_pointer()
-                    .text_size(px(11.0))
                     .hover(|row| row.bg(cx.theme().palette.alias_interactive_bg_hover))
                     .child(
                         icon(if expanded {
@@ -1823,13 +1878,16 @@ impl TrajectoryTable {
                         } else {
                             "chevron-right-outline"
                         })
-                        .size(11.0)
+                        .size(12.0)
                         .color(p.alias_label_caption),
                     )
-                    .child(tool_catalog_glyph(p.alias_label_tertiary.into()))
+                    .child(tool_catalog_glyph(p.alias_label_caption.into()))
                     .child(
                         div()
                             .flex_none()
+                            .font_family(cx.theme().typography.code_family.clone())
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(p.alias_label_primary)
                             .child(name.clone()),
@@ -1840,6 +1898,8 @@ impl TrajectoryTable {
                             .overflow_hidden()
                             .text_ellipsis()
                             .whitespace_nowrap()
+                            .text_size(px(13.0))
+                            .line_height(px(20.0))
                             .text_color(p.alias_label_tertiary)
                             .child(description.clone()),
                     )
@@ -1855,30 +1915,32 @@ impl TrajectoryTable {
                 let mut definition = div()
                     .flex()
                     .flex_col()
-                    .gap(px(7.0))
-                    .px(px(24.0))
-                    .py(px(8.0))
-                    .border_t(px(0.5))
-                    .border_color(p.alias_border_l1);
+                    .pl(px(29.0))
+                    .pb(px(8.0))
+                    .bg(p.alias_bg_base);
                 if !description.is_empty() {
                     definition = definition.child(
                         div()
-                            .text_size(px(11.0))
-                            .line_height(px(16.0))
+                            .pt(px(7.0))
+                            .pr(px(14.0))
+                            .pb(px(4.0))
+                            .text_size(px(13.0))
+                            .line_height(px(20.0))
                             .text_color(p.alias_label_secondary)
                             .child(description.clone()),
                     );
                 }
                 if let Some(parameters) = tool.get("parameters") {
                     let tree_key = format!("json:catalog:{record_id}:{index}");
-                    definition = definition.child(self.json_tree_element(
+                    let tree = self.json_tree_element(
                         tree_key,
                         parameters,
                         t.t("record.namedParametersJson", &[("name", name.as_str())]),
                         3,
-                        false,
+                        JsonSlot::Block,
                         cx,
-                    ));
+                    );
+                    definition = definition.child(div().ml(px(-14.0)).mr(px(6.0)).child(tree));
                 }
                 item = item.child(definition);
             }
@@ -2016,7 +2078,7 @@ impl TrajectoryTable {
                 &arguments,
                 t.text("record.parametersJson"),
                 3,
-                false,
+                JsonSlot::Block,
                 cx,
             )
         } else {
@@ -2068,7 +2130,7 @@ impl TrajectoryTable {
                     .justify_between()
                     .h(px(32.0))
                     .px(px(12.0))
-                    .border_b(px(0.5))
+                    .border_b(hairline())
                     .border_color(p.alias_border_l1)
                     .child(
                         div()
@@ -2479,7 +2541,7 @@ impl TrajectoryTable {
                                     .flex_none()
                                     .px(px(4.0))
                                     .rounded(px(2.0))
-                                    .border(px(0.5))
+                                    .border(hairline())
                                     .border_color(p.alias_border_l1)
                                     .bg(p.alias_bg_layer_1)
                                     .font_family(code_family.clone())
@@ -2837,7 +2899,7 @@ impl TrajectoryTable {
             .h(px(42.0))
             .pl(px(12.0))
             .pr(px(8.0))
-            .border_b(px(0.5))
+            .border_b(hairline())
             .border_color(p.alias_border_l2)
             .child(title)
             .child(
@@ -2871,7 +2933,7 @@ impl TrajectoryTable {
             .h(px(34.0))
             .px(px(8.0))
             .gap(px(1.0))
-            .border_b(px(0.5))
+            .border_b(hairline())
             .border_color(p.alias_border_l2)
             .overflow_hidden()
             .whitespace_nowrap();
@@ -2891,15 +2953,22 @@ impl TrajectoryTable {
                     .items_center()
                     .cursor_pointer()
                     .text_size(px(13.0))
-                    .text_color(if active {
+                    .text_color(if self.hovered_tab == Some(id) {
+                        p.alias_label_primary
+                    } else if active {
                         p.alias_state_business_primary
                     } else {
                         p.alias_label_tertiary
                     })
-                    .hover(|el| {
-                        el.bg(p.alias_interactive_bg_hover)
-                            .text_color(p.alias_label_primary)
-                    })
+                    .hover(|el| el.bg(p.alias_interactive_bg_hover))
+                    .on_hover(cx.listener(move |this, hovering: &bool, _, cx| {
+                        if *hovering {
+                            this.hovered_tab = Some(id);
+                        } else if this.hovered_tab == Some(id) {
+                            this.hovered_tab = None;
+                        }
+                        cx.notify();
+                    }))
                     .on_click(cx.listener(move |this, _, _, cx| this.activate_tab(id, cx)))
                     .child(t.text(tab.label_key))
                     .when(active, |el| {
@@ -3166,7 +3235,7 @@ impl TrajectoryTable {
                             options,
                             t.text("options.json"),
                             12,
-                            true,
+                            JsonSlot::Tab,
                             cx,
                         )
                     } else {
@@ -3181,10 +3250,20 @@ impl TrajectoryTable {
                     });
                     let cumulative = request.cumulative_usage.clone().or(usage.clone());
                     let mut out = div().flex().flex_col().pt(px(4.0)).pb(px(10.0));
-                    out = out.child(section_header(t.text("usage.thisRequest"), cx));
-                    out = out.child(usage_rows(usage.as_ref(), t, cx));
-                    out = out.child(section_header(t.text("usage.sessionCumulative"), cx));
-                    out = out.child(usage_rows(cumulative.as_ref(), t, cx));
+                    out = out
+                        .gap(px(8.0))
+                        .child(usage_group(
+                            t.text("usage.thisRequest"),
+                            usage.as_ref(),
+                            t,
+                            cx,
+                        ))
+                        .child(usage_group(
+                            t.text("usage.sessionCumulative"),
+                            cumulative.as_ref(),
+                            t,
+                            cx,
+                        ));
                     return out.into_any_element();
                 }
                 DetailTab::Timing => {
@@ -3320,7 +3399,7 @@ impl TrajectoryTable {
                             cx,
                         ));
                     }
-                    let mut out = summary_body().child(facts);
+                    let mut out = summary_body().child(facts.mb(px(-2.0)));
                     if let Some(options) = request.request_config.as_ref() {
                         let tree = self.json_tree_element(
                             format!(
@@ -3330,7 +3409,7 @@ impl TrajectoryTable {
                             options,
                             t.text("options.json"),
                             3,
-                            false,
+                            JsonSlot::Preview,
                             cx,
                         );
                         out = out.child(self.overview_section(
@@ -3346,7 +3425,10 @@ impl TrajectoryTable {
                             .as_ref()
                             .and_then(|record| usage_from_assistant(&record.cell))
                     });
-                    let usage = usage_rows(usage.as_ref(), t, cx);
+                    let usage = match &usage {
+                        Some(usage) => preview_facts(usage_rows(usage, t, cx)),
+                        None => preview_note(t.text("usage.notReported"), cx),
+                    };
                     out = out.child(self.overview_section(
                         "tab.usage",
                         None,
@@ -3354,7 +3436,7 @@ impl TrajectoryTable {
                         usage,
                         cx,
                     ));
-                    let timing = fact_rows(
+                    let timing = preview_facts(fact_rows(
                         request_timing_rows(
                             assistant.as_ref(),
                             anchor.as_ref(),
@@ -3364,7 +3446,7 @@ impl TrajectoryTable {
                         ),
                         t,
                         cx,
-                    );
+                    ));
                     out = out.child(self.overview_section(
                         "tab.timing",
                         None,
@@ -3425,7 +3507,7 @@ impl TrajectoryTable {
                         &data,
                         t.text("source.messageJson"),
                         12,
-                        true,
+                        JsonSlot::Tab,
                         cx,
                     )
                 } else {
@@ -3453,7 +3535,7 @@ impl TrajectoryTable {
                                 &value,
                                 t.text("record.resultJson"),
                                 12,
-                                false,
+                                JsonSlot::Block,
                                 cx,
                             ));
                         } else {
@@ -3562,6 +3644,7 @@ impl TrajectoryTable {
                     out = out.child(
                         div()
                             .flex_none()
+                            .mb(px(-2.0))
                             .px(px(14.0))
                             .pt(px(8.0))
                             .pb(px(2.0))
@@ -3570,7 +3653,7 @@ impl TrajectoryTable {
                             .child(program.description.clone()),
                     );
                 }
-                out = out.child(facts);
+                out = out.child(facts.mb(px(-2.0)));
                 if program.is_some() {
                     let input = self.program_input(&record, true, t, cx);
                     out = out.child(
@@ -3642,7 +3725,7 @@ impl TrajectoryTable {
                     ));
                 }
                 if let Some((_, identity)) = request {
-                    let timing = fact_rows(timing_rows(&record, true, t), t, cx);
+                    let timing = preview_facts(fact_rows(timing_rows(&record, true, t), t, cx));
                     out = out.child(self.overview_section(
                         "timing.request",
                         None,
@@ -3657,7 +3740,7 @@ impl TrajectoryTable {
                     record.cell.kind,
                     TrajectoryCellKind::Tool | TrajectoryCellKind::Subtool
                 ) {
-                    let timing = fact_rows(timing_rows(&record, true, t), t, cx);
+                    let timing = preview_facts(fact_rows(timing_rows(&record, true, t), t, cx));
                     out = out.child(self.overview_section(
                         "tab.timing",
                         None,
@@ -3674,7 +3757,13 @@ impl TrajectoryTable {
 
 /// Column of the Summary tab, whose sections share the height left by the facts.
 fn summary_body() -> Div {
-    div().flex().flex_col().size_full().min_h_0()
+    div()
+        .flex()
+        .flex_col()
+        .size_full()
+        .min_h_0()
+        // Between sections. The facts above them take it back.
+        .gap(px(2.0))
 }
 
 /// A 12px or 11px chevron that darkens with its group.
@@ -3921,7 +4010,7 @@ impl Render for TrajectoryTable {
                     .justify_center()
                     .gap(px(6.0))
                     .h(px(30.0))
-                    .border_b(px(0.5))
+                    .border_b(hairline())
                     .border_color(p.alias_border_l2)
                     .text_size(px(12.0))
                     .text_color(p.alias_label_secondary)
@@ -3940,7 +4029,7 @@ impl Render for TrajectoryTable {
                     .gap(px(6.0))
                     .h(px(29.0))
                     .cursor_pointer()
-                    .border_b(px(0.5))
+                    .border_b(hairline())
                     .border_color(p.alias_border_l1)
                     .text_size(px(12.0))
                     .text_color(p.alias_label_secondary)
@@ -4104,7 +4193,7 @@ impl Render for TrajectoryTable {
                 .flex_col()
                 .w(px(width))
                 .min_h_0()
-                .border_l(px(0.5))
+                .border_l(hairline())
                 .border_color(p.alias_border_l2)
                 .bg(p.alias_bg_layer_1)
                 .child(
