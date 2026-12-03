@@ -14,6 +14,8 @@ use serde::Deserialize;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::Mutex;
 
+use crate::office_fonts::{self, Missing};
+
 const ENGINE: &str = "dsh-web-office";
 const MAX_INPUT_BYTES: u64 = 50 << 20;
 const MAX_OUTPUT_BYTES: u64 = 100 << 20;
@@ -24,9 +26,34 @@ const TIMEOUT: Duration = Duration::from_secs(60);
 const KEPT: usize = 8;
 /// Limit of the helper's reply.
 const MAX_REPLY: u64 = 64 << 10;
-/// Settings of the helper's own profile.
-const PROFILE: &str = r#"<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry"><item oor:path="/org.openoffice.Office.Calc/Input"><prop oor:name="WarnActiveSheet" oor:op="fuse"><value>false</value></prop></item></oor:items>
-"#;
+/// First bytes of a DOC or PPT.
+const COMPOUND_FILE: &[u8] = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
+
+/// Settings of the helper's own profile, with the replacements of fonts that are
+/// not installed.
+fn profile(missing: &[Missing]) -> String {
+    let fonts: String = missing
+        .iter()
+        .filter_map(|font| {
+            // The helper compares names in this form.
+            let name: String = font
+                .family
+                .to_lowercase()
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || !c.is_ascii() || ";()".contains(*c))
+                .collect();
+            Some(format!(
+                r#"<node oor:name="{}" oor:op="replace"><prop oor:name="SubstFonts" oor:op="fuse"><value>{}</value></prop></node>"#,
+                quick_xml::escape::escape(&name),
+                quick_xml::escape::escape(font.substitute.as_deref()?),
+            ))
+        })
+        .collect();
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry"><item oor:path="/org.openoffice.Office.Calc/Input"><prop oor:name="WarnActiveSheet" oor:op="fuse"><value>false</value></prop></item><item oor:path="/org.openoffice.VCL/FontSubstitutions/en">{fonts}</item></oor:items>
+"#
+    )
+}
 
 /// Why a document has no preview, as a reason the client has a text for.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -178,19 +205,12 @@ fn fonts() -> Vec<PathBuf> {
     files
 }
 
-/// Whether the bytes start like a ZIP archive or an OLE file. The helper shows
-/// any other content as plain text.
-fn is_container(bytes: &[u8]) -> bool {
-    bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1")
-}
-
 #[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(default)]
 struct Reply {
     ok: bool,
     code: String,
     error: String,
-    missing_fonts: Vec<String>,
 }
 
 async fn run(path: &Path, format: &str) -> Result<Converted, OfficeFailure> {
@@ -203,21 +223,29 @@ async fn run(path: &Path, format: &str) -> Result<Converted, OfficeFailure> {
         OfficeFailure::Failed
     };
     let input = tokio::fs::read(path).await.map_err(failed)?;
-    if !is_container(&input) {
-        return Err(OfficeFailure::Invalid);
-    }
+    let wanted = match format {
+        "docx" | "pptx" => office_fonts::families(&input, format).ok_or(OfficeFailure::Invalid)?,
+        _ if input.starts_with(COMPOUND_FILE) => Default::default(),
+        _ => return Err(OfficeFailure::Invalid),
+    };
+    let (fonts, missing) = tokio::task::spawn_blocking(move || {
+        let missing = office_fonts::missing(&wanted, &fonts);
+        (fonts, missing)
+    })
+    .await
+    .map_err(|_| OfficeFailure::Failed)?;
     let folder = tempfile::Builder::new()
         .prefix("dsh-office-")
         .tempdir()
         .map_err(failed)?;
     let user = folder.path().join("user");
     tokio::fs::create_dir(&user).await.map_err(failed)?;
-    tokio::fs::write(user.join("registrymodifications.xcu"), PROFILE)
+    tokio::fs::write(user.join("registrymodifications.xcu"), profile(&missing))
         .await
         .map_err(failed)?;
     let document = Converted {
         folder,
-        missing_fonts: Vec::new(),
+        missing_fonts: missing.into_iter().map(|font| font.family).collect(),
     };
     let profile = document.folder.path();
     let mut command = tokio::process::Command::new(&engine.executable);
@@ -286,10 +314,7 @@ async fn run(path: &Path, format: &str) -> Result<Converted, OfficeFailure> {
             _ => OfficeFailure::Failed,
         });
     }
-    Ok(Converted {
-        missing_fonts: reply.missing_fonts,
-        ..document
-    })
+    Ok(document)
 }
 
 #[cfg(test)]
@@ -302,12 +327,6 @@ mod tests {
         assert_eq!(format(Path::new("/a/deck.ppt")), Some("ppt"));
         assert_eq!(format(Path::new("/a/book.xlsx")), None);
         assert_eq!(format(Path::new("/a/docx")), None);
-    }
-
-    #[test]
-    fn only_office_containers_are_converted() {
-        assert!(is_container(b"PK\x03\x04rest"));
-        assert!(!is_container(b"broken"));
     }
 
     #[tokio::test]

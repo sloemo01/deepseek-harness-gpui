@@ -121,7 +121,23 @@ pub(super) fn toggle_tool(
     cx: &App,
 ) -> Stateful<gpui::Div> {
     let p = cx.theme().palette;
-    let hover = p.alias_interactive_bg_hover;
+    let color = if on {
+        p.alias_label_primary
+    } else {
+        p.alias_label_secondary
+    };
+    bare_tool(id, glyph, color, p.alias_interactive_bg_hover, on)
+        .child(hint(id, tip, Side::Bottom).delay(500).live())
+}
+
+/// A toolbar button without a tooltip, over `fill` when hovered or `on`.
+pub(super) fn bare_tool(
+    id: &'static str,
+    glyph: &'static str,
+    color: gpui::Rgba,
+    fill: gpui::Rgba,
+    on: bool,
+) -> Stateful<gpui::Div> {
     div()
         .id(id)
         .relative()
@@ -132,14 +148,9 @@ pub(super) fn toggle_tool(
         .size(px(28.0))
         .rounded(px(radius::SM))
         .cursor_pointer()
-        .when(on, |tool| tool.bg(hover))
-        .hover(move |style| style.bg(hover))
-        .child(icon(glyph).size(15.0).color(if on {
-            p.alias_label_primary
-        } else {
-            p.alias_label_secondary
-        }))
-        .child(hint(id, tip, Side::Bottom).delay(500).live())
+        .when(on, |tool| tool.bg(fill))
+        .hover(move |style| style.bg(fill))
+        .child(icon(glyph).size(15.0).color(color))
 }
 
 /// The path with its end in view; a clipped start fades out.

@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
 use dsh_ui_prelude::components::hairline;
+use dsh_ui_prelude::hint::{Side, hint};
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, Localize};
 use gpui::{
@@ -342,15 +343,21 @@ impl Hero {
         };
         let label = cx.t_with(NS, "viewMissingFonts", &[("count", &count)]);
         let (toggle, outside, close) = (set(!open), set(false), set(false));
-        let button = file_view::tool(NOTICE, "warning-outline", label, cx)
-            .text_color(p.alias_state_warn_label)
-            .when(open, |button| button.bg(p.alias_state_warn_tertiary))
-            .hover(move |style| style.bg(p.alias_state_warn_tertiary))
-            .on_click(cx.listener(move |hero, event, _, cx| {
-                if !press::closed_by(NOTICE, event) {
-                    toggle(hero, cx);
-                }
-            }));
+        let button = file_view::bare_tool(
+            NOTICE,
+            "warning-triangle-outline",
+            p.alias_state_warn_label,
+            p.alias_state_warn_tertiary,
+            open,
+        )
+        .when(!open, |button| {
+            button.child(hint(NOTICE, label, Side::Bottom).delay(500).live())
+        })
+        .on_click(cx.listener(move |hero, event, _, cx| {
+            if !press::closed_by(NOTICE, event) {
+                toggle(hero, cx);
+            }
+        }));
         let panel = open.then(|| {
             let fonts = file.missing_fonts.iter().map(|font| {
                 div()
@@ -388,12 +395,14 @@ impl Hero {
                                 .child(cx.t(NS, "missingFontsTitle")),
                         )
                         .child(
-                            file_view::tool(
+                            file_view::bare_tool(
                                 "missing-fonts-close",
                                 "close-outline",
-                                cx.t(NS, "closeDetails"),
-                                cx,
+                                p.alias_label_primary,
+                                p.alias_interactive_bg_hover,
+                                false,
                             )
+                            .w(px(36.0))
                             .on_click(cx.listener(move |hero, _, _, cx| close(hero, cx))),
                         ),
                 )
@@ -408,6 +417,7 @@ impl Hero {
                     div()
                         .mb(px(6.0))
                         .text_size(px(12.0))
+                        .line_height(px(19.2))
                         .text_color(p.alias_label_tertiary)
                         .child(cx.t_with(NS, "missingFontsCount", &[("count", &count)])),
                 )
