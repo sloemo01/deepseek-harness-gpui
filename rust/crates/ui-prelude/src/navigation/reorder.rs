@@ -16,7 +16,7 @@ use super::{
     row_element,
 };
 use crate::ActiveTheme;
-use crate::metrics::sidebar;
+use crate::metrics::{focus::RING_WIDTH, sidebar};
 
 /// The dragged row, as GPUI's drag value.
 pub(super) struct DraggedRow(pub(super) NavigationId);
@@ -161,7 +161,9 @@ impl Render for RowPreview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         div().w(self.width).bg(p.specific_sidebar_fill).child(
-            row_element(&self.row, NavigationMode::Tree, None, None, None, cx)
+            row_element(&self.row, NavigationMode::Tree, None, None, None, true, cx)
+                .border(px(RING_WIDTH))
+                .border_color(gpui::transparent_black())
                 .bg(p.alias_interactive_bg_hover),
         )
     }
@@ -247,6 +249,9 @@ impl NavigationList {
             return;
         };
         if let Some(event) = drag.event(&self.rows) {
+            // The caller republishes a session's place at once, where it was
+            // dropped; a workspace waits for the Host.
+            self.settle = matches!(event, NavigationEvent::MoveSession { .. });
             cx.emit(event);
         }
         cx.notify();

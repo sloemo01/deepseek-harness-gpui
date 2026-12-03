@@ -157,6 +157,7 @@ impl Hero {
         }
         self.sessions.view.save(&self.sessions.orders);
         self.sessions.view_menu = false;
+        self.sessions.list.update(cx, |list, _| list.settle_next());
         self.publish_sessions(window, cx);
     }
 

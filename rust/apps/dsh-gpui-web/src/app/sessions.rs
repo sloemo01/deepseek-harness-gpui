@@ -183,7 +183,7 @@ impl Sessions {
             );
             list
         });
-        cx.subscribe_in(&list, window, |hero, _, event, window, cx| match event {
+        cx.subscribe_in(&list, window, |hero, list, event, window, cx| match event {
             NavigationEvent::OpenSession(id) | NavigationEvent::ArchivedSessionRequested(id) => {
                 if !id.starts_with(DRAFT_PREFIX) {
                     hero.open_session(Some(id.as_ref()), window, cx)
@@ -202,6 +202,7 @@ impl Sessions {
             }
             NavigationEvent::ToggleOverflow(workspace) => {
                 hero.sessions.overflow_pressed = Some(workspace.clone());
+                list.update(cx, |list, _| list.settle_next());
                 hero.publish_sessions(window, cx);
             }
             NavigationEvent::SessionMenu { session, position } => {

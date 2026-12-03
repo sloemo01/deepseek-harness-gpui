@@ -15,6 +15,8 @@ use gpui::{
     Visibility, Window, canvas, div, point, prelude::*, px, radians, relative, svg,
 };
 
+use dsh_client_ui_core::layout::metrics::motion::ease_in_out;
+
 use crate::components::{marquee_label, scroll_area_rows, tooltip_entrance, truncated};
 use crate::hint::{Side, hint};
 use crate::icons::{IconWeight, icon_asset_path};
@@ -22,6 +24,7 @@ use crate::metrics::{radius, sidebar};
 use crate::scrollbar::Scrollbar;
 use crate::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
 
+mod glide;
 mod reorder;
 
 const ROW_GAP: f32 = 2.0;
@@ -275,6 +278,10 @@ pub struct NavigationList {
     /// Rows without hover cards or tooltips (the oracle session list has none).
     plain_rows: bool,
     reorder: Option<reorder::Reorder>,
+    glide: Option<glide::Glide>,
+    /// The list was pressed or took a key; rows move only after that.
+    armed: bool,
+    settle: bool,
 }
 
 impl EventEmitter<NavigationEvent> for NavigationList {}
@@ -297,6 +304,9 @@ impl NavigationList {
             card_timer: None,
             plain_rows: false,
             reorder: None,
+            glide: None,
+            armed: false,
+            settle: false,
         };
         list.reconcile_handles(cx);
         list
@@ -371,6 +381,15 @@ impl NavigationList {
             .iter()
             .position(|row| self.handles[&row.id()].is_focused(window));
         let restore = focused_index.and_then(|index| replacement_focus(&self.rows, &rows, index));
+        let moving = self.armed
+            && self.mode == NavigationMode::Tree
+            && self.reorder.is_none()
+            && !(self.reduced_motion)();
+        if std::mem::take(&mut self.settle) || !moving {
+            self.glide = None;
+        } else if let Some(glide) = glide::Glide::between(&self.rows, &rows, self.glide.as_ref()) {
+            self.glide = Some(glide);
+        }
         self.rows = rows;
         self.reconcile_handles(cx);
         if let Some(index) = restore {
@@ -454,7 +473,11 @@ impl NavigationList {
 }
 
 impl Render for NavigationList {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.glide.as_ref().is_some_and(glide::Glide::finished) {
+            self.glide = None;
+        }
+        let exiting = self.exiting_rows(window, cx);
         // With row actions, cards open beside the list at the row instead of
         // following the pointer.
         let hover_cards = self.row_actions.is_some();
@@ -492,14 +515,22 @@ impl Render for NavigationList {
                 .chain(self.marquee_hover.as_ref())
                 .find(|(target, _)| target == &id)
                 .map(|(_, started)| (*started, reduced_motion()));
-            let element = row_element(row, self.mode, actions, self.spinner_clock, marquee, cx)
-                .track_focus(&focus)
-                .when(self.held(&id), |element| {
-                    element.bg(cx.theme().palette.alias_interactive_bg_hover)
-                })
-                .when(overflow && self.hovered.as_ref() == Some(&id), |element| {
-                    element.text_color(cx.theme().palette.alias_label_secondary)
-                });
+            let element = row_element(
+                row,
+                self.mode,
+                actions,
+                self.spinner_clock,
+                marquee,
+                reduced_motion(),
+                cx,
+            )
+            .track_focus(&focus)
+            .when(self.held(&id), |element| {
+                element.bg(cx.theme().palette.alias_interactive_bg_hover)
+            })
+            .when(overflow && self.hovered.as_ref() == Some(&id), |element| {
+                element.text_color(cx.theme().palette.alias_label_secondary)
+            });
             // Oracle: a top-level workspace section starts 4px below the row
             // above it; the 2px list gap supplies the rest.
             let section_start = self.mode == NavigationMode::Tree
@@ -512,6 +543,13 @@ impl Render for NavigationList {
                     let hover = cx.theme().palette.alias_interactive_bg_hover;
                     element.focus(move |style| style.bg(hover))
                 }
+            };
+            let element = match &self.glide {
+                Some(glide) => {
+                    let (above, opacity) = glide.frame(&id);
+                    element.relative().top(px(-above)).opacity(opacity)
+                }
+                None => element,
             };
             let click_id = id.clone();
             let dragged = (self.row_actions.is_some() && reorder::movable(row))
@@ -705,7 +743,10 @@ impl Render for NavigationList {
                             .overflow_y_scroll()
                             .track_scroll(&self.scroll),
                     )
+                    .children(exiting)
                     .child(bar)
+                    .capture_any_mouse_down(cx.listener(|this, _, _, _| this.armed = true))
+                    .capture_key_down(cx.listener(|this, _, _, _| this.armed = true))
                     .children(self.drop_marker(cx))
                     .children(card_overlay)
                     .on_drag_move(cx.listener(
@@ -1023,6 +1064,7 @@ fn row_element(
     actions: Option<AnyElement>,
     spinner_clock: Option<fn() -> Option<f64>>,
     marquee: Option<(Instant, bool)>,
+    reduced_motion: bool,
     cx: &App,
 ) -> Stateful<Div> {
     let p = cx.theme().palette;
@@ -1104,12 +1146,23 @@ fn row_element(
             let triangle = svg()
                 .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
                 .size(px(SLOT_WIDTH))
-                .text_color(p.alias_label_tertiary)
-                .with_transformation(Transformation::rotate(radians(if *expanded {
-                    TAU / 4.0
-                } else {
-                    0.0
-                })));
+                .text_color(p.alias_label_caption);
+            let open = *expanded;
+            let turned = move |glyph: gpui::Svg, progress: f32| {
+                let turn = if open { progress } else { 1.0 - progress };
+                glyph.with_transformation(Transformation::rotate(radians(turn * TAU / 4.0)))
+            };
+            let triangle = if reduced_motion {
+                turned(triangle, 1.0).into_any_element()
+            } else {
+                triangle
+                    .with_animation(
+                        ("workspace-triangle", usize::from(open)),
+                        Animation::new(Duration::from_millis(150)).with_easing(ease_in_out),
+                        turned,
+                    )
+                    .into_any_element()
+            };
             let group = "workspace-row";
             root.group(group)
                 .child(
