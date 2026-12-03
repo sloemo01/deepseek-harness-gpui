@@ -1116,7 +1116,7 @@ fn payload_pre(text: &str, error: bool, preview: bool, cx: &App) -> AnyElement {
     div()
         .map(|payload| {
             if preview {
-                payload.pt(px(2.0)).px(px(14.0)).pb(px(8.0))
+                payload.pt(px(2.0)).px(px(14.0))
             } else {
                 payload.p(px(14.0))
             }
@@ -1156,6 +1156,19 @@ fn preview_note(text: String, cx: &App) -> AnyElement {
     div()
         .pt(px(2.0))
         .px(px(14.0))
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(cx.theme().palette.alias_label_tertiary)
+        .child(text)
+        .into_any_element()
+}
+
+/// [`no_payload`] in a section of the result tab.
+fn section_note(text: String, cx: &App) -> AnyElement {
+    div()
+        .pt(px(2.0))
+        .px(px(14.0))
+        .pb(px(8.0))
         .text_size(px(13.0))
         .line_height(px(20.0))
         .text_color(cx.theme().palette.alias_label_tertiary)
@@ -1247,7 +1260,7 @@ fn section_header(label: String, cx: &App) -> AnyElement {
         .pl(px(14.0))
         .pb(px(3.0))
         .text_size(px(13.0))
-        .line_height(px(13.0))
+        .line_height(px(20.0))
         .font_weight(FontWeight::MEDIUM)
         .text_color(cx.theme().palette.alias_label_secondary)
         .child(label)
@@ -1515,6 +1528,17 @@ fn request_timing_rows(
     ]
 }
 
+/// Where a payload is shown, which sets its padding.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PayloadSlot {
+    /// Its own tab.
+    Tab,
+    /// A section of the result tab.
+    Section,
+    /// A section of the summary.
+    Preview,
+}
+
 fn record_payload(
     table: &mut TrajectoryTable,
     record: &TableRecord,
@@ -1523,20 +1547,39 @@ fn record_payload(
     t: Translator,
     cx: &mut Context<TrajectoryTable>,
 ) -> AnyElement {
+    let slot = if preview {
+        PayloadSlot::Preview
+    } else {
+        PayloadSlot::Tab
+    };
+    record_payload_in(table, record, direction, slot, t, cx)
+}
+
+fn record_payload_in(
+    table: &mut TrajectoryTable,
+    record: &TableRecord,
+    direction: &'static str,
+    slot: PayloadSlot,
+    t: Translator,
+    cx: &mut Context<TrajectoryTable>,
+) -> AnyElement {
+    let preview = slot == PayloadSlot::Preview;
     let value = if direction == "input" {
         record.cell.input_detail.as_deref()
     } else {
         record.cell.output_detail.as_deref()
     };
     let Some(value) = value.filter(|value| !value.is_empty()) else {
-        return no_payload(
-            if direction == "input" {
-                t.text("record.noPayload")
-            } else {
-                t.text("record.noResult")
-            },
-            cx,
-        );
+        let text = if direction == "input" {
+            t.text("record.noPayload")
+        } else {
+            t.text("record.noResult")
+        };
+        return match slot {
+            PayloadSlot::Tab => no_payload(text, cx),
+            PayloadSlot::Section => section_note(text, cx),
+            PayloadSlot::Preview => preview_note(text, cx),
+        };
     };
     let error = direction == "output" && record.cell.is_error;
     let json = (!error).then(|| parse_json_container(value)).flatten();
@@ -1557,7 +1600,11 @@ fn record_payload(
                 json,
                 t.text("record.resultJson"),
                 if preview { 3 } else { 12 },
-                JsonSlot::of(preview),
+                match slot {
+                    PayloadSlot::Tab => JsonSlot::Tab,
+                    PayloadSlot::Section => JsonSlot::Block,
+                    PayloadSlot::Preview => JsonSlot::Preview,
+                },
                 cx,
             );
         }
@@ -1569,12 +1616,10 @@ fn record_payload(
                 .any(|block| block.attachment.is_some() || !block.content.is_empty())
         })
     {
-        let mut out = div().flex().flex_col().map(|blocks| {
-            if preview {
-                blocks.gap(px(6.0)).pt(px(2.0)).px(px(14.0)).pb(px(8.0))
-            } else {
-                blocks.gap(px(10.0)).p(px(14.0))
-            }
+        let mut out = div().flex().flex_col().map(|blocks| match slot {
+            PayloadSlot::Tab => blocks.gap(px(10.0)).p(px(14.0)),
+            PayloadSlot::Section => blocks.gap(px(10.0)).pt(px(2.0)).px(px(14.0)).pb(px(8.0)),
+            PayloadSlot::Preview => blocks.gap(px(6.0)).pt(px(2.0)).px(px(14.0)),
         });
         if error
             && !value.is_empty()
@@ -1618,7 +1663,11 @@ fn record_payload(
                 "record.outputJson"
             }),
             if preview { 3 } else { 12 },
-            JsonSlot::of(preview),
+            match slot {
+                PayloadSlot::Tab => JsonSlot::Tab,
+                PayloadSlot::Section => JsonSlot::Block,
+                PayloadSlot::Preview => JsonSlot::Preview,
+            },
             cx,
         );
     }
@@ -2145,6 +2194,65 @@ impl TrajectoryTable {
             .into_any_element()
     }
 
+    /// A tool call listed under an assistant message. Pressing it opens the
+    /// call's summary.
+    fn assistant_call(
+        &self,
+        index: usize,
+        call: &TrajectorySourceBlock,
+        t: Translator,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let call_id = call.call_id.clone();
+        let name = call
+            .tool_name
+            .clone()
+            .unwrap_or_else(|| t.text("details.toolCall"));
+        div()
+            .id(("assistant-tool-call", index))
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(19.0))
+            .mx(px(-4.0))
+            .px(px(4.0))
+            .rounded(px(4.0))
+            .font_family(cx.theme().typography.code_family.clone())
+            .text_size(px(11.0))
+            .line_height(px(17.0))
+            .hover(|row| row.bg(p.alias_interactive_bg_hover))
+            .cursor_pointer()
+            .child(tool_catalog_glyph(p.alias_label_caption.into()))
+            .child(
+                div()
+                    .flex_none()
+                    .mx(px(5.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(p.alias_label_secondary)
+                    .child(name),
+            )
+            .when(!call.content.is_empty(), |row| {
+                row.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .whitespace_nowrap()
+                        .text_color(p.alias_label_tertiary)
+                        .child(call.content.clone()),
+                )
+            })
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(call_id) = &call_id {
+                    this.open_call_summary(call_id, cx);
+                }
+                cx.stop_propagation();
+            }))
+            .into_any_element()
+    }
+
     fn assistant_block_accessories(
         &mut self,
         record: &TableRecord,
@@ -2157,62 +2265,22 @@ impl TrajectoryTable {
         };
         let mut out = Vec::new();
         if record.cell.kind == TrajectoryCellKind::Message {
-            for (index, call) in blocks
+            let calls: Vec<_> = blocks
                 .iter()
                 .filter(|block| block.block_type == "tool-call")
                 .enumerate()
-            {
-                let call_id = call.call_id.clone();
+                .map(|(index, call)| self.assistant_call(index, call, t, cx))
+                .collect();
+            if !calls.is_empty() {
                 out.push(
                     div()
-                        .id(("assistant-tool-call", index))
                         .flex()
-                        .items_center()
-                        .gap(px(5.0))
-                        .px(px(6.0))
-                        .py(px(4.0))
-                        .rounded(px(6.0))
-                        .text_size(px(11.0))
-                        .text_color(cx.theme().palette.alias_label_secondary)
-                        .hover(|row| row.bg(cx.theme().palette.alias_interactive_bg_hover))
-                        .cursor(CursorStyle::PointingHand)
-                        .child(tool_catalog_glyph(
-                            cx.theme().palette.alias_label_secondary.into(),
-                        ))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(5.0))
-                                .min_w_0()
-                                .child(
-                                    div()
-                                        .flex_shrink_0()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(cx.theme().palette.alias_label_primary)
-                                        .child(
-                                            call.tool_name
-                                                .clone()
-                                                .unwrap_or_else(|| t.text("details.toolCall")),
-                                        ),
-                                )
-                                .when(!call.content.is_empty(), |row| {
-                                    row.child(
-                                        div()
-                                            .overflow_hidden()
-                                            .text_ellipsis()
-                                            .whitespace_nowrap()
-                                            .text_color(cx.theme().palette.alias_label_tertiary)
-                                            .child(call.content.clone()),
-                                    )
-                                }),
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(call_id) = &call_id {
-                                this.open_call_summary(call_id, cx);
-                            }
-                            cx.stop_propagation();
-                        }))
+                        .flex_col()
+                        .flex_none()
+                        .mx(px(14.0))
+                        .mt(px(2.0))
+                        .mb(px(if preview { 8.0 } else { 12.0 }))
+                        .children(calls)
                         .into_any_element(),
                 );
             }
@@ -2637,11 +2705,15 @@ impl TrajectoryTable {
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(4.0))
+                        .gap(px(6.0))
                         .min_w_0()
+                        .text_color(p.alias_label_secondary)
+                        .text_size(px(12.0))
+                        .line_height(px(16.0))
                         .child(
                             div()
                                 .flex_none()
+                                .font_weight(dsh_ui_prelude::gpui::FontWeight::SEMIBOLD)
                                 .text_color(p.alias_label_tertiary)
                                 .child("…"),
                         )
@@ -2659,47 +2731,102 @@ impl TrajectoryTable {
                 } else {
                     presentation.list_display_text.clone()
                 };
-                let mut line = div().flex().items_center().min_w_0().overflow_hidden();
-                if let Some(parts) = &presentation.tool_call_text {
-                    if parts.program {
-                        line = line
-                            .child(icon("code-outline").size(12.).color(p.alias_label_caption))
-                            .child(div().w(px(3.0)));
-                    }
-                }
-                line = line.child(
-                    div()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .when(presentation.tool_call_only, |el| {
-                            el.text_color(p.alias_label_tertiary)
-                        })
-                        .child(display),
-                );
-                if let Some(result) = &presentation.result_text {
-                    line = line.child(
-                        div()
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .gap(px(3.0))
-                            .ml(px(4.0))
-                            .text_color(if record.cell.is_error {
-                                p.alias_state_error_primary
-                            } else {
-                                p.alias_label_tertiary
-                            })
-                            .child("→")
-                            .child(
+                let mut request = div().flex().items_center().min_w_0().overflow_hidden();
+                match &presentation.tool_call_text {
+                    Some(parts) if !presentation.tool_call_only => {
+                        if parts.program {
+                            request = request
+                                .child(icon("code-outline").size(12.).color(p.alias_label_primary))
+                                .child(div().flex_none().w(px(4.0)));
+                        }
+                        let name = if parts.name.is_empty() {
+                            "—"
+                        } else {
+                            &parts.name
+                        };
+                        request = request.child(div().flex_none().child(name.to_owned()));
+                        if let Some(args) = &parts.args {
+                            request = request.child(
                                 div()
-                                    .max_w(px(360.0))
+                                    .min_w_0()
                                     .overflow_hidden()
                                     .text_ellipsis()
-                                    .child(result.clone()),
-                            ),
-                    );
+                                    .map(|text| {
+                                        if parts.program {
+                                            text.ml(px(5.0)).font_family(
+                                                cx.theme().typography.text_family.clone(),
+                                            )
+                                        } else {
+                                            text.ml(px(7.0)).text_color(p.alias_label_secondary)
+                                        }
+                                    })
+                                    .child(args.clone()),
+                            );
+                        }
+                    }
+                    _ => {
+                        request = request.child(
+                            div()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .when(presentation.tool_call_only, |el| {
+                                    el.text_color(p.alias_label_tertiary)
+                                })
+                                .child(display),
+                        );
+                    }
                 }
+                let line = if let Some(result) = &presentation.result_text {
+                    let pane = if self.selected_index().is_some() || self.selected_request.is_some()
+                    {
+                        self.split_width - self.inspector_width()
+                    } else {
+                        self.split_width
+                    };
+                    let width = match self.tool_request_offset {
+                        Some(offset) => pane * super::model::TOOL_REQUEST_SHARE - offset,
+                        None => default_tool_request_width(pane),
+                    };
+                    let no_output = *result == t.t("record.noOutput", &[]);
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .min_w_0()
+                        .child(request.flex_none().w(px(width.min(480.0).max(180.0))))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .items_center()
+                                .text_color(if record.cell.is_error {
+                                    p.alias_state_error_primary
+                                } else if no_output {
+                                    p.alias_label_caption
+                                } else {
+                                    p.alias_label_secondary
+                                })
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .mr(px(8.0))
+                                        .text_color(p.alias_label_caption)
+                                        .child("→"),
+                                )
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .overflow_hidden()
+                                        .text_ellipsis()
+                                        .child(result.clone()),
+                                ),
+                        )
+                } else {
+                    request
+                };
                 content = content.child(line);
             }
         }
@@ -2713,7 +2840,7 @@ impl TrajectoryTable {
             .relative()
             .flex()
             .h(px(row_height))
-            .border_b(px(if is_request_only { 0.0 } else { 0.5 }))
+            .border_b(if is_request_only { px(0.0) } else { hairline() })
             .border_color(p.alias_border_l1)
             .text_size(px(12.0))
             .line_height(px(18.0))
@@ -3526,7 +3653,7 @@ impl TrajectoryTable {
                     record.cell.kind,
                     TrajectoryCellKind::Tool | TrajectoryCellKind::Subtool
                 ) {
-                    let mut out = div().flex().flex_col();
+                    let mut out = div().flex().flex_col().pt(px(8.0)).pb(px(12.0));
                     out = out.child(section_header(t.text("record.rawResult"), cx));
                     if let Some(seq) = record.cell.result_seq {
                         if let Some(value) = self.snapshot.live_results.get(&seq).cloned() {
@@ -3539,7 +3666,7 @@ impl TrajectoryTable {
                                 cx,
                             ));
                         } else {
-                            out = out.child(no_payload(
+                            out = out.child(section_note(
                                 if state_of(&record) == RecordState::Running {
                                     t.text("code.running")
                                 } else {
@@ -3549,13 +3676,14 @@ impl TrajectoryTable {
                             ));
                         }
                     } else {
-                        out = out.child(no_payload(t.text("record.rawResultUnavailable"), cx));
+                        out = out.child(section_note(t.text("record.rawResultUnavailable"), cx));
                     }
+                    out = out.child(div().flex_none().h(px(2.0)));
                     out = out.child(section_header(t.text("record.renderedResult"), cx));
                     out = out.child(if code_program(&record.cell).is_some() {
                         program_output(self, &record, false, t, cx)
                     } else {
-                        record_payload(self, &record, "output", false, t, cx)
+                        record_payload_in(self, &record, "output", PayloadSlot::Section, t, cx)
                     });
                     out.into_any_element()
                 } else {

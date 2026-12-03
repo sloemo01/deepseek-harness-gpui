@@ -1204,6 +1204,9 @@ impl JsonTreeView {
                     div()
                         .flex_1()
                         .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
                         .child(Self::preview_element(&preview, colors)),
                 );
                 if expanded {

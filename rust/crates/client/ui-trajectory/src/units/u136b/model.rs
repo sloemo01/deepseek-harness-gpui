@@ -1129,7 +1129,7 @@ pub fn tool_call_text_parts(cell: &TrajectoryCellProps, text: &str) -> Option<To
         Some(separator) => Some(ToolCallTextParts {
             program,
             name: text[..separator].to_string(),
-            args: Some(text[separator + 3..].to_string()),
+            args: Some(text[separator + " · ".len()..].to_string()),
         }),
     }
 }

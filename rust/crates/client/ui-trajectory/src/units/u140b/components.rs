@@ -14,7 +14,7 @@ use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
     self, AnyElement, App, Context, Entity, Render, SharedString, Subscription, Window, div, px,
 };
-use dsh_ui_prelude::{ActiveTheme, FocusRing, components::hairline, icon};
+use dsh_ui_prelude::{ActiveTheme, components::hairline, icon};
 
 use crate::units::u132a::{
     TrajectoryCellKind, TrajectoryCellProps, Translator, format_elapsed_seconds,
@@ -326,6 +326,8 @@ pub struct TrajectoryToolbarView {
     props: TrajectoryToolbarProps,
     /// Created by the first render, which has the window it needs.
     search: Option<(Entity<TextInput>, Subscription)>,
+    /// The control under the pointer.
+    hovered: Option<&'static str>,
 }
 
 impl TrajectoryToolbarView {
@@ -333,12 +335,31 @@ impl TrajectoryToolbarView {
         Self {
             props,
             search: None,
+            hovered: None,
         }
     }
 
     /// Replace the injected snapshot after the owner store changes.
     pub fn update(&mut self, props: TrajectoryToolbarProps, cx: &mut Context<Self>) {
         self.props = props;
+        cx.notify();
+    }
+
+    fn set_hovered(&mut self, id: &'static str, hovered: bool, cx: &mut Context<Self>) {
+        if hovered {
+            self.hovered = Some(id);
+        } else if self.hovered == Some(id) {
+            self.hovered = None;
+        } else {
+            return;
+        }
+        cx.notify();
+    }
+
+    fn clear_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.props.search_query.clear();
+        let report = self.props.on_search_query_change.clone();
+        window.defer(cx, move |window, cx| report(String::new(), window, cx));
         cx.notify();
     }
 
@@ -406,9 +427,34 @@ enum ToolbarButtonIcon {
     Text(&'static str),
 }
 
-fn toolbar_button(spec: ToolbarButtonSpec, cx: &App) -> AnyElement {
+/// The search field's clear button, as Chromium draws it on macOS.
+fn clear_mark() -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| (),
+        |bounds, (), window, _| {
+            let at = |x: f32, y: f32| bounds.origin + gpui::point(px(x), px(y));
+            for (from, to) in [((2.5, 2.5), (9.5, 9.5)), ((9.5, 2.5), (2.5, 9.5))] {
+                let mut path = gpui::PathBuilder::stroke(px(2.0));
+                path.move_to(at(from.0, from.1));
+                path.line_to(at(to.0, to.1));
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, gpui::rgb(0x2f5b9e));
+                }
+            }
+        },
+    )
+    .size_full()
+}
+
+fn toolbar_button(
+    spec: ToolbarButtonSpec,
+    hovered: Option<&'static str>,
+    cx: &mut Context<TrajectoryToolbarView>,
+) -> AnyElement {
     let p = cx.theme().palette;
-    let color = if spec.pressed {
+    let id = spec.id;
+    let hovered = hovered == Some(id);
+    let color = if spec.pressed || hovered {
         p.alias_label_primary
     } else {
         p.alias_label_tertiary
@@ -430,14 +476,12 @@ fn toolbar_button(spec: ToolbarButtonSpec, cx: &App) -> AnyElement {
         .line_height(px(style::toolbar::LINE_HEIGHT))
         .text_color(color)
         .cursor_pointer()
-        .when(spec.pressed, |element| {
+        .when(spec.pressed || hovered, |element| {
             element.bg(p.alias_interactive_bg_hover)
         })
-        .hover(|element| {
-            element
-                .bg(p.alias_interactive_bg_hover)
-                .text_color(p.alias_label_primary)
-        })
+        .on_hover(cx.listener(move |view, hovered: &bool, _, cx| {
+            view.set_hovered(id, *hovered, cx);
+        }))
         .tooltip(text_tooltip(spec.title));
     match spec.icon {
         ToolbarButtonIcon::Clock => {
@@ -517,6 +561,7 @@ impl Render for TrajectoryToolbarView {
         let _actual_time_hidden_state = self.props.actual_time;
         let _actual_time_change = self.props.on_actual_time_change.clone();
 
+        let hovered = self.hovered;
         let actions = div()
             .flex()
             .flex_none()
@@ -533,6 +578,7 @@ impl Render for TrajectoryToolbarView {
                     icon: ToolbarButtonIcon::Clock,
                     action: duration_action,
                 },
+                hovered,
                 cx,
             ))
             .child(toolbar_button(
@@ -548,6 +594,7 @@ impl Render for TrajectoryToolbarView {
                     },
                     action: self.props.on_toggle_all_turns.clone(),
                 },
+                hovered,
                 cx,
             ))
             .child(toolbar_button(
@@ -563,6 +610,7 @@ impl Render for TrajectoryToolbarView {
                     },
                     action: self.props.on_toggle_all_assistants.clone(),
                 },
+                hovered,
                 cx,
             ))
             .child(toolbar_button(
@@ -578,6 +626,7 @@ impl Render for TrajectoryToolbarView {
                     },
                     action: self.props.on_toggle_all_sub_calls.clone(),
                 },
+                hovered,
                 cx,
             ));
 
@@ -590,8 +639,23 @@ impl Render for TrajectoryToolbarView {
         });
         let focused = input.read(cx).focus.is_focused(window);
         let focus = input.read(cx).focus.clone();
+        let search_hovered = self.hovered == Some("trajectory-search");
+        let clearable = !query.is_empty() && (focused || search_hovered);
+        let clear = cx.listener(|view, _: &gpui::ClickEvent, window, cx| {
+            cx.stop_propagation();
+            view.clear_search(window, cx);
+        });
         let search = div()
             .id("trajectory-search")
+            .on_hover(cx.listener(|view, hovered: &bool, _, cx| {
+                view.set_hovered("trajectory-search", *hovered, cx);
+            }))
+            .on_key_down(cx.listener(|view, event: &gpui::KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" && !view.props.search_query.is_empty() {
+                    cx.stop_propagation();
+                    view.clear_search(window, cx);
+                }
+            }))
             .flex()
             .w(px(style::toolbar::SEARCH_WIDTH))
             .min_w(px(style::toolbar::SEARCH_MIN_WIDTH))
@@ -603,6 +667,8 @@ impl Render for TrajectoryToolbarView {
             .border(hairline())
             .border_color(if focused {
                 p.alias_state_business_primary
+            } else if search_hovered {
+                p.alias_label_caption
             } else {
                 p.alias_border_l4
             })
@@ -627,13 +693,24 @@ impl Render for TrajectoryToolbarView {
                     .min_w_0()
                     .child(input),
             )
+            .when(clearable, |search| {
+                search.child(
+                    div()
+                        .id("trajectory-search-clear")
+                        .flex_none()
+                        .size(px(12.0))
+                        .cursor_pointer()
+                        .child(clear_mark())
+                        .on_click(clear),
+                )
+            })
             .on_click(move |_, window, _| window.focus(&focus));
 
         div()
             .w_full()
             .flex_none()
             .min_h(px(style::toolbar::HEIGHT))
-            .border_b(px(style::toolbar::BORDER))
+            .border_b(hairline())
             .border_color(p.alias_border_l2)
             .bg(p.alias_bg_layer_1)
             .font_family(cx.theme().typography.text_family.clone())

@@ -803,6 +803,12 @@ impl Render for TrajectoryTimelineView {
                 }),
             );
             let move_model = model.clone();
+            track = track.on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                if !hovered && this.drag.is_none() && this.pan.is_none() {
+                    this.hover = None;
+                    cx.notify();
+                }
+            }));
             track = track.on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
                 let x: f32 = event.position.x.into();
                 let y: f32 = event.position.y.into();
@@ -976,7 +982,8 @@ impl Render for TrajectoryTimelineView {
                     let delta = event.delta.pixel_delta(px(20.0));
                     let delta_y: f32 = delta.y.into();
                     let position_x: f32 = event.position.x.into();
-                    this.apply_pan_zoom_wheel(&wheel_model, delta_y, position_x);
+                    // GPUI deltas point against the DOM's.
+                    this.apply_pan_zoom_wheel(&wheel_model, -delta_y, position_x);
                     cx.notify();
                 },
             ));
@@ -1099,7 +1106,7 @@ impl Render for TrajectoryTimelineView {
         div()
             .w_full()
             .flex_none()
-            .border_b(px(style::ROOT_BORDER))
+            .border_b(dsh_ui_prelude::components::hairline())
             .border_color(palette.alias_border_l2)
             .child(
                 div()

@@ -2630,8 +2630,8 @@ impl ElementClickedState {
 }
 
 pub(crate) enum ActiveTooltip {
-    /// An anchored tooltip dismissed by a press on its trigger. It stays away until the pointer
-    /// leaves the trigger.
+    /// A tooltip dismissed by a press on its trigger. It stays away until the pointer leaves the
+    /// trigger.
     Dismissed,
     /// Currently delaying before showing the tooltip.
     WaitingForShow { _task: Task<()> },
@@ -2732,7 +2732,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
         let active_tooltip = active_tooltip.clone();
         move |_: &MouseDownEvent, _phase, window: &mut Window, _cx| {
             if !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
-                if anchor.is_some() && check_is_hovered(window) {
+                if check_is_hovered(window) {
                     active_tooltip.replace(Some(ActiveTooltip::Dismissed));
                     window.refresh();
                     return;
