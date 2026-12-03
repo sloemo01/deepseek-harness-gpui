@@ -1,8 +1,10 @@
 //! GLSL ES 3.00 ports of `platform/blade/shaders.wgsl`.
 //!
-//! The coverage, border, dash, shadow, gradient, and gamma math is kept
-//! line-for-line with the WGSL source so the browser renders the same pixels
-//! as the native renderers. Differences are mechanical: WebGL2 has no storage
+//! The coverage, border, dash, shadow, and gradient math is kept line-for-line
+//! with the WGSL source so the browser renders the same pixels as the native
+//! renderers. Glyphs are the exception: they blend by plain coverage, without
+//! the native contrast and gamma correction, because browsers draw text that
+//! way. The other differences are mechanical: WebGL2 has no storage
 //! buffers, so primitives arrive as per-instance vertex attributes and the
 //! fragment stage receives them as flat varyings; WGSL's truncating `%` is
 //! `fmod`; fragment positions come from a varying in device pixels with a
@@ -827,8 +829,6 @@ void main() {
 
 pub(crate) const MONO_SPRITE_FRAGMENT: &str = r#"
 uniform sampler2D u_sprite;
-uniform vec4 u_gamma_ratios;
-uniform float u_grayscale_enhanced_contrast;
 
 in vec2 v_tile_position;
 in vec4 v_clip_distances;
@@ -841,43 +841,13 @@ flat in vec4 v_edge_fade;
 
 out vec4 frag_color;
 
-float color_brightness(vec3 color) {
-    return dot(color, vec3(0.30, 0.59, 0.11));
-}
-
-float light_on_dark_contrast(float enhanced_contrast, vec3 color) {
-    float brightness = color_brightness(color);
-    float multiplier = saturate(4.0 * (0.75 - brightness));
-    return enhanced_contrast * multiplier;
-}
-
-float enhance_contrast(float alpha, float k) {
-    return alpha * (k + 1.0) / (alpha * k + 1.0);
-}
-
-float apply_alpha_correction(float a, float b, vec4 g) {
-    float brightness_adjustment = g.x * b + g.y;
-    float correction = brightness_adjustment * a + (g.z * b + g.w);
-    return a + a * (1.0 - a) * correction;
-}
-
-float apply_contrast_and_gamma_correction(float sample_value, vec3 color,
-        float enhanced_contrast_factor, vec4 gamma_ratios) {
-    float enhanced_contrast = light_on_dark_contrast(enhanced_contrast_factor, color);
-    float brightness = color_brightness(color);
-    float contrasted = enhance_contrast(sample_value, enhanced_contrast);
-    return apply_alpha_correction(contrasted, brightness, gamma_ratios);
-}
-
 void main() {
     float sample_value = texture(u_sprite, v_tile_position).r;
-    float alpha_corrected = apply_contrast_and_gamma_correction(sample_value, v_color.rgb,
-        u_grayscale_enhanced_contrast, u_gamma_ratios);
     if (any(lessThan(v_clip_distances, vec4(0.0)))) {
         frag_color = vec4(0.0);
         return;
     }
-    frag_color = blend_color(v_color, alpha_corrected);
+    frag_color = blend_color(v_color, sample_value);
     if (v_highlight_color.a > 0.0) {
         vec2 local = v_position - v_highlight_bounds.xy;
         vec2 size = v_highlight_bounds.zw;
@@ -887,9 +857,7 @@ void main() {
             const vec2 direction = vec2(0.965925826, 0.258819045);
             float t = dot(sweep, direction) / dot(size, direction);
             float mask = clamp(min(t, 1.0 - t) / 0.4, 0.0, 1.0);
-            float tint_alpha = apply_contrast_and_gamma_correction(sample_value,
-                v_highlight_color.rgb, u_grayscale_enhanced_contrast, u_gamma_ratios)
-                * v_highlight_color.a * mask;
+            float tint_alpha = sample_value * v_highlight_color.a * mask;
             float base_alpha = frag_color.a * (1.0 - tint_alpha);
             float alpha = tint_alpha + base_alpha;
             if (alpha > 0.0) {

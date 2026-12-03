@@ -10,10 +10,6 @@ use crate::{
 use glow::HasContext as _;
 use std::mem::{offset_of, size_of};
 
-/// Font gamma used by the native renderers when `ZED_FONTS_GAMMA` is unset.
-const FONTS_GAMMA: f32 = 1.8;
-/// Grayscale contrast boost used by the native renderers by default.
-const GRAYSCALE_ENHANCED_CONTRAST: f32 = 1.0;
 /// Smallest rect of whole device pixels that contains `bounds`.
 fn pixel_bounds(bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
     let left = bounds.origin.x.0.floor();
@@ -55,36 +51,6 @@ pub struct RendererStats {
     pub atlas_tiles: usize,
     /// Atlas tiles evicted since startup.
     pub atlas_evicted_tiles: u64,
-}
-
-/// Global, gamma ratios for brightening/darkening glyph edges; identical to the
-/// table in `platform/blade/blade_renderer.rs`.
-fn gamma_ratios(gamma: f32) -> [f32; 4] {
-    const GAMMA_INCORRECT_TARGET_RATIOS: [[f32; 4]; 13] = [
-        [0.0000 / 4.0, 0.0000 / 4.0, 0.0000 / 4.0, 0.0000 / 4.0],
-        [0.0166 / 4.0, -0.0807 / 4.0, 0.2227 / 4.0, -0.0751 / 4.0],
-        [0.0350 / 4.0, -0.1760 / 4.0, 0.4325 / 4.0, -0.1370 / 4.0],
-        [0.0543 / 4.0, -0.2821 / 4.0, 0.6302 / 4.0, -0.1876 / 4.0],
-        [0.0739 / 4.0, -0.3963 / 4.0, 0.8167 / 4.0, -0.2287 / 4.0],
-        [0.0933 / 4.0, -0.5161 / 4.0, 0.9926 / 4.0, -0.2616 / 4.0],
-        [0.1121 / 4.0, -0.6395 / 4.0, 1.1588 / 4.0, -0.2877 / 4.0],
-        [0.1300 / 4.0, -0.7649 / 4.0, 1.3159 / 4.0, -0.3080 / 4.0],
-        [0.1469 / 4.0, -0.8911 / 4.0, 1.4644 / 4.0, -0.3234 / 4.0],
-        [0.1627 / 4.0, -1.0170 / 4.0, 1.6051 / 4.0, -0.3347 / 4.0],
-        [0.1773 / 4.0, -1.1420 / 4.0, 1.7385 / 4.0, -0.3426 / 4.0],
-        [0.1908 / 4.0, -1.2652 / 4.0, 1.8650 / 4.0, -0.3476 / 4.0],
-        [0.2031 / 4.0, -1.3864 / 4.0, 1.9851 / 4.0, -0.3501 / 4.0],
-    ];
-    const NORM13: f32 = ((0x10000 as f64) / (255.0 * 255.0) * 4.0) as f32;
-    const NORM24: f32 = ((0x100 as f64) / (255.0) * 4.0) as f32;
-    let index = ((gamma * 10.0).round() as usize).clamp(10, 22) - 10;
-    let ratios = GAMMA_INCORRECT_TARGET_RATIOS[index];
-    [
-        ratios[0] * NORM13,
-        ratios[1] * NORM24,
-        ratios[2] * NORM13,
-        ratios[3] * NORM24,
-    ]
 }
 
 /// One vertex of the path rasterization pass; mirrors
@@ -195,8 +161,6 @@ struct Pipeline {
     viewport_size: Option<glow::UniformLocation>,
     premultiplied_alpha: Option<glow::UniformLocation>,
     sprite: Option<glow::UniformLocation>,
-    gamma_ratios: Option<glow::UniformLocation>,
-    grayscale_enhanced_contrast: Option<glow::UniformLocation>,
 }
 
 unsafe fn compile_program(gl: &glow::Context, vertex: &str, fragment: &str) -> glow::Program {
@@ -297,8 +261,6 @@ impl Pipeline {
                 viewport_size: uniform("u_viewport_size"),
                 premultiplied_alpha: uniform("u_premultiplied_alpha"),
                 sprite: uniform("u_sprite"),
-                gamma_ratios: uniform("u_gamma_ratios"),
-                grayscale_enhanced_contrast: uniform("u_grayscale_enhanced_contrast"),
                 program,
                 vao,
                 buffer,
@@ -434,7 +396,6 @@ pub(crate) struct WebRenderer {
     backdrop_targets: Vec<BackdropTargets>,
     backdrop_program: Option<glow::Program>,
     path_samples: i32,
-    gamma_ratios: [f32; 4],
     pending_textures: Vec<TextureSpec>,
     pending_uploads: Vec<PendingUpload>,
     path_vertices: Vec<PathRasterizationVertex>,
@@ -587,7 +548,6 @@ impl WebRenderer {
                 backdrop_targets: Vec::new(),
                 backdrop_program: None,
                 path_samples: PATH_SAMPLE_COUNT.min(max_samples.max(0)),
-                gamma_ratios: gamma_ratios(FONTS_GAMMA),
                 pending_textures: Vec::new(),
                 pending_uploads: Vec::new(),
                 path_vertices: Vec::new(),
@@ -1094,18 +1054,6 @@ impl WebRenderer {
                         gl.active_texture(glow::TEXTURE0);
                         gl.bind_texture(glow::TEXTURE_2D, Some(texture));
                         gl.uniform_1_i32(pipeline.sprite.as_ref(), 0);
-                        let ratios = self.gamma_ratios;
-                        gl.uniform_4_f32(
-                            pipeline.gamma_ratios.as_ref(),
-                            ratios[0],
-                            ratios[1],
-                            ratios[2],
-                            ratios[3],
-                        );
-                        gl.uniform_1_f32(
-                            pipeline.grayscale_enhanced_contrast.as_ref(),
-                            GRAYSCALE_ENHANCED_CONTRAST,
-                        );
                         gl.draw_arrays_instanced(glow::TRIANGLE_STRIP, 0, 4, sprites.len() as i32);
                         self.stats.uploaded_bytes += bytes.len();
                     }
