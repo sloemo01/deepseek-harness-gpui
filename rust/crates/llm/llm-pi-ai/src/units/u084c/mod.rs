@@ -9,6 +9,7 @@ pub mod prefix_binding;
 pub mod provider;
 pub mod provider_data;
 pub mod replay;
+pub mod simple_options;
 pub mod stream;
 pub mod types;
 

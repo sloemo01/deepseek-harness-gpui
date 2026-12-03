@@ -1787,6 +1787,11 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
             model.base_url = Some(base_url);
         }
         stream_options.api_key = auth.api_key;
+        stream_options.max_tokens = super::simple_options::resolve_max_tokens(
+            &model,
+            &context.context,
+            stream_options.max_tokens,
+        );
         if !auth.headers.is_empty() {
             let mut headers = auth.headers;
             if let Some(request_headers) = stream_options.headers.take() {
