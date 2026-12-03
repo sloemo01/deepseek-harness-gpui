@@ -217,8 +217,18 @@ impl Hero {
         let reject_id = row.event_id.clone();
         let allow_id = row.event_id.clone();
         let answered = row.answered;
-        let content_width =
-            dsh_ui_prelude::metrics::conversation::chat_content_width(self.column_width(window));
+        // A side chat narrows the composer clearance to 8px and lets the card
+        // take its column less 32px, up to 880px.
+        let column = self.column_width(window);
+        let (clearance, content_width) = if self.embedded() {
+            let inner = column - super::composer::SCROLL_GUTTER - 2.0 * (8.0 + 16.0);
+            (8.0, (inner - 32.0).clamp(0.0, 880.0))
+        } else {
+            (
+                cm::SIDE_CLEARANCE,
+                dsh_ui_prelude::metrics::conversation::chat_content_width(column),
+            )
+        };
         let shadow = vec![
             BoxShadow {
                 color: gpui::hsla(0.0, 0.0, 0.0, 0.02),
