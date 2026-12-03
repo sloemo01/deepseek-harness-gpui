@@ -8,8 +8,9 @@ use std::time::Duration;
 use dsh_client_ui_core::layout::metrics::motion::cubic_bezier;
 use dsh_client_ui_primitives::units::u131a::MENU_TRANSITION_MS;
 use gpui::{
-    Animation, AnimationExt, AnyElement, ElementId, Hsla, IntoElement, ParentElement, PathBuilder,
-    SharedString, Styled, Transformation, canvas, div, point, px, radians, svg,
+    Animation, AnimationExt, AnyElement, App, ElementId, Hsla, IntoElement, ParentElement,
+    PathBuilder, SharedString, Styled, Transformation, Window, canvas, div, point, px, radians,
+    svg,
 };
 
 /// `--ds-transition-duration` with `--ds-ease-in-out`: dialogs fade in.
@@ -126,6 +127,61 @@ fn flipping(key: &str, open: bool, ms: u64) -> bool {
     }) && !reduced()
 }
 
+/// CSS `ease`.
+pub(super) const EASE: (f32, f32, f32, f32) = (0.25, 0.1, 0.25, 1.0);
+/// CSS `ease-in-out`.
+pub(super) const EASE_IN_OUT: (f32, f32, f32, f32) = (0.42, 0.0, 0.58, 1.0);
+
+/// `element` with an opacity transition of `ms` whenever `shown` changes.
+pub(super) fn fading<E: IntoElement + Styled + 'static>(
+    key: &str,
+    shown: bool,
+    ms: u64,
+    curve: (f32, f32, f32, f32),
+    element: E,
+) -> AnyElement {
+    let rest = if shown { 1.0 } else { 0.0 };
+    if !flipping(&format!("{key}:fade"), shown, ms) {
+        return element.opacity(rest).into_any_element();
+    }
+    element
+        .with_animation(
+            SharedString::from(format!("{key}:fade:{shown}")),
+            Animation::new(Duration::from_millis(ms)),
+            move |element, t| {
+                let t = cubic_bezier(curve, t);
+                element.opacity(if shown { t } else { 1.0 - t })
+            },
+        )
+        .into_any_element()
+}
+
+thread_local! {
+    /// The area under the pointer, among areas that don't overlap.
+    static AREA: std::cell::RefCell<Option<SharedString>> = std::cell::RefCell::default();
+}
+
+/// Whether the pointer is over the area that reports to [`track_area`].
+pub(super) fn over_area(key: &str) -> bool {
+    AREA.with_borrow(|area| area.as_ref().is_some_and(|area| area.as_ref() == key))
+}
+
+/// Hover listener of an area whose content fades with the pointer.
+pub(super) fn track_area(key: SharedString) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+    move |hovering, window, _| {
+        let changed = AREA.with_borrow_mut(|area| {
+            let ours = area.as_ref() == Some(&key);
+            if ours != *hovering {
+                *area = hovering.then(|| key.clone());
+            }
+            ours != *hovering
+        });
+        if changed {
+            window.refresh();
+        }
+    }
+}
+
 /// `draw(turn)` with `turn` running 0 to 1 as the disclosure opens, over a CSS
 /// `ease` transition of `ms`.
 fn turning(
@@ -143,7 +199,7 @@ fn turning(
             SharedString::from(format!("{key}:turn:{open}")),
             Animation::new(Duration::from_millis(ms)),
             move |seat, t| {
-                let t = cubic_bezier((0.25, 0.1, 0.25, 1.0), t);
+                let t = cubic_bezier(EASE, t);
                 seat.child(draw(if open { t } else { 1.0 - t }))
             },
         )

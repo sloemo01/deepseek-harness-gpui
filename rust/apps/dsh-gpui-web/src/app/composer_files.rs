@@ -228,14 +228,14 @@ fn remove(
     locked: bool,
     hero: &WeakEntity<Hero>,
     cx: &App,
-) -> impl IntoElement + use<> {
+) -> AnyElement {
     let p = cx.theme().palette;
     let (fill, glyph) = if failed {
         (p.alias_state_error_primary, p.alias_label_on_color)
     } else {
         (p.alias_button_contrast_fill, p.alias_label_primary_inverted)
     };
-    div()
+    let button = div()
         .id(SharedString::from(format!("remove-{}", row.id)))
         .absolute()
         .top(px(inset))
@@ -247,11 +247,6 @@ fn remove(
         .rounded_full()
         .bg(fill)
         .occlude()
-        .when(!failed, |button| {
-            button
-                .opacity(0.0)
-                .group_hover(group.clone(), |button| button.opacity(1.0))
-        })
         .when(!locked, |button| {
             button.cursor_pointer().on_click(change(row, false, hero))
         })
@@ -260,7 +255,14 @@ fn remove(
                 .weight(IconWeight::Regular)
                 .size(12.0)
                 .color(glyph),
-        )
+        );
+    motion::fading(
+        &format!("remove-{}", row.id),
+        failed || motion::over_area(group),
+        200,
+        motion::EASE_IN_OUT,
+        button,
+    )
 }
 
 fn progress(row: &Attachment, image: bool, cx: &App) -> Option<AnyElement> {
@@ -343,6 +345,7 @@ fn image_tile(
     div()
         .id(group.clone())
         .group(group.clone())
+        .on_hover(motion::track_area(group.clone()))
         .relative()
         .flex_none()
         .size(px(CARD))
@@ -391,6 +394,7 @@ fn file_card(row: &Attachment, locked: bool, hero: &WeakEntity<Hero>, cx: &App) 
     div()
         .id(group.clone())
         .group(group.clone())
+        .on_hover(motion::track_area(group.clone()))
         .relative()
         .flex()
         .flex_none()

@@ -313,12 +313,15 @@ impl Group<'_> {
     }
 }
 
-/// A sent message shown until the Session log holds it.
+/// A sent message shown from the Host's acceptance until the Session log holds it.
 pub(super) struct Echo {
     pub(super) request: String,
     pub(super) text: SharedString,
     pub(super) attached: Rc<[Attached]>,
     pub(super) time: i64,
+    /// Shown in the queue strip instead of the transcript.
+    pub(super) queued: bool,
+    pub(super) accepted: bool,
 }
 
 impl Echo {
@@ -349,7 +352,7 @@ pub(super) fn derive_lines(
     prefs: ChatPrefs,
     session: Option<&str>,
     presented: &super::presented::PresentedUi,
-    echoes: &[Echo],
+    echoes: &[&Echo],
 ) -> (Vec<ChatLine>, Vec<super::turn_rail::LoadedTurn>) {
     // Reuse the shared text of an unchanged row instead of copying the whole
     // transcript on every streamed chunk; keep only rows still projected.
@@ -653,7 +656,7 @@ pub(super) fn derive_lines(
         };
         // The started turn has not logged the message that opened it.
         if ix == last && group.turn.is_some() && group.user.is_none() && group.finished.is_none() {
-            lines.extend(echoes.by_ref().map(Echo::line));
+            lines.extend(echoes.by_ref().map(|echo| echo.line()));
         }
         if let Some(turn) = group.turn
             && let Some(trigger) = activity.trigger(turn)
@@ -1599,9 +1602,11 @@ pub(super) fn render_line(
         } => {
             let copy = text.clone();
             let group = SharedString::from(format!("{key}:user"));
-            let reveal_group = group.clone();
+            let shown = !*earlier || super::motion::over_area(&group);
+            let actions_key = format!("{group}:actions");
             let body = div()
-                .group(group)
+                .id(group.clone())
+                .on_hover(super::motion::track_area(group))
                 .flex()
                 .flex_col()
                 .items_end()
@@ -1630,18 +1635,16 @@ pub(super) fn render_line(
                                 .child(text.clone())
                         })),
                 )
-                .child(
+                .child(super::motion::fading(
+                    &actions_key,
+                    shown,
+                    80,
+                    super::motion::EASE,
                     div()
                         .flex()
                         .items_center()
                         .gap(px(8.0))
                         .mt(px(6.0))
-                        .when(*earlier, |row| {
-                            row.invisible().group_hover(reveal_group, |mut style| {
-                                style.visibility = Some(gpui::Visibility::Visible);
-                                style
-                            })
-                        })
                         .when_some(clock(*time), |row, time| {
                             row.child(
                                 div()
@@ -1659,7 +1662,7 @@ pub(super) fn render_line(
                             hover,
                             cx,
                         )),
-                )
+                ))
                 .into_any_element();
             let top = if let Some(gap) = gap {
                 *gap
@@ -2628,17 +2631,19 @@ pub(super) fn render_line(
                 .relative()
                 .h(px(32.0 + font_size - ChatPrefs::default().font_size))
                 .pt(px(4.0))
-                .when(*divider, |row| {
-                    row.child(
-                        div()
-                            .absolute()
-                            .top(px(-4.0))
-                            .left_0()
-                            .right_0()
-                            .h(dsh_ui_prelude::components::hairline())
-                            .bg(running_divider(p.alias_border_l1, p.alias_border_l2)),
-                    )
-                })
+                .child(super::motion::fading(
+                    &format!("{key}:divider"),
+                    *divider,
+                    160,
+                    super::motion::EASE,
+                    div()
+                        .absolute()
+                        .top(px(-4.0))
+                        .left_0()
+                        .right_0()
+                        .h(dsh_ui_prelude::components::hairline())
+                        .bg(running_divider(p.alias_border_l1, p.alias_border_l2)),
+                ))
                 .text_size(px(font_size - 2.0))
                 .line_height(px(bubble_line))
                 .text_color(color)
@@ -3062,13 +3067,6 @@ pub(super) fn render_line(
                 .ml(px(-6.0))
                 .gap(px(8.0))
                 .h(px(ACTION_BUTTON + content_delta))
-                .when(*hover_only, |row| {
-                    row.invisible()
-                        .group_hover(reveal_group.clone(), |mut style| {
-                            style.visibility = Some(gpui::Visibility::Visible);
-                            style
-                        })
-                })
                 .child(
                     copy_button(format!("{key}-copy"), copy_text, tertiary, hover, cx).child(
                         gpui::canvas(
@@ -3231,7 +3229,17 @@ pub(super) fn render_line(
                 });
             (
                 16.0,
-                div().group(reveal_group).child(actions).into_any_element(),
+                div()
+                    .id(reveal_group.clone())
+                    .on_hover(super::motion::track_area(reveal_group.clone()))
+                    .child(super::motion::fading(
+                        &format!("{reveal_group}:actions"),
+                        !*hover_only || super::motion::over_area(&reveal_group),
+                        80,
+                        super::motion::EASE,
+                        actions,
+                    ))
+                    .into_any_element(),
             )
         }
     };

@@ -38,6 +38,8 @@ pub(super) struct Queued {
     editable: bool,
     images: Vec<Picture>,
     files: Vec<(SharedString, u64)>,
+    /// Sent, but not yet in the Host's queue.
+    pub(super) sending: bool,
 }
 
 impl Queued {
@@ -74,7 +76,34 @@ impl Queued {
                     ))
                 })
                 .collect(),
+            sending: false,
         })
+    }
+
+    fn from_echo(echo: &super::chat::Echo) -> Self {
+        Self {
+            id: echo.request.clone().into(),
+            request: Some(echo.request.clone()),
+            text: echo.text.clone(),
+            editable: false,
+            images: echo
+                .attached
+                .iter()
+                .filter_map(|item| match item {
+                    Attached::Image(picture) => Some(picture.clone()),
+                    Attached::File { .. } => None,
+                })
+                .collect(),
+            files: echo
+                .attached
+                .iter()
+                .filter_map(|item| match item {
+                    Attached::File { name, bytes } => Some((name.clone(), *bytes)),
+                    Attached::Image(_) => None,
+                })
+                .collect(),
+            sending: true,
+        }
     }
 }
 
@@ -178,11 +207,33 @@ impl Hero {
             .rows(self.turn.opening_request.as_deref())
     }
 
+    /// Messages on their way to the queue.
+    pub(super) fn sending_rows(&self, queued: &[Queued]) -> Vec<Queued> {
+        self.turn
+            .echoes
+            .iter()
+            .filter(|echo| {
+                echo.queued
+                    && echo.accepted
+                    && !queued
+                        .iter()
+                        .any(|row| row.request.as_deref() == Some(&echo.request))
+            })
+            .map(Queued::from_echo)
+            .collect()
+    }
+
     /// Follow a queue change: an emptied strip folds, and an edit ends with
     /// its row.
     pub(super) fn sync_queue(&mut self) {
         let rows = self.queued_rows();
-        if rows.is_empty() {
+        self.turn.echoes.retain(|echo| {
+            !echo.queued
+                || !rows
+                    .iter()
+                    .any(|row| row.request.as_deref() == Some(&echo.request))
+        });
+        if rows.is_empty() && self.sending_rows(&rows).is_empty() {
             self.dock.queue.open = false;
         }
         if let Some(edit) = &self.dock.queue.edit
@@ -362,6 +413,9 @@ impl Hero {
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(p.alias_label_primary),
                         )
+                        .when(!open && rows.iter().any(|row| row.sending), |header| {
+                            header.child(sending(cx))
+                        })
                         .child(
                             div()
                                 .flex()
@@ -410,7 +464,7 @@ impl Hero {
     ) -> AnyElement {
         let p = cx.theme().palette;
         let dock = &self.dock.queue;
-        let busy = dock.busy.is_some();
+        let busy = dock.busy.is_some() || row.sending;
         let line = div()
             .relative()
             .flex()
@@ -520,6 +574,7 @@ impl Hero {
                 .line_height(px(20.0))
                 .text_color(p.alias_label_primary_dimmed),
         )
+        .when(row.sending, |line| line.child(sending(cx)))
         .child(
             actions
                 .child(
@@ -547,6 +602,16 @@ impl Hero {
     }
 }
 
+fn sending(cx: &App) -> gpui::Div {
+    div()
+        .flex_none()
+        .whitespace_nowrap()
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(cx.theme().palette.alias_label_tertiary)
+        .child(cx.t(ns::CONVERSATION, "queue.sending"))
+}
+
 fn lead(cx: &App) -> gpui::Div {
     div()
         .flex()
@@ -565,6 +630,7 @@ fn button(
 ) -> Stateful<gpui::Div> {
     let p = cx.theme().palette;
     let label = match verb {
+        _ if row.sending => "queue.sending".to_owned(),
         "edit" if !row.editable => "queue.edit.unsupported".to_owned(),
         "steer" if disabled => "queue.steer.unavailable".to_owned(),
         verb => format!("queue.{verb}"),

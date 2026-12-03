@@ -112,7 +112,8 @@ impl Hero {
         crate::diagnostics::set_card_count("todoRows", todos.len());
         crate::diagnostics::set_card_count("goalBar", usize::from(goal.is_some()));
         crate::diagnostics::set_goal_toggle(None);
-        let queued = self.queued_rows();
+        let mut queued = self.queued_rows();
+        queued.extend(self.sending_rows(&queued));
         crate::diagnostics::set_card_count("queueRows", queued.len());
         if todos.is_empty() && goal.is_none() && queued.is_empty() {
             return None;

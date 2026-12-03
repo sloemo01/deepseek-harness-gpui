@@ -64,7 +64,7 @@ pub(super) struct Turn {
     /// Request that opens the turn being started; it is never a queue row.
     pub(super) opening_request: Option<String>,
     /// Sent messages the Session log does not show yet.
-    echoes: Vec<chat::Echo>,
+    pub(super) echoes: Vec<chat::Echo>,
     /// Echo whose request the Host has not accepted.
     unaccepted: Option<String>,
     submission_phase: InputPhase,
@@ -211,6 +211,7 @@ impl Turn {
     pub(super) fn sync_lines(&mut self) {
         self.echoes
             .retain(|echo| !self.activity.observed(&echo.request));
+        let transcript: Vec<_> = self.echoes.iter().filter(|echo| echo.accepted && !echo.queued).collect();
         let (next, loaded_turns) = chat::derive_lines(
             &self.transcript.rows,
             &self.expanded,
@@ -221,7 +222,7 @@ impl Turn {
             self.prefs,
             self.session.as_deref(),
             &self.presented,
-            &self.echoes,
+            &transcript,
         );
         let count_of =
             |matches: fn(&chat::ChatLine) -> bool| next.iter().filter(|l| matches(l)).count();
@@ -464,8 +465,7 @@ impl Hero {
         props.facts.session_present = self.turn.session.is_some();
         props.facts.hero_seats = self.turn.session.is_none();
         let needs_workspace = self.turn.session.is_none() && self.selected_workspace.is_none();
-        props.facts.inert =
-            self.turn.busy() && self.turn.unaccepted.is_none() || needs_workspace;
+        props.facts.inert = needs_workspace;
         props.facts.workspace_trigger_available = needs_workspace && !self.turn.busy();
         props.facts.workspace_picker_open = self.workspace_open;
         if needs_workspace {
@@ -700,8 +700,8 @@ impl Hero {
         self.ensure_composer_session(window, cx);
     }
 
-    /// Show a sent message at once. A queued message appears in the queue strip
-    /// instead, and a command line has rows of its own.
+    /// Prepare the row that shows a sent message in the transcript or in the
+    /// queue strip once the Host accepts it. A command line has rows of its own.
     fn echo_prompt(&mut self, text: &str) {
         let queued = self.turn.wait_for_end && !self.turn.steer;
         let child = self
@@ -710,7 +710,7 @@ impl Hero {
             .as_deref()
             .is_some_and(|id| self.subagents.address_of(id).is_some());
         let empty = text.is_empty() && self.turn.attachments.is_empty();
-        if queued || child || empty || text.starts_with('/') {
+        if child || empty || text.starts_with('/') {
             return;
         }
         let request = uuid::Uuid::new_v4().to_string();
@@ -719,35 +719,18 @@ impl Hero {
             text: text.to_owned().into(),
             attached: super::message_images::from_files(&self.turn.attachments),
             time: js_sys::Date::now() as i64,
+            queued,
+            accepted: false,
         });
         self.turn.unaccepted = Some(request);
-        self.turn.draft.clear();
-        self.turn.draft_revision += 1;
-        self.turn.sync_lines();
     }
 
-    /// Put a message the Host never accepted back into the composer.
+    /// Drop the row of a message the Host never accepted.
     fn withdraw_echo(&mut self) {
         let Some(request) = self.turn.unaccepted.take() else {
             return;
         };
-        let Some(ix) = self
-            .turn
-            .echoes
-            .iter()
-            .position(|echo| echo.request == request)
-        else {
-            return;
-        };
-        let text = self.turn.echoes.remove(ix).text;
-        let typed = std::mem::take(&mut self.turn.draft);
-        self.turn.draft = if typed.is_empty() {
-            text.to_string()
-        } else {
-            format!("{text}\n{typed}")
-        };
-        self.turn.draft_revision += 1;
-        self.turn.sync_lines();
+        self.turn.echoes.retain(|echo| echo.request != request);
     }
 
     pub(super) fn choose_composer_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1195,8 +1178,17 @@ impl Hero {
                 this.turn.submission_phase = InputPhase::Plain;
                 match result {
                     Ok(Some(AcceptedPrompt { accepted: true })) => {
-                        if this.turn.unaccepted.take().is_none() {
-                            this.turn.draft.clear();
+                        this.turn.draft.clear();
+                        if let Some(request) = this.turn.unaccepted.take()
+                            && let Some(echo) = this
+                                .turn
+                                .echoes
+                                .iter_mut()
+                                .find(|echo| echo.request == request)
+                        {
+                            echo.accepted = true;
+                            this.turn.sync_lines();
+                            this.sync_queue();
                         }
                         this.turn.attachments.clear();
                         this.turn.draft_revision += 1;
