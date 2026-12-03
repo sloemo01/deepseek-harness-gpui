@@ -1800,9 +1800,9 @@ impl Image {
 
                 let (width, height) = (pixmap.width(), pixmap.height());
                 let mut pixels = pixmap.take();
-                // Convert from RGBA to BGRA, the byte order sprite shaders sample.
+                // Sprite shaders sample straight alpha in BGRA order.
                 for pixel in pixels.chunks_exact_mut(4) {
-                    pixel.swap(0, 2);
+                    crate::swap_rgba_pa_to_bgra(pixel);
                 }
                 let buffer = image::ImageBuffer::from_raw(width, height, pixels).unwrap();
 
