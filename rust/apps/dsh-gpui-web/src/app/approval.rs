@@ -33,7 +33,8 @@ pub(super) struct PendingApproval {
 pub(super) struct Approvals {
     client_id: Option<String>,
     pending: Vec<PendingApproval>,
-    /// The card's focus; Enter and Escape answer only while it holds focus.
+    /// The card's focus; Enter and Escape answer only while it holds focus,
+    /// as the oracle's keydown checks `currentTarget.contains(activeElement)`.
     focus: Option<FocusHandle>,
 }
 
@@ -108,15 +109,6 @@ impl Hero {
 
     pub(super) fn approval_pending(&self) -> bool {
         self.approvals.pending.iter().any(|row| !row.answered)
-    }
-
-    /// Whether focus is inside the approval card, as the oracle's keydown
-    /// checks `currentTarget.contains(document.activeElement)`.
-    pub(super) fn approval_focused(&self, window: &Window, cx: &gpui::App) -> bool {
-        self.approvals
-            .focus
-            .as_ref()
-            .is_some_and(|focus| focus.contains_focused(window, cx))
     }
 
     pub(super) fn approval_pending_for(&self, session: &str) -> bool {
@@ -304,10 +296,32 @@ impl Hero {
                     div()
                         .id("approval-card")
                         .when_some(self.approvals.focus.clone(), |card, focus| {
-                            card.track_focus(&focus).on_mouse_down(
-                                gpui::MouseButton::Left,
-                                move |_, window, _| focus.focus(window),
-                            )
+                            card.track_focus(&focus)
+                                .on_mouse_down(gpui::MouseButton::Left, move |_, window, _| {
+                                    focus.focus(window)
+                                })
+                                .on_key_down(cx.listener(
+                                    |hero, event: &gpui::KeyDownEvent, window, cx| {
+                                        let keystroke = &event.keystroke;
+                                        let allow = match keystroke.key.as_str() {
+                                            "enter" => true,
+                                            "escape" => false,
+                                            _ => return,
+                                        };
+                                        let m = keystroke.modifiers;
+                                        if event.is_held
+                                            || m.control
+                                            || m.platform
+                                            || m.alt
+                                            || m.shift
+                                        {
+                                            return;
+                                        }
+                                        cx.stop_propagation();
+                                        hero.stop_press = None;
+                                        hero.answer_first_approval(allow, window, cx);
+                                    },
+                                ))
                         })
                         .flex()
                         .flex_col()

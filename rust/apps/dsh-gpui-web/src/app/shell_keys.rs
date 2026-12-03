@@ -1,6 +1,6 @@
 //! Window-level fixed shortcuts the oracle web client binds: Escape twice to
-//! stop the running turn (`response.stop`), and Enter / Escape in the
-//! approval area (`approval.allow` / `approval.reject`).
+//! stop the running turn (`response.stop`). The approval card answers its own
+//! Enter and Escape (`approval.allow` / `approval.reject`).
 //!
 //! Keys are intercepted before the composer's own bindings. Any open menu,
 //! dialog or trigger menu keeps its own Escape and Enter handling.
@@ -125,17 +125,6 @@ impl Hero {
                             hero.stop_press = None;
                             hero.set_composer_stat(None, window, cx);
                             cx.stop_propagation();
-                        }
-                        "enter" if hero.approval_pending() && hero.approval_focused(window, cx) => {
-                            if hero.answer_first_approval(true, window, cx) {
-                                cx.stop_propagation();
-                            }
-                        }
-                        "escape" if hero.approval_pending() && hero.approval_focused(window, cx) => {
-                            hero.stop_press = None;
-                            if hero.answer_first_approval(false, window, cx) {
-                                cx.stop_propagation();
-                            }
                         }
                         "escape" if hero.voice_escape(window, cx) => {
                             hero.stop_press = None;
