@@ -3102,10 +3102,11 @@ impl Hero {
                     }),
             );
         }
-        let lone_start = pane.tabs == [Tab::Start];
+        // Oracle `canAddTab`: only a pane without a Start page offers one.
+        let has_start = pane.tabs.contains(&Tab::Start);
         strip
             .child(pane.strip.render(tabs, pane.active, pane.tabs.len(), cx))
-            .when(!lone_start, |strip| {
+            .when(!has_start, |strip| {
                 strip.child(
                     tool("right-new-tab", "plus-outline", "dock.addTab", "").on_click(cx.listener(
                         |hero, _, _, cx| {
