@@ -13921,10 +13921,9 @@ mod tests {
             .await
             .expect("first catalog succeeds");
         assert_eq!(first["default"]["model"], json!("alpha"));
-        // The executable fallback route is genuinely routable in every
-        // deployment whose turn composer serves it, so the catalog admits it
-        // after the profile-registered providers.
-        assert_eq!(first["routableProviders"], json!(["fixture", "nvidia-nim"]));
+        // A profile that declares its default model owns the catalog, so the
+        // executable fallback route stays out of it.
+        assert_eq!(first["routableProviders"], json!(["fixture"]));
         assert_eq!(first["groups"][0]["name"], json!("Fixture provider"));
         assert_eq!(
             first["groups"][0]["models"][0]["id"],
