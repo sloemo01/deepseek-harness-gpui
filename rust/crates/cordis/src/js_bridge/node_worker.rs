@@ -554,6 +554,9 @@ struct WorkerError {
     stack: Option<String>,
     #[serde(default)]
     specifier: Option<String>,
+    /// Name and code of a thrown `HarnessError`.
+    #[serde(default)]
+    harness: Option<(String, String)>,
 }
 
 #[derive(Debug, Serialize)]
@@ -776,6 +779,7 @@ impl JsBridge for NodeJsBridge {
                 message: "unknown evaluation failure".to_owned(),
                 stack: None,
                 specifier: None,
+                harness: None,
             });
             return Err(JsBridgeError::ExpressionEval {
                 expr: expr.to_owned(),
@@ -857,6 +861,7 @@ impl JsBridge for NodeJsBridge {
                 message: "unknown plugin activation failure".to_owned(),
                 stack: None,
                 specifier: Some(spec.specifier.clone()),
+                harness: None,
             });
             return match err.kind.as_str() {
                 "module_not_found" => Err(JsBridgeError::ModuleNotFound {
@@ -1128,9 +1133,11 @@ impl JsBridge for NodeJsBridge {
                 message: "unknown tool invocation failure".to_owned(),
                 stack: None,
                 specifier: None,
+                harness: None,
             });
-            return Err(JsBridgeError::RuntimeTransport {
-                message: format!("tool invocation failed: {}", err.message),
+            return Err(JsBridgeError::CallbackFailed {
+                message: err.message,
+                identity: err.harness,
             });
         }
 
@@ -1190,9 +1197,11 @@ impl JsBridge for NodeJsBridge {
                 message: "unknown command invocation failure".to_owned(),
                 stack: None,
                 specifier: None,
+                harness: None,
             });
-            return Err(JsBridgeError::RuntimeTransport {
-                message: format!("command invocation failed: {}", err.message),
+            return Err(JsBridgeError::CallbackFailed {
+                message: err.message,
+                identity: err.harness,
             });
         }
         Ok(response.result)
@@ -1246,6 +1255,7 @@ impl JsBridge for NodeJsBridge {
                 message: "unknown web route invocation failure".to_owned(),
                 stack: None,
                 specifier: None,
+                harness: None,
             });
             return Err(JsBridgeError::RuntimeTransport {
                 message: format!("web route invocation failed: {}", err.message),
@@ -1284,6 +1294,7 @@ impl JsBridge for NodeJsBridge {
                 message: "unknown web upgrade invocation failure".to_owned(),
                 stack: None,
                 specifier: None,
+                harness: None,
             });
             return Err(JsBridgeError::RuntimeTransport {
                 message: format!("web upgrade invocation failed: {}", err.message),
@@ -1313,6 +1324,7 @@ impl JsBridge for NodeJsBridge {
                 message: "unknown web index tap invocation failure".to_owned(),
                 stack: None,
                 specifier: None,
+                harness: None,
             });
             return Err(JsBridgeError::RuntimeTransport {
                 message: format!("web index tap invocation failed: {}", err.message),
@@ -1350,6 +1362,7 @@ impl JsBridge for NodeJsBridge {
                 message: "unknown tool render failure".to_owned(),
                 stack: None,
                 specifier: None,
+                harness: None,
             });
             return Err(JsBridgeError::RuntimeTransport {
                 message: format!("tool render failed: {}", err.message),
@@ -1420,6 +1433,7 @@ impl JsBridge for NodeJsBridge {
                 message: "unknown llm adapter invocation failure".to_owned(),
                 stack: None,
                 specifier: None,
+                harness: None,
             });
             return Err(JsBridgeError::RuntimeTransport {
                 message: format!("llm adapter {operation} failed: {}", err.message),
@@ -1735,6 +1749,7 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
         message: "unknown import failure".to_owned(),
         stack: None,
         specifier: Some(specifier.to_owned()),
+        harness: None,
     });
     if err.kind == "module_not_found" {
         JsBridgeError::ModuleNotFound {
@@ -7824,6 +7839,16 @@ async function handleShutdown() {
 
 const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
 
+// Each plugin can carry its own copy of the class, so the base class is
+// recognized by name.
+function harnessIdentity(error) {
+  if (!(error instanceof Error) || typeof error.code !== 'string') return undefined;
+  for (let proto = Object.getPrototypeOf(error); proto; proto = Object.getPrototypeOf(proto)) {
+    if (/^HarnessError(\$\d+)?$/.test(proto.constructor?.name ?? '')) return [error.name, error.code];
+  }
+  return undefined;
+}
+
 rl.on('line', async (line) => {
   if (!line.trim()) return;
   let req;
@@ -7901,6 +7926,7 @@ rl.on('line', async (line) => {
         message: error?.message ?? String(error),
         stack: typeof error?.stack === 'string' ? error.stack : undefined,
         specifier: error?.__bridgeSpecifier,
+        harness: harnessIdentity(error),
       },
     }) + '\n');
   }

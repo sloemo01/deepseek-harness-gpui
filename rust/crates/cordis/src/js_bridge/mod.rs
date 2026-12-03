@@ -241,6 +241,14 @@ pub enum JsBridgeError {
 
     #[error("JS bridge transport error: {message}")]
     RuntimeTransport { message: String },
+
+    /// The failure of a tool or command itself. `identity` is the `(name, code)` of a thrown
+    /// `HarnessError` and absent for any other error.
+    #[error("{message}")]
+    CallbackFailed {
+        message: String,
+        identity: Option<(String, String)>,
+    },
 }
 
 /// Result of evaluating a `!!js` expression, preserving JS `undefined`.

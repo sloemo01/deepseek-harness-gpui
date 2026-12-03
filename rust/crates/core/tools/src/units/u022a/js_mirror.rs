@@ -153,6 +153,22 @@ fn execute_error(message: String) -> HarnessError {
     HarnessError::named("HarnessError", message, "JS_TOOL_INVOCATION_FAILED")
 }
 
+fn invocation_error(error: JsBridgeError) -> HarnessError {
+    match error {
+        JsBridgeError::CallbackFailed {
+            message,
+            identity: Some((name, code)),
+        } => HarnessError::named(name, message, code),
+        JsBridgeError::CallbackFailed { message, .. } => HarnessError {
+            message,
+            code: None,
+            name: None,
+            reason: None,
+        },
+        error => execute_error(error.to_string()),
+    }
+}
+
 fn dispatch_projection(
     invoke: impl Future<Output = Result<Value, JsBridgeError>> + Send + 'static,
 ) -> Result<Value, HarnessError> {
@@ -282,7 +298,7 @@ impl JsToolMirror for ToolRegistryMirror {
                     bridge.invoke_tool(&callback_id, &invocation_id, args, facts, invocation_host);
                 tokio::select! {
                     outcome = invoke => {
-                        let outcome = outcome.map_err(|error| execute_error(error.to_string()));
+                        let outcome = outcome.map_err(invocation_error);
                         crate::trace::tool_chain_trace(
                             "mirror_invoke_outcome",
                             dsh_prelude::serde_json::json!({
@@ -583,6 +599,11 @@ export function apply(ctx) {
     },
     async execute(args, exec) {
       if (args.text === 'boom') throw new Error('oracle failure');
+      if (args.text === 'coded') {
+        class HarnessError extends Error {}
+        class ToolTimeoutError extends HarnessError {}
+        throw Object.assign(new ToolTimeoutError('too slow'), { name: 'ToolTimeoutError', code: 'TOOL_TIMEOUT' });
+      }
       if (args.text === 'reject') {
         throw Object.assign(new Error('Sandbox escalation declined.'), {
           name: 'SandboxEscalationError', code: 'SANDBOX_ESCALATION_REJECTED',
@@ -666,14 +687,11 @@ export function apply(ctx) {
         for (input_text, code, message) in [
             (
                 "reject",
-                "SANDBOX_ESCALATION_REJECTED",
+                Some("SANDBOX_ESCALATION_REJECTED"),
                 "Sandbox escalation declined.",
             ),
-            (
-                "boom",
-                "JS_TOOL_INVOCATION_FAILED",
-                "JS bridge transport error: tool invocation failed: oracle failure",
-            ),
+            ("boom", None, "oracle failure"),
+            ("coded", Some("TOOL_TIMEOUT"), "too slow"),
         ] {
             let args = json!({ "text": input_text });
             let input = crate::units::u022b::ToolExecutionInput::root(
@@ -689,7 +707,7 @@ export function apply(ctx) {
             let error = (definition.execute)(args, exec)
                 .await
                 .expect_err("tool fails");
-            assert_eq!(error.code.as_deref(), Some(code));
+            assert_eq!(error.code.as_deref(), code);
             assert_eq!(error.message, message);
         }
 
