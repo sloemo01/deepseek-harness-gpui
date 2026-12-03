@@ -24,6 +24,7 @@ mod goal_tools;
 mod plan_factory;
 mod presets;
 mod remote_connection;
+mod model_images;
 mod ptc_factories;
 mod sandbox_factories;
 mod session_log_factory;

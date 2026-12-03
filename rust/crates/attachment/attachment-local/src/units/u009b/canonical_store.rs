@@ -18,13 +18,15 @@ use dsh_attachment_attachment::units::u009a::error::AttachmentError as Canonical
 use dsh_attachment_attachment::units::u009a::store::AttachmentStore;
 use dsh_attachment_attachment::units::u009a::types::{
     FileAttachmentRef, ImageAttachmentLimits, ImageAttachmentRef, ImageDimensions, ImageMediaType,
-    SaveFileAttachment, SaveFileStreamAttachment, SaveImageAttachment, StoredImageAttachment,
+    ImageRequestTarget, RequestImageAttachment, SaveFileAttachment, SaveFileStreamAttachment,
+    SaveImageAttachment, StoredImageAttachment,
 };
 use dsh_prelude::async_trait;
 use dsh_prelude::bytes::Bytes;
 use dsh_prelude::futures::StreamExt;
 use dsh_prelude::futures::stream::BoxStream;
 
+use super::request_image;
 use super::{
     CompressionLimiter, DEFAULT_IMAGE_COMPRESSION_CONCURRENCY, DEFAULT_MAX_IMAGE_BYTES,
     DEFAULT_MAX_IMAGE_DIMENSION, DEFAULT_MAX_IMAGE_PIXELS, DEFAULT_MAX_IMAGES_PER_MESSAGE,
@@ -32,7 +34,7 @@ use super::{
     normalize_image, sha256_hex,
 };
 
-fn canonical_error(error: super::AttachmentError) -> CanonicalError {
+pub(super) fn canonical_error(error: super::AttachmentError) -> CanonicalError {
     // The legacy helpers report admission/write/read failures through their own
     // error type; the canonical taxonomy carries the same stable codes, so the
     // conversion preserves whichever recognized code the helper raised and
@@ -64,7 +66,7 @@ fn canonical_error(error: super::AttachmentError) -> CanonicalError {
     CanonicalError::new(error.message, code)
 }
 
-fn canonical_media_type(media_type: super::ImageMediaType) -> ImageMediaType {
+pub(super) fn canonical_media_type(media_type: super::ImageMediaType) -> ImageMediaType {
     match media_type {
         super::ImageMediaType::Png => ImageMediaType::Png,
         super::ImageMediaType::Jpeg => ImageMediaType::Jpeg,
@@ -715,6 +717,19 @@ impl AttachmentStore for LocalAttachmentStore {
             reference: reference.clone(),
             data: Bytes::from(data),
         })
+    }
+
+    async fn read_image_request(
+        &self,
+        reference: &ImageAttachmentRef,
+        target: ImageRequestTarget,
+    ) -> Result<RequestImageAttachment, CanonicalError> {
+        let stored = self.read_image(reference).await?;
+        let root = self.root.clone();
+        self.compression
+            .run(async move { request_image::read(&root, stored, target).await })
+            .await
+            .map_err(canonical_error)?
     }
 
     fn image_host_path(&self, reference: &ImageAttachmentRef) -> Option<String> {

@@ -236,7 +236,9 @@ impl NativeFactory for PiAiFactory {
         let config: dsh_llm_llm_pi_ai::units::u084b::config::Config =
             serde_json::from_value(config)?;
         Ok(Arc::new(
-            PiAiPlugin::new(config).map_err(dsh_prelude::anyhow::Error::msg)?,
+            PiAiPlugin::new(config)
+                .map_err(dsh_prelude::anyhow::Error::msg)?
+                .with_images(super::model_images::mount),
         ))
     }
 }

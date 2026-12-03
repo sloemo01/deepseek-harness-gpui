@@ -5,6 +5,7 @@
 //! management, bounded compression concurrency, and request-image variants.
 
 pub mod canonical_store;
+mod request_image;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

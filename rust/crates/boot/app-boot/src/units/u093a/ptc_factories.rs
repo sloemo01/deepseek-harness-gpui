@@ -90,15 +90,17 @@ impl ComposedImageAccess {
         Self::new(services, Arc::new(LocalAttachmentStore::open(dsh_home)))
     }
 
+    /// The mounted store, or the local one without a mount.
+    pub(crate) fn store(&self) -> Arc<dyn AttachmentStore> {
+        self.services
+            .get::<AttachmentStoreProvider>(ATTACHMENTS_SERVICE_KEY)
+            .map_or_else(|| self.fallback.clone(), |provider| provider.0.clone())
+    }
+
     /// Readonly program path for `reference`, or `None` when no store can
     /// locate it or the path is not absolute.
     pub(crate) fn readable_path(&self, reference: &ImageAttachmentRef) -> Option<String> {
-        let mounted = self.services.get::<AttachmentStoreProvider>(ATTACHMENTS_SERVICE_KEY);
-        let store: &dyn AttachmentStore = match &mounted {
-            Some(provider) => provider.0.as_ref(),
-            None => self.fallback.as_ref(),
-        };
-        let host_path = store.image_host_path(reference)?;
+        let host_path = self.store().image_host_path(reference)?;
         std::path::Path::new(&host_path)
             .is_absolute()
             .then_some(host_path)

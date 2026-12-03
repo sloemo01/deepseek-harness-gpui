@@ -280,14 +280,37 @@ impl PiAiRuntime for OpenAiCompletionsPiAiRuntime {
 /// as the oracle does for non-volatile settings generations.
 pub struct PiAiPlugin {
     config: RwLock<Config>,
+    images: Option<Box<MountImages>>,
 }
+
+/// Stored images as one mounted plugin reaches them.
+pub struct PiAiImages {
+    /// The attachment store, resolved for each request with an image.
+    pub attachments: Box<crate::units::u084a::adapter::ResolveAttachmentsFn>,
+    /// Path at which the model's tools can read an image.
+    pub access: crate::units::u084b::context::ImageAccessResolver,
+}
+
+/// Builds [`PiAiImages`] from the context the plugin is applied to.
+pub type MountImages = dyn Fn(&dsh_cordis::Context) -> PiAiImages + Send + Sync;
 
 impl PiAiPlugin {
     pub fn new(config: Config) -> Result<Self, String> {
         resolve_profiles(&config.providers, "strict")?;
         Ok(Self {
             config: RwLock::new(config),
+            images: None,
         })
+    }
+
+    /// Accept image input, reading stored images through `mount`. Without it a
+    /// request containing an image fails as unsupported.
+    pub fn with_images(
+        mut self,
+        mount: impl Fn(&dsh_cordis::Context) -> PiAiImages + Send + Sync + 'static,
+    ) -> Self {
+        self.images = Some(Box::new(mount));
+        self
     }
 
     fn resolved(
@@ -366,14 +389,21 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                 })
             },
         );
+        let (resolve_attachments, resolve_image_access) = match &self.images {
+            Some(mount) => {
+                let images = mount(ctx);
+                (Some(images.attachments), Some(images.access))
+            }
+            None => (None, None),
+        };
         let adapter = Arc::new(PiAiAdapter::new(PiAiAdapterOptions {
             configurable_providers: Vec::new(),
             profiles,
             resolve_api_key,
             runtime: Arc::new(NativeOpenAiPiAiRuntime::with_auth(request_auth)),
             prepare_headers: None,
-            resolve_attachments: None,
-            resolve_image_access: None,
+            resolve_attachments,
+            resolve_image_access,
             on_replay_degrade: None,
             on_thinking_omitted: None,
         }));

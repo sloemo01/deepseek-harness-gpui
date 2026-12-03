@@ -2389,6 +2389,9 @@ impl HostEventRegistry for WebHostEventBus {
 }
 
 pub struct BrowserBackendOptions {
+    /// Harness home whose attachment store receives uploads; the state root
+    /// without one. Profile plugins read attachments below `DSH_HOME`.
+    pub attachment_home: Option<PathBuf>,
     pub documents_directory: Option<String>,
     pub documents_lookup_timeout: Duration,
     pub directory_picker: DirectoryPickerBackendKind,
@@ -2412,6 +2415,7 @@ pub struct BrowserBackendOptions {
 impl Default for BrowserBackendOptions {
     fn default() -> Self {
         Self {
+            attachment_home: None,
             documents_directory: None,
             documents_lookup_timeout: Duration::from_secs(10),
             directory_picker: DirectoryPickerBackendKind::Browse,
@@ -3601,7 +3605,9 @@ impl BrowserBackend {
             session_web_url.clone(),
         )
         .await?;
-        let attachments = crate::command_plane::open_attachment_store(state_root);
+        let attachments = crate::command_plane::open_attachment_store(
+            options.attachment_home.as_deref().unwrap_or(state_root),
+        );
         let standalone_tooling = profile
             .as_ref()
             .map(|(profile, _)| {
@@ -6798,9 +6804,23 @@ pub async fn compose_dispatcher_for_profile_host(
     );
     let state_root = state_root();
     let mut dispatcher = TypertGatewayDispatcher::new();
+    let user_home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map_or_else(std::env::temp_dir, PathBuf::from);
+    let attachment_home = profile
+        .map(|_| {
+            dsh_boot_app_boot::units::u093a::resolve_home(
+                None,
+                std::env::var("DSH_HOME").ok().as_deref(),
+                &user_home,
+            )
+        })
+        .transpose()
+        .map_err(|error| error.to_string())?;
     let backend = BrowserBackend::open_with_profile(
         &state_root,
         BrowserBackendOptions {
+            attachment_home,
             directory_picker: resolve_directory_picker_backend(&facts),
             ..BrowserBackendOptions::default()
         },
