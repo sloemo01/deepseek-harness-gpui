@@ -8,8 +8,9 @@
 use dsh_client_ui_directory_picker_browse::units::u145b::{
     Creation, DirectoryDialog, Entry, Listing, Request, Selection, failure_text,
 };
+use dsh_ui_prelude::ActiveTheme as _;
 use dsh_ui_prelude::locale::Catalog;
-use gpui::{AnyElement, Context, Entity, MouseButton, Window, div, prelude::*, rgba};
+use gpui::{AnyElement, Context, Entity, MouseButton, Window, div, prelude::*};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -203,7 +204,7 @@ impl Hero {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .bg(rgba(0x0000003d))
+                    .bg(cx.theme().palette.alias_bg_mask_1)
                     .occlude()
                     .on_mouse_down(
                         MouseButton::Left,

@@ -96,6 +96,8 @@ pub struct SessionCard {
     pub path: Option<SharedString>,
     pub age: Option<SharedString>,
     pub status: Option<SharedString>,
+    /// Colors the dot before `status`.
+    pub activity: SessionActivity,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1270,8 +1272,15 @@ fn hover_card(title: SharedString, card: &SessionCard, cx: &App) -> Div {
         div()
             .text_size(px(12.0))
             .line_height(px(16.0))
-            .text_color(p.alias_tooltip_label)
+            .text_color(p.alias_hovercard_label_secondary)
             .child(text)
+    };
+    let dot = match card.activity {
+        SessionActivity::Idle => p.alias_state_idle_primary,
+        SessionActivity::Running => p.alias_state_business_primary,
+        SessionActivity::Waiting => p.alias_state_warn_primary,
+        SessionActivity::Unread => p.alias_state_success_primary,
+        SessionActivity::Failed => p.alias_state_error_primary,
     };
     div()
         .flex()
@@ -1281,13 +1290,13 @@ fn hover_card(title: SharedString, card: &SessionCard, cx: &App) -> Div {
         .py(px(12.0))
         .gap(px(8.0))
         .rounded(px(16.0))
-        .bg(p.alias_tooltip_bg)
+        .bg(p.alias_hovercard_bg)
         .shadow(theme.elevation_prominent(p.alias_border_l1))
         .child(
             div()
                 .text_size(px(14.0))
                 .line_height(px(20.0))
-                .text_color(gpui::white())
+                .text_color(p.alias_hovercard_label_primary)
                 .child(title),
         )
         .children(card.path.clone().map(line))
@@ -1299,8 +1308,8 @@ fn hover_card(title: SharedString, card: &SessionCard, cx: &App) -> Div {
                 .gap(px(8.0))
                 .text_size(px(12.0))
                 .line_height(px(20.0))
-                .text_color(p.alias_tooltip_label)
-                .child(div().size(px(6.0)).rounded_full().bg(p.alias_tooltip_label))
+                .text_color(p.alias_hovercard_label_tertiary)
+                .child(div().size(px(6.0)).rounded_full().bg(dot))
                 .child(status)
         }))
 }

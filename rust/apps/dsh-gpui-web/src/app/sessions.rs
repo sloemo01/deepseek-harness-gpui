@@ -634,6 +634,7 @@ impl Hero {
                                 .then(|| super::chat::relative_time(row.updated_at, cx))
                         }),
                     card: (!blank).then(|| SessionCard {
+                        activity: self.session_activity(row),
                         path: row.cwd.clone().map(SharedString::from),
                         age: (row.updated_at > 0).then(|| {
                             cx.t(ns::WORKSPACE, "time.ago")
@@ -842,6 +843,7 @@ impl Hero {
                                 .into()
                         }),
                         status: None,
+                        activity: Default::default(),
                     }),
                     contains_current: expanded
                         && match self.turn.session.as_deref() {

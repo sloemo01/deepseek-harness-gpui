@@ -23,7 +23,7 @@ use dsh_ui_prelude::{
 };
 use gpui::{
     AnyElement, App, Bounds, Context, FocusHandle, FontWeight, IntoElement, MouseButton,
-    ParentElement, Pixels, SharedString, Styled, Window, div, prelude::*, px, rgba,
+    ParentElement, Pixels, SharedString, Styled, Window, div, prelude::*, px,
 };
 use serde_json::{Value, json};
 
@@ -528,7 +528,7 @@ impl Hero {
             .flex()
             .items_center()
             .justify_center()
-            .bg(rgba(0x0000003d))
+            .bg(cx.theme().palette.alias_bg_mask_1)
             .occlude()
             .on_mouse_down(
                 MouseButton::Left,

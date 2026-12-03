@@ -11,7 +11,7 @@ use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::{ActiveTheme, Locale, Localize, icon, locale::ns};
 use gpui::{
     AnyElement, Context, Entity, Focusable, FontWeight, KeyDownEvent, MouseButton, SharedString,
-    Subscription, Window, div, prelude::*, px, rgba,
+    Subscription, Window, div, prelude::*, px,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -657,7 +657,7 @@ impl Hero {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .bg(rgba(0x0000003d))
+                    .bg(cx.theme().palette.alias_bg_mask_1)
                     .occlude()
                     .on_mouse_down(
                         MouseButton::Left,
