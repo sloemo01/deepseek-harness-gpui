@@ -17,6 +17,9 @@ use dsh_vendor_loader::units::u101b::activation::{
     LiveNativeConfig, LiveNativeEntry, LoaderService,
 };
 use dsh_vendor_loader::units::u101b::{ActivationKind, Booted};
+use dsh_core_agent_default_model::units::u041a::{
+    AgentDefaultModelConfig, ModelSelection as DefaultModelSelection,
+};
 use serde_json::{Value, json};
 
 pub const PROFILE_MODELS_SETTINGS: &str = "settings.native-models";
@@ -38,6 +41,10 @@ pub(crate) const DEEPSEEK_API_KEY_NAMESPACE: &str = "llm-deepseek-api-key";
 /// from its settings namespace.
 pub(crate) const DEEPSEEK_API_KEY_ENTRY: &str = "llm-deepseek";
 const PRESET_REGISTRY_PACKAGE: &str = "@deepseek-ai/dsh-agent-preset-registry";
+const DEFAULT_MODEL_PACKAGE: &str = "@deepseek-ai/dsh-agent-default-model";
+/// Service key of the [`ProfileDefaultModelEditor`] that persists composer
+/// model picks into the profile patch.
+pub const PROFILE_DEFAULT_MODEL_EDITOR: &str = "agentDefaultModel.editor";
 
 pub(crate) struct ProfileModelsSettings {
     pub namespaces: Vec<String>,
@@ -72,6 +79,7 @@ impl ProfileModelsSource {
     pub async fn mount(self, booted: &mut Booted) -> Result<()> {
         let loader = booted.runtime.get::<LoaderService>("loader");
         let mut entries = Vec::new();
+        let mut default_model = None;
         for row in booted
             .activations
             .iter()
@@ -96,12 +104,47 @@ impl ProfileModelsSource {
                         })?),
                     }
                 }
+                DEFAULT_MODEL_PACKAGE => {
+                    default_model = Some(row.id.clone());
+                    continue;
+                }
                 _ => continue,
             };
             entries.push(NativeSettingsEntry {
                 id: row.id.clone(),
                 owner,
             });
+        }
+        if let (Some(id), Some(service)) = (
+            default_model,
+            booted
+                .runtime
+                .get::<AgentDefaultModelConfig>("agentDefaultModel"),
+        ) {
+            let profile = Arc::new(DefaultModelProfile {
+                id,
+                config: RwLock::new({
+                    let raw = serde_json::to_value(service.current_selection())?;
+                    LiveNativeConfig {
+                        revision: 0,
+                        raw: raw.clone(),
+                        effective: raw,
+                    }
+                }),
+                service,
+                bundle_patches: self.bundle_patches.clone(),
+                home_patch: self.profile.home.join(PATCH_FILENAME),
+                overlay_paths: self.profile.overlay_paths.clone(),
+            });
+            let editor = ProfileDefaultModelEditor {
+                editor: Editor::new(
+                    self.profile.patch_path.clone(),
+                    profile.clone(),
+                    Arc::new(tokio::sync::Mutex::new(())),
+                ),
+                profile,
+            };
+            booted.runtime.mount(&DefaultModelEditorPlugin(Arc::new(editor))).await?;
         }
         if entries.is_empty() {
             return Ok(());
@@ -403,5 +446,129 @@ impl SettingsRuntimeCatalog for NativeModelsProfile {
             Value::Object(effective).into(),
             PresentationOwner::new(&entry.id),
         ))
+    }
+}
+
+/// Persists composer model picks as the profile patch's `agent-default-model`
+/// config, as the TypeScript config editor does, and updates the live service.
+pub struct ProfileDefaultModelEditor {
+    editor: Editor,
+    profile: Arc<DefaultModelProfile>,
+}
+
+impl ProfileDefaultModelEditor {
+    /// Save one selection into the profile patch.
+    ///
+    /// @param selection the provider, model, and optional reasoning effort.
+    /// @returns an error when the patch cannot be written or a higher layer masks it.
+    pub async fn save(&self, selection: &DefaultModelSelection) -> Result<()> {
+        let entry = self.profile.entry();
+        let next = serde_json::to_value(selection)?;
+        let next = next.as_object().cloned().unwrap_or_default();
+        self.editor.edit(&entry, move |_, _| Ok(next)).await
+    }
+
+    /// The selection the profile currently resolves.
+    ///
+    /// @returns the live default-model selection.
+    pub fn current(&self) -> DefaultModelSelection {
+        self.profile.service.current_selection()
+    }
+}
+
+struct DefaultModelEditorPlugin(Arc<ProfileDefaultModelEditor>);
+
+#[async_trait]
+impl dsh_cordis::Plugin for DefaultModelEditorPlugin {
+    fn name(&self) -> &'static str {
+        PROFILE_DEFAULT_MODEL_EDITOR
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> Result<()> {
+        ctx.provide(PROFILE_DEFAULT_MODEL_EDITOR, self.0.clone())?;
+        Ok(())
+    }
+}
+
+struct DefaultModelProfile {
+    id: String,
+    service: Arc<AgentDefaultModelConfig>,
+    config: RwLock<LiveNativeConfig>,
+    bundle_patches: Vec<Value>,
+    home_patch: PathBuf,
+    overlay_paths: Vec<PathBuf>,
+}
+
+impl DefaultModelProfile {
+    fn entry(&self) -> Entry {
+        Entry {
+            id: self.id.clone(),
+            name: DEFAULT_MODEL_PACKAGE.to_owned(),
+            revision: self.config.read().unwrap().revision,
+        }
+    }
+}
+
+fn default_model_selection(config: &Config) -> Result<DefaultModelSelection> {
+    Ok(serde_json::from_value(Value::Object(config.clone()))?)
+}
+
+#[async_trait]
+impl LiveProfile for DefaultModelProfile {
+    fn layers(&self) -> Result<ProfileLayers> {
+        let mut overlays = Vec::new();
+        if self.home_patch.try_exists()? {
+            overlays.extend(
+                load_overlay_patches("dsh", &self.home_patch)
+                    .map_err(|message| anyhow!(message))?,
+            );
+        }
+        for path in &self.overlay_paths {
+            overlays.extend(read_patch(path, false)?);
+        }
+        Ok(ProfileLayers {
+            bundle_patches: self.bundle_patches.clone(),
+            home_and_command_line_patches: overlays,
+        })
+    }
+
+    fn entries(&self) -> Vec<Entry> {
+        vec![self.entry()]
+    }
+
+    fn current_config(&self, _entry: &Entry) -> Result<Config> {
+        Ok(self.config.read().unwrap().raw.as_object().cloned().unwrap_or_default())
+    }
+
+    async fn validate(&self, _entry: &Entry, config: &Config) -> Result<()> {
+        let selection = default_model_selection(config)?;
+        ensure!(
+            !selection.provider.is_empty() && !selection.model.is_empty(),
+            "default model needs a provider and a model"
+        );
+        Ok(())
+    }
+
+    async fn reconcile(&self, tree: ComposedEntries, required: Option<&str>) -> Result<()> {
+        ensure!(
+            required.is_none_or(|id| id == self.id),
+            "unsupported configuration entry"
+        );
+        let entry = self.entry();
+        let raw = row_config(&tree.entries, &entry)?;
+        if self.config.read().unwrap().raw.as_object() == Some(&raw) {
+            return Ok(());
+        }
+        let selection = default_model_selection(&raw)?;
+        self.service
+            .apply_volatile(selection)
+            .map_err(|error| anyhow!(error.to_string()))?;
+        let mut config = self.config.write().unwrap();
+        *config = LiveNativeConfig {
+            revision: config.revision + 1,
+            raw: Value::Object(raw.clone()),
+            effective: Value::Object(raw),
+        };
+        Ok(())
     }
 }

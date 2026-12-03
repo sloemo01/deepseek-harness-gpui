@@ -3741,6 +3741,9 @@ impl BrowserBackend {
                 .as_ref()
                 .and_then(|(profile, _)| profile.get("agentDefaultModel"))
         });
+        let profile_editor = profile.as_ref().and_then(|(profile, _)| {
+            profile.get(crate::profile_settings::PROFILE_DEFAULT_MODEL_EDITOR)
+        });
         let profile_models = profile_llm.as_ref().map(|runtime| {
             let models = Arc::new(RuntimeLlmRegistryFacade {
                 runtime: runtime.clone(),
@@ -3840,6 +3843,7 @@ impl BrowserBackend {
             turn_composition,
             default_model.clone(),
             profile_default_model,
+            profile_editor,
             profile_models,
             cwd.clone(),
             Some(titles),

@@ -373,6 +373,9 @@ pub struct SettingsDefaultModel {
     settings: SettingsBackend,
     fallback: ModelSelection,
     profile: Option<Arc<AgentDefaultModelConfig>>,
+    /// Profile patch writer; when present, picks persist in the profile and
+    /// the settings document's `llm.defaultModel` is not consulted.
+    profile_editor: Option<Arc<crate::profile_settings::ProfileDefaultModelEditor>>,
 }
 
 impl SettingsDefaultModel {
@@ -381,10 +384,19 @@ impl SettingsDefaultModel {
             settings,
             fallback,
             profile: None,
+            profile_editor: None,
         }
     }
 
     pub fn current_model(&self) -> ModelSelection {
+        if let Some(editor) = &self.profile_editor {
+            let selection = editor.current();
+            return ModelSelection {
+                provider: selection.provider,
+                model: selection.model,
+                reasoning_effort: selection.reasoning_effort,
+            };
+        }
         let rows = self.settings.state.lock().expect("settings state poisoned");
         let stored = rows
             .pointer("/llm/value/defaultModel")
@@ -422,6 +434,16 @@ struct ModelSelectionWire {
 #[async_trait]
 impl AgentDefaultModelFacade for SettingsDefaultModel {
     async fn save_selection(&self, selection: ModelSelection) -> Result<(), String> {
+        if let Some(editor) = &self.profile_editor {
+            return editor
+                .save(&dsh_core_agent_default_model::units::u041a::ModelSelection {
+                    provider: selection.provider,
+                    model: selection.model,
+                    reasoning_effort: selection.reasoning_effort,
+                })
+                .await
+                .map_err(|error| format!("{error:#}"));
+        }
         let mut patch = serde_json::json!({
             "provider": selection.provider,
             "model": selection.model,
@@ -1027,6 +1049,7 @@ pub fn command_plane_services(
     turn_composition: dsh_api_session_controller::units::u002::composer::TurnCompositionServices,
     fallback_selection: ModelSelection,
     profile_default: Option<Arc<AgentDefaultModelConfig>>,
+    profile_editor: Option<Arc<crate::profile_settings::ProfileDefaultModelEditor>>,
     profile_llm: Option<(Arc<dyn LlmRegistryFacade>, Arc<dyn LlmCommandFacade>)>,
     default_cwd: String,
     titles: Option<Arc<dyn SessionTitleFacade>>,
@@ -1059,6 +1082,7 @@ pub fn command_plane_services(
     };
     let mut default_model = SettingsDefaultModel::new(settings, fallback_selection);
     default_model.profile = profile_default;
+    default_model.profile_editor = profile_editor;
     let default_model = Arc::new(default_model);
     let current_model = default_model.clone();
     let uploads = Arc::new(FileUploads::new(
