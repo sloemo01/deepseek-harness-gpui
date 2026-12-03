@@ -526,14 +526,19 @@ pub(super) fn row(member: &Member, typ: Type, hero: &WeakEntity<Hero>, cx: &App)
         .children(
             context
                 .iter()
-                .flat_map(|context| &context.details)
-                .flat_map(|detail| {
+                .flat_map(|context| context.details.iter().enumerate())
+                .flat_map(|(ix, detail)| {
+                    // Only the account after the producer's name gives way.
+                    let detail = truncated(detail.clone());
                     [
                         separator(cx),
-                        truncated(detail.clone())
-                            .flex_initial()
-                            .text_color(p.alias_label_tertiary)
-                            .into_any_element(),
+                        if ix == 0 {
+                            detail.flex_none()
+                        } else {
+                            detail.flex_initial()
+                        }
+                        .text_color(p.alias_label_tertiary)
+                        .into_any_element(),
                     ]
                 }),
         )
