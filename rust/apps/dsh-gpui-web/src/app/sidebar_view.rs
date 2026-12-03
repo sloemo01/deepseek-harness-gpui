@@ -461,8 +461,9 @@ impl Hero {
         let expanded = search.is_some_and(|search| search.expanded);
         let (grow, fade) = search.map_or((0.0, 0.0), |search| search.progress(window));
         let lerp = |from: f32, to: f32| from + (to - from) * grow;
-        // `.sectionHeader` against `:has(.searchExpanded)`.
-        let (pad_left, pad_right) = (lerp(11.0, 4.0), lerp(1.0, 4.0));
+        // `.sectionHeader` against `:has(.searchExpanded)`: 12 px left padding
+        // and 1 px right padding closed, 4 px on both sides open.
+        let (pad_left, pad_right) = (lerp(12.0, 4.0), lerp(1.0, 4.0));
         let width = HEADER_WIDTH.get();
         let slot_max = if width > 0.0 { 28.0 + (width - 28.0).max(0.0) * grow } else if expanded { f32::MAX } else { 28.0 };
         let collapsed = expanded && grow >= 1.0;
@@ -583,11 +584,9 @@ impl Hero {
             .flex_none()
             .items_center()
             .justify_end()
-            .gap(px(lerp(4.0, 0.0)))
             .h(px(36.0))
             .pl(px(pad_left))
             .pr(px(pad_right))
-            .mr(px(lerp(-4.0, 0.0)))
             .overflow_hidden()
             .text_color(p.alias_label_tertiary)
             .child(
@@ -606,7 +605,8 @@ impl Hero {
                         .flex_none()
                         .max_w(gpui::relative(0.45 * (1.0 - grow)))
                         .min_w_0()
-                        .mr(px(-4.0 * grow))
+                        // The header's 4 px gap (to 0) and the label's own 0 to -4 px margin.
+                        .mr(px(lerp(4.0, -4.0)))
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .line_height(px(20.0))
@@ -629,6 +629,7 @@ impl Hero {
                     div()
                         .relative()
                         .left(px(4.0 * grow))
+                        .ml(px(lerp(4.0, 0.0)))
                         .flex()
                         .flex_none()
                         .items_center()
