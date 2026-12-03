@@ -30,6 +30,10 @@ impl Hero {
             move |event: &KeystrokeEvent, window: &mut Window, cx: &mut App| {
                 let keystroke = &event.keystroke;
                 let _ = owner.update(cx, |hero, cx| {
+                    if hero.model_menu_key(keystroke, window, cx) {
+                        cx.stop_propagation();
+                        return;
+                    }
                     if keystroke.modifiers.modified() {
                         if hero.dispatch_shortcut(keystroke, window, cx) {
                             cx.stop_propagation();
@@ -65,16 +69,6 @@ impl Hero {
                     }
                     if keystroke.key == "escape" && hero.permission.is_open() {
                         hero.dismiss_permission(window, cx);
-                        cx.stop_propagation();
-                        return;
-                    }
-                    if keystroke.key == "escape" && let Some(pane) = hero.model_menu {
-                        hero.set_model_menu(
-                            (pane != super::chat::ModelMenuPane::Root)
-                                .then_some(super::chat::ModelMenuPane::Root),
-                            window,
-                            cx,
-                        );
                         cx.stop_propagation();
                         return;
                     }
@@ -135,7 +129,7 @@ impl Hero {
         self.trigger.open()
             || self.permission.is_open()
             || self.settings.open
-            || self.model_menu.is_some()
+            || self.model_menu.open()
             || self.header_menu.is_some()
             || self.sessions.view_menu
             || self.sessions.rename.is_some()

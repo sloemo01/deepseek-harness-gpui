@@ -54,6 +54,7 @@ mod md;
 mod menu;
 mod mic;
 mod more_menu;
+mod model_menu;
 mod motion;
 mod pages;
 mod panels;
@@ -78,6 +79,7 @@ mod sidebar_view;
 mod steps;
 mod sticky;
 mod subagents;
+mod team;
 mod terminal;
 mod toast;
 mod tool_call;
@@ -229,8 +231,8 @@ struct Hero {
     stop_press: Option<shell_keys::StopPress>,
     _shell_keys: gpui::Subscription,
     model_catalog_pending: bool,
-    model_catalog: Rc<std::cell::RefCell<Option<chat::ModelCatalog>>>,
-    model_menu: Option<chat::ModelMenuPane>,
+    model_catalog: Rc<std::cell::RefCell<Option<model_menu::ModelCatalog>>>,
+    model_menu: model_menu::ModelMenu,
     sidebar_slide: Option<shell::SidebarSlide>,
     text_fixture: bool,
     host_error: Option<SharedString>,
@@ -456,7 +458,7 @@ impl Hero {
             _shell_keys: shell_keys,
             model_catalog_pending: false,
             model_catalog: Rc::default(),
-            model_menu: None,
+            model_menu: Default::default(),
             sidebar_slide: None,
             text_fixture: web_sys::window()
                 .and_then(|window| window.location().search().ok())
@@ -948,6 +950,11 @@ impl Render for Hero {
                             .child(self.settings_modal(window, cx)),
                     ))
                     .with_priority(2),
+                )
+            })
+            .when_some(self.team_confirmation(cx), |root, confirmation| {
+                root.child(
+                    gpui::deferred(div().absolute().inset_0().child(confirmation)).with_priority(3),
                 )
             })
             .when_some(self.permission_confirmation(cx), |root, confirmation| {

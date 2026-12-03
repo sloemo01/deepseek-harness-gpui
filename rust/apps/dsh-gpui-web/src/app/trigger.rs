@@ -776,7 +776,7 @@ impl Hero {
             }
             "model" => {
                 self.replace_draft(span, "", window, cx);
-                self.set_model_menu(Some(super::chat::ModelMenuPane::Root), window, cx);
+                self.open_model_menu(window, cx);
                 return;
             }
             _ => {}

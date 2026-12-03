@@ -37,6 +37,8 @@ pub enum TextInputEvent {
 pub struct TextInput {
     pub draft: Draft,
     pub placeholder: String,
+    /// Placeholder color; the tertiary label color unless set.
+    pub placeholder_color: Option<gpui::Rgba>,
     pub focus: FocusHandle,
     pub disabled: bool,
     /// Font size in px: 14 for `Input`, 13 for `SearchField` (their CSS).
@@ -65,6 +67,7 @@ impl TextInput {
             draft: Draft::new(&single_line(value)),
             focus,
             placeholder: String::new(),
+            placeholder_color: None,
             disabled: false,
             font_size,
             layout: None,
@@ -283,7 +286,10 @@ impl Element for TextInputElement {
         let text = single_line(&input.display_text());
         let style = window.text_style();
         let color = if empty {
-            cx.theme().palette.alias_label_tertiary.into()
+            input
+                .placeholder_color
+                .unwrap_or(cx.theme().palette.alias_label_tertiary)
+                .into()
         } else {
             style.color
         };

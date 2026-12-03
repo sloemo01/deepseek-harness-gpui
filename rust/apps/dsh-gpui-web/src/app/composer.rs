@@ -54,6 +54,8 @@ pub(super) struct Turn {
     pub(super) pending_plus_menu: bool,
     /// Provider, model and effort picked before the session exists.
     pending_model: Option<(String, String, Option<String>)>,
+    /// Agent teamwork chosen before the Session exists.
+    pub(super) pending_team: Option<bool>,
     /// `session/selectModel` calls in flight; a queued prompt waits for them.
     selecting_model: usize,
     queued: Option<String>,
@@ -121,6 +123,7 @@ impl Turn {
             creating: false,
             pending_plus_menu: false,
             pending_model: None,
+            pending_team: None,
             selecting_model: 0,
             queued: None,
             opening_request: None,
@@ -509,7 +512,7 @@ impl Hero {
         let menu_owner = cx.weak_entity();
         let projections = self.turn.projections.clone();
         let catalog = self.model_catalog.clone();
-        let model_open = self.model_menu;
+        let model_menu = self.model_menu_view();
         let hero = cx.weak_entity();
         let attachment_rows = self.turn.attachments.clone();
         // Card inner row: the card shrinks inside the column's side insets.
@@ -556,10 +559,10 @@ impl Hero {
                 InputBarSlot::Plan => {
                     super::dock::plan_chip(&values, locked, plan_seat, plan_owner.clone(), cx)
                 }
-                InputBarSlot::Model => chat::model_chip(
+                InputBarSlot::Model => super::model_menu::chip(
                     &values,
                     catalog.borrow().as_ref(),
-                    model_open,
+                    &model_menu,
                     hero.clone(),
                     cx,
                 ),
@@ -869,6 +872,9 @@ impl Hero {
                         this.turn.session = Some(session.session_id.clone());
                         if let Some((provider, model, effort)) = this.turn.pending_model.take() {
                             this.select_model(provider, model, effort, window, cx);
+                        }
+                        if let Some(enabled) = this.turn.pending_team.take() {
+                            this.save_team(session.session_id.clone(), enabled, window, cx);
                         }
                         this.start_uploads(window, cx);
                         this.watch_terminals(session.session_id.clone(), window, cx);
@@ -1209,6 +1215,7 @@ impl Hero {
         self.turn.queued = None;
         self.turn.pending_plus_menu = false;
         self.turn.pending_model = None;
+        self.turn.pending_team = None;
         self.permission.reset();
         self.turn.submission_phase = InputPhase::Plain;
         self.turn.wait_for_end = false;
@@ -1369,7 +1376,9 @@ impl Hero {
                         this.adopt_subagents(&session_id, wire, window, cx);
                         this.turn.sync_rail();
                         this.sync_goal_activation(window, cx);
-                        this.load_model_names(window, cx);
+                        if this.model_catalog.borrow().is_none() {
+                            this.load_model_names(window, cx);
+                        }
                         this.sync_composer(window, cx);
                         cx.notify();
                     }
@@ -1556,38 +1565,6 @@ impl Hero {
     }
 
     /// Load the host model catalog used by the model picker.
-    pub(super) fn load_model_names(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.model_catalog_pending || self.model_catalog.borrow().is_some() {
-            return;
-        }
-        self.model_catalog_pending = true;
-        cx.spawn_in(window, async move |this, cx| {
-            let result =
-                transport::unary::<chat::ModelCatalog>("session/modelCatalog", json!({})).await;
-            let _ = this.update_in(cx, |this, window, cx| {
-                this.model_catalog_pending = false;
-                match result {
-                    Ok(catalog) => *this.model_catalog.borrow_mut() = Some(catalog),
-                    Err(error) => log::warn!("{error}"),
-                }
-                this.sync_composer(window, cx);
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    pub(super) fn set_model_menu(
-        &mut self,
-        pane: Option<chat::ModelMenuPane>,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.model_menu = pane;
-        self.sync_composer(window, cx);
-        cx.notify();
-    }
-
     /// Choose the session's model through `session/selectModel`, creating the
     /// session first on the New Session screen.
     pub(super) fn select_model(
@@ -1598,7 +1575,6 @@ impl Hero {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.set_model_menu(None, window, cx);
         let Some(session_id) = self.turn.session.clone() else {
             self.turn.pending_model = Some((provider, model, effort));
             self.ensure_composer_session(window, cx);
