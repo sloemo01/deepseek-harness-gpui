@@ -33,6 +33,11 @@ http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d);q.on('end',async()=>{
   send({tool_calls:[{index:0,id:'call_s'+Date.now(),type:'function',function:{name:sm[1],arguments:''}}]});const st=sm[1]==='write'?60:3;
   for(let i=0;i<a.length-2&&!dead;i+=st){send({tool_calls:[{index:0,function:{arguments:a.slice(i,Math.min(i+st,a.length-2))}}]});await new Promise(f=>setTimeout(f,40))}
   while(!dead)await new Promise(f=>setTimeout(f,200));return}}
+ if(!title){const i=msgs.map(m=>m.role==='user'&&/"side (q|ok)"/.test(JSON.stringify(m.content))).lastIndexOf(true);if(i>=0){
+  const k=/"side (q|ok)"/.exec(JSON.stringify(msgs[i].content))[1],n=msgs.slice(i+1).filter(m=>m.role==='tool').length;
+  const c=n===0?['subagent',{name:'helper',description:k==='q'?'Ask about storage':'Write outside the workspace',prompt:k==='q'?'ask demo':'approve demo'}]:n===1?['wait_agent',{timeout_ms:600000}]:null;
+  if(c){send({content:n?'Waiting for the helper.':'I will ask a helper.'});send({tool_calls:[{index:0,id:'call_h'+n+'_'+Date.now(),type:'function',function:{name:c[0],arguments:JSON.stringify(c[1])}}]});send({},'tool_calls')}else{send({content:'The helper is done.'});send({},'stop')}
+  usage();return r.end('data: [DONE]\n\n')}}
  if(!title){const lu=msgs.filter(m=>m.role==='user').map(m=>JSON.stringify(m.content)).filter(t=>/"(ask demo|approve demo|think long|run demo|write slow|bash slow)"/.test(t)).pop()||'';const um2=lu;const m=/ask demo|approve demo/.exec(um2);if(m){let li=-1;msgs.forEach((x,i)=>{if(x.role==='user'&&/ask demo|approve demo/.test(JSON.stringify(x.content)))li=i});const done=msgs.slice(li+1).some(x=>x.role==='tool');
   if(done){send({content:'Thanks, I will go on with that.'});send({},'stop');usage();return r.end('data: [DONE]\n\n')}
   const c=m[0]==='ask demo'?['ask_user_question',ASKQ]:['bash',{command:'mkdir -p /tmp/outside-demo && echo "a fairly long command that has to wrap in the approval card so that its layout shows" > /tmp/outside-demo/a.txt && ls -la /tmp/outside-demo',description:'Write a file outside the workspace',sandbox_permissions:'danger-full-access',justification:'Do you want to let me write a short example file outside the workspace folder?'}];
