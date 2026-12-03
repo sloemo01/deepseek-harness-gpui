@@ -537,11 +537,6 @@ impl ModelRowsEditor {
              danger,
              action: fn(&mut Self, usize, &mut Window, &mut Context<Self>)| {
                 let weak = cx.weak_entity();
-                let color = if danger {
-                    p.alias_state_error_primary
-                } else {
-                    p.alias_label_tertiary
-                };
                 let control = control(
                     format!("{} {position}", copy.text(word)),
                     &row.controls[index],
@@ -554,16 +549,23 @@ impl ModelRowsEditor {
                 .size(px(28.))
                 .flex_none()
                 .rounded(px(radius::SM))
-                .child(icon(glyph).size(size).color(color));
+                // `.iconButton`: tertiary, primary on hover; the delete glyph
+                // takes the danger tint only on hover.
+                .text_color(p.alias_label_tertiary)
+                .child(icon(glyph).size(size));
                 if blocked {
                     control
                 } else {
                     control.hover(move |style| {
-                        style.bg(if danger {
-                            p.alias_interactive_bg_hover_danger
+                        if danger {
+                            style
+                                .bg(p.alias_interactive_bg_hover_danger)
+                                .text_color(p.alias_state_error_primary)
                         } else {
-                            p.alias_interactive_bg_hover
-                        })
+                            style
+                                .bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        }
                     })
                 }
             };
@@ -633,13 +635,13 @@ impl ModelRowsEditor {
                 view.changed(cx);
             },
         );
-        let mut line = div().flex().items_center().gap(px(6.)).child(drag).child(
-            div()
-                .min_w(px(0.))
-                .flex_grow()
-                .flex_basis(px(0.))
-                .child(element(0, copy.text("modelId"), cx)),
-        );
+        // `.modelEntry` columns: the ID takes 1.4 shares and the name 1.
+        let mut id_cell = div()
+            .min_w(px(0.))
+            .flex_basis(px(0.))
+            .child(element(0, copy.text("modelId"), cx));
+        id_cell.style().flex_grow = Some(if narrow { 1.0 } else { 1.4 });
+        let mut line = div().flex().items_center().gap(px(6.)).child(drag).child(id_cell);
         if !narrow {
             line = line.child(
                 div()
@@ -988,6 +990,29 @@ fn field_column(text: String, input: impl IntoElement, cx: &App) -> Div {
         .child(input)
 }
 
+/// `.linkButton`: 28 px tall tertiary text that turns secondary on a hover fill.
+fn link_button(node: gpui::Stateful<Div>, disabled: bool, cx: &App) -> gpui::Stateful<Div> {
+    let p = cx.theme().palette;
+    let node = node
+        .flex_none()
+        .h(px(28.))
+        .px(px(10.))
+        .rounded(px(radius::SM))
+        .text_size(px(12.))
+        .line_height(px(18.))
+        .font_weight(gpui::FontWeight::NORMAL)
+        .text_color(p.alias_label_tertiary);
+    if disabled {
+        node
+    } else {
+        node.hover(move |style| {
+            style
+                .bg(p.alias_interactive_bg_hover)
+                .text_color(p.alias_label_secondary)
+        })
+    }
+}
+
 fn add_button(
     text: String,
     focus: &FocusHandle,
@@ -1037,11 +1062,12 @@ impl Render for ModelRowsEditor {
                 cx,
             ));
         }
-        let mut actions = div().flex().items_center().gap(px(12.));
+        // `.modelListHead` spaces the heading and each `.linkButton` evenly.
+        let mut actions: Vec<gpui::AnyElement> = Vec::new();
         if self.show_layer && self.overridden {
             let weak = cx.weak_entity();
-            actions = actions.child(
-                control(
+            actions.push(
+                link_button(control(
                     copy.text("resetModels"),
                     &self.reset,
                     self.options.disabled,
@@ -1059,9 +1085,9 @@ impl Render for ModelRowsEditor {
                         });
                     },
                 )
-                .text_size(px(12.))
-                .line_height(px(18.))
-                .child(copy.text("resetModels")),
+                , self.options.disabled, cx)
+                .child(copy.text("resetModels"))
+                .into_any_element(),
             );
         }
         if let Some(fetch) = self.options.fetch.clone() {
@@ -1080,14 +1106,12 @@ impl Render for ModelRowsEditor {
                 move |_, cx| {
                     let _ = weak.update(cx, |_, cx| cx.emit(CatalogChange::Fetch));
                 },
-            )
-            .text_size(px(12.))
-            .line_height(px(18.))
-            .child(copy.text(label_key));
+            );
+            action = link_button(action, disabled, cx).child(copy.text(label_key));
             if let Some(title) = fetch.title {
                 action = tooltip(action, title);
             }
-            actions = actions.child(action);
+            actions.push(action.into_any_element());
         }
         let header = div()
             .flex()
@@ -1095,7 +1119,7 @@ impl Render for ModelRowsEditor {
             .justify_between()
             .gap(px(12.))
             .child(heading)
-            .child(actions);
+            .children(actions);
         let mut catalog = div()
             .relative()
             .flex()
