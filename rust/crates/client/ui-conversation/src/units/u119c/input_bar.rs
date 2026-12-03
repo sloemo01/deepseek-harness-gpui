@@ -1223,7 +1223,8 @@ impl Render for InputBar {
                 div().flex().flex_none().items_center()
             };
             trailing = trailing.child(seat.child(activity));
-        } else if input_present {
+        } else if input_present || activity_present {
+            // Oracle keeps the empty activity seat, and its gap, in the row.
             trailing = trailing.child(div().flex_none());
         }
 
